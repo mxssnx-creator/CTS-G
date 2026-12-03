@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select 50 disjoint VST symbols using contract, liquidity and data checks only.
+"""Select disjoint VST symbols using contract, liquidity and data checks only.
 
 Only unauthenticated public market GETs are used. No return, PF, strategy score
 or account-setting mutation participates in selection.
