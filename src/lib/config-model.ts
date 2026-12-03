@@ -1,3 +1,4 @@
+import { stageGridOf, type StageGridConfig } from "./stage-grid.ts";
 import {relationalVolumeSettings,type RelationalVolumeRatios} from "../../shared/cts-volume/ratios.ts";
 import { DEFAULT_LAST_N_LANES, lastNLanes, type LastNLane } from "./lane-policy.ts";
 import { relateConfigs, type RelateConfig } from "./relate-config.ts";
@@ -28,6 +29,7 @@ export function windows(raw: unknown, fallback: number[]): number[] {
 
 export const DEFAULT_SYMBOL_COUNT = 12;
 export const MAX_SYMBOLS = 0; // 0 = unlimited
+export const VOLUME_SIZING_DIVISOR = 5;
 
 export const SYMBOL_SORTS = [
   { id: "vol1h", label: "Volatility 1H", hint: "Most volatile last 1 hour" },
@@ -142,6 +144,7 @@ export const TP_RANGES = [
 ] as const;
 export type TpRangeId = (typeof TP_RANGES)[number]["id"];
 export const MICRO_RANGE_PF_DEFAULT = 1.01;
+export const AUTO_PF_DEFAULT_BY_RANGE = { minimal: 1.24, short: 1.42 };
 export function pfRangeFloorsOf(raw: unknown): Partial<Record<TpRangeId, number>> {
   const out: Partial<Record<TpRangeId, number>> = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
@@ -192,6 +195,7 @@ export const PAUSE_CANDIDATES_DEFAULT = [2, 3, 5, 8, 12, 20, 30, 45, 60];
 export const PAUSE_MAX = 240;
 export const SET_TYPES = ["base", "exit", "trail"] as const;
 export const INDICATION_TIMEFRAMES = [1, 5, 15, 30] as const;
+export const INDICATION_SIGNAL_INTERVALS = [1, 3, 5, 15, 30] as const;
 /** One range configuration of the additional indications; mirrors server/pulse/indication_config.py (the engine expands and validates it). */
 export type IndicationConfig = {
   lastNLanes?: LastNLane[];
@@ -209,6 +213,8 @@ export type IndicationConfig = {
   slRatios: number[];
   types: string[];
   pause: "auto" | number;
+  signalIntervalMinutes?: number;
+  holdMinutes?: number;
   /** The entry's own (thin) trailing arm range in steps of 0.1 %; 0 = every arm up to stepMax (server: indication_config trailStepMin / trailStepMax). */
   trailStepMin: number;
   trailStepMax: number;
@@ -508,6 +514,7 @@ export type PulseOverlay = {
   minPfByStep: boolean;
   /** Explicit TP-range floors override manual and learned per-step floors in every stage. */
   minPfByRange: Partial<Record<TpRangeId, number>>;
+  autoPfDefaultByRange: Partial<Record<TpRangeId, number>>;
   rankByLane: boolean;
   setScratchEnabled: boolean;
   // Set grid extensions (2026-11-03): named TP ranges on / off, SL ratios 0.2 / 0.3 / 0.4 x TP, trailing arms up to 3.0 %, trailing stop families.
@@ -584,6 +591,7 @@ export type PulseOverlay = {
   slAutoMin: number;
   slAutoTol: number;
   execGateN: number;
+  stageLastN: StageGridConfig;
   slRatiosByRange: Record<string, number[]>;
   setPriceDistanceGrid: boolean;
   setPriceSlDistances: number[];
@@ -600,13 +608,25 @@ export type PulseOverlay = {
   modules?: Record<string, boolean>;
 };
 
+export const DEFAULT_SIGNAL_SOURCES = ["ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend"] as const;
+export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
+  "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback",
+  "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
+] as const;
+export const SIGNAL_RANGES = ["short", "medium"] as const;
+export const SIGNAL_TIMEFRAMES = [1, 5, 15, 30] as const;
+export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
+  label: "signals", enabled: true, sources: [...DEFAULT_SIGNAL_SOURCES], ranges: [...SIGNAL_RANGES], timeframes: [5, 15],
+  stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"],
+};
+
 /** Sources kept after the 2026-11-25 12-symbol sweep (docs/verification/signals-sources-20261125.md). */
 const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
-  { label: "signals 1/5m", sources: SIGNAL_KEEP, timeframes: [1, 5], stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"] },
-  { label: "signals 15/30m trailing", sources: SIGNAL_KEEP, timeframes: [15, 30], stepMin: 6, stepMax: 15, slRatios: [0.5, 0.75, 1.0], types: ["trail"] },
-] as SignalConfig[];
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", sources: [...SIGNAL_KEEP], timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
+];
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
   targetNotional: 2.15,
@@ -649,7 +669,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   timeStopS: 21600,
   scratchS: 600,
   scratchMinPct: 0.16,
-  scanS: 0.2,
+  scanS: 0.25,
   cooldownS: 3,
   staggerS: 0.12,
   controlOrders: true,
@@ -850,6 +870,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   directionMode: "split",
   minPfByStep: true,
   minPfByRange: { micro: MICRO_RANGE_PF_DEFAULT },
+  autoPfDefaultByRange: { ...AUTO_PF_DEFAULT_BY_RANGE },
   rankByLane: true,
   setScratchEnabled: false,
   tpRanges: { ...TP_RANGES_DEFAULT, wide: true }, // shipped overlays: every range on, Wide included (owner 2026-11-03)
@@ -871,7 +892,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfStepAutoN: 10,
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
-  minPfSetAutoMin: 10,
+  minPfSetAutoMin: 20,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
   minPfStepAutoLow: 1.02,
@@ -911,6 +932,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoMin: 20,
   slAutoTol: 5,
   execGateN: 0,
+  stageLastN: stageGridOf(null),
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   setPriceDistanceGrid: false,
   setPriceSlDistances: PRICE_SL_DISTANCES,
@@ -1148,6 +1170,7 @@ export type CtsSettings = {
   directionMode?: string;
   minPfByStep?: boolean;
   minPfByRange?: Partial<Record<TpRangeId, number>>;
+  autoPfDefaultByRange?: Partial<Record<TpRangeId, number>>;
   rankByLane?: boolean;
   setScratchEnabled?: boolean;
   tpRanges?: Partial<Record<string, boolean>>;
@@ -1209,6 +1232,7 @@ export type CtsSettings = {
   slAutoMin?: number;
   slAutoTol?: number;
   execGateN?: number;
+  stageLastN?: StageGridConfig;
   slRatiosByRange?: Record<string, number[]>;
   setPriceDistanceGrid?: boolean;
   setPriceSlDistances?: number[];
@@ -1308,9 +1332,6 @@ const numList = (v: unknown, lo: number, hi: number): number[] =>
   [...new Set((Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\s]+/) : []).map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= lo && x <= hi))];
 /** Normalise the saved range configurations; the engine expands and validates the names, so an unknown family is reported there, not silently kept here. */
 /** Signals packs (engine `signal_packs`): every source x range x timeframe is its own pack sig-<source>-<range>-t<tf> with this entry's Set geometry. */
-export const SIGNAL_SOURCES = ["ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend"] as const;
-export const SIGNAL_RANGES = ["short", "medium"] as const;
-export const SIGNAL_TIMEFRAMES = [1, 5, 15, 30] as const;
 export interface SignalConfig {
   label: string;
   enabled: boolean;
@@ -1322,10 +1343,6 @@ export interface SignalConfig {
   slRatios: number[];
   types: string[];
 }
-export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
-  label: "signals", enabled: true, sources: [...SIGNAL_SOURCES], ranges: [...SIGNAL_RANGES], timeframes: [5, 15],
-  stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"],
-};
 export function signalConfigList(v: unknown): SignalConfig[] {
   if (!Array.isArray(v)) return [];
   const words = (x: unknown): string[] => (Array.isArray(x) ? x : typeof x === "string" ? x.split(/[,;\s]+/) : []).map((y) => String(y).trim().toLowerCase()).filter(Boolean);
@@ -1341,7 +1358,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
     return {
       label: String(e.label ?? `signals ${i + 1}`).slice(0, 60),
       enabled: e.enabled !== false,
-      sources: sources.length ? sources : [...SIGNAL_SOURCES],
+      sources: sources.length ? sources : [...DEFAULT_SIGNAL_SOURCES],
       ranges: ranges.length ? ranges : [...SIGNAL_RANGES],
       timeframes: tfs.length ? tfs : [...DEFAULT_SIGNAL_CONFIG.timeframes],
       stepMin: lo,
@@ -1366,6 +1383,8 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
     const relRaw: unknown[] = Array.isArray(e.relations) ? e.relations : typeof e.relations === "string" ? e.relations.split(/[,;]/) : [""];
     const rel = relRaw.map((x) => String(x ?? "").trim());
     const ratios = (Array.isArray(e.slRatios) ? e.slRatios : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0.25 && x <= 3.5);
+    const interval = Number(e.signalIntervalMinutes);
+    const hold = Number(e.holdMinutes);
     return {
       label: String(e.label ?? `entry ${i + 1}`).slice(0, 60),
       lastNLanes: lastNLanes(e.lastNLanes),
@@ -1384,6 +1403,9 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
       slRatios: ratios.length ? [...new Set(ratios)] : [...DEFAULT_INDICATION_CONFIG.slRatios],
       types: types.length ? types : [...DEFAULT_INDICATION_CONFIG.types],
       pause: e.pause === "auto" || e.pause === undefined ? "auto" : pauseMinutes(e.pause, 0),
+      ...((INDICATION_SIGNAL_INTERVALS as readonly number[]).includes(interval) && interval > 1
+        ? { signalIntervalMinutes: interval } : {}),
+      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: hold } : {}),
       ...trailSpan(e.trailStepMin, e.trailStepMax),
     };
   });
@@ -1643,7 +1665,6 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     stratGeneral: bool(cts.stratGeneral, true),
     stratShortRange: bool(cts.stratShortRange, false),
     stratSignals: bool(cts.stratSignals, false),
-    signalConfigs: signalConfigList(cts.signalConfigs),
     stratTrend: bool(cts.stratTrend, false),
     stratBreakout: bool(cts.stratBreakout, false),
     stratReversion: bool(cts.stratReversion, false),
@@ -1741,6 +1762,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     directionMode: cts.directionMode === "both" ? "both" : "split",
     minPfByStep: bool(cts.minPfByStep, true),
     minPfByRange: pfRangeFloorsOf(cts.minPfByRange ?? DEFAULT_OVERLAY.minPfByRange),
+    autoPfDefaultByRange: pfRangeFloorsOf(live?.autoPfDefaultByRange ?? cts.autoPfDefaultByRange ?? DEFAULT_OVERLAY.autoPfDefaultByRange),
     rankByLane: bool(cts.rankByLane, true),
     setScratchEnabled: bool(cts.setScratchEnabled, false),
     tpRanges: tpRangesOf(cts.tpRanges),
@@ -1768,7 +1790,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 10)))),
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
     minPfStepAutoScope: cts.minPfStepAutoScope === "step" ? "step" : "set",
-    minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfSetAutoMin, 10)))),
+    minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
     minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
@@ -1806,6 +1828,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     slAutoRange: bool(cts.slAutoRange, true),
     slAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.slAutoMin, 20)))),
     slAutoTol: Math.max(0, Math.min(50, num(cts.slAutoTol, 5))),
+    stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : undefined)),
     execGateN: Math.max(0, Math.min(200, Math.round(num(cts.execGateN, 0)))),
     slRatiosByRange: ((raw: unknown): Record<string, number[]> => {
       if (!raw || typeof raw !== "object") return { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] };
@@ -1833,6 +1856,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     ...live,
     ...blockAddAutoSettings(live?.blockAddLastN ?? cts.blockAddLastN, live?.blockAddAutoMin ?? cts.blockAddAutoMin),
   };
+  out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
+  out.stageLastN = stageGridOf(out.stageLastN);
   out.histLookbackBars = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackBars, 4320))));
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
@@ -1930,6 +1955,8 @@ export async function fetchCtsSettings(conn = "overall"): Promise<CtsSettings | 
 export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
   const next: PulseOverlay = {
     ...overlay,
+    stageLastN: stageGridOf(overlay.stageLastN),
+    autoPfDefaultByRange: pfRangeFloorsOf(overlay.autoPfDefaultByRange),
     ...blockAddAutoSettings(overlay.blockAddLastN, overlay.blockAddAutoMin),
     relateConfigs: relateConfigs(overlay.relateConfigs),
     relationLanes: relationLanesOf(overlay.relationLanes),
