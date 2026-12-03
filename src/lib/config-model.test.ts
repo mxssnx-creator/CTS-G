@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, SIGNAL_RANGES, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, SIGNAL_RANGES, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
@@ -10,7 +10,7 @@ test("Settings can render default and legacy signal entries without missing sele
   assert.deepEqual(overlayFromCts(cts()).signalConfigs, DEFAULT_OVERLAY.signalConfigs);
   for (const entry of DEFAULT_OVERLAY.signalConfigs) {
     assert.equal(entry.enabled, true);
-    assert.deepEqual(entry.sources, DEFAULT_SIGNAL_SOURCES);
+    assert.deepEqual(entry.sources, SIGNAL_KEEP);   // shipped: the four sources kept after the 2026-11-25 sweep
     assert.deepEqual(entry.ranges, SIGNAL_RANGES);
   }
   const legacy = [{ label: "legacy", enabled: false, timeframes: [15] }] as typeof DEFAULT_OVERLAY.signalConfigs;

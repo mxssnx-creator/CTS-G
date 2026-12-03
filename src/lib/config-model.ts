@@ -621,7 +621,7 @@ export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
 };
 
 /** Sources kept after the 2026-11-25 12-symbol sweep (docs/verification/signals-sources-20261125.md). */
-const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
+export const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
   { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
