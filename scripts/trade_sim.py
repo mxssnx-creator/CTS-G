@@ -198,6 +198,7 @@ def main() -> int:
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--eval-workers", type=int, default=0, help="forked workers for the hourly gate pass (0 = every CPU, 1 = in process)")
     ap.add_argument("--out", default="")
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
@@ -311,133 +312,180 @@ def main() -> int:
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
     slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
-    evals = []
-    stage_evals = []
-    auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
-    for now in slots:
-        auto.apply(book, now)
-        hv = collections.defaultdict(float)
-        stage_rows = collections.defaultdict(lambda: collections.defaultdict(float))
-        for st in book.by_idx:
-            # Effective Base PF must describe Base-passing Sets, independently
-            # of whether their later Main/Real windows already pass.
-            ok, key, n, gpf = sg.gate_base(book, tapes, st, now, coordinate=False)
-            keys = by_set_group[st.idx]
-            for k in keys:
-                groups[k]["set_evals"] += 1
-            if a.stage_details and book.stage_grid:
-                result = sg.grid_at(book, tapes, st, now)
-                counts = result.counts
-                for key in keys:
-                    groups[key]["full_base_evals"] += bool(counts[0].sample_full)
-                for depth, (stage, lane) in enumerate(zip(sg.STAGES, counts)):
-                    if not lane.evaluated:
-                        continue
-                    for dimension, group in keys:
-                        if dimension not in ("all", "indication", "type", "tprange", "side"):
+    def evaluate_slots(slot_list, groups, offset=0):
+        evals, stage_evals = [], []
+        auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
+        for now in slot_list:
+            auto.apply(book, now)
+            hv = collections.defaultdict(float)
+            stage_rows = collections.defaultdict(lambda: collections.defaultdict(float))
+            for st in book.by_idx:
+                # Effective Base PF must describe Base-passing Sets, independently
+                # of whether their later Main/Real windows already pass.
+                ok, key, n, gpf = sg.gate_base(book, tapes, st, now, coordinate=False)
+                keys = by_set_group[st.idx]
+                for k in keys:
+                    groups[k]["set_evals"] += 1
+                if a.stage_details and book.stage_grid:
+                    result = sg.grid_at(book, tapes, st, now)
+                    counts = result.counts
+                    for key in keys:
+                        groups[key]["full_base_evals"] += bool(counts[0].sample_full)
+                    for depth, (stage, lane) in enumerate(zip(sg.STAGES, counts)):
+                        if not lane.evaluated:
                             continue
-                        sr = stage_rows[(dimension, group, stage)]
-                        sr["evaluated"] += lane.evaluated
-                        sr["passed"] += lane.qualified
-                        sr["samples_full"] += lane.sample_full
-                        sr["samples_insufficient"] += lane.evaluated - lane.sample_full
-                        sr["gp"] += lane.gain
-                        sr["gl"] += lane.loss
-                        sr["orders"] += lane.orders
-                        if depth < len(result.post_evidence):
-                            post = result.post_evidence[depth]
-                            sr["post_gp"] += post.gain
-                            sr["post_gl"] += post.loss
-                            sr["post_orders"] += post.count
-                        if depth == 0 and ok:
-                            base = result.validated_base
-                            sr["validated_base_gp"] += base.gain
-                            sr["validated_base_gl"] += base.loss
-                            sr["validated_base_orders"] += base.count
-            elif a.stage_details:
-                readiness = {}
-                figures = sg.window_figures(book, tapes, st, now, samples=readiness)
-                for key in keys:
-                    groups[key]['full_base_evals'] += bool(readiness.get('baseLong', {}).get('full'))
-                for stage, value in figures.items():
-                    if value is None:
-                        continue
-                    passed, gain, loss, count = value
-                    for dimension, group in keys:
-                        if dimension not in ("all", "indication", "type", "tprange", "side"):
+                        for dimension, group in keys:
+                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                                continue
+                            sr = stage_rows[(dimension, group, stage)]
+                            sr["evaluated"] += lane.evaluated
+                            sr["passed"] += lane.qualified
+                            sr["samples_full"] += lane.sample_full
+                            sr["samples_insufficient"] += lane.evaluated - lane.sample_full
+                            sr["gp"] += lane.gain
+                            sr["gl"] += lane.loss
+                            sr["orders"] += lane.orders
+                            if depth < len(result.post_evidence):
+                                post = result.post_evidence[depth]
+                                sr["post_gp"] += post.gain
+                                sr["post_gl"] += post.loss
+                                sr["post_orders"] += post.count
+                            if depth == 0 and ok:
+                                base = result.validated_base
+                                sr["validated_base_gp"] += base.gain
+                                sr["validated_base_gl"] += base.loss
+                                sr["validated_base_orders"] += base.count
+                elif a.stage_details:
+                    readiness = {}
+                    figures = sg.window_figures(book, tapes, st, now, samples=readiness)
+                    for key in keys:
+                        groups[key]['full_base_evals'] += bool(readiness.get('baseLong', {}).get('full'))
+                    for stage, value in figures.items():
+                        if value is None:
                             continue
-                        sr = stage_rows[(dimension, group, stage)]
-                        sr["evaluated"] += 1
-                        sr["passed"] += bool(passed)
-                        sample = readiness.get(stage)
-                        if sample:
-                            sr["samples_full"] += sample["full"]
-                            sr["samples_insufficient"] += not sample["full"]
-                            sr["requested_orders"] += sample["requested"]
-                            sr["available_orders"] += min(sample["available"], sample["requested"])
-                        if passed:
-                            sr["gp"] += gain
-                            sr["gl"] += loss
-                            sr["orders"] += count
-            if not ok:
-                continue
-            executable = bool(sg.gate_metrics(book, tapes, st, now)[0])
-            hv["executable"] += executable
-            if book.stage_grid:
-                base = sg.grid_at(book, tapes, st, now).counts[0]
-                gp, gl, evidence_n = base.gain, base.loss, base.orders
-            else:
-                _tx, _te, pp = tapes.window(st.idx, now, sg.evidence_s(book), book.win(st).base_long)
-                gp = sum(x - cf for x in pp if x - cf > 0)
-                gl = -sum(x - cf for x in pp if x - cf < 0)
-                evidence_n = len(pp)
-            # A trade already open at validation was not admitted by that
-            # decision. Select the earliest later entries rather than the
-            # first closes, with stable symbol order when entries share a minute.
-            future = future_tapes.window(st.idx, now, max(nxt_ns))
-            nxt = {m: future[:m] for m in nxt_ns}
-            for k in keys:
-                g = groups[k]
-                g["valid_evals"] += 1
-                g["executable_evals"] += executable
-                g["in_gp"] += gp
-                g["in_gl"] += gl
-                g["in_n"] += evidence_n
+                        passed, gain, loss, count = value
+                        for dimension, group in keys:
+                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                                continue
+                            sr = stage_rows[(dimension, group, stage)]
+                            sr["evaluated"] += 1
+                            sr["passed"] += bool(passed)
+                            sample = readiness.get(stage)
+                            if sample:
+                                sr["samples_full"] += sample["full"]
+                                sr["samples_insufficient"] += not sample["full"]
+                                sr["requested_orders"] += sample["requested"]
+                                sr["available_orders"] += min(sample["available"], sample["requested"])
+                            if passed:
+                                sr["gp"] += gain
+                                sr["gl"] += loss
+                                sr["orders"] += count
+                if not ok:
+                    continue
+                executable = bool(sg.gate_metrics(book, tapes, st, now)[0])
+                hv["executable"] += executable
+                if book.stage_grid:
+                    base = sg.grid_at(book, tapes, st, now).counts[0]
+                    gp, gl, evidence_n = base.gain, base.loss, base.orders
+                else:
+                    _tx, _te, pp = tapes.window(st.idx, now, sg.evidence_s(book), book.win(st).base_long)
+                    gp = sum(x - cf for x in pp if x - cf > 0)
+                    gl = -sum(x - cf for x in pp if x - cf < 0)
+                    evidence_n = len(pp)
+                # A trade already open at validation was not admitted by that
+                # decision. Select the earliest later entries rather than the
+                # first closes, with stable symbol order when entries share a minute.
+                future = future_tapes.window(st.idx, now, max(nxt_ns))
+                nxt = {m: future[:m] for m in nxt_ns}
+                for k in keys:
+                    g = groups[k]
+                    g["valid_evals"] += 1
+                    g["executable_evals"] += executable
+                    g["in_gp"] += gp
+                    g["in_gl"] += gl
+                    g["in_n"] += evidence_n
+                    for m, v in nxt.items():
+                        g[f"n{m}_gp"] += sum(x for x in v if x > 0)
+                        g[f"n{m}_gl"] += -sum(x for x in v if x < 0)
+                        g[f"n{m}_n"] += len(v)
+                    g["min_n"] = min(g["min_n"], n)
+                hv["valid"] += 1
                 for m, v in nxt.items():
-                    g[f"n{m}_gp"] += sum(x for x in v if x > 0)
-                    g[f"n{m}_gl"] += -sum(x for x in v if x < 0)
-                    g[f"n{m}_n"] += len(v)
-                g["min_n"] = min(g["min_n"], n)
-            hv["valid"] += 1
-            for m, v in nxt.items():
-                hv[f"n{m}_gp"] += sum(x for x in v if x > 0)
-                hv[f"n{m}_gl"] += -sum(x for x in v if x < 0)
-            hv["in_gp"] += gp
-            hv["in_gl"] += gl
-            hv["min_n"] = n if not hv.get("min_n") else min(hv["min_n"], n)
-        evals.append({"t": now, "valid": int(hv["valid"]), "valid_pct": round(100.0 * hv["valid"] / len(book.by_idx), 2),
-                      "learned_set_floors": len(book.set_floor_auto),
-                      "executable": int(hv["executable"]), "executable_pct": round(100.0 * hv["executable"] / len(book.by_idx), 2),
-                      "eff_pf": pf(hv["in_gp"], hv["in_gl"]), "min_n": int(hv.get("min_n") or 0),
-                      "next": {str(m): pf(hv[f"n{m}_gp"], hv[f"n{m}_gl"]) for m in nxt_ns}})
-        for (dimension, group, stage), sr in sorted(stage_rows.items()):
-            stage_evals.append({"t": now, "dimension": dimension, "group": group, "stage": stage,
-                                "evaluated": int(sr["evaluated"]), "passed": int(sr["passed"]),
-                                "passed_pct": round(100 * sr["passed"] / sr["evaluated"], 3),
-                                "selection_pf": pf(sr["gp"], sr["gl"]), "orders": int(sr["orders"]),
-                                "samples_full": int(sr["samples_full"]),
-                                "samples_insufficient": int(sr["samples_insufficient"]),
-                                "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3),
-                                "requested_orders": int(sr["requested_orders"]),
-                                "available_orders": int(sr["available_orders"]),
-                                **({"post_paper": sg.se.stage_grid.Evidence(
-                                    int(sr["post_orders"]), sr["post_gp"], sr["post_gl"]).report()}
-                                   if book.stage_grid else {}),
-                                **({"validated_base_paper": sg.se.stage_grid.Evidence(
-                                    int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
-                                   if book.stage_grid and stage == "base" else {}),
-                                "gain": sr["gp"], "loss": sr["gl"]})
-        print(f"evaluation {len(evals)}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
+                    hv[f"n{m}_gp"] += sum(x for x in v if x > 0)
+                    hv[f"n{m}_gl"] += -sum(x for x in v if x < 0)
+                hv["in_gp"] += gp
+                hv["in_gl"] += gl
+                hv["min_n"] = n if not hv.get("min_n") else min(hv["min_n"], n)
+            evals.append({"t": now, "valid": int(hv["valid"]), "valid_pct": round(100.0 * hv["valid"] / len(book.by_idx), 2),
+                          "learned_set_floors": len(book.set_floor_auto),
+                          "executable": int(hv["executable"]), "executable_pct": round(100.0 * hv["executable"] / len(book.by_idx), 2),
+                          "eff_pf": pf(hv["in_gp"], hv["in_gl"]), "min_n": int(hv.get("min_n") or 0),
+                          "next": {str(m): pf(hv[f"n{m}_gp"], hv[f"n{m}_gl"]) for m in nxt_ns}})
+            for (dimension, group, stage), sr in sorted(stage_rows.items()):
+                stage_evals.append({"t": now, "dimension": dimension, "group": group, "stage": stage,
+                                    "evaluated": int(sr["evaluated"]), "passed": int(sr["passed"]),
+                                    "passed_pct": round(100 * sr["passed"] / sr["evaluated"], 3),
+                                    "selection_pf": pf(sr["gp"], sr["gl"]), "orders": int(sr["orders"]),
+                                    "samples_full": int(sr["samples_full"]),
+                                    "samples_insufficient": int(sr["samples_insufficient"]),
+                                    "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3),
+                                    "requested_orders": int(sr["requested_orders"]),
+                                    "available_orders": int(sr["available_orders"]),
+                                    **({"post_paper": sg.se.stage_grid.Evidence(
+                                        int(sr["post_orders"]), sr["post_gp"], sr["post_gl"]).report()}
+                                       if book.stage_grid else {}),
+                                    **({"validated_base_paper": sg.se.stage_grid.Evidence(
+                                        int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
+                                       if book.stage_grid and stage == "base" else {}),
+                                    "gain": sr["gp"], "loss": sr["gl"]})
+            print(f"evaluation {offset + len(evals)}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
+        return evals, stage_evals
+
+    evals, stage_evals = [], []
+    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
+    if workers > 1 and hasattr(os, "fork"):
+        # hours are independent (Auto floors are learned from the orders closed before each hour), so contiguous blocks of hours run in forked
+        # children that inherit the frozen replay; their rows come back in hour order, their group sums are merged below
+        size = -(-len(slots) // workers)
+        blocks = [(i, slots[i:i + size]) for i in range(0, len(slots), size)]
+        pipes = []
+        for offset, block in blocks:
+            r, w = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                code = 1
+                try:
+                    os.close(r)
+                    child_groups = {k: collections.defaultdict(float, v) for k, v in groups.items()}
+                    result = evaluate_slots(block, child_groups, offset)
+                    with os.fdopen(w, "wb") as out:
+                        pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}), out, protocol=pickle.HIGHEST_PROTOCOL)
+                    code = 0
+                finally:
+                    os._exit(code)
+            os.close(w)
+            pipes.append((pid, r))
+        merged = []
+        for pid, r in pipes:
+            with os.fdopen(r, "rb") as stream:
+                data = stream.read()
+            _, status = os.waitpid(pid, 0)
+            if status or not data:
+                raise RuntimeError("an evaluation worker failed; rerun with --eval-workers 1")
+            merged.append(pickle.loads(data))
+        for (ev, sev), child_groups in merged:
+            evals += ev
+            stage_evals += sev
+            for k, v in child_groups.items():
+                g = groups[k]
+                for field, value in v.items():
+                    if field == "min_n":
+                        g[field] = min(g[field], value)
+                    elif field != "sets":
+                        g[field] += value
+        sg.AutoFloors(book, tapes).apply(book, slots[-1])      # leave the book in the state the last hour's pass leaves it in
+    else:
+        evals, stage_evals = evaluate_slots(slots, groups)
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
     del auto  # release the completed reporting learner before execution creates its own
 
