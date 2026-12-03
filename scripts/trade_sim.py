@@ -314,7 +314,7 @@ def main() -> int:
     slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
     def evaluate_slots(slot_list, groups, offset=0):
         evals, stage_evals = [], []
-        auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
+        auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
         for now in slot_list:
             auto.apply(book, now)
             hv = collections.defaultdict(float)
@@ -487,7 +487,6 @@ def main() -> int:
     else:
         evals, stage_evals = evaluate_slots(slots, groups)
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
-    del auto  # release the completed reporting learner before execution creates its own
 
     coordinator = None
     if a.axis_current:
