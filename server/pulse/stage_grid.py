@@ -292,16 +292,21 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors")
+                 "learned_floors", "neg_n", "pos_n")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
         self.times = times = tuple(owner.closes[i] for i in ids)
         self.values = values = tuple(owner.nets[i] for i in ids)
         self.gains, self.losses = [0.0], [0.0]
+        # Prefix counts of losing and winning results: a window with none of one kind has exactly 0.0 of it,
+        # which is what math.fsum of an empty selection returns, so the exact repair below can be skipped.
+        self.neg_n, self.pos_n = [0], [0]
         for net in values:
             self.gains.append(self.gains[-1] + max(net, 0.0))
             self.losses.append(self.losses[-1] + max(-net, 0.0))
+            self.neg_n.append(self.neg_n[-1] + (net < 0))
+            self.pos_n.append(self.pos_n[-1] + (net > 0))
         self.sign = 1 if values and all(v > NEG_EPS for v in values) else (
             -1 if values and all(v < -NEG_EPS for v in values) else 0
         )
@@ -319,9 +324,11 @@ class _Tape:
         loss = self.losses[end] - self.losses[start]
         # Avoid cancellation of a tiny but nonzero window after large earlier values.
         if self.losses[end] > 0 and loss <= 1e-10 * self.losses[end]:
-            loss = math.fsum(-v for v in self.values[start:end] if v < 0)
+            loss = (math.fsum(-v for v in self.values[start:end] if v < 0)
+                    if self.neg_n[end] != self.neg_n[start] else 0.0)
         if self.gains[end] > 0 and gain <= 1e-10 * self.gains[end]:
-            gain = math.fsum(v for v in self.values[start:end] if v > 0)
+            gain = (math.fsum(v for v in self.values[start:end] if v > 0)
+                    if self.pos_n[end] != self.pos_n[start] else 0.0)
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:

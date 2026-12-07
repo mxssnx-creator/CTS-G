@@ -666,6 +666,8 @@ def main(argv=None):
     ap.add_argument("--heartbeat-seconds", type=float, default=60)
     ap.add_argument("--history-hours", type=int,
                     help="evaluation hours; earlier stage context and warmup must fit the 72h test budget")
+    ap.add_argument("--preserve-strategy-grid", action="store_true",
+                    help="use the supplied overlay's step bounds and range switches")
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--max-active", type=int, help="lower the native position cap for this demo session")
     ap.add_argument("--max-entry-orders", type=int, help="maximum entry orders dispatched over the entire session")

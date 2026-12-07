@@ -620,10 +620,12 @@ export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
   stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"],
 };
 
+/** Sources kept after the 2026-11-25 12-symbol sweep (docs/verification/signals-sources-20261125.md). */
+export const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", timeframes: [1, 5] },
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", sources: [...SIGNAL_KEEP], timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
 ];
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
