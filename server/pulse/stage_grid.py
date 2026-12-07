@@ -332,19 +332,7 @@ class _Tape:
         cached = self.learned_floors.get(key)
         if cached is not None:
             return cached
-        if self.decisions is None:
-            self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
-        pairs = []
-        for i in range(first, stop):
-            lo, hi = self.decisions[i]
-            hi -= offset
-            if hi - lo < size:
-                continue
-            _, gain, loss = self.evidence(size, hi)
-            if kind == "negative":
-                gain, loss = loss, gain
-            if gain > 0 and (kind not in SIGN_MODES or gain - loss > NEG_EPS):
-                pairs.append((gain / loss if loss > 0 else math.inf, self.values[i]))
+        pairs = self.training_pairs(first, stop, size, offset, kind)
         fit = auto_set_pf.fit(pairs, policy.minimum, fallback, policy.candidates, policy.tolerance,
                               policy.orders_factor)
         floor = fallback if fit is None else fit
@@ -421,7 +409,7 @@ class _Tape:
         self.masks[key] = mask
         return mask
 
-    def vector_mask(self, size: int, offset: int, kind: str) -> int:
+    def numeric_arrays(self):
         if self.numeric is None:
             times = np.asarray(self.times)
             entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
@@ -434,7 +422,51 @@ class _Tape:
             self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
                             np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
                             local_floors, entry_hours)
-        first, ends, gains, losses, local_floors, entry_hours = self.numeric
+        return self.numeric
+
+    def training_pairs(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:
+        """(entry PF, result) of every training decision in [first, stop): the same numbers, in the same order, as the plain loop
+        (window gain / loss from the prefix sums, a cancelled tiny window re-summed exactly), built in numpy for a long tape."""
+        if np is not None and stop - first >= 32:
+            lo, ends, gains, losses, _, _ = self.numeric_arrays()
+            hi = ends[first:stop] - offset
+            rows = np.flatnonzero(hi - lo[first:stop] >= size)
+            right = hi[rows]
+            left = right - size
+            gain, loss = gains[right] - gains[left], losses[right] - losses[left]
+            bad = ((losses[right] > 0) & (loss <= 1e-10 * losses[right])) | ((gains[right] > 0) & (gain <= 1e-10 * gains[right]))
+            for j in np.flatnonzero(bad):                       # the rare cancelled window: the exact re-sum of the plain path
+                _, g, l = self.evidence(size, int(right[j]))
+                gain[j], loss[j] = g, l
+            if kind == "negative":
+                gain, loss = loss, gain
+            keep = gain > 0
+            if kind in SIGN_MODES:
+                keep &= (gain - loss) > NEG_EPS
+            idx = rows[keep] + first
+            g, l = gain[keep], loss[keep]
+            pf = np.full(len(g), math.inf)
+            pos = l > 0
+            pf[pos] = g[pos] / l[pos]
+            values = np.asarray(self.values)
+            return list(zip(pf.tolist(), values[idx].tolist()))
+        if self.decisions is None:
+            self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
+        pairs = []
+        for i in range(first, stop):
+            lo, hi = self.decisions[i]
+            hi -= offset
+            if hi - lo < size:
+                continue
+            _, gain, loss = self.evidence(size, hi)
+            if kind == "negative":
+                gain, loss = loss, gain
+            if gain > 0 and (kind not in SIGN_MODES or gain - loss > NEG_EPS):
+                pairs.append((gain / loss if loss > 0 else math.inf, self.values[i]))
+        return pairs
+
+    def vector_mask(self, size: int, offset: int, kind: str) -> int:
+        first, ends, gains, losses, local_floors, entry_hours = self.numeric_arrays()
         valid = ends - first >= offset + size
         rows = np.flatnonzero(valid)
         right = ends[rows] - offset
