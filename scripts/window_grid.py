@@ -288,11 +288,15 @@ MEMO: Dict[str, Dict] = {"base": {}, "chain": {}, "eval": {}}
 _GATE_BASE, _CHAIN_AT, _BASE_EVAL = sg.gate_base, sg.chain_at, sg.base_eval
 
 
-def _gate_base_memo(book, tapes, st, now, coordinate=True):
-    k = (st.idx, now, bool(coordinate))              # the verdict with and without the minimal window's entry coordination are two answers
+def _gate_base_memo(book, tapes, st, now, coordinate=True, *, report_only=False):
+    k = (st.idx, now, bool(coordinate), bool(report_only))  # coordination and report materialization are independent query modes
     v = MEMO["base"].get(k)
     if v is None:
-        v = MEMO["base"][k] = _GATE_BASE(book, tapes, st, now, coordinate=coordinate)
+        if report_only:
+            v = _GATE_BASE(book, tapes, st, now, coordinate=coordinate, report_only=True)
+        else:
+            v = _GATE_BASE(book, tapes, st, now, coordinate=coordinate)
+        MEMO["base"][k] = v
     return v
 
 

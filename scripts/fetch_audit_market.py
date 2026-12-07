@@ -90,8 +90,8 @@ def main():
                           help="fetch N eligible crypto USDT contracts ranked by public 24h quote volume")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
-    if not 25 <= a.hours <= 72:
-        p.error("history must be between 25 and 72 hours")
+    if not 25 <= a.hours <= 96:
+        p.error("history must be between 25 and 96 hours")
     target = Path(a.out)
     target.mkdir(parents=True, exist_ok=True)
     contracts = {r["symbol"]: r for r in get("/openApi/swap/v2/quote/contracts")}
