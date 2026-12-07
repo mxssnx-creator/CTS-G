@@ -165,6 +165,40 @@ class StageGridTest(unittest.TestCase):
             self.assertFalse(grid_at(book, tapes, st, now).ready)
             self.assertEqual(history.call_count, 2)
 
+    def test_report_only_grid_cache_keeps_summaries_and_releases_order_streams(self):
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 120, "histLookbackAuto": False,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}})
+        st = book.by_idx[0]
+        now = 48 * 3600.0
+        closes = [now - 60 * i for i in range(73, 0, -1)]
+        entries = [t - 30 for t in closes]
+        gross = [.01] * len(closes)
+        tapes = SimpleNamespace(by_set={st.idx: (closes, entries, gross)}, cf=.001)
+
+        with patch.object(book, "grid_history", wraps=book.grid_history) as history:
+            compact = grid_at(book, tapes, st, now, report_only=True)
+            self.assertTrue(compact.ready)
+            self.assertEqual(compact.streams, ())
+            self.assertEqual(compact.row_ids, ())
+            self.assertEqual(compact.validated_base_ids, ())
+            self.assertEqual(compact.stream_sizes, ())
+            self.assertEqual(len(compact.post_evidence), len(sg.STAGES))
+            self.assertIs(grid_at(book, tapes, st, now + 1, streams=False), compact)
+            self.assertEqual(history.call_count, 1)
+
+            full = grid_at(book, tapes, st, now + 1, streams=True)
+            self.assertTrue(full.streams)
+            self.assertEqual(compact.counts, full.counts)
+            self.assertEqual(compact.path, full.path)
+            self.assertEqual(compact.evidence, full.evidence)
+            self.assertEqual(compact.post_evidence, full.post_evidence)
+            self.assertEqual(compact.validated_base, full.validated_base)
+            self.assertEqual(compact.stream_sizes, ())
+            self.assertEqual(history.call_count, 2)
+
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
             file = Path(dirname) / "signal.pkl"
@@ -447,6 +481,9 @@ class StageGridTest(unittest.TestCase):
                                            book.pf_step_auto_n, book.pf_set_auto_min, 1.24,
                                            book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
         self.assertEqual(model.at(early + 3600), updated.at(early + 3600))
+        AutoFloors(book, SimpleNamespace(by_set=by_set, cf=cost), retain_grid_models=False).apply(book, now)
+        self.assertEqual(book.set_floor_auto, native)
+        self.assertEqual(book._grid_auto_models, {})
 
     def test_packed_auto_pf_matches_training_window_observations(self):
         rng = random.Random(53)

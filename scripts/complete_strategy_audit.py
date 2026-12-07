@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native Axis admission and independent Block/DCA counterfactuals on 50 symbols.
+"""Native Axis admission and independent Block/DCA counterfactuals.
 
 Each overlay is compared against its own identical parents at equal original
 base notional. No strategy's parent is counted twice in a combined total.
@@ -39,6 +39,8 @@ def block_arms(shipped):
 def main():
     ap=argparse.ArgumentParser()
     for name in ['data','cache','parents','patch-file','out']:ap.add_argument('--'+name,required=True)
+    ap.add_argument('--symbols',type=int,default=50,
+                    help='number of fixed-universe market histories in the saved replay')
     ap.add_argument('--compare-axis',action='store_true')
     ap.add_argument('--indexed-stage',action='store_true')
     args=ap.parse_args()
@@ -50,7 +52,7 @@ def main():
     from block_coordination_study import simulate as block_sim
     from coord_engine import Coordinator
     from stack_eval import summarize,dca_rungs,admit_dca_candidates,add_notional_weight
-    t0=time.monotonic();names,bars,times=sg.load_bars(args.data,50);book=sg.make_book();overlay=sg.replay_overlay()
+    t0=time.monotonic();names,bars,times=sg.load_bars(args.data,args.symbols);book=sg.make_book();overlay=sg.replay_overlay()
     manifest=replay_cache.fingerprint(args.data,names,overlay,sg.PULSE,sg.__file__)
     saved=pickle.load(open(args.parents,'rb'))
     if saved['fingerprint']!=manifest or saved['axis']!='overlay':raise ValueError('parents differ from current verified replay')

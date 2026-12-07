@@ -239,7 +239,8 @@ def window_grid_runs_the_process_without_negative_windows_and_minimal_both():
 def window_grid_memo_wrappers_take_what_the_stage_eval_functions_take():
     """window_grid swaps stage_eval's gate_base / chain_at / base_eval for memoised wrappers. A wrapper that takes fewer arguments than the function it replaces
     crashes the whole grid when stage_eval calls it the new way (found 2026-11-02: validation_lane asks gate_base for coordinate=False, the wrapper had no such
-    argument, every grid died on its first hour), and a wrapper that ignores an argument serves one answer for two questions."""
+    argument, every grid died on its first hour), and a wrapper that ignores an argument serves one answer for two questions. Report-only materialization
+    is also part of the memo identity so a compact report result cannot satisfy a later full-stream query."""
     import inspect
     import window_grid as WGR
     import stage_eval as sg
@@ -248,17 +249,20 @@ def window_grid_memo_wrappers_take_what_the_stage_eval_functions_take():
     # the verdict with and without the minimal window's coordination are two answers, served from two memo entries
     seen = []
     real, WGR.MEMO["base"] = WGR._GATE_BASE, {}
-    WGR._GATE_BASE = lambda book, tapes, st, now, coordinate=True: seen.append(coordinate) or (coordinate, now)
+    WGR._GATE_BASE = lambda book, tapes, st, now, coordinate=True, *, report_only=False: seen.append((coordinate, report_only)) or (coordinate, now, report_only)
     try:
         import types
         st = types.SimpleNamespace(idx=3)
-        a, b = WGR._gate_base_memo(None, None, st, 100.0, coordinate=True), WGR._gate_base_memo(None, None, st, 100.0, coordinate=False)
-        again = WGR._gate_base_memo(None, None, st, 100.0, coordinate=False)
+        a = WGR._gate_base_memo(None, None, st, 100.0, coordinate=True)
+        b = WGR._gate_base_memo(None, None, st, 100.0, coordinate=False)
+        compact = WGR._gate_base_memo(None, None, st, 100.0, coordinate=False, report_only=True)
+        again = WGR._gate_base_memo(None, None, st, 100.0, coordinate=False, report_only=True)
     finally:
         WGR._GATE_BASE = real
         WGR.MEMO["base"].clear()
-    ok = not any(missing.values()) and a != b and again == b and seen == [True, False]
-    return ok, f"parameters the wrapper lacks: {missing}; coordinate True/False answered {a}/{b}, the repeat served from the memo={again == b and seen == [True, False]}"
+    ok = (not any(missing.values()) and a != b and compact != b and again == compact
+          and seen == [(True, False), (False, False), (False, True)])
+    return ok, f"parameters the wrapper lacks: {missing}; coordinate True/False answered {a}/{b}, report-only={compact}, repeat served from the memo={again == compact}"
 
 
 CHECKS = [

@@ -77,6 +77,48 @@ def held_positions_consume_axis_slots_until_the_end():
     return ok, f"entries/open rows={counts}, reused original single-candidate tapes={observed_signal_tapes}"
 
 
+def stage_grid_does_not_skip_axis_admission():
+    from stage_grid import StageGrid
+
+    b = se.SetBook()
+    b.load(overlay(**{**SMALL, "stagesEnabled": False, "mainGateEnabled": False,
+        "setStepMax": 2, "setSlRatios": [1], "groupGate": False,
+        "minPfStepAuto": False, "timeStopS": 21600}))
+    st = next(x for x in b.by_idx if x.kind == "base" and x.side in (0, 1))
+    st.idx = 0
+    b.by_idx, b.packs = [st], [st.pack]
+    b.stage_grid = StageGrid.from_settings({})
+    hour = float(int(T0) // 3600 * 3600)
+    names = ["A-USDT"]
+    bars = {names[0]: [[100., 100., 100., 100., 1.] for _ in range(60)]}
+    times = {names[0]: [int(hour) + i * 60 for i in range(60)]}
+    shadow = {names[0]: (0, {st.pack: [1] + [0] * 59}, {st.pack: [.9] * 60}, {})}
+    saved = sg.gate_metrics, sg.axis_judge, sg.grid_at, se.SetLane.scan
+    judged, entered = [], []
+
+    def deny_axis(*args, **kwargs):
+        judged.append(args[3].id)
+        return False, 0.0, 1.0
+
+    def scan(lane, *args, **kwargs):
+        entered.append(lane.symbol)
+        return []
+
+    try:
+        sg.gate_metrics = lambda *_: (True, (True, 2., 1, 0, 0), 1, 2.)
+        sg.axis_judge = deny_axis
+        sg.grid_at = lambda *_args, **_kwargs: types.SimpleNamespace(path=())
+        se.SetLane.scan = scan
+        coord = types.SimpleNamespace(slot_cap=lambda *a, **kw: 1)
+        sg.execute(b, names, bars, times, shadow,
+            types.SimpleNamespace(cf=b.cost_pct / 100), [hour],
+            refresh_s=0, axis_coord=coord)
+    finally:
+        sg.gate_metrics, sg.axis_judge, sg.grid_at, se.SetLane.scan = saved
+    ok = bool(judged) and not entered
+    return ok, f"Axis checks={judged}; admitted entries after Axis denial={entered}"
+
+
 CHECKS = [("replay-runtime." + fn.__name__.replace("_", "-"), fn) for fn in (
     axis_windows_follow_settlement_order, held_positions_consume_axis_slots_until_the_end,
-    realized_hours_do_not_borrow_future_closes)]
+    stage_grid_does_not_skip_axis_admission, realized_hours_do_not_borrow_future_closes)]

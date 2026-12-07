@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from itertools import product
 import math
@@ -710,7 +710,8 @@ class StageHistory:
             tape = self.child(tape, tape.child_mask(w, depth))
         return None
 
-    def evaluate(self, now: float, *, streams: bool = False, limit: int | None = None) -> GridResult:
+    def evaluate(self, now: float, *, streams: bool = False, summary_only: bool = False,
+                 limit: int | None = None) -> GridResult:
         right = bisect_left(self.closes, now)
         if right - bisect_left(self.closes, now - self.lookback, 0, right) < self.grid.sample_bounds[0, 0][0]:
             return self.grid.insufficient()
@@ -779,7 +780,7 @@ class StageHistory:
                     paths[key] = (first, copies + 1)
 
             for (long, mask), (first, copies) in paths.items():
-                if streams and depth == 0:
+                if (streams or summary_only) and depth == 0:
                     validated_base_mask |= mask
                 if depth == len(STAGES) - 2 and self.window_auto is None:
                     max_window = bounds[depth + 1, long][1]
@@ -800,6 +801,20 @@ class StageHistory:
         finally:
             walk.cache_clear()
             last_stage.cache_clear()
+        if summary_only:
+            post = []
+            if result.path:
+                for tape in self.related_tapes(result.path, root):
+                    start, end = tape.indices(now)
+                    post.append(tape.evidence(end - start, end))
+            base = Evidence()
+            if validated_base_mask:
+                low, high = root.indices(now)
+                base_ids = self.latest_members(root, validated_base_mask, low, high, high - low)
+                base_net = [self.nets[i] for i in base_ids]
+                base = Evidence(len(base_ids), math.fsum(x for x in base_net if x > 0),
+                                math.fsum(-x for x in base_net if x < 0))
+            return replace(result, post_evidence=tuple(post), validated_base=base)
         if streams and result.path:
             row_ids, post = [], []
             for tape in self.related_tapes(result.path, root):

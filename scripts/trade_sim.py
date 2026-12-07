@@ -41,6 +41,7 @@ import sys
 import time
 import resource
 import pickle
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -287,13 +288,33 @@ def main() -> int:
     if a.last_hours:
         lo, hi = hours[-a.last_hours], hours[-1] + 3600
     run_hours = [h for h in hours if lo <= h < hi]
-    n_chk, bad = sg.self_check(book, tapes, run_hours, samples=60)
+    floor_schedule = None
+    if book.grid_auto_enabled():
+        print(f"precomputing causal Auto floors for {len(run_hours)} report hours", flush=True)
+        floor_schedule = {}
+        floor_fit = sg.AutoFloors(book, tapes, retain_grid_models=False)
+        for i, hour in enumerate(run_hours, 1):
+            floor_fit.apply(book, hour)
+            floor_schedule[int(hour)] = {"set_floor_auto": dict(book.set_floor_auto),
+                                         "step_floor_auto": dict(book.step_floor_auto),
+                                         "step_sl_auto": dict(book.step_sl_auto)}
+            if i == 1 or i % 4 == 0 or i == len(run_hours):
+                print(f"Auto floors {i}/{len(run_hours)}", flush=True)
+        print("causal Auto-floor schedule ready", flush=True)
+    n_chk, bad = sg.self_check(book, tapes, run_hours, samples=60, floor_schedule=floor_schedule)
     print(f"symbols={len(names)} sets={len(book.by_idx)} hours={len(run_hours)} ({'last %d h' % a.last_hours if a.last_hours else 'sealed' if a.sealed else 'development'}) "
           f"{time.strftime('%m-%d %H:%M', time.gmtime(lo))}..{time.strftime('%m-%d %H:%M', time.gmtime(hi))} UTC "
           f"self-check {n_chk - bad}/{n_chk} gate+rank match the engine  [{time.time() - t0:.0f}s]", flush=True)
     if bad:
         print("the simulated gate or ranking differs from the engine: numbers below would not be the engine's")
         return 1
+    # The offline evaluator needs the learned floor maps, not native held-grid
+    # model objects. Drop any leftover models before forking report workers.
+    if book.stage_grid:
+        book._grid_auto_models.clear()
+    # The parity samples are no longer needed. Do not copy their cached query
+    # results into every forked hourly worker.
+    tapes.__dict__.pop("_exec_grid_query", None)
 
     groups = {}            # key -> stats
     by_set_group = {}
@@ -314,20 +335,28 @@ def main() -> int:
     slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
     def evaluate_slots(slot_list, groups, offset=0):
         evals, stage_evals = [], []
-        auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
+        auto = sg.AutoFloors(book, tapes, retain_grid_models=False)  # Keep the learned values; StageHistory owns the per-entry fits.
         for now in slot_list:
-            auto.apply(book, now)
+            if floor_schedule is None:
+                auto.apply(book, now)
+            else:
+                sg.apply_floor_snapshot(book, floor_schedule, now)
             hv = collections.defaultdict(float)
             stage_rows = collections.defaultdict(lambda: collections.defaultdict(float))
-            for st in book.by_idx:
+            for set_position, st in enumerate(book.by_idx, 1):
+                if set_position == 1 or set_position % 10000 == 0:
+                    stamp = time.strftime("%Y-%m-%d %H:%M", time.gmtime(now))
+                    print(f"evaluating {stamp} UTC: Set {set_position}/{len(book.by_idx)}", flush=True)
                 # Effective Base PF must describe Base-passing Sets, independently
                 # of whether their later Main/Real windows already pass.
-                ok, key, n, gpf = sg.gate_base(book, tapes, st, now, coordinate=False)
+                ok, key, n, gpf = sg.gate_base(
+                    book, tapes, st, now, coordinate=False,
+                    report_only=bool(a.stage_details and book.stage_grid))
                 keys = by_set_group[st.idx]
                 for k in keys:
                     groups[k]["set_evals"] += 1
                 if a.stage_details and book.stage_grid:
-                    result = sg.grid_at(book, tapes, st, now)
+                    result = sg.grid_at(book, tapes, st, now, streams=False)
                     counts = result.counts
                     for key in keys:
                         groups[key]["full_base_evals"] += bool(counts[0].sample_full)
@@ -385,7 +414,7 @@ def main() -> int:
                 executable = bool(sg.gate_metrics(book, tapes, st, now)[0])
                 hv["executable"] += executable
                 if book.stage_grid:
-                    base = sg.grid_at(book, tapes, st, now).counts[0]
+                    base = sg.grid_at(book, tapes, st, now, streams=False).counts[0]
                     gp, gl, evidence_n = base.gain, base.loss, base.orders
                 else:
                     _tx, _te, pp = tapes.window(st.idx, now, sg.evidence_s(book), book.win(st).base_long)
@@ -461,6 +490,9 @@ def main() -> int:
                     with os.fdopen(w, "wb") as out:
                         pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}), out, protocol=pickle.HIGHEST_PROTOCOL)
                     code = 0
+                except BaseException:
+                    traceback.print_exc()
+                    sys.stderr.flush()
                 finally:
                     os._exit(code)
             os.close(w)
@@ -471,7 +503,8 @@ def main() -> int:
                 data = stream.read()
             _, status = os.waitpid(pid, 0)
             if status or not data:
-                raise RuntimeError("an evaluation worker failed; rerun with --eval-workers 1")
+                detail = os.waitstatus_to_exitcode(status) if status else "no result payload"
+                raise RuntimeError(f"evaluation worker {pid} failed ({detail}); see worker traceback or rerun with --eval-workers 1")
             merged.append(pickle.loads(data))
         for (ev, sev), child_groups in merged:
             evals += ev
@@ -483,7 +516,10 @@ def main() -> int:
                         g[field] = min(g[field], value)
                     elif field != "sets":
                         g[field] += value
-        sg.AutoFloors(book, tapes).apply(book, slots[-1])      # leave the book in the state the last hour's pass leaves it in
+        if floor_schedule is None:
+            sg.AutoFloors(book, tapes, retain_grid_models=False).apply(book, slots[-1])
+        else:
+            sg.apply_floor_snapshot(book, floor_schedule, slots[-1])  # leave the book in the state the last hour's pass leaves it in
     else:
         evals, stage_evals = evaluate_slots(slots, groups)
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
@@ -509,6 +545,7 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
+                      floor_schedule=floor_schedule,
                       axis_pick=axis_pick)
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:

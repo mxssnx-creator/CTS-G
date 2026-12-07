@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+from dataclasses import replace
 from heapq import heappop, heappush
 import json
 import math
@@ -287,9 +288,10 @@ class _GridQuery(NamedTuple):
     bounds: tuple
     result: GridResult
     streams: bool
+    report_only: bool
 
 
-def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
+def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True, report_only: bool = False):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
     params = book.stage_params(st.pack, st)
     source = tape_source(tapes, st.idx, now, params.lookback_s)
@@ -299,9 +301,15 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     grid = book.stage_grid
     policy = (grid, params, tapes.cf, book._evaluation_config)
     item = cache.get(st.idx)
-    comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
+    comparable = (item and item.columns is columns and item.policy == policy
+                  and (item.streams or not streams or (item.report_only and report_only)))
     if comparable and item.now == now:
-        return item.result
+        result = item.result
+        if report_only and streams and item.streams:
+            sizes = result.stream_sizes or tuple(map(len, result.streams))
+            result = replace(result, streams=(), row_ids=(), validated_base_ids=(), stream_sizes=sizes)
+            cache[st.idx] = _GridQuery(columns, policy, now, item.bounds, result, False, True)
+        return result
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
@@ -317,12 +325,18 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     key = (cutoff, end, visible, clock)
     if comparable and item.bounds == key:
         result = item.result
-        streams = item.streams
     else:
         result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
                                    nets=[v - tapes.cf for v in gross[cutoff:end]], params=params).evaluate(
-                                       now, streams=streams, limit=se.PROC_KEEP)
-    cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
+                                       now, streams=streams and not report_only,
+                                       summary_only=report_only, limit=se.PROC_KEEP)
+    cached_streams = streams and not report_only
+    if streams and report_only and item and item.streams:
+        # A prior live-style query already built streams; drop them while
+        # preserving the selected evidence summaries for this report pass.
+        sizes = result.stream_sizes or tuple(map(len, result.streams))
+        result = replace(result, streams=(), row_ids=(), validated_base_ids=(), stream_sizes=sizes)
+    cache[st.idx] = _GridQuery(columns, policy, now, key, result, cached_streams, report_only)
     return result
 
 def gate_metrics(book, tapes: Tapes, st, now: float):
@@ -414,10 +428,10 @@ def _min_ok(book, e: Dict[str, Any]) -> bool:
     return len(mw) >= (book.base_min_n if getattr(book, "stage_full", False) else 1) and se.sign_ok(mw, book.base_min_positive, getattr(book, "base_min_both", False), getattr(book, "base_min_avg", False))
 
 
-def gate_base(book, tapes: Tapes, st, now: float, coordinate: bool = True):
+def gate_base(book, tapes: Tapes, st, now: float, coordinate: bool = True, *, report_only: bool = False):
     """The Base part of gate_metrics: the long, short and minimal windows, the drawdown time and the rank (no stage after Base)."""
     if getattr(book, "stage_grid", None):
-        result = grid_at(book, tapes, st, now)
+        result = grid_at(book, tapes, st, now, streams=report_only, report_only=report_only)
         base = result.counts[0]
         ok = bool(base.qualified) and book.sl_auto_allows(st) and not book.stop_cap_exceeded(st)
         return ok, result.rank, base.orders, se.pf_of(base.gain, base.loss)
@@ -730,7 +744,21 @@ def window_state_equals(book, tapes: Tapes, st, now: float) -> bool:
     return True
 
 
-def self_check(book, tapes: Tapes, hours: Sequence[float], samples: int = 40) -> Tuple[int, int]:
+def apply_floor_snapshot(book, snapshots: Dict[int, Dict[str, Any]], now: float) -> None:
+    """Restore the causal Auto floors learned for this UTC hour."""
+    hour = int(now // 3600) * 3600
+    snapshot = snapshots.get(hour)
+    if snapshot is None:
+        raise KeyError(f"Auto-floor snapshot missing for {time.strftime('%Y-%m-%d %H:%M', time.gmtime(hour))} UTC")
+    book.set_floor_auto = dict(snapshot["set_floor_auto"])
+    book.step_floor_auto = dict(snapshot["step_floor_auto"])
+    book.step_sl_auto = dict(snapshot["step_sl_auto"])
+    if getattr(book, "stage_grid", None):
+        book._grid_auto_models = {}
+
+
+def self_check(book, tapes: Tapes, hours: Sequence[float], samples: int = 40,
+               floor_schedule: Dict[int, Dict[str, Any]] | None = None) -> Tuple[int, int]:
     """The direct gate against the engine's own scoring on sampled (Set, hour) pairs; half of them are pairs that pass the Base
     gate, so the Main gate on the processed orders is compared too."""
     import random
@@ -749,8 +777,11 @@ def self_check(book, tapes: Tapes, hours: Sequence[float], samples: int = 40) ->
             if len(pp) < book.gate_min or (g_ / l_ if l_ > 0 else 99.0) < book.min_pf:
                 continue
         picks.append((st, now))
-    grid_auto = AutoFloors(book, tapes) if book.grid_auto_enabled() else None
-    for st, now in sorted(picks, key=lambda row: row[1]) if grid_auto else picks:
+    grid_auto = AutoFloors(book, tapes) if book.grid_auto_enabled() and floor_schedule is None else None
+    ordered = sorted(picks, key=lambda row: row[1]) if book.grid_auto_enabled() else picks
+    for st, now in ordered:
+        if floor_schedule is not None:
+            apply_floor_snapshot(book, floor_schedule, now)
         if grid_auto:
             grid_auto.apply(book, now)
         tx, te, pp = tapes.window(st.idx, now, book.history_bars() * 60.0, 10 ** 9)
@@ -791,10 +822,16 @@ class AutoFloors:
     minPfStepAutoTol of the best delivered PF; step -> pooled direction -> manual), re-learned at every test hour from the orders CLOSED BEFORE that hour,
     so the evaluation window is never judged with a floor fitted on it. Copies retain symbol, direction and entry provenance, as in the engine."""
 
-    def __init__(self, book, tapes: "Tapes"):
+    def __init__(self, book, tapes: "Tapes", *, retain_grid_models: bool = True):
         self.tapes = tapes
         self.on = bool(getattr(book, "pf_by_step", False) and getattr(book, "pf_step_auto", False))
         self.grid = bool(getattr(book, "stage_grid", None))
+        # Offline StageGrid scoring evaluates the taped rows through
+        # StageHistory.WindowAuto. It needs the learned floor values below,
+        # but never calls SetBook._learn_held_grid_floor, the only consumer of
+        # retained RollingFloors objects. Avoid retaining one model per Set in
+        # the parallel report path; production callers keep the default.
+        self.retain_grid_models = bool(retain_grid_models)
         # per Set, in the engine's order: (bucket key, exit times, running signature of its first k orders, its pairs (exit t, PF at entry, net))
         self.sets: List[Tuple[Tuple[int, int], List[float], List[int], List[Tuple[float, float, float]]]] = []
         self.last = None
@@ -892,7 +929,8 @@ class AutoFloors:
                 model = auto_set_pf.RollingFloors(tx[start:end], te[start:end], [p - self.tapes.cf for p in pp[start:end]],
                                                book.pf_step_auto_n, book.pf_set_auto_min, book.grid_auto_fallback(st)[0],
                                                book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
-                models[st.id] = model
+                if self.retain_grid_models:
+                    models[st.id] = model
                 floor = model.learned(upper)
                 if floor is not None:
                     own[st.id] = floor
@@ -944,7 +982,8 @@ class AutoFloors:
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True,
+            floor_schedule: Dict[int, Dict[str, Any]] | None = None) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -961,9 +1000,6 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         idx_of[symbol] = clock_indices[key]
     end_of = {s: bisect.bisect_left(times[s], float(hours[-1]) + 3600) for s in names}
     grid_enabled = bool(getattr(book, "stage_grid", None))
-    axis_sizing = None
-    if grid_enabled:
-        axis_sizing, axis_pick, axis_coord = axis_pick, None, None
     sequences = {}
     for pack in book.packs:
         if grid_enabled:
@@ -980,7 +1016,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     lb = evidence_s(book)
     every = max(1, int(refresh_s) // 60) if refresh_s else 1
     cache: Dict[int, Tuple[float, bool, Any]] = {}       # refresh_s 0: per order, each Set re-read only when its verdict can change
-    auto = AutoFloors(book, tapes)                       # the Auto floors per TP step, re-learned at every hour from the orders closed before it
+    auto = AutoFloors(book, tapes, retain_grid_models=False)  # the offline executor consumes learned values; StageHistory owns per-entry fits
     axis_cache: Dict[Tuple[int, str], Any] = {}
     opened: List[Tuple[float, str, str]] = []           # (exit t, Set id, lane) of executed positions: the Axis continuation cap counts the open ones
     active_ends: List[float] = []
@@ -1035,7 +1071,12 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         return ranked_, valid_
 
     for h in hours:
-        if auto.apply(book, float(h)):
+        if floor_schedule is not None:
+            apply_floor_snapshot(book, floor_schedule, float(h))
+            floors_changed = True
+        else:
+            floors_changed = auto.apply(book, float(h))
+        if floors_changed:
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
         ranked, valid_n = rank_at(float(h) + 60.0, eligible_sets)
@@ -1140,10 +1181,6 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     if axis and not axis_allows(closes if axis_evidence is None else axis_evidence, entry_t, axis, cf):
                         continue
                     st = pick(pool, (s, t)) if pick else pool[0]
-                    if axis_sizing is not None:
-                        allowed, adjustment = axis_sizing(st, lane_pick, ranked_t)
-                        if allowed:
-                            vol_pick = adjustment
                     break
                 else:
                     continue
