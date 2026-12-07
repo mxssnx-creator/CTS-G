@@ -199,7 +199,7 @@ def main() -> int:
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
-    ap.add_argument("--eval-workers", type=int, default=0, help="forked workers for the hourly gate pass (0 = every CPU, 1 = in process)")
+    ap.add_argument("--eval-workers", type=int, default=0, help="forked workers for the hourly gate pass (0 = safe auto, at most 2; 1 = in process)")
     ap.add_argument("--out", default="")
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
@@ -318,6 +318,8 @@ def main() -> int:
 
     groups = {}            # key -> stats
     by_set_group = {}
+    if len({st.id for st in book.by_idx}) != len(book.by_idx):
+        raise RuntimeError("configuration Set ids are not unique")
     for st in book.by_idx:
         keys = [("type", f"{st.pack}/{st.kind}"), ("indication", st.pack), ("configuration", st.id), ("range", f"{st.pack}/{st.kind}/{range_of(st)}"), ("all", "all"),
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
@@ -343,6 +345,12 @@ def main() -> int:
                 sg.apply_floor_snapshot(book, floor_schedule, now)
             hv = collections.defaultdict(float)
             stage_rows = collections.defaultdict(lambda: collections.defaultdict(float))
+            if a.stage_details and book.stage_grid:
+                # Preserve an explicit overall row even when no parent reaches
+                # a later stage. Zero reach is a measured gate outcome, not a
+                # missing evaluation row.
+                for stage in sg.STAGES:
+                    stage_rows[("all", "all", stage)]
             for set_position, st in enumerate(book.by_idx, 1):
                 if set_position == 1 or set_position % 10000 == 0:
                     stamp = time.strftime("%Y-%m-%d %H:%M", time.gmtime(now))
@@ -367,6 +375,8 @@ def main() -> int:
                             if dimension not in ("all", "indication", "type", "tprange", "side"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
+                            sr["sets_reached"] += 1
+                            sr["sets_qualified"] += bool(lane.qualified)
                             sr["evaluated"] += lane.evaluated
                             sr["passed"] += lane.qualified
                             sr["samples_full"] += lane.sample_full
@@ -397,6 +407,8 @@ def main() -> int:
                             if dimension not in ("all", "indication", "type", "tprange", "side"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
+                            sr["sets_reached"] += 1
+                            sr["sets_qualified"] += bool(passed)
                             sr["evaluated"] += 1
                             sr["passed"] += bool(passed)
                             sample = readiness.get(stage)
@@ -452,12 +464,16 @@ def main() -> int:
                           "next": {str(m): pf(hv[f"n{m}_gp"], hv[f"n{m}_gl"]) for m in nxt_ns}})
             for (dimension, group, stage), sr in sorted(stage_rows.items()):
                 stage_evals.append({"t": now, "dimension": dimension, "group": group, "stage": stage,
+                                    "configured_paths": (book.stage_grid.capacities()[sg.STAGES.index(stage)]
+                                                         if book.stage_grid and stage in sg.STAGES else None),
+                                    "sets_reached": int(sr["sets_reached"]),
+                                    "sets_qualified": int(sr["sets_qualified"]),
                                     "evaluated": int(sr["evaluated"]), "passed": int(sr["passed"]),
-                                    "passed_pct": round(100 * sr["passed"] / sr["evaluated"], 3),
+                                    "passed_pct": round(100 * sr["passed"] / sr["evaluated"], 3) if sr["evaluated"] else 0.0,
                                     "selection_pf": pf(sr["gp"], sr["gl"]), "orders": int(sr["orders"]),
                                     "samples_full": int(sr["samples_full"]),
                                     "samples_insufficient": int(sr["samples_insufficient"]),
-                                    "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3),
+                                    "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3) if sr["evaluated"] else 0.0,
                                     "requested_orders": int(sr["requested_orders"]),
                                     "available_orders": int(sr["available_orders"]),
                                     **({"post_paper": sg.se.stage_grid.Evidence(
@@ -471,7 +487,11 @@ def main() -> int:
         return evals, stage_evals
 
     evals, stage_evals = [], []
-    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
+    # Each StageGrid report worker dirties part of a large inherited replay.
+    # Auto mode is deliberately bounded because using every visible CPU can
+    # exceed the memory budget; larger hosts can still opt into more workers.
+    requested_workers = int(a.eval_workers) if a.eval_workers else min(2, os.cpu_count() or 1)
+    workers = max(1, min(requested_workers, len(slots)))
     if workers > 1 and hasattr(os, "fork"):
         # hours are independent (Auto floors are learned from the orders closed before each hour), so contiguous blocks of hours run in forked
         # children that inherit the frozen replay; their rows come back in hour order, their group sums are merged below
@@ -522,6 +542,10 @@ def main() -> int:
             sg.apply_floor_snapshot(book, floor_schedule, slots[-1])  # leave the book in the state the last hour's pass leaves it in
     else:
         evals, stage_evals = evaluate_slots(slots, groups)
+    for st in book.by_idx:
+        row = groups[("configuration", st.id)]
+        if row["sets"] != 1 or row["set_evals"] != len(evals):
+            raise RuntimeError(f"configuration Set was not evaluated in every gate slot: {st.id}")
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
 
     coordinator = None
@@ -574,6 +598,7 @@ def main() -> int:
         g = groups[k]
         bl = blocks(g.get("ex_list") or [])
         return {"group": k[1], "sets": int(g["sets"]),
+                "set_evaluations": int(g["set_evals"]),
                 "enough_base_samples_pct": round(100*g['full_base_evals']/g['set_evals'], 3) if a.stage_details and g['set_evals'] else None,
                 "valid_pct": round(100.0 * g["valid_evals"] / g["set_evals"], 2) if g["set_evals"] else 0.0,
                 "executable_pct": round(100.0 * g["executable_evals"] / g["set_evals"], 2) if g["set_evals"] else 0.0,
@@ -604,6 +629,7 @@ def main() -> int:
         return out_h
 
     out = {"window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
+           "stage_details_enabled": bool(a.stage_details),
            "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid" if book.stage_grid else "Base only; executable_pct is the separate full Base/Main/Real gate",
            "stage_last_n": book.stage_grid.settings() if book.stage_grid else None,
            "forward_cohort_scope": "earliest entries at or after each validation, ties by symbol; completed shadow trades only; overlapping and potentially incomplete cohorts",

@@ -40,6 +40,42 @@ class TradeSimReportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sample counts do not reconcile"):
             report.build_payload(simulation)
 
+    def test_stage_grid_payload_checks_every_config_and_overall_stage(self):
+        simulation = self.run_data()
+        simulation.update({
+            "sets": 2,
+            "stage_details_enabled": True,
+            "stage_last_n": {"enabled": True},
+            "evaluations": [{"t": 3600}],
+            "configurations": [
+                {"group": "set-1", "set_evaluations": 1},
+                {"group": "set-2", "set_evaluations": 1},
+            ],
+            "stage_evaluations": [],
+        })
+        for stage in ("base", "main", "real", "exec"):
+            is_base = stage == "base"
+            simulation["stage_evaluations"].append({
+                "t": 3600, "dimension": "all", "group": "all", "stage": stage,
+                "configured_paths": 4, "sets_reached": 2 if is_base else 0,
+                "sets_qualified": 1 if is_base else 0,
+                "evaluated": 8 if is_base else 0, "passed": 2 if is_base else 0,
+                "samples_full": 8 if is_base else 0,
+                "samples_insufficient": 0,
+            })
+        report.build_payload(simulation)
+
+        simulation["configurations"][1]["set_evaluations"] = 0
+        with self.assertRaisesRegex(ValueError, "configuration Set was not sampled"):
+            report.build_payload(simulation)
+
+        simulation["configurations"][1]["set_evaluations"] = 1
+        simulation["stage_evaluations"] = [
+            row for row in simulation["stage_evaluations"] if row["stage"] != "exec"
+        ]
+        with self.assertRaisesRegex(ValueError, "overall Last-N stage rows are incomplete"):
+            report.build_payload(simulation)
+
 
 if __name__ == "__main__":
     unittest.main()

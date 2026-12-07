@@ -26,6 +26,34 @@ def build_payload(simulation, strategies=None, checks=None):
             raise ValueError("stage pass count exceeds its evaluated population")
         if row.get("samples_full", 0) + row.get("samples_insufficient", 0) != row.get("evaluated", 0):
             raise ValueError("stage full and insufficient sample counts do not reconcile")
+    if simulation.get("stage_details_enabled") and (simulation.get("stage_last_n") or {}).get("enabled"):
+        configs = simulation.get("configurations", [])
+        evaluations = simulation.get("evaluations", [])
+        expected_sets = int(simulation.get("sets", 0))
+        if len(configs) != expected_sets:
+            raise ValueError("configuration report does not include every Set")
+        if not evaluations or len({row.get("t") for row in evaluations}) != len(evaluations):
+            raise ValueError("hourly configuration evaluation slots are missing or duplicated")
+        if any(int(row.get("set_evaluations", -1)) != len(evaluations) for row in configs):
+            raise ValueError("a configuration Set was not sampled in every evaluation slot")
+        overall = {}
+        for row in simulation.get("stage_evaluations", []):
+            if row.get("dimension") == "all" and row.get("group") == "all":
+                key = (row.get("t"), row.get("stage"))
+                if key in overall:
+                    raise ValueError("duplicate overall Last-N stage row")
+                overall[key] = row
+        for item in evaluations:
+            t = item["t"]
+            for stage in ("base", "main", "real", "exec"):
+                row = overall.get((t, stage))
+                if row is None:
+                    raise ValueError("overall Last-N stage rows are incomplete")
+                if stage == "base":
+                    if row.get("sets_reached") != expected_sets:
+                        raise ValueError("overall Base qualification did not visit every configuration Set")
+                    if row.get("evaluated") != expected_sets * row.get("configured_paths", 0):
+                        raise ValueError("overall Base path count does not cover every Set")
     return {"simulation": simulation, "strategies": strategies or {}, "checks": checks or {}}
 
 
@@ -77,14 +105,14 @@ $('tags').innerHTML=[`${S.symbols.length} symbols`,`${num(S.sets,0)} Sets`,`Stag
 $('summaryline').textContent=`${S.window||'walk-forward'} · ${S.validation_scope||''} · input horizon ${(S.data_coverage?.prehistory_hours||0)+S.hours} hours`;
 $('cards').innerHTML=[card('Executed PF',pf(pfOf(all)),`${num(all.orders,0)} closed parents`),card('Unit net',pct(all.net_pct),'Percent of one base notional'),card('Max hourly drawdown',pct(peak),'From settled hour-end equity'),card('Post-Base selected PF',pf(all.eff_pf),`${pct(all.valid_pct)} Set-evaluations passed Base`),card('Full executable gate',pct(all.executable_pct),`${num(all.sets,0)} Sets per evaluation`),card('Open at cutoff',num(S.open_at_end?.length||0,0),'Marked separately')].join('');
 $('caveat').textContent=`Selected-window PF is in-sample; the later executed PF is the forward portfolio outcome. This result is a historical OHLC simulation, not an exchange fill or a guarantee. A high PF or positive net is reported only if the measured numbers support it. Hourly drawdown is based on settled hour-end net and can understate intrahour risk.`;
-table('allsummary',[all],['sets','valid_pct','eff_pf','eff_orders','executable_pct','orders','exec_pf','exec_gain','exec_loss','net_pct','win_pct','blocks50_pf1','blocks50_min_pf','min_n','enough_base_samples_pct'],{'valid_pct':'Base selected %','eff_pf':'Selected PF','exec_pf':'Executed PF','net_pct':'Unit net %'});
+table('allsummary',[all],['sets','set_evaluations','valid_pct','eff_pf','eff_orders','executable_pct','orders','exec_pf','exec_gain','exec_loss','net_pct','win_pct','blocks50_pf1','blocks50_min_pf','min_n','enough_base_samples_pct'],{'set_evaluations':'Set checks','valid_pct':'Base selected %','eff_pf':'Selected PF','exec_pf':'Executed PF','net_pct':'Unit net %'});
 table('hourtable',hours,['t','opened','orders','wins','exec_pf','net_pct'],{t:'Vienna exit hour',exec_pf:'Settled PF',net_pct:'Settled unit net %'},{t:date});
 table('evalhours',S.hourly||[],['t','valid_pct','executable_pct','eff_pf','next','orders','net_pct','exec_pf','wins'],{t:'Entry hour',valid_pct:'Base pass %',executable_pct:'Executable %',eff_pf:'Selected PF',net_pct:'Entry cohort net %'},{t:date});
 table('evaltable',S.evaluations||[],['t','valid','valid_pct','learned_set_floors','executable','executable_pct','eff_pf','min_n','next'],{t:'Evaluation time',valid:'Base passes',valid_pct:'Base pass %',executable:'Executable passes',executable_pct:'Executable %',eff_pf:'Selected PF',min_n:'Minimum N'},{t:date});
-table('stagetable',S.stage_evaluations||[],['t','dimension','group','stage','evaluated','passed','passed_pct','samples_full','samples_insufficient','enough_samples_pct','selection_pf','orders','post_paper','validated_base_paper'],{t:'Evaluation time',dimension:'Population',group:'Indication / group',stage:'Stage',passed_pct:'Pass %',enough_samples_pct:'Full N %',selection_pf:'Selected PF'},{t:date});
-const metricFields=['group','sets','enough_base_samples_pct','valid_pct','executable_pct','eff_pf','eff_orders','next8_pf','next8_orders','next50_pf','next50_orders','exec_pf','orders','net_pct','win_pct','blocks50_pf1','blocks50_min_pf','min_n'];
+table('stagetable',S.stage_evaluations||[],['t','dimension','group','stage','configured_paths','sets_reached','sets_qualified','evaluated','passed','passed_pct','samples_full','samples_insufficient','enough_samples_pct','selection_pf','orders','post_paper','validated_base_paper'],{t:'Evaluation time',dimension:'Population',group:'Indication / group',stage:'Stage',configured_paths:'Paths / Set',sets_reached:'Sets reaching stage',sets_qualified:'Sets with a passing path',passed_pct:'Path pass %',enough_samples_pct:'Full N %',selection_pf:'Selected PF'},{t:date});
+const metricFields=['group','sets','set_evaluations','enough_base_samples_pct','valid_pct','executable_pct','eff_pf','eff_orders','next8_pf','next8_orders','next50_pf','next50_orders','exec_pf','orders','net_pct','win_pct','blocks50_pf1','blocks50_min_pf','min_n'];
 table('indicationsTable',S.indications||[],metricFields);table('typesTable',S.types||[],metricFields);
-const configFields=['group','pack','kind','side','step','sl_ratio','price_sl_pct','trail','trail_sl','sets','enough_base_samples_pct','valid_pct','executable_pct','eff_pf','next8_pf','next50_pf','exec_pf','orders','net_pct','win_pct','min_n'];table('configsTable',S.configurations||[],configFields);
+const configFields=['group','pack','kind','side','step','sl_ratio','price_sl_pct','trail','trail_sl','sets','set_evaluations','enough_base_samples_pct','valid_pct','executable_pct','eff_pf','next8_pf','next50_pf','exec_pf','orders','net_pct','win_pct','min_n'];table('configsTable',S.configurations||[],configFields);
 table('rangesTable',[...(S.ranges||[]),...(S.tpranges||[]),...(S.tpranges_all||[])],metricFields);
 table('sidesTable',S.sides||[],metricFields);table('slTable',S.sl||[],metricFields);
 const strategyRows=[],strategyHourRows=[];
