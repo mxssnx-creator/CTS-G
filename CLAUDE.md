@@ -2,6 +2,13 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-07, owner: "Axis completely good and correct like in cts-k-n", "fix all performance issues".** (a) **Perf:** py-spy on a trade_sim gate worker: 82 % of the gate pass in `_Tape.mask`, 44 % in `_Tape.floor`
+  (per-window Auto-floor training pairs built in a Python loop) and 28 % in `auto_set_pf.fit`. `_Tape.training_pairs` now builds the pairs in numpy from the same prefix sums (a cancelled tiny window is still re-summed exactly):
+  small sim (4 symbols, 4 h) output identical, `stages` (31) and `step-pf` (24) suites pass (`1a2337e0`). Axis did not appear in the profile. The x02 engine's replay workers also compete for the 4 cores with any sim: renice them while a sim runs.
+  (b) **Axis like CTS-K-N** (all four axes on at its default windows, disjoint windows as CTS-K-N and CTS-C judge them): x02 live overlay only (demo): `axisPrev/Last/Cont/PauseEnabled` true, max windows 12 / 4 / 8 / 8, `axisDisjoint` true
+  (backup `overlay-bingx-x02.json.bak-before-kn-axis`). Axis checks pass (`lane_rank` 15, `processing.axis-*`, `trader.*axis*`). **Measured earlier on x02 (2026-11-15, 4 symbols, executed PF / orders dev, sealed): all four 1.000 / 127, 0.783 / 66 against prev 4 alone 1.227 / 121, 1.084 / 51;
+  disjoint rules did not meet the ship rule (2026-11-11)** - applied on the owner's instruction, not as a finding. Revert = `axisPrevMaxWindow` 4, last / cont / pause off, `axisDisjoint` false.
+  (c) Indication screen on micro / minimal / short ranges (65 library families, 2,918 imported CTS-A-O / CTS-C sources): shards defined (`scr0..2`), none completed yet; nothing shipped.
 - **2026-11-27 (latest), owner: "Update x01, symbols 80, non performing configs disabled, Block optimal, vol factor by half, fix all issues".** **Relate defect fixed:** an unscored close (downtime, unverified; 565 of 729 closes live because
   the container restarts) was stored as an unknown return and made every relation's window "unknown", so no relation could ever qualify (`relate_engine.decide` now judges the newest `lastN` scored returns; check
   `relate.unscored-closes-do-not-block-qualification`, fails on the old code). Shipped on x01: `symbolCap` 80, `volumeFactor` **0.00625** (`VOLUME_FACTOR_FLOOR` 0.00625; the venue minimum lot still binds), `tpStepsOff` + 5 / 6 / 18 / 29
