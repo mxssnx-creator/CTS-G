@@ -3,6 +3,7 @@ export type StageName = (typeof STAGE_ORDER)[number];
 
 export const STAGE_LABEL = { base: "Base", main: "Main", real: "Real", exec: "Exec" } as const;
 export const LONG_COUNTS = [10, 20, 30, 40, 50] as const;
+export const BASE_SHORT_COUNTS = [6, 9, 12, 15] as const;
 export const SHORT_COUNTS = [4, 8, 12, 16] as const;
 export const LATE_SHORT_COUNTS = [...SHORT_COUNTS, 20, 24, 28, 30] as const;
 export const LAST_COUNTS = [1, 2, 3, 4, 5] as const;
@@ -35,7 +36,11 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   }
   function stage(name: StageName): StageWindows {
     const value = inputFor(name);
-    const short = selected(name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS, value.short);
+    const configuredShort = name === "base" && Array.isArray(value.short)
+      ? value.short.map((count) => ({ 4: 6, 8: 9, 12: 12, 16: 15 } as Record<number, number>)[Number(count)] ?? count)
+      : value.short;
+    const short = selected(name === "base" ? BASE_SHORT_COUNTS
+      : name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS, configuredShort);
     return {
       short,
       last: selected(LAST_COUNTS, value.last),
