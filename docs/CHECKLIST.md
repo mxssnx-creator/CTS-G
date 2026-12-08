@@ -108,12 +108,31 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [ ] Mutants still to run: pack index (timed out under load), trail hold (2).
 - [ ] Full regression again after the chain10 / Tactic decisions; CLAUDE.md record of everything above.
 
-## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner request)
-Rules held: executed PF is measured, never forced; development window chooses, sealed is read once; more orders preferred only when PF is not worse on both windows.
-- [x] Branch `claude/compassionate-cannon-r4dbl4` equals `origin` (no local diffs); data: 30 top-volume USDT perps, 72 h of 1m bars (`fetch_audit_market.py`).
-- [~] Baseline `trade_sim` (shipped x01 overlay, 6,668 Sets): replay of 30 symbols took ~17 min (4 CPUs) = the performance problem to attack.
-- [ ] Performance: replay cost per symbol (signal pass, lane scans), hold-Auto pass, gate evaluation; target a re-run under the baseline time with identical results.
-- [ ] Report (HTML): stages (Base / Main / Real / Real Neg) PF + orders; types and packs; TP step and SL ratio tables; winning / losing symbols.
-- [ ] Adjustments tested (executed PF / orders on dev AND sealed): floor ratios, Real / execution last-N, Axis prev 4, volume tilt (trail up, exit down), group gate.
-- [ ] Limits / caps raised where the measurement allows (symbolCap, maxMult, setStepMax, floors ceilings) -- only shipped if dev and sealed both improve.
-- [ ] Positive executed PF on both windows: open; no arm is promised to get there.
+## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner requests of the day)
+Rules held: executed PF is measured, never forced; development chooses, sealed is read once; on a tie prefer more orders. The two earlier "still open" lists
+above stay open and are carried here by reference (Axis / Block cross-project ports, Tactic catalogue, trend / break long lookbacks, quarter-hour effect,
+Micro strategy, mutants pack index / trail hold, full regression + CLAUDE.md record).
+
+### Done
+- [x] Branch reloaded: `claude/compassionate-cannon-r4dbl4` = origin/main + checklist; draft PR #238 open, CI green, Vercel preview ready.
+- [x] Data: 30 top-volume BingX USDT perps, 72 h of 1m bars (`fetch_audit_market.py`, public API only).
+- [x] Cross-project read (CTS-K-N, CTS-A-O cloned read-only): CTS-K-N's Axis axes and ranges equal CTS-G's (prev 4-12, last 1-4, cont 1-8, pause 1-8); its 30-symbol
+      paper report has Axis PF 3.6 on 901 Base-gated paper positions, Block 0.24 and Normal 0.44: no executed-PF evidence and no Block rule that lifts PF. Nothing to port yet.
+- [x] **Per-Set Auto PF refit pause by samples** (owner): `minPfSetAutoEvery` (engine `SetBook.pf_set_auto_every`, `auto_set_pf.RollingFloors(refit_every)`, simulator
+      `AutoFloors`, desk Settings slider "Auto per Set: re-fit after N new samples"). 0 = hourly (earlier behaviour, bit-identical); above 0 a Set fits once it has
+      its minimal samples, then only after N new closed samples, on an anchor that depends on the data alone (order-free, causal). Check
+      `test_stage_grid.test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper` (passes; zero equals the old fit, fewer fits, forward = backward).
+
+### Measured performance problem (baseline, 30 symbols x 72 h, 6,668 Sets, 4 CPUs)
+- Replay (signals + lane scans): 17 min. Hold Auto + self-check: about 4 min. **Hourly gate/execution pass: about 13-15 min per simulated hour per worker**
+  (5 of 156 hours in 65 min with 4 forked workers) = projected 8 h: this is the hot path. The full baseline never finished; no executed PF was produced.
+- [~] Sampling profile of one evaluation hour running (`samples.txt`), then fix the top frames; every fix must reproduce the same hour's figures.
+
+### Open (in order)
+- [ ] Fix the evaluation-hour hot paths found by the profile; re-run 30 symbols x 3 days end to end and record the wall time against 17 + 4 + hours x 14 min.
+- [ ] HTML report from the finished run: stages (Base / Main / Real / Real Neg) PF + orders, pack x type, TP step and SL ratio tables, winning / losing symbols.
+- [ ] A/B `minPfSetAutoEvery` 0 / 10 / 20 / 40 on the same cache (executed PF / orders dev + sealed, fit count, wall time); ship a value only if not worse on both.
+- [ ] Axis: arms prev 4 alone, disjoint windows, Axis Sets Auto, per-config scope; Block: rounds auto per count, config-wide scope.
+- [ ] Raise limits where measured safe (symbolCap, maxMult, setStepMax); each one its own arm.
+- [ ] Regression suite + mutants for touched code, `update_restore_pin.py` if `pulse_trader.py` changes, CLAUDE.md standing-rule entry, push, merge PR #238 once green.
+- [ ] Positive executed PF on dev AND sealed: open; not promised, no arm yet shown to deliver it.

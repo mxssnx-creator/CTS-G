@@ -891,7 +891,8 @@ class AutoFloors:
                     continue
                 model = auto_set_pf.RollingFloors(tx[start:end], te[start:end], [p - self.tapes.cf for p in pp[start:end]],
                                                book.pf_step_auto_n, book.pf_set_auto_min, book.grid_auto_fallback(st)[0],
-                                               book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
+                                               book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor,
+                                               book.pf_set_auto_every)
                 models[st.id] = model
                 floor = model.learned(upper)
                 if floor is not None:

@@ -3171,6 +3171,8 @@ class SetBook:
         self.sl_auto_tol = max(0.0, min(0.5, float(num(ov, "slAutoTol", 5)) / 100.0))
         default_set_samples = auto_set_pf.DEFAULT_MIN_ADMITTED if self.stage_grid else 10
         self.pf_set_auto_min = int(max(1, min(100000, num(ov, "minPfSetAutoMin", default_set_samples))))
+        # minPfSetAutoEvery: a Set's own Auto floor is fitted once it has its minimal samples, then re-fitted only after this many new closed samples (0 = every hour)
+        self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
         self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0))))   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
         # the lowest floor Auto may choose (minPfStepAutoLow): live x02 2026-11-03 showed Auto at 1.00 for most steps above 1.6 %, under MIN_PF_FLOOR
@@ -4743,6 +4745,7 @@ class SetBook:
         sets = [(st.id, self.grid_auto_fallback(st)[0]) for st in self.by_idx if not self.auto_holds(st)]
         previous, minimum = self.pf_step_auto_n, self.pf_set_auto_min
         tolerance, orders_factor, candidates = self.pf_step_auto_tol, self.pf_auto_factor, self.step_auto_candidates()
+        every = self.pf_set_auto_every
         cost = cost_as_frac(self.cost_pct)
         earliest = upper - key[3] * BAR_S
         own = {}
@@ -4760,7 +4763,7 @@ class SetBook:
                 entry = [row[0] - row[5] for row in rows]
                 nets = [row[4] - cost for row in rows]
                 model = auto_set_pf.RollingFloors(close, entry, nets, previous, minimum, fallback,
-                                                 candidates, tolerance, orders_factor)
+                                                 candidates, tolerance, orders_factor, every)
                 models[sid] = model
                 floor = model.learned(upper)
                 if floor is not None:
@@ -4782,7 +4785,8 @@ class SetBook:
         model = auto_set_pf.RollingFloors([r[0] for r in closed], [r[0] - r[5] for r in closed],
                                          [r[4] - cost for r in closed], self.pf_step_auto_n,
                                          self.pf_set_auto_min, self.grid_auto_fallback(st)[0],
-                                         self.step_auto_candidates(), self.pf_step_auto_tol, self.pf_auto_factor)
+                                         self.step_auto_candidates(), self.pf_step_auto_tol, self.pf_auto_factor,
+                                         self.pf_set_auto_every)
         self._grid_auto_models[st.id] = model
         learned = model.learned(upper)
         if learned is not None:
