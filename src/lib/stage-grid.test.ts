@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { postStageEvidence, stageGridOf } from "./stage-grid.ts";
+import { BASE_SHORT_COUNTS, postStageEvidence, stageGridOf } from "./stage-grid.ts";
 
 test("Post-Base uses the distinct validated closes of every qualified Base lane", () => {
   const validatedBase = { orders: 100, gain: 1.25, loss: 1, pf: 1.25 };
@@ -19,6 +19,7 @@ test("stage settings preserve independent sign and inherited Long selections", (
     exec: { short: [16], shortModes: ["negative"] },
   });
   assert.deepEqual(settings.base.long, [20, 50]);
+  assert.deepEqual(settings.base.short, [6, 9, 12, 15]);
   assert.deepEqual(settings.base.shortModes, ["negative"]);
   assert.deepEqual(settings.main.longModes, ["none"]);
   assert.deepEqual(settings.main.last, [1, 3]);
@@ -40,4 +41,12 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
   assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [4, 8, 12, 16, 20, 24, 28, 30]);
   assert.deepEqual(stageGridOf({ real: { short: [] } }).real.short, [4, 8, 12, 16, 20, 24, 28, 30]);
   assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.short, [4, 8, 12, 16]);
+});
+
+test("Base Short defaults to 6, 9, 12, 15 and migrates the former full default", () => {
+  assert.deepEqual(stageGridOf({}).base.short, [6, 9, 12, 15]);
+  assert.deepEqual(stageGridOf({ base: { short: [4, 8, 12, 16] } }).base.short, [6, 9, 12, 15]);
+  assert.deepEqual(stageGridOf({ base: { short: [4, 8] } }).base.short, [6, 9]);
+  assert.deepEqual(stageGridOf({ base: { short: [9, 15] } }).base.short, [9, 15]);
+  assert.deepEqual(BASE_SHORT_COUNTS, [6, 9, 12, 15]);
 });
