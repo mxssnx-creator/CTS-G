@@ -13,14 +13,17 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 
 ## 2026-12-08 owner: "fix all issues, process all configs, increase limits, fix dropping PF, test adjustments, keep high PF until the end, executed PF positive, many orders"
 Rule that stays: a change ships only if the executed PF is better than the shipped setting on development AND sealed with equal or more orders; orders are reported next to every PF. A positive executed PF cannot be guaranteed: the signals' gross move per order is under the cost (CLAUDE.md, "Measured edge"), so the work is to measure where the PF drops and to ship only what a sim supports.
-- [~] 3-day, 29-symbol sim of the current x02 overlay (`ts/d30`, last 24 h after 48 h pre-history): running; HTML report with `scripts/sim_detail_html.py` (stages, strategies, types, TP / SL steps, winning / losing symbols).
-- [ ] Read the stage rows of that sim: Base PF -> Main -> Real -> executed PF, orders per stage, which group loses the PF (type, TP range, TP step, SL ratio, symbol).
-- [ ] Every configured Set processed: compare configured Sets with Sets that produced orders (dead groups listed); fix any group that never processes.
-- [ ] Limits, caps and ceilings: list every one that binds in the sim (symbolCap, maxStack, VOLUME_MULT_MAX, Block / Relate ceilings, TP step max, SL ratio max, Real / Main window bounds); raise only those that bind and report the order count before / after.
-- [ ] Adjustments against the shipped x02 arm, one change per arm, same data, development + sealed halves: min SL ratio 0.5 (`setSlMinRatio`), Real / Exec windows from the stage-window screenshots, negative-average last-N for Real / Exec, Axis rules (K-N style vs prev 4 only).
-- [ ] Re-coordination for keeping the PF to the end of the window: PF by hour of the executed orders, first vs second half; a rule that holds the second half is a candidate, one that only helps the first half is not.
-- [ ] Performance: Auto-PF fit and rolling floors (`auto_set_pf`, `dated_observations`) cached or vectorised, identical sim output checked before commit; timings before / after.
-- [ ] Regression (`stages`, `step-pf`, touched suites), CLAUDE.md bullet with the measured table, commit, push.
+- [~] 3-day, 29-symbol sim of the current x02 overlay (`ts/d30n.pkl`, last 23 h after 48 h pre-history): relaunched on `ca1c10f8` (fresh cache, shadow 5/29 replayed); a container restart kills it. Then HTML via `scripts/sim_detail_html.py`.
+- [ ] Read stage rows: Base -> Main -> Real -> executed PF, orders per stage, losing group (type, TP range / step, SL ratio, symbol).
+- [ ] Processing audit: configured Sets vs Sets with orders, dead groups listed and fixed (check per fix, fails on old code).
+- [ ] Limits / caps that bind (symbolCap, maxStack, VOLUME_MULT_MAX, Block / Relate ceilings, step / ratio bounds): raise only binding ones, orders before / after. x01 untouched (stopped by owner).
+- [ ] Arms vs shipped x02 (one change each, dev + sealed): min SL ratio 0.5, stage windows from screenshots (Base long 10-60, short 6/9/12, neg last 0-5; Main / Real last 0-5; Exec short 10 + last 0-5; disjoint, 0 = bypass), Axis (none / prev 4 / K-N disjoint / disjoint + last outcome), Block (without / rounds / v2 counts).
+- [ ] Negative-average last-N mode for Real and Exec (missing): build + check, then one arm.
+- [ ] PF held to the end: executed PF per hour, first vs second half.
+- [x] Per-Set Auto PF refit pause by new samples (`autoPfRefitSamples`, default 0, desk slider): pause 30 -> 12 of 60 fits on the probe; pause 0 identical; check `step-pf.auto-refit-pause-...` (`ca1c10f8`).
+- [ ] Measure `autoPfRefitSamples` > 0 on the sim (gate-pass time, executed PF / orders vs 0); ship only on the ship rule.
+- [ ] Perf hot spots by py-spy: `_fit` / `_outcomes`, `dated_observations`, `RollingFloors` rebuild, per-Set verdict, open-position path.
+- [ ] Regression (`stages`, `step-pf`, `processing`), typecheck + `npm test`, CLAUDE.md bullet with tables, push, draft PR; merge into `main` only after owner confirmation.
 
 ## Performance (owner: "fix all performance issues .. async processings")
 - [x] Stats snapshot cached and rebuilt in the background (was 61 % of the trading loop, under the book lock) -> 4 %.
