@@ -80,6 +80,14 @@ def plain(grid, rows, now, lookback, floor):
 
 
 class StageGridTest(unittest.TestCase):
+    def test_base_short_grid_and_legacy_default_migration(self):
+        expected = (6, 9, 12, 15)
+        self.assertEqual(sg.StageGrid.from_settings({}).options[0].shorts, expected)
+        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8, 12, 16]}}).options[0].shorts, expected)
+        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8]}}).options[0].shorts, (6, 9))
+        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [9, 15]}}).options[0].shorts, (9, 15))
+        with self.assertRaises(ValueError):
+            sg.StageGrid.from_settings({"base": {"short": [7]}})
     def test_dated_replay_and_stage_scores_only_repeat_changed_work(self):
         window = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         book = se.SetBook()
@@ -669,15 +677,18 @@ class StageGridTest(unittest.TestCase):
 
     def test_default_paths_and_signed_windows(self):
         grid = sg.StageGrid.from_settings({})
-        self.assertEqual(grid.capacities(), (400, 64000, 20480000, 6553600000))
+        self.assertEqual(grid.options[0].shorts, (6, 9, 12, 15))
+        self.assertEqual(grid.options[-1].shorts, (20,))
+        self.assertEqual(sg.StageGrid.from_settings({"exec": {"short": [24]}}).options[-1].shorts, (24,))
+        self.assertEqual(grid.capacities(), (400, 64000, 20480000, 819200000))
         for depth in range(4):
             choices = grid.windows(depth, 30)
             self.assertEqual({(w.last, w.last_mode) for w in choices},
                              {(size, sign) for size in (1, 2, 3, 4, 5) for sign in ("positive", "negative")})
-            self.assertEqual({w.short for w in choices if w.short_mode == "negative"},
-                             set(sg.LATE_SHORT if depth >= 2 else sg.SHORT))
-            self.assertEqual({w.short for w in choices if w.short_mode == "positive"},
-                             set(sg.LATE_SHORT if depth >= 2 else sg.SHORT))
+            shorts = (sg.BASE_SHORT if depth == 0 else sg.SHORT if depth == 1
+                      else sg.LATE_SHORT if depth == 2 else sg.EXEC_SHORT)
+            self.assertEqual({w.short for w in choices if w.short_mode == "negative"}, set(shorts))
+            self.assertEqual({w.short for w in choices if w.short_mode == "positive"}, set(shorts))
             if depth:
                 self.assertEqual({w.long for w in choices}, {0, 30})
         grid_setting = grid.settings()
@@ -878,11 +889,11 @@ class StageGridTest(unittest.TestCase):
 
     def test_equal_clock_and_insufficient_lanes(self):
         grid = sg.StageGrid.from_settings({})
-        rows = [sg.StageOrder(i, i-1, .01) for i in range(1, 16)]
+        rows = [sg.StageOrder(i, i-1, .01) for i in range(1, 18)]
         history = sg.StageHistory(grid, *zip(*rows), 60, lambda _: 1.05)
-        self.assertEqual(history.evaluate(15).counts[0].sample_full, 0)
-        result = history.evaluate(16)
-        self.assertEqual(result.counts[0].sample_full, 4)   # one L10/S4/Last1 combination, four sign pairs
+        self.assertEqual(history.evaluate(17).counts[0].sample_full, 0)
+        result = history.evaluate(18)
+        self.assertEqual(result.counts[0].sample_full, 4)   # one L10/S6/Last1 combination, four sign pairs
         self.assertEqual(result.counts[0].qualified, 1)
         self.assertEqual(result.counts[1].sample_full, 0)
         self.assertFalse(result.ready)
