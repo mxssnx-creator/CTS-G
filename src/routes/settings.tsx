@@ -2674,6 +2674,15 @@ function PfWindowControls({
         onChange={(v) => patch("minPfSetAutoMin", v)}
       />
       <Slider
+        label="Auto per Set: re-fit after N new samples (0 = hourly)"
+        value={overlay.minPfSetAutoEvery ?? 0}
+        min={0}
+        max={200}
+        step={1}
+        hint="each Set fits its own floor once it has its minimal samples, then pauses until this many new closed samples exist (fewer fits, same causal rule)"
+        onChange={(v) => patch("minPfSetAutoEvery", v)}
+      />
+      <Slider
         label="Auto: relation factor PF vs orders"
         value={overlay.minPfAutoOrdersFactor ?? 0}
         min={0}

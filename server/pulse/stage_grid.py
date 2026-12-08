@@ -203,6 +203,7 @@ class WindowAuto(NamedTuple):
     candidates: tuple[float, ...]
     tolerance: float
     orders_factor: float
+    refit_every: int = 0     # minPfSetAutoEvery: 0 = re-fit every hour; above 0 = only after this many new closed orders of the Set
 
 
 @dataclass(slots=True)
@@ -338,10 +339,19 @@ class _Tape:
             return fallback
         lower, upper = auto_set_pf.training_window(when)
         first, stop = bisect_left(self.times, lower), bisect_left(self.times, upper)
+        if policy.refit_every:
+            # sample-paced re-fit: the fit sits on an anchor count of closed orders that depends on the Set's data alone (never on call order)
+            base = size + offset + policy.minimum
+            if stop < base:
+                return fallback
+            stop = base + ((stop - base) // policy.refit_every) * policy.refit_every
+            first = bisect_left(self.times, self.times[stop - 1] - auto_set_pf.TRAINING_HOURS * 3600)
+            upper = float(stop)
         first = max(first, size + offset, stop - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
             return fallback
-        key = size, offset, kind, upper
+        # keyed by the samples the fit reads, not by the hour: an hour in which no order closed re-reads the same pairs, so nothing is re-fitted
+        key = size, offset, kind, first, stop
         if self.learned_floors is None:
             self.learned_floors = {}
         cached = self.learned_floors.get(key)

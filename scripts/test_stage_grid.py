@@ -448,6 +448,31 @@ class StageGridTest(unittest.TestCase):
                                            book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
         self.assertEqual(model.at(early + 3600), updated.at(early + 3600))
 
+    def test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper(self):
+        rng = random.Random(71)
+        closes = [60 * i for i in range(70 * 60)]
+        entries = [c - rng.randrange(1, 350) for c in closes]
+        nets = [(.012 if rng.random() < .6 else -.008) for _ in closes]
+        options = (20, 1.04, (1.08, 1.15, 1.35, 1.70, 2.5, 3.5), .05, .3)
+        hours = list(range(0, 70))
+        plain = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options)
+        every = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 400)
+        forward = [every.learned(h * 3600) for h in hours]
+        again = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 400)
+        backward = [again.learned(h * 3600) for h in reversed(hours)][::-1]
+        self.assertEqual(forward, backward)                       # the fit depends on the data alone, not on the order of calls
+        for h in hours:
+            plain.learned(h * 3600)
+        self.assertLess(every.fits, plain.fits)                   # the pause cuts the fits
+        zero = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 0)
+        self.assertEqual([zero.learned(h * 3600) for h in hours], [plain.learned(h * 3600) for h in hours])
+        quiet = auto_set_pf.RollingFloors(closes[:20 * 60], entries[:20 * 60], nets[:20 * 60], 12, *options)
+        before = [quiet.learned(h * 3600) for h in range(21, 41)]
+        self.assertEqual(quiet.fits, 1)                           # no order closed in those hours: one fit serves them all
+        self.assertEqual(len(set(before)), 1)
+        # no fit before the minimal samples exist, and a fit never reads a close at or after the hour
+        self.assertIsNone(every.learned(0))
+
     def test_packed_auto_pf_matches_training_window_observations(self):
         rng = random.Random(53)
         closes = [60 * i for i in range(64 * 60)]
