@@ -20,8 +20,8 @@ except ImportError:
 
 STAGES = ("base", "main", "real", "exec")
 BASE_LONG = (10, 20, 30, 40, 50)
-BASE_SHORT = (6, 9, 12, 15)
-BASE_SHORT_MIGRATION = {4: 6, 8: 9, 12: 12, 16: 15}
+BASE_SHORT = (4, 6, 8, 9, 12, 15, 16)  # accept existing saved profiles as well as the current default
+BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
@@ -101,13 +101,11 @@ class StageGrid:
                 longs = counts(config, "long", BASE_LONG)
             long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
             if is_base:
-                configured_short = config.get("short")
-                if isinstance(configured_short, (tuple, list)):
-                    configured_short = tuple(sorted({BASE_SHORT_MIGRATION.get(n, n) for n in configured_short}))
-                short_config = {**config, "short": configured_short} if configured_short is not None else config
-                shorts = counts(short_config, "short", BASE_SHORT)
+                shorts = counts(config, "short", BASE_SHORT, BASE_SHORT_DEFAULT)
             elif stage == "exec":
-                # Exec is the owner's explicit final Short-20 gate by default.
+                # The terminal short block is the owner's explicit final gate.
+                # Keep the broader supported menu for custom policies, but use
+                # only Short-20 when an enabled grid has no saved choice.
                 shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
             else:
                 shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
@@ -362,13 +360,25 @@ class _Tape:
         first = max(first, size + offset, stop - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
             return fallback
-        # keyed by the samples the fit reads, not by the hour: an hour in which no order closed re-reads the same pairs, so nothing is re-fitted
-        key = size, offset, kind, first, stop
-        if self.learned_floors is None:
-            self.learned_floors = {}
-        cached = self.learned_floors.get(key)
-        if cached is not None:
-            return cached
+        # A replay can rebuild StageHistory each hour over the same immutable
+        # Set tape. Key shared fits by the exact parent tape membership and
+        # block rule, so quiet hours reuse the causal fit without retaining a
+        # separate history object for every Set.
+        if self.owner.floor_cache is not None:
+            key = size, offset, kind, self.owner.floor_offset, self.ids
+            cached = self.owner.floor_cache.get(key)
+            if cached is not None:
+                self.owner.floor_cache.move_to_end(key)
+                return cached
+        else:
+            # Local cache: this tape is immutable and these bounds identify the
+            # exact sample slice without storing its row identities again.
+            key = size, offset, kind, first, stop
+            if self.learned_floors is None:
+                self.learned_floors = {}
+            cached = self.learned_floors.get(key)
+            if cached is not None:
+                return cached
         if np is not None and self.numeric is not None and stop - first >= 64:
             pairs = self.vector_observations(first, stop, size, offset, kind)
         else:
@@ -388,7 +398,13 @@ class _Tape:
         fit = auto_set_pf.fit(pairs, policy.minimum, fallback, policy.candidates, policy.tolerance,
                               policy.orders_factor)
         floor = fallback if fit is None else fit
-        self.learned_floors[key] = floor
+        if self.owner.floor_cache is not None:
+            self.owner.floor_cache[key] = floor
+            self.owner.floor_cache.move_to_end(key)
+            while len(self.owner.floor_cache) > 128:
+                self.owner.floor_cache.popitem(last=False)
+        else:
+            self.learned_floors[key] = floor
         return floor
 
     def vector_observations(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:
@@ -572,12 +588,15 @@ class StageHistory:
                  lookback: float, floor: Callable[[int], float], base_risk: BaseRisk | None = None,
                  main_filter: Callable[[Sequence[float]], bool] | None = None, filter_need: int = 0,
                  entry_floor: Callable[[float], float] | None = None,
-                 window_auto: WindowAuto | None = None) -> None:
+                 window_auto: WindowAuto | None = None, *,
+                 floor_cache: OrderedDict | None = None, floor_offset: int = 0) -> None:
         self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
         self.lookback, self.base_risk = lookback, base_risk
         self.floors = {n: floor(n) for n in grid.floor_sizes}
         self.entry_floor = entry_floor
         self.window_auto = window_auto
+        self.floor_cache = floor_cache
+        self.floor_offset = floor_offset
         self._entry_floors = None
         self.main_filter, self.filter_need = main_filter, filter_need
         self._root: _Tape | None = None
