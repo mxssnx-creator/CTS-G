@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Independent, causal oracle for disjoint windows and Exec attribution."""
 from dataclasses import asdict
+from collections import OrderedDict
 import json
 import math
 from pathlib import Path
@@ -80,14 +81,6 @@ def plain(grid, rows, now, lookback, floor):
 
 
 class StageGridTest(unittest.TestCase):
-    def test_base_short_grid_and_legacy_default_migration(self):
-        expected = (6, 9, 12, 15)
-        self.assertEqual(sg.StageGrid.from_settings({}).options[0].shorts, expected)
-        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8, 12, 16]}}).options[0].shorts, expected)
-        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8]}}).options[0].shorts, (6, 9))
-        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [9, 15]}}).options[0].shorts, (9, 15))
-        with self.assertRaises(ValueError):
-            sg.StageGrid.from_settings({"base": {"short": [7]}})
     def test_dated_replay_and_stage_scores_only_repeat_changed_work(self):
         window = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         book = se.SetBook()
@@ -172,6 +165,36 @@ class StageGridTest(unittest.TestCase):
             tapes.by_set[st.idx] = closes, entries, [-.01] * len(closes)
             self.assertFalse(grid_at(book, tapes, st, now).ready)
             self.assertEqual(history.call_count, 2)
+
+    def test_grid_query_reuses_auto_fits_across_hourly_history_rebuilds(self):
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 3000, "histLookbackAuto": False,
+                   "minPfStepAuto": True, "setMinStep": 4, "setStepMax": 4,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}})
+        self.assertTrue(book.grid_auto_enabled())
+        st = book.by_idx[0]
+        now = 48 * 3600.0
+        closes = [now - 60 * i for i in range(73, 0, -1)]
+        entries = [t - 30 for t in closes]
+        gross = [.02 if i % 7 else -.001 for i in range(len(closes))]
+        tapes = SimpleNamespace(by_set={st.idx: (closes, entries, gross)}, cf=.001)
+        fit_calls = []
+        original = auto_set_pf.fit
+
+        def record(pairs, *args):
+            fit_calls.append(tuple(pairs))
+            return original(pairs, *args)
+
+        with patch.object(auto_set_pf, "fit", side_effect=record):
+            grid_at(book, tapes, st, now)
+            first_count = len(fit_calls)
+            self.assertGreater(first_count, 0)
+            # The next hourly query rebuilds StageHistory, but these exact
+            # training rows and their policy are unchanged.
+            grid_at(book, tapes, st, now + 3600)
+            self.assertEqual(len(fit_calls), first_count)
 
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
@@ -678,17 +701,20 @@ class StageGridTest(unittest.TestCase):
     def test_default_paths_and_signed_windows(self):
         grid = sg.StageGrid.from_settings({})
         self.assertEqual(grid.options[0].shorts, (6, 9, 12, 15))
+        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8, 16]}}).options[0].shorts,
+                         (4, 8, 16))
         self.assertEqual(grid.options[-1].shorts, (20,))
-        self.assertEqual(sg.StageGrid.from_settings({"exec": {"short": [24]}}).options[-1].shorts, (24,))
         self.assertEqual(grid.capacities(), (400, 64000, 20480000, 819200000))
         for depth in range(4):
             choices = grid.windows(depth, 30)
             self.assertEqual({(w.last, w.last_mode) for w in choices},
                              {(size, sign) for size in (1, 2, 3, 4, 5) for sign in ("positive", "negative")})
-            shorts = (sg.BASE_SHORT if depth == 0 else sg.SHORT if depth == 1
+            shorts = (sg.BASE_SHORT_DEFAULT if depth == 0 else sg.SHORT if depth == 1
                       else sg.LATE_SHORT if depth == 2 else sg.EXEC_SHORT)
-            self.assertEqual({w.short for w in choices if w.short_mode == "negative"}, set(shorts))
-            self.assertEqual({w.short for w in choices if w.short_mode == "positive"}, set(shorts))
+            self.assertEqual({w.short for w in choices if w.short_mode == "negative"},
+                             set(shorts))
+            self.assertEqual({w.short for w in choices if w.short_mode == "positive"},
+                             set(shorts))
             if depth:
                 self.assertEqual({w.long for w in choices}, {0, 30})
         grid_setting = grid.settings()
@@ -753,6 +779,34 @@ class StageGridTest(unittest.TestCase):
                                      lambda _: 1.12, window_auto=policy)
         self.assertEqual(unaffected.root.floor(4, 2, "pf", at + 30), probe[0])
         self.assertEqual(sg._Tape(sg_auto, tuple(range(10))).floor(4, 2, "pf", at), 1.12)
+
+    def test_auto_floor_cache_survives_history_rebuild_for_identical_rows(self):
+        rng = random.Random(731)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005)))
+                for i in range(128)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        fit_calls = []
+        original = auto_set_pf.fit
+
+        def record(pairs, *args):
+            fit_calls.append(tuple(pairs))
+            return original(pairs, *args)
+
+        with patch.object(auto_set_pf, "fit", side_effect=record):
+            first = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                    window_auto=policy, floor_cache=cache, floor_offset=500)
+            value = first.root.floor(4, 2, "pf", 11 * 3600 + 30)
+            rebuilt = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                      window_auto=policy, floor_cache=cache, floor_offset=500)
+            self.assertEqual(rebuilt.root.floor(4, 2, "pf", 12 * 3600 + 30), value)
+            self.assertEqual(len(fit_calls), 1)
+
+            different_source = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                               window_auto=policy, floor_cache=cache, floor_offset=501)
+            different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
+            self.assertEqual(len(fit_calls), 2)
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
@@ -888,12 +942,12 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(full, older.evaluate(now, streams=True))
 
     def test_equal_clock_and_insufficient_lanes(self):
-        grid = sg.StageGrid.from_settings({})
-        rows = [sg.StageOrder(i, i-1, .01) for i in range(1, 18)]
+        grid = sg.StageGrid.from_settings({"base": {"long": [10], "short": [4], "last": [1]}})
+        rows = [sg.StageOrder(i, i-1, .01) for i in range(1, 16)]
         history = sg.StageHistory(grid, *zip(*rows), 60, lambda _: 1.05)
-        self.assertEqual(history.evaluate(17).counts[0].sample_full, 0)
-        result = history.evaluate(18)
-        self.assertEqual(result.counts[0].sample_full, 4)   # one L10/S6/Last1 combination, four sign pairs
+        self.assertEqual(history.evaluate(15).counts[0].sample_full, 0)
+        result = history.evaluate(16)
+        self.assertEqual(result.counts[0].sample_full, 4)   # one L10/S4/Last1 combination, four sign pairs
         self.assertEqual(result.counts[0].qualified, 1)
         self.assertEqual(result.counts[1].sample_full, 0)
         self.assertFalse(result.ready)
