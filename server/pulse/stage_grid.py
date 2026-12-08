@@ -20,6 +20,8 @@ except ImportError:
 
 STAGES = ("base", "main", "real", "exec")
 BASE_LONG = (10, 20, 30, 40, 50)
+BASE_SHORT = (6, 9, 12, 15)
+BASE_SHORT_MIGRATION = {4: 6, 8: 9, 12: 12, 16: 15}
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = LATE_SHORT
@@ -98,7 +100,14 @@ class StageGrid:
             if is_base:
                 longs = counts(config, "long", BASE_LONG)
             long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
-            shorts = counts(config, "short", LATE_SHORT if stage in ("real", "exec") else SHORT)
+            if is_base:
+                configured_short = config.get("short")
+                if isinstance(configured_short, (tuple, list)):
+                    configured_short = tuple(sorted({BASE_SHORT_MIGRATION.get(n, n) for n in configured_short}))
+                short_config = {**config, "short": configured_short} if configured_short is not None else config
+                shorts = counts(short_config, "short", BASE_SHORT)
+            else:
+                shorts = counts(config, "short", LATE_SHORT if stage in ("real", "exec") else SHORT)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
             stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes))
