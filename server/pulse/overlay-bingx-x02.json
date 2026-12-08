@@ -441,6 +441,7 @@
   "signalCachePath": "/opt/grok-x01-pulse/signal-cache-bingx-x02.pkl",
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
   "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
   "stratSignals": true,
   "signalConfigs": [

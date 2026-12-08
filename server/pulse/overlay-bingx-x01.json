@@ -429,6 +429,7 @@
   },
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
   "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
   "minPfStepAutoLow": 1.02,
   "slAutoRange": true,

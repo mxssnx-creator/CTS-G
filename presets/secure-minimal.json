@@ -485,6 +485,7 @@
   "minPfStepAutoMin": 1,
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
   "minPfStepAutoTol": 5,
   "minPfStepAutoLow": 1.02,
   "minPfStepAutoHigh": 2,
