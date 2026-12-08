@@ -24,7 +24,7 @@ BASE_SHORT = (6, 9, 12, 15)
 BASE_SHORT_MIGRATION = {4: 6, 8: 9, 12: 12, 16: 15}
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
-EXEC_SHORT = LATE_SHORT
+EXEC_SHORT = (20,)
 LAST = (1, 2, 3, 4, 5)
 SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
@@ -75,8 +75,8 @@ class StageGrid:
         if set(raw) - {"enabled", *STAGES}:
             raise ValueError("Unknown stageLastN field")
 
-        def counts(config, key, choices):
-            values = config.get(key, choices)
+        def counts(config, key, choices, defaults=None):
+            values = config.get(key, choices if defaults is None else defaults)
             if not isinstance(values, (tuple, list)) or not values or any(
                 type(n) is not int or n not in choices for n in values
             ) or len(set(values)) != len(values):
@@ -106,8 +106,11 @@ class StageGrid:
                     configured_short = tuple(sorted({BASE_SHORT_MIGRATION.get(n, n) for n in configured_short}))
                 short_config = {**config, "short": configured_short} if configured_short is not None else config
                 shorts = counts(short_config, "short", BASE_SHORT)
+            elif stage == "exec":
+                # Exec is the owner's explicit final Short-20 gate by default.
+                shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
             else:
-                shorts = counts(config, "short", LATE_SHORT if stage in ("real", "exec") else SHORT)
+                shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
             stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes))

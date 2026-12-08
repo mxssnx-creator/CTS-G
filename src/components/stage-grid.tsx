@@ -52,7 +52,7 @@ export function StageGridSettings({ value, onChange }: {
           <p className="text-xs text-muted">
             Every enabled combination gets its own Set at each stage. The Long, Short and Last blocks use distinct earlier closes.
             Each block uses its minimum or Auto PF. Negative blocks divide losses by gains. The full window must also meet its positive PF floor.
-            Negative Short is available for short windows up to 12 samples.
+            Negative Short is available for short windows up to 12 samples. Base Short defaults to 6, 9, 12 and 15; Exec ends with the independent Short-20 gate by default.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {
