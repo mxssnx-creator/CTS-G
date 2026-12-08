@@ -107,3 +107,13 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Mutants caught: scan fork (3), load critical (1).
 - [ ] Mutants still to run: pack index (timed out under load), trail hold (2).
 - [ ] Full regression again after the chain10 / Tactic decisions; CLAUDE.md record of everything above.
+
+## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner request)
+Rules held: executed PF is measured, never forced; development window chooses, sealed is read once; more orders preferred only when PF is not worse on both windows.
+- [x] Branch `claude/compassionate-cannon-r4dbl4` equals `origin` (no local diffs); data: 30 top-volume USDT perps, 72 h of 1m bars (`fetch_audit_market.py`).
+- [~] Baseline `trade_sim` (shipped x01 overlay, 6,668 Sets): replay of 30 symbols took ~17 min (4 CPUs) = the performance problem to attack.
+- [ ] Performance: replay cost per symbol (signal pass, lane scans), hold-Auto pass, gate evaluation; target a re-run under the baseline time with identical results.
+- [ ] Report (HTML): stages (Base / Main / Real / Real Neg) PF + orders; types and packs; TP step and SL ratio tables; winning / losing symbols.
+- [ ] Adjustments tested (executed PF / orders on dev AND sealed): floor ratios, Real / execution last-N, Axis prev 4, volume tilt (trail up, exit down), group gate.
+- [ ] Limits / caps raised where the measurement allows (symbolCap, maxMult, setStepMax, floors ceilings) -- only shipped if dev and sealed both improve.
+- [ ] Positive executed PF on both windows: open; no arm is promised to get there.
