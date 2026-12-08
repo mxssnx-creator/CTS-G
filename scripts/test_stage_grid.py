@@ -466,6 +466,10 @@ class StageGridTest(unittest.TestCase):
         self.assertLess(every.fits, plain.fits)                   # the pause cuts the fits
         zero = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 0)
         self.assertEqual([zero.learned(h * 3600) for h in hours], [plain.learned(h * 3600) for h in hours])
+        quiet = auto_set_pf.RollingFloors(closes[:20 * 60], entries[:20 * 60], nets[:20 * 60], 12, *options)
+        before = [quiet.learned(h * 3600) for h in range(21, 41)]
+        self.assertEqual(quiet.fits, 1)                           # no order closed in those hours: one fit serves them all
+        self.assertEqual(len(set(before)), 1)
         # no fit before the minimal samples exist, and a fit never reads a close at or after the hour
         self.assertIsNone(every.learned(0))
 

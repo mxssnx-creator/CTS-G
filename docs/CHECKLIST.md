@@ -123,10 +123,16 @@ Micro strategy, mutants pack index / trail hold, full regression + CLAUDE.md rec
       its minimal samples, then only after N new closed samples, on an anchor that depends on the data alone (order-free, causal). Check
       `test_stage_grid.test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper` (passes; zero equals the old fit, fewer fits, forward = backward).
 
+- [x] **Only necessary calcs** (owner): per-Set / per-window Auto fits are keyed by the samples they read (`auto_set_pf.RollingFloors` `(start, end)`, `StageGrid.floor` `(first, stop)`), so an hour in which
+      no order closed re-reads nothing and re-fits nothing (exact: same samples = same fit; 35 `test_stage_grid` tests pass, new check counts one fit over 20 quiet hours).
+      `StageGrid.floor` also takes `WindowAuto.refit_every` (the sample pause) for the grid path that profiled hottest.
+- [x] Other cts-* projects: CTS-A-O and CTS-K-N read: neither has the per-Set Auto PF path (no `minPfSetAutoMin` / `RollingFloors`), nothing to port; no sibling repo was changed.
+
 ### Measured performance problem (baseline, 30 symbols x 72 h, 6,668 Sets, 4 CPUs)
 - Replay (signals + lane scans): 17 min. Hold Auto + self-check: about 4 min. **Hourly gate/execution pass: about 13-15 min per simulated hour per worker**
   (5 of 156 hours in 65 min with 4 forked workers) = projected 8 h: this is the hot path. The full baseline never finished; no executed PF was produced.
-- [~] Sampling profile of one evaluation hour running (`samples.txt`), then fix the top frames; every fix must reproduce the same hour's figures.
+- [x] Sampling profile (8 symbols): of the evaluation, 71 % is `StageGrid.floor` (per-window Auto fit 792 samples + `vector_observations` 1,113) under `child_mask` -> `vector_mask`; a slot costs about 5 min.
+- [ ] Re-measure one slot with the fit keyed by samples and with `minPfSetAutoEvery` 0 / 40 (cache rebuild 5 min first).
 
 ### Open (in order)
 - [ ] Fix the evaluation-hour hot paths found by the profile; re-run 30 symbols x 3 days end to end and record the wall time against 17 + 4 + hours x 14 min.

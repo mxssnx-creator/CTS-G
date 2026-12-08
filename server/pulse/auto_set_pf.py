@@ -60,7 +60,7 @@ class RollingFloors:
             self._net_returns.append(net)
         self.fallback = fallback
         self.options = min_admitted, fallback, tuple(candidates), tolerance, orders_factor
-        self._fit: dict[float, float | None] = {}
+        self._fit: dict[tuple[int, int], float | None] = {}
         # minPfSetAutoEvery: 0 = refit every hour (the earlier behaviour). Above 0 the Set is fitted once it has enough samples for two folds, then
         # only after that many NEW closed samples: the fit sits on an anchor index that depends on the data alone (never on the order of calls).
         self.refit_every = max(0, int(refit_every))
@@ -81,12 +81,12 @@ class RollingFloors:
                 self._anchored[anchor] = _fit(pairs, anchor - lo, *self.options)
                 self.fits += 1
             return self._anchored[anchor]
-        if upper not in self._fit:
-            start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        if (start, end) not in self._fit:      # same samples as an earlier hour = same fit: nothing changed, nothing recomputed
             pairs = zip(memoryview(self._entry_pfs)[start:end], memoryview(self._net_returns)[start:end])
-            self._fit[upper] = _fit(pairs, end - start, *self.options)
+            self._fit[(start, end)] = _fit(pairs, end - start, *self.options)
             self.fits += 1
-        return self._fit[upper]
+        return self._fit[(start, end)]
 
     def at(self, when: float) -> float:
         learned = self.learned(when)

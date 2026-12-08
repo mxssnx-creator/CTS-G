@@ -2694,7 +2694,7 @@ class SetBook:
                               self.trail_armed_free, self.pack_ranges,
                               self.hold_auto_min, self.hold_auto_max,
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
-                              self.pf_set_auto, self.pf_set_auto_min, self.pf_step_auto_low, self.pf_step_auto_high,
+                              self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high,
                               self.pf_auto_defaults, self.pf_range_floor,
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
@@ -5072,7 +5072,8 @@ class SetBook:
         main_filter = (lambda values: negative_filter_ok(values, params.negative_filter)) if params.negative_filter else None
         need = max(params.negative_filter["windows"]) if params.negative_filter else 0
         auto = (stage_grid.WindowAuto(self.grid_auto_fallback(st)[0], self.pf_set_auto_min,
-                                     tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor)
+                                     tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor,
+                                     self.pf_set_auto_every)
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto)
