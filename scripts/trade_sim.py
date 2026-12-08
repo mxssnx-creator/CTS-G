@@ -41,6 +41,7 @@ import sys
 import time
 import resource
 import pickle
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -459,8 +460,16 @@ def main() -> int:
                     child_groups = {k: collections.defaultdict(float, v) for k, v in groups.items()}
                     result = evaluate_slots(block, child_groups, offset)
                     with os.fdopen(w, "wb") as out:
-                        pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}), out, protocol=pickle.HIGHEST_PROTOCOL)
+                        pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}, None), out, protocol=pickle.HIGHEST_PROTOCOL)
                     code = 0
+                except BaseException as exc:
+                    # Preserve the traceback across the fork boundary.  Without
+                    # this payload the parent only knows that a worker exited.
+                    try:
+                        with os.fdopen(w, "wb") as out:
+                            pickle.dump((None, None, f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"), out)
+                    except BaseException:
+                        pass
                 finally:
                     os._exit(code)
             os.close(w)
@@ -471,8 +480,17 @@ def main() -> int:
                 data = stream.read()
             _, status = os.waitpid(pid, 0)
             if status or not data:
-                raise RuntimeError("an evaluation worker failed; rerun with --eval-workers 1")
-            merged.append(pickle.loads(data))
+                try:
+                    _result, _groups, error = pickle.loads(data)
+                except Exception:
+                    error = None
+                exit_code = os.waitstatus_to_exitcode(status) if status else "unknown"
+                detail = f": {error}" if error else ""
+                raise RuntimeError(f"evaluation worker for slot {offset} failed (exit {exit_code}){detail}")
+            result, child_groups, error = pickle.loads(data)
+            if error:
+                raise RuntimeError(f"evaluation worker for slot {offset} failed: {error}")
+            merged.append((result, child_groups))
         for (ev, sev), child_groups in merged:
             evals += ev
             stage_evals += sev

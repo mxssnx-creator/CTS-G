@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+from collections import OrderedDict
 from heapq import heappop, heappush
 import json
 import math
@@ -319,8 +320,17 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
         result = item.result
         streams = item.streams
     else:
+        floor_cache = None
+        if source is tapes:
+            shared = tapes.__dict__.setdefault("_window_floor_cache", {})
+            floor_item = shared.get(st.idx)
+            if floor_item is None or floor_item[0] is not columns or floor_item[1] != policy:
+                floor_item = (columns, policy, OrderedDict())
+                shared[st.idx] = floor_item
+            floor_cache = floor_item[2]
         result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                                   nets=[v - tapes.cf for v in gross[cutoff:end]], params=params).evaluate(
+                                   nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                   floor_cache=floor_cache, floor_offset=cutoff).evaluate(
                                        now, streams=streams, limit=se.PROC_KEEP)
     cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
