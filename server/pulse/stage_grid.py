@@ -194,6 +194,8 @@ class WindowAuto(NamedTuple):
     candidates: tuple[float, ...]
     tolerance: float
     orders_factor: float
+    refit_samples: int = 0          # 0 = refit every hour (as before); N = refit a Set only after N new closed samples
+    memory: dict | None = None      # the Set's own fit memory, kept across the histories rebuilt every hour
 
 
 @dataclass(slots=True)
@@ -332,11 +334,26 @@ class _Tape:
         cached = self.learned_floors.get(key)
         if cached is not None:
             return cached
+        pause, memory = policy.refit_samples, policy.memory
+        slot = identity = None
+        if pause > 0 and memory is not None and len(self.ids):
+            # Fit once when the minimum samples exist, then rest until `pause` NEW samples joined this very tape (same earlier ids).
+            ids = tuple(self.ids)
+            slot = size, offset, kind, ids[0]
+            identity = ids
+            for length, digest, floor in memory.get(slot, ()):
+                if length <= len(ids) and len(ids) - length < pause and hash(ids[:length]) == digest:
+                    self.learned_floors[key] = floor
+                    return floor
         pairs = self.training_pairs(first, stop, size, offset, kind)
         fit = auto_set_pf.fit(pairs, policy.minimum, fallback, policy.candidates, policy.tolerance,
                               policy.orders_factor)
         floor = fallback if fit is None else fit
         self.learned_floors[key] = floor
+        if slot is not None:
+            kept = [e for e in memory.get(slot, ()) if not (e[0] <= len(identity) and hash(identity[:e[0]]) == e[1])]
+            kept.append((len(identity), hash(identity), floor))
+            memory[slot] = kept[-4:]
         return floor
 
     def test(self, size: int, end: int, kind: str, entry: float, offset: int = 0) -> Evidence | None:

@@ -2672,6 +2672,15 @@ function PfWindowControls({
         onChange={(v) => patch("minPfSetAutoMin", v)}
       />
       <Slider
+        label="Auto per Set: pause between refits (new samples)"
+        value={overlay.autoPfRefitSamples ?? 0}
+        min={0}
+        max={200}
+        step={1}
+        hint="Each Set fits its Auto floor once its minimum samples exist, then rests until this many NEW closed samples of that Set have arrived. 0 = refit every hour (earlier behaviour). Fewer refits cost less CPU."
+        onChange={(v) => patch("autoPfRefitSamples", v)}
+      />
+      <Slider
         label="Auto: relation factor PF vs orders"
         value={overlay.minPfAutoOrdersFactor ?? 0}
         min={0}

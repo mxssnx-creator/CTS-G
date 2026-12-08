@@ -2465,6 +2465,9 @@ class SetBook:
         self.pf_set_auto = True
         self.owned_auto_packs: set[str] = set()
         self.pf_set_auto_min = 10
+        self.pf_auto_refit_samples = 0
+        self._grid_auto_counts: dict[str, int] = {}
+        self._grid_refit_memory: dict[str, dict] = {}
         self.sl_auto = False
         self.sl_auto_min = 20
         self.sl_auto_tol = 0.05
@@ -2608,7 +2611,7 @@ class SetBook:
                               self.max_modeled_stop_loss_pct, self.stop_cap_invalid,
                               self.hold_auto_min, self.hold_auto_max,
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
-                              self.pf_set_auto, self.pf_set_auto_min, self.pf_step_auto_low, self.pf_step_auto_high,
+                              self.pf_set_auto, self.pf_set_auto_min, self.pf_auto_refit_samples, self.pf_step_auto_low, self.pf_step_auto_high,
                               self.pf_auto_defaults, self.pf_range_floor,
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
@@ -3094,6 +3097,10 @@ class SetBook:
         self.sl_auto_tol = max(0.0, min(0.5, float(num(ov, "slAutoTol", 5)) / 100.0))
         default_set_samples = auto_set_pf.DEFAULT_MIN_ADMITTED if self.stage_grid else 10
         self.pf_set_auto_min = int(max(1, min(100000, num(ov, "minPfSetAutoMin", default_set_samples))))
+        # autoPfRefitSamples: a Set's Auto floor is fitted once its minimum samples exist, then only after this many NEW closed samples
+        # (0 = refit every hour, the earlier behaviour); each Set counts its own samples
+        self.pf_auto_refit_samples = int(max(0, min(100000, num(ov, "autoPfRefitSamples", 0))))
+        self._grid_refit_memory = {}
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
         self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0))))   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
         # the lowest floor Auto may choose (minPfStepAutoLow): live x02 2026-11-03 showed Auto at 1.00 for most steps above 1.6 %, under MIN_PF_FLOOR
@@ -4491,11 +4498,26 @@ class SetBook:
         earliest = upper - self.history_bars() * BAR_S
         own = {}
         models = {}
+        pause = self.pf_auto_refit_samples
+        counts = {}
         # Per-symbol replay outputs are replaced as units. Reading these references
         # outside the lock keeps the order manager running during an hourly refit.
         self._lock.release()
         try:
             for sid, fallback in sets:
+                if pause > 0 and sid in self._grid_auto_models:
+                    # rest until this Set has `pause` new closed rows since its last fit (its own count, no sorting)
+                    seen = sum(len(source.get(sid, ())) for source in sources)
+                    last = self._grid_auto_counts.get(sid)
+                    if last is not None and 0 <= seen - last < pause:
+                        models[sid] = self._grid_auto_models[sid]
+                        counts[sid] = last
+                        if sid in self.set_floor_auto:
+                            own[sid] = self.set_floor_auto[sid]
+                        continue
+                    counts[sid] = seen
+                elif pause > 0:
+                    counts[sid] = sum(len(source.get(sid, ())) for source in sources)
                 rows = sorted((row for source in sources for row in source.get(sid, ()) if earliest <= row[0] < upper), key=_row_t)
                 if len(rows) <= previous:
                     continue
@@ -4513,6 +4535,7 @@ class SetBook:
         if self._evaluation_config == key[2]:
             self.set_floor_auto, self.step_floor_auto, self.step_floor_report = own, {}, []
             self._grid_auto_models = models
+            self._grid_auto_counts = counts
             self._grid_auto_key = key
 
     def _learn_held_grid_floor(self, st: SetState, rows: Sequence[tuple], now: float) -> None:
@@ -4797,7 +4820,9 @@ class SetBook:
         main_filter = (lambda values: negative_filter_ok(values, params.negative_filter)) if params.negative_filter else None
         need = max(params.negative_filter["windows"]) if params.negative_filter else 0
         auto = (stage_grid.WindowAuto(self.grid_auto_fallback(st)[0], self.pf_set_auto_min,
-                                     tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor)
+                                     tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor,
+                                     self.pf_auto_refit_samples,
+                                     self._grid_refit_memory.setdefault(st.id, {}) if self.pf_auto_refit_samples > 0 else None)
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto)

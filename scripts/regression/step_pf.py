@@ -785,6 +785,45 @@ def explicit_window_profiles_own_auto_pf_in_a_mixed_desk():
     return True, "native and both replay paths isolate the selected profile while preserving pooled ordinary Sets"
 
 
+def auto_refit_pause_by_samples_fits_less_and_zero_is_unchanged():
+    import random
+    import auto_set_pf
+    import stage_grid as sg
+    random.seed(3)
+    grid = sg.StageGrid.from_settings({})
+    n = 600
+    closes = [1_000_000 + 600 * i for i in range(n)]
+    entries = [c - 300 for c in closes]
+    nets = [random.gauss(0.0006, 0.004) for _ in range(n)]
+    cands = tuple(round(1.0 + 0.02 * k, 2) for k in range(51))
+    calls = {"n": 0}
+    real = auto_set_pf.fit
+
+    def counting(*a, **k):
+        calls["n"] += 1
+        return real(*a, **k)
+
+    def run(pause, memory):
+        calls["n"] = 0
+        auto_set_pf.fit = counting
+        try:
+            auto = sg.WindowAuto(1.2, 20, cands, 0.05, 0.0, pause, memory)
+            out = []
+            for hour in range(60):
+                k = min(n, 100 + hour * 6)
+                h = sg.StageHistory(grid, closes[:k], entries[:k], nets[:k], 3600 * 72, lambda m: 1.2, window_auto=auto)
+                out.append(h.root.floor(10, 0, "pf", 1_000_000 + 36000 + 3600 * hour))
+        finally:
+            auto_set_pf.fit = real
+        return out, calls["n"]
+
+    base, nb = run(0, None)
+    again, na = run(0, {})
+    paused, npz = run(30, {})
+    ok = base == again and nb == na and npz < nb // 2 and all(f > 0 for f in paused)
+    return ok, f"pause 0 identical ({nb} fits), pause 30 fits {npz} of {nb}"
+
+
 CHECKS = [("step-pf." + fn.__name__.replace("_", "-"), fn) for fn in (
     explicit_window_profiles_own_auto_pf_in_a_mixed_desk,
     ratio_midpoints_match_desk_half_up_normalization,
@@ -799,4 +838,4 @@ CHECKS = [("step-pf." + fn.__name__.replace("_", "-"), fn) for fn in (
     shipped_floors_are_all_above_one, the_packed_simulator_floors_equal_the_plain_ones,
     every_coordination_asks_its_own_floor_auto_first_then_its_own_manual_default,
     the_orders_factor_trades_pf_against_admitted_orders_by_its_rule,
-    sl_range_is_the_widest_interval_near_the_best, the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them)]
+    auto_refit_pause_by_samples_fits_less_and_zero_is_unchanged, sl_range_is_the_widest_interval_near_the_best, the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them)]

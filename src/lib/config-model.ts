@@ -546,6 +546,7 @@ export type PulseOverlay = {
   minPfStepAutoMin: number;
   minPfStepAutoScope: "step" | "set";
   minPfSetAutoMin: number;
+  autoPfRefitSamples: number;
   minPfStepAutoTol: number;
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
@@ -888,6 +889,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
   minPfSetAutoMin: 20,
+  autoPfRefitSamples: 0,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
   minPfStepAutoLow: 1.02,
@@ -1188,6 +1190,7 @@ export type CtsSettings = {
   minPfStepAutoMin?: number;
   minPfStepAutoScope?: string;
   minPfSetAutoMin?: number;
+  autoPfRefitSamples?: number;
   minPfStepAutoTol?: number;
   minPfAutoOrdersFactor?: number;
   minPfStepAutoLow?: number;
@@ -1781,6 +1784,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
     minPfStepAutoScope: cts.minPfStepAutoScope === "step" ? "step" : "set",
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
+    autoPfRefitSamples: Math.max(0, Math.min(100000, Math.round(num(live?.autoPfRefitSamples ?? cts.autoPfRefitSamples, DEFAULT_OVERLAY.autoPfRefitSamples)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
     minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
