@@ -18,7 +18,7 @@ Rule that stays: a change ships only if the executed PF is better than the shipp
 - [ ] Processing audit: configured Sets vs Sets with orders, dead groups listed and fixed (check per fix, fails on old code).
 - [ ] Limits / caps that bind (symbolCap, maxStack, VOLUME_MULT_MAX, Block / Relate ceilings, step / ratio bounds): raise only binding ones, orders before / after. x01 untouched (stopped by owner).
 - [ ] Arms vs shipped x02 (one change each, dev + sealed): min SL ratio 0.5, stage windows from screenshots (Base long 10-60, short 6/9/12, neg last 0-5; Main / Real last 0-5; Exec short 10 + last 0-5; disjoint, 0 = bypass), Axis (none / prev 4 / K-N disjoint / disjoint + last outcome), Block (without / rounds / v2 counts).
-- [ ] Negative-average last-N mode for Real and Exec (missing): build + check, then one arm.
+- [x] Negative / average last-N mode for Real and Exec built (`realMinN`, `execMinN` 0-5, `realMinMode`, `execMinMode` positive|negative|both|avg*; check `stages.real-and-exec-minimal-windows-...`); desk controls and the sim arm still open.
 - [ ] PF held to the end: executed PF per hour, first vs second half.
 - [x] Per-Set Auto PF refit pause by new samples (`autoPfRefitSamples`, default 0, desk slider): pause 30 -> 12 of 60 fits on the probe; pause 0 identical; check `step-pf.auto-refit-pause-...` (`ca1c10f8`).
 - [ ] Measure `autoPfRefitSamples` > 0 on the sim (gate-pass time, executed PF / orders vs 0); ship only on the ship rule.

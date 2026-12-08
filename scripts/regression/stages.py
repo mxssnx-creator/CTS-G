@@ -874,7 +874,27 @@ def the_execution_window_is_the_last_step_of_real():
     return ok, f"off pos={off['pos']}; exec 10 pos={out[10]['pos']} pf={out[10]['exec_pf']}; exec 15 pos={out[15]['pos']}; exec 20/25/30/35 pos={[out[n]['pos'] for n in (20, 25, 30, 35)]}"
 
 
+def real_and_exec_minimal_windows_judge_the_sign_or_average_of_the_newest_results():
+    """realMinN / execMinN (1-5, modes positive / negative / both and avg*): the newest N results of the lane's Real Set share a sign or an average sign;
+    0 is off. Real window passes on a good run; the newest 3 average negative stops the avg-positive rule and passes the avg-negative one."""
+    from set_engine import StageParams, stage_verdicts, sign_ok
+    base = dict(base_long=5, base_short=0, gate_min=1, floor=1.25, max_dd_s=1e12, lookback_s=1e12, consistency=0.0, main_on=False, main_n=8, short_on=False,
+                short_windows=(4,), short_min=8, short_margin=1.02, neg_on=False, neg_windows=(5,), real_on=True, real_n=30)
+    real = [1.0] * 27 + [0.4, -0.9, 0.1]            # newest 3 sum -0.4: average negative, not all negative
+    v = lambda **k: stage_verdicts([], real, [], 0, StageParams(**base, **k))
+    off = v()
+    avgpos = v(real_min_n=3, real_min_avg=True)
+    avgneg = v(real_min_n=3, real_min_avg=True, real_min_positive=False)
+    allneg = v(real_min_n=3, real_min_positive=False)
+    xpos = v(exec_min_n=3, exec_min_avg=True)
+    xneg = v(exec_min_n=3, exec_min_avg=True, exec_min_positive=False)
+    plain = sign_ok(real[-3:], False, False, True) and not sign_ok(real[-3:], False)
+    ok = off["pos"] and not avgpos["pos"] and avgneg["pos"] and not allneg["pos"] and not xpos["pos"] and xneg["pos"] and xneg["exec"] and plain
+    return ok, f"off {off['pos']}, avg+ {avgpos['pos']}, avg- {avgneg['pos']}, all- {allneg['pos']}, exec avg+ {xpos['pos']}, exec avg- {xneg['pos']}"
+
+
 CHECKS = [
+    ("stages.real-and-exec-minimal-windows-judge-the-sign-or-average-of-the-newest-results", real_and_exec_minimal_windows_judge_the_sign_or_average_of_the_newest_results),
     ("stages.the-execution-window-is-the-last-step-of-real", the_execution_window_is_the_last_step_of_real),
     ("stages.effective-window-statistics-follow-range-settings", effective_window_statistics_follow_range_settings),
     ("stages.last-n-windows-are-independent-per-tp-range", last_n_windows_are_independent_per_tp_range),

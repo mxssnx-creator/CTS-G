@@ -573,6 +573,14 @@ class StageParams:
     long_floor: float = 0.0         # the minimum PF of a window longer than the last bound
     real_neg_n: int = 0             # Real Negative lane: its own last N (lastNByRange realNegN); 0 = the Real window real_n
     negative_filter: Optional[Dict[str, Any]] = None  # own Main / Real recent-loss veto, never inverted PnL
+    real_min_n: int = 0             # realMinN/realMinMode: the newest N (1-5) results of the lane's Real Set share a sign / average sign (0 = off)
+    real_min_positive: bool = True
+    real_min_both: bool = False
+    real_min_avg: bool = False
+    exec_min_n: int = 0             # execMinN/execMinMode: the same at the Exec step (right before execution)
+    exec_min_positive: bool = True
+    exec_min_both: bool = False
+    exec_min_avg: bool = False
     exec_n: int = 0                 # execGateN: the last step before execution -- the newest exec_n results of the lane's Real Set at the same floor (0 = off)
 
     def floor_for(self, n: int) -> float:
@@ -919,12 +927,19 @@ def stage_verdicts(main: Sequence[float], real: Sequence[float], realneg: Sequen
     r_ok, r_pf, r_n = last_ok(real, P.real_n)
     real_loss_ok = negative_filter_ok(real, P.negative_filter)
     r_ok = r_ok and real_loss_ok
+    def _min_ok(vals, n, pos, both, avg):
+        if not n: return True
+        w = list(vals[-n:])
+        return len(w) >= (n if P.full_window or P.disjoint else 1) and bool(w) and sign_ok(w, pos, both, avg)
+    r_ok = r_ok and _min_ok(real, P.real_min_n, P.real_min_positive, P.real_min_both, P.real_min_avg)
     x_ok, x_pf, x_n = last_ok(real, P.exec_n) if P.exec_n else (True, 0.0, 0)
+    x_ok = x_ok and _min_ok(real, P.exec_min_n, P.exec_min_positive, P.exec_min_both, P.exec_min_avg)
     r_ok = r_ok and x_ok
     q_ok, q_pf, q_n = last_ok(realneg, P.real_neg_n or P.real_n)
     realneg_loss_ok = negative_filter_ok(realneg, P.negative_filter)
-    q_ok = q_ok and realneg_loss_ok
+    q_ok = q_ok and realneg_loss_ok and _min_ok(realneg, P.real_min_n, P.real_min_positive, P.real_min_both, P.real_min_avg)
     xq_ok, xq_pf, xq_n = last_ok(realneg, P.exec_n) if P.exec_n else (True, 0.0, 0)
+    xq_ok = xq_ok and _min_ok(realneg, P.exec_min_n, P.exec_min_positive, P.exec_min_both, P.exec_min_avg)
     q_ok = q_ok and xq_ok
     main_pass = (m_ok and s_ok and k_ok) if P.main_on else True
     return {"main": m_ok, "main_pf": m_pf, "main_n": m_n, "short": s_ok, "short_pf": s_pf, "short_n": s_n, "short_win": short_n,
@@ -2529,6 +2544,8 @@ class SetBook:
         self.packs: List[str] = list(PACKS)
         self.sl_ratios: List[float] = list(SL_RATIOS)
         self.exec_n = 0
+        self.real_min_n = self.exec_min_n = 0
+        self.real_min_mode = self.exec_min_mode = (True, False, False)
         self.sl_by_range: Dict[str, List[float]] = {}
         self.sl_grid_all: List[float] = list(SL_RATIOS)
         self.sl_min_ratio = 0.0
@@ -2745,6 +2762,14 @@ class SetBook:
         self.neg_on = self.stages_on and bool(ov.get("mainNegEnabled", True))
         self.neg_windows = parse_windows(ov.get("mainNegWindows"), MAIN_NEG_WINDOWS)
         self.realst_on = self.stages_on and bool(ov.get("realGateEnabled", True))
+        def _mode(key):
+            m = str(ov.get(key) or "positive").strip().lower()
+            avg = m.startswith("avg")
+            m = m[3:] if avg else m
+            return (m != "negative", m == "both", avg)
+        self.real_min_n = max(0, min(5, int(num(ov, "realMinN", 0)))) if self.realst_on else 0
+        self.exec_min_n = max(0, min(5, int(num(ov, "execMinN", 0))))
+        self.real_min_mode, self.exec_min_mode = _mode("realMinMode"), _mode("execMinMode")
         self.exec_n = max(0, min(200, int(num(ov, "execGateN", 0))))      # the last-N check at the end of Real, right before execution / mirroring (0 = off)
         self.realst_n = max(1, min(200, int(num(ov, "realGateN", REAL_GATE_N_DEFAULT))))     # 1..200: the ongoing window may be a single result
         self.last_n_by_range = last_n_by_range_of(ov.get("lastNByRange"))
@@ -4768,7 +4793,9 @@ class SetBook:
                            full_window=self.stage_full, main_min_n=self.main_min_n, main_min_positive=self.main_min_positive,
                            negative_filter=policy.get("negativeFilter"),
                            base_min_both=self.base_min_both, main_min_both=self.main_min_both,
-                           base_min_avg=self.base_min_avg, main_min_avg=self.main_min_avg, exec_n=self.exec_n)
+                           base_min_avg=self.base_min_avg, main_min_avg=self.main_min_avg, exec_n=self.exec_n,
+                           real_min_n=self.real_min_n, real_min_positive=self.real_min_mode[0], real_min_both=self.real_min_mode[1], real_min_avg=self.real_min_mode[2],
+                           exec_min_n=self.exec_min_n, exec_min_positive=self.exec_min_mode[0], exec_min_both=self.exec_min_mode[1], exec_min_avg=self.exec_min_mode[2])
 
     def _chain_of(self, st: SetState, full: Sequence[tuple], capture_evidence: bool = False,
                   now: Optional[float] = None, relation_rows: bool = False) -> Dict[str, Any]:
