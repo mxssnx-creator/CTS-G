@@ -312,6 +312,20 @@ def payload_pf_fields_are_pf_not_ratio():
     return ok, f"rows={len(rows)} checked={checked} mismatched={len(bad)} pf_differs_from_ratio_in={differs}"
 
 
+def trade_sim_halves_report_the_weaker_half():
+    """trade_sim reports the executed PF of each chronological half, splits by entry time whatever the row order,
+    and marks a result unsupported under 60 closes or 20 per half."""
+    import sys as _s, os as _o
+    from common import ROOT
+    _s.path.insert(0, _o.path.join(ROOT, "scripts"))
+    import trade_sim as ts
+    rows = [{"t_in": i, "net": (0.01 if i % 3 else -0.01) if i < 50 else (-0.01 if i % 3 else 0.01)} for i in range(100)]
+    h = ts.halves_report(list(reversed(rows)))
+    ok = (h["first"]["orders"] == 50 and h["second"]["orders"] == 50 and h["first"]["exec_pf"] > 1.0 > h["second"]["exec_pf"]
+          and h["weaker_half_pf"] == h["second"]["exec_pf"] and h["supported"] and not ts.halves_report(rows[:30])["supported"])
+    return (True, "ok") if ok else (False, str(h))
+
+
 def report_window_is_chronological():
     """The report's last-15 PF is the 15 newest closes, whatever order the export arrives in."""
     from stats_report import build
@@ -423,4 +437,5 @@ CHECKS = [
     ("calc.same-pf-in-every-module", same_pf_in_every_module),
     ("calc.payload-pf-fields-are-pf-not-ratio", payload_pf_fields_are_pf_not_ratio),
     ("calc.report-window-is-chronological", report_window_is_chronological),
+    ("calc.trade-sim-halves-report-the-weaker-half", trade_sim_halves_report_the_weaker_half),
 ]

@@ -60,6 +60,18 @@ def acc_pf(vals):
     return pf(sum(v for v in vals if v > 0), -sum(v for v in vals if v < 0))
 
 
+def halves_report(rows, min_closes=60, min_half=20):
+    """Executed PF of each chronological half (split at the median entry time) and the weaker of the two.
+    A result counts as supported only with at least `min_closes` closes and `min_half` in each half."""
+    rows = sorted(rows, key=lambda r: r["t_in"])
+    k = len(rows) // 2
+    a, b = [r["net"] for r in rows[:k]], [r["net"] for r in rows[k:]]
+    pa, pb = acc_pf(a) if a else None, acc_pf(b) if b else None
+    return {"first": {"orders": len(a), "exec_pf": pa}, "second": {"orders": len(b), "exec_pf": pb},
+            "weaker_half_pf": min(pa, pb) if a and b else None,
+            "supported": len(rows) >= min_closes and len(a) >= min_half and len(b) >= min_half}
+
+
 def apply_portfolio_weights(book, overlay, rows, axis_coord=None):
     """Add the live trader's pack/type/range factors to simulated entry sizes.
 
@@ -604,6 +616,7 @@ def main() -> int:
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
            "all": summary(("all", "all")),
+           "halves": halves_report(trades),
            "types": [summary(k) for k in sorted(groups) if k[0] == "type"],
            "indications": [summary(k) for k in sorted(groups) if k[0] == "indication"],
            "configurations": [{**summary(('configuration', st.id)), 'pack': st.pack, 'kind': st.kind,
