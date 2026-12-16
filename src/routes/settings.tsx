@@ -3013,12 +3013,12 @@ type RoundsAutoRow = { set?: string; lane?: string; side?: string; policy?: stri
 
 /** The live Auto verdict of every block count (execution.blockRounds.auto from the engine): which counts raise now, on what evidence. */
 function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
-  const rounds = stats?.execution?.blockRounds as { auto?: RoundsAutoRow[]; autoTotal?: number; legacyGroups?: number; inactivePolicyGroups?: number } | undefined;
+  const rounds = stats?.execution?.blockRounds as { auto?: RoundsAutoRow[]; autoTotal?: number; legacyGroups?: number; inactivePolicyGroups?: number; scopeCoverage?: { procedures: number; withBlock: number; autoDecided: number; raisingNow: number; sets: number } } | undefined;
   const raw = rounds?.auto;
   if (!Array.isArray(raw) || !raw.length) return <p className="mt-3 font-mono text-[11px] text-muted">Auto verdicts appear once the engine reports them.</p>;
   return (
     <div className="mt-3 overflow-x-auto" data-testid="block-rounds-auto">
-      <p className="mb-2 font-mono text-[11px] text-muted">Showing {raw.length} of {rounds?.autoTotal ?? raw.length} current verdicts. Archived scopes: {(rounds?.legacyGroups ?? 0) + (rounds?.inactivePolicyGroups ?? 0)}.</p>
+      <p className="mb-2 font-mono text-[11px] text-muted">Showing {raw.length} of {rounds?.autoTotal ?? raw.length} current verdicts. Archived scopes: {(rounds?.legacyGroups ?? 0) + (rounds?.inactivePolicyGroups ?? 0)}.{rounds?.scopeCoverage ? ` Set scope: ${rounds.scopeCoverage.sets} Sets, ${rounds.scopeCoverage.procedures} procedures, ${rounds.scopeCoverage.withBlock} with a completed block, ${rounds.scopeCoverage.autoDecided} Auto-decided, ${rounds.scopeCoverage.raisingNow} raising now.` : ''}</p>
       <table className="w-full min-w-[740px] text-left text-sm">
         <thead className="font-mono text-[11px] text-muted">
           <tr>
