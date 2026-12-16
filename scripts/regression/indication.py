@@ -659,6 +659,13 @@ def micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone()
         ("rangebrk_n8_t1", fl + [[100, 100.4, 100.0, 100.38, 1500.0]], 1),
         ("rangebrk_n8_t1", fl + [[100, 100.0, 99.6, 99.62, 1500.0]], -1),
         ("brkretest_n8_t1", rt, 1),
+        # flow tactics (2026-12-16): absorption at an extreme, imbalance fade, flow continuation
+        ("absorb_n8_t1", fl + [[100.0, 101.0, 99.9, 100.2, 3000.0]], -1),
+        ("absorb_n8_t1", fl + [[100.0, 100.1, 99.0, 99.8, 3000.0]], 1),
+        ("imbfade_n8_t1", fl + [[100.0, 100.05, 99.97, 99.97, 3000.0]] * 3, 1),
+        ("imbfade_n8_t1", fl + [[100.0, 100.03, 99.95, 100.03, 3000.0]] * 3, -1),
+        ("cvdgo_n8_t1", fl + [[100 + j * 0.1, 100 + j * 0.1 + 0.1, 100 + j * 0.1 - 0.02, 100 + j * 0.1 + 0.1, 1000.0 if j < 5 else 3000.0] for j in range(8)], 1),
+        ("cvdgo_n8_t1", fl + [[100 - j * 0.1, 100 - j * 0.1 + 0.02, 100 - j * 0.1 - 0.1, 100 - j * 0.1 - 0.1, 1000.0 if j < 5 else 3000.0] for j in range(8)], -1),
     ]
     bad = []
     for name, rows, want in cases:
@@ -680,8 +687,28 @@ def micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone()
     # the all-family vote is built without the micro families: its member count equals the voted groups' families
     voted = sum(len(m) for m in members.values()) + sum(1 for f, (g, _) in L.FAMILIES.items() if g in ("price",))
     allfam = sum(1 for f, (g, _) in L.FAMILIES.items() if not g.startswith("micro"))
-    ok = not bad and not missing and not leaked and len(classic_micro) == 14 and reversal.issubset(micro) and voted == allfam
+    ok = not bad and not missing and not leaked and len(classic_micro) == 17 and reversal.issubset(micro) and voted == allfam
     return ok, f"{len(cases)} patterns fire as written{(' bad ' + str(bad)) if bad else ''}; {len(micro)} micro families on their declared grids (missing {missing[:3]}); voted groups unchanged (leaked {leaked}); all-vote families {allfam}"
+
+
+def hull_tail_equals_the_full_series():
+    """f_hull reads only the last three Hull values; _hull_tail computes them from the m + 2 newest inner points with _wma's arithmetic: bit-identical to
+    the full series on random walks of every length from the minimum up, for every range."""
+    import math, random
+    import indication_lib as L
+    rnd = random.Random(16)
+    bad, tot = [], 0
+    for n in (2, 3, 5, 8, 14, 21, 40):
+        for length in list(range(n + 6, n + 30)) + [300, 1920]:
+            p, c = 100.0, []
+            for _ in range(length):
+                p *= 1 + rnd.gauss(0, 0.002)
+                c.append(p)
+            ref = L._wma([2 * a - b for a, b in zip(L._wma(c, max(2, n // 2)), L._wma(c, n))], max(2, int(math.sqrt(n))))[-3:]
+            tot += 1
+            if L._hull_tail(c, n) != ref:
+                bad.append((n, length))
+    return not bad, f"{tot} series, mismatches {bad[:5]}"
 
 
 CHECKS = [
@@ -692,6 +719,7 @@ CHECKS = [
     ("indication.bars-to-entry-reason-round-trip", bars_to_entry_reason_round_trip),
     ("indication.extra-book-fetches-once-in-flight", extra_book_fetches_a_key_once_while_in_flight),
     ("indication.causal-signals-ignore-future", causal_signals_ignore_the_future),
+    ("indication.hull-tail-equals-the-full-series", hull_tail_equals_the_full_series),
     ("indication.library-memo-never-stale", library_memo_never_serves_another_state_of_the_rows),
     ("indication.every-name-gets-its-timeframe-history", every_name_gets_the_history_its_timeframe_needs),
     ("indication.signal-memo-key-covers-the-window", the_signal_memo_key_covers_every_bar_a_pack_reads),
