@@ -432,6 +432,7 @@
   "minPfSetAutoEvery": 0,
   "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
   "minPfStepAutoLow": 1.02,
+  "basePfLowSteps": {"maxStep": 4, "pf": 0.9},
   "slAutoRange": true,
   "slAutoMin": 20,
   "slAutoTol": 5,

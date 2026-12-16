@@ -398,7 +398,7 @@ def base_eval(book, tapes: Tapes, st, now: float) -> Dict[str, Any]:
     old, new = (round(_pf(w[:h]), 4), round(_pf(w[h:]), 4)) if h >= 1 else (0.0, 0.0)
     return {"w": w, "coord": pp, "n": n, "pf": pf, "gp": gp, "gl": gl, "max_s": max_s, "old": old, "new": new, "n_all": n_all, "r25": r25,
             "risk_ok": not book.stop_cap_exceeded(st),
-            "floor": book.floor_for(wn.base_long, st.pack, st), "floor_short": book.floor_for(wn.base_short, st.pack, st), "cf": cf,
+            "floor": book.base_floor_for(wn.base_long, st.pack, st), "floor_short": book.base_floor_for(wn.base_short, st.pack, st), "cf": cf,
             "base_long": wn.base_long, "base_short": wn.base_short}
 
 
@@ -672,7 +672,7 @@ def processed_tail(book, tapes: Tapes, st, now: float, n: int) -> List[float]:
     e = bisect.bisect_left(tx, now)
     lo = bisect.bisect_left(tx, now - lb)
     wn = book.win(st)
-    floor = book.floor_for(wn.base_long, st.pack, st)
+    floor = book.base_floor_for(wn.base_long, st.pack, st)
     out: List[float] = []
     for k in range(e - 1, lo - 1, -1):
         if se.processed_flag(tx, nets, gpre, lpre, te[k], wn.base_long, book.base_need(st), floor, book.max_dd_s, lb, lo,

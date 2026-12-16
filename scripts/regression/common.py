@@ -92,6 +92,7 @@ def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any
     ov["slAutoRange"] = False
     ov["trailTimeExit"] = True        # fixtures keep the time exit on trailing Sets (shipped x01 / x02 / desk: off, owner 2026-11-15)
     ov["trailStepMin"] = 0
+    ov["basePfLowSteps"] = {"enabled": False}  # fixtures keep one floor for Base (shipped x01 / x02: steps 1-4 pass Base at 0.9, owner 2026-12-16)
     ov["minPfStepAutoLow"] = 1.0           # fixtures keep the earlier lowest Auto floor (shipped x01 / x02: 1.02, so a window at PF 1.00 never passes)
     ov["setSlMinRatio"], ov["exitSetHoldBars"] = 0, 0        # fixtures pin the earlier grid and the global time exit (shipped x01: min SL ratio 0.5, Exit Sets hold 720 min)
     ov["realGateN"] = 15           # the shipped x01 / x02 ask the last 8 Real orders per lane (owner 2026-11-14); fixtures keep the window their counts were pinned with
