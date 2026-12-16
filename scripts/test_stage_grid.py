@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import pickle
+import bisect
 import random
 import sys
 import tempfile
@@ -825,6 +826,29 @@ class StageGridTest(unittest.TestCase):
             fits.append(plain.root.floor(4, 2, "pf", when))
             self.assertEqual(shared.root.floor(4, 2, "pf", when), fits[-1], hour)
         self.assertGreater(len(set(fits)), 1)
+
+    def test_clock_key_with_aged_closes_never_joins_two_different_verdicts(self):
+        """grid_clock_key's drawdown part counts the visible closes at or before now - max_dd_s instead of keying on now: equal keys at different
+        minutes must give the same stage verdict (the drawdown rule flips only when now reaches a close time + max_dd_s), and the key must change."""
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "setMinStep": 4, "setStepMax": 4, "stratIndications": False, "minPfStepAuto": False, "setMaxDdtHours": 2})
+        st = next(st for st in book.by_idx if st.kind == "base")
+        params = book.stage_params(st.pack, st)
+        self.assertLessEqual(params.max_dd_s, params.lookback_s)
+        cost = se.cost_as_frac(book.cost_pct)
+        rng = random.Random(41)
+        tape = [(600.0 * i, "BTC-USDT", "LONG", 0.0, cost + rng.choice((.02, .015, -.01, -.03, .025, -.02)), 300, "tp", st.id) for i in range(1, 90)]
+        closes = [row[0] for row in tape]
+        seen, keys = {}, set()
+        for now in range(int(closes[-1]) + 60, int(closes[-1]) + 6 * 3600, 60):
+            visible = bisect.bisect_left(closes, now - params.lookback_s)
+            aged = bisect.bisect_right(closes, now - params.max_dd_s, visible) - visible
+            key = (visible, book.grid_clock_key(params, float(now), closes[visible], aged))
+            got = book.grid_history(st, tape).evaluate(float(now), streams=True)
+            verdict = (got.ready, got.path, got.counts)
+            keys.add(key)
+            self.assertEqual(seen.setdefault(key, verdict), verdict, now)
+        self.assertGreater(len(keys), 3)
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})

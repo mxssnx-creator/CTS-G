@@ -310,7 +310,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
         cache.pop(st.idx, None)
         return grid.insufficient()
     if source is tapes:
-        clock = book.grid_clock_key(params, now, close[visible])
+        clock = book.grid_clock_key(params, now, close[visible], bisect.bisect_right(close, now - params.max_dd_s, visible, end) - visible)
     else:
         # Time-dependent tape adapters can change their causal prefix on
         # each query even when their visible close count does not change.

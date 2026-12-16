@@ -4393,6 +4393,7 @@ class SetBook:
         gate_cutoff = now - params.lookback_s
         left = shown = gate = right = 0
         first_visible = math.inf
+        aged = 0
         for symbol in symbols:
             cols = self._hist_rows[symbol].get(st.id)
             if cols is None:
@@ -4408,9 +4409,10 @@ class SetBook:
             shown += bisect.bisect_left(cols.t, cutoff, a, b)
             if c < b:
                 first_visible = min(first_visible, cols.t[c])
+                aged += bisect.bisect_right(cols.t, now - params.max_dd_s, c, b) - c
         # The same boundary sums on unchanged, ordered columns mean the same
         # membership: a moving boundary crosses rows in one direction only.
-        clock = self.grid_clock_key(params, now, first_visible) if held_paths or right - gate >= self.stage_grid.sample_bounds[0, 0][0] else None
+        clock = self.grid_clock_key(params, now, first_visible, aged) if held_paths or right - gate >= self.stage_grid.sample_bounds[0, 0][0] else None
         return (left, shown, gate, right, clock, params.lookback_s, params.floor, params.size_floors, params.long_floor, held_paths)
 
     def _replay_symbol(self, symbol: str, hist: Dict[str, List[Dict[str, Any]]], now: float, on_step: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
@@ -5109,12 +5111,19 @@ class SetBook:
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
                                        floor_cache=floor_cache, floor_offset=floor_offset)
 
-    def grid_clock_key(self, params: StageParams, now: float, first_visible: float) -> tuple:
-        """Time inputs that can change a verdict with the same closed evidence."""
+    def grid_clock_key(self, params: StageParams, now: float, first_visible: float, aged: Optional[int] = None) -> tuple:
+        """Time inputs that can change a verdict with the same closed evidence.
+
+        The drawdown-time rule (_base_tail_ok) flips only when now reaches a visible close time + max_dd_s (the window's first close or an equity high,
+        both close times). With `aged` = the number of visible closes at or before now - max_dd_s, equal keys mean the same verdict; without it the key
+        is now itself (correct, never reused)."""
         hour = auto_set_pf.training_window(now)[1] if self.grid_auto_enabled() else None
         # No Base long window can reach a drawdown limit before its
         # oldest visible close can reach it. Consistency is tape-only.
-        drawdown = now if params.max_dd_s <= params.lookback_s and now - first_visible >= params.max_dd_s else None
+        if params.max_dd_s <= params.lookback_s and now - first_visible >= params.max_dd_s:
+            drawdown = ("aged", aged) if aged is not None else now
+        else:
+            drawdown = None
         return hour, drawdown
 
     def exec_lane_id(self, st: SetState) -> str:
