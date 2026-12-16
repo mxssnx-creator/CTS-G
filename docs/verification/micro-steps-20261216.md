@@ -1,0 +1,58 @@
+# Micro steps, flow tactics, 1-minute cycle: checklist and results (2026-12-16)
+
+Owner requests (2026-12-16): web research for new Micro / Minimal indications and tactics; Base minimum PF 0.9 for TP steps 1-4; trade sims on a
+1-minute cycle; performance, memory and disk; Axis / Block / DCA / Relate, last-N lanes and stages working and independent.
+
+## Checklist
+
+| # | Item | State | Evidence |
+|---|---|---|---|
+| 1 | Fresh market data, 12 liquid BingX USDT perpetuals, 3 days of 1m bars | done | `scripts/fetch_audit_market.py --hours 72` (4,320 bars per symbol) |
+| 2 | Web research, 1-minute crypto microstructure | done | see "Research" |
+| 3 | New flow tactics `absorb`, `imbfade`, `cvdgo` (own micro groups, no voted group changes) | done | check `indication.micro-tactics-fire-...` (21 patterns), golden unchanged |
+| 4 | Screen of the new and existing micro tactics, dev and sealed, gross move after 5 / 15 / 30 bars | done | see "Screen" |
+| 5 | Replay speed: profile, fix the hottest bit-identical path | done | `f_hull` tail; check `indication.hull-tail-equals-the-full-series` |
+| 6 | `basePfLowSteps` {maxStep 4, pf 0.9}: Base floor only, engine = simulator, shipped x01 / x02 | done | check `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps` |
+| 7 | Trade sim, 1-minute evaluation cycle (`--eval-every 60`, gates per order), with / without the 0.9 floor, dev then sealed | see "Trade sims" | |
+| 8 | Regression suite (Axis, Block, DCA, Relate, lanes, stages, volumes) | see "Regression" | |
+| 9 | Memory and disk of a sim run | see "Trade sims" | |
+| 10 | Ports from other CTS projects (CTS-A-O, CTS-C, CTS-H, CTS-K-N read) | done | `crsimom` (CTS-C RSI(n) 35/65 momentum onset), `treff` (CTS-C Trend Efficiency onset); see "Other projects" |
+| 11 | **Defect: simulator Auto-floor cache** (trade_sim self-check 49/60) | fixed | `stage_grid` shared fit keyed by its training bounds; test `test_shared_auto_floor_cache_never_serves_a_fit_from_other_training_bounds` |
+| 12 | Defect: a port reused the name `rsimom` and shadowed the existing trend family | fixed before commit | renamed `crsimom`; golden unchanged |
+| 13 | 10-day, 15-symbol trade sim (owner request, above the 3-day rule by instruction) | see "Trade sims" | data: 15 x 14,400 bars, 12-06 .. 12-16 |
+
+## Research
+
+- Order-book imbalance at the top of book predicts very short returns, but at a 1-minute bar the effect is weak and maker-side profit needs a contrarian
+  stance (Albers et al. 2025, arXiv 2502.18625; Bieganowski and Slepaczuk 2026, arXiv 2602.00776). A 1-minute snapshot cannot recover queue position or
+  sub-second impact (arXiv 2607.09230).
+- Binance perpetuals show volume / volatility spikes at the :00 / :15 / :30 / :45 minute marks (arXiv 2607.09426). Not built: the indication rows carry
+  no timestamp.
+- Bitcoin intraday momentum (first half-hour predicts the last, Shen, Urquhart and Wang 2022) and session reversal on hourly BTC / ETH (MDPI JRFM).
+  These are hourly effects, not 1-minute ones.
+
+## Screen (average signed gross move in %, cost per order 0.12 %)
+
+| name | dev orders | +5 | +15 | +30 | sealed orders | +5 | +15 | +30 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| absorb_n14_t5 | 441 | -0.031 | -0.003 | -0.026 | 234 | -0.003 | -0.005 | -0.010 |
+| imbfade_n14_t5 | 278 | +0.010 | +0.045 | +0.123 | 139 | -0.034 | -0.056 | -0.078 |
+| cvdgo_n14_t5 | 837 | -0.014 | -0.043 | -0.073 | 381 | -0.051 | -0.019 | +0.056 |
+| sweep_n14_t1 | 1,042 | +0.001 | +0.020 | +0.030 | 463 | +0.039 | +0.012 | -0.018 |
+| donch_n21_t5 | 1,879 | +0.002 | +0.015 | -0.012 | 954 | -0.026 | -0.028 | -0.002 |
+| kelt_n8_t5 | 1,079 | -0.012 | -0.029 | -0.106 | 511 | -0.055 | -0.053 | -0.038 |
+
+On 1m: absorb_n8 / n14 / n21 -0.015 / -0.014 / -0.025 (+5), imbfade_n14 / n21 +0.011 / +0.014 (+5) and negative after 15, cvdgo_n8 / n14 -0.009 /
+-0.025. No name moves the price by the cost, and the one dev leader (imbfade 5m, +0.12 % after 30 bars) is -0.08 % sealed: none is wired into a pack.
+
+## Other projects
+
+- **CTS-C** (`docs/EXEC-INDICATIONS-20261122.md`): RSI Momentum + DCA (RSI 5 / 8, 35 / 65, follow) Exec PF 1.98 / 28, 4.88 / 13, 1.60 / 42, 2.49 / 34 on four windows
+  (positive everywhere, 13-42 positions each); Trend Efficiency (period 10, efficiency >= 0.30) 152.6 / 2, 4.96 / 3, 1.44 / 34, 1.81 / 23. Ported as `crsimom` and `treff`.
+  Screen here (signed gross move after 5 / 15 / 30 / 60 bars, %): crsimom_n5_t1 dev -0.012 / -0.021 / +0.003 / +0.008, sealed -0.022 / -0.011 / +0.019 / +0.000;
+  crsimom_n8_t1 dev -0.017 / -0.027 / +0.011 / +0.009, sealed -0.015 / +0.010 / +0.055 / +0.047; treff_n14_t1 dev -0.012 / -0.019 / +0.027 / +0.015, sealed
+  -0.027 / -0.000 / +0.026 / +0.039; treff_n8_t5 dev +0.014 / +0.042 / +0.089 / +0.145, sealed -0.019 / -0.012 / -0.017 / -0.009. All under the 0.12 % cost; the 5m lead flips.
+- **CTS-A-O** (`docs/micro-10d-study-20261127.md`): 206 Micro profiles on 50 symbols over 10 days; zero met its own selection rule (PF >= 1.05 and 20 onsets in each half).
+  Its best lane (1m ADX >= 22 pullback reclaiming EMA 9) settled 11 positions at PF 1.648 with 4 of 240 hours positive. Its "Micro 792 closes at PF 2.37" is a 6-hour
+  smoke run carried by one side (Short 732 orders at PF 5.94). Not ported as an edge.
+- **CTS-H**: 185 indication / bracket / direction groups over two 24 h folds, zero net positive in both. **CTS-K-N**: no out-of-sample PF record found.

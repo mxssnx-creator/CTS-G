@@ -2,6 +2,21 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-16, owner: "Micro / Minimal ... steps 1-4 ... lower min PF for stage Base ... use 0.9", "add all performing indications from other CTS projects", "fix all performance
+  issues", "trade sim 1 min cycle", "10 days 15 symbols".** Record: `docs/verification/micro-steps-20261216.md`.
+  (a) `basePfLowSteps` {maxStep 4, pf 0.9} (shipped x01 / x02; absent = off; fixtures pin it off): the Base windows of Sets whose TP step (trailing: arm) is at most 4 ask 0.9,
+  under MIN_PF_FLOOR by the owner's instruction; Main / Real / Exec keep floor_of (`SetBook.base_floor_for`, `StageParams.base_floor`, simulator the same). The stage_grid
+  path (StageHistory) does not read it yet. Check `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps`.
+  (b) **Two simulator defects fixed:** the shared Auto-floor cache (`stage_grid._Tape.floor`, passed only by `stage_eval.grid_at`) ignored the training bounds, so a later
+  decision hour reused an earlier hour's fit (trade_sim self-check 49/60 on fresh data; engine unaffected); and `grid_clock_key` keyed on `now` whenever the drawdown limit
+  was within the lookback, so every candidate's stage grid was recomputed every minute (key = visible closes at or before now - max_dd_s; engine and simulator).
+  Tests `test_shared_auto_floor_cache_never_serves_a_fit_from_other_training_bounds`, `test_clock_key_with_aged_closes_never_joins_two_different_verdicts`.
+  (c) New micro families (own groups, golden unchanged): `absorb`, `imbfade`, `cvdgo` (1m flow / imbalance research), `crsimom` and `treff` (ported from CTS-C, its best
+  cross-window Exec record). Screened on 12 symbols x 3 days: none moves price by the 0.12 % cost; the 5m dev leaders flip sign on sealed. None wired into a pack.
+  CTS-A-O / CTS-H / CTS-K-N hold no out-of-sample-positive Micro / Minimal / Short config to port. `f_hull` computes only its tail (bit-identical).
+  (d) Sims run from a frozen git worktree (`git worktree add`): `trade_sim` aborts when engine files change during a run ("replay inputs changed"). `--eval-every` is the
+  reporting listing only (about 90 s per sample over 6,668 Sets); execution gates every order whatever it is set to.
+
 - **2026-11-17, owner (from CTS-A-O): "use own configs scope" — config-wide last-N windows.** CTS-A-O measured config-wide windows (a configuration's own
   last N results across all symbols) against windows per symbol × side on the same data: executed PF 0.56 -> **1.33**, General / Long executing again (PF 2.79 / 1.82),
   Micro better per symbol (so judged on both there). **CTS-G already judges every Set on one tape of all symbols (`SetBook._tape_at`), per direction: keep it.** Do not cut
