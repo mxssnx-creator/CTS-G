@@ -808,6 +808,24 @@ class StageGridTest(unittest.TestCase):
             different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
             self.assertEqual(len(fit_calls), 2)
 
+    def test_shared_auto_floor_cache_never_serves_a_fit_from_other_training_bounds(self):
+        """A shared floor cache (the simulator's) must answer as no cache does (the engine's) at every decision time: a later hour with more
+        closed training outcomes is a different fit (defect found 2026-12-16: trade_sim self-check 49/60 on Main / Real stage counts)."""
+        rng = random.Random(97)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005, .03, -.02)))
+                for i in range(400)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        shared = sg.StageHistory(grid, *zip(*rows), 48 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=0)
+        fits = []
+        for hour in range(8, 34, 2):
+            when = hour * 3600 + 30
+            plain = sg.StageHistory(grid, *zip(*rows), 48 * 3600, lambda _: 1.12, window_auto=policy)
+            fits.append(plain.root.floor(4, 2, "pf", when))
+            self.assertEqual(shared.root.floor(4, 2, "pf", when), fits[-1], hour)
+        self.assertGreater(len(set(fits)), 1)
+
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
         for kind, sign in (("positive", 1), ("negative", -1)):
