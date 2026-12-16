@@ -659,6 +659,10 @@ def micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone()
         ("rangebrk_n8_t1", fl + [[100, 100.4, 100.0, 100.38, 1500.0]], 1),
         ("rangebrk_n8_t1", fl + [[100, 100.0, 99.6, 99.62, 1500.0]], -1),
         ("brkretest_n8_t1", rt, 1),
+        # ported from CTS-C (2026-12-16): RSI(5) momentum onset, trend efficiency onset
+        ("crsimom_n5_t1", fl + [[100 + j * 0.1, 100 + j * 0.1 + 0.11, 100 + j * 0.1 - 0.01, 100 + j * 0.1 + 0.1, 1000.0] for j in range(1)], 1),
+        ("crsimom_n5_t1", fl + [[100 - j * 0.1, 100 - j * 0.1 + 0.01, 100 - j * 0.1 - 0.11, 100 - j * 0.1 - 0.1, 1000.0] for j in range(1)], -1),
+        ("treff_n8_t1", fl + [[100 + j * 0.05, 100 + j * 0.05 + 0.06, 100 + j * 0.05 - 0.01, 100 + j * 0.05 + 0.05, 1000.0] for j in range(1)], 1),
         # flow tactics (2026-12-16): absorption at an extreme, imbalance fade, flow continuation
         ("absorb_n8_t1", fl + [[100.0, 101.0, 99.9, 100.2, 3000.0]], -1),
         ("absorb_n8_t1", fl + [[100.0, 100.1, 99.0, 99.8, 3000.0]], 1),
@@ -687,7 +691,7 @@ def micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone()
     # the all-family vote is built without the micro families: its member count equals the voted groups' families
     voted = sum(len(m) for m in members.values()) + sum(1 for f, (g, _) in L.FAMILIES.items() if g in ("price",))
     allfam = sum(1 for f, (g, _) in L.FAMILIES.items() if not g.startswith("micro"))
-    ok = not bad and not missing and not leaked and len(classic_micro) == 17 and reversal.issubset(micro) and voted == allfam
+    ok = not bad and not missing and not leaked and len(classic_micro) == 19 and reversal.issubset(micro) and voted == allfam
     return ok, f"{len(cases)} patterns fire as written{(' bad ' + str(bad)) if bad else ''}; {len(micro)} micro families on their declared grids (missing {missing[:3]}); voted groups unchanged (leaked {leaked}); all-vote families {allfam}"
 
 

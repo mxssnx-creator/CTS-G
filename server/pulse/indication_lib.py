@@ -1459,6 +1459,46 @@ def f_cvdgo(b, n):
     return None
 
 
+def f_crsimom(b, n):
+    """Ported from CTS-C (rsi-mom-<n>-35, "follow" bot; its best cross-window Exec record 2026-11-22): RSI(n) crossing above 65 -> long, crossing under 35
+    -> short (the state's onset on the newest bar)."""
+    if len(b) < n + 3:
+        return None
+    r = _rsi(_cl(b), n)
+    if r[-1] > 65.0 and r[-2] <= 65.0:
+        return 1, _conf(0.58, min(0.2, (r[-1] - 65.0) / 50.0))
+    if r[-1] < 35.0 and r[-2] >= 35.0:
+        return -1, _conf(0.58, min(0.2, (35.0 - r[-1]) / 50.0))
+    return None
+
+
+def _treff_state(c, n, k):
+    """CTS-C Trend_Efficiency at index k: EMA(n) over EMA(2n), the slow EMA rising, the close beyond the fast, and |net move| / path of the last n bars >= 0.3."""
+    fast, slow = _ema(c[: k + 1], n), _ema(c[: k + 1], 2 * n)
+    if k < n + 1:
+        return 0
+    path = sum(abs(c[i] - c[i - 1]) for i in range(k - n + 1, k + 1))
+    eff = abs(c[k] - c[k - n]) / path if path > 0 else 0.0
+    if eff < 0.3:
+        return 0
+    if fast[-1] > slow[-1] > slow[-2] and c[k] > fast[-1]:
+        return 1
+    if fast[-1] < slow[-1] < slow[-2] and c[k] < fast[-1]:
+        return -1
+    return 0
+
+
+def f_treff(b, n):
+    """Ported from CTS-C (Trend_Efficiency, period n): the trend-efficiency state's onset on the newest bar -> go with it."""
+    if len(b) < 2 * n + 3:
+        return None
+    c = _cl(b)
+    now = _treff_state(c, n, len(c) - 1)
+    if now and _treff_state(c, n, len(c) - 2) != now:
+        return now, _conf(0.58, 0.0)
+    return None
+
+
 def f_trendpb(b, n):
     """Trend pullback resume: an n-bar trend (the close n bars before the last k bars to the close k bars ago moved 1.5 ATR or more, k = max(2, n // 3)), then a
     pullback of 0.4 .. 1.5 ATR over the last k bars, and the newest close turns back with the trend into the upper (lower) half of the pullback -> go with the trend."""
@@ -1583,6 +1623,7 @@ FAMILIES: Dict[str, Tuple[str, Callable]] = {
     "sweep": ("microrev", f_sweep), "wickrev": ("microrev", f_wickrev), "burstfade": ("microrev", f_burstfade), "exhaust": ("microrev", f_exhaust),
     "volclimax": ("microrev", f_volclimax), "burstgo": ("microgo", f_burstgo), "momchg": ("microgo", f_momchg), "vwapx": ("microgo", f_vwapx),
     "mpull": ("microgo", f_mpull),
+    "crsimom": ("microgo", f_crsimom), "treff": ("microtrend", f_treff),
     "absorb": ("microrev", f_absorb), "imbfade": ("microrev", f_imbfade), "cvdgo": ("microgo", f_cvdgo),
     # trend and break tactics (owner 2026-11-14); groups starting with "micro" are outside every voted group
     "trendpb": ("microtrend", f_trendpb), "trendflag": ("microtrend", f_trendflag),
