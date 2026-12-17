@@ -133,8 +133,14 @@ def snap_ratio(value: Any, lo: float = SL_TP_MIN, hi: float = SL_TP_MAX, step: f
     return round(lo + n * step, 2)
 
 
+SL_THIN_MIN, SL_THIN_STEP = 0.1, 0.05  # thin SL ratios below the 0.25 grid (owner 2026-11-24); available, not enabled by any overlay
+
+
 def snap_sl_ratio(value: Any) -> float:
-    """Snap every strategy to the same 0.25..2.5 by 0.25 grid."""
+    """Snap to the 0.25..2.5 by 0.25 grid. A value under the grid's first step (0.25) snaps to the thin 0.1 .. 0.2 by 0.05 ratios instead of rounding up."""
+    x = finite(value, 0.5)
+    if 0 < x < SL_TP_MIN:
+        return snap_ratio(x, SL_THIN_MIN, SL_TP_MIN, SL_THIN_STEP)
     return snap_ratio(value)
 
 
