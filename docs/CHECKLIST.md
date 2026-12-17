@@ -105,8 +105,8 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Full regression 742 / 742 (20 min); npm test; tsc; engine self-test 109 / 109.
 - [x] New checks: forked scans, snapshot cache, pack index, load governor, trailing hold (x2), unverified controls, DCA minimum.
 - [x] Mutants caught: scan fork (3), load critical (1).
-- [ ] Mutants still to run: pack index (timed out under load), trail hold (2).
-- [ ] Full regression again after the chain10 / Tactic decisions; CLAUDE.md record of everything above.
+- [x] Mutants pack index (1) and trail hold (2): all 3 caught, 0 survived (2026-12-17, `mutate.py --only 'pack index|trail hold'`).
+- [x] Full regression on main c838524: 769 pass, 0 fail, 1 skip (298 s, 4 workers), npm test 112/112, typecheck clean (2026-12-17). [ ] CLAUDE.md record of the chain10 / Tactic decisions: still to write.
 
 ## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner requests of the day)
 Rules held: executed PF is measured, never forced; development chooses, sealed is read once; on a tie prefer more orders. The two earlier "still open" lists
