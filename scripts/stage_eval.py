@@ -955,7 +955,7 @@ class AutoFloors:
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, hourly_valid: bool = True) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1049,10 +1049,15 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
-        ranked, valid_n = rank_at(float(h) + 60.0, eligible_sets)
+        if hourly_valid or refresh_s:
+            ranked, valid_n = rank_at(float(h) + 60.0, eligible_sets)
+            ranked_t = float(h) + 60.0
+        else:
+            # hourly_valid off: the hour's diagnostic count of valid Sets is not taken; the entries rank only the packs and directions they need
+            ranked, valid_n, ranked_t = {}, None, None
         executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
-        ranked_t = float(h) + 60.0
-        ranked_packs: set[str] | None = None
+        ranked_packs: set | None = None
+        ranked_side: Dict[int, Dict[Tuple[str, str, str], List[Any]]] = {}
         for minute in range(60):
             t = int(h) + minute * 60
             entry_t = float(t + 60)
@@ -1079,15 +1084,20 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     continue
                 if not refresh_s and ranked_t != entry_t:
                     # The hour's diagnostic needs every Set. Exact entry ranking
-                    # only needs packs that can actually enter at this clock.
-                    ranked, ranked_t, ranked_packs = {}, entry_t, set()
+                    # only needs packs that can actually enter at this clock,
+                    # and only the Sets that may trade the signal's direction.
+                    ranked, ranked_t, ranked_packs, ranked_side = {}, entry_t, set(), {}
                 # As live, try the next signal if the stronger pack has no
                 # executable Set for THIS direction / lane / Axis / group.
                 for pack, conf, d in signals:
-                    if ranked_packs is not None and pack not in ranked_packs:
-                        pack_ranks, _ = rank_at(entry_t, sets_by_pack.get(pack, ()))
-                        ranked.update(pack_ranks)
-                        ranked_packs.add(pack)
+                    if ranked_packs is not None:
+                        # one ranking per direction: a signal is only judged by Sets of its side or of both (side 0), every reader filters r[1].side in (0, d),
+                        # and a stable sort of that subset keeps the order the full ranking gives it
+                        ranked = ranked_side.setdefault(d, {})
+                        if (pack, d) not in ranked_packs:
+                            pack_ranks, _ = rank_at(entry_t, [st_ for st_ in sets_by_pack.get(pack, ()) if st_.side in (0, d)])
+                            ranked.update(pack_ranks)
+                            ranked_packs.add((pack, d))
                     # SetBook.pick_any: the positive lane first, then Real Negative; per lane base and Exit Sets together, else trailing
                     pool, lane_pick = [], ""
                     vol_pick = 1.0
