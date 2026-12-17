@@ -5109,7 +5109,7 @@ class SetBook:
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
-                                       floor_cache=floor_cache, floor_offset=floor_offset)
+                                       floor_cache=floor_cache, floor_offset=floor_offset, base_floor=params.base_floor)
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float, aged: Optional[int] = None) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence.

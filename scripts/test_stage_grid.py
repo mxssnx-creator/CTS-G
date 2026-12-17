@@ -850,6 +850,37 @@ class StageGridTest(unittest.TestCase):
             self.assertEqual(seen.setdefault(key, verdict), verdict, now)
         self.assertGreater(len(keys), 3)
 
+    def test_base_low_steps_floor_reaches_the_stage_grid_base_only(self):
+        """basePfLowSteps lowers only the Base tape's PF windows in the stage grid (the shipped path): a step-4 Set's root tape asks 0.9 for pf / risk / positive,
+        its negative windows and every child stage keep the Set's floor, a Set above step 4 is untouched, and Base qualifies more windows at PF 0.95."""
+        def book_with(low):
+            b = se.SetBook()
+            b.load({"stageLastN": {}, "setMinStep": 3, "setStepMax": 6, "stratIndications": False, "minPfStepAuto": False,
+                    **({"basePfLowSteps": low} if low else {})})
+            return b
+        on, off = book_with({"maxStep": 4, "pf": 0.9}), book_with(None)
+        low = next(st for st in on.by_idx if st.kind == "base" and on.step_bucket(st) <= 4)
+        high = next(st for st in on.by_idx if st.kind == "base" and on.step_bucket(st) > 4)
+        cost = se.cost_as_frac(on.cost_pct)
+        rng = random.Random(5)
+        # Base PF about 0.95: wins of 1.0 and losses of 1.0526 alternate around a sample
+        tape = [(60.0 * i, "BTC-USDT", "LONG", 0.0, cost + (0.01 if rng.random() < 0.5 else -0.0105), 30, "tp", low.id) for i in range(1, 400)]
+        now = 400 * 60.0
+        h_on, h_off = on.grid_history(low, tape), off.grid_history(low, tape)
+        root_on, root_off = h_on._decision_tape(now), h_off._decision_tape(now)
+        floor = off.stage_params(low.pack, low).floor_for(10)
+        self.assertEqual(root_on.floor(10, 0, "pf", now), 0.9)
+        self.assertEqual(root_on.floor(10, 0, "risk", now), 0.9)
+        self.assertEqual(root_on.floor(10, 0, "negative", now), floor)
+        self.assertEqual(root_off.floor(10, 0, "pf", now), floor)
+        child = h_on.child(root_on, (1 << len(root_on.ids)) - 1)
+        self.assertFalse(child.base)
+        self.assertEqual(child.floor(10, 0, "pf", now), floor)
+        self.assertEqual(on.stage_params(high.pack, high).base_floor, 0.0)
+        q_on = h_on.evaluate(now).counts[0].qualified
+        q_off = h_off.evaluate(now).counts[0].qualified
+        self.assertGreater(q_on, q_off)
+
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
         for kind, sign in (("positive", 1), ("negative", -1)):
