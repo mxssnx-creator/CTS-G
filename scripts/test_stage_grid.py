@@ -407,7 +407,7 @@ class StageGridTest(unittest.TestCase):
             rows = execute(book, names, bars, times, shadow, tapes, [hour], refresh_s=0, include_open=True)
         evaluated = [(call.args[2].idx, call.args[3]) for call in gates.call_args_list]
         self.assertEqual(evaluated, [(st.idx, hour + 60) for st in book.by_idx]
-                         + [(st.idx, hour + 120) for st in book.by_idx if st.pack == active])
+                         + [(st.idx, hour + 120) for st in book.by_idx if st.pack == active and st.side in (0, 1)])   # only the signal's direction
         self.assertEqual({row["symbol"] for row in rows if "symbol" in row}, set(names))
 
     def test_replay_position_cap_counts_open_slots_and_releases_closed_ones(self):
@@ -880,6 +880,29 @@ class StageGridTest(unittest.TestCase):
         q_on = h_on.evaluate(now).counts[0].qualified
         q_off = h_off.evaluate(now).counts[0].qualified
         self.assertGreater(q_on, q_off)
+
+    def test_shared_auto_floor_cache_reused_by_a_growing_tape_answers_as_no_cache(self):
+        """The shared fit is keyed by the members before its training bound, so a tape that grows by later closes reuses it: every floor asked of the growing
+        tape (new StageHistory per close, as the simulator builds them) equals the floor of a history without any cache, and the fit is reused."""
+        rng = random.Random(23)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005, .03, -.02))) for i in range(500)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        fits = []
+        original = auto_set_pf.fit
+        with patch.object(auto_set_pf, "fit", side_effect=lambda pairs, *a: (fits.append(1), original(pairs, *a))[1]):
+            for end in range(300, 500, 3):
+                part = rows[:end]
+                when = part[-1][0] + 30
+                shared = sg.StageHistory(grid, *zip(*part), 48 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=0)
+                got = [shared.root.floor(size, off, "pf", when) for size, off in ((4, 2), (8, 0), (12, 4))]
+                n_shared = len(fits)
+                plain = sg.StageHistory(grid, *zip(*part), 48 * 3600, lambda _: 1.12, window_auto=policy)
+                want = [plain.root.floor(size, off, "pf", when) for size, off in ((4, 2), (8, 0), (12, 4))]
+                del fits[n_shared:]
+                self.assertEqual(got, want, end)
+        self.assertLess(len(fits), 3 * len(range(300, 500, 3)) // 2)
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
