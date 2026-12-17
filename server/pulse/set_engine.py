@@ -2452,6 +2452,13 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
     return packed
 
 
+
+# The overlay keys SetBook.processing_allows reads (modules.range_processing / additional_processing_enabled), besides "modules" and
+# "strategyProcessingByRange": its cache is keyed by their values.
+_PROC_GATE_KEYS = ("stratNormal", "stratTrailing", "axisPrevEnabled", "axisLastEnabled", "axisContEnabled", "axisPauseEnabled", "blockEnabled",
+                   "stratBlock", "dcaEnabled", "stratDca", "dcaOnSets", "dcaOnAxis")
+
+
 class SetBook:
     def __init__(self) -> None:
         self.stage_grid: Optional[stage_grid.StageGrid] = None
@@ -5587,9 +5594,11 @@ class SetBook:
         overlay = getattr(self, "processing_overlay", {})
         # The answer depends only on the loaded overlay and the Set's kind and TP range, and it is asked once per Set on every entry pick:
         # kept per overlay object (load() installs a new one, so a reload starts an empty cache).
+        # Keyed by the values the rule reads as well: an overlay updated in place (a hot reload, a test) must not serve the earlier answer.
+        sig = (tuple(overlay.get(k) for k in _PROC_GATE_KEYS), repr(overlay.get("modules")), repr(overlay.get("strategyProcessingByRange")))
         cache = getattr(self, "_proc_allow_cache", None)
-        if cache is None or cache[0] is not overlay:
-            cache = self._proc_allow_cache = (overlay, {})
+        if cache is None or cache[0] is not overlay or cache[2] != sig:
+            cache = self._proc_allow_cache = (overlay, {}, sig)
         rng = self.processing_range(st)
         key = (st.kind, rng)
         hit = cache[1].get(key)
