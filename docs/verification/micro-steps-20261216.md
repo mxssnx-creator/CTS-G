@@ -19,6 +19,9 @@ Owner requests (2026-12-16): web research for new Micro / Minimal indications an
 | 10 | Ports from other CTS projects (CTS-A-O, CTS-C, CTS-H, CTS-K-N read) | done | `crsimom` (CTS-C RSI(n) 35/65 momentum onset), `treff` (CTS-C Trend Efficiency onset); see "Other projects" |
 | 11 | **Defect: simulator Auto-floor cache** (trade_sim self-check 49/60) | fixed | `stage_grid` shared fit keyed by its training bounds; test `test_shared_auto_floor_cache_never_serves_a_fit_from_other_training_bounds` |
 | 12 | Defect: a port reused the name `rsimom` and shadowed the existing trend family | fixed before commit | renamed `crsimom`; golden unchanged |
+| 14 | **Defect: `basePfLowSteps` did not reach the stage grid** (the shipped path; only the older stage chain read it) | fixed | the Base (root / decision) tape asks the low-step floor for pf / risk / positive windows; a full-membership child gets its own view; test `test_base_low_steps_floor_reaches_the_stage_grid_base_only` |
+| 15 | Execution walk speed: hourly diagnostic ranking optional (`--no-listing`), per-signal ranking only of the signal's direction | done | check `processing.the-walk-ranks-only-what-entries-need-and-opens-the-same-positions` (identical positions) |
+| 16 | Session restarts killed every multi-hour sim (detached processes too) | open | runs must finish inside about an hour, or be resumable |
 | 13 | 10-day, 15-symbol trade sim (owner request, above the 3-day rule by instruction) | see "Trade sims" | data: 15 x 14,400 bars, 12-06 .. 12-16 |
 
 ## Research

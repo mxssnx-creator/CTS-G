@@ -6,7 +6,9 @@
   issues", "trade sim 1 min cycle", "10 days 15 symbols".** Record: `docs/verification/micro-steps-20261216.md`.
   (a) `basePfLowSteps` {maxStep 4, pf 0.9} (shipped x01 / x02; absent = off; fixtures pin it off): the Base windows of Sets whose TP step (trailing: arm) is at most 4 ask 0.9,
   under MIN_PF_FLOOR by the owner's instruction; Main / Real / Exec keep floor_of (`SetBook.base_floor_for`, `StageParams.base_floor`, simulator the same). The stage_grid
-  path (StageHistory) does not read it yet. Check `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps`.
+  path (StageHistory, the shipped path) reads it since a7d66346's parent: the root / decision tape is the Base tape (`_Tape.base`), its pf / risk / positive windows ask
+  `StageHistory.base_floor`, negative windows and every child stage keep the Set's floor. Checks `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps`,
+  `test_base_low_steps_floor_reaches_the_stage_grid_base_only`.
   (b) **Two simulator defects fixed:** the shared Auto-floor cache (`stage_grid._Tape.floor`, passed only by `stage_eval.grid_at`) ignored the training bounds, so a later
   decision hour reused an earlier hour's fit (trade_sim self-check 49/60 on fresh data; engine unaffected); and `grid_clock_key` keyed on `now` whenever the drawdown limit
   was within the lookback, so every candidate's stage grid was recomputed every minute (key = visible closes at or before now - max_dd_s; engine and simulator).
