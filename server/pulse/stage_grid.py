@@ -363,11 +363,13 @@ class _Tape:
         # A replay can rebuild StageHistory each hour over the same immutable
         # Set tape. Key shared fits by the exact parent tape membership and
         # block rule, so quiet hours reuse the causal fit without retaining a
-        # separate history object for every Set.
+        # separate history object for every Set. The fit also reads the
+        # training slice [first, stop) (the hour boundary moves it while the
+        # tape stays the same) and the fallback floor: both belong to the key,
+        # or an earlier hour's fit is served (23 of 60 sampled Sets disagreed
+        # with the engine, which fits without this cache).
         if self.owner.floor_cache is not None:
-            # The fit reads the samples [first, stop) of this tape, which the decision time chooses (training window): they are part of
-            # the key. Without them every entry hour of a tape got the floor fitted for the first hour asked (simulator != engine).
-            key = size, offset, kind, self.owner.floor_offset, first, stop, self.ids
+            key = size, offset, kind, self.owner.floor_offset, self.ids, first, stop, fallback
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)

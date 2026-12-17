@@ -196,25 +196,6 @@ class StageGridTest(unittest.TestCase):
             grid_at(book, tapes, st, now + 3600)
             self.assertEqual(len(fit_calls), first_count)
 
-    def test_shared_auto_fit_cache_gives_every_entry_hour_its_own_training_window(self):
-        """The shared fit cache (simulator) must equal the uncached fit at every decision time: the samples a fit reads depend on
-        the entry hour (training window), so one tape asked at several hours needs several fits (defect: one fit for all hours)."""
-        rng = random.Random(97)
-        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(400)]
-        grid = sg.StageGrid.from_settings({})
-        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
-        closes, entries, nets = zip(*rows)
-
-        def history(cache):
-            return sg.StageHistory(grid, closes, entries, nets, 400 * 300.0, lambda n: 1.12, window_auto=policy,
-                                   floor_cache=cache, floor_offset=0)
-        cached, plain = history(OrderedDict()).root, history(None).root
-        hours = [3600.0 * h for h in range(6, 34, 3)]
-        got = [cached.floor(6, 0, "pf", when) for when in hours]
-        want = [plain.floor(6, 0, "pf", when) for when in hours]
-        self.assertEqual(got, want)
-        self.assertGreater(len(set(want)), 1)      # the hours really read different samples
-
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
             file = Path(dirname) / "signal.pkl"
@@ -826,6 +807,33 @@ class StageGridTest(unittest.TestCase):
                                                window_auto=policy, floor_cache=cache, floor_offset=501)
             different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
             self.assertEqual(len(fit_calls), 2)
+
+    def test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window(self):
+        """The shared cache is keyed by the exact tape membership, but a fit also depends on the training window (the hour boundary `upper`) and on the
+        fallback floor. Orders that closed inside the current hour are left out of the fit until the next hour boundary: the tape (ids) is the same
+        at both calls, the training samples are not, so the second call must refit and equal a history that never saw the cache. Simulator and
+        engine disagreed on 23 of 60 sampled Sets (x01 overlay) before the key held the training slice."""
+        rng = random.Random(907)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(120)]
+        # 10 big winners closing right after the hour boundary 36000 and before the first call at 36030: fitted from 11:00 on only
+        rows += [(36000.0 + .5 * k, 36000.0 + .5 * k - 5, .09) for k in range(1, 11)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        before, after = 10 * 3600 + 30, 11 * 3600 + 30
+        cache = OrderedDict()
+        shared = lambda: sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=500)
+        alone = lambda: sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy)
+        h1, h2, h3, h4 = shared(), alone(), alone(), shared()      # the tape holds its owner weakly: keep the histories alive
+        first = h1.root.floor(4, 2, "pf", before)
+        self.assertEqual(first, h2.root.floor(4, 2, "pf", before))
+        want = h3.root.floor(4, 2, "pf", after)
+        self.assertNotEqual(first, want, "the two training windows must fit differently or this probe proves nothing")
+        self.assertEqual(h4.root.floor(4, 2, "pf", after), want)
+        # a different fallback is a different Set of rules: never the other's floor
+        other = sg.WindowAuto(1.30, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        probe = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.30, window_auto=other, floor_cache=cache, floor_offset=500)
+        reference = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.30, window_auto=other)
+        self.assertEqual(probe.root.floor(4, 2, "pf", after), reference.root.floor(4, 2, "pf", after))
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
