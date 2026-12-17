@@ -955,7 +955,8 @@ class AutoFloors:
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, hourly_valid: bool = True) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, hourly_valid: bool = True,
+            checkpoint: Optional[str] = None, checkpoint_sig: str = "") -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1000,6 +1001,32 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     gg = (int(book.group_gate_n), float(book.group_gate_pf), float(book.group_gate_hours), int(book.group_gate_min)) if not grid_enabled and getattr(book, "group_gate", False) else None
     ghist: Dict[str, List[Tuple[float, float]]] = {}
     gside = getattr(book, "group_gate_side", False)
+
+    # Resumable walk (2026-12-17): after every completed hour the state that carries into the next hour is written to `checkpoint`; a run started with
+    # the same checkpoint and signature continues after the last completed hour. Everything else is a cache that recomputes to the same answer
+    # (verdicts expire by the minute, grid queries are keyed by their exact inputs, AutoFloors re-learns from scratch for each training boundary).
+    done_through = None
+    if checkpoint and os.path.isfile(checkpoint):
+        try:
+            with open(checkpoint, "rb") as fh:
+                saved = pickle.load(fh)
+        except (OSError, EOFError, pickle.UnpicklingError):
+            saved = None
+        if isinstance(saved, dict) and saved.get("sig") == checkpoint_sig and saved.get("hours") == [float(x) for x in hours]:
+            done_through = saved["done_through"]
+            busy, executed, closes, opened = saved["busy"], saved["executed"], saved["closes"], saved["opened"]
+            active_ends, ghist = saved["active_ends"], saved["ghist"]
+
+    def save_checkpoint(h: float) -> None:
+        if not checkpoint:
+            return
+        tmp = checkpoint + ".tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump({"sig": checkpoint_sig, "hours": [float(x) for x in hours], "done_through": float(h), "busy": busy, "executed": executed,
+                         "closes": closes, "opened": opened, "active_ends": active_ends, "ghist": ghist}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, checkpoint)
 
     cg = not grid_enabled and bool(getattr(book, "config_gate", False))      # the config gate: one configuration Set's own executed results (se.config_key), the same rule
 
@@ -1046,6 +1073,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         return ranked_, valid_
 
     for h in hours:
+        if done_through is not None and float(h) <= done_through:
+            continue
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
@@ -1219,6 +1248,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     ghist.setdefault(se.set_group(st.id, lane_pick, gside), []).append((rec["t"], rec["net"]))
                 if cg:
                     ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
+        save_checkpoint(float(h))
     return executed
 
 

@@ -230,6 +230,8 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--checkpoint", default="", help="resumable walk: the execution state is written here after every simulated hour, and a run started again "
+                    "with the same data, settings and arguments continues after the last completed hour (identical positions)")
     ap.add_argument("--no-listing", action="store_true", help="skip the hourly validation listing (effective PF / valid share; about 90 s per hour over 6,668 Sets); "
                     "the execution walk gates every order either way and does not read it")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
@@ -541,7 +543,10 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, hourly_valid=not a.no_listing)
+                      axis_pick=axis_pick, hourly_valid=not a.no_listing,
+                      checkpoint=a.checkpoint or None,
+                      checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint")},
+                                                 "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
