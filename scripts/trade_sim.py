@@ -230,6 +230,8 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--no-listing", action="store_true", help="skip the hourly validation listing (effective PF / valid share; about 90 s per hour over 6,668 Sets); "
+                    "the execution walk gates every order either way and does not read it")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
     args_refresh = max(60, min(3600, int(a.eval_every)))
@@ -324,7 +326,7 @@ def main() -> int:
             g["min_n"] = 1e9
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
-    slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
+    slots = [] if a.no_listing else [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
     def evaluate_slots(slot_list, groups, offset=0):
         evals, stage_evals = [], []
         auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
