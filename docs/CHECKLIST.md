@@ -16,7 +16,7 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Forked parallel lane scans (`scanWorkers` 3): one symbol 12.3 s -> 4.4 - 5.3 s, identical rows / aliases / pauses / verdicts.
 - [x] Entry picks read a (pack, type) index instead of filtering 16,844 Sets per call.
 - [x] Load-governor deadlock after a restart (slow cycles shed the history fetch for good) fixed.
-- [ ] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: now the top of the entry path (needs a freshness-aware cache).
+- [~] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: the config-only part is cached (2026-12-17): `processing_allows` per loaded overlay and (kind, TP range), gate_reason 5.9 -> 3.5 us per call (-41 %, 178 Sets, `scripts/regression` check `processing.the-processing-gate-cache-answers-what-the-plain-rule-answers`, a never-invalidated cache fails it). Not cached: the freshness and PF parts (they read the clock and live fields); a full verdict cache needs an invalidation on every field `base_validation_reason` reads.
 - [ ] Open-position path at 60+ positions (x02 06:23: 6.8 s per cycle).
 
 ## Hold time (owner)
@@ -105,8 +105,8 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Full regression 742 / 742 (20 min); npm test; tsc; engine self-test 109 / 109.
 - [x] New checks: forked scans, snapshot cache, pack index, load governor, trailing hold (x2), unverified controls, DCA minimum.
 - [x] Mutants caught: scan fork (3), load critical (1).
-- [ ] Mutants still to run: pack index (timed out under load), trail hold (2).
-- [ ] Full regression again after the chain10 / Tactic decisions; CLAUDE.md record of everything above.
+- [x] Mutants pack index (1) and trail hold (2): all 3 caught, 0 survived (2026-12-17, `mutate.py --only 'pack index|trail hold'`).
+- [x] Full regression on main c838524: 769 pass, 0 fail, 1 skip (298 s, 4 workers), npm test 112/112, typecheck clean (2026-12-17). [ ] CLAUDE.md record of the chain10 / Tactic decisions: still to write.
 
 ## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner requests of the day)
 Rules held: executed PF is measured, never forced; development chooses, sealed is read once; on a tie prefer more orders. The two earlier "still open" lists
