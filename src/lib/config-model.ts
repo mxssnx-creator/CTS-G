@@ -112,8 +112,13 @@ export const PF_TYPE_DEFAULTS = {
 export const SL_TP_RATIOS: readonly number[] = protectionPolicy.slTpRatios;
 /** Set grid: SL = TP x ratio, 0.25..2.5 step 0.25 (10 ratios, each one a Set). Matches position_cost.SL_RATIOS. */
 export const SL_SET_RATIOS = SL_TP_RATIOS;
+/** Thin SL ratios: a value under the 0.25 grid's first step snaps to 0.1 .. 0.25 by 0.05 (available, no overlay enables it); the rest snaps as before. */
+export function snapSlRatio(v: number): number {
+  const first = SL_TP_RATIOS[0];
+  return v > 0 && v < first ? snapSlToTp(v, 0.1, first, 0.05) : snapSlToTp(v);
+}
 export function setSlRatiosOf(value: unknown): number[] {
-  const rows = Array.isArray(value) ? value.filter((r): r is number => typeof r === "number" && Number.isFinite(r)).map(r => snapSlToTp(r)) : [];
+  const rows = Array.isArray(value) ? value.filter((r): r is number => typeof r === "number" && Number.isFinite(r)).map(r => snapSlRatio(r)) : [];
   return rows.length ? [...new Set(rows)].sort((a, b) => a - b) : [...SL_SET_RATIOS];
 }
 export const TRAIL_VARIANTS = ["0.3:0.1", "0.6:0.2", "0.9:0.3", "1.2:0.4", "1.5:0.5"] as const;

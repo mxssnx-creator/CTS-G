@@ -59,7 +59,7 @@ def partials_unknown_duplicates():
     duplicate=b.close(d,'parent',203,.99,accepted=True,final=True)
     d2=b.decide(ID,204,.003,.01,qualified=True)
     s=next(iter(d2['policies'].values()))['stats']['config']
-    return not a and mid==59 and accepted and not duplicate and b.closed==60 and s['unknown']==1 and d2['total']==1, str(s)
+    return not a and mid==59 and accepted and not duplicate and b.closed==60 and s['unknown']==0 and s['n']==59 and d2['total']==1, str(s)
 
 def future_and_policy_edit():
     b=RelateBook([config()]);warm(b)
@@ -89,14 +89,90 @@ def persistence_and_loss_basis():
         return not b2.error and b2.closed==61 and result['total']==1 and v['loss']>0 and not b2.close(d,'tiny-loss',203,.1,accepted=True,final=True), str(v)
 
 def config_bounds():
-    bad=[{'ratio':.3},{'steps':16},{'minPf':1},{'maxSlRatio':.5001},{'lastN':20},{'minTrades':61,'lastN':60},{'maxStack':9},{'sources':['unknown']},{'id':''}]
+    bad=[{'ratio':.3},{'steps':16},{'minPf':1},{'maxSlRatio':1.2501},{'lastN':9},{'minTrades':4},{'minTrades':61,'lastN':60},{'maxStack':9},{'sources':['unknown']},{'id':''}]
     n=0
     for patch in bad:
         try:clean_configs([config(**patch)])
         except ValueError:n+=1
     return n==len(bad),f'refused={n}/{len(bad)}'
 
-CHECKS=[('relate.twelve-step-growth-loss-reset',progression_twelve_steps),('relate.exact-context-isolation',independent_contexts),
+def config_wide_source_pools_symbols():
+    """Owner 2026-11-25: source `configAll` is the same Set (config id, side, lane) over ALL symbols. Ten closes spread over two symbols qualify it, while the per-symbol
+    `config` source of either symbol (5 closes each) does not reach minTrades 10."""
+    cfg=config(sources=['config','configAll'],lastN=20,minTrades=10,minPf=1.05,maxStack=2.)
+    b=RelateBook([cfg]);a=dict(ID);c=dict(ID,symbol='ETH-USDT')
+    for i in range(10):
+        ident=a if i%2==0 else c
+        d=b.decide(ident,i*2,.003,.01,qualified=True)
+        b.close(d,'w%d'%i,i*2+1,.01,accepted=True,final=True)
+    d=b.decide(a,100,.003,.01,qualified=True);parts=next(iter(d['policies'].values()))['parts']
+    only=RelateBook([config(sources=['config'],lastN=20,minTrades=10)])
+    for i in range(10):
+        ident=a if i%2==0 else c
+        e=only.decide(ident,i*2,.003,.01,qualified=True);only.close(e,'o%d'%i,i*2+1,.01,accepted=True,final=True)
+    e=only.decide(a,100,.003,.01,qualified=True)
+    return parts['configAll']['level']>0 and parts['config']['level']==0 and e['total']==1.,f"configAll level {parts['configAll']['level']}, per-symbol config level {parts['config']['level']}, config-only total {e['total']}"
+
+def lowered_minimum_and_stop_ceiling():
+    """minTrades 10 qualifies at 10 closes and not at 9; maxSlRatio 1.25 admits a stop of 1.2 x TP and refuses 1.3 x TP."""
+    def run(n,sl):
+        b=RelateBook([config(sources=['config'],lastN=20,minTrades=10,maxSlRatio=1.25)]);warm(b,n=n)
+        d=b.decide(ID,500,sl,.01,qualified=True);return next(iter(d['policies'].values()))['parts']['config']['level']
+    ok10,ok9=run(10,.003),run(9,.003)
+    near,far=run(10,.012),run(10,.013)
+    return ok10>0 and ok9==0 and near>0 and far==0,f'level at 10 closes {ok10}, at 9 {ok9}; stop 1.2 x TP {near}, 1.3 x TP {far}'
+
+def default_policy_is_unchanged_by_the_new_source():
+    """A policy without configAll builds the same receipt parts and keys as before the source existed."""
+    b=RelateBook([config()]);warm(b);d=b.decide(ID,200,.003,.01,qualified=True)
+    p=next(iter(d['policies'].values()))
+    return set(p['parts'])=={'config'} and p['parts']['config']['level']==1 and d['total']>1,f"sources {sorted(p['parts'])}, level {p['parts']['config']['level']}, total {d['total']}"
+
+def step_relation_pools_symbols_and_packs():
+    """Owner 2026-11-25: source `step` is the TP step (any pack, any symbol) per direction and lane. Closes of two different Sets of one step qualify it for a third Set of
+    that step; another step or direction stays unqualified; an identity without a step reads as 'none'."""
+    cfg=config(sources=['step'],lastN=20,minTrades=10,minPf=1.05,maxStack=2.)
+    b=RelateBook([cfg]);s1=dict(ID,step=6);s2=dict(ID,config='other:set',symbol='ETH-USDT',step=6)
+    for i in range(10):
+        ident=s1 if i%2==0 else s2
+        d=b.decide(ident,i*2,.003,.01,qualified=True);b.close(d,'s%d'%i,i*2+1,.01,accepted=True,final=True)
+    lvl=lambda ident:next(iter(b.decide(ident,100,.003,.01,qualified=True)['policies'].values()))['parts']['step']['level']
+    third=lvl(dict(ID,config='third:set',symbol='SOL-USDT',step=6));other=lvl(dict(ID,step=7));short=lvl(dict(ID,side='SHORT',step=6));none=lvl(dict(ID))
+    return third>0 and other==0 and short==0 and none==0,f'same step other Set {third}, other step {other}, other direction {short}, no step {none}'
+
+def unscored_closes_do_not_block_qualification():
+    # owner 2026-11-27: downtime / unverified closes carry no return; they used to turn a whole relation 'unknown' and so never qualify.
+    b=RelateBook([config(minTrades=20,minPf=1.1,maxLossRun=0,trigger='every')])
+    for i in range(44):
+        d=b.decide(ID,i*2,.003,.01,qualified=True)
+        b.close(d,'u%d'%i,i*2+1,None if i%2 else .01,accepted=True,final=True)
+    d=b.decide(ID,100,.003,.01,qualified=True)
+    p=next(iter(d['policies'].values()))['parts']['config']
+    return p['level']>0 and d['total']>1, str(p)
+
+def loss_in_a_row_cap():
+    """maxLossRun k: a source qualifies only while the longest losing streak inside its last-N window is at most k (0 = off). 30 wins, 3 losses in a row, then 6 wins:
+    k=3 qualifies, k=2 does not, off qualifies."""
+    def level(k):
+        b=RelateBook([config(maxLossRun=k,lastN=60,minTrades=10,minPf=1.01)])
+        seq=[.02]*30+[-.001]*3+[.02]*6
+        for i,r in enumerate(seq):
+            d=b.decide(ID,i*2,.003,.01,qualified=True);b.close(d,'g%d'%i,i*2+1,r,accepted=True,final=True)
+        return next(iter(b.decide(ID,300,.003,.01,qualified=True)['policies'].values()))['parts']['config']['level']
+    st=stats([.1,-.1,-.1,.1,-.1,-.1,-.1,.1])
+    return level(3)>0 and level(2)==0 and level(0)>0 and level(12)>0 and st['lossRun']==3,f'k=3 {level(3)}, k=2 {level(2)}, off {level(0)}, k=12 {level(12)}, longest streak of the sample {st["lossRun"]}'
+
+def default_policy_identity_is_unchanged():
+    """A policy with maxLossRun 0 hashes exactly like one from before the key existed, so saved receipts and pending intents stay valid; maxLossRun > 0 is a different policy."""
+    import hashlib
+    c=clean_configs([config()])[0];old={k:v for k,v in c.items() if k not in ('maxLossRun','trigger')}   # neither key existed before; 0 / 'win' hash as absent
+    want=c['id']+':'+hashlib.sha256(json.dumps(old,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
+    d=clean_configs([config(maxLossRun=2)])[0]
+    return policy_key(c)==want and policy_key(d)!=want and c['maxLossRun']==0,f'default {policy_key(c)==want}, loss-run policy differs {policy_key(d)!=want}'
+
+CHECKS=[('relate.unscored-closes-do-not-block-qualification',unscored_closes_do_not_block_qualification),('relate.step-relation-pools-symbols-and-packs',step_relation_pools_symbols_and_packs),('relate.loss-in-a-row-cap',loss_in_a_row_cap),('relate.default-policy-identity-unchanged',default_policy_identity_is_unchanged),
+ ('relate.config-wide-source-pools-symbols',config_wide_source_pools_symbols),('relate.lowered-minimum-and-stop-ceiling',lowered_minimum_and_stop_ceiling),('relate.default-policy-unchanged-by-the-new-source',default_policy_is_unchanged_by_the_new_source),
+ ('relate.twelve-step-growth-loss-reset',progression_twelve_steps),('relate.exact-context-isolation',independent_contexts),
  ('relate.effective-stop-cost-floor-half-target',stop_and_cost_floor),('relate.parent-partials-unknown-idempotence',partials_unknown_duplicates),
  ('relate.future-exclusion-immutable-policy',future_and_policy_edit),('relate.parallel-portions-total-cap',parallel_shared_additive_cap),
  ('relate.restart-tiny-loss-preservation',persistence_and_loss_basis),('relate.settings-boundaries',config_bounds)]
@@ -274,3 +350,70 @@ def recovered_relate_fee_evidence_survives_restart():
 
 CHECKS += [('relate.recovered-intent-requires-exact-fill', recovered_relate_requires_exact_reported_fill),
            ('relate.recovered-intent-retains-fee-evidence', recovered_relate_fee_evidence_survives_restart)]
+
+
+def shipped_overlays_run_one_independent_policy_per_relation():
+    """Owner 2026-11-25 ("Relate fuer jede Relation, Steigerung bis zu 12 Orders, standardmaessig aktiv"): x01 and x02 ship one enabled policy per source,
+    12 steps each, every policy with its own history; a winning run of 12 closes in one relation compounds that relation's portion by 1.2 per close up to
+    the policy ceiling, a loss resets only that relation, and the total multiple never exceeds MAX_STACK."""
+    import json, os
+    from relate_engine import RelateBook, SOURCES, MAX_STACK, clean_configs
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "server", "pulse")
+    ok, notes = True, []
+    for conn in ("x01", "x02"):
+        raw = json.load(open(os.path.join(here, f"overlay-bingx-{conn}.json"))).get("relateConfigs")
+        if raw is None:   # main ships no Relate policies: only an overlay that does is held to one policy per relation
+            notes.append(f"{conn} none shipped")
+            continue
+        pol = clean_configs(raw)
+        per = {p["sources"][0] for p in pol if p["enabled"] and len(p["sources"]) == 1 and p["steps"] == 12}
+        ok = ok and per == set(SOURCES)
+        notes.append(f"{conn} {len(per)}/{len(SOURCES)}")
+    # one relation's winning run raises only that relation's policy; a loss resets it
+    pol = [{"id": "a", "enabled": True, "steps": 12, "ratio": .2, "sources": ["symbol"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25},
+           {"id": "b", "enabled": True, "steps": 12, "ratio": .2, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25}]
+    b = RelateBook(pol)
+    ident = lambda sym, side: {"config": "c", "symbol": sym, "side": side, "indication": "i:1m", "strategy": "base", "coordination": "Main-Real", "range": "short", "step": 5, "lane": "pos"}
+    totals = []
+    t = 1000.0
+    for i in range(16):
+        rc = b.decide(ident("A-USDT", "LONG"), t, 0.004, 0.005, qualified=True)
+        totals.append(round(rc["total"], 4))
+        b.close(rc, f"p{i}", t + 1, 0.01, accepted=True, final=True)
+        t += 10
+    other = b.decide(ident("B-USDT", "SHORT"), t, 0.004, 0.005, qualified=True)["total"]
+    rc = b.decide(ident("A-USDT", "LONG"), t, 0.004, 0.005, qualified=True); b.close(rc, "loss", t + 1, -0.01, accepted=True, final=True)
+    after = b.decide(ident("A-USDT", "LONG"), t + 10, 0.004, 0.005, qualified=True)["total"]
+    ok = ok and max(totals) <= MAX_STACK + 1e-9 and totals[5] > totals[4] >= 1.0 and totals[-1] > totals[5] and abs(other - 1.0) < 1e-9 and abs(after - 1.0) < 1e-9
+    return ok, f"{', '.join(notes)} policies; winning run totals {totals}; other symbol/side {other}; after a loss {after}"
+
+
+CHECKS.append(('relate.shipped-overlays-run-one-independent-policy-per-relation', shipped_overlays_run_one_independent_policy_per_relation))
+
+
+def every_trigger_steps_each_subsequent_order_up_to_n():
+    """Owner 2026-11-25 ("Relate erhoeht JEDE nachfolgende in spezifischen Relation bis N max mit vol Factor X"): with trigger 'every', every subsequent order of a
+    qualified relation is one level more than the order before, whatever that order's result, up to `steps`, each level x (1 + ratio) of the previous volume;
+    another relation is untouched; with trigger 'win' a loss resets; the 'win' policy identity is the earlier one (saved receipts stay valid)."""
+    from relate_engine import RelateBook, clean_configs, policy_key, DEFAULT
+    base = {"id": "e", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["symbol"], "lastN": 24, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25}
+    ident = lambda sym: {"config": "c", "symbol": sym, "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Main-Real", "range": "short", "step": 5, "lane": "pos"}
+
+    def run(trigger, nets):
+        b = RelateBook([{**base, "trigger": trigger}]); t = 1000.0; out = []
+        for i, net in enumerate(nets):
+            rc = b.decide(ident("A-USDT"), t, 0.004, 0.005, qualified=True); out.append(round(rc["total"], 4))
+            b.close(rc, f"p{i}", t + 1, net, accepted=True, final=True); t += 10
+        return out, b.decide(ident("B-USDT"), t, 0.004, 0.005, qualified=True)["total"]
+    # five wins qualify the relation (PF no-loss), then mixed results: 'every' keeps stepping through a loss, 'win' resets after it
+    nets = [0.02] * 5 + [-0.005, 0.02, -0.005, 0.02, 0.02]
+    ev, other = run("every", nets)
+    wi, _ = run("win", nets)
+    want_ev = [1.0] * 5 + [2.0, 4.0, 8.0, 8.0, 8.0]
+    want_wi = [1.0] * 5 + [2.0, 1.0, 2.0, 1.0, 2.0]
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "trigger": "win"}])[0]) != policy_key(clean_configs([{**base, "trigger": "every"}])[0])
+    ok = ev == want_ev and wi == want_wi and abs(other - 1.0) < 1e-9 and same_id and DEFAULT["trigger"] == "win"
+    return ok, f"every {ev}; win {wi}; other relation {other}; win identity unchanged {same_id}"
+
+
+CHECKS.append(('relate.every-trigger-steps-each-subsequent-order-up-to-n', every_trigger_steps_each_subsequent_order_up_to_n))

@@ -14,11 +14,11 @@ import math
 import os
 from typing import Any
 
-SOURCES = ('config', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range')
+SOURCES = ('config', 'configAll', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range', 'step')
 MAX_STACK = 8.0
 DEFAULT = {'id': 'relate-12', 'enabled': False, 'steps': 12, 'ratio': .2,
            'mode': 'shared', 'sources': ['config', 'symbol'], 'lastN': 250,
-           'minTrades': 60, 'minPf': 1.1, 'maxStack': 2., 'maxSlRatio': .5}
+           'minTrades': 60, 'minPf': 1.1, 'maxStack': 2., 'maxSlRatio': .5, 'maxLossRun': 0, 'trigger': 'win'}
 
 
 def finite(x):
@@ -38,15 +38,19 @@ def clean_configs(raw):
             raise ValueError('Relate policy IDs must be unique nonempty strings')
         ids.add(c['id'])
         if not isinstance(c['enabled'], bool): raise ValueError('Relate enabled must be boolean')
-        for key, lo, hi in [('steps', 2, 15), ('lastN', 60, 250), ('minTrades', 60, 250)]:
+        for key, lo, hi in [('steps', 2, 15), ('lastN', 10, 250), ('minTrades', 5, 250)]:
             x=c[key]
             if not finite(x) or x != int(x) or not lo <= x <= hi: raise ValueError('Invalid Relate '+key)
             c[key]=int(x)
         if c['minTrades'] > c['lastN']: raise ValueError('Relate minTrades exceeds lastN')
-        for key, lo, hi in [('ratio', .2, 6), ('minPf', 1.000001, 100), ('maxStack', 1, MAX_STACK), ('maxSlRatio', .01, .5)]:
+        for key, lo, hi in [('ratio', .2, 6), ('minPf', 1.000001, 100), ('maxStack', 1, MAX_STACK), ('maxSlRatio', .01, 1.25)]:
             if not finite(c[key]) or not lo <= c[key] <= hi: raise ValueError('Invalid Relate '+key)
+        x=c['maxLossRun']
+        if type(x) is not int or not 0 <= x <= 12: raise ValueError('Invalid Relate maxLossRun')
         if abs(c['ratio']*5-round(c['ratio']*5)) > 1e-9: raise ValueError('Relate ratios use 0.2 increments')
         if c['mode'] not in ('shared','additive'): raise ValueError('Invalid Relate mode')
+        # owner 2026-11-25: 'win' = a level per winning close (a loss resets); 'every' = every subsequent order of the relation one level more, up to steps
+        if c['trigger'] not in ('win','every'): raise ValueError('Invalid Relate trigger')
         if not isinstance(c['sources'],list) or not c['sources'] or any(s not in SOURCES for s in c['sources']):
             raise ValueError('Invalid Relate sources')
         c['sources']=[s for s in SOURCES if s in c['sources']]
@@ -55,6 +59,9 @@ def clean_configs(raw):
 
 
 def policy_key(c):
+    # maxLossRun 0 (off) is hashed as absent: every policy and saved receipt from before the key existed keeps its identity
+    if not c.get('maxLossRun'): c={k:v for k,v in c.items() if k!='maxLossRun'}
+    if c.get('trigger','win')=='win': c={k:v for k,v in c.items() if k!='trigger'}   # the earlier rule keeps its identity
     return c['id']+':'+hashlib.sha256(json.dumps(c,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
 
 
@@ -65,6 +72,8 @@ def identity_keys(x):
     lane=x['lane']
     return {
         'config': json.dumps([x[k] for k in required],separators=(',',':')),
+        # owner 2026-11-25: the same Set (config id, side, lane) over ALL symbols: the config-wide scope ("use own configs scope")
+        'configAll': json.dumps(['configAll',x['config'],x['side'],lane],separators=(',',':')),
         'overall': json.dumps(['overall',lane]),
         'symbol': json.dumps([x['symbol'],x['side'],lane]),
         'direction': json.dumps([x['side'],lane]),
@@ -72,24 +81,32 @@ def identity_keys(x):
         'strategy': json.dumps([x['strategy'],x['side'],lane]),
         'coordination': json.dumps([x['coordination'],x['side'],lane]),
         'range': json.dumps([x['range'],x['side'],lane]),
+        # owner 2026-11-25: the TP step (any pack) per direction and lane; an identity without a step reads as 'none'
+        'step': json.dumps(['step',str(x.get('step','none')),x['side'],lane]),
     }
 
 
 def stats(values):
-    if not values: return {'n':0,'pf':None,'state':'empty','unknown':0,'gain':0.,'loss':0.}
+    if not values: return {'n':0,'pf':None,'state':'empty','unknown':0,'gain':0.,'loss':0.,'lossRun':0}
     unknown=sum(not finite(v) for v in values)
-    if unknown: return {'n':len(values),'pf':None,'state':'unknown','unknown':unknown,'gain':None,'loss':None}
+    if unknown: return {'n':len(values),'pf':None,'state':'unknown','unknown':unknown,'gain':None,'loss':None,'lossRun':0}
     try:
         gp=math.fsum(v for v in values if v>0);gl=-math.fsum(v for v in values if v<0)
         pf=gp/gl if gl>0 else None
         if not math.isfinite(gp) or not math.isfinite(gl) or (pf is not None and not math.isfinite(pf)): raise OverflowError()
     except OverflowError:
-        return {'n':len(values),'pf':None,'state':'unknown','unknown':len(values),'gain':None,'loss':None}
+        return {'n':len(values),'pf':None,'state':'unknown','unknown':len(values),'gain':None,'loss':None,'lossRun':0}
+    run=cur=0   # the longest losing streak inside the window
+    for v in values:
+        cur=cur+1 if v<0 else 0
+        run=max(run,cur)
     state='finite' if gl>0 else 'no-loss' if gp>0 else 'flat'
-    return {'n':len(values),'pf':pf,'state':state,'unknown':0,'gain':gp,'loss':gl}
+    return {'n':len(values),'pf':pf,'state':state,'unknown':0,'gain':gp,'loss':gl,'lossRun':run}
 
 
 def qualifies(s,c):
+    cap=c.get('maxLossRun') or 0   # owner 2026-11-25: the longest losing streak inside the last-N window may not exceed `cap` (0 = off)
+    if cap and s.get('lossRun',0)>cap: return False
     return s['n']>=c['minTrades'] and not s['unknown'] and (s['state']=='no-loss' or (s['pf'] is not None and s['pf']>=c['minPf']))
 
 
@@ -174,10 +191,11 @@ class RelateBook:
             for source in c['sources']:
                 state=book.get(source+':'+keys[source],{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
-                s=stats([r[1] for r in rows]);diagnostics[source]=s
+                s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s   # unscored closes (downtime, unverified) teach nothing: they no longer poison the window as 'unknown'
                 prev=rows[-1] if rows else None
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
-                level=min(c['steps'],prev[3]+1) if eligible and qualifies(s,c) and known and prev[1]>0 else 0
+                won=c.get('trigger','win')=='every' or (known and prev[1] is not None and prev[1]>0)
+                level=min(c['steps'],prev[3]+1) if eligible and qualifies(s,c) and known and won else 0
                 vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}
             active=[p for p in parts.values() if p['level']>0]

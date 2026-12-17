@@ -231,6 +231,15 @@ def sl_snap():
     return not bad, f"bad={bad}" if bad else f"{len(cases)} cases"
 
 
+def sl_snap_thin_ratios():
+    """Values under 0.25 snap to the thin 0.1 .. 0.25 by 0.05 grid; everything from 0.25 up snaps exactly as before."""
+    import position_cost as pc
+    thin = [(0.1, 0.1), (0.15, 0.15), (0.2, 0.2), (0.04, 0.1), (0.12, 0.1), (0.13, 0.15), (0.24, 0.25)]
+    old = [(0.25, 0.25), (0.3, 0.25), (0.6, 0.5), (0.8, 0.75), (1.0, 1.0), (2.5, 2.5), (9.0, 2.5)]
+    bad = [(v, pc.snap_sl_ratio(v), w) for v, w in thin + old if abs(pc.snap_sl_ratio(v) - w) > 1e-9]
+    return not bad, f"thin {len(thin)} and unchanged {len(old)} values, bad={bad}"
+
+
 def set_id_format():
     ok = make_set_id("general", 0.75, "", 2) == "general:1m:sl0.75:st2"
     ok = ok and make_set_id("indications", 3.5, "", 30) == "indications:1m:sl3.50:st30"
@@ -453,6 +462,7 @@ CHECKS = [
     ("units.tp-is-k-tenths-of-a-percent", tp_is_k_tenths_of_a_percent),
     ("units.cost-and-net", cost_units),
     ("units.sl-snap", sl_snap),
+    ("units.sl-snap-thin-ratios", sl_snap_thin_ratios),
     ("units.set-id-format", set_id_format),
     ("grid.tp-ranges-switch-only-their-own-steps", tp_ranges_switch_only_their_own_steps),
     ("grid.low-sl-ratios-build-only-distinct-stops", low_sl_ratios_build_only_distinct_stops),
