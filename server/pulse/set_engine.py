@@ -2453,11 +2453,6 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
 
 
 
-# The overlay keys SetBook.processing_allows reads (modules.range_processing / additional_processing_enabled), besides "modules" and
-# "strategyProcessingByRange": its cache is keyed by their values.
-_PROC_GATE_KEYS = ("stratNormal", "stratTrailing", "axisPrevEnabled", "axisLastEnabled", "axisContEnabled", "axisPauseEnabled", "blockEnabled",
-                   "stratBlock", "dcaEnabled", "stratDca", "dcaOnSets", "dcaOnAxis")
-
 
 class SetBook:
     def __init__(self) -> None:
@@ -5592,26 +5587,11 @@ class SetBook:
 
     def processing_allows(self, st: SetState) -> bool:
         overlay = getattr(self, "processing_overlay", {})
-        # The answer depends only on the loaded overlay and the Set's kind and TP range, and it is asked once per Set on every entry pick:
-        # kept per overlay object (load() installs a new one, so a reload starts an empty cache).
-        # Keyed by the values the rule reads as well: an overlay updated in place (a hot reload, a test) must not serve the earlier answer.
-        sig = (tuple(overlay.get(k) for k in _PROC_GATE_KEYS), repr(overlay.get("modules")), repr(overlay.get("strategyProcessingByRange")))
-        cache = getattr(self, "_proc_allow_cache", None)
-        if cache is None or cache[0] is not overlay or cache[2] != sig:
-            cache = self._proc_allow_cache = (overlay, {}, sig)
-        rng = self.processing_range(st)
-        key = (st.kind, rng)
-        hit = cache[1].get(key)
-        if hit is not None:
-            return hit
-        policy = range_processing(overlay, rng)
+        policy = range_processing(overlay, self.processing_range(st))
         if st.kind == "trail" and not policy["trailing"]:
-            out = False
-        else:
-            # Keep parent evidence available to independently enabled adjustments.
-            out = st.kind not in ("base", "trail") or policy["normal"] or additional_processing_enabled(overlay)
-        cache[1][key] = out
-        return out
+            return False
+        # Keep parent evidence available to independently enabled adjustments.
+        return st.kind not in ("base", "trail") or policy["normal"] or additional_processing_enabled(overlay)
 
     def state_of(self, st: SetState) -> Tuple[str, str]:
         """One state: ready, waiting for coordination, invalid, locked or error."""
