@@ -87,7 +87,9 @@
       "minTrades": 60,
       "minPf": 1.1,
       "maxStack": 2,
-      "maxSlRatio": 0.5
+      "maxSlRatio": 0.5,
+      "maxLossRun": 0,
+      "trigger": "win"
     }
   ],
   "relationLanes": {
