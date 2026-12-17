@@ -16,7 +16,7 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Forked parallel lane scans (`scanWorkers` 3): one symbol 12.3 s -> 4.4 - 5.3 s, identical rows / aliases / pauses / verdicts.
 - [x] Entry picks read a (pack, type) index instead of filtering 16,844 Sets per call.
 - [x] Load-governor deadlock after a restart (slow cycles shed the history fetch for good) fixed.
-- [~] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: the config-only part is cached (2026-12-17): `processing_allows` per loaded overlay and (kind, TP range), gate_reason 5.9 -> 3.5 us per call (-41 %, 178 Sets, `scripts/regression` check `processing.the-processing-gate-cache-answers-what-the-plain-rule-answers`, a never-invalidated cache fails it). Not cached: the freshness and PF parts (they read the clock and live fields); a full verdict cache needs an invalidation on every field `base_validation_reason` reads.
+- [ ] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: now the top of the entry path (needs a freshness-aware cache). 2026-12-17: a per-overlay cache of `processing_allows` (gate_reason 5.9 -> 3.5 us) was tried and reverted: it broke `test_stage_grid` (`test_exec_replay_uses_the_live_kind_policy_and_stable_set_rank` mutates `processing_overlay` in place), and the gain was never measured on a running engine. Any cache here must see in-place overlay changes. NOTE: `scripts/test_*.py` are not run by `scripts/regression/run.py`; run them (`python3 -B -m unittest <module>` in `scripts/`) before pushing engine changes.
 - [ ] Open-position path at 60+ positions (x02 06:23: 6.8 s per cycle).
 
 ## Hold time (owner)
@@ -142,3 +142,5 @@ Micro strategy, mutants pack index / trail hold, full regression + CLAUDE.md rec
 - [ ] Raise limits where measured safe (symbolCap, maxMult, setStepMax); each one its own arm.
 - [ ] Regression suite + mutants for touched code, `update_restore_pin.py` if `pulse_trader.py` changes, CLAUDE.md standing-rule entry, push, merge PR #238 once green.
 - [ ] Positive executed PF on dev AND sealed: open; not promised, no arm yet shown to deliver it.
+
+- [x] 2026-12-17 sim vs engine: `trade_sim` self-check read 37/60 and 42/60 on main with the x01 overlay. Cause: the shared Auto-PF fit cache in `stage_grid._Tape.floor` was keyed without the training slice (`first`, `stop`) and the fallback floor, so an hour boundary served the earlier hour's fit. Key fixed; test `test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window` fails on the old key. With the fix both windows read 60/60.

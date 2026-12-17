@@ -5547,24 +5547,11 @@ class SetBook:
 
     def processing_allows(self, st: SetState) -> bool:
         overlay = getattr(self, "processing_overlay", {})
-        # The answer depends only on the loaded overlay and the Set's kind and TP range, and it is asked once per Set on every entry pick:
-        # kept per overlay object (load() installs a new one, so a reload starts an empty cache).
-        cache = getattr(self, "_proc_allow_cache", None)
-        if cache is None or cache[0] is not overlay:
-            cache = self._proc_allow_cache = (overlay, {})
-        rng = self.processing_range(st)
-        key = (st.kind, rng)
-        hit = cache[1].get(key)
-        if hit is not None:
-            return hit
-        policy = range_processing(overlay, rng)
+        policy = range_processing(overlay, self.processing_range(st))
         if st.kind == "trail" and not policy["trailing"]:
-            out = False
-        else:
-            # Keep parent evidence available to independently enabled adjustments.
-            out = st.kind not in ("base", "trail") or policy["normal"] or additional_processing_enabled(overlay)
-        cache[1][key] = out
-        return out
+            return False
+        # Keep parent evidence available to independently enabled adjustments.
+        return st.kind not in ("base", "trail") or policy["normal"] or additional_processing_enabled(overlay)
 
     def state_of(self, st: SetState) -> Tuple[str, str]:
         """One state: ready, waiting for coordination, invalid, locked or error."""

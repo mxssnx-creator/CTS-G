@@ -236,52 +236,9 @@ def costly_display_figures_are_reused_until_the_next_pass():
     return ok, f"cheap {cheap}; costly {costly}; after a pass {after}; cached counts equal {equal}"
 
 
-def the_processing_gate_cache_answers_what_the_plain_rule_answers():
-    """SetBook.processing_allows (the first test of every Set's verdict) is kept per loaded overlay and (kind, TP range): every Set answers what
-    the plain rule (modules.range_processing + additional_processing_enabled) answers, and an overlay change -- a reload or a replaced overlay --
-    never serves the earlier answers."""
-    import set_engine as se
-    from correctness import SMALL, T0
-    from modules import range_processing, additional_processing_enabled
-    b = SetBook()
-    base = {**SMALL, "holdEnabled": False, "stratTrend": True, "stagesEnabled": False, "minPfByStep": False, "minPfBySize": False}
-    NO_ADJ = {"strategy.coord": False, "strategy.block": False, "strategy.dca": False}   # no adjustment keeps a parent's evidence alive
-    variants = [{}, {"stratNormal": False}, {"stratTrailing": False}, {"strategyProcessingByRange": {"short": {"normal": False, "trailing": False}}},
-                {"stratNormal": False, "strategyProcessingByRange": {"micro": {"normal": True}}},
-                {"stratNormal": False, "modules": NO_ADJ}, {"stratTrailing": False, "modules": NO_ADJ}]
-
-    def plain(st):
-        ov = b.processing_overlay
-        pol = range_processing(ov, b.processing_range(st))
-        if st.kind == "trail" and not pol["trailing"]:
-            return False
-        return st.kind not in ("base", "trail") or pol["normal"] or additional_processing_enabled(ov)
-    bad, n, seen = [], 0, set()
-    for i, extra in enumerate(variants):
-        b.load(overlay(**{**base, **extra}))
-        if i == 0:
-            b.bars["I-USDT"] = synth_bars(6, 900, drift=.0006)
-            b.bar_t["I-USDT"] = T0 - 60
-        b.replay_all(now=T0)
-        for st in b.by_idx:
-            n += 1
-            got = b.processing_allows(st)
-            seen.add(got)
-            if got != plain(st) or b.processing_allows(st) != got:
-                bad.append((i, st.id))
-    # replaced in place (the object the cache was built for is gone): the next answer follows the new overlay
-    b.processing_overlay = {**b.processing_overlay, "stratNormal": False, "stratTrailing": False, "modules": NO_ADJ}
-    for st in b.by_idx:
-        n += 1
-        if b.processing_allows(st) != plain(st):
-            bad.append(("replaced", st.id))
-    return not bad and len(seen) == 2, f"{n} answers over {len(variants)} overlays and a replaced one, both answers seen {sorted(seen)}, bad={bad[:3]}"
-
-
 CHECKS = [("signalpool.parallel-signals-equal-sequential", parallel_signals_equal_sequential),
           ("signalpool.signal-memo-survives-a-restart", memo_survives_a_restart),
           ("processing.forked-lane-scans-equal-the-in-thread-scans", forked_lane_scans_equal_the_in_thread_scans),
           ("processing.the-stats-snapshot-is-cached-only-when-it-is-costly", the_stats_snapshot_is_cached_only_when_it_is_costly),
           ("processing.the-pack-index-picks-what-the-plain-filter-picks", the_pack_index_picks_what_the_plain_filter_picks),
-          ("processing.costly-display-figures-are-reused-until-the-next-pass", costly_display_figures_are_reused_until_the_next_pass),
-          ("processing.the-processing-gate-cache-answers-what-the-plain-rule-answers", the_processing_gate_cache_answers_what_the_plain_rule_answers)]
+          ("processing.costly-display-figures-are-reused-until-the-next-pass", costly_display_figures_are_reused_until_the_next_pass)]
