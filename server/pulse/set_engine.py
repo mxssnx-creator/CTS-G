@@ -93,7 +93,7 @@ from indication_engine import (
     timeframe_evals,
 )
 from indication_extra import (FAMILY_WINDOW as EXTRA_WINDOW, LOOKBACK as EXTRA_LOOKBACK, extra_votes,
-                              known as extra_known, thin_signals, window_of)
+                              known as extra_known, thin_signals, window_of, bar_memo_open, bar_memo_close)
 from risk_variants import fixed_trail, parse_trail, trail_grid, trailing_stop
 from indication_config import source_name, expand as expand_indication_configs
 import signal_packs
@@ -1152,6 +1152,14 @@ def bar_signal(
     """The signal of every pack on bar i, read from the closed bars up to and including i (each pack its own window).
     The one per-bar rule: the replay (pack_signals) and the live entries (SetBook.entry_signal) both call it, so a live
     entry is taken on exactly the bar and direction the Sets were validated on."""
+    scope = bar_memo_open()      # one bar, one unchanged window: shared aggregates and family results once
+    try:
+        return _bar_signal(bars, i, packs, ind_settings, ts, ported_async)
+    finally:
+        bar_memo_close(scope)
+
+
+def _bar_signal(bars, i, packs, ind_settings, ts, ported_async=False):
     row: Dict[str, Tuple[int, float, str]] = {}
     if ind_settings.get("signalIntervals"):
         due = []

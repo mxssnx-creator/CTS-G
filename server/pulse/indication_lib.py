@@ -202,6 +202,19 @@ def _wma(vals: Sequence[float], n: int) -> List[float]:
     return out
 
 
+def _wma_at(vals: Sequence[float], n: int, first: int, origin: int = 0) -> List[float]:
+    """_wma(full, n)[origin + first:] where vals = full[origin:] and every window starts at or after origin: the same
+    entries with the same arithmetic (a WMA entry reads only its own window), without computing the earlier ones."""
+    out = []
+    for j in range(max(0, first), len(vals)):
+        i = j + origin
+        lo = max(0, i - n + 1) - origin
+        w = vals[lo : j + 1]
+        den = len(w) * (len(w) + 1) / 2.0
+        out.append(sum(map(mul, range(1, len(w) + 1), w)) / den)
+    return out
+
+
 @_vector_memo
 def _rsi(c: Sequence[float], n: int) -> List[float]:
     out = [50.0] * len(c)
@@ -383,7 +396,12 @@ def f_hull(b, n):
     if len(b) < n + 6:
         return None
     c = _cl(b)
-    h = _wma([2 * a - bb for a, bb in zip(_wma(c, max(2, n // 2)), _wma(c, n))], max(2, int(math.sqrt(n))))
+    m = max(2, int(math.sqrt(n)))
+    # Only h[-3:] is read. Its WMA entries read the last m + 2 values of the inner difference, and each inner entry
+    # reads only its own window of c, so the tail is computed with the identical arithmetic of the full series.
+    start = max(0, len(c) - m - 2)
+    inner = [2 * a - bb for a, bb in zip(_wma_at(c, max(2, n // 2), start), _wma_at(c, n, start))]
+    h = _wma_at(inner, m, len(inner) - 3, start)
     atr = _atr(b, n)
     if atr <= 0:
         return None

@@ -103,7 +103,12 @@ def held(events, keep=6):
     return out
 
 
-def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None):
+WINDOW_LOCAL = ("bb-bounce", "cci-reversal")   # a state reads only its own window: the newest states can be computed alone
+
+
+def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, newest=None):
+    """Source state per bar. newest=k (window-local sources only) computes just the last k states with the identical
+    arithmetic and leaves the earlier entries 0: a caller that reads only those k gets the same values."""
     if source not in SOURCES or range_name not in RANGES:
         raise ValueError("unsupported Signal source/range")
     if source in REVERSAL_SOURCES:
@@ -116,7 +121,8 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "bb-bounce":
         period = 20 if range_name == "short" else 50
         out = [0] * len(closes)
-        for i in range(period - 1, len(closes)):
+        first = period - 1 if newest is None else max(period - 1, len(closes) - newest)
+        for i in range(first, len(closes)):
             window = closes[i-period+1:i+1]
             # Center first: E[x²]-E[x]² loses all variance on near-flat prices.
             origin = window[0]
@@ -132,7 +138,8 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         period = 14 if range_name == "short" else 20
         typical = [(h+l+c)/3 for h,l,c in zip(highs,lows,closes)]
         out = [0] * len(closes)
-        for i in range(period-1,len(closes)):
+        first = period - 1 if newest is None else max(period - 1, len(closes) - newest)
+        for i in range(first,len(closes)):
             window = typical[i-period+1:i+1]
             origin = window[0]
             offsets = [x-origin for x in window]

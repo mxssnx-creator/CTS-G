@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from signal_sources import DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, completed_bars, states, warmup_bars
+from signal_sources import DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, WINDOW_LOCAL, completed_bars, states, warmup_bars
 
 from trend_reversal import SOURCES as REVERSAL_SOURCES, reversal_at, signal_period
 
@@ -101,7 +101,8 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
             return direction, CONF, f"{source}:{rng}:t{tf}"
         return 0, 0.0, ""
     try:
-        st = states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg])
+        st = states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg],
+                    newest=2 if source in WINDOW_LOCAL else None)    # only st[-1] and st[-2] are read
     except ValueError:
         return (0, 0.0, "")
     if st[-1] and st[-1] != st[-2]:

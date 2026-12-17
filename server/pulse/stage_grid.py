@@ -365,7 +365,9 @@ class _Tape:
         # block rule, so quiet hours reuse the causal fit without retaining a
         # separate history object for every Set.
         if self.owner.floor_cache is not None:
-            key = size, offset, kind, self.owner.floor_offset, self.ids
+            # The fit reads the samples [first, stop) of this tape, which the decision time chooses (training window): they are part of
+            # the key. Without them every entry hour of a tape got the floor fitted for the first hour asked (simulator != engine).
+            key = size, offset, kind, self.owner.floor_offset, first, stop, self.ids
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)

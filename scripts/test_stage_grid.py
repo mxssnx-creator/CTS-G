@@ -196,6 +196,25 @@ class StageGridTest(unittest.TestCase):
             grid_at(book, tapes, st, now + 3600)
             self.assertEqual(len(fit_calls), first_count)
 
+    def test_shared_auto_fit_cache_gives_every_entry_hour_its_own_training_window(self):
+        """The shared fit cache (simulator) must equal the uncached fit at every decision time: the samples a fit reads depend on
+        the entry hour (training window), so one tape asked at several hours needs several fits (defect: one fit for all hours)."""
+        rng = random.Random(97)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(400)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        closes, entries, nets = zip(*rows)
+
+        def history(cache):
+            return sg.StageHistory(grid, closes, entries, nets, 400 * 300.0, lambda n: 1.12, window_auto=policy,
+                                   floor_cache=cache, floor_offset=0)
+        cached, plain = history(OrderedDict()).root, history(None).root
+        hours = [3600.0 * h for h in range(6, 34, 3)]
+        got = [cached.floor(6, 0, "pf", when) for when in hours]
+        want = [plain.floor(6, 0, "pf", when) for when in hours]
+        self.assertEqual(got, want)
+        self.assertGreater(len(set(want)), 1)      # the hours really read different samples
+
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
             file = Path(dirname) / "signal.pkl"

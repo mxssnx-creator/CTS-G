@@ -138,6 +138,102 @@ def no_stored_row_ever_names_another_set():
         f"the general pack's rows are identical with the trend pack off: {same}")
 
 
+def _plain_wma(vals, n):
+    """indication_lib._wma before the tail path (copied, not imported)."""
+    from operator import mul
+    out = []
+    for i in range(len(vals)):
+        lo = max(0, i - n + 1)
+        w = vals[lo: i + 1]
+        den = len(w) * (len(w) + 1) / 2.0
+        out.append(sum(map(mul, range(1, len(w) + 1), w)) / den)
+    return out
+
+
+def _plain_hull(b, n):
+    """f_hull before the tail path: the full nested WMA series, the same decision (copied)."""
+    if len(b) < n + 6:
+        return None
+    c = [float(x[3]) for x in b]
+    h = _plain_wma([2 * a - bb for a, bb in zip(_plain_wma(c, max(2, n // 2)), _plain_wma(c, n))], max(2, int(math.sqrt(n))))
+    atr = il._atr(b, n)
+    if atr <= 0:
+        return None
+    s1, s0 = h[-1] - h[-2], h[-2] - h[-3]
+    if s1 > 0.05 * atr and s0 <= 0.0:
+        return 1, il._conf(0.6, min(0.2, s1 / atr))
+    if s1 < -0.05 * atr and s0 >= 0.0:
+        return -1, il._conf(0.6, min(0.2, -s1 / atr))
+    return None
+
+
+def hull_tail_equals_the_full_nested_wma_bit_for_bit():
+    """f_hull reads h[-3:] only; it now computes just those entries (and the inner ones they read) with the same arithmetic."""
+    bad = cases = fired = 0
+    for seed in range(6):
+        bars = synth_bars(900 + seed, 400, drift=0.0004 * (seed - 3), vol=0.003)
+        for n in (2, 3, 5, 8, 9, 14, 21, 40):
+            for end in range(n + 6, len(bars), 13):
+                b = bars[max(0, end - 60 - seed * 20):end]
+                want, got = _plain_hull(b, n), il.f_hull(b, n)
+                cases += 1
+                fired += want is not None
+                bad += want != got
+    return not bad and fired > 0, f"cases={cases} signals={fired} mismatches={bad}"
+
+
+def window_local_sources_compute_only_the_newest_states_and_equal_the_full_series():
+    """Signals packs read only the last two states; bb-bounce and cci-reversal (each state reads its own window) compute only those."""
+    from signal_sources import WINDOW_LOCAL, states
+    bad = cases = nonzero = 0
+    for seed in range(5):
+        bars = synth_bars(700 + seed, 260, vol=0.004)
+        c, h, lo = [b[3] for b in bars], [b[1] for b in bars], [b[2] for b in bars]
+        for src in WINDOW_LOCAL:
+            for rng in ("short", "medium"):
+                for k in (1, 2, 3):
+                    for length in (1, 2, 19, 20, 21, 49, 50, 51, 120, 260):
+                        full = states(c[:length], src, rng, h[:length], lo[:length])
+                        part = states(c[:length], src, rng, h[:length], lo[:length], newest=k)
+                        cases += 1
+                        nonzero += any(full[-k:])
+                        bad += full[-k:] != part[-k:] or len(full) != len(part)
+    return not bad and nonzero > 0, f"cases={cases} with a state={nonzero} mismatches={bad}"
+
+
+def one_bar_memo_gives_the_signals_of_no_memo_and_never_outlives_its_bar():
+    """bar_signal shares aggregates and trend / breakout results inside ONE bar; every pack reads the same signal as without it, and no
+    memo survives the bar (a later bar, or a caller outside bar_signal, never reads it)."""
+    import set_engine as se_
+    b = se.SetBook()
+    b.load(overlay(stratTrend=True, stratBreakout=True, stratMulti=True))
+    bars = synth_bars(321, 2200, drift=0.0002, vol=0.003)
+    bad = checked = fired = 0
+    for i in range(1950, 2200, 7):
+        memo = se_.bar_signal(bars, i, b.packs, b.ind_settings, T0 + i * 60)
+        prev = ie.bar_memo_open()
+        ie._aggregate_local.bar = None                 # the plain path: no per-bar memo at all
+        try:
+            plain = se_._bar_signal(bars, i, b.packs, b.ind_settings, T0 + i * 60)
+        finally:
+            ie.bar_memo_close(prev)
+        checked += 1
+        fired += any(v[0] for v in memo.values())
+        bad += memo != plain
+    # one window aggregated at several timeframes inside one bar (the AO and Low-Range callers do this): each its own bars
+    prev = ie.bar_memo_open()
+    try:
+        window = bars[-1920:]
+        agg_bad = sum(ie._agg(window, tf) != ie._aggregate_rows(window, tf) for tf in (1, 5, 15, 30, 5, 15))
+    finally:
+        ie.bar_memo_close(prev)
+    leaked = getattr(ie._aggregate_local, "bar", None) is not None
+    return not bad and not agg_bad and not leaked and fired > 0, (f"bars={checked} with a signal={fired} mismatches={bad} "
+                                                                  f"aggregate mismatches={agg_bad} memo left open={leaked}")
+
+
 CHECKS = [("speed." + fn.__name__.replace("_", "-"), fn) for fn in (
     low_range_state_equals_the_plain_series_bit_for_bit, one_state_per_bar_for_all_four_tactics_and_never_a_stale_one,
-    sets_with_the_same_orders_store_their_columns_once, no_stored_row_ever_names_another_set)]
+    sets_with_the_same_orders_store_their_columns_once, no_stored_row_ever_names_another_set,
+    hull_tail_equals_the_full_nested_wma_bit_for_bit, window_local_sources_compute_only_the_newest_states_and_equal_the_full_series,
+    one_bar_memo_gives_the_signals_of_no_memo_and_never_outlives_its_bar)]
