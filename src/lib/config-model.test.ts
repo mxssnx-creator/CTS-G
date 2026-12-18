@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
@@ -308,4 +308,14 @@ test("Signals: long range by name, entry holds, and floors per range and type", 
   assert.equal(named.trailTimeExit, false);
   assert.deepEqual(signalFloorsBy({ short: 1.3, long: { trail: 0.5, "*": 9, x: 2 }, huge: 2, medium: "a" }), { short: 1.3, long: { trail: 1.02, "*": 5 } });
   assert.deepEqual(signalFloorsBy(null), {});
+});
+
+test("DCA auto rungs: fractions of the stop read as the engine reads them, one late rung by default", () => {
+  assert.deepEqual(dcaAutoFracsOf([0.2, 0.1, 0.15, 5, "x", 0.1]), [0.1, 0.15, 0.2]);
+  assert.deepEqual(dcaAutoFracsOf("0.2, 0.1"), [0.1, 0.2]);
+  assert.deepEqual(dcaAutoFracsOf(undefined), [0.4]);
+  assert.deepEqual(overlayFromCts(cts()).dcaAutoFracs, [0.4]);
+  assert.equal(overlayFromCts(cts()).dcaAutoMult, 0.5);
+  assert.deepEqual(overlayFromCts(cts({ dcaAutoFracs: [0.1, 0.15, 0.2], dcaAutoMult: 9 })).dcaAutoFracs, [0.1, 0.15, 0.2]);
+  assert.equal(overlayFromCts(cts({ dcaAutoMult: 9 })).dcaAutoMult, 2);
 });

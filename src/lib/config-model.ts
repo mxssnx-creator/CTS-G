@@ -332,6 +332,8 @@ export type PulseOverlay = {
   dcaOnSets: boolean;
   dcaOnAxis: boolean;
   dcaMaxExposureX: number;
+  dcaAutoFracs: number[];
+  dcaAutoMult: number;
   dcaMinPf: number;
   dcaPfWindow: number;
   dcaDeactN: number;
@@ -717,6 +719,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   dcaOnSets: false,
   dcaOnAxis: false,
   dcaMaxExposureX: 0,
+  dcaAutoFracs: [0.4],
+  dcaAutoMult: 0.5,
   dcaMinPf: 1.25,
   dcaPfWindow: 15,
   dcaDeactN: 25,
@@ -1032,6 +1036,8 @@ export type CtsSettings = {
   dcaOnSets?: boolean;
   dcaOnAxis?: boolean;
   dcaMaxExposureX?: number;
+  dcaAutoFracs?: number[];
+  dcaAutoMult?: number;
   dcaMinPf?: number;
   dcaPfWindow?: number;
   dcaDeactN?: number;
@@ -1660,6 +1666,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     dcaOnSets: bool(cts.dcaOnSets, false),
     dcaOnAxis: bool(cts.dcaOnAxis, false),
     dcaMaxExposureX: num(cts.dcaMaxExposureX, 0),
+    dcaAutoFracs: dcaAutoFracsOf(cts.dcaAutoFracs),
+    dcaAutoMult: Math.max(0.05, Math.min(2, num(cts.dcaAutoMult, 0.5) || 0.5)),
     dcaMinPf: pfFloor(num(cts.dcaMinPf, GATE_MIN_PF_DEFAULT)),
     dcaPfWindow: num(cts.dcaPfWindow ?? cts.pfWindow, 15),
     dcaDeactN: num(cts.dcaDeactN, 25),
@@ -2124,4 +2132,12 @@ export function processingByRangeOf(raw: unknown): Record<string, {normal?:boole
     result[key] = own;
   }
   return result;
+}
+
+/** The auto DCA rungs (dcaAutoFracs): fractions of the position's own stop distance, 0.02 .. 0.9, at most 12, sorted, as the engine reads them
+ *  (dca_engine.auto_plan_of); none readable = the one-rung default [0.4]. */
+export function dcaAutoFracsOf(raw: unknown): number[] {
+  const src = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+  const out = [...new Set(src.map((x) => Number(x)).filter((v) => Number.isFinite(v) && v >= 0.02 && v <= 0.9))].sort((a, b) => a - b).slice(0, 12);
+  return out.length ? out : [0.4];
 }

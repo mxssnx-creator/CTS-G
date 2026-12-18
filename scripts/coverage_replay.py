@@ -46,8 +46,8 @@ def post_base(book, names, times, shadow, cf, lo, hi):
             for lane in ("main", "real"):
                 for i in ch.get(lane) or ():
                     t_in, net = rows[i][1], rows[i][2]
-                    if not lo <= t_in < hi:
-                        continue
+                    if not lo <= t_in < hi or rows[i][0] >= hi:
+                        continue                          # entered and closed inside the window: nothing after hi is read
                     h = g[lane][0 if t_in < mid else 1]
                     h[0] += 1; h[1] += max(net, 0.0); h[2] += max(-net, 0.0)
                     used = used or lane == "main"
@@ -79,6 +79,8 @@ def main() -> int:
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=12)
     ap.add_argument("--last-hours", type=int, default=24)
+    ap.add_argument("--end-hours-ago", type=int, default=0,
+                    help="end the read window this many hours before the data's end (a selection window that leaves the newest days out of sample)")
     ap.add_argument("--patch", default="")
     ap.add_argument("--out", required=True)
     ap.add_argument("--accept-engine-change", action="store_true",
@@ -107,7 +109,7 @@ def main() -> int:
     shadow = replay_cache.load(a.cache, meta["fingerprint"])
     cf = cost_as_frac(book.cost_pct)
     end = min(times[s][-1] for s in names)
-    hi = (end + 60) // 3600 * 3600
+    hi = (end + 60) // 3600 * 3600 - max(0, a.end_hours_ago) * 3600
     lo = hi - a.last_hours * 3600
     agg = collections.defaultdict(lambda: collections.defaultdict(float))
     set_rows = []
