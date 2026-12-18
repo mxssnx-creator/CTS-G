@@ -36,6 +36,7 @@ import collections
 import heapq
 from array import array
 import json
+import hashlib
 import os
 import sys
 import time
@@ -542,7 +543,9 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)))
+                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                                          if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:

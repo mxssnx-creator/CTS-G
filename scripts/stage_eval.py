@@ -953,7 +953,7 @@ class AutoFloors:
 
 # ---- phase 3: execution --------------------------------------------------------------------------------------------------
 
-def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack, idx_of, workers: int):
+def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack, idx_of, workers: int, checkpoint: str = ""):
     """The stage verdict of every Set the execution can ask, computed ahead in forked workers (performance 2026-12-17).
 
     With the stage grid a verdict is a function of the Set's own tape, the time and the hour's Auto floors only (not of what the execution opened),
@@ -992,6 +992,12 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     chunks = [order[k:k + size] for k in range(0, len(order), size)]
     import multiprocessing as _mp
     counter = _mp.Value("i", 0)
+    # checkpoint (optional path prefix): every finished chunk is written to disk and read back by a later run of the same input, so a run killed
+    # mid-way resumes. The caller makes the prefix unique to the replay and the overlay; the chunk's file name adds its Sets and the hours.
+    ck_sig = ""
+    if checkpoint:
+        import hashlib as _hl
+        ck_sig = _hl.md5(repr((list(map(float, hours)), cfg.get("entry_conf"), [[st.idx for st in c] for c in chunks])).encode()).hexdigest()[:16]
     pipes = []
     for _ in range(max(1, min(workers, len(chunks)))):
         r, w_ = os.pipe()
@@ -1009,6 +1015,14 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
                     if k >= len(chunks):
                         break
                     share = chunks[k]
+                    ck_path = f"{checkpoint}-{ck_sig}-{k}.pkl" if checkpoint else ""
+                    if ck_path and os.path.exists(ck_path):
+                        try:
+                            with open(ck_path, "rb") as stream:
+                                out.update(pickle.load(stream))
+                            continue
+                        except Exception:
+                            pass
                     for st in share:
                         out[st.idx] = ([], [])
                     for h in hours:
@@ -1022,6 +1036,11 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
                                 if not vs_ or vs_[-1] != (ok_, key_):
                                     ts_.append(now)
                                     vs_.append((ok_, key_))
+                    if ck_path:
+                        tmp = f"{ck_path}.{os.getpid()}.tmp"
+                        with open(tmp, "wb") as stream:
+                            pickle.dump({st.idx: out[st.idx] for st in share}, stream, protocol=pickle.HIGHEST_PROTOCOL)
+                        os.replace(tmp, ck_path)
                 with os.fdopen(w_, "wb") as stream:
                     pickle.dump(out, stream, protocol=pickle.HIGHEST_PROTOCOL)
                 code = 0
@@ -1042,7 +1061,8 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0,
+            verdict_checkpoint: str = "") -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1142,7 +1162,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     hour_times: set = set()
     if (verdict_workers > 1 and grid_enabled and not refresh_s and not both_lanes and hasattr(os, "fork") and hours):
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
-                                                         idx_of, verdict_workers)
+                                                         idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 
     for h in hours:
         if auto.apply(book, float(h)):
