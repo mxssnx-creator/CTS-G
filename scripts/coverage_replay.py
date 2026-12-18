@@ -22,6 +22,57 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "server", "pulse"))
 
 
+def post_base(book, names, times, shadow, cf, lo, hi):
+    """Per pack (and pack x kind): the post-Base orders (Main Set) and the Real orders whose entry lies in [lo, hi), from the engine's
+    stage_chain over the Set's own tape of all symbols (exit time order, nets after one PositionCost). Floors: SetBook.stage_params (the
+    Set's own manual / step floor; no Auto floor is learned in this offline pass). Split into the window's two halves by entry time."""
+    import set_engine as se
+    mid = (lo + hi) / 2
+    agg = collections.defaultdict(lambda: {"main": [[0, 0.0, 0.0], [0, 0.0, 0.0]], "real": [[0, 0.0, 0.0], [0, 0.0, 0.0]], "sets": 0, "sets_main": 0,
+                                           "entries": collections.defaultdict(list)})
+    for st in book.by_idx:
+        rows = []
+        for s in names:
+            entries, exits, pnl = shadow[s][3][st.idx]
+            clock = times[s]
+            rows.extend((clock[x] + 60.0, clock[e] + 60.0, p - cf, s) for e, x, p in zip(entries, exits, pnl))
+        rows.sort()
+        P = book.stage_params(st.pack, st)
+        ch = se.stage_chain([r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], P) if rows else {"main": [], "real": []}
+        for key in (st.pack, f"{st.pack}/{st.kind}"):
+            g = agg[key]
+            g["sets"] += 1
+            used = False
+            for lane in ("main", "real"):
+                for i in ch.get(lane) or ():
+                    t_in, net = rows[i][1], rows[i][2]
+                    if not lo <= t_in < hi:
+                        continue
+                    h = g[lane][0 if t_in < mid else 1]
+                    h[0] += 1; h[1] += max(net, 0.0); h[2] += max(-net, 0.0)
+                    used = used or lane == "main"
+                    if lane == "main":
+                        g["entries"][(rows[i][3], t_in, st.side)].append(net)
+            g["sets_main"] += used
+    out = []
+    for key, g in sorted(agg.items()):
+        row = {"group": key, "sets": g["sets"], "sets_with_post_base": g["sets_main"]}
+        for lane in ("main", "real"):
+            n = sum(h[0] for h in g[lane]); gp = sum(h[1] for h in g[lane]); gl = sum(h[2] for h in g[lane])
+            row[lane] = {"orders": n, "pf": round(gp / gl, 3) if gl else (99.0 if gp else None), "net_pct": round(100 * (gp - gl), 2),
+                         "halves": [{"orders": h[0], "pf": round(h[1] / h[2], 3) if h[2] else (99.0 if h[1] else None)} for h in g[lane]]}
+        ent = [(k[1], sum(v) / len(v)) for k, v in g["entries"].items()]
+        halves = [[x for t, x in ent if t < mid], [x for t, x in ent if t >= mid]]
+
+        def _pf(v):
+            gp = sum(x for x in v if x > 0); gl = -sum(x for x in v if x < 0)
+            return round(gp / gl, 3) if gl else (99.0 if gp else None)
+        row["per_entry"] = {"entries": len(ent), "pf": _pf([x for _, x in ent]), "net_pct": round(100 * sum(x for _, x in ent), 2),
+                            "halves": [{"entries": len(h), "pf": _pf(h)} for h in halves]}
+        out.append(row)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
@@ -30,6 +81,11 @@ def main() -> int:
     ap.add_argument("--last-hours", type=int, default=24)
     ap.add_argument("--patch", default="")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--accept-engine-change", action="store_true",
+                    help="read a cache whose engine fingerprint differs (printed): only for engine edits that leave this grid's tapes unchanged")
+    ap.add_argument("--post-base", action="store_true",
+                    help="also run the engine's stage chain over every Set's whole tape (causal: each order judged on the closes before its entry) and "
+                         "report per pack the post-Base orders (the Main Set: opened while Base passed) and the Real orders, by half of the window")
     a = ap.parse_args()
     if a.patch:
         os.environ["STAGE_OVERLAY_PATCH"] = a.patch if a.patch.lstrip().startswith("{") else open(a.patch).read()
@@ -44,6 +100,9 @@ def main() -> int:
     # The replay tapes depend on the market data, the overlay and the engine; the simulator file only on grid_at's caches.
     for key in ("markets", "settings", "engine", "sourceAssets"):
         if meta["fingerprint"].get(key) != manifest.get(key):
+            if key == "engine" and a.accept_engine_change:
+                print("WARNING: cache engine fingerprint differs from the current engine; read as asked (--accept-engine-change)")
+                continue
             raise SystemExit(f"cache {key} differs from the inputs: rebuild it")
     shadow = replay_cache.load(a.cache, meta["fingerprint"])
     cf = cost_as_frac(book.cost_pct)
@@ -102,6 +161,8 @@ def main() -> int:
                             "pool_pf": round(g["gain"] / g["loss"], 3) if g["loss"] else None,
                             "net_pct": round(100 * (g["gain"] - g["loss"]), 3), "idle_sets": int(g["idle_sets"]),
                             "signals": signals.get(group) if dim == "pack" else None})
+    if a.post_base:
+        out["post_base"] = post_base(book, names, times, shadow, cf, lo, hi)
     out["set_rows"] = set_rows
     # Per pack: how many of its Sets are profitable on paper, the median and best Set (PF, orders, drawdown).
     by_pack = collections.defaultdict(list)
@@ -125,6 +186,12 @@ def main() -> int:
     for r in out["rows"]:
         if r["dimension"] in ("all", "kind", "tprange"):
             print(r)
+    for r in out.get("post_base") or ():
+        if "/" not in r["group"]:
+            m, re_ = r["main"], r["real"]
+            pe = r["per_entry"]
+            print(f"post-Base {r['group']:<44} {m['pf']}/{m['orders']} halves {m['halves'][0]['pf']}/{m['halves'][1]['pf']}  real {re_['pf']}/{re_['orders']}"
+                  f"  per entry {pe['pf']}/{pe['entries']} halves {pe['halves'][0]['pf']}/{pe['halves'][1]['pf']}")
     return 0
 
 
