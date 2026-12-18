@@ -5,7 +5,13 @@ export type RelateConfig = {
   sources: RelateSource[]; lastN: number; minTrades: number; minPf: number; maxStack: number; maxSlRatio: number; maxLossRun: number;
   /** "win": one level per winning close, a loss resets; "every": every subsequent order of the relation one level more, up to steps (owner 2026-11-25). */
   trigger: "win" | "every";
+  /** Only entries of these TP ranges raise and teach the policy; absent = every range (owner 2026-12-18). */
+  ranges?: RelateRange[];
+  /** The policy's own raised volume must not be in deficit: a deficit pauses its raises until their paper result earned it back (owner 2026-12-18). */
+  guard?: boolean;
 };
+export const RELATE_RANGES = ["micro", "minimal", "short", "normal", "long", "wide"] as const;
+export type RelateRange = (typeof RELATE_RANGES)[number];
 export const DEFAULT_RELATE_CONFIG: RelateConfig = { id: "relate-12", enabled: false, steps: 12, ratio: .2,
   mode: "shared", sources: ["config", "symbol"], lastN: 250, minTrades: 60, minPf: 1.1, maxStack: 2, maxSlRatio: .5, maxLossRun: 0, trigger: "win" };
 
@@ -30,6 +36,11 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
     }
     if (c.minTrades > c.lastN || Math.abs(c.ratio*5-Math.round(c.ratio*5))>1e-9) throw new Error("Invalid Relate sample or ratio step");
     if (!Array.isArray(c.sources) || !c.sources.length || c.sources.some(s => !RELATE_SOURCES.includes(s))) throw new Error("Invalid Relate sources");
+    if (c.ranges !== undefined && c.ranges !== null) {
+      if (!Array.isArray(c.ranges) || !c.ranges.length || c.ranges.some(r => !RELATE_RANGES.includes(r))) throw new Error("Invalid Relate ranges");
+      c.ranges = RELATE_RANGES.filter(r => c.ranges!.includes(r));
+    }
+    if (c.guard !== undefined && typeof c.guard !== "boolean") throw new Error("Invalid Relate guard");
     return { ...c, sources: RELATE_SOURCES.filter(s => c.sources.includes(s)) };
   });
 }

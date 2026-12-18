@@ -51,6 +51,7 @@ def main() -> int:
     hi = (end + 60) // 3600 * 3600
     lo = hi - a.last_hours * 3600
     agg = collections.defaultdict(lambda: collections.defaultdict(float))
+    set_rows = []
     signals = {}
     for pack in book.packs:
         n = 0
@@ -68,6 +69,7 @@ def main() -> int:
         if st.kind != "trail":
             keys.append(("sl", f"{st.kind}/sl {st.sl_ratio:.2f}"))
         n = gp = gl = 0
+        closed = []
         for s in names:
             entries, exits, pnl = shadow[s][3][st.idx]
             clock = times[s]
@@ -77,6 +79,16 @@ def main() -> int:
                     n += 1
                     gp += max(net, 0.0)
                     gl += max(-net, 0.0)
+                    closed.append((clock[x], net))
+        # The Set's own paper equity over its closes in time order (all symbols, one notional each): maximum drawdown in %.
+        eq = peak = dd = 0.0
+        for _, net in sorted(closed):
+            eq += net
+            peak = max(peak, eq)
+            dd = max(dd, peak - eq)
+        set_rows.append({"set": st.id, "pack": st.pack, "kind": st.kind, "step": st.step, "sl_ratio": st.sl_ratio,
+                         "trail": st.trail_key, "side": side, "orders": n, "pf": round(gp / gl, 3) if gl else (99.0 if gp else None),
+                         "net_pct": round(100 * (gp - gl), 3), "max_dd_pct": round(100 * dd, 3)})
         for k in keys:
             g = agg[k]
             g["sets"] += 1
@@ -90,6 +102,21 @@ def main() -> int:
                             "pool_pf": round(g["gain"] / g["loss"], 3) if g["loss"] else None,
                             "net_pct": round(100 * (g["gain"] - g["loss"]), 3), "idle_sets": int(g["idle_sets"]),
                             "signals": signals.get(group) if dim == "pack" else None})
+    out["set_rows"] = set_rows
+    # Per pack: how many of its Sets are profitable on paper, the median and best Set (PF, orders, drawdown).
+    by_pack = collections.defaultdict(list)
+    for r in set_rows:
+        if r["orders"]:
+            by_pack[r["pack"]].append(r)
+    out["pack_sets"] = []
+    for pack, rows_ in sorted(by_pack.items()):
+        rows_.sort(key=lambda r: (r["pf"] or 0))
+        good = [r for r in rows_ if (r["pf"] or 0) >= 1]
+        best = max(rows_, key=lambda r: ((r["pf"] or 0) if r["orders"] >= 20 else 0, r["orders"]))
+        out["pack_sets"].append({"pack": pack, "sets_with_orders": len(rows_), "sets_pf_ge_1": len(good),
+                                 "median_pf": rows_[len(rows_) // 2]["pf"],
+                                 "median_dd_pct": sorted(r["max_dd_pct"] for r in rows_)[len(rows_) // 2],
+                                 "best": best})
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1)
     rows = [r for r in out["rows"] if r["dimension"] == "pack"]

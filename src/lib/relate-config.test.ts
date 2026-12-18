@@ -28,3 +28,13 @@ test("Relate trigger: every subsequent order or only after a win, refused otherw
   assert.equal(relateConfigs([{ id: "e", trigger: "every" }])[0].trigger, "every");
   assert.throws(() => relateConfigs([{ id: "x", trigger: "loss" }]));
 });
+
+test("Relate ranges and guard are optional, ordered and validated", () => {
+  const [c] = relateConfigs([{ id: "m", ranges: ["minimal", "micro"], guard: true }]);
+  assert.deepEqual(c.ranges, ["micro", "minimal"]);
+  assert.equal(c.guard, true);
+  assert.equal(relateConfigs([{ id: "n" }])[0].ranges, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", ranges: ["tiny"] }]));
+  assert.throws(() => relateConfigs([{ id: "b", ranges: [] }]));
+  assert.throws(() => relateConfigs([{ id: "g", guard: "yes" }]));
+});

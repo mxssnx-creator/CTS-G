@@ -14,6 +14,7 @@ import math
 import os
 from typing import Any
 
+RANGES = ('micro', 'minimal', 'short', 'normal', 'long', 'wide')   # position_cost.TP_RANGES names
 SOURCES = ('config', 'configAll', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range', 'step')
 MAX_STACK = 8.0
 DEFAULT = {'id': 'relate-12', 'enabled': False, 'steps': 12, 'ratio': .2,
@@ -54,6 +55,14 @@ def clean_configs(raw):
         if not isinstance(c['sources'],list) or not c['sources'] or any(s not in SOURCES for s in c['sources']):
             raise ValueError('Invalid Relate sources')
         c['sources']=[s for s in SOURCES if s in c['sources']]
+        # owner 2026-12-18 ("Relate with Micro, Minimal without losing"): `ranges` = only entries of these TP ranges are raised and teach the
+        # policy (absent = every range); `guard` = the policy's own raised volume must not be in deficit (a deficit pauses its raises, they are
+        # followed on paper, and raising resumes once the paper raises earned the deficit back). Both absent keep the earlier identity.
+        if c.get('ranges') is not None:
+            rg=c['ranges']
+            if not isinstance(rg,list) or not rg or any(r not in RANGES for r in rg): raise ValueError('Invalid Relate ranges')
+            c['ranges']=[r for r in RANGES if r in rg]
+        if 'guard' in c and not isinstance(c['guard'],bool): raise ValueError('Invalid Relate guard')
         result.append(c)
     return result
 
@@ -62,6 +71,8 @@ def policy_key(c):
     # maxLossRun 0 (off) is hashed as absent: every policy and saved receipt from before the key existed keeps its identity
     if not c.get('maxLossRun'): c={k:v for k,v in c.items() if k!='maxLossRun'}
     if c.get('trigger','win')=='win': c={k:v for k,v in c.items() if k!='trigger'}   # the earlier rule keeps its identity
+    if c.get('ranges') is None: c={k:v for k,v in c.items() if k!='ranges'}
+    if not c.get('guard'): c={k:v for k,v in c.items() if k!='guard'}
     return c['id']+':'+hashlib.sha256(json.dumps(c,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
 
 
@@ -164,12 +175,17 @@ def validate_saved(saved):
 class RelateBook:
     def __init__(self, configs=None, path=None):
         self.configs=clean_configs(configs);self.path=path;self.books={};self.seen={};self.pending={};self.error='';self.closed=0
+        self.guard={}   # policy key -> {'real': net of its funded raises, 'paper': net of the raises it withheld while in deficit}
         if path and os.path.exists(path):
             try:
                 with open(path) as f: saved=json.load(f)
                 validate_saved(saved)
                 self.books=saved['books'];self.seen=saved['seen'];self.closed=saved['closed']
                 self.pending=saved.get('pending',{})
+                guard=saved.get('guard',{})
+                if not isinstance(guard,dict) or any(not isinstance(g,dict) or not finite(g.get('real')) or not finite(g.get('paper')) for g in guard.values()):
+                    raise ValueError('Invalid Relate guard ledger')
+                self.guard=guard
                 if len(self.seen)>100000: self.error='Relate audit capacity reached; new raises disabled'
             except Exception as e:
                 self.error='Relate state unavailable: '+type(e).__name__
@@ -186,6 +202,7 @@ class RelateBook:
         requests=[]
         for c in self.configs:
             if not c['enabled']: continue
+            if c.get('ranges') is not None and identity.get('range') not in c['ranges']: continue
             pk=policy_key(c);book=self.books.get(pk,{})
             parts={};diagnostics={};local_cap=min(cap,c['maxStack']);eligible=stop_within_ratio(sl,tp,c['maxSlRatio'])
             for source in c['sources']:
@@ -205,7 +222,12 @@ class RelateBook:
             scale=min(1.,room/wanted) if wanted else 0.
             for p in parts.values(): p['extra']*=scale
             requested=sum(p['extra'] for p in parts.values())
+            held=0.
+            if c.get('guard') and self.guard_engaged(pk) and requested>0:
+                held=requested;requested=0.
+                for p in parts.values(): p['extra']=0.;p['level']=0
             receipt['policies'][pk]={'id':c['id'],'policy':c,'parts':parts,'stats':diagnostics,'stopEligible':eligible}
+            if held: receipt['policies'][pk]['paperExtra']=held
             requests.append(requested)
         extra=sum(requests);factor=min(1.,max(0.,cap-base)/extra) if extra else 0.
         for p in receipt['policies'].values():
@@ -213,6 +235,20 @@ class RelateBook:
                 part['extra']*=factor;part['volume']=base+part['extra']
         receipt['total']=min(cap,base+extra*factor)
         return receipt
+
+    def guard_engaged(self, pk):
+        g=self.guard.get(pk)
+        return bool(g) and g['real']<-1e-12 and g['paper']<-g['real']
+
+    def _guard_close(self, receipt, r):
+        if r is None: return
+        for pk,p in receipt['policies'].items():
+            if not p['policy'].get('guard'): continue
+            g=self.guard.setdefault(pk,{'real':0.,'paper':0.})
+            g['real']+=math.fsum(part['extra'] for part in p['parts'].values())*r
+            g['paper']+=float(p.get('paperExtra',0.))*r
+            if g['real']>=-1e-12 or g['paper']>=-g['real']:
+                g['real']=0. if g['real']<0 else g['real'];g['paper']=0.
 
     @staticmethod
     def resized(receipt, actual_total):
@@ -240,6 +276,7 @@ class RelateBook:
             state=book.setdefault(key,{'rows':[]});rows=state['rows']
             rows.append([at,r,volume,level])
             rows.sort(key=lambda x:x[0]);del rows[:-last_n]
+        self._guard_close(receipt,r)
         self.seen[event]=at;self.closed+=1
         # Never prune deduplication evidence and then re-admit an old parent as a new observation.
         if len(self.seen)>100000:
@@ -262,13 +299,13 @@ class RelateBook:
         if not self.path: return
         try:
             tmp=self.path+'.tmp'
-            with open(tmp,'w') as f: json.dump({'version':1,'books':self.books,'seen':self.seen,'pending':self.pending,'closed':self.closed},f,allow_nan=False)
+            with open(tmp,'w') as f: json.dump({'version':1,'books':self.books,'seen':self.seen,'pending':self.pending,'closed':self.closed,'guard':self.guard},f,allow_nan=False)
             os.replace(tmp,self.path)
         except Exception:
             self.error='Relate persistence failed; new raises disabled'
             raise
 
     def snapshot(self):
-        return {'configs':self.configs,'closedParents':self.closed,'pendingEntries':len(self.pending),'relations':sum(len(b) for b in self.books.values()),
+        return {'configs':self.configs,'closedParents':self.closed,'guard':self.guard,'pendingEntries':len(self.pending),'relations':sum(len(b) for b in self.books.values()),
                 'observations':sum(len(v['rows']) for b in self.books.values() for v in b.values()),'error':self.error,
                 'basis':'confirmed owned parent unit returns; sizing portions tracked separately'}

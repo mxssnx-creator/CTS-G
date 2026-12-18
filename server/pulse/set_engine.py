@@ -77,6 +77,7 @@ from position_cost import (
     row_net_pnl_pct,
     sl_floor_frac,
     snap_sl_ratio,
+    snap_sl_list_ratio,
     trail_floor_steps,
 )
 from indication_engine import (
@@ -1854,6 +1855,21 @@ def step_grid_pct(tp_pct: float) -> float:
     return round(max(STEP_PF_TP_MIN, min(STEP_PF_TP_MAX, g)), 1)
 
 
+def base_pf_by_step_of(raw) -> Dict[int, float]:
+    """baseMinPfByStep {TP step: floor}: the Base-stage floor cap per TP step, each within [1.01, 3.0] (no positive
+    PF gate asks 1 or less); bad entries are dropped."""
+    out: Dict[int, float] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            try:
+                step, floor = int(k), float(v)
+            except (TypeError, ValueError):
+                continue
+            if 1 <= step <= TP_STEP_MAX and math.isfinite(floor):
+                out[step] = round(min(3.0, max(1.01, floor)), 4)
+    return out
+
+
 def pf_range_floors_of(raw: Any) -> Dict[str, float]:
     """minPfByRange {range name: floor}: a flat minimum PF for the Sets of that TP range (owner 2026-11-04: lower optimal floors for Micro / Minimal / Short).
     Unknown names, unreadable and non-finite values are dropped; a floor is bounded to 1.0 .. 2.0."""
@@ -2665,7 +2681,7 @@ class SetBook:
         checked = expand_entries(configs)
         stage_windows = stage_grid.StageGrid.from_settings(ov.get("stageLastN"))
         exact = any((c.get("lanePolicy") or {}).get("windowPath") for c in checked if c.get("enabled", True))
-        prepared = expand_indication_configs(configs, extra_known, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS) if exact else None
+        prepared = expand_indication_configs(configs, extra_known, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS) if exact else None
         if prepared is not None and not ov.get("lastNDisjoint", False):
             range_windows = last_n_by_range_of(ov.get("lastNByRange"))
             base_ratio = max(.1,min(1.,float(num(ov, "setGateShortMaxRatio", BASE_SHORT_MAX_RATIO))))
@@ -2699,6 +2715,8 @@ class SetBook:
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
                               [self.stage_params(pack) for pack in self.packs]))
+            if self.base_pf_by_step:
+                signature += repr(sorted(self.base_pf_by_step.items()))
             self._evaluation_config = signature
             if previous is not None and signature != previous:
                 # No row may validate new evaluation rules before it has been
@@ -2932,7 +2950,7 @@ class SetBook:
             extra_names = []
         extra_names = sorted({str(x) for x in extra_names if extra_known(str(x))})
         # indicationConfigs: families x ranges x timeframes x relations, each entry with its own step range, SL ratios, types and pause
-        expanded = prepared if prepared is not None else expand_indication_configs(ov.get("indicationConfigs"), extra_known, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS)
+        expanded = prepared if prepared is not None else expand_indication_configs(ov.get("indicationConfigs"), extra_known, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS)
         extra_names = sorted(set(extra_names) | set(expanded["names"]))
         self.pack_ranges = {EXTRA_INDICATOR_PREFIX + n: r for n, r in expanded["ranges"].items()}
         self.configured_hold_max = max((meta.get("holdMinutes", 0) for meta in self.pack_ranges.values()), default=0)
@@ -2944,7 +2962,7 @@ class SetBook:
         # Signals (owner 2026-11-14): every (source, range, timeframe) of signal_sources is its own pack sig-<source>-<range>-t<tf> with its own Set grid
         self.signal_report = {"enabled": False, "packs": 0, "entries": [], "dropped": []}
         if bool(ov.get("stratSignals", False)):
-            sig = signal_packs.expand(ov.get("signalConfigs") or SIGNAL_CONFIGS_DEFAULT, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS)
+            sig = signal_packs.expand(ov.get("signalConfigs") or SIGNAL_CONFIGS_DEFAULT, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS)
             packs.extend(sig["packs"])
             self.pack_ranges.update(sig["ranges"])
             self.signal_report = {"enabled": True, "packs": len(sig["packs"]), "entries": sig["entries"], "dropped": sig["dropped"][:200]}
@@ -3179,6 +3197,9 @@ class SetBook:
         self.pf_step_auto_low = max(1.0, min(2.0, float(num(ov, "minPfStepAutoLow", STEP_PF_AUTO_LOW_DEFAULT))))
         self.pf_step_auto_high = max(self.pf_step_auto_low, min(2.0, float(num(ov, "minPfStepAutoHigh", STEP_PF_AUTO_HIGH_DEFAULT))))
         self.pf_range_floor = pf_range_floors_of(ov.get("minPfByRange"))
+        # baseMinPfByStep {TP step: floor} (owner 2026-12-18 "lower the min PF on stage Base for the TP steps 1-4 so they validate through"): a
+        # Set of a listed step asks at most this floor in its Base-stage windows; Main, Real and Exec keep the Set's own floor. Absent = unchanged.
+        self.base_pf_by_step = base_pf_by_step_of(ov.get("baseMinPfByStep"))
         self.pf_auto_defaults = pf_range_floors_of(ov.get("autoPfDefaultByRange", auto_set_pf.DEFAULT_FALLBACKS))
         self._manual_floor_cache = {}
         mode = str(ov.get("pauseMode") or "auto").lower()
@@ -5078,7 +5099,8 @@ class SetBook:
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
-                                       floor_cache=floor_cache, floor_offset=floor_offset)
+                                       floor_cache=floor_cache, floor_offset=floor_offset,
+                                       base_floor_cap=self.base_pf_by_step.get(self.step_bucket(st)))
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence."""

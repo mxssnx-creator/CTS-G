@@ -250,6 +250,53 @@ class StageGridTest(unittest.TestCase):
         alone = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy)
         self.assertEqual(alone.root.floor(4, 2, "pf", when), value)
 
+    def test_base_floor_cap_lowers_only_the_base_stage(self):
+        """baseMinPfByStep: the Base windows (the walk's root tape) ask at most the cap, every later stage keeps the Set's own floor, and a
+        history without the cap answers exactly as before."""
+        rng = random.Random(1220)
+        rows = [(i * 300.0, i * 300.0 - 60, rng.choice((.010, .009, .008, -.012, -.010))) for i in range(400)]
+        grid = sg.StageGrid.from_settings({})
+        now = 400 * 300.0 + 30
+        plain = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.5).evaluate(now)
+        again = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.5, base_floor_cap=None).evaluate(now)
+        self.assertEqual([asdict(c) for c in plain.counts], [asdict(c) for c in again.counts])
+        seen = []
+        original = sg._Tape.floor
+
+        def record(tape, *args):
+            value = original(tape, *args)
+            seen.append((tape.base_cap is not None, value))
+            return value
+
+        with patch.object(sg._Tape, "floor", record):
+            capped = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.5, base_floor_cap=1.05).evaluate(now)
+        self.assertGreater(capped.counts[0].qualified, plain.counts[0].qualified, "the probe must let more Base windows pass")
+        self.assertTrue(any(base for base, _ in seen) and any(not base for base, _ in seen), "both stages must be asked")
+        self.assertTrue(all(value <= 1.05 for base, value in seen if base))
+        self.assertTrue(all(value == 1.5 for base, value in seen if not base))
+
+    def test_base_floor_cap_reaches_only_the_listed_steps(self):
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        grid = {"stageLastN": {"base": {**small, "long": [10]}, **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}}
+        book = se.SetBook()
+        book.load({**grid, "setStepMax": 6, "baseMinPfByStep": {"2": 1.03, "4": 0.5, "x": 2}})
+        self.assertEqual(book.base_pf_by_step, {2: 1.03, 4: 1.01})
+        seen = {}
+        original = sg.StageHistory.__init__
+
+        def record(history, *args, **kwargs):
+            original(history, *args, **kwargs)
+            seen[id(history)] = history.base_floor_cap
+
+        base = [st for st in book.by_idx if st.kind == "base"]
+        with patch.object(sg.StageHistory, "__init__", record):
+            for st in base:
+                cap = book.grid_history(st, closes=[1.0], entries=[0.5], nets=[0.01]).base_floor_cap
+                self.assertEqual(cap, book.base_pf_by_step.get(book.step_bucket(st)))
+        self.assertTrue(any(book.step_bucket(st) == 2 for st in base) and any(book.step_bucket(st) == 5 for st in base))
+        book.load({**grid, "setStepMax": 6})
+        self.assertEqual(book.base_pf_by_step, {})
+
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
             file = Path(dirname) / "signal.pkl"
