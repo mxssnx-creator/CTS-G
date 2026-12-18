@@ -95,8 +95,8 @@ export function capSymbols(list: string[]): string[] {
   if (!MAX_SYMBOLS || MAX_SYMBOLS <= 0) return list;
   return list.slice(0, MAX_SYMBOLS);
 }
-// Desk fallback for the PF gate. Mirrors server/pulse/position_cost.py GATE_MIN_PF_DEFAULT (1.35).
-export const GATE_MIN_PF_DEFAULT = 1.35;
+// Desk fallback for the PF gate. Mirrors server/pulse/position_cost.py GATE_MIN_PF_DEFAULT (1.25).
+export const GATE_MIN_PF_DEFAULT = 1.25;
 // Floor for the general/window-size settings; explicit per-step/range rules have their own bounds.
 export const MIN_PF_FLOOR = 1.02;
 const pfFloor = (v: number) => Math.max(MIN_PF_FLOOR, v);
@@ -112,9 +112,10 @@ export const PF_TYPE_DEFAULTS = {
 export const SL_TP_RATIOS: readonly number[] = protectionPolicy.slTpRatios;
 /** Set grid: SL = TP x ratio, 0.25..2.5 step 0.25 (10 ratios, each one a Set). Matches position_cost.SL_RATIOS. */
 export const SL_SET_RATIOS = SL_TP_RATIOS;
-/** A thin SL ratio: snapped to the policy's own grid (slSnapMin .. the default grid's top, slSnapStep), so 0.1 stays 0.1 and 0.25-grid values are unchanged. */
+/** Thin SL ratios: a value under the 0.25 grid's first step snaps to 0.1 .. 0.25 by 0.05 (available, no overlay enables it); the rest snaps as before. */
 export function snapSlRatio(v: number): number {
-  return snapSlToTp(v, protectionPolicy.slSnapMin, SL_TP_RATIOS.at(-1)!, protectionPolicy.slSnapStep);
+  const first = SL_TP_RATIOS[0];
+  return v > 0 && v < first ? snapSlToTp(v, 0.1, first, 0.05) : snapSlToTp(v);
 }
 export function setSlRatiosOf(value: unknown): number[] {
   const rows = Array.isArray(value) ? value.filter((r): r is number => typeof r === "number" && Number.isFinite(r)).map(r => snapSlRatio(r)) : [];
@@ -199,6 +200,7 @@ export const PAUSE_CANDIDATES_DEFAULT = [2, 3, 5, 8, 12, 20, 30, 45, 60];
 export const PAUSE_MAX = 240;
 export const SET_TYPES = ["base", "exit", "trail"] as const;
 export const INDICATION_TIMEFRAMES = [1, 5, 15, 30] as const;
+export const INDICATION_SIGNAL_INTERVALS = [1, 3, 5, 15, 30] as const;
 /** One range configuration of the additional indications; mirrors server/pulse/indication_config.py (the engine expands and validates it). */
 export type IndicationConfig = {
   lastNLanes?: LastNLane[];
@@ -216,6 +218,8 @@ export type IndicationConfig = {
   slRatios: number[];
   types: string[];
   pause: "auto" | number;
+  signalIntervalMinutes?: number;
+  holdMinutes?: number;
   /** The entry's own (thin) trailing arm range in steps of 0.1 %; 0 = every arm up to stepMax (server: indication_config trailStepMin / trailStepMax). */
   trailStepMin: number;
   trailStepMax: number;
@@ -546,6 +550,7 @@ export type PulseOverlay = {
   minPfStepAutoMin: number;
   minPfStepAutoScope: "step" | "set";
   minPfSetAutoMin: number;
+  minPfSetAutoEvery: number;
   minPfStepAutoTol: number;
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
@@ -609,18 +614,24 @@ export type PulseOverlay = {
   modules?: Record<string, boolean>;
 };
 
-export const SIGNAL_SOURCES = ["ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend"] as const;
+export const DEFAULT_SIGNAL_SOURCES = ["ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend"] as const;
+export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
+  "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback",
+  "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
+] as const;
 export const SIGNAL_RANGES = ["short", "medium"] as const;
 export const SIGNAL_TIMEFRAMES = [1, 5, 15, 30] as const;
 export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
-  label: "signals", enabled: true, sources: [...SIGNAL_SOURCES], ranges: [...SIGNAL_RANGES], timeframes: [5, 15],
+  label: "signals", enabled: true, sources: [...DEFAULT_SIGNAL_SOURCES], ranges: [...SIGNAL_RANGES], timeframes: [5, 15],
   stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"],
 };
 
+/** Sources kept after the 2026-11-25 12-symbol sweep (docs/verification/signals-sources-20261125.md). */
+export const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", timeframes: [1, 5] },
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", sources: [...SIGNAL_KEEP], timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
 ];
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
@@ -700,7 +711,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   dcaOnSets: false,
   dcaOnAxis: false,
   dcaMaxExposureX: 0,
-  dcaMinPf: 1.35,
+  dcaMinPf: 1.25,
   dcaPfWindow: 15,
   dcaDeactN: 25,
   symbols: [
@@ -719,11 +730,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   ],
   axisPrevEnabled: true,
   axisPrevMaxWindow: 4,
-  axisLastEnabled: true,
+  axisLastEnabled: false,
   axisLastMaxWindow: 4,
-  axisContEnabled: true,
+  axisContEnabled: false,
   axisContMaxWindow: 8,
-  axisPauseEnabled: true,
+  axisPauseEnabled: false,
   axisPauseMaxWindow: 8,
   minPf: GATE_MIN_PF_DEFAULT,
   positionCostPct: 0.11,
@@ -734,7 +745,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   windowsLinked: true,
   pfWindow: 8,
   slMinPct: 0.2,
-  slMaxPct: 3,
+  slMaxPct: 15.75,
   tpMinPct: 0.35,
   tpMaxPct: 4.5,
   tpCostRatio: 5,
@@ -766,11 +777,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   stratShortRange: true,
   stratSignals: true,
   signalConfigs: SHIPPED_SIGNAL_CONFIGS,
-  stratTrend: false,
+  stratTrend: true,
   stratBreakout: false,
   stratReversion: true,
   stratFlow: true,
-  stratMulti: false,
+  stratMulti: true,
   shortRangeStepMin: 2,
   shortRangeStepMax: 6,
   shortRangeMinPf: 1.1,
@@ -830,7 +841,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   stageFullWindow: false,
   lastNBasis: "time",
   setGateShortN: 25,
-  minPfBySize: false,
+  minPfBySize: true,
   ...PF_TYPE_DEFAULTS,
   minPfMicroN: 5,
   minPfMinimalN: 10,
@@ -888,6 +899,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
   minPfSetAutoMin: 20,
+  minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
   minPfStepAutoLow: 1.02,
@@ -902,11 +914,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   stepHoldOn: [false, false, false, false, false, false, false, false, false, false, false, false],
   stepHoldMin: [15, 15, 15, 15, 15, 120, 120, 120, 120, 120, 120, 120],
   setMinSamples: 12,
-  setMinStep: 5,
+  setMinStep: 2,
   setStepMax: TP_STEP_DEFAULT_MAX,
   setStepAdapt: false,
   trailMinStep: 3,
-  exitEnabled: false,
+  exitEnabled: true,
   exitIgnoreTp: true,
   exitSets: false,
   exitBestOf: true,
@@ -920,7 +932,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   exitOptSlMin: 0.1,
   exitOptSlMax: 0.9,
   exitMinHoldS: 45,
-  setSlMinRatio: 0.1,
+  setSlMinRatio: 0.5,
   trailStepMin: 12,
   tpStepMin: 5,
   slAutoRange: true,
@@ -939,7 +951,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   trailHoldArmedFree: false,
   exitPfWindow: 8,
   exitDeactN: 25,
-  exitMinPf: 1.35,
+  exitMinPf: 1.25,
   exitAutoDeact: true,
   modules: {
     "exchange.bingx": true,
@@ -1188,6 +1200,7 @@ export type CtsSettings = {
   minPfStepAutoMin?: number;
   minPfStepAutoScope?: string;
   minPfSetAutoMin?: number;
+  minPfSetAutoEvery?: number;
   minPfStepAutoTol?: number;
   minPfAutoOrdersFactor?: number;
   minPfStepAutoLow?: number;
@@ -1353,7 +1366,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
     return {
       label: String(e.label ?? `signals ${i + 1}`).slice(0, 60),
       enabled: e.enabled !== false,
-      sources: sources.length ? sources : [...SIGNAL_SOURCES],
+      sources: sources.length ? sources : [...DEFAULT_SIGNAL_SOURCES],
       ranges: ranges.length ? ranges : [...SIGNAL_RANGES],
       timeframes: tfs.length ? tfs : [...DEFAULT_SIGNAL_CONFIG.timeframes],
       stepMin: lo,
@@ -1378,6 +1391,8 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
     const relRaw: unknown[] = Array.isArray(e.relations) ? e.relations : typeof e.relations === "string" ? e.relations.split(/[,;]/) : [""];
     const rel = relRaw.map((x) => String(x ?? "").trim());
     const ratios = (Array.isArray(e.slRatios) ? e.slRatios : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0.25 && x <= 3.5);
+    const interval = Number(e.signalIntervalMinutes);
+    const hold = Number(e.holdMinutes);
     return {
       label: String(e.label ?? `entry ${i + 1}`).slice(0, 60),
       lastNLanes: lastNLanes(e.lastNLanes),
@@ -1396,6 +1411,9 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
       slRatios: ratios.length ? [...new Set(ratios)] : [...DEFAULT_INDICATION_CONFIG.slRatios],
       types: types.length ? types : [...DEFAULT_INDICATION_CONFIG.types],
       pause: e.pause === "auto" || e.pause === undefined ? "auto" : pauseMinutes(e.pause, 0),
+      ...((INDICATION_SIGNAL_INTERVALS as readonly number[]).includes(interval) && interval > 1
+        ? { signalIntervalMinutes: interval } : {}),
+      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: hold } : {}),
       ...trailSpan(e.trailStepMin, e.trailStepMax),
     };
   });
@@ -1606,7 +1624,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     dcaMinPf: pfFloor(num(cts.dcaMinPf, GATE_MIN_PF_DEFAULT)),
     dcaPfWindow: num(cts.dcaPfWindow ?? cts.pfWindow, 15),
     dcaDeactN: num(cts.dcaDeactN, 25),
-    volumeFactor: Math.max(0.00625, Math.min(10, num(cts.volumeFactor, 0.05) || 0.05)),     // 0.05 = the minimum and the default; never 1 for a missing or zero value
+    volumeFactor: Math.max(0.05, Math.min(10, num(cts.volumeFactor, 0.05) || 0.05)),     // 0.05 = the minimum and the default; never 1 for a missing or zero value
     axisPrevEnabled: bool(cts.axisPrevEnabled ?? nestedAxis(coord, "prev", "enabled"), false),
     axisPrevMaxWindow: num(cts.axisPrevMaxWindow ?? nestedAxis(coord, "prev", "maxWindow"), 12),
     axisLastEnabled: bool(cts.axisLastEnabled ?? nestedAxis(coord, "last", "enabled"), false),
@@ -1624,7 +1642,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     windowsLinked: bool(cts.windowsLinked, true),
     pfWindow: Math.max(8, num(cts.pfWindow, 15)),
     slMinPct: num(cts.slMinPct, 0.2),
-    slMaxPct: num(cts.slMaxPct, 3),
+    slMaxPct: num(cts.slMaxPct, 15.75),
     tpMinPct: num(cts.tpMinPct, 0.35),
     tpMaxPct: num(cts.tpMaxPct, 4.5),
     tpCostRatio: num(cts.tpCostRatio, 5),
@@ -1781,6 +1799,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
     minPfStepAutoScope: cts.minPfStepAutoScope === "step" ? "step" : "set",
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
+    minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
     minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
@@ -1795,7 +1814,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     stepHoldOn: Array.isArray(cts.stepHoldOn) ? cts.stepHoldOn.slice(0, 12).map(Boolean) : DEFAULT_OVERLAY.stepHoldOn,
     stepHoldMin: Array.isArray(cts.stepHoldMin) ? cts.stepHoldMin.slice(0, 12).map((x) => Math.round(Number(x) || 0)) : DEFAULT_OVERLAY.stepHoldMin,
     setMinSamples: num(cts.setMinSamples, 12),
-    setMinStep: num(cts.setMinStep ?? cts.minStepRange, 5),
+    setMinStep: num(cts.setMinStep ?? cts.minStepRange, 2),
     setStepMax: num(cts.setStepMax, TP_STEP_DEFAULT_MAX),
     setStepAdapt: bool(cts.setStepAdapt, false),
     exitEnabled: bool(cts.exitEnabled, true),

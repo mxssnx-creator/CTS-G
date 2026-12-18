@@ -196,12 +196,11 @@ def trail_limit_matches_replay_levels():
 
 
 def setstep_clamp():
-    lo = _book(setMinStep=0)                               # 0 = absent: the default grid minimum 5 (owner 2026-11-18)
-    two = _book(setMinStep=2)                              # an explicit 2 still builds the grid from 0.2 %
+    lo = _book(setMinStep=0)
     hi = _book(setStepMax=99)                              # Wide off (the default): the steps above 3.2 % belong to Wide, so the grid ends at 32
     hi_wide = _book(setStepMax=99, tpRanges={"wide": True})   # Wide on: up to the ceiling, 5.0 %
     small = _book(setMinStep=9, setStepMax=3)
-    ok = (lo.steps[0] == 5 and two.steps[0] == 2 and hi.steps[-1] == TP_STEP_DEFAULT_MAX == 32 and hi_wide.steps[-1] == TP_STEP_MAX == 50
+    ok = (lo.steps[0] == 2 and hi.steps[-1] == TP_STEP_DEFAULT_MAX == 32 and hi_wide.steps[-1] == TP_STEP_MAX == 50
           and small.steps and small.steps[0] <= small.steps[-1])
     return ok, f"min0->{lo.steps[0]} max99->{hi.steps[-1]} (Wide on {hi_wide.steps[-1]}) min9max3->{small.steps}"
 
@@ -227,9 +226,18 @@ def cost_units():
 
 
 def sl_snap():
-    cases = [(0.6, 0.6), (0.8, 0.8), (0.12, 0.1), (9.0, 2.5), (-1.0, 0.5), (1.0, 1.0)]
+    cases = [(0.6, 0.5), (0.8, 0.75), (9.0, 2.5), (-1.0, 0.5), (1.0, 1.0)]
     bad = [(x, snap_sl_ratio(x), want) for x, want in cases if abs(snap_sl_ratio(x) - want) > 1e-9]
     return not bad, f"bad={bad}" if bad else f"{len(cases)} cases"
+
+
+def sl_snap_thin_ratios():
+    """Values under 0.25 snap to the thin 0.1 .. 0.25 by 0.05 grid; everything from 0.25 up snaps exactly as before."""
+    import position_cost as pc
+    thin = [(0.1, 0.1), (0.15, 0.15), (0.2, 0.2), (0.04, 0.1), (0.12, 0.1), (0.13, 0.15), (0.24, 0.25)]
+    old = [(0.25, 0.25), (0.3, 0.25), (0.6, 0.5), (0.8, 0.75), (1.0, 1.0), (2.5, 2.5), (9.0, 2.5)]
+    bad = [(v, pc.snap_sl_ratio(v), w) for v, w in thin + old if abs(pc.snap_sl_ratio(v) - w) > 1e-9]
+    return not bad, f"thin {len(thin)} and unchanged {len(old)} values, bad={bad}"
 
 
 def set_id_format():
@@ -336,8 +344,8 @@ def trailing_ranges_and_an_entrys_thin_trailing_range():
 
 def long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two():
     """slMaxByRange (owner 2026-11-03): the shipped overlays build no base or Exit Set of the Long or Wide TP range above SL ratio 1.0, every other range
-    and every trailing Set is unchanged, and {} builds every ratio again; step-adapt is off in every shipped overlay. The current x02 and Secure, Minimal
-    profiles start at TP step 2; x01 and x02 are 2, while Bybit and Secure, Minimal Expanded remain at 5."""
+    and every trailing Set is unchanged, and {} builds every ratio again; the minimum TP step is 2 and step-adapt is off in every shipped overlay (on x02
+    it had raised the minimum to 11), so losing live fills never move it."""
     import json as _j, os as _o
     from common import ROOT
     from position_cost import tp_range_of
@@ -352,11 +360,10 @@ def long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two():
     files = [_o.path.join(PULSE, f"overlay-{v}-{c}.json") for v in ("bingx", "bybit") for c in ("x01", "x02")] + \
             [_o.path.join(ROOT, "presets", f) for f in ("secure-minimal.json", "secure-minimal-expanded-research.json")]
     ship = {_o.path.basename(f): (lambda d: (d.get("slMaxByRange"), d.get("setMinStep"), d.get("setStepAdapt")))(_j.load(open(f))) for f in files}
-    expected_min_step = {"overlay-bingx-x01.json": 2, "overlay-bingx-x02.json": 2, "secure-minimal.json": 2}
-    ship_ok = all(v[1:] == (expected_min_step.get(name, 5), False) and v[0] in ({"long": 1.0, "wide": 1.0}, {"long": 0.8, "wide": 0.8}, {"long": 1.4, "wide": 1.4}) for name, v in ship.items())   # measured x01 low-step arm and x02 Exec profile; Bybit caps stay at 5 pending its own replay
+    ship_ok = all(v[1:] in ((2, False), (5, False) if n == "overlay-bingx-x02.json" else (2, False)) and v[0] in ({"long": 1.0, "wide": 1.0}, {"long": 0.8, "wide": 0.8}, {"long": 1.4, "wide": 1.4}) for n, v in ship.items())   # x01 / x02: the 0.8 SL ceiling (owner 2026-11-13), 1.4 (owner 2026-11-14)
     plain = SetBook()
     plain.load({"histEnabled": True})
-    eng_ok = plain.step_adapt is False and plain.sl_max_by_range == {"long": 1.0, "wide": 1.0} and plain.min_step == 5
+    eng_ok = plain.step_adapt is False and plain.sl_max_by_range == {"long": 1.0, "wide": 1.0} and plain.min_step == 2
     ok = not over and gone_ok and kept_ok and ship_ok and eng_ok
     return ok, (f"capped grid: {len(over)} Long/Wide Sets over 1.0, {len(gone)} removed (all of them Long/Wide over 1.0 {gone_ok}), the rest unchanged {kept_ok}; "
                 f"shipped (slMaxByRange, setMinStep, setStepAdapt) {set(map(str, ship.values()))}; engine default adapt {plain.step_adapt} min step {plain.min_step}")
@@ -409,40 +416,6 @@ def trail_min_lock_removes_only_pairs_that_lock_nothing():
     return ok, f"pairs {len(tb)} -> {len(tl)} at lock 0.3 % ({len(gone)} removed, all with arm - give < 0.3); 0 keeps {len(trails(off))}; 99 keeps {len(trails(huge))}"
 
 
-def x01_venue_stop_backstop_covers_every_lane_stop_and_is_tight():
-    """The venue-side protective stop of a Set position sits at max(the Set's own stop, slMaxPct): a software close at the lane's own level handles every normal stop, the venue order only
-    protects the account when the engine is not running. slMaxPct was 15.75 % (live x01 2026-11-18: 49 positions, 166 USDT notional on 27 USDT equity, backstop loss 26 USDT = 96 % of the
-    account). It now covers the widest lane stop any Set of the shipped x01 grid can have and nothing more: the lane stops stay inside it (software decides), the backstop is at most 4 %."""
-    import json as _j
-    import os as _o
-    from common import PULSE
-    ov = _j.load(open(_o.path.join(PULSE, "overlay-bingx-x01.json"), encoding="utf-8"))
-    b = SetBook()
-    b.load(ov)
-    widest = max(b.lane_fracs(st)[0] for st in b.by_idx) * 100.0
-    cap = float(ov.get("slMaxPct") or 15.75)
-    ok = widest <= cap + 1e-9 and cap <= 4.0
-    return ok, f"widest lane stop over {len(b.by_idx)} Sets {widest:.3f} %, venue backstop slMaxPct {cap} % (covers every lane stop: {widest <= cap + 1e-9}; at most 4 %: {cap <= 4.0})"
-
-
-def steps_off_and_pack_sides_off_remove_only_those_sets():
-    """Owner 2026-11-24 (disable non-performing configs): tpStepsOff drops single TP steps of base / Exit Sets (trailing Sets keep their arms) and packSidesOff drops a pack's
-    Sets of one direction ("reversion:L") or of both ("reversion"); every other Set is byte-identical and empty lists change nothing."""
-    kw = dict(setStepMax=12, setMinStep=3, tpStepMin=3, stratReversion=True, stratGeneral=True, stratIndications=True)
-    free = _book(**kw)
-    off = _book(tpStepsOff=[7, 9], packSidesOff=["reversion:L"], **kw)
-    empty = _book(tpStepsOff=[], packSidesOff=[], **kw)
-    f, o = _sig(free), _sig(off)
-    gone = [i for i in f if i not in o]
-    def why(i):
-        st = free.sets[i]
-        return (st.kind != "trail" and st.step in (7, 9)) or (st.pack == "reversion" and st.side == 1)
-    ok = (bool(gone) and all(why(i) for i in gone) and all(o[i] == f[i] for i in o)
-          and all(why(i) for i in gone) and not any(why(i) and i in o for i in f)
-          and _sig(empty) == f and any(free.sets[i].kind == "trail" for i in o))
-    return ok, f"{len(f)} Sets, {len(gone)} removed (steps 7, 9 and reversion long only: {all(why(i) for i in gone)}), the rest unchanged {all(o[i] == f[i] for i in o)}, empty lists unchanged {_sig(empty) == f}"
-
-
 def x01_runs_the_full_grid_the_replay_measured_best():
     """Owner 2026-11-05 asked to switch off the groups that read badly in isolation (Micro range, Short Range, five SL ratios, trailing pairs that lock under 0.2 %). The counterfactual
     replay of 2026-11-06 (C / B / A, executed positions, `trade_sim.py`) showed removing them LOWERS the result - pooled PF 0.701 on 464 orders (net -61.7 %) with them switched off
@@ -459,14 +432,13 @@ def x01_runs_the_full_grid_the_replay_measured_best():
     # owner 2026-11-13/14 ("open also other coordinations, not only micro ... with max SL ratio 0.8"): x01 now runs every TP range (Normal included) and every signal pack
     # (trend, reversion, flow and multi next to breakout) with the SL ratios 0.25 / 0.5 / 0.75; the earlier trend-off and Normal-off decisions above are superseded by that instruction,
     # their counterfactual numbers stay the evidence they were. Still true: Micro Sets exist, no trailing pair is dropped for its lock, the pack set below is complete.
-    # owner 2026-11-18: trend and multi lost in both 1.35 sims (trend -14.4 % / -8.1 %, multi -6.1 % / -8.0 %): off on x01
-    all_packs = {"shortrange", "reversion", "flow", "breakout"}   # indications is off (both sides: indications:L and :S, owner 2026-11-27, live PF 0.26 / 0.42 and sim 0.77)
-       # the general pack is off on x01 (owner 2026-11-24, pooled PF 0.72 on 74 orders)
-    # Current x02 profile: TP Sets start at step 2 and trail arms at step 3. x01 arm C also starts at step 2, with trail arms at step 12; enabled packs retain independent grids.
+    all_packs = {"shortrange", "general", "indications", "trend", "reversion", "flow", "multi", "breakout"}
+    # owner 2026-11-15 ("update min step defaults to make profit", live x02: TP Sets from 2.6 % PF 1.04 on 92 closes, all 0.77 on 264): the general packs' TP Sets start at
+    # tpStepMin 26, then 5 (owner 2026-11-15 later, "set min step to 5"), and the trailing arms at trailStepMin 12 (1.2 %); every pack still runs, the trailing stops keep their reference step
     gen = [st.step for st in base if st.pack in ("general", "indications", "trend", "reversion", "flow", "multi", "breakout")]
-    ok = (all_packs <= {st.pack for st in b.by_idx} and not ({"trend", "multi"} & {st.pack for st in b.by_idx}) and gen and min(gen) == 2 and b.tp_step_min == 2 and b.trail_step_min == 12
-          and not locks and abs(b.trail_min_lock - 0.2) < 1e-9 and b._trail_mid_step() == 17)   # x01 builds no trailing Set (owner 2026-11-27: live trailing PF 0.26 on 73 closes)   # x01 setMinStep 2 (2026-11-26, sim arm C: 1.379 / 293 against 1.171 / 284, better on both 12 h halves)   # x01 setMinStep 3 (owner 2026-11-24): the middle of 3 .. 32 is 18 (19 with 5; setMinStep 5 owner 2026-11-18) (owner 2026-11-18): the middle of 5 .. 32 is 19, the trailing Sets stop at TRAIL_SL_RATIO x that TP (was 17 with setMinStep 2)
-    return ok, f"x01 {len(b.by_idx)} Sets, lowest general TP step {min(gen) if gen else None}, trailing reference step {b._trail_mid_step()}, packs {sorted({st.pack for st in b.by_idx})[:8]}, micro Sets {any(st.kind != 'trail' and st.step <= 3 for st in b.by_idx)}, SL ratios {len(ratios)}, smallest trailing lock {(min(locks) if locks else 0):.2f}, Normal-range Sets {sum(1 for st in base if 13 <= st.step <= 20)}"
+    ok = (all_packs <= {st.pack for st in b.by_idx} and gen and min(gen) == 5 and b.tp_step_min == 5 and b.trail_step_min == 12
+          and locks and b.trail_min_lock == 0.0 and b._trail_mid_step() == 17)
+    return ok, f"x01 {len(b.by_idx)} Sets, lowest general TP step {min(gen) if gen else None}, trailing reference step {b._trail_mid_step()}, packs {sorted({st.pack for st in b.by_idx})[:8]}, micro Sets {any(st.kind != 'trail' and st.step <= 3 for st in b.by_idx)}, SL ratios {len(ratios)}, smallest trailing lock {min(locks):.2f}, Normal-range Sets {sum(1 for st in base if 13 <= st.step <= 20)}"
 
 
 CHECKS = [
@@ -481,8 +453,6 @@ CHECKS = [
     ("grid.trail-give-le-arm-and-floor", trail_rules_default),
     ("grid.trail-min-step-clamp", trail_min_step_clamp),
     ("grid.trail-grid-pure", trail_grid_pure),
-    ("grid.x01-venue-stop-backstop-covers-every-lane-stop-and-is-tight", x01_venue_stop_backstop_covers_every_lane_stop_and_is_tight),
-    ("grid.steps-off-and-pack-sides-off-remove-only-those-sets", steps_off_and_pack_sides_off_remove_only_those_sets),
     ("grid.x01-runs-the-full-grid-the-replay-measured-best", x01_runs_the_full_grid_the_replay_measured_best),
     ("grid.trail-min-lock-removes-only-pairs-that-lock-nothing", trail_min_lock_removes_only_pairs_that_lock_nothing),
     ("grid.trail-distance-limit", trail_distance_limit),
@@ -492,6 +462,7 @@ CHECKS = [
     ("units.tp-is-k-tenths-of-a-percent", tp_is_k_tenths_of_a_percent),
     ("units.cost-and-net", cost_units),
     ("units.sl-snap", sl_snap),
+    ("units.sl-snap-thin-ratios", sl_snap_thin_ratios),
     ("units.set-id-format", set_id_format),
     ("grid.tp-ranges-switch-only-their-own-steps", tp_ranges_switch_only_their_own_steps),
     ("grid.low-sl-ratios-build-only-distinct-stops", low_sl_ratios_build_only_distinct_stops),

@@ -153,8 +153,7 @@ def rank_self_test() -> Tuple[bool, str]:
     return ok, f"got={got}"
 
 TARGET_NOTIONAL = 2.15
-VOLUME_FACTOR_MIN = 0.05        # the volume factor's default (owner 2026-10-28): a missing, zero or broken value never sizes above it
-VOLUME_FACTOR_FLOOR = 0.00625   # the lowest explicit value (owner 2026-11-26: halved twice from 0.05; 2026-11-27: halved again); the venue minimum lot still binds most entries
+VOLUME_FACTOR_MIN = 0.05        # the volume factor's floor and its default (owner 2026-10-28): a missing, zero or broken value never sizes above it
 VOLUME_FACTOR_MAX = 10.0
 VOLUME_SIZING_DIVISOR = 5.0
 
@@ -167,7 +166,7 @@ def volume_factor_of(raw) -> float:
         return VOLUME_FACTOR_MIN
     if not math.isfinite(v) or v <= 0:
         return VOLUME_FACTOR_MIN
-    return max(VOLUME_FACTOR_FLOOR, min(VOLUME_FACTOR_MAX, v))
+    return max(VOLUME_FACTOR_MIN, min(VOLUME_FACTOR_MAX, v))
 LEVERAGE = 150
 USE_MAX_LEVERAGE = True
 MAX_OPEN = 0  # 0 = unlimited
@@ -536,16 +535,6 @@ def venue_position_rows(rows: Any) -> Optional[List[Tuple[str, str, float, dict]
 def manual_rest_active(rest: Dict[str, float], symbol: str, side: str, now: float) -> bool:
     """True while (symbol, side) rests after a position of it was closed outside the engine (manual close on the venue)."""
     return float(rest.get(manual_rest_key(symbol, side), 0.0) or 0.0) > now
-
-
-def manual_rest_set_key(symbol: str, side: str, set_id: str) -> str:
-    return f"{symbol}:{str(side).upper()}:{set_id}"
-
-
-def manual_rest_set_ids(rest: Dict[str, float], symbol: str, side: str, now: float) -> set:
-    """The Set ids that may not open (symbol, side) again: the Sets whose position was closed by hand. Memory only (a restart forgets them)."""
-    pre = manual_rest_key(symbol, side) + ":"
-    return {k[len(pre):] for k, until in rest.items() if k.startswith(pre) and float(until or 0.0) > now}
 
 
 def manual_rest_prune(rest: Dict[str, float], now: float) -> int:
@@ -1757,8 +1746,6 @@ class Pulse:
 
     def flatten_untracked(self, symbol: str, side: str, qty: float, px: float) -> bool:
         # Never flatten independent / other-system positions.
-        if self.quantity_controls_only():
-            return False
         tagged = []
         try:
             tagged = self.our_orders(symbol)
@@ -4011,15 +3998,6 @@ class Pulse:
             chosen = self.sets.pick_any(pack, side=side)
             return (chosen, self.sets.lane_of(chosen) or "pos", "") if chosen else (None, "", "")
         ax_sets = isinstance(self.sets, SetBook) and getattr(getattr(self.sets, "axis_sets", None), "enabled", False)
-        rested: set = set()
-        if symbol and side and getattr(self, "manual_rest_scope", "set") == "set":
-            rested = manual_rest_set_ids(getattr(self, "manual_rest", {}), symbol, "LONG" if side > 0 else "SHORT", time.time())
-        _pick_any = self.sets.pick_any
-        def pick_any(pack_, **kw):
-            if rested:   # a Set whose position on this symbol was closed by hand is skipped; the next-ranked Set may still open
-                inner = kw.get("predicate")
-                kw["predicate"] = (lambda st_: st_.id not in rested and (inner is None or inner(st_)))
-            return _pick_any(pack_, **kw)
         if isinstance(self.sets, SetBook) and getattr(self, "coord", None) is not None and (ax_sets or any(ax.enabled for ax in self.coord.axes.values())):
             blocked = []
             def allows(st, lane):
@@ -4064,13 +4042,13 @@ class Pulse:
                     return False
                 return True
             for lane in getattr(self.sets, "lane_order", ("pos", "neg")):
-                chosen = pick_any(pack, allowed_lanes=(lane,), predicate=lambda st: allows(st, lane), side=side)
+                chosen = self.sets.pick_any(pack, allowed_lanes=(lane,), predicate=lambda st: allows(st, lane), side=side)
                 if chosen is not None:
                     return chosen, lane, ""
             return None, "", blocked[0] if blocked else ""
         group_blocked = ""
         try:
-            chosen = pick_any(pack, side=side)
+            chosen = self.sets.pick_any(pack, side=side)
             if chosen is not None and (getattr(self.sets, "group_gate", False) or getattr(self.sets, "config_gate", False)):
                 # the profit group gate and the config gate: skip the Sets whose group (or own configuration) is losing, the next-ranked Set runs instead
                 now_g = time.time()
@@ -4084,7 +4062,7 @@ class Pulse:
                 first = exec_gates_allow(self.sets, rows_of, chosen.id, lane_c, now_g, paper=paper_of(chosen, lane_c))
                 if not first[0]:
                     group_blocked = first[1]
-                    chosen = pick_any(pack, side=side, predicate=group_open)
+                    chosen = self.sets.pick_any(pack, side=side, predicate=group_open)
         except Exception:
             return None, "", ""
         coord = getattr(self, "coord", None)
@@ -4104,7 +4082,7 @@ class Pulse:
                 # choice. Otherwise an approved alternate scope resurrects a
                 # losing executed group that the group gate already rejected.
                 filters = {"predicate": group_open} if getattr(self.sets, "group_gate", False) else {}
-                alternative = pick_any(pack, allowed_lanes=allowed, side=side, **filters)
+                alternative = self.sets.pick_any(pack, allowed_lanes=allowed, side=side, **filters)
                 # the lane the alternative was taken on: a Set open on both lanes is on the allowed one here, not on the lane lane_of names first
                 alt_lane = ""
                 if alternative is not None:
@@ -4166,8 +4144,6 @@ class Pulse:
         side = "LONG" if direction > 0 else "SHORT"
         if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, side):
             return
-        if self.quantity_controls_only() and sym in getattr(self, "unverified_venue_symbols", ()):
-            return
         if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
             return   # reconcile an uncertain Relate order before another admission
@@ -4175,8 +4151,8 @@ class Pulse:
             return
         if self.ignore_syms.get(sym, 0) > time.time():
             return
-        if getattr(self, "manual_rest_scope", "set") != "set" and manual_rest_active(getattr(self, "manual_rest", {}), sym, side, time.time()):
-            return              # legacy symbol scope blocks this side; set scope skips only that exact Set in _scope_choice
+        if manual_rest_active(getattr(self, "manual_rest", {}), sym, side, time.time()):
+            return              # closed by hand a moment ago: not the exact same position again (every other symbol and direction trades on)
         if MAX_PER_GROUP > 0 and self.group_count(self.group_of(sym)) >= MAX_PER_GROUP:
             return
         pack = pack_of_reason(reason)
@@ -4400,8 +4376,7 @@ class Pulse:
             identity = {"config": exec_lane_id or chosen.id, "symbol": sym, "side": side,
                         "indication": str(chosen.pack) + ":" + str(chosen.tf),
                         "strategy": str(chosen.kind), "coordination": "Exec" if exec_lane_id else "Main-Real",
-                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane,
-                        "step": int(self.sets.step_of(chosen))}
+                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane}
             relate_receipt = relate.decide(identity, time.time(), sl_r, tp_r,
                 qualified=True, base=qty / relate_origin_qty)
             requested = relate_origin_qty * relate_receipt["total"]
@@ -4529,7 +4504,6 @@ class Pulse:
                         qty, notional, margin = retry_qty, retry_notional, retry_margin
                         rel_mult, rel_why = 1.0, []          # the venue's minimum lot sized this entry, not a relation raise
                         rounds_mult, rounds_why = 1.0, []
-                        relate_receipt = None                # the lot may exceed the receipt's total: this entry teaches Relate nothing (the first reservation was released above)
                         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
                         r = submit_entry(qty, cid)
                         self.did_io = True
@@ -4909,19 +4883,7 @@ class Pulse:
         if rest_s <= 0:
             return
         now = time.time()
-        try:
-            closed_at = float(getattr(pos, "exit_confirmed_at", 0) or 0) or now
-            if any(a_ < closed_at <= b_ for a_, b_ in downtime_intervals()):
-                return          # the venue's own stop / target filled while the engine was down: not a manual close, no Set is rested
-        except Exception:
-            pass
         book = self.__dict__.setdefault("manual_rest", {})
-        if getattr(self, "manual_rest_scope", "set") == "set" and getattr(pos, "set_id", ""):
-            # owner 2026-11-24: only the exact same Set on that symbol and direction is not opened again; the next-ranked Sets keep opening; memory only, a restart resets it
-            book[manual_rest_set_key(pos.symbol, pos.side, pos.set_id)] = now + 7 * 24 * 3600.0
-            manual_rest_prune(book, now)
-            log(f"MANUAL CLOSE {pos.symbol} {pos.side} ({why}): Set {pos.set_id} is not opened again on it until the next restart, every other Set keeps trading")
-            return
         book[manual_rest_key(pos.symbol, pos.side)] = now + rest_s
         manual_rest_prune(book, now)
         try:
@@ -5854,7 +5816,6 @@ class Pulse:
         self.slippage_allowance_pct = self.position_cost_pct * policy["slippageFeeRatio"] / (1 + policy["slippageFeeRatio"])
         self.block_risk_pct = max(0.0, float(ov.get("blockRiskPctOfBalance", 0.0)))
         self.transfer_adjust = bool(ov.get("transferAdjust", True))
-        self.manual_rest_scope = "symbol" if str(ov.get("manualRestScope", "set")).lower() == "symbol" else "set"
         try:
             self.manual_rest_s = max(0.0, min(7 * 24 * 60.0, float(ov.get("manualCloseRestMin", MANUAL_REST_MIN_DEFAULT)))) * 60.0
         except (TypeError, ValueError):
@@ -6453,8 +6414,7 @@ class Pulse:
                 or self.api.path_cd.get("/openApi/swap/v2/trade/order", 0) > now):
             return
         for pos in parents:
-            if (pos.block_pending or pos.dca_fills or pos.close_filled_qty > 0 or pos.close_pending
-                    or pos.symbol in getattr(self, "unverified_venue_symbols", ())):
+            if pos.block_pending or pos.dca_fills or pos.close_filled_qty > 0 or pos.close_pending:
                 continue
             px = float(self.px.get(pos.symbol) or 0)
             c = self.contracts.get(pos.symbol)
@@ -7212,8 +7172,6 @@ class Pulse:
         self._adopt_empty_n = 0
         live = set()
         foreign = set()
-        unverified = set()
-        exact_quantity = self.quantity_controls_only()
         for sym, side, qty, p in live_rows:
             px = float(p.get("avgPrice") or p.get("entryPrice") or self.px.get(sym) or 0)
             ours = self.tracked_position(sym, side)
@@ -7223,9 +7181,7 @@ class Pulse:
                 live_lev = int(float(p.get("leverage") or 0))
             except Exception:
                 live_lev = 0
-            owned_cid = bool(ours and ours.client_id and self.cid_ours(ours.client_id))
-            owned = bool(ours and getattr(ours, "ours", True)
-                         and (owned_cid or not exact_quantity and (ours.sl_oid or ours.tp_oid)))
+            owned = bool(ours and getattr(ours, "ours", True) and (ours.client_id and self.cid_ours(ours.client_id) or ours.sl_oid or ours.tp_oid))
             tagged = []
             if not owned or not ours.set_id:
                 try:
@@ -7251,15 +7207,6 @@ class Pulse:
                         recovered_exec = (client_id, intent, reply)
                         owned = True
                         break
-            if exact_quantity and not owned:
-                # A tagged control or recent unknown write identifies an order,
-                # but supplies no executed inventory to protect.
-                unverified.add(sym)
-                foreign.add(f"{sym}:{side}")
-                if tagged:
-                    self.last_error = f"owned inventory unverified: {sym} {side}; keeping existing protection"
-                    log(self.last_error, every=60.0, key=f"unverified:{sym}:{side}", quiet=True)
-                continue
             unknown = not self.exec_stage_enabled() and time.time() - float((getattr(self, "unknown_entry", {}) or {}).get(f"{sym}:{side}", 0) or 0) < 180.0
             if not tagged and not owned and not unknown:
                 foreign.add(f"{sym}:{side}")
@@ -7296,8 +7243,6 @@ class Pulse:
                     if ours.block_pending:self.reconcile_block_pending(ours,qty)
                     if qty>ours.qty+max(1e-12,ours.qty*1e-10):
                         self.last_error=f'unattributed position increase ignored: {sym} {side}; waiting for exact own fills'
-                        if exact_quantity:
-                            unverified.add(sym)
                     # The snapshot average can be rounded by a whole tick.
                     # Keep the confirmed fill ledger even when quantity agrees.
                     ours.notional=ours.qty*ours.entry
@@ -7400,9 +7345,7 @@ class Pulse:
                 self.rest_position_slot(pos, 90.0)
                 continue
             self.drop_ghost(pos,'stale')
-            self.cooldown[sym] = time.time() + 90.0
             self.rest_position_slot(pos, 90.0)
-        self.unverified_venue_symbols = unverified
         self.ignored_foreign = len(foreign)
         self.foreign_slots = foreign
         book_slots = {self.position_key(pos.symbol, pos.side) for pos in self.open.values()}

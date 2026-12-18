@@ -1,5 +1,5 @@
 {
-  "ts": "2026-11-25T20:06:11.256079+00:00",
+  "ts": "2026-12-17T20:04:42.372444+00:00",
   "x01": {
     "blockEnabled": true,
     "blockMaxStack": 6,
@@ -11,7 +11,7 @@
   "x02": {
     "blockEnabled": true,
     "blockMaxStack": 6,
-    "symbolCap": 150,
+    "symbolCap": 100,
     "histTestEnabled": false
   },
   "block_on": true,

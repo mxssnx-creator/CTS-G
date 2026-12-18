@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Independent, causal oracle for disjoint windows and Exec attribution."""
 from dataclasses import asdict
+from collections import OrderedDict
 import json
 import math
 from pathlib import Path
+import pickle
 import random
 import sys
 import tempfile
@@ -16,10 +18,9 @@ import pulse_trader as pt
 import set_engine as se
 import stage_grid as sg
 import auto_set_pf
-import stage_eval as stage_eval_module
 from indication_extra import (CTS_C_TECHNICAL, THIN_INDICATOR_SETTINGS, bollinger_reclaim, keltner_cross,
                               resolve, rsi_trend_reclaim, sar_retest, sar_signal, sar_state)
-from stage_eval import AutoFloors, execute, gate_metrics, relation_rows
+from stage_eval import AutoFloors, execute, gate_metrics, grid_at, relation_rows
 
 
 def plain(grid, rows, now, lookback, floor):
@@ -80,6 +81,157 @@ def plain(grid, rows, now, lookback, floor):
 
 
 class StageGridTest(unittest.TestCase):
+    def test_dated_replay_and_stage_scores_only_repeat_changed_work(self):
+        window = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({
+            "stageLastN": {"base": {**window, "long": [10]},
+                           **{s: {**window, "longModes": ["none"]} for s in sg.STAGES[1:]}},
+            "histKeepLastComplete": True, "histLookbackAuto": False, "histLookbackBars": 120,
+            "histMinBars": 60, "minPfStepAuto": False, "setMinStep": 4, "setStepMax": 5,
+            "stratIndications": False, "stratTrailing": False, "exitSets": False,
+            "setSlRatios": [1.0], "directionMode": "both",
+        })
+        names = "AAA-USDT", "BBB-USDT"
+        now = 48 * 3600.0 + 120
+        bars = [[100.0, 102.0, 99.0, 100.0 + i * .01, 1.0] for i in range(120)]
+        for symbol in names:
+            book.ingest_bars(symbol, bars, last_t=now - 60)
+        first, second = book.by_idx
+        replayed, scheduled = [], []
+
+        def replay(symbol, output, decision, on_step=None):
+            replayed.append(symbol)
+            market, _ = book._replay_market()
+            for st in book.by_idx:
+                gross = .02 if st is second else .02 * market[symbol][70][4]
+                output[st.id].extend(
+                    dict(t=now - 50 * i - names.index(symbol), symbol=symbol, side="LONG",
+                         pnl=gross, pnl_pct=gross, hold_s=15, reason="fixture", set_id=st.id)
+                    for i in range(40, 0, -1)
+                )
+            return {}
+
+        book._replay_symbol = replay
+        book._prefetch_replay = lambda view, symbols, when: scheduled.append(tuple(symbols))
+        with patch.object(book, "grid_history", wraps=book.grid_history) as scoring:
+            book.replay_all(now=now)
+            self.assertTrue(book.progress.ready)
+            self.assertTrue(first.exec_grid.ready)
+            previous = first.exec_grid
+            book.replay_all(now=now + 2)
+            self.assertEqual(replayed, list(names))
+            self.assertEqual(scoring.call_count, 2)
+            self.assertIs(first.exec_grid, previous)
+            self.assertEqual(first.score_at, now + 2)
+
+            corrected = [list(row) for row in bars]
+            corrected[70][4] = 2.0
+            book.ingest_bars(names[0], corrected, last_t=now - 60)
+            book.replay_all(now=now + 3)
+            self.assertEqual(replayed, [*names, names[0]])
+            self.assertEqual([call.args[0] for call in scoring.call_args_list[2:]], [first])
+            self.assertNotEqual(first.exec_grid.evidence, previous.evidence)
+            self.assertEqual(scheduled, [names, (), names[:1]])
+
+            book.replay_all(now=now + 3 * 3600)
+            self.assertEqual(replayed, [*names, names[0]])
+            self.assertEqual(scoring.call_count, 5)
+            self.assertFalse(first.exec_grid.ready)
+            self.assertEqual(first.n, 0)
+
+    def test_grid_query_reuses_the_same_visible_evidence_until_it_expires(self):
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 120, "histLookbackAuto": False,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}})
+        st = book.by_idx[0]
+        now = 48 * 3600.0
+        closes = [now - 60 * i for i in range(73, 0, -1)]
+        entries = [t - 30 for t in closes]
+        gross = [.01] * len(closes)
+        tapes = SimpleNamespace(by_set={st.idx: (closes, entries, gross)}, cf=.001)
+
+        with patch.object(book, "grid_history", wraps=book.grid_history) as history:
+            first = grid_at(book, tapes, st, now)
+            self.assertTrue(first.ready)
+            self.assertIs(grid_at(book, tapes, st, now + 1, streams=False), first)
+            self.assertEqual(history.call_count, 1)
+            shifted = grid_at(book, tapes, st, now + 3 * 3600)
+            self.assertFalse(shifted.ready)
+            self.assertEqual(shifted.counts[0].sample_full, 0)
+            self.assertEqual(history.call_count, 1)
+            tapes.by_set[st.idx] = closes, entries, [-.01] * len(closes)
+            self.assertFalse(grid_at(book, tapes, st, now).ready)
+            self.assertEqual(history.call_count, 2)
+
+    def test_grid_query_reuses_auto_fits_across_hourly_history_rebuilds(self):
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 3000, "histLookbackAuto": False,
+                   "minPfStepAuto": True, "setMinStep": 4, "setStepMax": 4,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}})
+        self.assertTrue(book.grid_auto_enabled())
+        st = book.by_idx[0]
+        now = 48 * 3600.0
+        closes = [now - 60 * i for i in range(73, 0, -1)]
+        entries = [t - 30 for t in closes]
+        gross = [.02 if i % 7 else -.001 for i in range(len(closes))]
+        tapes = SimpleNamespace(by_set={st.idx: (closes, entries, gross)}, cf=.001)
+        fit_calls = []
+        original = auto_set_pf.fit
+
+        def record(pairs, *args):
+            fit_calls.append(tuple(pairs))
+            return original(pairs, *args)
+
+        with patch.object(auto_set_pf, "fit", side_effect=record):
+            grid_at(book, tapes, st, now)
+            first_count = len(fit_calls)
+            self.assertGreater(first_count, 0)
+            # The next hourly query rebuilds StageHistory, but these exact
+            # training rows and their policy are unchanged.
+            grid_at(book, tapes, st, now + 3600)
+            self.assertEqual(len(fit_calls), first_count)
+
+    def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
+        with tempfile.TemporaryDirectory() as dirname:
+            file = Path(dirname) / "signal.pkl"
+            entries = {i: {"same-pack": (1, .8, "identical signal")} for i in range(400)}
+            data = {"BTC-USDT": entries}
+            legacy = pickle.dumps({"v": se.SIG_CACHE_VERSION, "salt": 7, "symbols": data}, protocol=5)
+            file.write_bytes(legacy)
+            self.assertEqual(se.load_signal_cache(str(file), 7), data)
+            book = se.SetBook()
+            book.sig_cache_path = str(file)
+            book._sig_meta["salt"] = 7
+            book._sig_cache.update(data)
+            writes = []
+
+            def queued(*, target, **options):
+                writes.append(target)
+                return SimpleNamespace(start=lambda: None)
+
+            with patch.object(se.threading, "Thread", side_effect=queued):
+                book._save_sig_cache_maybe(force=True)
+                book._save_sig_cache_maybe(force=True)
+                self.assertEqual(len(writes), 1)
+                writes[0]()
+                self.assertLess(file.stat().st_size, len(legacy) / 2)
+                self.assertEqual(se.load_signal_cache(str(file), 7), data)
+                with patch.object(se.time, "time", return_value=book._sig_meta["saved_at"] + 601):
+                    book._save_sig_cache_maybe()
+                    self.assertEqual(len(writes), 1)
+                    book._publish_signal_cache("BTC-USDT", entries, {0: entries[0]})
+                    book._save_sig_cache_maybe()
+                self.assertEqual(len(writes), 2)
+                writes[1]()
+            self.assertEqual(se.load_signal_cache(str(file), 7), {"BTC-USDT": {0: entries[0]}})
+            file.write_bytes(file.read_bytes()[:-4])
+            self.assertEqual(se.load_signal_cache(str(file), 7), {})
+
     def test_rule_reload_discards_in_flight_tape_and_scores_the_complete_universe(self):
         block = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         config = {"stageLastN": {"base": {**block, "long": [10]},
@@ -159,6 +311,34 @@ class StageGridTest(unittest.TestCase):
             book._learn_grid_floors((symbol,), hour + 130)
             self.assertIs(book._grid_auto_models[st.id], complete)
 
+    def test_auto_pf_invalidates_for_a_training_correction_with_the_same_bar_clock(self):
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "minPfByStep": True, "minPfStepAuto": True,
+                   "setMinStep": 4, "setStepMax": 4, "stratIndications": False, "setSlRatios": [1.0]})
+        st = next(st for st in book.by_idx if st.kind == "base")
+        symbol = "BTC-USDT"
+        hour = 48 * 3600
+        before = [dict(t=hour - (100 - i) * 60, symbol=symbol, side="LONG", pnl=.005,
+                       pnl_pct=.006, hold_s=30, reason="tp", set_id=st.id) for i in range(100)]
+        later = dict(before[-1], t=hour)
+        book._hist_replay_source[symbol] = ("recorded frame",)
+        book._hist_replay_bar_at[symbol] = hour - 60
+        with book._lock:
+            book._replace_paper_rows(symbol, {st.id: se.RowCols(before)})
+            book._learn_grid_floors((symbol,), hour + 1)
+            original = book._grid_auto_models[st.id]
+            book._replace_paper_rows(symbol, {st.id: se.RowCols([*before, later])})
+            book._learn_grid_floors((symbol,), hour + 2)
+            self.assertIs(book._grid_auto_models[st.id], original)
+            corrected = [*before, later]
+            corrected[50] = dict(corrected[50], pnl_pct=.021)
+            book._replace_paper_rows(symbol, {st.id: se.RowCols(corrected)})
+            book._learn_grid_floors((symbol,), hour + 3)
+            rebuilt = book._grid_auto_models[st.id]
+            self.assertIsNot(rebuilt, original)
+            self.assertEqual(rebuilt.closes, original.closes)
+            self.assertNotEqual(rebuilt._net_returns, original._net_returns)
+
     def test_exec_replay_uses_the_live_kind_policy_and_stable_set_rank(self):
         win = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         book = se.SetBook()
@@ -178,13 +358,6 @@ class StageGridTest(unittest.TestCase):
         gross = [.02] * len(past)
         tapes = SimpleNamespace(by_set={st.idx: (past, entries, gross) if st in choices else ([], [], [])
                                         for st in book.by_idx}, cf=se.cost_as_frac(book.cost_pct))
-        def tape_window(idx, now, lookback_s, n):
-            tx, te, pp = tapes.by_set[idx]
-            end = sum(t < now for t in tx)
-            lo = sum(t < now - lookback_s for t in tx[:end])
-            start = max(lo, end - n)
-            return tx[start:end], te[start:end], pp[start:end]
-        tapes.window = tape_window
         # The second Set becomes ready first in the live candidate index.
         for st in (second, first):
             rows = [(t, symbol, "LONG", .019, .02, 30, "tp", st.id) for t in past]
@@ -202,45 +375,39 @@ class StageGridTest(unittest.TestCase):
         report = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour])
         self.assertEqual({r["set"] for r in report if "set" in r}, {first.id})
         self.assertTrue(all(r["execLaneId"] == book.exec_lane_id(first) for r in report if "set" in r))
-        with patch.object(stage_eval_module, "gate_until", return_value=float("inf")), \
-                patch.object(stage_eval_module, "gate_metrics", wraps=stage_eval_module.gate_metrics) as cached_gates:
-            cached_report = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour], refresh_s=120)
-        with patch.object(stage_eval_module, "gate_until", side_effect=lambda _book, _tapes, _st, now: now), \
-                patch.object(stage_eval_module, "gate_metrics", wraps=stage_eval_module.gate_metrics) as repeated_gates:
-            repeated_report = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour], refresh_s=120)
-        self.assertEqual(cached_gates.call_count, len(book.by_idx))
-        self.assertGreater(repeated_gates.call_count, cached_gates.call_count)
-        project = lambda rows: [(r.get("t_in"), r.get("set"), r.get("symbol"), r.get("reason"), r.get("net"))
-                                for r in rows if "set" in r]
-        self.assertEqual(project(cached_report), project(repeated_report))
-        tapes.__dict__.pop("_exec_grid_query", None)
-        parallel_report = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour],
-                                  refresh_s=120, rank_workers=2)
-        self.assertEqual(project(cached_report), project(parallel_report))
-        deny_axis = SimpleNamespace(min_pf_linked=True,
-                                    judge=lambda _rows, _streak, min_pf=None: {"allow": False, "metrics": {"last15Pf": 0.0}},
-                                    net_streak=lambda _rows: 0,
-                                    slot_cap=lambda *_args, **_kwargs: 1,
-                                    axes={})
-        tapes.__dict__.pop("_exec_grid_query", None)
-        tapes.__dict__.pop("_exec_grid_history", None)
-        with patch.object(stage_eval_module, "axis_judge", wraps=stage_eval_module.axis_judge) as axis_checks, \
-                patch.object(sg.StageHistory, "evaluate", autospec=True, side_effect=sg.StageHistory.evaluate) as grid_builds:
-            axis_blocked = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour],
-                                   axis_coord=deny_axis, refresh_s=120)
-        self.assertFalse([r for r in axis_blocked if "set" in r])
-        axis_sets = {(call.args[3].idx, call.args[5]) for call in axis_checks.call_args_list}
-        self.assertEqual(grid_builds.call_count, len(book.by_idx) + len(axis_sets))
-        expected_axis_snapshots = {float(hour + 60 + 120 * i) for i in range(30)}
-        self.assertTrue({call.args[4] for call in axis_checks.call_args_list}.issubset(expected_axis_snapshots))
-        self.assertTrue(all(not item[1].streams and len(item[1].axis_stream_tail) <= se.PROC_KEEP
-                            for item in tapes.__dict__["_exec_grid_query"].values()))
         book.processing_overlay.update(stratNormal=False, axisPrevEnabled=False, axisLastEnabled=False,
                                        axisContEnabled=False, axisPauseEnabled=False)
         self.assertIsNone(book.pick_any(first.pack, side=1))
         self.assertFalse(gate_metrics(book, tapes, first, hour + 60)[0])
         disabled = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour])
         self.assertFalse([r for r in disabled if "set" in r])
+
+    def test_replay_only_rechecks_signalled_packs_between_hourly_snapshots(self):
+        win = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"stageLastN": {"base": {**win, "long": [10]},
+                                  **{stage: {**win, "longModes": ["none"]} for stage in sg.STAGES[1:]}},
+                   "minPfStepAuto": False, "setMinStep": 4, "setStepMax": 4, "stratIndications": True,
+                   "stratGeneral": True, "stratTrailing": False, "exitSets": False,
+                   "setSlRatios": [1.0], "directionMode": "split"})
+        names, hour = ["AAA-USDT", "BBB-USDT"], 200 * 3600
+        self.assertEqual(len(book.packs), 2)
+        active, quiet = book.packs
+        history = [hour - 60 * i for i in range(160, 0, -1)]
+        tapes = SimpleNamespace(
+            by_set={st.idx: (history, [t - 30 for t in history], [.02] * len(history)) for st in book.by_idx},
+            cf=se.cost_as_frac(book.cost_pct),
+        )
+        times = {s: [hour, hour + 60, hour + 120] for s in names}
+        bars = {s: [[100, 102, 99.9, 100]] * 3 for s in names}
+        shadow = {s: (0, {active: [0, 1, 0], quiet: [0, 0, 0]},
+                      {pack: [.9] * 3 for pack in book.packs}, {}) for s in names}
+        with patch("stage_eval.gate_metrics", wraps=gate_metrics) as gates:
+            rows = execute(book, names, bars, times, shadow, tapes, [hour], refresh_s=0, include_open=True)
+        evaluated = [(call.args[2].idx, call.args[3]) for call in gates.call_args_list]
+        self.assertEqual(evaluated, [(st.idx, hour + 60) for st in book.by_idx]
+                         + [(st.idx, hour + 120) for st in book.by_idx if st.pack == active])
+        self.assertEqual({row["symbol"] for row in rows if "symbol" in row}, set(names))
 
     def test_replay_position_cap_counts_open_slots_and_releases_closed_ones(self):
         block = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
@@ -255,13 +422,6 @@ class StageGridTest(unittest.TestCase):
         history = [now - 60*i for i in range(90, 0, -1)]
         tapes = SimpleNamespace(by_set={st.idx: (history, [t-30 for t in history], [.02]*len(history))},
                                 cf=se.cost_as_frac(book.cost_pct))
-        def tape_window(idx, now, lookback_s, n):
-            tx, te, pp = tapes.by_set[idx]
-            end = sum(t < now for t in tx)
-            lo = sum(t < now - lookback_s for t in tx[:end])
-            start = max(lo, end - n)
-            return tx[start:end], te[start:end], pp[start:end]
-        tapes.window = tape_window
         bars = {s: [[100, 100.1, 99.9, 100]]*8 for s in names}
         times = {s: [now + 60*i for i in range(8)] for s in names}
         shadow = {s: (0, {st.pack: [1,0,0,0,1,0,0,0]}, {st.pack: [.9]*8}, {}) for s in names}
@@ -318,6 +478,31 @@ class StageGridTest(unittest.TestCase):
                                            book.pf_step_auto_n, book.pf_set_auto_min, 1.24,
                                            book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
         self.assertEqual(model.at(early + 3600), updated.at(early + 3600))
+
+    def test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper(self):
+        rng = random.Random(71)
+        closes = [60 * i for i in range(70 * 60)]
+        entries = [c - rng.randrange(1, 350) for c in closes]
+        nets = [(.012 if rng.random() < .6 else -.008) for _ in closes]
+        options = (20, 1.04, (1.08, 1.15, 1.35, 1.70, 2.5, 3.5), .05, .3)
+        hours = list(range(0, 70))
+        plain = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options)
+        every = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 400)
+        forward = [every.learned(h * 3600) for h in hours]
+        again = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 400)
+        backward = [again.learned(h * 3600) for h in reversed(hours)][::-1]
+        self.assertEqual(forward, backward)                       # the fit depends on the data alone, not on the order of calls
+        for h in hours:
+            plain.learned(h * 3600)
+        self.assertLess(every.fits, plain.fits)                   # the pause cuts the fits
+        zero = auto_set_pf.RollingFloors(closes, entries, nets, 12, *options, 0)
+        self.assertEqual([zero.learned(h * 3600) for h in hours], [plain.learned(h * 3600) for h in hours])
+        quiet = auto_set_pf.RollingFloors(closes[:20 * 60], entries[:20 * 60], nets[:20 * 60], 12, *options)
+        before = [quiet.learned(h * 3600) for h in range(21, 41)]
+        self.assertEqual(quiet.fits, 1)                           # no order closed in those hours: one fit serves them all
+        self.assertEqual(len(set(before)), 1)
+        # no fit before the minimal samples exist, and a fit never reads a close at or after the hour
+        self.assertIsNone(every.learned(0))
 
     def test_packed_auto_pf_matches_training_window_observations(self):
         rng = random.Random(53)
@@ -481,27 +666,6 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(actual.selected_blocks[-1][1].count, 30)
         self.assertEqual(actual.selected_blocks[-1][2].count, 1)
 
-    def test_summary_evaluation_keeps_stage_pf_without_order_streams(self):
-        base = {"long": [10], "short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
-        child = {"short": [4], "last": [1], "longModes": ["none"],
-                 "shortModes": ["positive"], "lastModes": ["positive"]}
-        grid = sg.StageGrid.from_settings({"base": base, "main": child, "real": child, "exec": child})
-        rows = [(60.0 * t, 60.0 * t - 1, .005) for t in range(100)]
-        history = sg.StageHistory(grid, *zip(*rows), 2400, lambda _: 1.1)
-        summary = history.evaluate(100 * 60, summary=True)
-        full = history.evaluate(100 * 60, streams=True)
-        bounded = history.evaluate(100 * 60, stream_tail=7)
-        self.assertEqual((summary.path, summary.counts, summary.post_evidence, summary.validated_base),
-                         (full.path, full.counts, full.post_evidence, full.validated_base))
-        self.assertEqual(bounded.axis_stream_tail, full.streams[2][-7:])
-        self.assertTrue(summary.ready)
-        self.assertEqual(summary.streams, ())
-        self.assertEqual(summary.row_ids, ())
-        self.assertEqual(summary.validated_base_ids, ())
-        self.assertEqual(summary.selected_blocks, ())
-        self.assertEqual(bounded.streams, ())
-        self.assertEqual(bounded.row_ids, ())
-
     def test_decision_context_keeps_all_parent_memberships_and_original_ids(self):
         class FullHistory(sg.StageHistory):
             def _decision_tape(self, now):
@@ -536,22 +700,29 @@ class StageGridTest(unittest.TestCase):
 
     def test_default_paths_and_signed_windows(self):
         grid = sg.StageGrid.from_settings({})
-        self.assertEqual(grid.capacities(), (350, 49000, 10780000, 2371600000))
+        self.assertEqual(grid.options[0].shorts, (6, 9, 12, 15))
+        self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8, 16]}}).options[0].shorts,
+                         (4, 8, 16))
+        self.assertEqual(grid.options[-1].shorts, (20,))
+        self.assertEqual(grid.capacities(), (400, 64000, 20480000, 819200000))
         for depth in range(4):
             choices = grid.windows(depth, 30)
             self.assertEqual({(w.last, w.last_mode) for w in choices},
                              {(size, sign) for size in (1, 2, 3, 4, 5) for sign in ("positive", "negative")})
-            self.assertEqual({w.short for w in choices if w.short_mode == "negative"}, {4, 8, 12})
+            shorts = (sg.BASE_SHORT_DEFAULT if depth == 0 else sg.SHORT if depth == 1
+                      else sg.LATE_SHORT if depth == 2 else sg.EXEC_SHORT)
+            self.assertEqual({w.short for w in choices if w.short_mode == "negative"},
+                             set(shorts))
             self.assertEqual({w.short for w in choices if w.short_mode == "positive"},
-                             set(sg.LATE_SHORT if depth >= 2 else sg.SHORT))
+                             set(shorts))
             if depth:
                 self.assertEqual({w.long for w in choices}, {0, 30})
         grid_setting = grid.settings()
         self.assertEqual(sg.StageGrid.from_settings(grid_setting), grid)
-        with self.assertRaises(ValueError):
-            sg.StageGrid.from_settings({"exec": {"short": [16], "shortModes": ["negative"]}})
+        negative = sg.StageGrid.from_settings({"exec": {"short": [30], "shortModes": ["negative"]}})
+        self.assertTrue(all(w.short == 30 and w.short_mode == "negative" for w in negative.windows(3, 40)))
         extended = sg.StageGrid.from_settings({"exec": {"short": [12, 20, 24, 28, 30]}})
-        self.assertEqual({w.short for w in extended.windows(3, 40) if w.short_mode == "negative"}, {12})
+        self.assertEqual({w.short for w in extended.windows(3, 40) if w.short_mode == "negative"}, {12, 20, 24, 28, 30})
         self.assertEqual({w.short for w in extended.windows(3, 40) if w.short_mode == "positive"}, {12, 20, 24, 28, 30})
         self.assertEqual(sg.StageGrid.from_settings({"real": {"short": [30]}}).options[2].shorts, (30,))
         with self.assertRaises(ValueError):
@@ -609,32 +780,60 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(unaffected.root.floor(4, 2, "pf", at + 30), probe[0])
         self.assertEqual(sg._Tape(sg_auto, tuple(range(10))).floor(4, 2, "pf", at), 1.12)
 
-    def test_shared_floor_memo_equals_fresh_histories_as_closes_append(self):
-        """A history rebuilt with more closes appended, sharing its predecessor's learned floors (floor_memo), scores every
-        decision exactly as a fresh history; reusing one history across later decision times is exact too."""
-        rng = random.Random(1217)
-        rows = [(i * 240.0, i * 240.0 - rng.choice((60, 180, 420, 900)),
-                 rng.choice((.021, .017, -.011, -.038, .013, -.006, .009))) for i in range(260)]
-        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+    def test_auto_floor_cache_survives_history_rebuild_for_identical_rows(self):
+        rng = random.Random(731)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005)))
+                for i in range(128)]
         grid = sg.StageGrid.from_settings({})
-        lookback = 3600 * 6
-        memo, compared, reused = {}, 0, None
-        def summary(result):
-            return (tuple((c.evaluated, c.qualified, c.sample_full, c.orders, round(c.gain, 12), round(c.loss, 12))
-                          for c in result.counts), result.path, result.evidence, result.post_evidence, result.validated_base)
-        for now in range(12 * 3600, 260 * 240, 180):
-            end = sum(1 for c, _, _ in rows if c < now)
-            part = rows[:end]
-            fresh = sg.StageHistory(grid, *zip(*part), lookback, lambda _: 1.12, window_auto=policy)
-            shared = sg.StageHistory(grid, *zip(*part), lookback, lambda _: 1.12, window_auto=policy, floor_memo=memo)
-            if reused is None or len(reused.closes) != end:
-                reused = shared
-            expected = summary(fresh.evaluate(now, summary=True))
-            self.assertEqual(summary(shared.evaluate(now, summary=True)), expected)
-            self.assertEqual(summary(reused.evaluate(now, summary=True)), expected)
-            compared += 1
-        self.assertGreater(compared, 80)
-        self.assertGreater(len(memo), 0)
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        fit_calls = []
+        original = auto_set_pf.fit
+
+        def record(pairs, *args):
+            fit_calls.append(tuple(pairs))
+            return original(pairs, *args)
+
+        with patch.object(auto_set_pf, "fit", side_effect=record):
+            first = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                    window_auto=policy, floor_cache=cache, floor_offset=500)
+            value = first.root.floor(4, 2, "pf", 11 * 3600 + 30)
+            rebuilt = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                      window_auto=policy, floor_cache=cache, floor_offset=500)
+            self.assertEqual(rebuilt.root.floor(4, 2, "pf", 12 * 3600 + 30), value)
+            self.assertEqual(len(fit_calls), 1)
+
+            different_source = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12,
+                                               window_auto=policy, floor_cache=cache, floor_offset=501)
+            different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
+            self.assertEqual(len(fit_calls), 2)
+
+    def test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window(self):
+        """The shared cache is keyed by the exact tape membership, but a fit also depends on the training window (the hour boundary `upper`) and on the
+        fallback floor. Orders that closed inside the current hour are left out of the fit until the next hour boundary: the tape (ids) is the same
+        at both calls, the training samples are not, so the second call must refit and equal a history that never saw the cache. Simulator and
+        engine disagreed on 23 of 60 sampled Sets (x01 overlay) before the key held the training slice."""
+        rng = random.Random(907)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(120)]
+        # 10 big winners closing right after the hour boundary 36000 and before the first call at 36030: fitted from 11:00 on only
+        rows += [(36000.0 + .5 * k, 36000.0 + .5 * k - 5, .09) for k in range(1, 11)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        before, after = 10 * 3600 + 30, 11 * 3600 + 30
+        cache = OrderedDict()
+        shared = lambda: sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=500)
+        alone = lambda: sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy)
+        h1, h2, h3, h4 = shared(), alone(), alone(), shared()      # the tape holds its owner weakly: keep the histories alive
+        first = h1.root.floor(4, 2, "pf", before)
+        self.assertEqual(first, h2.root.floor(4, 2, "pf", before))
+        want = h3.root.floor(4, 2, "pf", after)
+        self.assertNotEqual(first, want, "the two training windows must fit differently or this probe proves nothing")
+        self.assertEqual(h4.root.floor(4, 2, "pf", after), want)
+        # a different fallback is a different Set of rules: never the other's floor
+        other = sg.WindowAuto(1.30, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        probe = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.30, window_auto=other, floor_cache=cache, floor_offset=500)
+        reference = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.30, window_auto=other)
+        self.assertEqual(probe.root.floor(4, 2, "pf", after), reference.root.floor(4, 2, "pf", after))
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
@@ -770,7 +969,7 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(full, older.evaluate(now, streams=True))
 
     def test_equal_clock_and_insufficient_lanes(self):
-        grid = sg.StageGrid.from_settings({})
+        grid = sg.StageGrid.from_settings({"base": {"long": [10], "short": [4], "last": [1]}})
         rows = [sg.StageOrder(i, i-1, .01) for i in range(1, 16)]
         history = sg.StageHistory(grid, *zip(*rows), 60, lambda _: 1.05)
         self.assertEqual(history.evaluate(15).counts[0].sample_full, 0)

@@ -41,6 +41,7 @@ import sys
 import time
 import resource
 import pickle
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -53,37 +54,10 @@ def pf(gp, gl):
     return 99.0 if gp > 0 else None
 
 
-def current_rss_mib():
-    """Resident memory now, for progress logs alongside the process high-water mark."""
-    try:
-        with open('/proc/self/statm', encoding='ascii') as stream:
-            resident_pages = int(stream.read().split()[1])
-        return resident_pages * os.sysconf('SC_PAGE_SIZE') / (1024 * 1024)
-    except (OSError, ValueError, IndexError):
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-
-
 def acc_pf(vals):
     if vals and not any(vals):
         return 1.0                      # every result nets exactly zero: neutral
     return pf(sum(v for v in vals if v > 0), -sum(v for v in vals if v < 0))
-
-
-def report_sample_times(run_hours, every_s):
-    """Return report-only validation instants, retaining a final window snapshot.
-
-    Execution still walks every hour independently. Coarser report sampling is
-    useful for long replays because the stage grid does not need to be rebuilt
-    for every unchanged hour just to report multi-day diagnostics.
-    """
-    if not run_hours:
-        return []
-    interval = max(60, int(every_s))
-    start, final = int(run_hours[0]), int(run_hours[-1])
-    slots = list(range(start, final + 1, interval))
-    if not slots or slots[-1] != final:
-        slots.append(final)
-    return slots
 
 
 def apply_portfolio_weights(book, overlay, rows, axis_coord=None):
@@ -219,23 +193,13 @@ def tp_range_name(st):
     return tp_range_of(st.step)
 
 
-_GATE_FN = None
-
-
-def _run_gate_chunk(i):
-    """One forked worker of the gate pass: the parent's frozen tapes and book are inherited, nothing is re-sent."""
-    return _GATE_FN(i)
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
-    ap.add_argument("--gate-jobs", type=int, default=min(2, max(1, (os.cpu_count() or 2) - 1)), help="forked workers of the gate pass (slots in contiguous chunks; 1 = serial)")
-    ap.add_argument("--gate-chunks", type=int, default=0, help="contiguous slot chunks of the gate pass (0 = 3 x gate-jobs): later hours "
-                    "hold more history and cost more, so more chunks than workers keep every worker busy")
+    ap.add_argument("--eval-workers", type=int, default=0, help="forked workers for the hourly gate pass (0 = every CPU, 1 = in process)")
     ap.add_argument("--out", default="")
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
@@ -256,7 +220,7 @@ def main() -> int:
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
-    args_refresh = max(60, int(a.eval_every))
+    args_refresh = max(60, min(3600, int(a.eval_every)))
     if a.patch:
         try:
             patch = json.loads(a.patch if a.patch.lstrip().startswith('{') else Path(a.patch).read_text())
@@ -338,7 +302,7 @@ def main() -> int:
         keys = [("type", f"{st.pack}/{st.kind}"), ("indication", st.pack), ("configuration", st.id), ("range", f"{st.pack}/{st.kind}/{range_of(st)}"), ("all", "all"),
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
                 ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}"),
-                ("step", f"{st.kind}/step {st.step:02d}" if st.kind != "trail" else f"trail/{st.trail_key}")]
+                ("step", f"trail/{st.trail_key}" if st.kind == "trail" else f"{st.kind}/step {st.step:02d}")]
         if st.kind != "trail":
             sl = f"{st.price_sl_pct:.2f}%" if st.price_sl_pct else f"{st.sl_ratio:.2f}"
             keys.append(("sl", f"{st.pack}/{st.kind}/sl {sl}"))
@@ -349,11 +313,10 @@ def main() -> int:
             g["min_n"] = 1e9
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
-    slots = report_sample_times(run_hours, args_refresh)
-    evals = []
-    stage_evals = []
-    auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
-    def gate_slots(slot_list, evals, stage_evals, progress=True, progress_label="evaluation"):
+    slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
+    def evaluate_slots(slot_list, groups, offset=0):
+        evals, stage_evals = [], []
+        auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
         for now in slot_list:
             auto.apply(book, now)
             hv = collections.defaultdict(float)
@@ -362,13 +325,11 @@ def main() -> int:
                 # Effective Base PF must describe Base-passing Sets, independently
                 # of whether their later Main/Real windows already pass.
                 ok, key, n, gpf = sg.gate_base(book, tapes, st, now, coordinate=False)
-                grid_result = sg.grid_at(book, tapes, st, now, streams=False,
-                                         summary=bool(a.stage_details)) if book.stage_grid and (a.stage_details or ok) else None
                 keys = by_set_group[st.idx]
                 for k in keys:
                     groups[k]["set_evals"] += 1
                 if a.stage_details and book.stage_grid:
-                    result = grid_result
+                    result = sg.grid_at(book, tapes, st, now)
                     counts = result.counts
                     for key in keys:
                         groups[key]["full_base_evals"] += bool(counts[0].sample_full)
@@ -426,7 +387,7 @@ def main() -> int:
                 executable = bool(sg.gate_metrics(book, tapes, st, now)[0])
                 hv["executable"] += executable
                 if book.stage_grid:
-                    base = grid_result.counts[0]
+                    base = sg.grid_at(book, tapes, st, now).counts[0]
                     gp, gl, evidence_n = base.gain, base.loss, base.orders
                 else:
                     _tx, _te, pp = tapes.window(st.idx, now, sg.evidence_s(book), book.win(st).base_long)
@@ -479,59 +440,72 @@ def main() -> int:
                                         int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
                                        if book.stage_grid and stage == "base" else {}),
                                     "gain": sr["gp"], "loss": sr["gl"]})
-            if progress:
-                print(f"{progress_label} {len(evals)}/{len(slot_list)} Base={int(hv['valid'])} "
-                      f"{'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
-    gate_jobs = max(1, int(a.gate_jobs))
-    if gate_jobs > 1 and len(slots) >= 2 * gate_jobs:
-        import concurrent.futures as _cf, multiprocessing as _mp
-        n_chunks = max(gate_jobs, int(a.gate_chunks) or 3 * gate_jobs)
-        size = max(2, -(-len(slots) // n_chunks))
-        chunks = [slots[i:i + size] for i in range(0, len(slots), size)]
-        def _chunk(i):
-            ev, se_ = [], []
-            auto_c = sg.AutoFloors(book, tapes)
-            nonlocal auto
-            auto = auto_c
-            # A pooled worker runs several chunks: report only this chunk's increments and minima.
-            before = {k: dict(g) for k, g in groups.items()}
-            for g in groups.values():
-                g["min_n"] = 1e9
-            gate_slots(chunks[i], ev, se_, progress=True, progress_label=f"gate chunk {i + 1}/{len(chunks)}")
-            delta = {k: {f: v - before[k].get(f, 0.0) for f, v in g.items() if f != "min_n"} for k, g in groups.items()}
-            mins = {k: g["min_n"] for k, g in groups.items()}
-            return ev, se_, delta, mins
-        globals()["_GATE_FN"] = _chunk
-        with _cf.ProcessPoolExecutor(max_workers=min(gate_jobs, len(chunks)), mp_context=_mp.get_context("fork")) as pool:
-            parts = list(pool.map(_run_gate_chunk, range(len(chunks))))
-        for ev, se_, delta, mins in parts:
-            evals.extend(ev); stage_evals.extend(se_)
-            for k, d in delta.items():
-                g = groups[k]
-                for f, v in d.items():
-                    g[f] += v
-            for k, m in mins.items():
-                groups[k]["min_n"] = min(groups[k]["min_n"], m)
-        auto.apply(book, slots[-1])
-        print(f"evaluation {len(evals)}/{len(slots)} (gate pass in {gate_jobs} workers)", flush=True)
-    else:
-        gate_slots(slots, evals, stage_evals)
-    print(f"gate pass done [{time.time() - t0:.0f}s; parent peak "
-          f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MiB; "
-          f"parent now {current_rss_mib():.0f} MiB; "
-          f"child peak {resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024:.0f} MiB]", flush=True)
-    del auto  # release the completed reporting learner before execution creates its own
+            print(f"evaluation {offset + len(evals)}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
+        return evals, stage_evals
 
-    signal_coverage = [{"pack": pack,
-        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "shadow_closes": sum(sum(lo < times[s][xi]+60 <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
-        for pack in book.packs]
-    # Gate calculations are complete. Tapes own the merged per-Set histories
-    # used below; execution only needs signals and the pause plan from shadow.
-    del future_tapes
-    from replay_storage import release_shadow_trades
-    release_shadow_trades(shadow)
+    evals, stage_evals = [], []
+    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
+    if workers > 1 and hasattr(os, "fork"):
+        # hours are independent (Auto floors are learned from the orders closed before each hour), so contiguous blocks of hours run in forked
+        # children that inherit the frozen replay; their rows come back in hour order, their group sums are merged below
+        size = -(-len(slots) // workers)
+        blocks = [(i, slots[i:i + size]) for i in range(0, len(slots), size)]
+        pipes = []
+        for offset, block in blocks:
+            r, w = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                code = 1
+                try:
+                    os.close(r)
+                    child_groups = {k: collections.defaultdict(float, v) for k, v in groups.items()}
+                    result = evaluate_slots(block, child_groups, offset)
+                    with os.fdopen(w, "wb") as out:
+                        pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}, None), out, protocol=pickle.HIGHEST_PROTOCOL)
+                    code = 0
+                except BaseException as exc:
+                    # Preserve the traceback across the fork boundary.  Without
+                    # this payload the parent only knows that a worker exited.
+                    try:
+                        with os.fdopen(w, "wb") as out:
+                            pickle.dump((None, None, f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"), out)
+                    except BaseException:
+                        pass
+                finally:
+                    os._exit(code)
+            os.close(w)
+            pipes.append((pid, r))
+        merged = []
+        for pid, r in pipes:
+            with os.fdopen(r, "rb") as stream:
+                data = stream.read()
+            _, status = os.waitpid(pid, 0)
+            if status or not data:
+                try:
+                    _result, _groups, error = pickle.loads(data)
+                except Exception:
+                    error = None
+                exit_code = os.waitstatus_to_exitcode(status) if status else "unknown"
+                detail = f": {error}" if error else ""
+                raise RuntimeError(f"evaluation worker for slot {offset} failed (exit {exit_code}){detail}")
+            result, child_groups, error = pickle.loads(data)
+            if error:
+                raise RuntimeError(f"evaluation worker for slot {offset} failed: {error}")
+            merged.append((result, child_groups))
+        for (ev, sev), child_groups in merged:
+            evals += ev
+            stage_evals += sev
+            for k, v in child_groups.items():
+                g = groups[k]
+                for field, value in v.items():
+                    if field == "min_n":
+                        g[field] = min(g[field], value)
+                    elif field != "sets":
+                        g[field] += value
+        sg.AutoFloors(book, tapes).apply(book, slots[-1])      # leave the book in the state the last hour's pass leaves it in
+    else:
+        evals, stage_evals = evaluate_slots(slots, groups)
+    print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
 
     coordinator = None
     if a.axis_current:
@@ -553,14 +527,8 @@ def main() -> int:
                 _cache[key] = (v["allow"], v["vol"], v["setting"])
             return _cache[key][0], _cache[key][1]
         coordinator = None
-    def execution_progress(phase, now, valid, rows, elapsed_s=0.0):
-        clock = time.strftime('%m-%d %H:%M', time.gmtime(now))
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-        work = f"recomputed={rows} rank={elapsed_s:.1f}s" if phase == "refresh" else f"rows={rows}"
-        print(f"execution {phase} {clock} UTC valid={valid} {work} "
-              f"RSS={current_rss_mib():.0f} MiB peakRSS={peak:.0f} MiB", flush=True)
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, progress=execution_progress)
+                      axis_pick=axis_pick)
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
@@ -604,21 +572,15 @@ def main() -> int:
                 "next": {str(m): {"pf": pf(g[f"n{m}_gp"], g[f"n{m}_gl"]), "orders": int(g[f"n{m}_n"])} for m in nxt_ns}}
 
     def hourly():
-        """Per simulated hour: latest available gate sample and hourly executed positions."""
+        """Per simulated hour: the validation samples of that hour (valid share, effective PF, next-N PF) and the orders the
+        execution opened in it (count, net, PF, wins)."""
         out_h = []
-        sample_i = -1
         for h in run_hours:
             ev = [e for e in evals if h <= e["t"] < h + 3600]
-            while sample_i + 1 < len(evals) and evals[sample_i + 1]["t"] <= h:
-                sample_i += 1
-            sample = ev[-1] if ev else (evals[sample_i] if sample_i >= 0 else None)
             tr = [r["net"] for r in trades if h <= r["t_in"] < h + 3600]
-            out_h.append({"t": h,
-                          "valid_pct": round(sum(e["valid_pct"] for e in ev) / len(ev), 2) if ev else sample["valid_pct"] if sample else None,
-                          "executable_pct": round(sum(e["executable_pct"] for e in ev) / len(ev), 2) if ev else sample["executable_pct"] if sample else None,
-                          "gate_sample_t": sample["t"] if sample else None,
-                          "gate_sample_age_hours": round((h - sample["t"]) / 3600, 3) if sample else None,
-                          "eff_pf": sample["eff_pf"] if sample else None, "next": sample["next"] if sample else {},
+            out_h.append({"t": h, "valid_pct": round(sum(e["valid_pct"] for e in ev) / len(ev), 2) if ev else 0.0,
+                          "executable_pct": round(sum(e["executable_pct"] for e in ev) / len(ev), 2) if ev else 0.0,
+                          "eff_pf": ev[0]["eff_pf"] if ev else None, "next": ev[0]["next"] if ev else {},
                           "orders": len(tr), "net_pct": round(100 * sum(tr), 3), "exec_pf": acc_pf(tr),
                           "wins": sum(1 for x in tr if x > 0)})
         return out_h
@@ -637,13 +599,11 @@ def main() -> int:
                              "partial_tail_seconds": end+60-(hours[-1]+3600)},
            "hours": len(run_hours), "gate": {"window": book.gate_window, "short": book.base_short, "main_n": book.main_n, "min": book.gate_min, "min_pf": book.min_pf,
                                               "real_n": book.realst_n, "max_ddt_h": book.max_ddt_h, "lookback_bars": book.lookback},
-           "stage_report_sample_every_seconds": args_refresh,
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
                       "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
-                       "sets_using_learned_at_last_stage_sample": len(book.set_floor_auto),
-                       "sets_using_learned_by_stage_sample": [e["learned_set_floors"] for e in evals]},
+                       "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
            "all": summary(("all", "all")),
            "types": [summary(k) for k in sorted(groups) if k[0] == "type"],
            "indications": [summary(k) for k in sorted(groups) if k[0] == "indication"],
@@ -661,7 +621,7 @@ def main() -> int:
            "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),
            "stage_evaluations": stage_evals,
-           "hourly_scope": "hourly executed positions and their realized returns; gate metrics use the latest stage sample (gate_sample_t and age identify carry-forward)",
+           "hourly_scope": "entry cohorts: eventual returns grouped by entry hour; not realized hourly results",
            "hourly": hourly(),
            "settled_hourly_scope": "exit bar end: h < exit <= h+1h; held marks excluded; opened includes held entries",
            "settled_hourly": settlement_hours(trades, open_at_end, run_hours),
@@ -682,7 +642,11 @@ def main() -> int:
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}
-    out["signal_coverage"] = signal_coverage
+    out["signal_coverage"] = [{"pack": pack,
+        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
+        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
+        "shadow_closes": sum(sum(lo < times[s][xi]+60 <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
+        for pack in book.packs]
     out["runtime"] = {"elapsed_s": round(time.time() - t0, 3), "jobs": a.jobs,
                       "parent_peak_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
                       "max_child_peak_rss_mib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024}

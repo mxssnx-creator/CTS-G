@@ -80,8 +80,6 @@ def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any
     ov["stratTrend"], ov["stratBreakout"] = False, False   # fixtures keep the packs their pinned counts were written for (general, indications, Short Range); the shipped x01 / x02 run trend + breakout (owner 2026-11-04)
     # x01 (owner 2026-11-05, disable the non-performers): Micro range, trend pack and Short Range off, five SL ratios dropped, trailing pairs that lock under 0.2 % dropped; fixtures keep the full grid
     ov["trailMinLockPct"], ov["stratShortRange"] = 0.0, True
-    ov["stratGeneral"], ov["tpStepsOff"], ov["packSidesOff"] = True, [], []   # x01 (owner 2026-11-24, disable the non-performers): general pack, steps 7 / 9 / 19 and reversion long off; fixtures keep the full grid
-    ov["trailRanges"] = {k: True for k in ("micro", "minimal", "short", "normal", "long", "wide")}   # x01 (owner 2026-11-27): trailing Sets off live (PF 0.26 on 73 closes); fixtures keep them
     ov.pop("setSlRatios", None)
     # the shipped overlays (owner 2026-11-13/14) run every signal pack, the group gate by side and the 0.8 SL ceiling; fixtures keep the earlier packs, no gate and the full ratio grid
     ov["stratReversion"], ov["stratFlow"], ov["stratMulti"] = False, False, False
@@ -105,7 +103,6 @@ def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any
     # x01 took x02's measured settings (owner 2026-11-15, "update x01 live"): fixtures keep the earlier stop floor, no config gate and no Axis Sets
     ov["minSlDistancePct"], ov["configGate"], ov["axisSets"] = 0.1, False, {}
     ov["gateRecovery"], ov["tpStepMin"] = False, 0
-    ov["setMinStep"] = 2           # fixtures keep the grid minimum their pinned counts were written for (shipped x01: 5, owner 2026-11-18; it also moves the trailing Sets' reference step)
     ov["exitSets"], ov["minPfAutoOrdersFactor"] = True, 0.0     # fixtures keep the Exit Sets and the tolerance rule (shipped x01 / x02: Exit Sets off)
     ov.update(extra)
     return ov

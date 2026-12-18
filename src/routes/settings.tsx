@@ -1,3 +1,4 @@
+import { REVERSAL_TACTICS } from "../../shared/cts-reversal/reversal.ts";
 import { StageGridPanel, StageGridSettings } from "@/components/stage-grid";
 import execIndicationProfiles from "../../presets/exec-indication-profiles.json" with { type: "json" };
 import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
@@ -51,6 +52,7 @@ import {
   DEFAULT_INDICATION_CONFIG,
   GATE_MIN_PF_DEFAULT,
   INDICATION_TIMEFRAMES,
+  INDICATION_SIGNAL_INTERVALS,
   indicationConfigList,
   MAX_SYMBOLS,
   minMode,
@@ -549,6 +551,13 @@ function SettingsPage() {
               title="Indications by range"
               hint="Each entry builds indications from library families x ranges x timeframes x relations; every name it makes is its own strategy with its own Sets and its own Base validation, with this entry's TP-step range, SL ratios, types and pause. Combinations the library does not know are dropped and listed below. A wide entry multiplies the Set count: keep ranges and steps narrow."
             >
+              <button type="button" className="mb-3 rounded border border-border px-3 py-2 text-sm"
+                onClick={() => patch("indicationConfigs", indicationConfigList([
+                  ...overlay.indicationConfigs.filter(entry => entry.label !== "Trend-Reversal"),
+                  { ...structuredClone(DEFAULT_INDICATION_CONFIG), label: "Trend-Reversal",
+                    families: REVERSAL_TACTICS.map(tactic => "trrev" + tactic.id), ranges: [6, 10, 16],
+                    timeframes: [1, 5], relations: [""], stepMin: 5, stepMax: 10, slRatios: [.6, 1, 1.5] },
+                ]))}>Add Trend-Reversal configurations</button>
               <IndicationConfigEditor
                 value={overlay.indicationConfigs}
                 onChange={(v) => patch("indicationConfigs", v)}
@@ -787,7 +796,7 @@ function SettingsPage() {
                   min={2}
                   max={TP_STEP_MAX}
                   step={1}
-                  hint={`TP = k × ${TP_UNIT_PCT}% of price, whatever PositionCost is. Default 5 (grid start 0.5%; it also sets the trailing Sets reference step). k = ${overlay.setMinStep} → TP ${tpPctOfStep(overlay.setMinStep).toFixed(1)}%. Losing live fills raise min step.`}
+                  hint={`TP = k × ${TP_UNIT_PCT}% of price, whatever PositionCost is. Default 2 (grid start 0.2%). k = ${overlay.setMinStep} → TP ${tpPctOfStep(overlay.setMinStep).toFixed(1)}%. Losing live fills raise min step.`}
                   onChange={(v) => patch("setMinStep", Math.max(TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Slider
@@ -1418,18 +1427,11 @@ function SettingsPage() {
                     <Toggle label="Enable policy" on={cfg.enabled} onChange={enabled => update({ enabled })} />
                     <Num label="Winning steps" value={cfg.steps} min={2} max={15} step={1} onChange={steps => update({ steps })} />
                     <Num label="Increase ratio" value={cfg.ratio} min={.2} max={6} step={.2} onChange={ratio => update({ ratio })} />
-                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={1.25} step={.01} hint="Only entries whose stop is within this share of their target may be raised (default 0.5; x01 runs 0.75 / 1.25 stops)." onChange={maxSlRatio => update({ maxSlRatio })} />
+                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={.5} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
                     <Num label="Policy stack ceiling" value={cfg.maxStack} min={1} max={8} step={.25} hint="Parallel policies share a total 8× ceiling, including Block and DCA." onChange={maxStack => update({ maxStack })} />
-                    <Num label="Max losses in a row" value={cfg.maxLossRun} min={0} max={12} step={1} hint="A source qualifies only while the longest losing streak inside its last-N closes is at most this (0 = off)." onChange={maxLossRun => update({ maxLossRun })} />
-                    <label className="flex flex-col gap-1 text-xs">Step-up trigger
-                      <select className="rounded border bg-background px-2 py-1" value={cfg.trigger} onChange={e => update({ trigger: e.target.value as "win" | "every" })}>
-                        <option value="every">Every subsequent order of the relation, up to the steps</option>
-                        <option value="win">Only after a winning close (a loss resets)</option>
-                      </select>
-                    </label>
                     <Num label="Minimum return PF" value={cfg.minPf} min={1.01} max={10} step={.01} onChange={minPf => update({ minPf })} />
-                    <Num label="Last-N parent closes" value={cfg.lastN} min={Math.max(10, cfg.minTrades)} max={250} step={1} onChange={lastN => update({ lastN })} />
-                    <Num label="Minimum parent closes" value={cfg.minTrades} min={5} max={cfg.lastN} hint="Each source qualifies on its own closes. configAll = the same Set over all symbols (config-wide scope)." step={1} onChange={minTrades => update({ minTrades })} />
+                    <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={250} step={1} onChange={lastN => update({ lastN })} />
+                    <Num label="Minimum parent closes" value={cfg.minTrades} min={60} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
                     <label className="text-sm">Relation combination<select className="mt-1 block w-full rounded border p-2" value={cfg.mode} onChange={e => update({ mode: e.target.value === "additive" ? "additive" : "shared" })}><option value="shared">Shared average</option><option value="additive">Additive</option></select></label>
                     {RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
                       const sources = on ? [...cfg.sources, source] : cfg.sources.filter(s => s !== source);
@@ -2190,10 +2192,10 @@ function SettingsPage() {
                 <Slider
                   label="Volume factor"
                   value={overlay.volumeFactor ?? 0.05}
-                  min={0.00625}
+                  min={0.05}
                   max={5}
-                  step={0.00625}
-                  hint={`Effective sizing factor ×${(overlay.volumeFactor / VOLUME_SIZING_DIVISOR).toFixed(3)} before venue lot minimums; configurable down to 0.00625. Independent per Live / VST.`}
+                  step={0.05}
+                  hint={`Effective sizing factor ×${(overlay.volumeFactor / VOLUME_SIZING_DIVISOR).toFixed(3)} before venue lot minimums`}
                   onChange={(v) => patch("volumeFactor", v)}
                 />
                 <Num
@@ -2672,6 +2674,15 @@ function PfWindowControls({
         onChange={(v) => patch("minPfSetAutoMin", v)}
       />
       <Slider
+        label="Auto per Set: re-fit after N new samples (0 = hourly)"
+        value={overlay.minPfSetAutoEvery ?? 0}
+        min={0}
+        max={200}
+        step={1}
+        hint="each Set fits its own floor once it has its minimal samples, then pauses until this many new closed samples exist (fewer fits, same causal rule)"
+        onChange={(v) => patch("minPfSetAutoEvery", v)}
+      />
+      <Slider
         label="Auto: relation factor PF vs orders"
         value={overlay.minPfAutoOrdersFactor ?? 0}
         min={0}
@@ -2922,6 +2933,15 @@ function IndicationConfigEditor({
               hint={`${INDICATION_TIMEFRAMES.join(" / ")} minutes; c = vote over 1/5/15, x = over 1/5/15/30`}
               onCommit={(t) => set(i, { timeframes: t.split(/[,;\s]+/).filter(Boolean).map((x) => (x === "c" || x === "x" ? x : Number(x))) as IndicationConfig["timeframes"] })}
             />
+            <label className="rounded-lg border border-border bg-bg2 px-3 py-3">
+              <span className="font-mono text-xs text-muted">Evaluate on UTC close</span>
+              <select className="mt-1 w-full rounded border border-border bg-bg px-2 py-1 font-mono text-sm"
+                value={e.signalIntervalMinutes ?? 1} onChange={(event) => set(i, { signalIntervalMinutes: Number(event.target.value) })}>
+                {INDICATION_SIGNAL_INTERVALS.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+              </select>
+            </label>
+            <CsvField label="Hold limit (minutes)" value={e.holdMinutes === undefined ? "" : String(e.holdMinutes)}
+              hint="1–720, blank uses the Set's hold settings" onCommit={(text) => set(i, { holdMinutes: Number(text) })} />
             <CsvField label="Relations" value={e.relations.join(", ")} hint="empty = none; trend T5 / B15 / M30; RSI regime RS5 / rs5 (dip); drawdown DR240 / dr240; recovery RC240 / rc240; VWAP VW240 / vw240; past PR480 / YD1440; average MA60 / ma60; I inverts. Upper case with the direction, lower case against it." onCommit={(t) => set(i, { relations: t.split(",").map((x) => x.trim()) })} />
             <CsvField label="SL ratios" value={e.slRatios.join(", ")} hint="0.25–3.5" onCommit={(t) => set(i, { slRatios: t.split(/[,;\s]+/).map(Number) })} />
             <Slider label="TP step from" value={e.stepMin} min={TP_STEP_MIN} max={TP_STEP_MAX} step={1} hint={`${tpPctOfStep(e.stepMin).toFixed(1)}%`} onChange={(v) => set(i, { stepMin: v, stepMax: Math.max(v, e.stepMax) })} />

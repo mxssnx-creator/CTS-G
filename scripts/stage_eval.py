@@ -26,10 +26,10 @@ from __future__ import annotations
 
 import argparse
 import bisect
-from heapq import heappop, heappush, merge
+from collections import OrderedDict
+from heapq import heappop, heappush
 import json
 import math
-import multiprocessing
 import os
 import pickle
 import sys
@@ -37,7 +37,7 @@ import time
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PULSE = os.path.join(HERE, "..", "server", "pulse")
@@ -45,7 +45,7 @@ sys.path.insert(0, PULSE)
 import set_engine as se  # noqa: E402
 import auto_set_pf  # noqa: E402
 from position_cost import cost_as_frac, signed_result_r
-from stage_grid import lane_id, STAGES  # noqa: E402
+from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
 
 OVERLAY = os.path.join(PULSE, "overlay-bingx-x01.json")
 
@@ -244,52 +244,20 @@ def build_hold_auto(names, bars, times, shadow):
 class Tapes:
     """Per Set: every shadow trade over all symbols, ordered by exit time (seconds)."""
 
-    class SymbolTape(Sequence[str]):
-        """Trade symbol provenance packed as small integer ids, expanded on access."""
-        __slots__ = ("ids", "names")
-
-        def __init__(self, ids: array, names: Tuple[str, ...]):
-            self.ids, self.names = ids, names
-
-        def __len__(self):
-            return len(self.ids)
-
-        def __getitem__(self, index):
-            if isinstance(index, slice):
-                return tuple(self.names[i] for i in self.ids[index])
-            return self.names[self.ids[index]]
-
-        def __iter__(self):
-            return (self.names[i] for i in self.ids)
-
     def __init__(self, book, names, times, shadow):
         self.cf = cost_as_frac(book.cost_pct)
         self.by_set: Dict[int, Tuple[array, array, array]] = {}
         self.symbols_by_set: Dict[int, Tuple[str, ...]] = {}
-        ordered_names = tuple(sorted(names))
         for st in book.by_idx:
-            trades = []
-            streams = []
-            for symbol_id, symbol in enumerate(ordered_names):
-                entries, exits, pnl = shadow[symbol][3][st.idx]
-                trades.append((entries, exits, pnl, times[symbol]))
-
-                def events(exits=exits, clocks=times[symbol], sid=symbol_id):
-                    # SetLane emits exits chronologically; sid and trade index
-                    # reproduce the old stable (close time, symbol) sort.
-                    for trade_id, exit_i in enumerate(exits):
-                        yield clocks[exit_i] + 60, sid, trade_id
-
-                streams.append(events())
-            closes, entries, pnl, symbol_ids = array("d"), array("d"), array("d"), array("H")
-            for close, symbol_id, trade_id in merge(*streams):
-                trade_entries, _trade_exits, trade_pnl, clocks = trades[symbol_id]
-                closes.append(close)
-                entries.append(clocks[trade_entries[trade_id]] + 60)
-                pnl.append(trade_pnl[trade_id])
-                symbol_ids.append(symbol_id)
-            self.by_set[st.idx] = (closes, entries, pnl)
-            self.symbols_by_set[st.idx] = self.SymbolTape(symbol_ids, ordered_names)
+            rows = []
+            for s in names:
+                ent, ex, pp = shadow[s][3][st.idx]
+                ts = times[s]
+                rows.extend((ts[ex[k]] + 60, ts[ent[k]] + 60, pp[k], s) for k in range(len(ex)))
+            rows.sort(key=lambda r: (r[0], r[3]))
+            self.symbols_by_set[st.idx] = tuple(r[3] for r in rows)
+            self.by_set[st.idx] = (array("d", (r[0] for r in rows)), array("d", (r[1] for r in rows)),
+                                   array("d", (r[2] for r in rows)))
 
     def prefix(self, idx: int):
         """(net results, gain prefix sums, loss prefix sums) of a Set's tape, computed once."""
@@ -313,93 +281,65 @@ def tape_source(tapes, idx: int, now: float, lookback_s: float):
     return resolve(idx, now, lookback_s) if resolve else tapes
 
 
-
-HISTORY_CACHE_MB = float(os.environ.get("CTSG_SIM_HISTORY_CACHE_MB") or 2000)
-
-
-def _bound_history_cache(tapes, hist_cache) -> None:
-    """Keep the reused stage histories under a resident-memory budget: every few thousand queries, past
-    HISTORY_CACHE_MB of process memory the cache (histories and their floor memos) is dropped. Exact: a dropped
-    history is rebuilt from the same orders, only slower."""
-    count = tapes.__dict__.get("_exec_grid_history_calls", 0) + 1
-    tapes.__dict__["_exec_grid_history_calls"] = count
-    if count % 4096 or not hist_cache:
-        return
-    try:
-        with open("/proc/self/statm", encoding="ascii") as stream:
-            resident_mb = int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
-    except (OSError, ValueError, IndexError):
-        return
-    # Freed memory is not always returned to the system: clear again only after the process grew by a quarter of the
-    # budget since the last clear, else a process that stays above the budget would rebuild every history every time.
-    floor_mb = max(HISTORY_CACHE_MB, tapes.__dict__.get("_exec_grid_history_rss", 0.0) + HISTORY_CACHE_MB / 4)
-    if resident_mb > floor_mb:
-        hist_cache.clear()
-        tapes.__dict__.get("_exec_grid_query", {}).clear()
-        import gc
-        gc.collect()
-        try:
-            import ctypes
-            ctypes.CDLL("libc.so.6").malloc_trim(0)
-        except (OSError, AttributeError):
-            pass
-        try:
-            with open("/proc/self/statm", encoding="ascii") as stream:
-                tapes.__dict__["_exec_grid_history_rss"] = int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
-        except (OSError, ValueError, IndexError):
-            tapes.__dict__["_exec_grid_history_rss"] = resident_mb
+class _GridQuery(NamedTuple):
+    columns: tuple
+    policy: tuple
+    now: float
+    bounds: tuple
+    result: GridResult
+    streams: bool
 
 
-def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True, summary: bool = False,
-            axis_tail: int = 0):
+def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
     params = book.stage_params(st.pack, st)
     source = tape_source(tapes, st.idx, now, params.lookback_s)
-    close, entry, gross = source.by_set[st.idx]
+    columns = source.by_set[st.idx]
+    close, entry, gross = columns
     cache = tapes.__dict__.setdefault("_exec_grid_query", {})
-    model = book._grid_auto_models.get(st.id)
-    base_key = (now, id(close), book.stage_grid, params, tapes.cf, model, book.sl_auto_allows(st))
-    key = base_key
-    detail_level = 3 + int(axis_tail) if axis_tail else 2 if streams else 1 if summary else 0
+    grid = book.stage_grid
+    policy = (grid, params, tapes.cf, book._evaluation_config)
     item = cache.get(st.idx)
-    if item and item[0] == key and item[2] >= detail_level and (not streams or item[1].streams):
-        return item[1]
+    comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
+    if comparable and item.now == now:
+        return item.result
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
-    # The StageHistory of a Set depends only on its closed slice and the book's rules, not on `now`: its tapes, masks and
-    # learned floors (keyed by their training hour) are reused while no order closed or aged out, as the live scorer keeps
-    # one history between scoring passes. A 1-minute cycle re-evaluates every Set 60 times an hour on mostly the same slice.
-    hist_cache = tapes.__dict__.setdefault("_exec_grid_history", {})
-    _bound_history_cache(tapes, hist_cache)
-    auto_on = book.grid_auto_enabled()
-    auto_policy = ((book.grid_auto_fallback(st)[0], book.pf_set_auto_min, tuple(book.step_auto_candidates()),
-                    book.pf_step_auto_tol, book.pf_auto_factor) if auto_on else None)
-    # Everything grid_history reads (the hourly Auto model objects are not among it: they only set the floor in params).
-    hist_key = (cutoff, end, id(close), book.stage_grid, params, tapes.cf, book.sl_auto_allows(st),
-                book.stop_cap_exceeded(st), auto_policy)
-    # Learned window floors read only the closed orders and the Auto policy, not the stage rules' fixed floors.
-    memo_key = (cutoff, id(close), book.stage_grid, params.lookback_s, tapes.cf, auto_policy)
-    held = hist_cache.get(st.idx)
-    if held is not None and held[0] == hist_key and held[2] is close:
-        history = held[1]
+    visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
+    if end - visible < grid.sample_bounds[0, 0][0]:
+        cache.pop(st.idx, None)
+        return grid.insufficient()
+    if source is tapes:
+        clock = book.grid_clock_key(params, now, close[visible])
     else:
-        # Learned window floors read only a prefix of a tape: histories of the same Set with the same start (cutoff) share
-        # them (stage_grid._Tape.floor checks the exact prefix of member orders it reads).
-        memo = held[3] if held is not None and held[4] == memo_key and held[2] is close else {}
-        history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                                    nets=[v - tapes.cf for v in gross[cutoff:end]], floor_memo=memo)
-        hist_cache[st.idx] = (hist_key, history, close, memo, memo_key)
-    result = history.evaluate(
-                                   now, streams=streams, summary=summary, stream_tail=axis_tail,
-                                   limit=se.PROC_KEEP)
-    cache[st.idx] = (key, result, detail_level)
+        # Time-dependent tape adapters can change their causal prefix on
+        # each query even when their visible close count does not change.
+        clock = now
+    key = (cutoff, end, visible, clock)
+    if comparable and item.bounds == key:
+        result = item.result
+        streams = item.streams
+    else:
+        floor_cache = None
+        if source is tapes:
+            shared = tapes.__dict__.setdefault("_window_floor_cache", {})
+            floor_item = shared.get(st.idx)
+            if floor_item is None or floor_item[0] is not columns or floor_item[1] != policy:
+                floor_item = (columns, policy, OrderedDict())
+                shared[st.idx] = floor_item
+            floor_cache = floor_item[2]
+        result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                   nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                   floor_cache=floor_cache, floor_offset=cutoff).evaluate(
+                                       now, streams=streams, limit=se.PROC_KEEP)
+    cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
 
-def gate_metrics(book, tapes: Tapes, st, now: float, *, axis_tail: int = 0):
+def gate_metrics(book, tapes: Tapes, st, now: float):
     """(valid, rank, gate_n, gate_pf): the gate and the ranking key exactly as SetBook._score_one / gate_reason /
     rank_key compute them (self_check compares both with the engine). The Base windows first (gate_base), then the stages after Base."""
     if getattr(book, "stage_grid", None):
-        result = grid_at(book, tapes, st, now, streams=False, axis_tail=axis_tail)
+        result = grid_at(book, tapes, st, now, streams=False)
         base = result.counts[0]
         allowed = book.processing_allows(st) and book.sl_auto_allows(st) and not book.stop_cap_exceeded(st)
         return ("pos" if allowed and result.ready else "", book.exec_rank_key(st, result),
@@ -637,29 +577,6 @@ def other_lanes(book, tapes: Tapes, st, now: float, lane: str) -> List[Tuple[str
     return out
 
 
-_EXEC_RANK_BOOK = None
-_EXEC_RANK_TAPES = None
-
-
-def _init_exec_rank_worker(book, tapes):
-    """Fork-safe read context for independent stage-grid refresh scoring."""
-    global _EXEC_RANK_BOOK, _EXEC_RANK_TAPES
-    _EXEC_RANK_BOOK, _EXEC_RANK_TAPES = book, tapes
-
-
-def _exec_rank_chunk(payload):
-    """Re-score a chunk of changed Sets without sharing mutable result caches."""
-    now, indices = payload
-    book, tapes = _EXEC_RANK_BOOK, _EXEC_RANK_TAPES
-    rows = []
-    for idx in indices:
-        st = book.by_idx[idx]
-        allowed, rank, _n, _pf = gate_metrics(book, tapes, st, now)
-        until = gate_until(book, tapes, st, now)
-        rows.append((idx, allowed, rank, until))
-    return rows
-
-
 def lane_stream(book, tapes: Tapes, st, now: float, lane: str) -> List[Tuple[float, float]]:
     """(exit t, net) of the Set's Real Set ("pos") or Real Negative Set ("neg") orders closed before now inside the lookback: the stream the engine's
     Axis judges for one Set and lane (Pulse._scope_choice reads st.exe / st.neg in [score_at - lookback, score_at])."""
@@ -679,22 +596,8 @@ def lane_stream(book, tapes: Tapes, st, now: float, lane: str) -> List[Tuple[flo
 def lane_stream_entries(book, tapes: Tapes, st, now: float, lane: str) -> List[Tuple[float, float, float]]:
     """lane_stream with each order's entry time: (exit t, entry t, net), oldest exit first."""
     if getattr(book, "stage_grid", None):
-        cache = tapes.__dict__.setdefault("_exec_grid_query", {})
-        before = cache.get(st.idx)
-        result = grid_at(book, tapes, st, now)
-        streams = result.streams
-        rows = list(streams[2]) if lane == "pos" and len(streams) > 2 else []
-        # An Axis verdict needs the selected Set's own stream once, but keeping
-        # full streams for every candidate turns a bounded gate pass into an
-        # O(number of Sets × lookback) execution cache. Restore the compact
-        # gate result (or drop the temporary result) after extracting this lane.
-        current = cache.get(st.idx)
-        if current is not None and current[1] is result and current[2] == 2:
-            if before is not None and before[0] == current[0] and before[2] < 2:
-                cache[st.idx] = before
-            else:
-                cache.pop(st.idx, None)
-        return rows
+        streams = grid_at(book, tapes, st, now).streams
+        return list(streams[2]) if lane == "pos" and len(streams) > 2 else []
     lb = evidence_s(book)
     tx, te, pp = tape_source(tapes, st.idx, now, lb).by_set[st.idx]
     e = bisect.bisect_left(tx, now)
@@ -714,11 +617,7 @@ def axis_judge(book, tapes: Tapes, coord, st, now: float, lane: str, cache: Opti
         c = cache.get(key)
         if c is not None and c[0] <= now < c[1]:
             return c[2]
-    if getattr(book, "stage_grid", None):
-        result = grid_at(book, tapes, st, now, streams=False, axis_tail=se.PROC_KEEP)
-        rows = [{"t": row.close, "pnl_pct": row.net + tapes.cf} for row in result.axis_stream_tail]
-    else:
-        rows = [{"t": t, "pnl_pct": v + tapes.cf} for t, v in lane_stream(book, tapes, st, now, lane)]
+    rows = [{"t": t, "pnl_pct": v + tapes.cf} for t, v in lane_stream(book, tapes, st, now, lane)]
     windows = book.win(st)
     n = windows.real_neg_n if lane == "neg" else windows.real_n
     floor = float(book.floor_for(n, st.pack, st)) if getattr(coord, "min_pf_linked", True) else None
@@ -1002,7 +901,8 @@ class AutoFloors:
                     continue
                 model = auto_set_pf.RollingFloors(tx[start:end], te[start:end], [p - self.tapes.cf for p in pp[start:end]],
                                                book.pf_step_auto_n, book.pf_set_auto_min, book.grid_auto_fallback(st)[0],
-                                               book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
+                                               book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor,
+                                               book.pf_set_auto_every)
                 models[st.id] = model
                 floor = model.learned(upper)
                 if floor is not None:
@@ -1055,21 +955,26 @@ class AutoFloors:
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, progress=None, rank_workers: Optional[int] = None) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
-    this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap."""
+    this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
+    A sparse replay can walk each opened position directly and avoid building all symbol exit indices."""
     cfg = lane_cfg(book)
-    accs = {s: se.BarIndex(bars[s]) for s in names}
-    idx_of = {s: {t: i for i, t in enumerate(times[s])} for s in names}
+    accs = {s: se.BarIndex(bars[s]) for s in names} if indexed_exits else {}
+    clock_indices = {}
+    idx_of = {}
+    for symbol in names:
+        clock = times[symbol]
+        key = id(clock)
+        if key not in clock_indices:
+            clock_indices[key] = {t: i for i, t in enumerate(clock)}
+        idx_of[symbol] = clock_indices[key]
     end_of = {s: bisect.bisect_left(times[s], float(hours[-1]) + 3600) for s in names}
     grid_enabled = bool(getattr(book, "stage_grid", None))
     axis_sizing = None
     if grid_enabled:
-        # The stage grid owns Set qualification and lane identity. The global
-        # Axis coordinator still gates those executable candidates; Axis Set
-        # sizing remains a separate callback.
-        axis_sizing, axis_pick = axis_pick, None
+        axis_sizing, axis_pick, axis_coord = axis_pick, None, None
     sequences = {}
     for pack in book.packs:
         if grid_enabled:
@@ -1088,12 +993,6 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     cache: Dict[int, Tuple[float, bool, Any]] = {}       # refresh_s 0: per order, each Set re-read only when its verdict can change
     auto = AutoFloors(book, tapes)                       # the Auto floors per TP step, re-learned at every hour from the orders closed before it
     axis_cache: Dict[Tuple[int, str], Any] = {}
-    if rank_workers is None:
-        rank_workers = (min(3, max(1, (os.cpu_count() or 2) - 1))
-                        if grid_enabled and refresh_s and len(book.by_idx) >= 500 else 1)
-    else:
-        rank_workers = max(1, min(3, int(rank_workers))) if grid_enabled and refresh_s else 1
-    rank_pool = None
     opened: List[Tuple[float, str, str]] = []           # (exit t, Set id, lane) of executed positions: the Axis continuation cap counts the open ones
     active_ends: List[float] = []
     # the profit group gate (SetBook.group_gate, owner 2026-11-06): a group (pack x kind x TP range x lane) opens only while the newest groupGateN net results it executed inside
@@ -1114,50 +1013,27 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     both_lanes = axis_coord is not None or axis_pick is not None
 
     def verdict(st, now: float):
-        c = cache.get(st.idx)
-        if c is None or now >= c[0]:
-            # Axis reads the selected Set's stream only after it becomes an
-            # executable candidate. Building a bounded tail for every Set at
-            # every refresh repeated most of the stage calculation for sets
-            # that could not trade.
-            ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
-            extra_ = other_lanes(book, tapes, st, now, ok_) if both_lanes and isinstance(ok_, str) and ok_ else []
-            # StageGrid scores stay identical until a close enters, an old
-            # close expires, or the drawdown clock changes. Legacy gates keep
-            # their scheduled refresh cadence; only their per-order mode uses
-            # the event boundary cache.
-            until = gate_until(book, tapes, st, now) if grid_enabled or not refresh_s else now
-            c = cache[st.idx] = (until, ok_, key_, extra_)
-        return c[1], c[2], c[3]
+        if not refresh_s:
+            c = cache.get(st.idx)
+            if c is None or now >= c[0]:
+                ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
+                extra_ = other_lanes(book, tapes, st, now, ok_) if both_lanes and isinstance(ok_, str) and ok_ else []
+                c = cache[st.idx] = (now + 60.0 if grid_enabled else gate_until(book, tapes, st, now), ok_, key_, extra_)
+            return c[1], c[2], c[3]
+        ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
+        return ok_, key_, (other_lanes(book, tapes, st, now, ok_) if both_lanes and isinstance(ok_, str) and ok_ else [])
 
-    def rank_at(now: float):
-        started = time.perf_counter()
-        stale = [st for st in book.by_idx
-                 if (only_steps is None or (st.kind != "trail" and st.step in only_steps))
-                 and ((cached := cache.get(st.idx)) is None or now >= cached[0])]
-        updated = {st.idx for st in stale}
-        if rank_pool is not None and stale:
-            chunk_size = max(1, (len(stale) + rank_workers - 1) // rank_workers)
-            chunks = [stale[i:i + chunk_size] for i in range(0, len(stale), chunk_size)]
-            payload = [(now, [st.idx for st in chunk]) for chunk in chunks]
-            for rows in rank_pool.map(_exec_rank_chunk, payload):
-                for idx, ok_, key_, until in rows:
-                    cache[idx] = (until, ok_, key_, [])
-        else:
-            for st in stale:
-                verdict(st, now)
+    eligible_sets = [st for st in book.by_idx
+                     if only_steps is None or (st.kind != "trail" and st.step in only_steps)]
+    sets_by_pack = {}
+    for st in eligible_sets:
+        sets_by_pack.setdefault(st.pack, []).append(st)
+
+    def rank_at(now: float, sets):
         ranked_: Dict[Tuple[str, str], List[Any]] = {}
         valid_ = 0
-        for st in book.by_idx:
-            if only_steps is not None and (st.kind == "trail" or st.step not in only_steps):
-                continue                      # an evaluation of one step's Sets alone
-            cached = cache.get(st.idx)
-            if st.idx in updated:
-                _until, ok, key, extra = cached
-            elif cached is None or now >= cached[0]:
-                ok, key, extra = verdict(st, now)
-            else:
-                _until, ok, key, extra = cached
+        for st in sets:
+            ok, key, extra = verdict(st, now)
             if ok:
                 valid_ += 1
             if ok or control == "all":
@@ -1167,34 +1043,23 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     ranked_.setdefault((st.pack, st.kind, lane2), []).append((key2, st))
         for k in ranked_:
             ranked_[k].sort(key=lambda r: r[0], reverse=True)
-        if progress is not None and rank_pool is not None:
-            progress("refresh", now, valid_, len(stale), time.perf_counter() - started)
         return ranked_, valid_
 
     for h in hours:
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
-            if rank_pool is not None:
-                rank_pool.shutdown(wait=True)
-                rank_pool = None
-        if rank_workers > 1 and rank_pool is None:
-            rank_pool = ProcessPoolExecutor(max_workers=rank_workers,
-                                            mp_context=multiprocessing.get_context("fork"),
-                                            initializer=_init_exec_rank_worker,
-                                            initargs=(book, tapes))
-        ranked, valid_n = rank_at(float(h) + 60.0)
+        ranked, valid_n = rank_at(float(h) + 60.0, eligible_sets)
         executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
         ranked_t = float(h) + 60.0
-        if progress is not None:
-            progress("ranked", ranked_t, valid_n, len(executed), 0.0)
+        ranked_packs: set[str] | None = None
         for minute in range(60):
             t = int(h) + minute * 60
             entry_t = float(t + 60)
             while active_ends and active_ends[0] <= entry_t:
                 heappop(active_ends)
             if refresh_s and minute and minute % every == 0:
-                ranked, valid_n = rank_at(entry_t)
+                ranked, _ = rank_at(entry_t, eligible_sets)
                 ranked_t = entry_t
             slots = ((s, d) for s in names for d in (1, -1)) if grid_enabled else ((s, 0) for s in names)
             for s, desired in slots:
@@ -1213,10 +1078,16 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if not signals:
                     continue
                 if not refresh_s and ranked_t != entry_t:
-                    ranked, ranked_t = rank_at(entry_t)[0], entry_t
+                    # The hour's diagnostic needs every Set. Exact entry ranking
+                    # only needs packs that can actually enter at this clock.
+                    ranked, ranked_t, ranked_packs = {}, entry_t, set()
                 # As live, try the next signal if the stronger pack has no
                 # executable Set for THIS direction / lane / Axis / group.
                 for pack, conf, d in signals:
+                    if ranked_packs is not None and pack not in ranked_packs:
+                        pack_ranks, _ = rank_at(entry_t, sets_by_pack.get(pack, ()))
+                        ranked.update(pack_ranks)
+                        ranked_packs.add(pack)
                     # SetBook.pick_any: the positive lane first, then Real Negative; per lane base and Exit Sets together, else trailing
                     pool, lane_pick = [], ""
                     vol_pick = 1.0
@@ -1244,9 +1115,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                             for _key, st_c in cands:
                                 if not group_ok(st_c, lane_, entry_t):
                                     continue
-                                # Axis Set evidence shares the same frozen
-                                # refresh snapshot as the ranked candidates.
-                                ok_a, pf_a, floor_a = axis_judge(book, tapes, axis_coord, st_c, ranked_t, lane_, axis_cache)
+                                ok_a, pf_a, floor_a = axis_judge(book, tapes, axis_coord, st_c, entry_t, lane_, axis_cache)
                                 cap = axis_coord.slot_cap(0, pf_a, min_pf=floor_a)
                                 n_open = sum(1 for x_t, sid_, ln_ in opened if x_t > entry_t and sid_ == st_c.id and ln_ == lane_)
                                 if ok_a and n_open < cap:
@@ -1293,7 +1162,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 lane = se.SetLane(st, s)
                 end = end_of[s]
                 # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
-                tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs[s])
+                tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
                 if not tr:
                     if lane.open is not None:
                         # An unfinished position still occupies its symbol.  Do not
@@ -1340,10 +1209,6 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     ghist.setdefault(se.set_group(st.id, lane_pick, gside), []).append((rec["t"], rec["net"]))
                 if cg:
                     ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
-            if progress is not None and minute % 10 == 9:
-                progress("walk", entry_t, valid_n, len(executed), 0.0)
-    if rank_pool is not None:
-        rank_pool.shutdown(wait=True)
     return executed
 
 

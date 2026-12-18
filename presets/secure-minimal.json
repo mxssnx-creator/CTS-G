@@ -87,9 +87,7 @@
       "minTrades": 60,
       "minPf": 1.1,
       "maxStack": 2,
-      "maxSlRatio": 0.5,
-      "maxLossRun": 0,
-      "trigger": "win"
+      "maxSlRatio": 0.5
     }
   ],
   "relationLanes": {
@@ -222,7 +220,7 @@
   "axisContMaxWindow": 8,
   "axisPauseEnabled": false,
   "axisPauseMaxWindow": 8,
-  "minPf": 1.35,
+  "minPf": 1.25,
   "positionCostPct": 0.176,
   "slippageAllowancePct": 0.016,
   "makerFeeRate": 0.0005,
@@ -231,7 +229,7 @@
   "windowsLinked": true,
   "pfWindow": 8,
   "slMinPct": 0.2,
-  "slMaxPct": 3,
+  "slMaxPct": 15.75,
   "tpMinPct": 0.35,
   "tpMaxPct": 4.5,
   "tpCostRatio": 5,
@@ -373,11 +371,11 @@
     2.6
   ],
   "setDeactN": 25,
-  "setMinPf": 1.35,
+  "setMinPf": 1.25,
   "setMaxDdtHours": 24,
   "setGateWindow": 50,
   "setGateMinTrades": 12,
-  "stageLastN": {"enabled": true, "base": {"short": [4, 8, 12, 16], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "long": [10, 20, 30, 40, 50]}, "main": {"short": [4, 8, 12, 16], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "real": {"short": [4, 8, 12, 16, 20, 24, 28, 30], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "exec": {"short": [4, 8, 12, 16, 20, 24, 28, 30], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}},
+  "stageLastN": {"enabled": true, "base": {"short": [6, 9, 12, 15], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "long": [10, 20, 30, 40, 50]}, "main": {"short": [4, 8, 12, 16], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "real": {"short": [4, 8, 12, 16, 20, 24, 28, 30], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "exec": {"short": [20], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}},
   "stagesEnabled": true,
   "lastNDisjoint": false,
   "setGateShortMode": "positive",
@@ -487,6 +485,7 @@
   "minPfStepAutoMin": 1,
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
   "minPfStepAutoTol": 5,
   "minPfStepAutoLow": 1.02,
   "minPfStepAutoHigh": 2,
@@ -554,7 +553,7 @@
   "exitOptSlMin": 0.1,
   "exitOptSlMax": 0.9,
   "exitMinHoldS": 45,
-  "setSlMinRatio": 0.1,
+  "setSlMinRatio": 0.5,
   "trailStepMin": 3,
   "trailTimeExit": true,
   "trailHoldBars": 0,
@@ -586,7 +585,7 @@
   "exitSetHoldBars": 720,
   "exitPfWindow": 8,
   "exitDeactN": 25,
-  "exitMinPf": 1.35,
+  "exitMinPf": 1.25,
   "exitAutoDeact": true,
   "modules": {
     "exchange.bingx": true,

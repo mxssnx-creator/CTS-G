@@ -361,7 +361,11 @@ def shipped_overlays_run_one_independent_policy_per_relation():
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "server", "pulse")
     ok, notes = True, []
     for conn in ("x01", "x02"):
-        pol = clean_configs(json.load(open(os.path.join(here, f"overlay-bingx-{conn}.json")))["relateConfigs"])
+        raw = json.load(open(os.path.join(here, f"overlay-bingx-{conn}.json"))).get("relateConfigs")
+        if raw is None:   # main ships no Relate policies: only an overlay that does is held to one policy per relation
+            notes.append(f"{conn} none shipped")
+            continue
+        pol = clean_configs(raw)
         per = {p["sources"][0] for p in pol if p["enabled"] and len(p["sources"]) == 1 and p["steps"] == 12}
         ok = ok and per == set(SOURCES)
         notes.append(f"{conn} {len(per)}/{len(SOURCES)}")

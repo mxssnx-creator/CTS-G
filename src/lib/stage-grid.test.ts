@@ -24,9 +24,17 @@ test("stage settings preserve independent sign and inherited Long selections", (
   assert.deepEqual(settings.main.last, [1, 3]);
   assert.deepEqual(settings.main.lastModes, ["negative"]);
   assert.deepEqual(settings.real.longModes, ["inherit"]);
-  assert.deepEqual(settings.exec.shortModes, ["positive"]);
+  assert.deepEqual(settings.exec.shortModes, ["negative"]);
   assert.deepEqual(stageGridOf(settings), settings);
   assert.equal(stageGridOf(false).enabled, false);
+});
+
+test("stage defaults use Base Short 6–15 by three and an Exec Short-20 end gate", () => {
+  const settings = stageGridOf({ enabled: true });
+  assert.deepEqual(settings.base.short, [6, 9, 12, 15]);
+  assert.deepEqual(settings.exec.short, [20]);
+  assert.deepEqual(stageGridOf({ base: { short: [4, 8, 16] } }).base.short, [4, 8, 16]);
+  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [20]);
 });
 
 test("Real and Exec support Short through 30, with custom choices preserved", () => {
@@ -37,7 +45,7 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
   assert.deepEqual(settings.real.short, [8, 28]);
   assert.deepEqual(settings.exec.short, [4, 20, 24, 28, 30]);
   assert.deepEqual(settings.exec.shortModes, ["positive", "negative"]);
-  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [4, 8, 12, 16, 20, 24, 28, 30]);
+  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [20]);
   assert.deepEqual(stageGridOf({ real: { short: [] } }).real.short, [4, 8, 12, 16, 20, 24, 28, 30]);
   assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.short, [4, 8, 12, 16]);
 });

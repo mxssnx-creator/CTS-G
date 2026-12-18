@@ -390,20 +390,17 @@ def shipped_micro_floor_is_positive_and_shared_by_every_stage():
     failures, checked = [], 0
     for path in Path(PULSE).glob('overlay-*.json'):
         raw = json.loads(path.read_text())
-        if int(raw.get('setMinStep') or 2) > 3:
-            # the grid starts above the Micro steps (2-3): no Micro Set exists, but the floor setting must still be shipped
-            if raw.get('minPfByRange', {}).get('micro') != 1.01: failures.append(path.name + ': micro floor not 1.01')
-            continue
-        book = se.SetBook(); book.load({**raw, 'minPfByStep': True})   # the step table itself (the shipped overlays run one floor, 1.3)
+        book = se.SetBook(); book.load(raw)
         micro_sets = [st for st in book.by_idx if book.step_bucket(st) in (2, 3) and not se.is_signal_pack(st.pack)]
-        if raw.get('minPfByRange', {}).get('micro') != 1.01 or not micro_sets:
-            failures.append(path.name + ': missing Micro')
+        # tpStepMin 5 (owner) builds no Micro Set on x01 / x02: their Micro floor key must still be 1.01, the Sets are read where they exist
+        if raw.get('minPfByRange', {}).get('micro') != 1.01:
+            failures.append(path.name + ': missing Micro floor')
         for st in micro_sets:
             got = {book.floor_for(n, st.pack, st) for n in (1,5,10,20,50)}
             got |= {book.stage_params(st.pack, st).floor_for(n) for n in (1,5,10,20,50)}
             if got != {1.01}: failures.append((path.name, st.id, got))
             checked += 1
-    return not failures, f'{checked} Micro sets; all stage floors = 1.01; failures={failures[:3]}'
+    return checked > 0 and not failures, f'{checked} Micro sets; all stage floors = 1.01; failures={failures[:3]}'
 
 
 def min_pf_step_cap_bounds_every_step_floor_and_the_auto_candidates():
@@ -612,20 +609,13 @@ def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
             _os.environ.pop("STAGE_OVERLAY_PATCH", None)
         else:
             _os.environ["STAGE_OVERLAY_PATCH"] = saved
-    def _out(st):
-        r = eng.get((book.auto_step_bucket(st), st.side))
-        return st.kind == "base" and r is not None and not (r[0] - 1e-9 <= st.sl_ratio <= r[1] + 1e-9)
-    outside = next((st for st in book.by_idx if _out(st)), None)
-    narrowed = {(book.auto_step_bucket(st), st.side) for st in book.by_idx if _out(st)}      # a step whose learned range really cuts Sets of the shipped grid
-    if outside is None:
-        # the learned ranges cover the whole shipped (thin) grid, so none cuts a Set: narrow one range by hand and require the gate to read it
-        outside = next((st for st in book.by_idx if st.kind == "base" and (book.auto_step_bucket(st), st.side) in eng), None)
-        if outside is not None:
-            book.step_sl_auto[(book.auto_step_bucket(outside), outside.side)] = (float(outside.sl_ratio) + 0.2, float(outside.sl_ratio) + 0.4)
+    narrowed = {k: v for k, v in eng.items() if v != (0.5, 1.5)}
+    outside = next((st for st in book.by_idx if st.kind == "base" and (book.auto_step_bucket(st), st.side) in narrowed
+                    and not (narrowed[(book.auto_step_bucket(st), st.side)][0] <= st.sl_ratio <= narrowed[(book.auto_step_bucket(st), st.side)][1])), None)
     trail = next((st for st in book.by_idx if st.kind == "trail"), None)
     gate_ok = outside is not None and book.base_validation_reason(outside) == "slrange" and (trail is None or book.sl_auto_allows(trail))
     ok = bool(eng) and sim == eng == packed and gate_ok
-    return ok, f"{len(eng)} steps learned (engine), simulator equal {sim == eng}, packed equal {packed == eng}; narrowed {len(narrowed)}; outside Set reason slrange {gate_ok} (outside={getattr(outside, 'id', None)} reason={book.base_validation_reason(outside) if outside is not None else None})"
+    return ok, f"{len(eng)} steps learned (engine), simulator equal {sim == eng}, packed equal {packed == eng}; narrowed {len(narrowed)}; outside Set reason slrange {gate_ok}"
 
 
 def shipped_floors_are_all_above_one():

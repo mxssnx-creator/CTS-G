@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, SIGNAL_RANGES, SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, SIGNAL_RANGES, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
@@ -10,14 +10,14 @@ test("Settings can render default and legacy signal entries without missing sele
   assert.deepEqual(overlayFromCts(cts()).signalConfigs, DEFAULT_OVERLAY.signalConfigs);
   for (const entry of DEFAULT_OVERLAY.signalConfigs) {
     assert.equal(entry.enabled, true);
-    assert.deepEqual(entry.sources, SIGNAL_SOURCES);
+    assert.deepEqual(entry.sources, SIGNAL_KEEP);   // shipped: the four sources kept after the 2026-11-25 sweep
     assert.deepEqual(entry.ranges, SIGNAL_RANGES);
   }
   const legacy = [{ label: "legacy", enabled: false, timeframes: [15] }] as typeof DEFAULT_OVERLAY.signalConfigs;
   const [entry] = overlayFromCts(cts(), { signalConfigs: legacy }).signalConfigs;
   assert.equal(entry.enabled, false);
   assert.deepEqual(entry.timeframes, [15]);
-  assert.deepEqual(entry.sources, SIGNAL_SOURCES);
+  assert.deepEqual(entry.sources, DEFAULT_SIGNAL_SOURCES);
   assert.deepEqual(overlayFromCts(cts(), { signalConfigs: [] }).signalConfigs, []);
 });
 
@@ -59,7 +59,7 @@ test("Set Block add evaluation uses cumulative defaults and bounds a saved rolli
 test("SL grids normalize legacy ratios once and empty grids retain the ten defaults", () => {
   const all = Array.from({length:10},(_,i)=>(i+1)/4);
   for (const v of [undefined, [], [NaN, Infinity, "wrong"]]) assert.deepEqual(overlayFromCts(cts({setSlRatios:v})).setSlRatios, all);
-  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.1,.3,.6,1,2.5]);  // thin grid (floor 0.1, step 0.05)
+  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.25,.5,1,2.5]);
 });
 
 test("absolute protection grids preserve their own valid stops and gaps across reload", () => {
@@ -210,8 +210,8 @@ test("indication range configurations are normalised the way the engine expands 
   const out = overlayFromCts(
     cts({
       indicationConfigs: [
-        { label: "fast", families: "donch, kelt", ranges: "8, 99, 14", timeframes: [1, 7, "c", "x"], relations: ["", "T5"], stepMin: 12, stepMax: 3, slRatios: [1, 9], types: ["base", "nope"], pause: 15 },
-        { enabled: false, pause: "auto" },
+        { label: "fast", families: "donch, kelt", ranges: "8, 99, 14", timeframes: [1, 7, "c", "x"], relations: ["", "T5"], stepMin: 12, stepMax: 3, slRatios: [1, 9], types: ["base", "nope"], pause: 15, signalIntervalMinutes: 3, holdMinutes: 25 },
+        { enabled: false, pause: "auto", signalIntervalMinutes: 7, holdMinutes: 721 },
         "junk",
       ],
     }),
@@ -225,8 +225,12 @@ test("indication range configurations are normalised the way the engine expands 
   assert.deepEqual(out[0].slRatios, [1], "SL ratios outside 0.5-3.5 are dropped");
   assert.deepEqual(out[0].types, ["base"]);
   assert.equal(out[0].pause, 15);
+  assert.equal(out[0].signalIntervalMinutes, 3);
+  assert.equal(out[0].holdMinutes, 25);
   assert.equal(out[1].enabled, false);
   assert.equal(out[1].pause, "auto");
+  assert.equal(out[1].signalIntervalMinutes, undefined);
+  assert.equal(out[1].holdMinutes, undefined);
   assert.equal(out[2].label, "entry 3", "an unreadable entry becomes the default entry");
   assert.deepEqual(overlayFromCts(cts()).indicationConfigs, []);
 });

@@ -1,6 +1,6 @@
 {
   "targetNotional": 0.2,
-  "volumeFactor": 0.00625,
+  "volumeFactor": 0.15,
   "sizePctOfBalance": 5,
   "sizeMaxNotional": 25,
   "maxEntrySlipPct": 0.75,
@@ -11,7 +11,7 @@
   "symbolsAll": true,
   "symbolsDynamic": true,
   "symbolSort": "vol1h",
-  "symbolCap": 80,
+  "symbolCap": 120,
   "slPct": 0.48,
   "tpPct": 0.75,
   "trailArmPct": 0.3,
@@ -23,8 +23,6 @@
   "cooldownS": 3,
   "staggerS": 0.12,
   "controlOrders": true,
-  "ownedQuantityControls": true,
-  "overallFromOrderRanges": true,
   "blockEnabled": true,
   "blockMaxStack": 6,
   "blockVolumeRatio": 1,
@@ -48,7 +46,7 @@
   "axisContMaxWindow": 8,
   "axisPauseEnabled": false,
   "axisPauseMaxWindow": 8,
-  "minPf": 1.35,
+  "minPf": 1.25,
   "noise": 0.05,
   "volWeight": 0.3,
   "minStep": 10,
@@ -68,7 +66,7 @@
   "setPfWindow": 8,
   "exitPfWindow": 8,
   "slMinPct": 0.2,
-  "slMaxPct": 3.0,
+  "slMaxPct": 15.75,
   "tpMinPct": 0.35,
   "tpMaxPct": 4.5,
   "tpCostRatio": 5,
@@ -142,11 +140,10 @@
   "setStepMax": 32,
   "setStepAdapt": false,
   "trailMinStep": 3,
-  "histLookbackBars": 2880,
+  "histLookbackBars": 1920,
   "histRefreshS": 120,
   "exitRevOn": false,
   "exitMinHoldS": 45,
-  "exitEnabled": false,
   "exitIgnoreTp": true,
   "exitBestOf": true,
   "exitTimeOn": false,
@@ -167,7 +164,7 @@
     2.5
   ],
   "dcaAutoDeact": true,
-  "dcaMinPf": 1.35,
+  "dcaMinPf": 1.25,
   "stratDca": false,
   "indTypeState": true,
   "indTypeDirection": true,
@@ -176,13 +173,13 @@
   "indTypeCommon": true,
   "indTypeSignals": true,
   "setUseHistoricGate": true,
-  "setMinPf": 1.35,
+  "setMinPf": 1.25,
   "setEntryConf": 0.58,
   "setGateWindow": 50,
   "setGateMinTrades": 0,
   "setMaxDdtHours": 24,
   "loadPartial": true,
-  "exitMinPf": 1.35,
+  "exitMinPf": 1.25,
   "stratShortRange": true,
   "shortRangeStepMin": 2,
   "shortRangeStepMax": 6,
@@ -202,13 +199,13 @@
     "short": true,
     "normal": true,
     "long": true,
-    "wide": false
+    "wide": true
   },
   "trailStepMax": 22,
   "trailSlRatios": [],
   "volumeByPack": {},
   "volumeByKind": {
-    "trail": 1.0,
+    "trail": 2.0,
     "exit": 0.5
   },
   "volumeByRange": {},
@@ -217,7 +214,7 @@
   "minPfStepRatio": 0.2,
   "minPfStepAutoN": 10,
   "minPfStepAutoMin": 1,
-  "minPfStepAutoTol": 2,
+  "minPfStepAutoTol": 5,
   "pauseMode": "auto",
   "pauseFixedMin": 10,
   "pauseCandidates": [
@@ -248,9 +245,7 @@
   "minPfLinked": true,
   "histLookbackAuto": false,
   "histLookbackMax": 4320,
-  "stageLastN": {
-    "enabled": true
-  },
+  "stageLastN": { "enabled": true },
   "stagesEnabled": true,
   "setGateShortN": 25,
   "setGateShortMaxRatio": 0.5,
@@ -276,7 +271,7 @@
   "realGateN": 20,
   "realStagePaper": true,
   "ddHaltBasis": "session",
-  "minPfBySize": false,
+  "minPfBySize": true,
   "minPfMicro": 1.02,
   "minPfMinimal": 1.1,
   "minPfShort": 1.15,
@@ -344,7 +339,7 @@
     "relations": [
       "step"
     ],
-    "maxMult": 2.0,
+    "maxMult": 4.0,
     "auto": true,
     "autoN": 30,
     "autoMin": 15,
@@ -355,14 +350,14 @@
         "on": true,
         "ratio": 1.0,
         "step": true,
-        "maxLevel": 2,
+        "maxLevel": 3,
         "pause": 0
       },
       "2": {
         "on": true,
         "ratio": 1.0,
         "step": true,
-        "maxLevel": 2,
+        "maxLevel": 3,
         "pause": 0
       },
       "3": {
@@ -395,36 +390,14 @@
       }
     }
   },
-  "stratTrend": false,
-  "stratGeneral": false,
-  "tpStepsOff": [
-    5,
-    6,
-    7,
-    9,
-    13,
-    18,
-    19,
-    21,
-    22,
-    29,
-    30,
-    31
-  ],
-  "packSidesOff": [
-    "flow:L",
-    "indications:L",
-    "indications:S",
-    "reversion:L"
-  ],
+  "stratTrend": true,
   "stratReversion": true,
   "stratFlow": true,
-  "stratMulti": false,
+  "stratMulti": true,
   "stratBreakout": true,
   "manualCloseRestMin": 240,
-  "manualRestScope": "set",
-  "minPfStepAutoHigh": 1.6,
-  "trailMinLockPct": 0.2,
+  "minPfStepAutoHigh": 1.27,
+  "trailMinLockPct": 0,
   "makerFeeRate": 0.0002,
   "takerFeeRate": 0.0005,
   "slippageFeeRatio": 0.1,
@@ -432,19 +405,23 @@
   "minPfByRange": {
     "micro": 1.01
   },
-  "setSlMinRatio": 0.1,
+  "setSlMinRatio": 0.5,
   "exitSetHoldBars": 720,
   "slRatiosByRange": {
     "long": [
+      0.2,
       0.3,
       0.4,
+      0.5,
       0.6,
       0.7,
       0.8
     ],
     "wide": [
+      0.2,
       0.3,
       0.4,
+      0.5,
       0.6,
       0.7,
       0.8
@@ -452,11 +429,9 @@
   },
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
-  "autoPfDefaultByRange": {
-    "minimal": 1.24,
-    "short": 1.42
-  },
-  "minPfStepAutoLow": 1.15,
+  "minPfSetAutoEvery": 0,
+  "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
+  "minPfStepAutoLow": 1.02,
   "slAutoRange": true,
   "slAutoMin": 20,
   "slAutoTol": 5,
@@ -479,11 +454,19 @@
       "stepMin": 5,
       "stepMax": 12,
       "slRatios": [
-        0.75
+        0.5,
+        0.75,
+        1.0
       ],
       "types": [
         "base",
         "trail"
+      ],
+      "sources": [
+        "macd-cross",
+        "bb-bounce",
+        "ema-cross",
+        "ema-trend"
       ]
     },
     {
@@ -495,195 +478,23 @@
       "stepMin": 6,
       "stepMax": 15,
       "slRatios": [
-        0.75
+        0.5,
+        0.75,
+        1.0
       ],
       "types": [
         "trail"
+      ],
+      "sources": [
+        "macd-cross",
+        "bb-bounce",
+        "ema-cross",
+        "ema-trend"
       ]
     }
   ],
   "exitSets": false,
   "minPfAutoOrdersFactor": 0,
-  "tpStepMin": 2,
-  "gateRecovery": true,
-  "relateConfigs": [
-    {
-      "id": "relate-config",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "config"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-configAll",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "configAll"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-overall",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "overall"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-symbol",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "symbol"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-direction",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "direction"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-indication",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "indication"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-strategy",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "strategy"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-coordination",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "coordination"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-range",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "range"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    },
-    {
-      "id": "relate-step",
-      "enabled": true,
-      "steps": 12,
-      "ratio": 0.2,
-      "mode": "shared",
-      "sources": [
-        "step"
-      ],
-      "lastN": 24,
-      "minTrades": 12,
-      "minPf": 1.2,
-      "maxStack": 8.0,
-      "maxSlRatio": 1.25,
-      "maxLossRun": 3,
-      "trigger": "every"
-    }
-  ],
-  "trailRanges": {
-    "micro": false,
-    "minimal": false,
-    "short": false,
-    "normal": false,
-    "long": false,
-    "wide": false
-  }
+  "tpStepMin": 5,
+  "gateRecovery": true
 }

@@ -44,7 +44,7 @@ def atomic_json(path, value):
     tmp.replace(path)
 
 
-def frozen_overlay(raw, symbols, history_hours=None, symbol_count=50, max_active=None, *, preserve_strategy_grid=False):
+def frozen_overlay(raw, symbols, history_hours=None, symbol_count=50, max_active=None):
     if not isinstance(symbol_count, int) or not 1 <= symbol_count <= MAX_SESSION_SYMBOLS or len(symbols) != symbol_count or len(set(symbols)) != symbol_count or any(
         not isinstance(s, str) or not s.endswith("-USDT") or not s.replace("-", "").isalnum() for s in symbols
     ):
@@ -64,9 +64,6 @@ def frozen_overlay(raw, symbols, history_hours=None, symbol_count=50, max_active
               minSlDistancePct=.1, slippageFeeRatio=.1, histLookbackBars=int(history_hours * 60),
               histLookbackMax=int(history_hours * 60), histLookbackAuto=False, histKeepLastComplete=True,
               indExtraSources=False, ownedQuantityControls=True)
-    if not full_grid and not preserve_strategy_grid:
-        ov.update(setMinStep=2, setStepMax=7, shortRangeStepMin=2, shortRangeStepMax=7,
-                  tpRanges=ranges, trailRanges=ranges)
     if full_grid:
         ov.update(scanS=.25, maxOpen=2 * symbol_count)
     if max_active is not None:
@@ -678,8 +675,8 @@ def main(argv=None):
     ap.add_argument('--allow-foreign-symbols',action='store_true',
                     help='allow other positions/orders outside a deliberately disjoint selected universe')
     args = ap.parse_args(argv)
-    if not 0 < args.minutes <= 180 or not 0 < args.warmup_minutes <= 60 or not 0 < args.cleanup_seconds <= 600:
-        ap.error("observation<=180min, warmup<=60min and cleanup<=600s must be positive")
+    if not 0 < args.minutes <= 60 or not 0 < args.warmup_minutes <= 60 or not 0 < args.cleanup_seconds <= 600:
+        ap.error("observation<=60min, warmup<=60min and cleanup<=600s must be positive")
     if not 15 <= args.heartbeat_seconds <= 300:
         ap.error('heartbeat must be between15 and300 seconds')
     if args.max_entry_orders is not None and args.max_entry_orders < 1:
@@ -687,8 +684,7 @@ def main(argv=None):
     if args.out.exists():
         ap.error("choose a new private output directory; sessions cannot overwrite prior evidence")
     symbols = json.loads(args.symbols.read_text())
-    overlay = frozen_overlay(json.loads(args.overlay.read_text()), symbols, args.history_hours, args.symbol_count,
-                             args.max_active, preserve_strategy_grid=args.preserve_strategy_grid)
+    overlay = frozen_overlay(json.loads(args.overlay.read_text()), symbols, args.history_hours, args.symbol_count, args.max_active)
     required_history = context_requirement(overlay)
     os.umask(0o077)
     args.out.mkdir(parents=True, mode=0o700)

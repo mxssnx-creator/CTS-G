@@ -50,7 +50,7 @@ class RollingFloors:
 
     def __init__(self, closes: Sequence[float], entries: Sequence[float], nets: Sequence[float],
                  previous: int, min_admitted: int, fallback: float, candidates: Sequence[float],
-                 tolerance: float, orders_factor: float) -> None:
+                 tolerance: float, orders_factor: float, refit_every: int = 0) -> None:
         self.closes = array("d")
         self._entry_pfs = array("d")
         self._net_returns = array("d")
@@ -60,15 +60,33 @@ class RollingFloors:
             self._net_returns.append(net)
         self.fallback = fallback
         self.options = min_admitted, fallback, tuple(candidates), tolerance, orders_factor
-        self._fit: dict[float, float | None] = {}
+        self._fit: dict[tuple[int, int], float | None] = {}
+        # minPfSetAutoEvery: 0 = refit every hour (the earlier behaviour). Above 0 the Set is fitted once it has enough samples for two folds, then
+        # only after that many NEW closed samples: the fit sits on an anchor index that depends on the data alone (never on the order of calls).
+        self.refit_every = max(0, int(refit_every))
+        self._anchored: dict[int, float | None] = {}
+        self.fits = 0
 
     def learned(self, when: float) -> float | None:
         lower, upper = training_window(when)
-        if upper not in self._fit:
-            start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        if self.refit_every:
+            end = bisect_left(self.closes, upper)
+            first = 2 * max(3, (self.options[0] + 1) // 2)
+            if end < first:
+                return None
+            anchor = first + ((end - first) // self.refit_every) * self.refit_every
+            if anchor not in self._anchored:
+                lo = bisect_left(self.closes, self.closes[anchor - 1] - TRAINING_HOURS * 3600)
+                pairs = zip(memoryview(self._entry_pfs)[lo:anchor], memoryview(self._net_returns)[lo:anchor])
+                self._anchored[anchor] = _fit(pairs, anchor - lo, *self.options)
+                self.fits += 1
+            return self._anchored[anchor]
+        start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        if (start, end) not in self._fit:      # same samples as an earlier hour = same fit: nothing changed, nothing recomputed
             pairs = zip(memoryview(self._entry_pfs)[start:end], memoryview(self._net_returns)[start:end])
-            self._fit[upper] = _fit(pairs, end - start, *self.options)
-        return self._fit[upper]
+            self._fit[(start, end)] = _fit(pairs, end - start, *self.options)
+            self.fits += 1
+        return self._fit[(start, end)]
 
     def at(self, when: float) -> float:
         learned = self.learned(when)

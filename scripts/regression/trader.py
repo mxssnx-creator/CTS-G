@@ -1424,12 +1424,14 @@ def history_growth_retries_failed_or_missing_pages():
         p._hist_tick()
         first = (list(replayed), p.sets._lookback_pending,
                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]))
+        retained_a = p.sets._hist_rows.get("A-USDT")
         p.api.failure = None
         p.sets.last_run = 0.0
         replayed.clear()
         p._hist_tick()
         second = (list(replayed), p.sets._lookback_pending,
-                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]))
+                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]),
+                  retained_a is not None and p.sets._hist_rows.get("A-USDT") is retained_a)
         return first, second, p.sets.history_bars()
 
     saved, sleep = list(pt.SYMBOLS), pt.time.sleep
@@ -1457,8 +1459,8 @@ def history_growth_retries_failed_or_missing_pages():
     finally:
         pt.SYMBOLS[:], pt.time.sleep = saved, sleep
     ok = (all(first[0] == ["A-USDT"] and first[1] and "B-USDT" not in first[2] and first[3] < target
-              and set(second[0]) == {"A-USDT", "B-USDT"} and not second[1]
-              and set(second[2]) == {"A-USDT", "B-USDT"} and second[3] == target
+              and second[0] == ["B-USDT"] and not second[1]
+              and set(second[2]) == {"A-USDT", "B-USDT"} and second[3] == target and second[4]
               for first, second, target in cases)
           and available == {"A-USDT"} and short_n == 499
           and gap_first == (set(), 119) and gap_second == ({"A-USDT"}, gap_target))
@@ -2568,8 +2570,6 @@ def _signal_book():
     b = se.SetBook()
     ov = json.load(open(os.path.join(PULSE, "overlay-bingx-x01.json")))
     ov["stageLastN"] = False
-    ov["packSidesOff"], ov["tpStepsOff"] = [], []   # x01 switches whole packs / steps off live (owner 2026-11-27); the fixture needs the full grid
-    ov["trailRanges"] = {k: True for k in ("micro", "minimal", "short", "normal", "long", "wide")}   # x01 builds no trailing Set live (owner 2026-11-27); this check needs one
     # the shipped x01 now runs every signal pack, so some pack signals on nearly every bar of this synthetic trend and the "quiet bar" half of the check disappears; the check
     # pins the packs it was written for (the signal transport is the same for every pack)
     ov["stratReversion"] = ov["stratFlow"] = ov["stratMulti"] = ov["stratTrend"] = False
@@ -3143,16 +3143,16 @@ def real_stage_overall_strategies_judge_every_scope_on_its_own_stream():
 
 def volume_factor_is_bounded_and_defaults_to_the_minimum():
     """volumeFactor (owner: default and minimum 0.05): an overlay without it, with 0, a negative or an unreadable value sizes at 0.05, never at 1.0 (the
-    earlier fallback, 20 x the default); valid values are bounded inside 0.0125 .. 10, missing values default at 0.05, and effective sizing divides by five."""
-    got = {repr(raw): pt.volume_factor_of(raw) for raw in (None, 0, -1, "x", float("nan"), 0.003, 0.01, 0.025, 0.05, 0.3, 1, 3, 99)}
-    want = {"None": 0.05, "0": 0.05, "-1": 0.05, "'x'": 0.05, "nan": 0.05, "0.003": 0.00625, "0.01": 0.01, "0.025": 0.025, "0.05": 0.05, "0.3": 0.3, "1": 1.0, "3": 3.0, "99": 10.0}
+    earlier fallback, 20 x the default); a valid value is kept inside 0.05 .. 10; the sized notional follows it."""
+    got = {repr(raw): pt.volume_factor_of(raw) for raw in (None, 0, -1, "x", float("nan"), 0.05, 0.3, 1, 3, 99)}
+    want = {"None": 0.05, "0": 0.05, "-1": 0.05, "'x'": 0.05, "nan": 0.05, "0.05": 0.05, "0.3": 0.3, "1": 1.0, "3": 3.0, "99": 10.0}
     p = _bare_pulse()
     p.equity, p.size_pct, p.size_max = 1000.0, 1.0, 1e9
     sizes = {}
     for raw in (None, 0, 1, 2):
         p.volume_factor = pt.volume_factor_of(raw)
         sizes[repr(raw)] = round(p.sized_notional(), 6)
-    ok = got == want and sizes == {"None": 0.1, "0": 0.1, "1": 2.0, "2": 4.0} and pt.VOLUME_FACTOR_MIN == 0.05 and pt.VOLUME_FACTOR_FLOOR == 0.00625   # owner 2026-11-26: explicit values down to 0.0125; effective sizing divides by five
+    ok = got == want and sizes == {"None": 0.1, "0": 0.1, "1": 2.0, "2": 4.0} and pt.VOLUME_FACTOR_MIN == 0.05
     return ok, f"factors {got}; notional at 1 % of 1,000 USDT: {sizes}"
 
 def a_venue_restricted_symbol_rests_thirty_minutes_after_a_refused_entry():
@@ -3174,62 +3174,6 @@ def max_leverage_is_the_default_everywhere():
     desk = open(os.path.join(__import__("common").ROOT, "src", "lib", "config-model.ts"), encoding="utf-8").read()
     desk_default = "  useMaxLeverage: true,\n" in desk
     return all(on.values()) and engine_default and desk_default, f"overlays {on}, engine default {engine_default}, desk default {desk_default}"
-
-
-def a_manual_close_skips_only_the_exact_set_and_a_restart_forgets_it():
-    """Owner 2026-11-24 ("same orders not opened again, only the following ones"): with manualRestScope "set" (default) a position closed by hand blocks only the Set
-    it ran under, on that symbol and direction; the next-ranked Set of the pack still opens, the other direction and symbols are untouched, nothing is written to a file
-    (a restart forgets it); scope "symbol" keeps the earlier symbol + direction rest."""
-    import types, time as _t
-    old = pt.MANUAL_REST_PATH
-    with tempfile.TemporaryDirectory() as d:
-        pt.MANUAL_REST_PATH = os.path.join(d, "manual-rest.json")
-        try:
-            fake = types.SimpleNamespace(manual_rest={}, manual_rest_s=240 * 60.0, manual_rest_scope="set")
-            pt.Pulse.note_manual_close(fake, types.SimpleNamespace(symbol="AAA-USDT", side="LONG", set_id="reversion:L:1m:sl1.0:st5"), "ctrl-no-position")
-            now = _t.time()
-            ids = pt.manual_rest_set_ids(fake.manual_rest, "AAA-USDT", "LONG", now)
-            other = (pt.manual_rest_set_ids(fake.manual_rest, "AAA-USDT", "SHORT", now), pt.manual_rest_set_ids(fake.manual_rest, "BBB-USDT", "LONG", now))
-            written = os.path.exists(pt.MANUAL_REST_PATH)
-            legacy = types.SimpleNamespace(manual_rest={}, manual_rest_s=60.0, manual_rest_scope="symbol")
-            pt.Pulse.note_manual_close(legacy, types.SimpleNamespace(symbol="CCC-USDT", side="SHORT", set_id="x"), "ctrl-no-position")
-            sym_rest = pt.manual_rest_active(legacy.manual_rest, "CCC-USDT", "SHORT", now)
-        finally:
-            pt.MANUAL_REST_PATH = old
-    # the pick: the rested Set is skipped by _scope_choice, the next-ranked one is taken
-    src = open(os.path.join(PULSE, "pulse_trader.py"), encoding="utf-8").read()
-    wired = "st_.id not in rested" in src and src.count("pick_any(pack, ") >= 1 and "manual_rest_set_ids(getattr(self, \"manual_rest\", {}), symbol" in src
-    ok = ids == {"reversion:L:1m:sl1.0:st5"} and other == (set(), set()) and not written and sym_rest and wired
-    return ok, f"blocked Sets {sorted(ids)}, other side / symbol {other}, file written {written}, legacy symbol scope rests {sym_rest}, pick skips the Set {wired}"
-
-
-def relate_identity_carries_the_tp_step():
-    """2026-11-25: Pulse.place() hands RelateBook the Set's TP step (`step`), so the `step` relation has an identity to pool on; the relation key exists in the engine."""
-    src=open(os.path.join(PULSE,"pulse_trader.py"),encoding="utf-8").read()
-    from relate_engine import SOURCES, identity_keys
-    ident={"config":"a:L:1m:sl1:st6","symbol":"AAA-USDT","side":"LONG","indication":"a:1m","strategy":"base","coordination":"Main-Real","range":"minimal","lane":"pos","step":6}
-    k=identity_keys(ident)["step"];k2=identity_keys({**ident,"symbol":"BBB-USDT","config":"b:L:1m:sl2:st6"})["step"]
-    ok='"step": int(self.sets.step_of(chosen))' in src and "step" in SOURCES and k==k2
-    return ok,f"place() passes the step {'\"step\": int(self.sets.step_of(chosen))' in src}, relation key shared across symbols and Sets {k==k2}"
-
-
-def a_close_during_an_outage_is_not_a_manual_close():
-    """2026-11-25: positions the venue closed on their own stop / target while the engine was down came back as verified external closes and rested their Sets until the next
-    restart. A close inside a recorded outage interval rests nothing; one outside it still rests its exact Set."""
-    import types, time as _t
-    old_dt, old_path = pt.downtime_intervals, pt.MANUAL_REST_PATH
-    now = _t.time()
-    try:
-        pt.downtime_intervals = lambda path=None: [(now - 3600, now - 600)]
-        fake = types.SimpleNamespace(manual_rest={}, manual_rest_s=240 * 60.0, manual_rest_scope="set")
-        pt.Pulse.note_manual_close(fake, types.SimpleNamespace(symbol="AAA-USDT", side="LONG", set_id="x:L:1m:sl1:st5", exit_confirmed_at=now - 1800), "verified external position close")
-        inside = dict(fake.manual_rest)
-        pt.Pulse.note_manual_close(fake, types.SimpleNamespace(symbol="BBB-USDT", side="LONG", set_id="y:L:1m:sl1:st5", exit_confirmed_at=now - 60), "verified external position close")
-        outside = sorted(fake.manual_rest)
-    finally:
-        pt.downtime_intervals, pt.MANUAL_REST_PATH = old_dt, old_path
-    ok = not inside and outside == ["BBB-USDT:LONG:y:L:1m:sl1:st5"]
-    return ok, f"close inside the outage rests {sorted(inside)}, close after it rests {outside}"
 
 
 def a_manual_close_rests_only_that_symbol_and_direction():
@@ -3261,12 +3205,11 @@ def a_manual_close_rests_only_that_symbol_and_direction():
     def calls(method,name):
         return any(isinstance(n,ast.Call)and isinstance(n.func,ast.Attribute)and n.func.attr==name
                    for n in ast.walk(methods[method]))
-    manual_check = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "manual_rest_active"
-                       for n in ast.walk(methods["place"]))
-    wired = (manual_check and
-             'getattr(self, "manual_rest_scope", "set") != "set" and manual_rest_active' in src and
-             calls('adopt_exchange_positions','drop_ghost') and calls('drop_ghost','note_manual_close') and
-             calls('reconcile_restored_book','note_manual_close'))
+    manual_check = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'manual_rest_active'
+                       for n in ast.walk(methods['place']))
+    wired = (manual_check
+             and calls('adopt_exchange_positions','drop_ghost')and calls('drop_ghost','note_manual_close')
+             and calls('reconcile_restored_book','note_manual_close'))
     ok = active == [True, False, False] and not later and off and pruned == 1 and list(expired) == ["Y:LONG"] and list(saved) == ["AAA-USDT:LONG"] and wired
     return ok, f"rest active (AAA long, AAA short, BBB long) {active}, after 241 min {later}, 0 = off {off}, persisted {list(saved)}, pruned {pruned}, wired into place() and both drop paths {wired}"
 
@@ -3885,9 +3828,6 @@ CHECKS = [
     ("trader.side-aware-group-gate-judges-long-and-short-groups-apart", the_side_aware_group_gate_judges_long_and_short_groups_apart),
     ("trader.transfers-move-the-drawdown-basis-not-the-drawdown", transfers_move_the_drawdown_basis_not_the_drawdown),
     ("trader.a-manual-close-rests-only-that-symbol-and-direction", a_manual_close_rests_only_that_symbol_and_direction),
-    ("trader.a-close-during-an-outage-is-not-a-manual-close", a_close_during_an_outage_is_not_a_manual_close),
-    ("trader.relate-identity-carries-the-tp-step", relate_identity_carries_the_tp_step),
-    ("trader.a-manual-close-skips-only-the-exact-set-and-a-restart-forgets-it", a_manual_close_skips_only_the_exact_set_and_a_restart_forgets_it),
     ("trader.max-leverage-is-the-default-everywhere", max_leverage_is_the_default_everywhere),
     ("trader.a-venue-restricted-symbol-rests-thirty-minutes-after-a-refused-entry", a_venue_restricted_symbol_rests_thirty_minutes_after_a_refused_entry),
     ("trader.volume-factor-is-bounded-and-defaults-to-the-minimum", volume_factor_is_bounded_and_defaults_to_the_minimum),

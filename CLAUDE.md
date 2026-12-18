@@ -3,74 +3,13 @@
 ## Standing owner rules (newest first)
 
 - **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
-  Simulator speed (exact, 0 mismatches on 50,876 Set x minute pairs against fresh histories): `stage_eval.grid_at` keeps each Set's `StageHistory` while its closed slice is
-  unchanged and shares learned Auto window floors across rebuilds through the new opt-in `StageHistory(floor_memo=)` (engine default None, live unchanged); 4-13x faster per
-  1-minute slot. Memory bound `CTSG_SIM_HISTORY_CACHE_MB` (default 2000, re-clears only after further growth); `trade_sim.py --gate-chunks` (pooled workers report only
-  their own chunk; `--eval-every 60` = 1-minute cycles), a `steps` dimension. **x01 overlay, top-12 BingX symbols, last 24 h after 48 h, 1-minute cycles: executed PF
-  1.096 on 211 orders, net +5.36 %, 12 of 24 hours positive** (breakout 3.44 / 42, Short Range 1.09 / 76, reversion S 0.32 / 66, flow S 0.03 / 15; long 2.04 / 130, short 0.25 / 81;
-  micro + minimal 0.48 / 154, short + normal 2.61 / 57): one window, no edge claimed. Everything-on grid (8,432 Sets, 80 packs): every pack processes on paper; its gate pass is too
-  slow for 1-minute cycles (stage-grid walk), so no executed figure. Report `reports/trade_sim_12sym_1min_20261218.html`, record `docs/verification/trade-sim-12sym-1min-20261218.md`,
-  tools `scripts/trade_sim_report.py`, `scripts/coverage_replay.py`.
-- **2026-11-27 (latest), owner: "Update x01, symbols 80, non performing configs disabled, Block optimal, vol factor by half, fix all issues".** **Relate defect fixed:** an unscored close (downtime, unverified; 565 of 729 closes live because
-  the container restarts) was stored as an unknown return and made every relation's window "unknown", so no relation could ever qualify (`relate_engine.decide` now judges the newest `lastN` scored returns; check
-  `relate.unscored-closes-do-not-block-qualification`, fails on the old code). Shipped on x01: `symbolCap` 80, `volumeFactor` **0.00625** (`VOLUME_FACTOR_FLOOR` 0.00625; the venue minimum lot still binds), `tpStepsOff` + 5 / 6 / 18 / 29
-  (50-symbol sim, 2 days: PF 0.17 / 0.12 / 0.45 / 0.63 on 47 / 47 / 58 / 63 orders), `packSidesOff` + indications:S (live 0.42 / 19, sim 0.77: the pack is now off on both sides), Block rounds `maxMult` 2 and level 2
-  (the 9 live closes raised by Block lost, PF 0.0, -0.69 USDT; counts 1 + 2, ratio 1.0, Auto stay). Same-window sim: PF 1.07 / 1088 orders, 24 of 48 hours positive: no edge claimed. Revert = the earlier values.
-- **2026-11-27 (later), owner: "Weitere nicht performende configs und trailings deaktivieren, x01 symbols auf 60".** Live x01 engine closes since 11-26 11:14 (150): trailing **0.26 / 73 (-2.2 USDT)**, every
-  trailing pair losing (1.2:1.2 0.00 / 8, 1.2:0.6 0.34 / 9, 1.2:0.7 0.51 / 6), TP step 22 0.18 / 10, 21 0.00 / 6, 13 0.22 / 6, flow LONG 0.32 / 40, indications LONG 0.26 / 18. Shipped on x01: `trailRanges` all off
-  (no trailing Set is built), `tpStepsOff` + 13 / 21 / 22, `packSidesOff` + flow:L / indications:L, `symbolCap` 60. Isolated-PF removal, no counterfactual sim (2026-11-06 caveat); account at 0.76 USDT, so the sample is thin.
-  Fixtures pin trailing back on (`common.overlay`, `trader._signal_book`). Revert = remove those keys.
-- **2026-11-27, owner: "Freigabe ... optimal minstep und mintrailstep, check live x01 history and disable non performing configs", "decrease symbols on live x01 to 30 and enable the working Relate".**
-  Live x01 closes since 11-26 11:14 (148 engine closes, USDT PF / closes): **trailing 0.26 / 73 (-2.22 USDT)** (trail lock 0.0 0.00 / 8, 0.6 0.30 / 10), flow 0.32 / 64, indications 0.37 / 35, reversion 0.46 / 24,
-  SL 0.20 0.33 / 13 (0.30 0.84, 0.75 0.76), TP step 22 0.18 / 10, step 28 3.63 / 8. Shipped on x01: `symbolCap` 30; `volumeByKind` trail 2.0 -> **1.0** (the x2 doubled the worst group's size);
-  `trailMinLockPct` 0 -> **0.2** (no trailing pair that locks under 0.2 %); SL ratio 0.2 off in the Long / Wide ranges; **Block rounds back to the measured setting** (counts 1 + 2, ratio 1.0, level 3, ceiling x4: the 12-level x10 / ratio 2.0
-  setting raised live entries x2.5 after losses while the account fell 4.96 -> 2.34 USDT); Relate (10 policies, trigger every) stays on and raised nothing live yet (rel_mult 1.0). `setMinStep` / `tpStepMin` 2 and `trailStepMin` 12 / `trailMinStep` 3 are kept:
-  the sim (arm C 1.379 / 293 against 1.171 / 284) supports 2, and live has no closes at steps 2-6 to say more. Other defects: another engine closed x01 positions ("external-position-close", 31 in 2 h) - the CTS-A-O desk and the older CTS-G session
-  were told to stop; `ensure_x01.sh` leaked its flock fd into the watchdog, engine and redis it started (the lock stayed held forever): fd 9 is closed for each. Revert = the earlier overlay values.
-- **2026-11-26 (later), owner: "Low-Range indications and strategies ... high freq and success ... test with 12, 12 h trade sims and 25 symbols".** Sim (trade_sim, top 25 symbols fetched, 20 loaded,
-  last 24 h after 48 h pre-history, executed PF / orders / net, halves of 12 h): A current x01 1.171 / 284 / +23.6 % (1.34 / 223, 0.77 / 61); B steps 2 - 6 incl. 5 / 6 + Minimal range 1.210 / 296 / +32.0 %
-  (1.45 / 226, 0.66 / 70); **C = B + SL ratios 0.5 / 0.75 / 1.0 / 1.25: 1.379 / 293 / +47.5 % (1.68 / 219, 0.82 / 74)** - better on both halves with more orders, **shipped on x01** (`tpStepsOff`
-  [7, 9, 19, 30, 31], `setMinStep` / `tpStepMin` 2, `tpRanges.minimal` true, `setSlRatios` [0.5, 0.75, 1.0, 1.25]); it reverses parts of the 2026-11-24 / 25 disables on this evidence. The
-  `shortrange` pack itself traded 1 - 3 orders in every arm: the gain is the low TP steps and SL ratios of the other packs, not the Low-Range signal. Second half still under 1. Revert = the earlier values.
-- **2026-11-26, owner: "Start live x01 now with 60 symbols ... decrease vol factor by half ... make Axis, Block fully work ... run continuously by monitoring".** x01: `symbolCap` 60,
-  `volumeFactor` 0.025 (new explicit floor `VOLUME_FACTOR_FLOOR` 0.025; absent / broken values still size at 0.05), `histLookbackBars` 2880 (sim `qO` 1.145 / 223 / +16.1 % against 1920
-  0.871 / 217 / -16.0 %), **Axis prev 4 only** (the 2026-11-15 measurement: better than all four on both windows; x02 already ran it). Block rounds unchanged (Auto per count, no
-  measured gain beyond it). **Why no orders opened:** this cloud container is reclaimed whenever the session is idle, so the engine lived about 5 minutes per hourly wake-up (it needs
-  about 4 minutes to rebuild before it opens anything). A background keeper loop (`scratchpad/keeper.sh`, about 2 h per run, relaunched on completion) keeps the container and x01 alive; a
-  real host (deploy scripts in `deploy/`) is the lasting fix. Revert = the previous overlay values.
-- **2026-11-25 (latest), owner: "Relate fuer jede Relation, 12 Steigerungen", "12 Stufen pro Lane bis Gewinn, Ratio 2+", "weniger Positionen, hoeheres Auto PF", "100 Symbole, Mindest-Volumenfaktor".**
-  x01: `volumeFactor` **0.05**, `symbolCap` **100**; `minPfStepAutoTol` 5 -> **2** (measured better: C 1.751 / 194 against 1.631 / 188), `minPfStepAutoLow` 1.02 -> **1.15** (unmeasured, owner);
-  Relate: **one policy per source (10), each 12 steps x 1.2 per winning close, ceiling 8 total**, minTrades 12, PF 1.2, maxLossRun 3, stop <= 1.25 TP (x01 and x02; check
-  `relate.shipped-overlays-run-one-independent-policy-per-relation`); Block rounds engine bounds 6 levels / x5 -> **12 / x10** (desk too), x01 count 1 ratio 2.0 to level 12, relations
-  step + set, ceiling x10 (`block_structure.block-rounds-step-to-twelve-levels-under-the-ceiling`); the live multiple stays bounded by `VOLUME_MULT_MAX` 5 for Block and 8 for Relate.
-  Fixed: a minimum-lot retry made the fill exceed the Relate receipt and disabled every raise. **Measured:** `qN` (live overlay, lookback 1920, 48 h, 12 symbols) executed PF 0.871 / 217 orders / -16.0 %
-  against `qT` (lookback 2880) 1.145 / 223 / +16.1 %; `qO` (qN with 2880) decides the lookback. The Relate / Block step-ups are sizing, unmeasured at these levels: they enlarge a winning or losing run, they create no edge.
-  **Relate trigger (owner, same day: "erhoeht JEDE nachfolgende in spezifischen Relation bis N max mit vol Factor X"):** new key `trigger` "win" (earlier rule, a level per winning close, a loss resets; hashed as absent) / "every"
-  (every subsequent order of a qualified relation one level more, whatever the result, up to `steps`, x (1 + ratio) each); x01 / x02 ship "every"; desk select; check `relate.every-trigger-steps-each-subsequent-order-up-to-n`.
-  Revert = the previous overlay values (`relateConfigs` relate-x01, blockRounds count 1 ratio 1.0 level 3 ceiling 4, tolerance 5, low 1.02).
-- **2026-11-25, owner: Relate on x01 ("von 60 auf 12", all relations, last-N by samples, loss in a row).** Engine: sources `configAll` (the same Set over all symbols) and `step` (TP step), `maxLossRun` (longest losing streak inside the last-N window,
-  0 = off; policy identity unchanged when 0), minimum closes 5 and last-N 10 lower bounds, stop ceiling 1.25, identity `step` from `Pulse.place`; desk settings, 20 `relate.*` checks, `trader.relate-identity-carries-the-tp-step`, `src/lib/relate-config.test.ts`,
-  `scripts/relate_x01_study.py`. **Measured (RelateBook driven over stored executed parents, weighted PF with / without Relate, minTrades 12, maxStack <= 2): 8 settings passed development (3 windows incl. the Micro + Minimal + Low-Range sim `qM`),
-  0 held on both confirmation windows; at minTrades 5 and maxStack 3 two settings held (sources direction + step + range, lastN 120, maxLossRun 3: dev 1.196 / 1.170, confirm 1.183 / 1.145 and 0.908 / 0.882) but they raise entries to x3 and read 0.510 / 0.509 on live.**
-  Relate sizes entries, it does not create an edge. **Shipped by the owner's instruction, conservative and unproven:** policy `relate-x01` (sources configAll + step, steps 4, ratio 0.2, shared, lastN 24, minTrades 12, minPf 1.2, maxStack 1.5, maxSlRatio 0.8, maxLossRun 3). Revert = `enabled` false.
-  **Micro + Minimal + shortrange back on (`qM`, 48 h, 12 symbols): executed PF 1.067 / 269 orders / +8.95 % against the current x01 1.145 / 223 / +16.14 %** (first 24 h 0.98 vs 0.87, last 24 h 1.48 vs 1.78; micro 0.24 on 10, minimal 0.98 on 55): the ship rule (better on both halves) is not met, so minimal / micro stay off.
-- **2026-11-25, owner: "Double x01 vol factor."** x01 `volumeFactor` 0.8 -> **1.6** (80 symbols, hot reload). One position is balance x 5 % x 1.6 notional; a stop costs twice what it cost at 0.8. Revert = 0.8.
-- **2026-11-25, owner: "Disable non performing TP on x01 now."** `tpStepsOff` [5, 6, 7, 9, 19, 30, 31] on x01 (7 / 9 / 19 were already off; new: 5, 6, 30, 31). Rule = 2026-11-05 (pooled PF < 0.8 on >= 35 orders,
-  live PF < 1 or no live orders, at least half of the replay windows < 1; sources live x01, B2, qX, qF): step 5 100 orders PF 0.57, 6 76 / 0.54, 30 37 / 0.71, 31 35 / 0.59 (5 / 6 survive only in the Short Range and Signal packs).
-  Mixed or thin, kept: 8 (0.81 on 83), 20 / 21 / 27 / 32 (20-26 orders). Same caveat as 2026-11-06 (isolated-PF removal needs its own counterfactual). Revert = the old list [7, 9, 19].
-- **2026-11-24 (later), owner: "On x01 live: disable non performing SL ratios."** SL ratio 0.5 off everywhere on x01 (pooled over live + sims B2 / X / F: 105 orders, PF 0.62; live 0.41, B2 0.79,
-  F 0.47, X 1.25): `setSlRatios` [0.75, 1.25], `slRatiosByRange` long / wide without 0.5, `signalConfigs` slRatios [0.75] (their 0.5 and 1.0 were the weak ratios: 1.0 pooled 0.65 on 284 orders, off since the earlier
-  disable). Kept: 0.8 (pooled 0.80 on 90, mixed), 1.25 (0.89 on 364, mixed). Counterfactual arm G (also without 0.8) is measured separately. Revert = the old lists.
-- **2026-11-24 (autonomous, after the owner set 3 h): x01 max hold back to 6 h (`timeStopS` 21600).** Counterfactual sim (48 h, 12 symbols, actual x01 overlay with the 2026-11-24 disables; executed PF / orders / net / time exits):
-  3 h 0.844 / 282 / -23.3 % / 93, **6 h 0.972 / 250 / -3.9 % / 18**; first 24 h 0.52 -> 0.80, last 24 h 2.00 -> 1.64 (mixed by half, clearly better overall). The disables themselves against the same Sets
-  before (8,532 Sets, 3 h): 0.831 / 260 -> 0.844 / 282 (first 24 h 0.49 -> 0.52, last 1.81 -> 2.00). Revert = `timeStopS` 10800.
-- **2026-11-24, owner: "Disable all non performing on live x01 Now and double vol factor. And list what was disabled."** x01 `volumeFactor` 0.4 -> **0.8**. Off, by the 2026-11-05
-  rule (pooled PF < 0.8 on >= 35 orders AND every source with orders < 1; sources: live x01 closes, sim B2 5 days, sim qX 2 days): pack `general` (74 orders, PF 0.72; `stratGeneral`
-  false), `reversion` LONG (135, 0.53; new key `packSidesOff` ["reversion:L"]), TP range `minimal` (154, 0.50; `tpRanges.minimal` false), SL ratio 1.0 (210, 0.62;
-  `setSlRatios` [0.5, 0.75, 1.25]), TP steps 7 / 9 / 19 (73 / 37 / 37 orders, 0.73 / 0.66 / 0.36; new key `tpStepsOff` [7, 9, 19]; steps 5 / 6 are inside the minimal range).
-  Not off (mixed signs): flow LONG, reversion as a whole, trailing, SL 1.25, signal packs. Caveat (2026-11-06): removing groups by isolated PF lowered the counterfactual replay then;
-  the removal still needs its own counterfactual sim. Revert = the old values of those keys. Fixtures pin the keys back (`common.overlay`); check
-  `grid.steps-off-and-pack-sides-off-remove-only-those-sets`. Live x01: 8,532 -> 6,910 configured Sets; open positions under removed Sets keep running on their own lane.
+  `trade_sim.py --eval-every 60` = 1-minute cycles; a `steps` dimension (per TP step / trailing pair, also in the stage tables). Simulator speed: this branch's own history reuse
+  (`floor_memo`, exact on 50,876 Set x minute pairs) was dropped in the merge with main, which has its own exact query and Auto-fit caches (`grid_at` result reuse by closed slice +
+  clock key, `StageHistory(floor_cache=)`). **x01 overlay, top-12 BingX symbols, last 24 h after 48 h, 1-minute cycles (measured on the pre-merge code): executed PF 1.096 on 211
+  orders, net +5.36 %, 12 of 24 hours positive** (breakout 3.44 / 42, Short Range 1.09 / 76, reversion S 0.32 / 66, flow S 0.03 / 15; long 2.04 / 130, short 0.25 / 81;
+  micro + minimal 0.48 / 154, short + normal 2.61 / 57): one window, no edge claimed. Everything-on grid (8,432 Sets, 80 packs): every pack processes on paper (`scripts/coverage_replay.py`);
+  its gate pass was too slow for 1-minute cycles, so no executed figure. Report `reports/trade_sim_12sym_1min_20261218.html` (`scripts/trade_sim_report.py`), record
+  `docs/verification/trade-sim-12sym-1min-20261218.md`.
 - **2026-11-17, owner (from CTS-A-O): "use own configs scope" — config-wide last-N windows.** CTS-A-O measured config-wide windows (a configuration's own
   last N results across all symbols) against windows per symbol × side on the same data: executed PF 0.56 -> **1.33**, General / Long executing again (PF 2.79 / 1.82),
   Micro better per symbol (so judged on both there). **CTS-G already judges every Set on one tape of all symbols (`SetBook._tape_at`), per direction: keep it.** Do not cut

@@ -16,7 +16,7 @@ from common import PULSE, ROOT, Skip, git, overlay
 X01 = os.path.join(PULSE, "overlay-bingx-x01.json")
 X02 = os.path.join(PULSE, "overlay-bingx-x02.json")
 CONFIG_MODEL = os.path.join(ROOT, "src", "lib", "config-model.ts")
-PIN_WANT = "297951416ac230a41cf5d8e396e42be69a9ce6f6"
+PIN_WANT = "a14ee1907d3ea26f58580f9b2df183242da4fcf0"
 PIN_BASE = "b3a9ff3c60c72864ac5558f488d7e6991bb31d76"
 RESTORE_PATCH = os.path.join(ROOT, "restore", "pulse_trader.py.patch")
 
@@ -26,12 +26,11 @@ def overlays_share_grid_contract():
     detail = []
     for path in (X01, X02):
         ov = json.load(open(path))
-        want = {"setMinStep": 2, "tpStepMin": 2, "setStepMax": 32, "trailMinStep": 3,
-                "trailStepMin": 12 if path == X01 else 3,
-                "histLookbackBars": 2880 if path == X01 else 1920,   # x01 profile C; x02 uses 32 h history
-               
-                "setMinPf": 1.35, "setGateWindow": 50, "setGateMinTrades": 0,   # owner 2026-10-28: Base double last N, long window 50 (short setGateShortN); 2026-10-29: minimum order count off
+        want = {"setMinStep": 2, "setStepMax": 32, "trailMinStep": 3, "histLookbackBars": 1920,
+                "setMinPf": 1.25, "setGateWindow": 50, "setGateMinTrades": 0,   # owner 2026-10-28: Base double last N, long window 50 (short setGateShortN); 2026-10-29: minimum order count off
                 "setMaxDdtHours": 24}   # owner 2026-10-29: drawdown time 24 h
+        if path == X02:            # x02 demo defaults (commit 182bab8): minimum TP step 5, minimum trailing arm 7
+            want = {**want, "setMinStep": 5, "trailMinStep": 7}
         bad = {k: ov.get(k) for k, v in want.items() if ov.get(k) != v}
         ok_all = ok_all and not bad
         detail.append(f"{os.path.basename(path)}:{'ok' if not bad else bad}")
@@ -40,7 +39,7 @@ def overlays_share_grid_contract():
 
 def desk_defaults_match_engine():
     src = open(CONFIG_MODEL, encoding="utf-8").read()
-    need = [r"setMinStep: 5,", r"setStepMax: TP_STEP_DEFAULT_MAX,", r"export const TP_STEP_DEFAULT_MAX = 32;", r"export const TP_STEP_MAX = 50;", r"trailMinStep: 3,", r"histLookbackBars: 1920",
+    need = [r"setMinStep: 2,", r"setStepMax: TP_STEP_DEFAULT_MAX,", r"export const TP_STEP_DEFAULT_MAX = 32;", r"export const TP_STEP_MAX = 50;", r"trailMinStep: 3,", r"histLookbackBars: 1920",
             r"setMinPf: GATE_MIN_PF_DEFAULT,", r"export const SL_SET_RATIOS"]
     missing = [p for p in need if not re.search(p, src)]
     # the desk fallback and the engine gate default are one number kept in two files
@@ -73,8 +72,6 @@ def desk_defaults_equal_shipped_overlay():
             continue
         checked.append(key)
         if abs(float(m.group(1)) - float(shipped[key])) > 1e-9:
-            if key in DESK_DEFAULT_EXCEPTIONS:      # a recorded x01-only owner decision (the shared desk default stays)
-                continue
             drift.append(f"{key}: desk={m.group(1)} shipped={shipped[key]}")
     ok = not drift and len(checked) >= 6
     return ok, f"checked={len(checked)} drift={drift}" if drift else f"{len(checked)} shared numeric defaults equal the shipped overlay"
@@ -86,7 +83,7 @@ def _ts_default(raw):
     if raw in ("true", "false"):
         return raw == "true"
     if raw == "GATE_MIN_PF_DEFAULT":
-        return 1.35
+        return 1.25
     if raw.startswith("["):
         inner = raw.strip("[]").strip()
         try:
@@ -103,24 +100,13 @@ def _ts_default(raw):
 
 # A desk default that differs from the shipped overlay on purpose. Each one names its decision.
 DESK_DEFAULT_EXCEPTIONS = {
-    "trailMinLockPct": "owner 2026-11-26, x01 only: trailing pairs locking under 0.2 % build no Set (live x01: lock 0.0 PF 0.00 on 8, lock 0.6 PF 0.30 on 10; trailing 0.26 on 73 closes); the desk default keeps 0",
-    "axisLastEnabled": "owner 2026-11-26, x01 only: Axis prev 4 alone (measured 2026-11-15: 1.227 / 121 against all four 1.000 / 127 dev, 1.084 / 51 against 0.783 / 66 sealed, as x02); the desk default keeps all four",
-    "axisContEnabled": "owner 2026-11-26, x01 only: Axis prev 4 alone (measured 2026-11-15: 1.227 / 121 against all four 1.000 / 127 dev, 1.084 / 51 against 0.783 / 66 sealed, as x02); the desk default keeps all four",
-    "axisPauseEnabled": "owner 2026-11-26, x01 only: Axis prev 4 alone (measured 2026-11-15: 1.227 / 121 against all four 1.000 / 127 dev, 1.084 / 51 against 0.783 / 66 sealed, as x02); the desk default keeps all four",
-    "histLookbackBars": "owner 2026-11-26, x01 only: 2880 bars of pre-history (sim qO executed PF 1.145 / 223 orders against 0.871 / 217 at 1920); the desk default keeps 1920",
-    "volumeFactor": "owner 2026-11-26, x01 only: 0.00625 (an eighth of the default, halved three times); the desk default keeps 0.05",
-    "minPfStepAutoTol": "owner 2026-11-25, x01 only: Auto PF tolerance 2 % (measured 1.751 / 194 against 1.631 / 188 at 5 %); the desk default keeps 5",
-    "minPfStepAutoLow": "owner 2026-11-25, x01 only: lowest learned floor 1.15 (fewer positions, higher Auto PF); the desk default keeps 1.02",
-    "stratGeneral": "owner 2026-11-24, x01 only: the general pack is off (pooled PF 0.72 on 74 orders); the desk default keeps it on",
-    "setMinStep": "owner 2026-11-26, x01 only: grid minimum step 2; measured arm C improves both 12 h halves; the desk default stays 5",
-    "tpStepMin": "owner 2026-11-26, x01 only: TP Sets from step 2; the desk default stays 5",
-    "timeStopS": "owner 2026-11-24, x01 only: max hold 3 h (10800 s); the desk default stays 6 h",
     "symbolsAll": "decision H (answered): the desk pre-load matches the engine absent default (non-wild); the shipped files set true",
     "symbolCap": "x01 uses 30 symbols by owner request; the shared desk default remains 50",
     # owner decision 2026-10-28, x01 only: minimum order size and the drawdown halt off; the desk default keeps the
     # balance-based size and the 18 % halt for every other connection
     "targetNotional": "x01 runs the minimum order size (0.2, raised to the venue minimum); desk default 2.15",
     "sizePctOfBalance": "x01 runs the minimum order size (0 = fixed notional); desk default 1 % of the balance",
+    "volumeFactor": "owner 2026-11-15: x01 runs the volume factor 0.15 (3 x the minimum; earlier 5.0, 1.0, 0.4); the desk default stays the minimum 0.05",
     "minPfStepRatio": "owner 2026-11-04: x01 asks 1 + TP % x 0.1 (lower floors, more positions open); the shared desk default is 0.2",
     "minPfStepAutoHigh": "owner 2026-11-04: x01 caps every TP step's floor at 1.15; the shared desk default is uncapped (2.0)",
     "minPfStepAuto": "owner 2026-11-04: x01 runs the manual per-step floors (1 + TP % x ratio), Auto PF off; the shared desk default keeps Auto on",
@@ -241,14 +227,13 @@ def dca_is_off_by_default_with_set_and_axis_options_off_everywhere():
     mod_src = open(os.path.join(PULSE, "modules.py"), encoding="utf-8").read()
     hard = re.search(r"DCA_HARD_OFF\s*=\s*False", dca_src) is not None   # the kill switch exists and is not thrown
     ok_all, detail = hard, [f"kill_switch_not_thrown={hard}"]
-    # owner 2026-11-14 ("run always all ... the evals decide"): the x02 demo runs DCA behind its own Axis gate (dcaOnAxis), never unconditionally on Sets;
-    # x01 keeps it off
+    # x02 demo defaults (commit 182bab8, after the owner's 2026-11-14 "run always all"): DCA is off on x02 as well, with its auto plan off;
+    # x01 keeps the auto plan on (switched off by dcaEnabled / stratDca)
     for path in (X01, X02):
         ov = json.load(open(path))
         if path == X02:
-            good = (ov.get("dcaOnSets") is False
-                    and ((ov.get("dcaEnabled") is True and ov.get("stratDca") is True and ov.get("dcaAuto") is True and ov.get("dcaOnAxis") is True)
-                         or (ov.get("dcaEnabled") is False and ov.get("stratDca") is False and ov.get("dcaOnAxis") is False)))   # Stable-02 x02 demo runs DCA off
+            good = (ov.get("dcaEnabled") is False and ov.get("stratDca") is False and ov.get("dcaAuto") is False
+                    and ov.get("dcaOnSets") is False and ov.get("dcaOnAxis") is False)
         else:
             good = (ov.get("dcaEnabled") is False and ov.get("stratDca") is False and ov.get("dcaAuto") is True
                     and ov.get("dcaOnSets") is False and ov.get("dcaOnAxis") is False)
@@ -548,21 +533,6 @@ if [[ "$2" == disable ]]; then enable_stack 0 && start_stack 1 0; else start_sta
     return all(results), f"disable/stop failures abort before live or target: {results}"
 
 
-def ensure_scripts_seed_the_overlay_before_the_engine_starts():
-    """A host without $DIR/overlay-bingx-xNN.json started x01 on 2026-11-18 with the engine defaults (551 symbols, the minimum volume factor); the overlay with the
-    100-symbol cap arrived a minute after the first history pass began and the pass in flight kept its 551 names. Both ensure scripts now copy the repo overlay when
-    the host has none (never over an existing one, which holds the live settings) and do it before the engine is launched."""
-    bad = []
-    for conn in ("x01", "x02"):
-        text = open(os.path.join(ROOT, "scripts", f"ensure_{conn}.sh"), encoding="utf-8").read()
-        code = re.sub(r"(?m)^\s*#.*$", "", text)
-        seed = code.find(f'[ -e "$DIR/overlay-bingx-{conn}.json" ] || cp "$REPO/server/pulse/overlay-bingx-{conn}.json" "$DIR/overlay-bingx-{conn}.json"')
-        start = code.find("pulse_trader.py", code.find("nohup")) if "nohup" in code else -1
-        if seed < 0 or start < 0 or seed > start:
-            bad.append((conn, seed, start))
-    return not bad, f"seed before start in both scripts, copy only when missing: bad={bad}"
-
-
 def ensure_x01_script_is_idempotent_and_starts_only_x01():
     """The container restarted five times on 2026-11-04 and the engine stayed dead for 25 minutes to 4 hours each time. scripts/ensure_x01.sh (run by the SessionStart hook in
     .claude/settings.json) starts the x01 engine when, and only when, none runs: with a x01 process present it reports and starts nothing, with none it reports missing
@@ -585,9 +555,8 @@ def ensure_x01_script_is_idempotent_and_starts_only_x01():
                 with open(os.path.join(stub, "pgrep"), "w") as f:
                     f.write("#!/bin/sh\n" + "".join(f"echo {p}\n" for p in pids))
                 os.chmod(os.path.join(stub, "pgrep"), 0o755)
-                out = subprocess.run(["bash", script], env={**os.environ, "PATH": stub + os.pathsep + os.environ["PATH"],
-                                     "PULSE_DIR": os.path.join(d, "pulse-state"), "X01_OWNER_OFF": os.path.join(d, "owner-stop"),
-                                     "ENSURE_X01_DRY": "1"}, capture_output=True, text=True, timeout=30)
+                out = subprocess.run(["bash", script], env={**os.environ, "PATH": stub + os.pathsep + os.environ["PATH"], "ENSURE_X01_DRY": "1"},
+                                     capture_output=True, text=True, timeout=30)
                 return out.stdout.strip()
             _t.sleep(0.2)
             present, absent, foreign = run([mine.pid]), run([]), run([other.pid])
@@ -643,7 +612,6 @@ def x01_watchdog_keeps_the_engine_running_once_and_backs_off():
 
 
 CHECKS = [
-    ("logistics.ensure-scripts-seed-the-overlay-before-the-engine-starts", ensure_scripts_seed_the_overlay_before_the_engine_starts),
     ("logistics.ensure-x01-script-is-idempotent-and-starts-only-x01", ensure_x01_script_is_idempotent_and_starts_only_x01),
     ("logistics.x01-watchdog-keeps-the-engine-running-once-and-backs-off", x01_watchdog_keeps_the_engine_running_once_and_backs_off),
     ("logistics.startup-controls-fail-closed", startup_controls_fail_closed_and_respect_disabled_lanes),

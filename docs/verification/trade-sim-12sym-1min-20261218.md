@@ -14,6 +14,12 @@ results ... ensure everything is processing ... list lanes of last N and stages 
 
 ## Performance fixes (exact)
 
+> **Superseded by the merge with main (same day).** Main had meanwhile added its own exact caches (`grid_at` reuses a
+> query while the closed slice, the visible window and the clock key - Auto training hour, drawdown reach - are unchanged;
+> `StageHistory(floor_cache=)` shares Auto fits keyed by tape membership, training slice and fallback) and replaced the
+> gate pool with `--eval-workers`. Items 1, 2 and 4 below were dropped in favour of main's code; the results section was
+> measured on the pre-merge branch. The `steps` dimension was kept.
+
 Profile of the 1-minute gate pass on the x01 grid (644 Sets): about 20 s per minute slot, all of it in
 `stage_grid.StageHistory` (`_Tape.floor`, `_Tape.evidence`, `vector_mask`). `stage_eval.grid_at` built a new stage history
 for every Set at every slot, and each new history re-fitted every hourly Auto window floor of its whole 2-day history.

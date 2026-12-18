@@ -20,12 +20,13 @@ except ImportError:
 
 STAGES = ("base", "main", "real", "exec")
 BASE_LONG = (10, 20, 30, 40, 50)
+BASE_SHORT = (4, 6, 8, 9, 12, 15, 16)  # accept existing saved profiles as well as the current default
+BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
-EXEC_SHORT = LATE_SHORT
+EXEC_SHORT = (20,)
 LAST = (1, 2, 3, 4, 5)
 SIGN_MODES = ("positive", "negative")
-NEGATIVE_SHORT_MAX = 12
 NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
 # Bound each fit on busy Sets. Both halves still need independent sample support.
@@ -74,8 +75,8 @@ class StageGrid:
         if set(raw) - {"enabled", *STAGES}:
             raise ValueError("Unknown stageLastN field")
 
-        def counts(config, key, choices):
-            values = config.get(key, choices)
+        def counts(config, key, choices, defaults=None):
+            values = config.get(key, choices if defaults is None else defaults)
             if not isinstance(values, (tuple, list)) or not values or any(
                 type(n) is not int or n not in choices for n in values
             ) or len(set(values)) != len(values):
@@ -99,10 +100,16 @@ class StageGrid:
             if is_base:
                 longs = counts(config, "long", BASE_LONG)
             long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
-            shorts = counts(config, "short", LATE_SHORT if stage in ("real", "exec") else SHORT)
+            if is_base:
+                shorts = counts(config, "short", BASE_SHORT, BASE_SHORT_DEFAULT)
+            elif stage == "exec":
+                # The terminal short block is the owner's explicit final gate.
+                # Keep the broader supported menu for custom policies, but use
+                # only Short-20 when an enabled grid has no saved choice.
+                shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
+            else:
+                shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
-            if short_modes == ("negative",) and min(shorts) > NEGATIVE_SHORT_MAX:
-                raise ValueError(f"Negative Short requires 4, 8 or 12 in stageLastN.{stage}")
             stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes))
         return cls(longs, tuple(stages))
@@ -112,8 +119,7 @@ class StageGrid:
         modes, shorts, lasts, last_modes, short_modes = self.options[depth]
         longs = self.longs if depth == 0 else tuple(base_long if mode == "inherit" else 0 for mode in modes)
         return tuple(Window(long, short, last, last_mode, short_mode)
-                     for long, short, last, last_mode, short_mode in product(longs, shorts, lasts, last_modes, short_modes)
-                     if short_mode == "positive" or short <= NEGATIVE_SHORT_MAX)
+                     for long, short, last, last_mode, short_mode in product(longs, shorts, lasts, last_modes, short_modes))
 
     def capacities(self) -> tuple[int, ...]:
         product_so_far = 1
@@ -124,13 +130,26 @@ class StageGrid:
         return tuple(counts)
 
     @cached_property
+    def rules(self) -> dict[tuple[int, int], tuple[Window, ...]]:
+        return {(depth, long): self.windows(depth, long)
+                for depth in range(len(STAGES)) for long in (self.longs if depth else (0,))}
+
+    @cached_property
     def sample_bounds(self) -> dict[tuple[int, int], tuple[int, int]]:
         bounds = {}
-        for depth in range(len(STAGES)):
-            for base_long in self.longs if depth else (0,):
-                sizes = [window.need for window in self.windows(depth, base_long)]
-                bounds[depth, base_long] = min(sizes), max(sizes)
+        for key, choices in self.rules.items():
+            sizes = [window.need for window in choices]
+            bounds[key] = min(sizes), max(sizes)
         return bounds
+
+    @cached_property
+    def floor_sizes(self) -> frozenset[int]:
+        sizes = {n for options in self.options for n in (*options.shorts, *options.lasts)}
+        sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
+        return frozenset(sizes.union(self.longs))
+
+    def insufficient(self) -> GridResult:
+        return GridResult((StageCount(evaluated=len(self.rules[0, 0])), *(StageCount() for _ in STAGES[1:])))
 
     def path(self, base_id: str, identity: str) -> Path:
         prefix = base_id + "/"
@@ -194,6 +213,7 @@ class WindowAuto(NamedTuple):
     candidates: tuple[float, ...]
     tolerance: float
     orders_factor: float
+    refit_every: int = 0     # minPfSetAutoEvery: 0 = re-fit every hour; above 0 = only after this many new closed orders of the Set
 
 
 @dataclass(slots=True)
@@ -244,7 +264,6 @@ class GridResult:
     validated_base_ids: tuple[int, ...] = ()
     stream_sizes: tuple[int, ...] = ()
     selected_floors: tuple[tuple[float, ...], ...] = ()
-    axis_stream_tail: tuple[StageOrder, ...] = ()
 
     @property
     def ready(self) -> bool:
@@ -284,16 +303,21 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "prefix_keys")
+                 "learned_floors", "neg_n", "pos_n")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
         self.times = times = tuple(owner.closes[i] for i in ids)
         self.values = values = tuple(owner.nets[i] for i in ids)
         self.gains, self.losses = [0.0], [0.0]
+        # Prefix counts of losing and winning results: a window with none of one kind has exactly 0.0 of it,
+        # which is what math.fsum of an empty selection returns, so the exact repair below can be skipped.
+        self.neg_n, self.pos_n = [0], [0]
         for net in values:
             self.gains.append(self.gains[-1] + max(net, 0.0))
             self.losses.append(self.losses[-1] + max(-net, 0.0))
+            self.neg_n.append(self.neg_n[-1] + (net < 0))
+            self.pos_n.append(self.pos_n[-1] + (net > 0))
         self.sign = 1 if values and all(v > NEG_EPS for v in values) else (
             -1 if values and all(v < -NEG_EPS for v in values) else 0
         )
@@ -301,18 +325,6 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
-        self.prefix_keys: list[int] | None = None
-
-    def prefix_key(self, stop: int) -> int:
-        """A signature of this tape's first `stop` member orders (indices into the owner's closes)."""
-        keys = self.prefix_keys
-        if keys is None:
-            keys, run = [0], 0
-            for i in self.ids:
-                run = hash((run, i))
-                keys.append(run)
-            self.prefix_keys = keys
-        return keys[stop]
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -323,9 +335,11 @@ class _Tape:
         loss = self.losses[end] - self.losses[start]
         # Avoid cancellation of a tiny but nonzero window after large earlier values.
         if self.losses[end] > 0 and loss <= 1e-10 * self.losses[end]:
-            loss = math.fsum(-v for v in self.values[start:end] if v < 0)
+            loss = (math.fsum(-v for v in self.values[start:end] if v < 0)
+                    if self.neg_n[end] != self.neg_n[start] else 0.0)
         if self.gains[end] > 0 and gain <= 1e-10 * self.gains[end]:
-            gain = math.fsum(v for v in self.values[start:end] if v > 0)
+            gain = (math.fsum(v for v in self.values[start:end] if v > 0)
+                    if self.pos_n[end] != self.pos_n[start] else 0.0)
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
@@ -335,45 +349,89 @@ class _Tape:
             return fallback
         lower, upper = auto_set_pf.training_window(when)
         first, stop = bisect_left(self.times, lower), bisect_left(self.times, upper)
+        if policy.refit_every:
+            # sample-paced re-fit: the fit sits on an anchor count of closed orders that depends on the Set's data alone (never on call order)
+            base = size + offset + policy.minimum
+            if stop < base:
+                return fallback
+            stop = base + ((stop - base) // policy.refit_every) * policy.refit_every
+            first = bisect_left(self.times, self.times[stop - 1] - auto_set_pf.TRAINING_HOURS * 3600)
+            upper = float(stop)
         first = max(first, size + offset, stop - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
             return fallback
-        key = size, offset, kind, upper
-        if self.learned_floors is None:
-            self.learned_floors = {}
-        cached = self.learned_floors.get(key)
-        if cached is not None:
-            return cached
-        # A learned floor reads only the tape's members before `stop` (their closes, entries and nets) and the tape's
-        # sign. An owner rebuilt from the same parent history with more closes appended (the simulator's history cache)
-        # hands its predecessors' fits on through floor_memo, so an unchanged prefix is never fitted twice.
-        memo = self.owner.floor_memo
-        if memo is not None:
-            memo_key = (size, offset, kind, upper, self.sign, stop, self.prefix_key(stop))
-            cached = memo.get(memo_key)
+        # A replay can rebuild StageHistory each hour over the same immutable
+        # Set tape. Key shared fits by the exact parent tape membership and
+        # block rule, so quiet hours reuse the causal fit without retaining a
+        # separate history object for every Set. The fit also reads the
+        # training slice [first, stop) (the hour boundary moves it while the
+        # tape stays the same) and the fallback floor: both belong to the key,
+        # or an earlier hour's fit is served (23 of 60 sampled Sets disagreed
+        # with the engine, which fits without this cache).
+        if self.owner.floor_cache is not None:
+            key = size, offset, kind, self.owner.floor_offset, self.ids, first, stop, fallback
+            cached = self.owner.floor_cache.get(key)
             if cached is not None:
-                self.learned_floors[key] = cached
+                self.owner.floor_cache.move_to_end(key)
                 return cached
-        if self.decisions is None:
-            self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
-        pairs = []
-        for i in range(first, stop):
-            lo, hi = self.decisions[i]
-            hi -= offset
-            if hi - lo < size:
-                continue
-            _, gain, loss = self.evidence(size, hi)
-            if kind == "negative":
-                gain, loss = loss, gain
-            if gain > 0 and (kind not in SIGN_MODES or gain - loss > NEG_EPS):
-                pairs.append((gain / loss if loss > 0 else math.inf, self.values[i]))
+        else:
+            # Local cache: this tape is immutable and these bounds identify the
+            # exact sample slice without storing its row identities again.
+            key = size, offset, kind, first, stop
+            if self.learned_floors is None:
+                self.learned_floors = {}
+            cached = self.learned_floors.get(key)
+            if cached is not None:
+                return cached
+        if np is not None and self.numeric is not None and stop - first >= 64:
+            pairs = self.vector_observations(first, stop, size, offset, kind)
+        else:
+            if self.decisions is None:
+                self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
+            pairs = []
+            for i in range(first, stop):
+                lo, hi = self.decisions[i]
+                hi -= offset
+                if hi - lo < size:
+                    continue
+                _, gain, loss = self.evidence(size, hi)
+                if kind == "negative":
+                    gain, loss = loss, gain
+                if gain > 0 and (kind not in SIGN_MODES or gain - loss > NEG_EPS):
+                    pairs.append((gain / loss if loss > 0 else math.inf, self.values[i]))
         fit = auto_set_pf.fit(pairs, policy.minimum, fallback, policy.candidates, policy.tolerance,
                               policy.orders_factor)
         floor = fallback if fit is None else fit
-        self.learned_floors[key] = floor
-        if memo is not None:
-            memo[memo_key] = floor
+        if self.owner.floor_cache is not None:
+            self.owner.floor_cache[key] = floor
+            self.owner.floor_cache.move_to_end(key)
+            while len(self.owner.floor_cache) > 128:
+                self.owner.floor_cache.popitem(last=False)
+        else:
+            self.learned_floors[key] = floor
         return floor
+
+    def vector_observations(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:
+        """Reuse the mask's entry bounds and prefix sums for the causal fit."""
+        starts, ends, gains, losses, _, _ = self.numeric
+        included = np.flatnonzero(ends[first:stop] - starts[first:stop] >= size + offset) + first
+        right = ends[included] - offset
+        left = right - size
+        gain, loss = gains[right] - gains[left], losses[right] - losses[left]
+        # Repair small differences exactly as the scalar evidence reader.
+        repair = ((losses[right] > 0) & (loss <= 1e-10 * losses[right])
+                  | (gains[right] > 0) & (gain <= 1e-10 * gains[right]))
+        for i in np.flatnonzero(repair):
+            _, gain[i], loss[i] = self.evidence(size, int(right[i]))
+        if kind == "negative":
+            gain, loss = loss, gain
+        qualified = gain > 0
+        if kind in SIGN_MODES:
+            qualified &= gain - loss > NEG_EPS
+        gain, loss = gain[qualified], loss[qualified]
+        ratios = np.full(len(gain), np.inf)
+        np.divide(gain, loss, out=ratios, where=loss > 0)
+        return list(zip(ratios.tolist(), (self.values[i] for i in included[qualified])))
 
     def test(self, size: int, end: int, kind: str, entry: float, offset: int = 0) -> Evidence | None:
         evidence = self.evidence(size, end)
@@ -461,6 +519,8 @@ class _Tape:
         first, ends, gains, losses, local_floors, entry_hours = self.numeric
         valid = ends - first >= offset + size
         rows = np.flatnonzero(valid)
+        if not rows.size:
+            return 0
         right = ends[rows] - offset
         left = right - size
         gain, loss = gains[right] - gains[left], losses[right] - losses[left]
@@ -532,17 +592,15 @@ class StageHistory:
                  lookback: float, floor: Callable[[int], float], base_risk: BaseRisk | None = None,
                  main_filter: Callable[[Sequence[float]], bool] | None = None, filter_need: int = 0,
                  entry_floor: Callable[[float], float] | None = None,
-                 window_auto: WindowAuto | None = None, floor_memo: dict | None = None) -> None:
+                 window_auto: WindowAuto | None = None, *,
+                 floor_cache: OrderedDict | None = None, floor_offset: int = 0) -> None:
         self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
-        # Optional, shared only between histories whose orders at equal indices are equal (same parent history, same
-        # rules; later histories only append closes). None = no sharing (the engine's default).
-        self.floor_memo = floor_memo
         self.lookback, self.base_risk = lookback, base_risk
-        sizes = {n for options in grid.options for n in (*options.shorts, *options.lasts)}
-        sizes.update(n for minimum, maximum in grid.sample_bounds.values() for n in range(minimum, maximum + 1))
-        self.floors = {n: floor(n) for n in {*grid.longs, *sizes}}
+        self.floors = {n: floor(n) for n in grid.floor_sizes}
         self.entry_floor = entry_floor
         self.window_auto = window_auto
+        self.floor_cache = floor_cache
+        self.floor_offset = floor_offset
         self._entry_floors = None
         self.main_filter, self.filter_need = main_filter, filter_need
         self._root: _Tape | None = None
@@ -550,7 +608,6 @@ class StageHistory:
         self._views: OrderedDict[Sequence[int], _Tape] = OrderedDict()
         self._children: OrderedDict[tuple[_Tape, int], _Tape] = OrderedDict()
         self._filter_masks: OrderedDict[_Tape, int] = OrderedDict()
-        self._rules = {(i, n): grid.windows(i, n) for i in range(len(STAGES)) for n in ((0,) if i == 0 else grid.longs)}
 
     @property
     def root(self) -> _Tape:
@@ -698,17 +755,11 @@ class StageHistory:
             tape = self.child(tape, tape.child_mask(w, depth))
         return None
 
-    def evaluate(self, now: float, *, streams: bool = False, summary: bool = False,
-                 stream_tail: int = 0, limit: int | None = None) -> GridResult:
-        """Score a stage path, optionally retaining just its aggregate evidence.
-
-        ``summary`` computes the post-stage and validated-Base figures used by
-        reports without materializing the per-order streams and path IDs. Large
-        replay reports need those totals for every Set, while execution only
-        needs the winning Set's streams.
-        """
+    def evaluate(self, now: float, *, streams: bool = False, limit: int | None = None) -> GridResult:
+        right = bisect_left(self.closes, now)
+        if right - bisect_left(self.closes, now - self.lookback, 0, right) < self.grid.sample_bounds[0, 0][0]:
+            return self.grid.insufficient()
         validated_base_mask = 0
-        collect_summary = streams or summary or stream_tail > 0
         root = self._decision_tape(now)
         bounds = self.grid.sample_bounds
 
@@ -721,7 +772,7 @@ class StageHistory:
             nonlocal validated_base_mask
             counts = tuple(StageCount() for _ in STAGES[depth:])
             tally = counts[0]
-            choices = self._rules[depth, base_long]
+            choices = self.grid.rules[depth, base_long]
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start
@@ -773,7 +824,7 @@ class StageHistory:
                     paths[key] = (first, copies + 1)
 
             for (long, mask), (first, copies) in paths.items():
-                if collect_summary and depth == 0:
+                if streams and depth == 0:
                     validated_base_mask |= mask
                 if depth == len(STAGES) - 2 and self.window_auto is None:
                     max_window = bounds[depth + 1, long][1]
@@ -794,12 +845,16 @@ class StageHistory:
         finally:
             walk.cache_clear()
             last_stage.cache_clear()
-        if collect_summary and result.path:
-            related = tuple(self.related_tapes(result.path, root))
-            post = []
-            for tape in related:
+        if streams and result.path:
+            row_ids, post = [], []
+            for tape in self.related_tapes(result.path, root):
                 start, end = tape.indices(now)
                 post.append(tape.evidence(end - start, end))
+                shown = start if limit is None else max(start, end - limit)
+                row_ids.append(tuple(tape.ids[shown:end]))
+            row_ids = tuple(row_ids)
+            blocks, floors = self.selected_blocks(result.path, now, root)
+            selected = tuple(sum(group, Evidence()) for group in blocks)
             low, high = root.indices(now)
             # A Base position can belong to several qualifying First Stage Sets.
             # Preserve its exact membership in each path, but contribute it once
@@ -808,25 +863,6 @@ class StageHistory:
             base_net = [self.nets[i] for i in base_ids]
             base = Evidence(len(base_ids), math.fsum(x for x in base_net if x > 0),
                             math.fsum(-x for x in base_net if x < 0))
-            if not streams:
-                axis_tail: tuple[StageOrder, ...] = ()
-                if stream_tail > 0 and len(related) > 2:
-                    tape = related[2]  # the Real lane judged by the coordinator
-                    start, end = tape.indices(now)
-                    start = max(start, end - stream_tail)
-                    axis_tail = tuple(StageOrder(self.closes[i], self.entries[i], self.nets[i])
-                                      for i in tape.ids[start:end])
-                return GridResult(result.counts, result.path, result.evidence,
-                                  post_evidence=tuple(post), validated_base=base,
-                                  axis_stream_tail=axis_tail)
-            row_ids = []
-            for tape in related:
-                start, end = tape.indices(now)
-                shown = start if limit is None else max(start, end - limit)
-                row_ids.append(tuple(tape.ids[shown:end]))
-            row_ids = tuple(row_ids)
-            blocks, floors = self.selected_blocks(result.path, now, root)
-            selected = tuple(sum(group, Evidence()) for group in blocks)
             return GridResult(result.counts, result.path, result.evidence, self.read_streams(row_ids), row_ids,
                               selected, tuple(post), blocks, base, base_ids, selected_floors=floors)
         return result

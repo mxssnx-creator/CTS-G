@@ -16,7 +16,7 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Forked parallel lane scans (`scanWorkers` 3): one symbol 12.3 s -> 4.4 - 5.3 s, identical rows / aliases / pauses / verdicts.
 - [x] Entry picks read a (pack, type) index instead of filtering 16,844 Sets per call.
 - [x] Load-governor deadlock after a restart (slow cycles shed the history fetch for good) fixed.
-- [ ] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: now the top of the entry path (needs a freshness-aware cache).
+- [ ] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: now the top of the entry path (needs a freshness-aware cache). 2026-12-17: a per-overlay cache of `processing_allows` (gate_reason 5.9 -> 3.5 us) was tried and reverted: it broke `test_stage_grid` (`test_exec_replay_uses_the_live_kind_policy_and_stable_set_rank` mutates `processing_overlay` in place), and the gain was never measured on a running engine. Any cache here must see in-place overlay changes. NOTE: `scripts/test_*.py` are not run by `scripts/regression/run.py`; run them (`python3 -B -m unittest <module>` in `scripts/`) before pushing engine changes.
 - [ ] Open-position path at 60+ positions (x02 06:23: 6.8 s per cycle).
 
 ## Hold time (owner)
@@ -105,5 +105,42 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Full regression 742 / 742 (20 min); npm test; tsc; engine self-test 109 / 109.
 - [x] New checks: forked scans, snapshot cache, pack index, load governor, trailing hold (x2), unverified controls, DCA minimum.
 - [x] Mutants caught: scan fork (3), load critical (1).
-- [ ] Mutants still to run: pack index (timed out under load), trail hold (2).
-- [ ] Full regression again after the chain10 / Tactic decisions; CLAUDE.md record of everything above.
+- [x] Mutants pack index (1) and trail hold (2): all 3 caught, 0 survived (2026-12-17, `mutate.py --only 'pack index|trail hold'`).
+- [x] Full regression on main c838524: 769 pass, 0 fail, 1 skip (298 s, 4 workers), npm test 112/112, typecheck clean (2026-12-17). [ ] CLAUDE.md record of the chain10 / Tactic decisions: still to write.
+
+## Session 2026-12-08: 30 symbols, 3 days, performance and PF retention (owner requests of the day)
+Rules held: executed PF is measured, never forced; development chooses, sealed is read once; on a tie prefer more orders. The two earlier "still open" lists
+above stay open and are carried here by reference (Axis / Block cross-project ports, Tactic catalogue, trend / break long lookbacks, quarter-hour effect,
+Micro strategy, mutants pack index / trail hold, full regression + CLAUDE.md record).
+
+### Done
+- [x] Branch reloaded: `claude/compassionate-cannon-r4dbl4` = origin/main + checklist; draft PR #238 open, CI green, Vercel preview ready.
+- [x] Data: 30 top-volume BingX USDT perps, 72 h of 1m bars (`fetch_audit_market.py`, public API only).
+- [x] Cross-project read (CTS-K-N, CTS-A-O cloned read-only): CTS-K-N's Axis axes and ranges equal CTS-G's (prev 4-12, last 1-4, cont 1-8, pause 1-8); its 30-symbol
+      paper report has Axis PF 3.6 on 901 Base-gated paper positions, Block 0.24 and Normal 0.44: no executed-PF evidence and no Block rule that lifts PF. Nothing to port yet.
+- [x] **Per-Set Auto PF refit pause by samples** (owner): `minPfSetAutoEvery` (engine `SetBook.pf_set_auto_every`, `auto_set_pf.RollingFloors(refit_every)`, simulator
+      `AutoFloors`, desk Settings slider "Auto per Set: re-fit after N new samples"). 0 = hourly (earlier behaviour, bit-identical); above 0 a Set fits once it has
+      its minimal samples, then only after N new closed samples, on an anchor that depends on the data alone (order-free, causal). Check
+      `test_stage_grid.test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper` (passes; zero equals the old fit, fewer fits, forward = backward).
+
+- [x] **Only necessary calcs** (owner): per-Set / per-window Auto fits are keyed by the samples they read (`auto_set_pf.RollingFloors` `(start, end)`, `StageGrid.floor` `(first, stop)`), so an hour in which
+      no order closed re-reads nothing and re-fits nothing (exact: same samples = same fit; 35 `test_stage_grid` tests pass, new check counts one fit over 20 quiet hours).
+      `StageGrid.floor` also takes `WindowAuto.refit_every` (the sample pause) for the grid path that profiled hottest.
+- [x] Other cts-* projects: CTS-A-O and CTS-K-N read: neither has the per-Set Auto PF path (no `minPfSetAutoMin` / `RollingFloors`), nothing to port; no sibling repo was changed.
+
+### Measured performance problem (baseline, 30 symbols x 72 h, 6,668 Sets, 4 CPUs)
+- Replay (signals + lane scans): 17 min. Hold Auto + self-check: about 4 min. **Hourly gate/execution pass: about 13-15 min per simulated hour per worker**
+  (5 of 156 hours in 65 min with 4 forked workers) = projected 8 h: this is the hot path. The full baseline never finished; no executed PF was produced.
+- [x] Sampling profile (8 symbols): of the evaluation, 71 % is `StageGrid.floor` (per-window Auto fit 792 samples + `vector_observations` 1,113) under `child_mask` -> `vector_mask`; a slot costs about 5 min.
+- [ ] Re-measure one slot with the fit keyed by samples and with `minPfSetAutoEvery` 0 / 40 (cache rebuild 5 min first).
+
+### Open (in order)
+- [ ] Fix the evaluation-hour hot paths found by the profile; re-run 30 symbols x 3 days end to end and record the wall time against 17 + 4 + hours x 14 min.
+- [ ] HTML report from the finished run: stages (Base / Main / Real / Real Neg) PF + orders, pack x type, TP step and SL ratio tables, winning / losing symbols.
+- [ ] A/B `minPfSetAutoEvery` 0 / 10 / 20 / 40 on the same cache (executed PF / orders dev + sealed, fit count, wall time); ship a value only if not worse on both.
+- [ ] Axis: arms prev 4 alone, disjoint windows, Axis Sets Auto, per-config scope; Block: rounds auto per count, config-wide scope.
+- [ ] Raise limits where measured safe (symbolCap, maxMult, setStepMax); each one its own arm.
+- [ ] Regression suite + mutants for touched code, `update_restore_pin.py` if `pulse_trader.py` changes, CLAUDE.md standing-rule entry, push, merge PR #238 once green.
+- [ ] Positive executed PF on dev AND sealed: open; not promised, no arm yet shown to deliver it.
+
+- [x] 2026-12-17 sim vs engine: `trade_sim` self-check read 37/60 and 42/60 on main with the x01 overlay. Cause: the shared Auto-PF fit cache in `stage_grid._Tape.floor` was keyed without the training slice (`first`, `stop`) and the fallback floor, so an hour boundary served the earlier hour's fit. Key fixed; test `test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window` fails on the old key. With the fix both windows read 60/60.
