@@ -483,8 +483,12 @@ def main() -> int:
     base_groups = {k: dict(v) for k, v in groups.items()}
     if gate_jobs > 1 and len(slots) >= 2 * gate_jobs:
         import concurrent.futures as _cf, multiprocessing as _mp
-        size = -(-len(slots) // gate_jobs)
-        chunks = [slots[i:i + size] for i in range(0, len(slots), size)]
+        # Later hours cost far more (the Main / Real / Exec lanes have filled): whole hours are dealt round-robin so no worker holds the expensive
+        # end of the window (performance 2026-12-17); each chunk keeps time order and the rows are put back in time order below
+        buckets = sorted({int(t // 3600) for t in slots})
+        owner = {b: j % gate_jobs for j, b in enumerate(buckets)}
+        chunks = [[t for t in slots if owner[int(t // 3600)] == j] for j in range(gate_jobs)]
+        chunks = [c for c in chunks if c]
         def _chunk(i):
             ev, se_ = [], []
             auto_c = sg.AutoFloors(book, tapes)
@@ -505,6 +509,8 @@ def main() -> int:
                     g[f] += v
             for k, m in mins.items():
                 groups[k]["min_n"] = min(groups[k]["min_n"], m)
+        evals.sort(key=lambda e: e["t"])                     # stable: rows of one slot keep their order
+        stage_evals.sort(key=lambda e: e["t"])
         auto.apply(book, slots[-1])
         print(f"evaluation {len(evals)}/{len(slots)} (gate pass in {gate_jobs} workers)", flush=True)
     else:

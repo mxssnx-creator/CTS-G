@@ -429,7 +429,7 @@ def _min_ok(book, e: Dict[str, Any]) -> bool:
 def gate_base(book, tapes: Tapes, st, now: float, coordinate: bool = True):
     """The Base part of gate_metrics: the long, short and minimal windows, the drawdown time and the rank (no stage after Base)."""
     if getattr(book, "stage_grid", None):
-        result = grid_at(book, tapes, st, now)
+        result = grid_at(book, tapes, st, now, streams=False)      # the gate and the rank read the counts only, not the order streams
         base = result.counts[0]
         ok = bool(base.qualified) and book.sl_auto_allows(st) and not book.stop_cap_exceeded(st)
         return ok, result.rank, base.orders, se.pf_of(base.gain, base.loss)
