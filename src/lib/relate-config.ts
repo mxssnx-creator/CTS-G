@@ -9,6 +9,9 @@ export type RelateConfig = {
   ranges?: RelateRange[];
   /** The policy's own raised volume must not be in deficit: a deficit pauses its raises until their paper result earned it back (owner 2026-12-18). */
   guard?: boolean;
+  /** Raise only while these relations themselves pass gatePf (default minPf) on their last N; absent or empty = no gate (2026-12-18). */
+  gate?: RelateSource[];
+  gatePf?: number;
 };
 export const RELATE_RANGES = ["micro", "minimal", "short", "normal", "long", "wide"] as const;
 export type RelateRange = (typeof RELATE_RANGES)[number];
@@ -41,6 +44,12 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
       c.ranges = RELATE_RANGES.filter(r => c.ranges!.includes(r));
     }
     if (c.guard !== undefined && typeof c.guard !== "boolean") throw new Error("Invalid Relate guard");
+    if (c.gate !== undefined && c.gate !== null) {
+      if (!Array.isArray(c.gate) || c.gate.some(s => !RELATE_SOURCES.includes(s))) throw new Error("Invalid Relate gate");
+      c.gate = RELATE_SOURCES.filter(s => c.gate!.includes(s));
+      if (!c.gate.length) delete c.gate;
+    }
+    if (c.gatePf !== undefined && c.gatePf !== null && (typeof c.gatePf !== "number" || !Number.isFinite(c.gatePf) || c.gatePf < 1.000001 || c.gatePf > 100)) throw new Error("Invalid Relate gatePf");
     return { ...c, sources: RELATE_SOURCES.filter(s => c.sources.includes(s)) };
   });
 }

@@ -93,11 +93,12 @@ GRID = {
     "sources": [["config"], ["configAll"], ["range"], ["step"], ["indication"], ["direction"], ["overall"], ["symbol"],
                 ["configAll", "range"], ["indication", "range"], ["config", "symbol"]],
     "ratio": [0.2, 0.4, 1.0],
-    "minPf": [1.1, 1.3, 1.6],
+    "minPf": [1.1, 1.3],
     "lastN": [10, 20, 40],
-    "minTrades": [5, 10],
+    "minTrades": [5],
     "trigger": ["win", "every"],
     "guard": [False, True],
+    "gate": [[], ["configAll"], ["indication"], ["configAll", "indication"]],
 }
 
 
@@ -142,7 +143,7 @@ def main():
         print(f"\n{sum(r['better_both'] for r in results)} of {len(results)} policies at or above 'without' (weighted PF and net) on both halves")
         for r in results[:a.top]:
             c = r["policy"]
-            tag = f"{'+'.join(c['sources'])} r{c['ratio']} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','win')}{' guard' if c.get('guard') else ''}"
+            tag = f"{'+'.join(c['sources'])} r{c['ratio']} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','win')}{' guard' if c.get('guard') else ''}{(' gate ' + '+'.join(c['gate'])) if c.get('gate') else ''}"
             print(("OK " if r["better_both"] else "   ") + f"{tag:<52}", fmt(r["all"]))
             for h, f in zip(("1st", "2nd"), r["halves"]):
                 print(f"      {h}: w {f['w_pf']:.3f} net {f['w_net']:+.2f} raised {f['raised']}")

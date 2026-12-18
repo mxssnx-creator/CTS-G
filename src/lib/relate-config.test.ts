@@ -38,3 +38,12 @@ test("Relate ranges and guard are optional, ordered and validated", () => {
   assert.throws(() => relateConfigs([{ id: "b", ranges: [] }]));
   assert.throws(() => relateConfigs([{ id: "g", guard: "yes" }]));
 });
+
+test("Relate gate is optional, ordered, empty means none, and gatePf is bounded", () => {
+  const [c] = relateConfigs([{ id: "g", gate: ["indication", "configAll"], gatePf: 1.2 }]);
+  assert.deepEqual(c.gate, ["configAll", "indication"]);
+  assert.equal(c.gatePf, 1.2);
+  assert.equal(relateConfigs([{ id: "e", gate: [] }])[0].gate, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", gate: ["nope"] }]));
+  assert.throws(() => relateConfigs([{ id: "b", gatePf: 1 }]));
+});

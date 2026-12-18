@@ -63,6 +63,16 @@ def clean_configs(raw):
             if not isinstance(rg,list) or not rg or any(r not in RANGES for r in rg): raise ValueError('Invalid Relate ranges')
             c['ranges']=[r for r in RANGES if r in rg]
         if 'guard' in c and not isinstance(c['guard'],bool): raise ValueError('Invalid Relate guard')
+        # owner 2026-12-18 ("make Relate process with the performing ones"): `gate` = relations that must themselves qualify (their newest
+        # lastN results at gatePf, default minPf, with minTrades) before any part of the policy raises; a gate relation is recorded and judged,
+        # but adds volume only if it is also a source. Absent / empty = no gate (the earlier identity).
+        if c.get('gate'):
+            g=c['gate']
+            if not isinstance(g,list) or any(x not in SOURCES for x in g): raise ValueError('Invalid Relate gate')
+            c['gate']=[x for x in SOURCES if x in g]
+            if c.get('gatePf') is not None and (not finite(c['gatePf']) or not 1.000001<=c['gatePf']<=100): raise ValueError('Invalid Relate gatePf')
+        else:
+            c.pop('gate',None);c.pop('gatePf',None)
         result.append(c)
     return result
 
@@ -73,6 +83,8 @@ def policy_key(c):
     if c.get('trigger','win')=='win': c={k:v for k,v in c.items() if k!='trigger'}   # the earlier rule keeps its identity
     if c.get('ranges') is None: c={k:v for k,v in c.items() if k!='ranges'}
     if not c.get('guard'): c={k:v for k,v in c.items() if k!='guard'}
+    if not c.get('gate'): c={k:v for k,v in c.items() if k not in ('gate','gatePf')}
+    elif c.get('gatePf') is None: c={k:v for k,v in c.items() if k!='gatePf'}
     return c['id']+':'+hashlib.sha256(json.dumps(c,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
 
 
@@ -95,6 +107,12 @@ def identity_keys(x):
         # owner 2026-11-25: the TP step (any pack) per direction and lane; an identity without a step reads as 'none'
         'step': json.dumps(['step',str(x.get('step','none')),x['side'],lane]),
     }
+
+
+def observed(c):
+    """The relations a policy records: its sources and its gate relations, in SOURCES order."""
+    want=set(c['sources'])|set(c.get('gate') or ())
+    return [x for x in SOURCES if x in want]
 
 
 def stats(values):
@@ -138,8 +156,8 @@ def receipt_parts(receipt):
     updates=[];extra=0.
     for pk,p in policies.items():
         c=clean_configs([p['policy']])[0]
-        if pk!=policy_key(c) or set(p['parts'])!=set(c['sources']): raise ValueError('Relate receipt policy changed')
-        for source in c['sources']:
+        if pk!=policy_key(c) or set(p['parts'])!=set(observed(c)): raise ValueError('Relate receipt policy changed')
+        for source in observed(c):
             part=p['parts'][source];volume=part.get('volume');level=part.get('level');addition=part.get('extra')
             if not finite(volume) or not 0<volume<=MAX_STACK or not finite(addition) or addition<0 or abs(volume-base-addition)>1e-9:
                 raise ValueError('Invalid Relate funded portion')
@@ -205,6 +223,14 @@ class RelateBook:
             if c.get('ranges') is not None and identity.get('range') not in c['ranges']: continue
             pk=policy_key(c);book=self.books.get(pk,{})
             parts={};diagnostics={};local_cap=min(cap,c['maxStack']);eligible=stop_within_ratio(sl,tp,c['maxSlRatio'])
+            gate_ok=True
+            if c.get('gate'):
+                gc={**c,'minPf':c.get('gatePf') or c['minPf']}
+                for source in c['gate']:
+                    rows=[r for r in book.get(source+':'+keys[source],{}).get('rows',[]) if r[0]<now][-c['lastN']:]
+                    gs=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics['gate:'+source]=gs
+                    gate_ok=gate_ok and qualifies(gs,gc)
+                    if source not in c['sources']: parts[source]={'level':0,'extra':0.}
             for source in c['sources']:
                 state=book.get(source+':'+keys[source],{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
@@ -212,7 +238,7 @@ class RelateBook:
                 prev=rows[-1] if rows else None
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
                 won=c.get('trigger','win')=='every' or (known and prev[1] is not None and prev[1]>0)
-                level=min(c['steps'],prev[3]+1) if eligible and qualifies(s,c) and known and won else 0
+                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
                 vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}
             active=[p for p in parts.values() if p['level']>0]
@@ -226,7 +252,7 @@ class RelateBook:
             if c.get('guard') and self.guard_engaged(pk) and requested>0:
                 held=requested;requested=0.
                 for p in parts.values(): p['extra']=0.;p['level']=0
-            receipt['policies'][pk]={'id':c['id'],'policy':c,'parts':parts,'stats':diagnostics,'stopEligible':eligible}
+            receipt['policies'][pk]={'id':c['id'],'policy':c,'parts':parts,'stats':diagnostics,'stopEligible':eligible,'gateOk':gate_ok}
             if held: receipt['policies'][pk]['paperExtra']=held
             requests.append(requested)
         extra=sum(requests);factor=min(1.,max(0.,cap-base)/extra) if extra else 0.

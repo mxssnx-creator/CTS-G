@@ -466,3 +466,28 @@ def guard_pauses_a_policy_in_deficit_until_paper_earns_it_back():
 
 
 CHECKS.append(('relate.guard-pauses-a-policy-in-deficit-until-paper-earns-it-back', guard_pauses_a_policy_in_deficit_until_paper_earns_it_back))
+
+
+def gate_raises_only_while_the_gate_relation_performs():
+    """Owner 2026-12-18 ("make Relate process with the performing ones"): with `gate` ["configAll"], a policy raising on its `direction` relation raises
+    an entry only while the entry's own config (all symbols) qualifies on its newest results; the gate relation adds no volume of its own; an entry
+    of a config that loses stays at volume 1 although its direction qualifies; without `gate` the identity is the earlier one."""
+    base = {"id": "gt", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["direction"], "lastN": 10, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0,
+            "maxSlRatio": 1.25, "trigger": "every"}
+    ident = lambda cfg, sym: {"config": cfg, "symbol": sym, "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Exec",
+                              "range": "micro", "step": 3, "lane": "pos"}
+    b = RelateBook([{**base, "gate": ["configAll"]}]); t = 1000.0
+    for i in range(8):   # config "good" wins, config "bad" loses: the direction relation (both configs) still qualifies (PF 8 x 1 % / 4 x 0.5 %)
+        for cfg, net in (("good", .01), ("bad", -.005)):
+            if cfg == "bad" and i % 2: continue
+            rc = b.decide(ident(cfg, "A-USDT"), t, .003, .005, qualified=True); b.close(rc, f"{cfg}{i}", t + 1, net, accepted=True, final=True); t += 10
+    good = b.decide(ident("good", "B-USDT"), t, .003, .005, qualified=True)
+    bad = b.decide(ident("bad", "B-USDT"), t, .003, .005, qualified=True)
+    plain = RelateBook([base])
+    gate_part = list(good["policies"].values())[0]["parts"].get("configAll", {})
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "gate": []}])[0])
+    ok = good["total"] > 1.0 and bad["total"] == 1.0 and gate_part.get("extra", 1) == 0 and same_id
+    return ok, f"performing config {good['total']}, losing config {bad['total']}; gate part extra {gate_part.get('extra')}; identity kept {same_id}"
+
+
+CHECKS.append(('relate.gate-raises-only-while-the-gate-relation-performs', gate_raises_only_while_the_gate_relation_performs))
