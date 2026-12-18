@@ -16,6 +16,11 @@
   (c) New micro families (own groups, golden unchanged): `absorb`, `imbfade`, `cvdgo` (1m flow / imbalance research), `crsimom` and `treff` (ported from CTS-C, its best
   cross-window Exec record). Screened on 12 symbols x 3 days: none moves price by the 0.12 % cost; the 5m dev leaders flip sign on sealed. None wired into a pack.
   CTS-A-O / CTS-H / CTS-K-N hold no out-of-sample-positive Micro / Minimal / Short config to port. `f_hull` computes only its tail (bit-identical).
+  (e) **Measured (dev 26 h, 12 symbols, resumable trade_sim): `basePfLowSteps` changes nothing executed** -- PF 0.496 / 130 orders / -31.14 % with and
+  without it, identical rows; only 24 of 6,668 Sets are steps 1-4 and their floor was already 1.01 (Micro) or 1.24, Main / Real / Exec unchanged.
+  Weaker half 0.415, 7 of 26 hours positive. Sealed and the 10-day run pending.
+  (f) **Resumable walk**: `trade_sim --checkpoint` (state after every simulated hour) + `STAGE_SYMBOL_CHECKPOINT_DIR` (per-symbol replay); the
+  container stops whenever the session is idle, so long runs only progress while a turn is active (an hourly scheduled turn kept them alive).
   (d) Sims run from a frozen git worktree (`git worktree add`): `trade_sim` aborts when engine files change during a run ("replay inputs changed"). `--eval-every` is the
   reporting listing only (about 90 s per sample over 6,668 Sets); execution gates every order whatever it is set to.
 

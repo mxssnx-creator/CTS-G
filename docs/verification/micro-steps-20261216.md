@@ -59,3 +59,17 @@ On 1m: absorb_n8 / n14 / n21 -0.015 / -0.014 / -0.025 (+5), imbfade_n14 / n21 +0
   Its best lane (1m ADX >= 22 pullback reclaiming EMA 9) settled 11 positions at PF 1.648 with 4 of 240 hours positive. Its "Micro 792 closes at PF 2.37" is a 6-hour
   smoke run carried by one side (Short 732 orders at PF 5.94). Not ported as an edge.
 - **CTS-H**: 185 indication / bracket / direction groups over two 24 h folds, zero net positive in both. **CTS-K-N**: no out-of-sample PF record found.
+
+## Trade sims (resumable walk, 1-minute entry gating, 12 symbols, 3 days 12-13 .. 12-16, x01 overlay, code 2a036af5)
+
+Development window (26 h, 12-15 03:00 .. 12-16 05:00 UTC), executed positions:
+
+| arm | executed PF | orders | net % | first / second half PF (65 / 65 orders) | weaker half | hours with positive net |
+|---|---:|---:|---:|---|---:|---:|
+| `basePfLowSteps` 0.9 (shipped) | 0.496 | 130 | -31.14 | 0.553 / 0.415 | 0.415 | 7 of 26 |
+| without (`enabled` false) | 0.496 | 130 | -31.14 | 0.553 / 0.415 | 0.415 | 7 of 26 |
+
+**Identical.** Only 24 of the 6,668 shipped Sets have a TP step of 1-4 (all base Sets), the floor they ask without the key is 1.01 for 16 of them
+(the Micro range's own floor) and 1.24 for 8, and Main / Real / Exec keep that floor: lowering the Base floor to 0.9 admitted no order that
+reached execution on this data. By type: trailing 0.639 on 105 orders, base 0.465 on 12, Exit 0.0 on 5 (plus 0.084 on 8 of one more type).
+Simulator self-check 60/60 against the engine; replay 12 x 4,320 bars, peak RSS 650 MB. Sealed arms and the 10-day 15-symbol run are still running.
