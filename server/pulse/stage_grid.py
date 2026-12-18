@@ -38,6 +38,9 @@ MAX_WINDOW_OBSERVATIONS = 256
 # asks every entry hour of a Set in order, so an LRU smaller than one walk serves nothing. 300 sampled Sets x 20 minutes: 2048 -> 206,678
 # fits / 24.1 s, unbounded -> 76,566 / 14.6 s, identical verdicts, largest Set 11,188 entries).
 FLOOR_CACHE_SIZE = 16384
+# Child tapes (and with them their masks) kept per StageHistory. The engine keeps 128; the simulator, which evaluates one
+# history at every query minute, raises it (stage_eval): a walk of the x01 grid touches more than 128 children per query.
+CHILD_CACHE_SIZE = 128
 
 
 class Window(NamedTuple):
@@ -695,12 +698,12 @@ class StageHistory:
         view = self._views.get(ids)
         if view is None:
             view = self._views[ids] = _Tape(self, ids)
-            if len(self._views) > 128:
+            if len(self._views) > CHILD_CACHE_SIZE:
                 self._views.popitem(last=False)
         else:
             self._views.move_to_end(ids)
         self._children[key] = view
-        if len(self._children) > 128:
+        if len(self._children) > CHILD_CACHE_SIZE:
             self._children.popitem(last=False)
         return view
 

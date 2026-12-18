@@ -290,6 +290,46 @@ class _GridQuery(NamedTuple):
     streams: bool
 
 
+HISTORY_CACHE_MB = float(os.environ.get("CTSG_SIM_HISTORY_CACHE_MB") or 2000)
+# A kept history is evaluated at every query minute: keep its child tapes and their masks (engine default 128 evicted them
+# on every query of the x01 grid; 4096: 2.3x faster per minute slot, identical answers).
+import stage_grid as _stage_grid
+_stage_grid.CHILD_CACHE_SIZE = int(os.environ.get("CTSG_SIM_CHILD_CACHE") or 4096)
+
+
+def _bound_history_cache(tapes, histories) -> None:
+    """Keep the reused stage histories and shared Auto fits under a resident-memory budget: every few thousand queries,
+    past HISTORY_CACHE_MB of process memory they are dropped (exact: they are rebuilt from the same orders)."""
+    count = tapes.__dict__.get("_exec_grid_history_calls", 0) + 1
+    tapes.__dict__["_exec_grid_history_calls"] = count
+    if count % 4096 or not histories:
+        return
+    def resident_mb():
+        with open("/proc/self/statm", encoding="ascii") as stream:
+            return int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+    try:
+        now_mb = resident_mb()
+    except (OSError, ValueError, IndexError):
+        return
+    # Freed memory is not always returned to the system: clear again only after a further quarter of the budget of
+    # growth, else a process that stays above the budget would rebuild every history on every query.
+    if now_mb <= max(HISTORY_CACHE_MB, tapes.__dict__.get("_exec_grid_history_rss", 0.0) + HISTORY_CACHE_MB / 4):
+        return
+    histories.clear()
+    tapes.__dict__.get("_window_floor_cache", {}).clear()
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+    try:
+        tapes.__dict__["_exec_grid_history_rss"] = resident_mb()
+    except (OSError, ValueError, IndexError):
+        tapes.__dict__["_exec_grid_history_rss"] = now_mb
+
+
 def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
     params = book.stage_params(st.pack, st)
@@ -328,10 +368,23 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
                 floor_item = (columns, policy, OrderedDict())
                 shared[st.idx] = floor_item
             floor_cache = floor_item[2]
-        result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                                   nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
-                                   floor_cache=floor_cache, floor_offset=cutoff).evaluate(
-                                       now, streams=streams, limit=se.PROC_KEEP)
+        # A StageHistory reads only the Set's closed slice and the rules, not the clock: it is kept while no order of
+        # the Set closed or aged out of the history and evaluated again at the new time. (The drawdown part of the clock
+        # key changes every minute once the oldest visible close is older than the drawdown limit.)
+        held = histories = None
+        if source is tapes:
+            histories = tapes.__dict__.setdefault("_exec_grid_history", {})
+            _bound_history_cache(tapes, histories)
+            held = histories.get(st.idx)
+        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, end):
+            history = held[3]
+        else:
+            history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                        nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                        floor_cache=floor_cache, floor_offset=cutoff)
+            if histories is not None:
+                histories[st.idx] = (columns, policy, (cutoff, end), history)
+        result = history.evaluate(now, streams=streams, limit=se.PROC_KEEP)
     cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
 
