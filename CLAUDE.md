@@ -2,6 +2,7 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-18, owner: "Always enable working indications and configs by default."** An indication, signal source, pack or config that is shown to work (post-Base and executed PF better than the current setting on both halves / development AND sealed, with the order count beside it, per the 2026-11-15 selection rule) is switched ON in the shipped defaults the same session: the repo overlays (`overlay-bingx-x01.json` / `-x02.json`), the presets and the desk default; the engine's absent-key default and the fixtures (`common.overlay`) stay as they are so the golden and the checks keep their meaning. Something that does not pass stays opt-in and its record says so. Applying a default to a running engine (copy to `/opt/grok-x01-pulse`) is still a separate, explicit step.
 - **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
   `trade_sim.py --eval-every 60` = 1-minute cycles; a `steps` dimension (per TP step / trailing pair, also in the stage tables). Simulator speed: this branch's own history reuse
   (`floor_memo`, exact on 50,876 Set x minute pairs) was dropped in the merge with main, which has its own exact query and Auto-fit caches (`grid_at` result reuse by closed slice +
