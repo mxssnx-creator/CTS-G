@@ -222,7 +222,49 @@ def signal_entries_hold_their_own_time_exits():
     return ok, f"holds={got} configured_hold_max={b.configured_hold_max}"
 
 
+def the_researched_sources_fire_on_their_pattern():
+    """Owner 2026-12-18 (CTS-H, arXiv 2607.09426): act-breakout / conf-breakout fire on a channel break (with activity / with the slow trend), trend-eff on
+    an efficient move with its trend, qh-fade / qh-follow only on the bar that opens a quarter hour (fade against, follow with its body); a flat series fires nothing."""
+    T = 1791460800000                                           # a quarter-hour boundary
+    n = 120
+    flat = [100.0 + 0.05 * ((i * 7) % 5 - 2) for i in range(n)]
+    def cols(c, vol=None, spike=None):
+        o = [c[0]] + c[:-1]
+        h = [max(a, b) + 0.02 for a, b in zip(o, c)]
+        lo = [min(a, b) - 0.02 for a, b in zip(o, c)]
+        v = list(vol or [10.0] * len(c))
+        if spike is not None:
+            v[spike] = 60.0
+        return h, lo, v, o
+    up = flat[:100] + [100.0 + 0.4 * k for k in range(1, 21)]     # a steady climb out of the range
+    res = {}
+    for src in ("act-breakout", "conf-breakout", "trend-eff"):
+        h, lo, v, o = cols(up, vol=[10.0] * 100 + [40.0] * 20)
+        st = ss.states(up, src, "short", h, lo, v, o, [T + 60000 * i for i in range(n)])
+        res[src] = (max(st[100:]), min(st))
+        h, lo, v, o = cols(flat)
+        res[src + ":flat"] = any(ss.states(flat, src, "short", h, lo, v, o, [T + 60000 * i for i in range(n)]))
+    jump = list(flat)
+    for k in (60, 67):                                           # minute 60 opens a quarter hour (T + 60 min), minute 67 does not
+        jump[k] = jump[k - 1] + 1.5
+        for j in range(k + 1, n):
+            jump[j] += 1.5
+    h, lo, v, o = cols(jump)
+    v[60] = v[67] = 60.0
+    times = [T + 60000 * i for i in range(n)]
+    fade = ss.states(jump, "qh-fade", "short", h, lo, v, o, times)
+    follow = ss.states(jump, "qh-follow", "short", h, lo, v, o, times)
+    ok = (res["act-breakout"][0] == 1 and res["conf-breakout"][0] == 1 and res["trend-eff"][0] == 1
+          and not any(res[k] for k in res if k.endswith(":flat"))
+          and fade[60] == -1 and follow[60] == 1 and fade[59] == 0 and fade[65] == -1 and fade[66] == 0 and fade[67] == 0 and follow[67] == 0)
+    # minute 67's move (same size and volume) is not at a boundary: no event; with the clock shifted by one minute minute 60 is not either
+    no_off_boundary = ss.states(jump[:66] + jump[66:], "qh-fade", "short", h, lo, v, o, [t + 60000 for t in times])
+    ok = ok and no_off_boundary[60] == 0
+    return ok, f"{res}; fade@59/60/67={fade[59]}/{fade[60]}/{fade[67]} follow@60={follow[60]}; shifted clock fade@60={no_off_boundary[60]}"
+
+
 CHECKS = [
+    ("signals-pack.the-researched-sources-fire-on-their-pattern", the_researched_sources_fire_on_their_pattern),
     ("signals-pack.the-long-range-is-slower-and-asked-for-by-name", the_long_range_is_slower_and_asked_for_by_name),
     ("signals-pack.signal-floors-by-range-and-type", signal_floors_by_range_and_type),
     ("signals-pack.signal-entries-hold-their-own-time-exits", signal_entries_hold_their_own_time_exits),

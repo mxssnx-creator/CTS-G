@@ -620,6 +620,8 @@ export const DEFAULT_SIGNAL_SOURCES = ["ema-cross", "macd-cross", "rsi-reversal"
 export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback",
   "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
+  // owner 2026-12-18: CTS-H activity / confirmed breakout and trend efficiency; quarter-hour fade / follow (arXiv 2607.09426)
+  "act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow",
 ] as const;
 export const SIGNAL_RANGES = ["short", "medium", "long"] as const;
 /** An entry without ranges expands to these (engine DEFAULT_RANGES); "long" (owner 2026-12-18) is asked for by name. */
