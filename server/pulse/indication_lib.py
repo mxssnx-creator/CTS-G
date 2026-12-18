@@ -149,11 +149,16 @@ def _agg(rows: Sequence[Row], tf: int) -> List[List[float]]:
         n = len(rows)
         kk = n // tf
         out = []
+        o = [float(r[0]) for r in rows]
+        h = [float(r[1]) for r in rows]
+        l_ = [float(r[2]) for r in rows]
+        c = [float(r[3]) for r in rows]
+        v = [float(r[4]) for r in rows]
+        # column slices: the same floats in the same order as the per-row generators (bit-identical, performance 2026-12-17)
         for j in range(kk):
             hi = n - (kk - 1 - j) * tf
-            blk = rows[hi - tf : hi]
-            out.append([float(blk[0][0]), max(float(b[1]) for b in blk), min(float(b[2]) for b in blk), float(blk[-1][3]),
-                        sum(float(b[4]) for b in blk)])
+            lo = hi - tf
+            out.append([o[lo], max(h[lo:hi]), min(l_[lo:hi]), c[hi - 1], sum(v[lo:hi])])
     out = _AggregatedBars(out)
     m[k] = (rows[0] if len(rows) else None, rows[-1] if len(rows) else None, out)
     return out
@@ -197,19 +202,6 @@ def _wma(vals: Sequence[float], n: int) -> List[float]:
     for i in range(len(vals)):
         lo = max(0, i - n + 1)
         w = vals[lo : i + 1]
-        den = len(w) * (len(w) + 1) / 2.0
-        out.append(sum(map(mul, range(1, len(w) + 1), w)) / den)
-    return out
-
-
-def _wma_at(vals: Sequence[float], n: int, first: int, origin: int = 0) -> List[float]:
-    """_wma(full, n)[origin + first:] where vals = full[origin:] and every window starts at or after origin: the same
-    entries with the same arithmetic (a WMA entry reads only its own window), without computing the earlier ones."""
-    out = []
-    for j in range(max(0, first), len(vals)):
-        i = j + origin
-        lo = max(0, i - n + 1) - origin
-        w = vals[lo : j + 1]
         den = len(w) * (len(w) + 1) / 2.0
         out.append(sum(map(mul, range(1, len(w) + 1), w)) / den)
     return out
@@ -392,16 +384,31 @@ def f_kama(b, n):
     return None
 
 
+def _wma_at(vals: Sequence[float], n: int, i: int) -> float:
+    """_wma(vals, n)[i], the same slice, weights and summation order (bit-identical), without the rest of the vector."""
+    w = vals[max(0, i - n + 1) : i + 1]
+    return sum(map(mul, range(1, len(w) + 1), w)) / (len(w) * (len(w) + 1) / 2.0)
+
+
+def _hull_tail(c: Sequence[float], n: int, k: int = 3) -> List[float]:
+    """The newest k values of the Hull average _wma([2 * _wma(c, n // 2) - _wma(c, n)], sqrt n): only the difference values the
+    outer average reads are computed (performance 2026-12-17: the whole vectors were rebuilt every bar for three values)."""
+    half, m, size = max(2, n // 2), max(2, int(math.sqrt(n))), len(c)
+    first = max(0, size - k - m + 1)
+    d = [2 * _wma_at(c, half, i) - _wma_at(c, n, i) for i in range(first, size)]
+    out = []
+    for i in range(size - k, size):
+        lo = max(0, i - m + 1)
+        w = d[lo - first : i + 1 - first]
+        out.append(sum(map(mul, range(1, len(w) + 1), w)) / (len(w) * (len(w) + 1) / 2.0))
+    return out
+
+
 def f_hull(b, n):
     if len(b) < n + 6:
         return None
     c = _cl(b)
-    m = max(2, int(math.sqrt(n)))
-    # Only h[-3:] is read. Its WMA entries read the last m + 2 values of the inner difference, and each inner entry
-    # reads only its own window of c, so the tail is computed with the identical arithmetic of the full series.
-    start = max(0, len(c) - m - 2)
-    inner = [2 * a - bb for a, bb in zip(_wma_at(c, max(2, n // 2), start), _wma_at(c, n, start))]
-    h = _wma_at(inner, m, len(inner) - 3, start)
+    h = _hull_tail(c, n)
     atr = _atr(b, n)
     if atr <= 0:
         return None
