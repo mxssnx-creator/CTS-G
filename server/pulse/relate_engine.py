@@ -51,7 +51,16 @@ def clean_configs(raw):
         if abs(c['ratio']*5-round(c['ratio']*5)) > 1e-9: raise ValueError('Relate ratios use 0.2 increments')
         if c['mode'] not in ('shared','additive'): raise ValueError('Invalid Relate mode')
         # owner 2026-11-25: 'win' = a level per winning close (a loss resets); 'every' = every subsequent order of the relation one level more, up to steps
-        if c['trigger'] not in ('win','every'): raise ValueError('Invalid Relate trigger')
+        # owner 2026-12-18: 'loss' = a level per losing close of the relation (a win resets) -- used with `active`
+        if c['trigger'] not in ('win','every','loss'): raise ValueError('Invalid Relate trigger')
+        # owner 2026-12-18 ("Relate ... with -Active option where it skips first steps (pos already losing) from optimal count 2-4"):
+        # `active` k = the first k levels of a relation's run are counted but not raised (volume stays at the base); the raise starts at level
+        # k + 1 with one ratio and compounds per further level, up to `steps` (which must exceed k). Absent / 0 = off (the earlier identity).
+        if c.get('active'):
+            x=c['active']
+            if type(x) is not int or not 1<=x<=12 or x>=c['steps']: raise ValueError('Invalid Relate active')
+        else:
+            c.pop('active',None)
         if not isinstance(c['sources'],list) or not c['sources'] or any(s not in SOURCES for s in c['sources']):
             raise ValueError('Invalid Relate sources')
         c['sources']=[s for s in SOURCES if s in c['sources']]
@@ -83,6 +92,7 @@ def policy_key(c):
     if c.get('trigger','win')=='win': c={k:v for k,v in c.items() if k!='trigger'}   # the earlier rule keeps its identity
     if c.get('ranges') is None: c={k:v for k,v in c.items() if k!='ranges'}
     if not c.get('guard'): c={k:v for k,v in c.items() if k!='guard'}
+    if not c.get('active'): c={k:v for k,v in c.items() if k!='active'}
     if not c.get('gate'): c={k:v for k,v in c.items() if k not in ('gate','gatePf')}
     elif c.get('gatePf') is None: c={k:v for k,v in c.items() if k!='gatePf'}
     return c['id']+':'+hashlib.sha256(json.dumps(c,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
@@ -234,12 +244,25 @@ class RelateBook:
             for source in c['sources']:
                 state=book.get(source+':'+keys[source],{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
-                s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s   # unscored closes (downtime, unverified) teach nothing: they no longer poison the window as 'unknown'
+                s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s
+                if c.get('trigger')=='loss':
+                    # trigger 'loss': the relation is qualified on its record BEFORE the current losing run (the run itself is what raises)
+                    allr=[r for r in state.get('rows',[]) if r[0]<now and r[1] is not None];run=0
+                    while run<len(allr) and allr[-1-run][1]<0: run+=1
+                    s=stats([r[1] for r in allr[:len(allr)-run]][-c['lastN']:]);diagnostics[source]=s   # unscored closes (downtime, unverified) teach nothing: they no longer poison the window as 'unknown'
                 prev=rows[-1] if rows else None
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
-                won=c.get('trigger','win')=='every' or (known and prev[1] is not None and prev[1]>0)
+                trig=c.get('trigger','win')
+                won=trig=='every' or (known and prev[1] is not None and (prev[1]<0 if trig=='loss' else prev[1]>0))
                 level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
-                vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
+                skip=c.get('active') or 0
+                if not skip:
+                    vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
+                elif level>skip:
+                    # the first raised level starts from the base (levels 1..skip were counted at the base); later ones compound
+                    vol=min(local_cap,base*(1+c['ratio']) if prev[3]<=skip else (prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]))
+                else:
+                    vol=base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}
             active=[p for p in parts.values() if p['level']>0]
             divisor=max(1,len(active)) if c['mode']=='shared' else 1

@@ -100,11 +100,23 @@ GRID = {
     "guard": [False, True],
     "gate": [[], ["configAll"], ["indication"], ["configAll", "indication"]],
 }
+# owner 2026-12-18: Relate "-Active" -- the first k levels of a run are counted at the base, raises start at level k + 1 (k 2..4)
+GRID_ACTIVE = {
+    "sources": GRID["sources"],
+    "ratio": [0.2, 0.4, 1.0],
+    "minPf": [1.01, 1.1],
+    "lastN": [10, 20, 40],
+    "minTrades": [5],
+    "trigger": ["win", "every", "loss"],
+    "active": [2, 3, 4],
+    "guard": [False, True],
+}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
+    ap.add_argument("--active", action="store_true", help="grid of the Active option (skip the first k levels, k 2..4)")
     ap.add_argument("--ranges", default="", help="comma list of TP ranges allowed to raise (default: every range)")
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--top", type=int, default=25)
@@ -126,8 +138,9 @@ def main():
     if a.policy:
         policies = [json.loads(a.policy)]
     elif a.grid:
-        keys = list(GRID)
-        for combo in itertools.product(*(GRID[k] for k in keys)):
+        grid = GRID_ACTIVE if a.active else GRID
+        keys = list(grid)
+        for combo in itertools.product(*(grid[k] for k in keys)):
             c = dict(zip(keys, combo))
             if c["minTrades"] > c["lastN"]:
                 continue
@@ -143,7 +156,7 @@ def main():
         print(f"\n{sum(r['better_both'] for r in results)} of {len(results)} policies at or above 'without' (weighted PF and net) on both halves")
         for r in results[:a.top]:
             c = r["policy"]
-            tag = f"{'+'.join(c['sources'])} r{c['ratio']} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','win')}{' guard' if c.get('guard') else ''}{(' gate ' + '+'.join(c['gate'])) if c.get('gate') else ''}"
+            tag = f"{'+'.join(c['sources'])} r{c['ratio']} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','win')}{' guard' if c.get('guard') else ''}{(' gate ' + '+'.join(c['gate'])) if c.get('gate') else ''}{(' active ' + str(c['active'])) if c.get('active') else ''}"
             print(("OK " if r["better_both"] else "   ") + f"{tag:<52}", fmt(r["all"]))
             for h, f in zip(("1st", "2nd"), r["halves"]):
                 print(f"      {h}: w {f['w_pf']:.3f} net {f['w_net']:+.2f} raised {f['raised']}")

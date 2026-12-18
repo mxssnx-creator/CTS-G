@@ -491,3 +491,44 @@ def gate_raises_only_while_the_gate_relation_performs():
 
 
 CHECKS.append(('relate.gate-raises-only-while-the-gate-relation-performs', gate_raises_only_while_the_gate_relation_performs))
+
+
+def active_skips_the_first_levels_and_raises_from_level_k_plus_one():
+    """Owner 2026-12-18 ("Relate on Micro, Minimal with -Active option where it skips first steps (pos already losing) from optimal count 2-4"):
+    `active` k counts the first k levels of a relation's run at the base volume and raises from level k + 1 (one ratio, then compounding per level up
+    to `steps`); with trigger 'loss' the levels are the relation's consecutive losing closes (a win resets). active absent / 0 keeps the identity and
+    the earlier sizes; active >= steps is refused."""
+    from relate_engine import RelateBook, clean_configs, policy_key
+    base = {"id": "a", "enabled": True, "steps": 5, "ratio": 1.0, "sources": ["symbol"], "lastN": 40, "minTrades": 5, "minPf": 1.01,
+            "maxStack": 8.0, "maxSlRatio": 1.25}
+    ident = {"config": "c", "symbol": "A-USDT", "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Main-Real",
+             "range": "micro", "step": 3, "lane": "pos"}
+
+    def run(patch, nets):
+        b = RelateBook([{**base, **patch}]); t = 1000.0; out = []
+        for i, net in enumerate(nets):
+            rc = b.decide(ident, t, 0.004, 0.005, qualified=True); out.append(round(rc["total"], 4))
+            b.close(rc, f"p{i}", t + 1, net, accepted=True, final=True); t += 10
+        return out
+    warm = [0.02] * 10
+    every = run({"trigger": "every", "active": 2}, warm[:5] + [0.02] * 6)
+    every0 = run({"trigger": "every"}, warm[:5] + [0.02] * 6)
+    nets = warm + [-0.005, -0.005, -0.005, 0.02, -0.005]
+    loss = run({"trigger": "loss", "active": 2}, nets)
+    loss0 = run({"trigger": "loss"}, nets)
+    # the losing run itself pushes the window PF under the floor (6 x 0.01 against 3 x -0.03): 'loss' qualifies on the record before the run
+    deep = run({"trigger": "loss", "active": 2}, [0.01] * 6 + [-0.03, -0.03, -0.03, 0.01])
+    want_every = [1.0] * 5 + [1.0, 1.0, 2.0, 4.0, 8.0, 8.0]
+    want_every0 = [1.0] * 5 + [2.0, 4.0, 8.0, 8.0, 8.0, 8.0]
+    want_loss = [1.0] * 10 + [1.0, 1.0, 1.0, 2.0, 1.0]
+    want_loss0 = [1.0] * 10 + [1.0, 2.0, 4.0, 8.0, 1.0]
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "active": 0}])[0]) != policy_key(clean_configs([{**base, "active": 2}])[0])
+    try:
+        clean_configs([{**base, "active": 5}]); refused = False
+    except ValueError:
+        refused = True
+    ok = deep[6:] == [1.0, 1.0, 1.0, 2.0] and every == want_every and every0 == want_every0 and loss == want_loss and loss0 == want_loss0 and same_id and refused
+    return ok, f"deep run {deep[6:]}; every+active2 {every[5:]}; every {every0[5:]}; loss+active2 {loss[10:]}; loss {loss0[10:]}; identity {same_id}; active>=steps refused {refused}"
+
+
+CHECKS.append(('relate.active-skips-the-first-levels-and-raises-from-level-k-plus-one', active_skips_the_first_levels_and_raises_from_level_k_plus_one))

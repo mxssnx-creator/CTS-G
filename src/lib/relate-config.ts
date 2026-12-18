@@ -4,7 +4,9 @@ export type RelateConfig = {
   id: string; enabled: boolean; steps: number; ratio: number; mode: "shared" | "additive";
   sources: RelateSource[]; lastN: number; minTrades: number; minPf: number; maxStack: number; maxSlRatio: number; maxLossRun: number;
   /** "win": one level per winning close, a loss resets; "every": every subsequent order of the relation one level more, up to steps (owner 2026-11-25). */
-  trigger: "win" | "every";
+  trigger: "win" | "every" | "loss";
+  /** Active: the first k levels of a run are counted at the base volume, raises start at level k + 1; absent / 0 = off (2026-12-18). */
+  active?: number;
   /** Only entries of these TP ranges raise and teach the policy; absent = every range (owner 2026-12-18). */
   ranges?: RelateRange[];
   /** The policy's own raised volume must not be in deficit: a deficit pauses its raises until their paper result earned it back (owner 2026-12-18). */
@@ -29,7 +31,7 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
     if (typeof c.id !== "string" || !c.id || c.id.length > 64 || ids.has(c.id)) throw new Error("Relate IDs must be unique");
     ids.add(c.id);
     if (typeof c.enabled !== "boolean" || !["shared", "additive"].includes(c.mode)) throw new Error("Invalid Relate mode");
-    if (!["win", "every"].includes(c.trigger)) throw new Error("Invalid Relate trigger");
+    if (!["win", "every", "loss"].includes(c.trigger)) throw new Error("Invalid Relate trigger");
     for (const [key, lo, hi, integer] of [
       ["steps",2,15,true], ["lastN",10,250,true], ["minTrades",5,250,true],
       ["maxLossRun",0,12,true], ["ratio",.2,6,false], ["minPf",1.000001,100,false], ["maxStack",1,8,false], ["maxSlRatio",.01,1.25,false],
@@ -44,6 +46,9 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
       c.ranges = RELATE_RANGES.filter(r => c.ranges!.includes(r));
     }
     if (c.guard !== undefined && typeof c.guard !== "boolean") throw new Error("Invalid Relate guard");
+    if (c.active !== undefined && c.active !== null && c.active !== 0) {
+      if (typeof c.active !== "number" || !Number.isInteger(c.active) || c.active < 1 || c.active > 12 || c.active >= c.steps) throw new Error("Invalid Relate active");
+    } else delete c.active;
     if (c.gate !== undefined && c.gate !== null) {
       if (!Array.isArray(c.gate) || c.gate.some(s => !RELATE_SOURCES.includes(s))) throw new Error("Invalid Relate gate");
       c.gate = RELATE_SOURCES.filter(s => c.gate!.includes(s));
