@@ -3143,6 +3143,10 @@ class SetBook:
         self.config_gate = bool(ov.get("configGate", False))
         self.gate_recovery = bool(ov.get("gateRecovery", False))       # a blocked group / config scope reopens on its Sets' paper results after its last executed one
         self.axis_sets = axis_sets.config_of(ov.get("axisSets"))       # Axis Sets: per configuration and lane, the Auto choice among every Axis setting
+        # owner 2026-12-18 ("make also Axis and Block fully work"): under the stage grid the Exec pick took the Set without asking the Axis, so the
+        # Axis controls were inert. axisOnExec: the Axis (last / prev / cont / pause) judges each Exec candidate on its own Exec stream (st.exe) and
+        # its open positions, as Pulse._scope_choice does without the grid. Off = the earlier Exec pick.
+        self.axis_on_exec = bool(ov.get("axisOnExec", False))
         self.config_gate_n = int(_num("configGateN", 5, 1, 200))
         self.config_gate_pf = _num("configGatePf", 1.0, 0.5, 3.0)
         self.config_gate_hours = _num("configGateHours", 24.0, 1.0, 72.0)

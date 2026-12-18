@@ -662,6 +662,14 @@ def lane_stream_entries(book, tapes: Tapes, st, now: float, lane: str) -> List[T
     return [(ts[k], ents[k], nets[k]) for k in ch[key] if ts[k] >= now - lb]
 
 
+def exec_axis_coord(book, coord):
+    """The Axis coordinator the execution applies: without the stage grid the one given; under the grid only with axisOnExec (Pulse._scope_choice
+    asks the Axis on the Exec candidates only then), else none."""
+    if not getattr(book, "stage_grid", None):
+        return coord
+    return coord if getattr(book, "axis_on_exec", False) else None
+
+
 def axis_judge(book, tapes: Tapes, coord, st, now: float, lane: str, cache: Optional[Dict] = None):
     """The engine's Axis verdict on one Set and lane (Pulse._scope_choice.allows without the open-position cap): coord.judge on the lane's own stream at
     that Set's floor (minPfLinked) or the coordinator's. Returns (allow, last15 PF, floor)."""
@@ -671,6 +679,9 @@ def axis_judge(book, tapes: Tapes, coord, st, now: float, lane: str, cache: Opti
         if c is not None and c[0] <= now < c[1]:
             return c[2]
     rows = [{"t": t, "pnl_pct": v + tapes.cf} for t, v in lane_stream(book, tapes, st, now, lane)]
+    if getattr(book, "stage_grid", None):
+        lo_t = now - evidence_s(book)
+        rows = [r for r in rows if r["t"] >= lo_t]      # the engine reads st.exe inside the evidence window
     windows = book.win(st)
     n = windows.real_neg_n if lane == "neg" else windows.real_n
     floor = float(book.floor_for(n, st.pack, st)) if getattr(coord, "min_pf_linked", True) else None
@@ -1134,7 +1145,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     grid_enabled = bool(getattr(book, "stage_grid", None))
     axis_sizing = None
     if grid_enabled:
-        axis_sizing, axis_pick, axis_coord = axis_pick, None, None
+        # Axis Sets size only under the grid; the Axis itself judges the Exec candidates only with axisOnExec (Pulse._scope_choice does the same)
+        axis_sizing, axis_pick = axis_pick, None
+        axis_coord = exec_axis_coord(book, axis_coord)
     sequences = {}
     for pack in book.packs:
         if grid_enabled:
@@ -1213,7 +1226,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
 
     pre_times: Dict[str, set] = {}
     hour_times: set = set()
-    if (verdict_workers > 1 and grid_enabled and not refresh_s and not both_lanes and hasattr(os, "fork") and hours):
+    # under the grid a Set is a candidate of one lane only (other_lanes is empty), so a per-candidate rule (axisOnExec) reads the same verdicts
+    if (verdict_workers > 1 and grid_enabled and not refresh_s and hasattr(os, "fork") and hours):
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 
