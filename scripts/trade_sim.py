@@ -36,6 +36,7 @@ import collections
 import heapq
 from array import array
 import json
+import hashlib
 import os
 import sys
 import time
@@ -562,7 +563,9 @@ def main() -> int:
                       checkpoint=a.checkpoint or None,
                       checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint")},
                                                  "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str),
-                      verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)))
+                      verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                                          if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
