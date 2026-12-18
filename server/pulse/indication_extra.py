@@ -841,9 +841,37 @@ def _rows_for_tf(tf: int) -> int:
 _aggregate_local = threading.local()
 
 
+def bar_memo_open():
+    """Open a memo for the evaluation of ONE bar (set_engine.bar_signal): every window read inside it is a slice of the same
+    unchanged bars ending on the same row, so a window is identified by its length and the identity of its first, middle and newest
+    row objects. The many names that read the same aggregate or the same trend / breakout result on that bar then compute it once.
+    Returns the previous memo for bar_memo_close (nesting is allowed)."""
+    previous = getattr(_aggregate_local, "bar", None)
+    _aggregate_local.bar = {}
+    return previous
+
+
+def bar_memo_close(previous) -> None:
+    _aggregate_local.bar = previous
+
+
+def _window_id(rows: Sequence[Row]):
+    n = len(rows)
+    return (n, id(rows[0]), id(rows[n // 2]), id(rows[-1])) if n else (0,)
+
+
 def _agg(rows: Sequence[Row], minutes: int) -> List[List[float]]:
     """Causal N-minute bars aligned to the newest row (the newest bar ends on the newest row), as indication_engine does."""
     m = max(1, int(minutes))
+    if m == 1:
+        return _aggregate_rows(rows, 1)    # a fresh copy costs less than its cache key; the values are the same
+    bar = getattr(_aggregate_local, "bar", None)
+    if bar is not None:
+        key = ("agg", m) + _window_id(rows)
+        got = bar.get(key)
+        if got is None:
+            got = bar[key] = _aggregate_rows(rows, m)
+        return got
     cache = getattr(_aggregate_local, "cache", None)
     if cache is None:
         cache = _aggregate_local.cache = OrderedDict()
@@ -903,7 +931,29 @@ def _fit(c: Sequence[float]) -> Tuple[float, float]:
     return sxy / sxx, (sxy * sxy) / (sxx * syy)
 
 
+def _bar_memo(kind, rows, n, tf, args, fn):
+    bar = getattr(_aggregate_local, "bar", None)
+    if bar is None:
+        return fn(rows, n, tf, *args)
+    w = rows[-_rows_for_tf(tf):]
+    key = (kind, n, tf, args) + _window_id(w)
+    if key in bar:
+        return bar[key]
+    out = bar[key] = fn(w, n, tf, *args)
+    return out
+
+
 def trend_signal(rows: Sequence[Row], n: int, tf: int, r2_min: float = 0.55, er_min: float = 0.30) -> Signal:
+    """See _trend_signal; computed once per window and parameters within one bar's evaluation."""
+    return _bar_memo("trend", rows, n, tf, (r2_min, er_min), _trend_signal)
+
+
+def breakout_signal(rows: Sequence[Row], n: int, tf: int, vol_mult: float = 1.1) -> Signal:
+    """See _breakout_signal; computed once per window and parameters within one bar's evaluation."""
+    return _bar_memo("breakout", rows, n, tf, (vol_mult,), _breakout_signal)
+
+
+def _trend_signal(rows: Sequence[Row], n: int, tf: int, r2_min: float = 0.55, er_min: float = 0.30) -> Signal:
     """Quality trend over the last n bars of the tf-minute series: a straight, efficient move (R^2 of the closes against
     time and Kaufman's efficiency ratio both high), the close on the trend side of EMA(n) with EMA(n/2) leading it, and not
     stretched more than 3 ATR from EMA(n). Direction is the slope's; confidence grows with the straightness."""
@@ -930,7 +980,7 @@ def trend_signal(rows: Sequence[Row], n: int, tf: int, r2_min: float = 0.55, er_
     return side, _conf(0.58, 0.25 * (r2 - r2_min) / (1 - r2_min) + 0.15 * (er - er_min), 0.92)
 
 
-def breakout_signal(rows: Sequence[Row], n: int, tf: int, vol_mult: float = 1.1) -> Signal:
+def _breakout_signal(rows: Sequence[Row], n: int, tf: int, vol_mult: float = 1.1) -> Signal:
     """Range breakout on the tf-minute series: the close beyond the prior n-bar extreme, on a bar at least as wide as the
     ATR that closes in the outer 30 % of its own range, out of a range that was not itself a wild swing (prior range under
     4 ATR x sqrt(n)), with volume at least vol_mult x the prior average when volume is reported."""

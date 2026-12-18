@@ -117,6 +117,9 @@ def held(events, keep=6):
     return out
 
 
+WINDOW_LOCAL = ("bb-bounce", "cci-reversal")   # a state reads only its own window: the newest states can be computed alone
+
+
 def _extra_n(source, range_name):
     return _by_range(range_name, 20, 40, 80) if source.startswith("qh-") else _by_range(range_name, 10, 20, 40)
 
@@ -168,7 +171,9 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     return held(events)
 
 
-def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, times=None):
+def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, times=None, newest=None):
+    """Source state per bar. newest=k (window-local sources only) computes just the last k states with the identical
+    arithmetic and leaves the earlier entries 0: a caller that reads only those k gets the same values."""
     if source not in SOURCES or range_name not in RANGES:
         raise ValueError("unsupported Signal source/range")
     if source in EXTRA_SOURCES:
@@ -183,7 +188,8 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "bb-bounce":
         period = _by_range(range_name, 20, 50, 100)
         out = [0] * len(closes)
-        for i in range(period - 1, len(closes)):
+        first = period - 1 if newest is None else max(period - 1, len(closes) - newest)
+        for i in range(first, len(closes)):
             window = closes[i-period+1:i+1]
             # Center first: E[x²]-E[x]² loses all variance on near-flat prices.
             origin = window[0]
@@ -199,7 +205,8 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         period = _by_range(range_name, 14, 20, 40)
         typical = [(h+l+c)/3 for h,l,c in zip(highs,lows,closes)]
         out = [0] * len(closes)
-        for i in range(period-1,len(closes)):
+        first = period - 1 if newest is None else max(period - 1, len(closes) - newest)
+        for i in range(first,len(closes)):
             window = typical[i-period+1:i+1]
             origin = window[0]
             offsets = [x-origin for x in window]
