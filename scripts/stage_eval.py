@@ -427,7 +427,7 @@ def _min_ok(book, e: Dict[str, Any]) -> bool:
 def gate_base(book, tapes: Tapes, st, now: float, coordinate: bool = True):
     """The Base part of gate_metrics: the long, short and minimal windows, the drawdown time and the rank (no stage after Base)."""
     if getattr(book, "stage_grid", None):
-        result = grid_at(book, tapes, st, now)
+        result = grid_at(book, tapes, st, now, streams=False)      # the gate and the rank read the counts only, not the order streams
         base = result.counts[0]
         ok = bool(base.qualified) and book.sl_auto_allows(st) and not book.stop_cap_exceeded(st)
         return ok, result.rank, base.orders, se.pf_of(base.gain, base.loss)
@@ -953,9 +953,96 @@ class AutoFloors:
 
 # ---- phase 3: execution --------------------------------------------------------------------------------------------------
 
+def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack, idx_of, workers: int):
+    """The stage verdict of every Set the execution can ask, computed ahead in forked workers (performance 2026-12-17).
+
+    With the stage grid a verdict is a function of the Set's own tape, the time and the hour's Auto floors only (not of what the execution opened),
+    and the execution re-reads it every minute (cycle 1 min). The minutes it can ask are known before it runs: the hour's first minute for every Set,
+    and each minute a symbol signals a pack for that pack's Sets (a superset: a busy symbol or an early pick skips some). Each worker walks the hours in
+    order (AutoFloors applied per hour, as the execution does) over its share of the Sets and returns, per Set, only the minutes where the verdict
+    changes; the execution reads the value at a minute from there. A minute outside the superset falls back to the in-process verdict."""
+    pack_by_hour: Dict[float, Dict[str, List[float]]] = {}
+    pre_times: Dict[str, set] = {}
+    hour_times = {float(h) + 60.0 for h in hours}
+    for h in hours:
+        per_pack: Dict[str, List[float]] = {}
+        for minute in range(60):
+            t = int(h) + minute * 60
+            entry_t = float(t + 60)
+            for s in names:
+                i = idx_of[s].get(t)
+                if i is None:
+                    continue
+                w, dirs, confs, _ = shadow[s]
+                if i < w:
+                    continue
+                for p in book.packs:
+                    if dirs[p][i] != 0 and confs[p][i] >= cfg["entry_conf"] and book.symbol_allows(p, s):
+                        lst = per_pack.setdefault(p, [])
+                        if not lst or lst[-1] != entry_t:
+                            lst.append(entry_t)
+        pack_by_hour[float(h)] = per_pack
+        for p, ts in per_pack.items():
+            pre_times.setdefault(p, set()).update(ts)
+    load = {st.idx: 24 + sum(len(pack_by_hour[float(h)].get(st.pack, ())) for h in hours) for st in eligible_sets}
+    order = sorted(eligible_sets, key=lambda st: (-load[st.idx], st.idx))
+    # Dynamic claiming: the cost of a Set's walk is not known ahead (it follows how many of its paths qualify), so workers claim small chunks,
+    # heaviest estimate first, from one shared counter until none is left; a fixed split left one worker with most of the work.
+    size = max(1, min(16, len(order) // (max(1, workers) * 8) or 1))
+    chunks = [order[k:k + size] for k in range(0, len(order), size)]
+    import multiprocessing as _mp
+    counter = _mp.Value("i", 0)
+    pipes = []
+    for _ in range(max(1, min(workers, len(chunks)))):
+        r, w_ = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            code = 1
+            try:
+                os.close(r)
+                out: Dict[int, Tuple[List[float], List[Any]]] = {}
+                auto = AutoFloors(book, tapes)
+                while True:
+                    with counter.get_lock():
+                        k = counter.value
+                        counter.value = k + 1
+                    if k >= len(chunks):
+                        break
+                    share = chunks[k]
+                    for st in share:
+                        out[st.idx] = ([], [])
+                    for h in hours:
+                        auto.apply(book, float(h))
+                        per_pack = pack_by_hour[float(h)]
+                        first = float(h) + 60.0
+                        for st in share:
+                            ts_, vs_ = out[st.idx]
+                            for now in [first] + [x for x in per_pack.get(st.pack, ()) if x != first]:
+                                ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
+                                if not vs_ or vs_[-1] != (ok_, key_):
+                                    ts_.append(now)
+                                    vs_.append((ok_, key_))
+                with os.fdopen(w_, "wb") as stream:
+                    pickle.dump(out, stream, protocol=pickle.HIGHEST_PROTOCOL)
+                code = 0
+            finally:
+                os._exit(code)
+        os.close(w_)
+        pipes.append((pid, r))
+    pre: Dict[int, Tuple[List[float], List[Any]]] = {}
+    for pid, r in pipes:
+        with os.fdopen(r, "rb") as stream:
+            data = stream.read()
+        _, status = os.waitpid(pid, 0)
+        if status or not data:
+            raise RuntimeError(f"verdict worker {pid} failed (status {status})")
+        pre.update(pickle.loads(data))
+    return pre, pre_times, hour_times
+
+
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True) -> List[Dict[str, Any]]:
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1012,7 +1099,13 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     # with a per-candidate rule (Axis) a Set open on both lanes is a candidate of each, as the engine lists it; without one the first lane always takes it
     both_lanes = axis_coord is not None or axis_pick is not None
 
+    pre = None              # verdicts computed ahead in forked workers (verdict_workers): {Set idx: (times, values)} of the minutes a verdict changes
+
     def verdict(st, now: float):
+        if pre is not None and now in pre_times.get(st.pack, ()) or pre is not None and now in hour_times:
+            ts, vs = pre[st.idx]
+            j = bisect.bisect_right(ts, now) - 1
+            return vs[j][0], vs[j][1], []
         if not refresh_s:
             c = cache.get(st.idx)
             if c is None or now >= c[0]:
@@ -1044,6 +1137,12 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         for k in ranked_:
             ranked_[k].sort(key=lambda r: r[0], reverse=True)
         return ranked_, valid_
+
+    pre_times: Dict[str, set] = {}
+    hour_times: set = set()
+    if (verdict_workers > 1 and grid_enabled and not refresh_s and not both_lanes and hasattr(os, "fork") and hours):
+        pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
+                                                         idx_of, verdict_workers)
 
     for h in hours:
         if auto.apply(book, float(h)):

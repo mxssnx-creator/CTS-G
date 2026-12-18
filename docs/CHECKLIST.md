@@ -18,6 +18,19 @@ Shipped x02 reference (4 symbols, x02 overlay): executed PF / orders / net **1.0
 - [x] Load-governor deadlock after a restart (slow cycles shed the history fetch for good) fixed.
 - [ ] Per-Set verdict (`is_eligible` -> `gate_reason`) recomputed on every pick: now the top of the entry path (needs a freshness-aware cache). 2026-12-17: a per-overlay cache of `processing_allows` (gate_reason 5.9 -> 3.5 us) was tried and reverted: it broke `test_stage_grid` (`test_exec_replay_uses_the_live_kind_policy_and_stable_set_rank` mutates `processing_overlay` in place), and the gain was never measured on a running engine. Any cache here must see in-place overlay changes. NOTE: `scripts/test_*.py` are not run by `scripts/regression/run.py`; run them (`python3 -B -m unittest <module>` in `scripts/`) before pushing engine changes.
 - [ ] Open-position path at 60+ positions (x02 06:23: 6.8 s per cycle).
+- [x] 2026-12-17 trade_sim hotspots (py-spy on 8 symbols, 1 day prehistory + 1 day; every change bit-identical, pinned by `scripts/test_indicator_speedups.py` and `test_stage_grid`):
+  Hull computed only the three values it reads (was 15 % of the replay, 70 - 110x faster per call); both N-minute aggregations build their columns once
+  (1.6x); the gate and its rank query the stage grid without order streams, and with `--stage-details` the streams query runs first so the gate reuses it
+  (the order had doubled the work); the shared Auto floor cache keys on the tape prefix before the training cut (closes after it no longer refit),
+  a 16-byte digest of it, up to 16,384 fits per Set (2,048 still thrashed under the 1-minute cycle: a walk asks every entry hour in order; 300 Sets x 20
+  minutes 206,678 fits / 24.1 s -> 76,566 / 14.6 s, identical verdicts), plus a per-tape memo (150 Sets x 12 slots 43,638 -> 15,954 fits); the gate pass deals
+  whole hours round-robin to its workers (contiguous blocks left the last worker with about ten times the work). Execution was already per minute
+  (cycle 1 min): with the stage grid a verdict is re-read every 60 s, lazily per pack that signals. The execution's verdicts are now computed ahead
+  in forked workers (`stage_eval.precompute_verdicts`, `execute(verdict_workers=)`, trade_sim passes its eval worker count): the minutes it can ask are
+  known (every hour's first minute, every minute a symbol signals a pack), workers claim chunks of Sets from a shared counter and return only the minutes a
+  verdict changes. 2 hours, 8 symbols: rows identical, 1,451 s -> 798 s (a fixed split by estimated load left one worker with most of the work).
+- [ ] Gate pass, late hours: each slot rebuilds every lane's masks over the whole history (the cost grows with the filled Main / Real / Exec lanes);
+  an incremental mask per Set (append the new closes, keep earlier memberships) is the next step. `--eval-every 3600` cuts the listing 6x.
 
 ## Hold time (owner)
 - [x] Max hold audited: replay = live, an open position keeps its hold, restarts credit the downtime.
