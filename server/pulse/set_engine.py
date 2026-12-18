@@ -4779,7 +4779,7 @@ class SetBook:
 
     def grid_history(self, st: SetState, rows: Sequence[tuple] = (), *,
                      closes: Sequence[float] = (), entries: Sequence[float] = (),
-                     nets: Sequence[float] = ()) -> stage_grid.StageHistory:
+                     nets: Sequence[float] = (), floor_memo: Optional[dict] = None) -> stage_grid.StageHistory:
         params = self.stage_params(st.pack, st)
         if rows:
             cf = cost_as_frac(self.cost_pct)
@@ -4800,7 +4800,8 @@ class SetBook:
                                      tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor)
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
-                                       params.floor_for, risk, main_filter, need, window_auto=auto)
+                                       params.floor_for, risk, main_filter, need, window_auto=auto,
+                                       floor_memo=floor_memo)
 
     def exec_lane_id(self, st: SetState) -> str:
         result = st.exec_grid

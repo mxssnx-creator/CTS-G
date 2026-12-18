@@ -284,7 +284,7 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors")
+                 "learned_floors", "prefix_keys")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
@@ -301,6 +301,18 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
+        self.prefix_keys: list[int] | None = None
+
+    def prefix_key(self, stop: int) -> int:
+        """A signature of this tape's first `stop` member orders (indices into the owner's closes)."""
+        keys = self.prefix_keys
+        if keys is None:
+            keys, run = [0], 0
+            for i in self.ids:
+                run = hash((run, i))
+                keys.append(run)
+            self.prefix_keys = keys
+        return keys[stop]
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -332,6 +344,16 @@ class _Tape:
         cached = self.learned_floors.get(key)
         if cached is not None:
             return cached
+        # A learned floor reads only the tape's members before `stop` (their closes, entries and nets) and the tape's
+        # sign. An owner rebuilt from the same parent history with more closes appended (the simulator's history cache)
+        # hands its predecessors' fits on through floor_memo, so an unchanged prefix is never fitted twice.
+        memo = self.owner.floor_memo
+        if memo is not None:
+            memo_key = (size, offset, kind, upper, self.sign, stop, self.prefix_key(stop))
+            cached = memo.get(memo_key)
+            if cached is not None:
+                self.learned_floors[key] = cached
+                return cached
         if self.decisions is None:
             self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
         pairs = []
@@ -349,6 +371,8 @@ class _Tape:
                               policy.orders_factor)
         floor = fallback if fit is None else fit
         self.learned_floors[key] = floor
+        if memo is not None:
+            memo[memo_key] = floor
         return floor
 
     def test(self, size: int, end: int, kind: str, entry: float, offset: int = 0) -> Evidence | None:
@@ -508,8 +532,11 @@ class StageHistory:
                  lookback: float, floor: Callable[[int], float], base_risk: BaseRisk | None = None,
                  main_filter: Callable[[Sequence[float]], bool] | None = None, filter_need: int = 0,
                  entry_floor: Callable[[float], float] | None = None,
-                 window_auto: WindowAuto | None = None) -> None:
+                 window_auto: WindowAuto | None = None, floor_memo: dict | None = None) -> None:
         self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
+        # Optional, shared only between histories whose orders at equal indices are equal (same parent history, same
+        # rules; later histories only append closes). None = no sharing (the engine's default).
+        self.floor_memo = floor_memo
         self.lookback, self.base_risk = lookback, base_risk
         sizes = {n for options in grid.options for n in (*options.shorts, *options.lasts)}
         sizes.update(n for minimum, maximum in grid.sample_bounds.values() for n in range(minimum, maximum + 1))

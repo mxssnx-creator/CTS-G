@@ -234,6 +234,8 @@ def main() -> int:
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--gate-jobs", type=int, default=min(2, max(1, (os.cpu_count() or 2) - 1)), help="forked workers of the gate pass (slots in contiguous chunks; 1 = serial)")
+    ap.add_argument("--gate-chunks", type=int, default=0, help="contiguous slot chunks of the gate pass (0 = 3 x gate-jobs): later hours "
+                    "hold more history and cost more, so more chunks than workers keep every worker busy")
     ap.add_argument("--out", default="")
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
@@ -335,7 +337,8 @@ def main() -> int:
     for st in book.by_idx:
         keys = [("type", f"{st.pack}/{st.kind}"), ("indication", st.pack), ("configuration", st.id), ("range", f"{st.pack}/{st.kind}/{range_of(st)}"), ("all", "all"),
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
-                ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}")]
+                ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}"),
+                ("step", f"{st.kind}/step {st.step:02d}" if st.kind != "trail" else f"trail/{st.trail_key}")]
         if st.kind != "trail":
             sl = f"{st.price_sl_pct:.2f}%" if st.price_sl_pct else f"{st.sl_ratio:.2f}"
             keys.append(("sl", f"{st.pack}/{st.kind}/sl {sl}"))
@@ -373,7 +376,7 @@ def main() -> int:
                         if not lane.evaluated:
                             continue
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += lane.evaluated
@@ -403,7 +406,7 @@ def main() -> int:
                             continue
                         passed, gain, loss, count = value
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += 1
@@ -480,22 +483,26 @@ def main() -> int:
                 print(f"{progress_label} {len(evals)}/{len(slot_list)} Base={int(hv['valid'])} "
                       f"{'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
     gate_jobs = max(1, int(a.gate_jobs))
-    base_groups = {k: dict(v) for k, v in groups.items()}
     if gate_jobs > 1 and len(slots) >= 2 * gate_jobs:
         import concurrent.futures as _cf, multiprocessing as _mp
-        size = -(-len(slots) // gate_jobs)
+        n_chunks = max(gate_jobs, int(a.gate_chunks) or 3 * gate_jobs)
+        size = max(2, -(-len(slots) // n_chunks))
         chunks = [slots[i:i + size] for i in range(0, len(slots), size)]
         def _chunk(i):
             ev, se_ = [], []
             auto_c = sg.AutoFloors(book, tapes)
             nonlocal auto
             auto = auto_c
+            # A pooled worker runs several chunks: report only this chunk's increments and minima.
+            before = {k: dict(g) for k, g in groups.items()}
+            for g in groups.values():
+                g["min_n"] = 1e9
             gate_slots(chunks[i], ev, se_, progress=True, progress_label=f"gate chunk {i + 1}/{len(chunks)}")
-            delta = {k: {f: v - base_groups[k].get(f, 0.0) for f, v in g.items() if f != "min_n"} for k, g in groups.items()}
+            delta = {k: {f: v - before[k].get(f, 0.0) for f, v in g.items() if f != "min_n"} for k, g in groups.items()}
             mins = {k: g["min_n"] for k, g in groups.items()}
             return ev, se_, delta, mins
         globals()["_GATE_FN"] = _chunk
-        with _cf.ProcessPoolExecutor(max_workers=len(chunks), mp_context=_mp.get_context("fork")) as pool:
+        with _cf.ProcessPoolExecutor(max_workers=min(gate_jobs, len(chunks)), mp_context=_mp.get_context("fork")) as pool:
             parts = list(pool.map(_run_gate_chunk, range(len(chunks))))
         for ev, se_, delta, mins in parts:
             evals.extend(ev); stage_evals.extend(se_)
@@ -649,6 +656,7 @@ def main() -> int:
            "tpranges": [summary(k) for k in sorted(groups) if k[0] == "tprange"],
            "tpranges_all": [summary(k) for k in sorted(groups) if k[0] == "tprange_all"],
            "sides": [summary(k) for k in sorted(groups) if k[0] == "side"],
+           "steps": [summary(k) for k in sorted(groups) if k[0] == "step"],
            "evaluations": evals,
            "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),

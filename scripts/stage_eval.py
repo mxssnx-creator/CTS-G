@@ -314,6 +314,42 @@ def tape_source(tapes, idx: int, now: float, lookback_s: float):
 
 
 
+HISTORY_CACHE_MB = float(os.environ.get("CTSG_SIM_HISTORY_CACHE_MB") or 2000)
+
+
+def _bound_history_cache(tapes, hist_cache) -> None:
+    """Keep the reused stage histories under a resident-memory budget: every few thousand queries, past
+    HISTORY_CACHE_MB of process memory the cache (histories and their floor memos) is dropped. Exact: a dropped
+    history is rebuilt from the same orders, only slower."""
+    count = tapes.__dict__.get("_exec_grid_history_calls", 0) + 1
+    tapes.__dict__["_exec_grid_history_calls"] = count
+    if count % 4096 or not hist_cache:
+        return
+    try:
+        with open("/proc/self/statm", encoding="ascii") as stream:
+            resident_mb = int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+    except (OSError, ValueError, IndexError):
+        return
+    # Freed memory is not always returned to the system: clear again only after the process grew by a quarter of the
+    # budget since the last clear, else a process that stays above the budget would rebuild every history every time.
+    floor_mb = max(HISTORY_CACHE_MB, tapes.__dict__.get("_exec_grid_history_rss", 0.0) + HISTORY_CACHE_MB / 4)
+    if resident_mb > floor_mb:
+        hist_cache.clear()
+        tapes.__dict__.get("_exec_grid_query", {}).clear()
+        import gc
+        gc.collect()
+        try:
+            import ctypes
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):
+            pass
+        try:
+            with open("/proc/self/statm", encoding="ascii") as stream:
+                tapes.__dict__["_exec_grid_history_rss"] = int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+        except (OSError, ValueError, IndexError):
+            tapes.__dict__["_exec_grid_history_rss"] = resident_mb
+
+
 def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True, summary: bool = False,
             axis_tail: int = 0):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
@@ -330,8 +366,30 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True, summary
         return item[1]
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
-    result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                               nets=[v - tapes.cf for v in gross[cutoff:end]]).evaluate(
+    # The StageHistory of a Set depends only on its closed slice and the book's rules, not on `now`: its tapes, masks and
+    # learned floors (keyed by their training hour) are reused while no order closed or aged out, as the live scorer keeps
+    # one history between scoring passes. A 1-minute cycle re-evaluates every Set 60 times an hour on mostly the same slice.
+    hist_cache = tapes.__dict__.setdefault("_exec_grid_history", {})
+    _bound_history_cache(tapes, hist_cache)
+    auto_on = book.grid_auto_enabled()
+    auto_policy = ((book.grid_auto_fallback(st)[0], book.pf_set_auto_min, tuple(book.step_auto_candidates()),
+                    book.pf_step_auto_tol, book.pf_auto_factor) if auto_on else None)
+    # Everything grid_history reads (the hourly Auto model objects are not among it: they only set the floor in params).
+    hist_key = (cutoff, end, id(close), book.stage_grid, params, tapes.cf, book.sl_auto_allows(st),
+                book.stop_cap_exceeded(st), auto_policy)
+    # Learned window floors read only the closed orders and the Auto policy, not the stage rules' fixed floors.
+    memo_key = (cutoff, id(close), book.stage_grid, params.lookback_s, tapes.cf, auto_policy)
+    held = hist_cache.get(st.idx)
+    if held is not None and held[0] == hist_key and held[2] is close:
+        history = held[1]
+    else:
+        # Learned window floors read only a prefix of a tape: histories of the same Set with the same start (cutoff) share
+        # them (stage_grid._Tape.floor checks the exact prefix of member orders it reads).
+        memo = held[3] if held is not None and held[4] == memo_key and held[2] is close else {}
+        history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                    nets=[v - tapes.cf for v in gross[cutoff:end]], floor_memo=memo)
+        hist_cache[st.idx] = (hist_key, history, close, memo, memo_key)
+    result = history.evaluate(
                                    now, streams=streams, summary=summary, stream_tail=axis_tail,
                                    limit=se.PROC_KEEP)
     cache[st.idx] = (key, result, detail_level)

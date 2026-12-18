@@ -223,8 +223,9 @@ class StageGridTest(unittest.TestCase):
                                     slot_cap=lambda *_args, **_kwargs: 1,
                                     axes={})
         tapes.__dict__.pop("_exec_grid_query", None)
+        tapes.__dict__.pop("_exec_grid_history", None)
         with patch.object(stage_eval_module, "axis_judge", wraps=stage_eval_module.axis_judge) as axis_checks, \
-                patch.object(book, "grid_history", wraps=book.grid_history) as grid_builds:
+                patch.object(sg.StageHistory, "evaluate", autospec=True, side_effect=sg.StageHistory.evaluate) as grid_builds:
             axis_blocked = execute(book, [symbol], {symbol: bars}, {symbol: dates}, shadow, tapes, [hour],
                                    axis_coord=deny_axis, refresh_s=120)
         self.assertFalse([r for r in axis_blocked if "set" in r])
@@ -607,6 +608,33 @@ class StageGridTest(unittest.TestCase):
                                      lambda _: 1.12, window_auto=policy)
         self.assertEqual(unaffected.root.floor(4, 2, "pf", at + 30), probe[0])
         self.assertEqual(sg._Tape(sg_auto, tuple(range(10))).floor(4, 2, "pf", at), 1.12)
+
+    def test_shared_floor_memo_equals_fresh_histories_as_closes_append(self):
+        """A history rebuilt with more closes appended, sharing its predecessor's learned floors (floor_memo), scores every
+        decision exactly as a fresh history; reusing one history across later decision times is exact too."""
+        rng = random.Random(1217)
+        rows = [(i * 240.0, i * 240.0 - rng.choice((60, 180, 420, 900)),
+                 rng.choice((.021, .017, -.011, -.038, .013, -.006, .009))) for i in range(260)]
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        grid = sg.StageGrid.from_settings({})
+        lookback = 3600 * 6
+        memo, compared, reused = {}, 0, None
+        def summary(result):
+            return (tuple((c.evaluated, c.qualified, c.sample_full, c.orders, round(c.gain, 12), round(c.loss, 12))
+                          for c in result.counts), result.path, result.evidence, result.post_evidence, result.validated_base)
+        for now in range(12 * 3600, 260 * 240, 180):
+            end = sum(1 for c, _, _ in rows if c < now)
+            part = rows[:end]
+            fresh = sg.StageHistory(grid, *zip(*part), lookback, lambda _: 1.12, window_auto=policy)
+            shared = sg.StageHistory(grid, *zip(*part), lookback, lambda _: 1.12, window_auto=policy, floor_memo=memo)
+            if reused is None or len(reused.closes) != end:
+                reused = shared
+            expected = summary(fresh.evaluate(now, summary=True))
+            self.assertEqual(summary(shared.evaluate(now, summary=True)), expected)
+            self.assertEqual(summary(reused.evaluate(now, summary=True)), expected)
+            compared += 1
+        self.assertGreater(compared, 80)
+        self.assertGreater(len(memo), 0)
 
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})

@@ -2,6 +2,15 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
+  Simulator speed (exact, 0 mismatches on 50,876 Set x minute pairs against fresh histories): `stage_eval.grid_at` keeps each Set's `StageHistory` while its closed slice is
+  unchanged and shares learned Auto window floors across rebuilds through the new opt-in `StageHistory(floor_memo=)` (engine default None, live unchanged); 4-13x faster per
+  1-minute slot. Memory bound `CTSG_SIM_HISTORY_CACHE_MB` (default 2000, re-clears only after further growth); `trade_sim.py --gate-chunks` (pooled workers report only
+  their own chunk; `--eval-every 60` = 1-minute cycles), a `steps` dimension. **x01 overlay, top-12 BingX symbols, last 24 h after 48 h, 1-minute cycles: executed PF
+  1.096 on 211 orders, net +5.36 %, 12 of 24 hours positive** (breakout 3.44 / 42, Short Range 1.09 / 76, reversion S 0.32 / 66, flow S 0.03 / 15; long 2.04 / 130, short 0.25 / 81;
+  micro + minimal 0.48 / 154, short + normal 2.61 / 57): one window, no edge claimed. Everything-on grid (8,432 Sets, 80 packs): every pack processes on paper; its gate pass is too
+  slow for 1-minute cycles (stage-grid walk), so no executed figure. Report `reports/trade_sim_12sym_1min_20261218.html`, record `docs/verification/trade-sim-12sym-1min-20261218.md`,
+  tools `scripts/trade_sim_report.py`, `scripts/coverage_replay.py`.
 - **2026-11-27 (latest), owner: "Update x01, symbols 80, non performing configs disabled, Block optimal, vol factor by half, fix all issues".** **Relate defect fixed:** an unscored close (downtime, unverified; 565 of 729 closes live because
   the container restarts) was stored as an unknown return and made every relation's window "unknown", so no relation could ever qualify (`relate_engine.decide` now judges the newest `lastN` scored returns; check
   `relate.unscored-closes-do-not-block-qualification`, fails on the old code). Shipped on x01: `symbolCap` 80, `volumeFactor` **0.00625** (`VOLUME_FACTOR_FLOOR` 0.00625; the venue minimum lot still binds), `tpStepsOff` + 5 / 6 / 18 / 29
