@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from itertools import product
+import os
 import math
 import re
 import weakref
@@ -300,10 +301,15 @@ BYTE_BITS = tuple(tuple(bit for bit in range(8) if byte & (1 << bit)) for byte i
 BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence[float], float, int, int], bool]
 
 
+# Shared Auto fits kept per Set (LRU). One evaluation of a Set reads about 1,000 - 2,500 fits on the x01 grid: 128 kept
+# none of them from one minute to the next. Only the simulator passes a cache.
+FLOOR_CACHE_SIZE = int(os.environ.get("CTSG_FLOOR_CACHE_SIZE") or 4096)
+
+
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n")
+                 "learned_floors", "neg_n", "pos_n", "prefixes")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
@@ -325,6 +331,7 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
+        self.prefixes: dict[int, tuple] | None = None
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -369,7 +376,15 @@ class _Tape:
         # or an earlier hour's fit is served (23 of 60 sampled Sets disagreed
         # with the engine, which fits without this cache).
         if self.owner.floor_cache is not None:
-            key = size, offset, kind, self.owner.floor_offset, self.ids, first, stop, fallback
+            # The fit reads only the members before `stop`: their decision bounds bisect entries that precede their own
+            # closes, so they never reach a later member. A tape that only gained later closes keeps its fits.
+            # One prefix object per tape and stop, shared by its keys (a tape holds a few thousand fits).
+            if self.prefixes is None:
+                self.prefixes = {}
+            prefix = self.prefixes.get(stop)
+            if prefix is None:
+                prefix = self.prefixes[stop] = tuple(self.ids[:stop])
+            key = size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)
@@ -405,7 +420,7 @@ class _Tape:
         if self.owner.floor_cache is not None:
             self.owner.floor_cache[key] = floor
             self.owner.floor_cache.move_to_end(key)
-            while len(self.owner.floor_cache) > 128:
+            while len(self.owner.floor_cache) > FLOOR_CACHE_SIZE:
                 self.owner.floor_cache.popitem(last=False)
         else:
             self.learned_floors[key] = floor

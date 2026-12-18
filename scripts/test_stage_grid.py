@@ -196,6 +196,60 @@ class StageGridTest(unittest.TestCase):
             grid_at(book, tapes, st, now + 3600)
             self.assertEqual(len(fit_calls), first_count)
 
+    def test_grid_query_keeps_the_history_while_no_order_closes_at_minute_cycles(self):
+        """Once the oldest visible close is older than the drawdown limit the clock key is the time itself, so the query
+        cannot be reused at 1-minute cycles; the StageHistory (closed slice and rules only) is kept and evaluated again,
+        and every answer equals a history built from nothing."""
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 3000, "histLookbackAuto": False, "setMaxDdtHours": 2,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}})
+        st = book.by_idx[0]
+        now = 48 * 3600.0
+        closes = [now - 60 * i for i in range(200, 0, -1)]
+        entries = [t - 30 for t in closes]
+        gross = [.02 if i % 5 else -.012 for i in range(len(closes))]
+        tapes = SimpleNamespace(by_set={st.idx: (closes, entries, gross)}, cf=.001)
+        params = book.stage_params(st.pack, st)
+        self.assertEqual(book.grid_clock_key(params, now, closes[0])[1], now, "the probe needs the per-minute clock")
+
+        def summary(result):
+            return (tuple(asdict(c) for c in result.counts), str(result.path), result.ready)
+
+        with patch.object(book, "grid_history", wraps=book.grid_history) as history:
+            answers = [grid_at(book, tapes, st, now + 60 * k, streams=False) for k in range(3)]
+            self.assertEqual(history.call_count, 1)
+        for k, answer in enumerate(answers):
+            fresh = SimpleNamespace(by_set=tapes.by_set, cf=tapes.cf)
+            self.assertEqual(summary(answer), summary(grid_at(book, fresh, st, now + 60 * k, streams=False)))
+
+    def test_shared_auto_fit_survives_closes_appended_after_its_training_stop(self):
+        """A fit reads the tape's members before its training stop only; a rebuilt history with later closes appended
+        reuses it from the shared cache and gets the floor a history without the cache fits."""
+        rng = random.Random(1218)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(140)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        when = 11 * 3600 + 30                      # training stop: the 132 closes before 11:00
+        cache, fit_calls, original = OrderedDict(), [], auto_set_pf.fit
+
+        def record(pairs, *args):
+            fit_calls.append(tuple(pairs))
+            return original(pairs, *args)
+
+        with patch.object(auto_set_pf, "fit", side_effect=record):
+            shorter = sg.StageHistory(grid, *zip(*rows[:134]), 4 * 3600, lambda _: 1.12, window_auto=policy,
+                                      floor_cache=cache, floor_offset=0)
+            value = shorter.root.floor(4, 2, "pf", when)
+            self.assertEqual(len(fit_calls), 1)
+            longer = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy,
+                                     floor_cache=cache, floor_offset=0)
+            self.assertEqual(longer.root.floor(4, 2, "pf", when), value)
+            self.assertEqual(len(fit_calls), 1)
+        alone = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.12, window_auto=policy)
+        self.assertEqual(alone.root.floor(4, 2, "pf", when), value)
+
     def test_signal_cache_compresses_and_skips_an_unchanged_write(self):
         with tempfile.TemporaryDirectory() as dirname:
             file = Path(dirname) / "signal.pkl"
