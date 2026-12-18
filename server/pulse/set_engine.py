@@ -428,6 +428,20 @@ def drawdown_time(rows: Sequence[Dict[str, Any]], now: Optional[float] = None) -
     }
 
 
+def base_low_steps_of(raw: Any) -> Optional[Tuple[int, float]]:
+    """The overlay's basePfLowSteps {"maxStep": 1..10, "pf": 0.5..2.0}: (max step, Base minimum PF), or None (absent, unreadable or off).
+    Owner 2026-12-16: steps 1-4 may pass Base at 0.9, under MIN_PF_FLOOR, which bounds every other gate."""
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return None
+    try:
+        step, pf = int(raw.get("maxStep", 4)), float(raw.get("pf", 0.9))
+    except (TypeError, ValueError):
+        return None
+    if not (1 <= step <= 10) or not (0.5 <= pf <= 2.0) or pf != pf:
+        return None
+    return step, pf
+
+
 def processed_flag(ts: Sequence[float], nets: Sequence[float], gpre: Sequence[float], lpre: Sequence[float], entry_t: float,
                    gate_window: int, gate_min: int, floor: float, max_dd_s: float, lookback_s: float, lo_floor: int = 0,
                    consistency: float = 0.0) -> bool:
@@ -578,6 +592,7 @@ class StageParams:
     long_floor: float = 0.0         # the minimum PF of a window longer than the last bound
     real_neg_n: int = 0             # Real Negative lane: its own last N (lastNByRange realNegN); 0 = the Real window real_n
     negative_filter: Optional[Dict[str, Any]] = None  # own Main / Real recent-loss veto, never inverted PnL
+    base_floor: float = 0.0         # basePfLowSteps: the Base stage's own minimum PF for the lowest TP steps (0 = the floor); Main / Real / Exec keep theirs
     exec_n: int = 0                 # execGateN: the last step before execution -- the newest exec_n results of the lane's Real Set at the same floor (0 = off)
 
     def floor_for(self, n: int) -> float:
@@ -755,8 +770,8 @@ def stage_chain(ts: Sequence[float], ents: Sequence[float], nets: Sequence[float
     bis = bisect.bisect_left
     lb, full = P.lookback_s, (P.full_window or P.disjoint)
     bl, bs, bm = P.base_long, P.base_short, P.base_min_n
-    gm, floor = (bl if full else P.gate_min), P.floor_for(bl)  # strict means the complete Base window too
-    floor_s = P.floor_for(bs) if bs else floor
+    gm, floor = (bl if full else P.gate_min), (P.base_floor or P.floor_for(bl))  # strict means the complete Base window too
+    floor_s = (P.base_floor or P.floor_for(bs)) if bs else floor
     short_lo, short_hi = floor_s - 1e-4, floor_s + 1e-4
     s_need, m_need = (bs if full else 1), (bm if full else 1)
     pos_pre = neg_pre = None
@@ -2437,6 +2452,8 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
     return packed
 
 
+
+
 class SetBook:
     def __init__(self) -> None:
         self.stage_grid: Optional[stage_grid.StageGrid] = None
@@ -2515,6 +2532,7 @@ class SetBook:
         self.fresh_s = 0.0              # live sets 2 x refresh_s: a Set not evaluated in that time is not valid; sim keeps 0
         self.rotation_s = 0.0
         self.pf_step_auto_low = STEP_PF_AUTO_LOW_DEFAULT
+        self.base_low = None
         self.pf_step_auto_high = STEP_PF_AUTO_HIGH_DEFAULT
         self.pf_range_floor: Dict[str, float] = {}      # minPfByRange: a flat minimum PF for every Set of a TP range (absent: the per-step floor)
         self.pf_auto_defaults: Dict[str, float] = {}
@@ -2694,7 +2712,7 @@ class SetBook:
                               self.trail_armed_free, self.pack_ranges,
                               self.hold_auto_min, self.hold_auto_max,
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
-                              self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high,
+                              self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high, getattr(self, "base_low", None),
                               self.pf_auto_defaults, self.pf_range_floor,
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
@@ -3177,6 +3195,7 @@ class SetBook:
         self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0))))   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
         # the lowest floor Auto may choose (minPfStepAutoLow): live x02 2026-11-03 showed Auto at 1.00 for most steps above 1.6 %, under MIN_PF_FLOOR
         self.pf_step_auto_low = max(1.0, min(2.0, float(num(ov, "minPfStepAutoLow", STEP_PF_AUTO_LOW_DEFAULT))))
+        self.base_low = base_low_steps_of(ov.get("basePfLowSteps"))
         self.pf_step_auto_high = max(self.pf_step_auto_low, min(2.0, float(num(ov, "minPfStepAutoHigh", STEP_PF_AUTO_HIGH_DEFAULT))))
         self.pf_range_floor = pf_range_floors_of(ov.get("minPfByRange"))
         self.pf_auto_defaults = pf_range_floors_of(ov.get("autoPfDefaultByRange", auto_set_pf.DEFAULT_FALLBACKS))
@@ -4376,6 +4395,7 @@ class SetBook:
         gate_cutoff = now - params.lookback_s
         left = shown = gate = right = 0
         first_visible = math.inf
+        aged = 0
         for symbol in symbols:
             cols = self._hist_rows[symbol].get(st.id)
             if cols is None:
@@ -4391,9 +4411,10 @@ class SetBook:
             shown += bisect.bisect_left(cols.t, cutoff, a, b)
             if c < b:
                 first_visible = min(first_visible, cols.t[c])
+                aged += bisect.bisect_right(cols.t, now - params.max_dd_s, c, b) - c
         # The same boundary sums on unchanged, ordered columns mean the same
         # membership: a moving boundary crosses rows in one direction only.
-        clock = self.grid_clock_key(params, now, first_visible) if held_paths or right - gate >= self.stage_grid.sample_bounds[0, 0][0] else None
+        clock = self.grid_clock_key(params, now, first_visible, aged) if held_paths or right - gate >= self.stage_grid.sample_bounds[0, 0][0] else None
         return (left, shown, gate, right, clock, params.lookback_s, params.floor, params.size_floors, params.long_floor, held_paths)
 
     def _replay_symbol(self, symbol: str, hist: Dict[str, List[Dict[str, Any]]], now: float, on_step: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
@@ -4975,6 +4996,18 @@ class SetBook:
             return self.size_long_pf
         return self.pack_min_pf.get(pack, self.min_pf)
 
+    def base_low_floor(self, st: Optional["SetState"]) -> float:
+        """basePfLowSteps (owner 2026-12-16): the Base stage's minimum PF of a Set whose TP step is at most maxStep (0 = none applies). Base only: Main,
+        Real, Real Negative and Exec keep floor_of."""
+        low = getattr(self, "base_low", None)
+        if low is None or st is None or self.step_bucket(st) > low[0]:
+            return 0.0
+        return low[1]
+
+    def base_floor_for(self, n: int, pack: str, st: Optional["SetState"] = None) -> float:
+        """The minimum PF a Base window of n orders asks: basePfLowSteps for the lowest TP steps, else floor_for."""
+        return self.base_low_floor(st) or self.floor_for(n, pack, st)
+
     def win(self, st: Optional["SetState"]) -> LastN:
         """The last-N windows of one Set: its TP range's lastNByRange values (owner 2026-11-04: stages and last N independent per config), the global ones for what is
         not set. A short window stays under shortMaxRatio of its long window; the Real Negative window follows the Real one unless set."""
@@ -5019,7 +5052,7 @@ class SetBook:
                            full_window=self.stage_full, main_min_n=self.main_min_n, main_min_positive=self.main_min_positive,
                            negative_filter=policy.get("negativeFilter"),
                            base_min_both=self.base_min_both, main_min_both=self.main_min_both,
-                           base_min_avg=self.base_min_avg, main_min_avg=self.main_min_avg, exec_n=self.exec_n)
+                           base_min_avg=self.base_min_avg, main_min_avg=self.main_min_avg, exec_n=self.exec_n, base_floor=self.base_low_floor(st))
 
     def _chain_of(self, st: SetState, full: Sequence[tuple], capture_evidence: bool = False,
                   now: Optional[float] = None, relation_rows: bool = False) -> Dict[str, Any]:
@@ -5078,14 +5111,21 @@ class SetBook:
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
-                                       floor_cache=floor_cache, floor_offset=floor_offset)
+                                       floor_cache=floor_cache, floor_offset=floor_offset, base_floor=params.base_floor)
 
-    def grid_clock_key(self, params: StageParams, now: float, first_visible: float) -> tuple:
-        """Time inputs that can change a verdict with the same closed evidence."""
+    def grid_clock_key(self, params: StageParams, now: float, first_visible: float, aged: Optional[int] = None) -> tuple:
+        """Time inputs that can change a verdict with the same closed evidence.
+
+        The drawdown-time rule (_base_tail_ok) flips only when now reaches a visible close time + max_dd_s (the window's first close or an equity high,
+        both close times). With `aged` = the number of visible closes at or before now - max_dd_s, equal keys mean the same verdict; without it the key
+        is now itself (correct, never reused)."""
         hour = auto_set_pf.training_window(now)[1] if self.grid_auto_enabled() else None
         # No Base long window can reach a drawdown limit before its
         # oldest visible close can reach it. Consistency is tape-only.
-        drawdown = now if params.max_dd_s <= params.lookback_s and now - first_visible >= params.max_dd_s else None
+        if params.max_dd_s <= params.lookback_s and now - first_visible >= params.max_dd_s:
+            drawdown = ("aged", aged) if aged is not None else now
+        else:
+            drawdown = None
         return hour, drawdown
 
     def exec_lane_id(self, st: SetState) -> str:
@@ -5391,11 +5431,11 @@ class SetBook:
         st.avg_dd_s = float(dd["avgS"])
         st.dd_episodes = int(dd["episodes"])
         # each Base window on its own (the stage verdict is their conjunction; the per-window figures count each separately)
-        floor_ = self.floor_for(w.base_long, st.pack, st)                   # every window asks the minimum PF of its own size
+        floor_ = self.base_floor_for(w.base_long, st.pack, st)              # every window asks the minimum PF of its own size
         st.base_long_ok = (not self.stop_cap_exceeded(st) and st.gate_n >= self.base_need(st) and st.gate_pf + 1e-9 >= floor_ and st.max_dd_s < self.max_dd_s
                            and not (self.consistency_pf > 0 and min(st.gate_pf_old, st.gate_pf_new) + 1e-9 < self.consistency_pf))
         st.base_short_ok = (bool(w.base_short) and st.base_short_n >= (w.base_short if self.stage_full else 1)
-                            and ((sum(sw)<0) if not self.base_short_positive else st.base_short_pf + 1e-9 >= self.floor_for(w.base_short, st.pack, st)))
+                            and ((sum(sw)<0) if not self.base_short_positive else st.base_short_pf + 1e-9 >= self.base_floor_for(w.base_short, st.pack, st)))
         if self.stage_grid and st.exec_grid and st.exec_grid.selected_evidence:
             base, *derived = st.exec_grid.selected_evidence
             st.gate_n, st.gate_gp, st.gate_gl = base
@@ -5476,13 +5516,13 @@ class SetBook:
         w = self.win(st)
         if st.gate_n < self.base_need(st):
             return "n<min"
-        if st.gate_pf + 1e-9 < self.floor_for(w.base_long, st.pack, st):
+        if st.gate_pf + 1e-9 < self.base_floor_for(w.base_long, st.pack, st):
             return "pf<min"
         if self.consistency_pf > 0 and min(st.gate_pf_old, st.gate_pf_new) + 1e-9 < self.consistency_pf:
             return "unstable"        # passed on the whole window but not on both halves of it
         if st.max_dd_s >= self.max_dd_s:
             return "ddt"
-        if w.base_short and (st.base_short_n < (w.base_short if self.stage_full else 1) or ((st.base_short_gp >= st.base_short_gl) if not self.base_short_positive else st.base_short_pf + 1e-9 < self.floor_for(w.base_short, st.pack, st))):
+        if w.base_short and (st.base_short_n < (w.base_short if self.stage_full else 1) or ((st.base_short_gp >= st.base_short_gl) if not self.base_short_positive else st.base_short_pf + 1e-9 < self.base_floor_for(w.base_short, st.pack, st))):
             return "short"           # the Base short window (setGateShortN) fails: both Base windows must pass
         if self.fresh_s > 0 and time.time() - st.evaluated_at > self.fresh_limit():
             return "stale"

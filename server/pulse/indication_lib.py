@@ -1393,6 +1393,119 @@ def f_mpull(b, n):
     return None
 
 
+def _signed_vol(b, k):
+    """Close-location signed volume of the newest k bars: sum of v x (2 x (c - l) / (h - l) - 1), a 1m proxy of taker imbalance; and the total volume."""
+    sv = tv = 0.0
+    for r in b[-k:]:
+        h, lo, c, v = float(r[1]), float(r[2]), float(r[3]), float(r[4])
+        tv += v
+        if h > lo:
+            sv += v * (2.0 * (c - lo) / (h - lo) - 1.0)
+    return sv, tv
+
+
+def f_absorb(b, n):
+    """Absorption (research: order-book imbalance reverses at extremes, arXiv 2502.18625 / 2602.00776): the newest close makes an n-bar extreme while the
+    signed volume of the last 3 bars points the other way (buyers' push absorbed at a high, sellers' at a low) -> trade the reversal."""
+    if len(b) < n + 4:
+        return None
+    c = _cl(b)
+    prior = c[-n - 1 : -1]
+    sv, tv = _signed_vol(b, 3)
+    if tv <= 0:
+        return None
+    imb = sv / tv
+    if c[-1] > max(prior) and imb <= -0.2:
+        return -1, _conf(0.58, min(0.2, (-imb - 0.2) * 0.5))
+    if c[-1] < min(prior) and imb >= 0.2:
+        return 1, _conf(0.58, min(0.2, (imb - 0.2) * 0.5))
+    return None
+
+
+def f_imbfade(b, n):
+    """Imbalance fade (maker-side contrarian, Albers et al. 2025): a one-sided signed volume of the last 3 bars (|imbalance| 0.6 or more) on 2 x the n-bar
+    average volume that moved price less than half the n-bar average range -> the flow was absorbed; fade it."""
+    if len(b) < n + 4:
+        return None
+    sv, tv = _signed_vol(b, 3)
+    vols = [float(r[4]) for r in b[-n - 3 : -3]]
+    rng = [float(r[1]) - float(r[2]) for r in b[-n - 3 : -3]]
+    mv, mr = sum(vols) / len(vols), sum(rng) / len(rng)
+    if tv <= 0 or mv <= 0 or mr <= 0 or tv < 2.0 * 3 * mv:
+        return None
+    c = _cl(b)
+    if abs(c[-1] - c[-4]) >= 0.5 * mr:
+        return None
+    imb = sv / tv
+    if imb >= 0.6:
+        return -1, _conf(0.58, min(0.2, (imb - 0.6) * 0.5))
+    if imb <= -0.6:
+        return 1, _conf(0.58, min(0.2, (-imb - 0.6) * 0.5))
+    return None
+
+
+def f_cvdgo(b, n):
+    """Flow continuation: the signed volume of the last n bars and the n-bar return agree, the last 3 bars carry over half of that signed volume (the flow
+    accelerates) and the newest bar closes in its outer third with the flow -> go with it."""
+    if len(b) < n + 2:
+        return None
+    sv_n, tv_n = _signed_vol(b, n)
+    sv_3, _ = _signed_vol(b, 3)
+    c = _cl(b)
+    if tv_n <= 0 or c[-n - 1] <= 0:
+        return None
+    h, lo = float(b[-1][1]), float(b[-1][2])
+    if h <= lo:
+        return None
+    loc = (c[-1] - lo) / (h - lo)
+    imb = sv_n / tv_n
+    if imb >= 0.25 and c[-1] > c[-n - 1] and sv_3 >= 0.5 * sv_n and loc >= 2.0 / 3.0:
+        return 1, _conf(0.58, min(0.2, (imb - 0.25) * 0.5))
+    if imb <= -0.25 and c[-1] < c[-n - 1] and sv_3 <= 0.5 * sv_n and loc <= 1.0 / 3.0:
+        return -1, _conf(0.58, min(0.2, (-imb - 0.25) * 0.5))
+    return None
+
+
+def f_crsimom(b, n):
+    """Ported from CTS-C (rsi-mom-<n>-35, "follow" bot; its best cross-window Exec record 2026-11-22): RSI(n) crossing above 65 -> long, crossing under 35
+    -> short (the state's onset on the newest bar)."""
+    if len(b) < n + 3:
+        return None
+    r = _rsi(_cl(b), n)
+    if r[-1] > 65.0 and r[-2] <= 65.0:
+        return 1, _conf(0.58, min(0.2, (r[-1] - 65.0) / 50.0))
+    if r[-1] < 35.0 and r[-2] >= 35.0:
+        return -1, _conf(0.58, min(0.2, (35.0 - r[-1]) / 50.0))
+    return None
+
+
+def _treff_state(c, n, k):
+    """CTS-C Trend_Efficiency at index k: EMA(n) over EMA(2n), the slow EMA rising, the close beyond the fast, and |net move| / path of the last n bars >= 0.3."""
+    fast, slow = _ema(c[: k + 1], n), _ema(c[: k + 1], 2 * n)
+    if k < n + 1:
+        return 0
+    path = sum(abs(c[i] - c[i - 1]) for i in range(k - n + 1, k + 1))
+    eff = abs(c[k] - c[k - n]) / path if path > 0 else 0.0
+    if eff < 0.3:
+        return 0
+    if fast[-1] > slow[-1] > slow[-2] and c[k] > fast[-1]:
+        return 1
+    if fast[-1] < slow[-1] < slow[-2] and c[k] < fast[-1]:
+        return -1
+    return 0
+
+
+def f_treff(b, n):
+    """Ported from CTS-C (Trend_Efficiency, period n): the trend-efficiency state's onset on the newest bar -> go with it."""
+    if len(b) < 2 * n + 3:
+        return None
+    c = _cl(b)
+    now = _treff_state(c, n, len(c) - 1)
+    if now and _treff_state(c, n, len(c) - 2) != now:
+        return now, _conf(0.58, 0.0)
+    return None
+
+
 def f_trendpb(b, n):
     """Trend pullback resume: an n-bar trend (the close n bars before the last k bars to the close k bars ago moved 1.5 ATR or more, k = max(2, n // 3)), then a
     pullback of 0.4 .. 1.5 ATR over the last k bars, and the newest close turns back with the trend into the upper (lower) half of the pullback -> go with the trend."""
@@ -1517,6 +1630,8 @@ FAMILIES: Dict[str, Tuple[str, Callable]] = {
     "sweep": ("microrev", f_sweep), "wickrev": ("microrev", f_wickrev), "burstfade": ("microrev", f_burstfade), "exhaust": ("microrev", f_exhaust),
     "volclimax": ("microrev", f_volclimax), "burstgo": ("microgo", f_burstgo), "momchg": ("microgo", f_momchg), "vwapx": ("microgo", f_vwapx),
     "mpull": ("microgo", f_mpull),
+    "crsimom": ("microgo", f_crsimom), "treff": ("microtrend", f_treff),
+    "absorb": ("microrev", f_absorb), "imbfade": ("microrev", f_imbfade), "cvdgo": ("microgo", f_cvdgo),
     # trend and break tactics (owner 2026-11-14); groups starting with "micro" are outside every voted group
     "trendpb": ("microtrend", f_trendpb), "trendflag": ("microtrend", f_trendflag),
     "brkvol": ("microbreak", f_brkvol), "brkretest": ("microbreak", f_brkretest), "rangebrk": ("microbreak", f_rangebrk),

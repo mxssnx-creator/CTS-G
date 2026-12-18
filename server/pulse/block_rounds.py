@@ -381,7 +381,22 @@ class RoundsBook:
             per.setdefault(str(n), {"count": n, "on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause,
                                     "groups": 0, "blocks": 0, "lost": 0, "raises": 0, "recovered": 0, "raisedNow": 0, "pausedNow": 0})
         auto = (auto_active + auto_idle)[:limit]
-        return {"config": self.cfg.to_json(), "error": self.error, "openPositions": len(self.members), "auto": auto,
+        # How much of the Set scope is actually working: a procedure only raises once its Set has completed a block (and, with Auto, has
+        # `autoMin` raise results). Counted over every active procedure, not only the `limit` rows shown.
+        cov = {"procedures": 0, "withBlock": 0, "autoDecided": 0, "raisingNow": 0, "sets": set()}
+        for gid, g in self.groups.items():
+            parts = gid.split("\t")
+            identity = key_details(parts[1]) if len(parts) == 4 else None
+            if (identity is None or parts[0] not in self.cfg.relations or not parts[3].isdigit()
+                    or self._policy_ids.get(int(parts[3])) != parts[2]):
+                continue
+            cov["procedures"] += 1
+            cov["sets"].add(identity[0])
+            cov["withBlock"] += 1 if int(g.get("blocks", 0)) > 0 else 0
+            cov["raisingNow"] += 1 if g["level"] > 0 else 0
+            cov["autoDecided"] += 1 if self.cfg.auto and self.auto_verdict(parts[0], parts[1], int(parts[3]))["source"] == "auto" else 0
+        cov["sets"] = len(cov["sets"])
+        return {"scopeCoverage": cov, "config": self.cfg.to_json(), "error": self.error, "openPositions": len(self.members), "auto": auto,
                 "autoTotal": auto_total, "legacyGroups": legacy_groups, "inactivePolicyGroups": inactive_groups,
                 "byCount": [per[str(n)] for n in COUNTS], "groups": rows[:limit], "groupsTotal": auto_total}
 
