@@ -84,6 +84,7 @@ import {
   type IndicationConfig,
   type TrailPick,
   type PauseMode,
+  dcaAutoFracsOf,
 } from "@/lib/config-model";
 import { controlCoverage, hasControlCoverage } from "@/lib/control-coverage";
 
@@ -1943,6 +1944,20 @@ function SettingsPage() {
                   max={8}
                   step={0.5}
                   onChange={(v) => patch("dcaMaxExposureX", v)}
+                />
+                <CsvField
+                  label="Auto rungs (fractions of the position's stop distance)"
+                  value={(overlay.dcaAutoFracs ?? [0.4]).join(", ")}
+                  hint="0.02 .. 0.9, up to 12; 0.4 = one late rung (default); 0.1, 0.15, 0.2 = three early rungs"
+                  onCommit={(t) => patch("dcaAutoFracs", dcaAutoFracsOf(t))}
+                />
+                <Num
+                  label="Auto rung size × original base"
+                  value={overlay.dcaAutoMult ?? 0.5}
+                  min={0.05}
+                  max={2}
+                  step={0.05}
+                  onChange={(v) => patch("dcaAutoMult", v)}
                 />
               </Grid>
               <Toggle

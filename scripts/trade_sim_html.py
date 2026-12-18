@@ -95,15 +95,15 @@ def bars_svg(values, labels, height=220) -> str:
 
 def funnel(stage_rows, stages) -> str:
     rows = []
-    first = None
+    shares = [100.0 * stage_rows[s]["passed"] / stage_rows[s]["evaluated"] for s in stages if stage_rows.get(s) and stage_rows[s]["evaluated"]]
+    top = max(shares, default=0.0) or 1.0
     for s in stages:
         r = stage_rows.get(s)
         if not r:
             continue
-        first = first or r["evaluated"] or 1
         share = 100.0 * r["passed"] / r["evaluated"] if r["evaluated"] else 0.0
         rows.append(f'<div class="frow"><span class="fl">{esc(s.capitalize())}</span>'
-                    f'<span class="fbar"><i style="width:{max(0.5, 100.0 * r["passed"] / first):.2f}%"></i></span>'
+                    f'<span class="fbar"><i style="width:{max(0.5, 100.0 * share / top):.2f}%"></i></span>'
                     f'<span class="fv">{fmt(r["passed"])} of {fmt(r["evaluated"])} ({share:.1f} %) · selection PF {esc(fmt(pf(r["gp"], r["gl"])))}'
                     f' on {fmt(r["orders"])} orders · after the stage {esc(fmt(r.get("post_pf")))} on {fmt(r.get("post_orders", 0))}</span></div>')
     return "".join(rows)
@@ -292,7 +292,7 @@ td{{border-bottom:1px solid var(--rule);padding:5px 8px;vertical-align:top}}
 
     if overall:
         section("stages", "Only the Sets that pass a stage reach the next one",
-                "<p>Window combinations evaluated and passed per stage, summed over every evaluation slot. Selection PF = the windows that admitted them; "
+                "<p>Window combinations evaluated and passed per stage, summed over every evaluation slot; each bar is the pass share (the longest = the highest share). Selection PF = the windows that admitted them; "
                 "after the stage = the orders of the Sets the stage built.</p>" + funnel(overall, stages)
                 + "<h3>By strategy type</h3>" + stage_table("type") + "<h3>By indication</h3>" + stage_table("indication")
                 + "<h3>By TP range</h3>" + stage_table("tprange") + "<h3>By direction</h3>" + stage_table("side"))

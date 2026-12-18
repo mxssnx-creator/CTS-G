@@ -26,5 +26,33 @@ test("relate: bounds equal the server's (minimum closes 5, last-N 10, stop ceili
 test("Relate trigger: every subsequent order or only after a win, refused otherwise", () => {
   assert.equal(relateConfigs(undefined)[0].trigger, "win");
   assert.equal(relateConfigs([{ id: "e", trigger: "every" }])[0].trigger, "every");
-  assert.throws(() => relateConfigs([{ id: "x", trigger: "loss" }]));
+  assert.throws(() => relateConfigs([{ id: "x", trigger: "sometimes" }]));
+});
+
+test("Relate ranges and guard are optional, ordered and validated", () => {
+  const [c] = relateConfigs([{ id: "m", ranges: ["minimal", "micro"], guard: true }]);
+  assert.deepEqual(c.ranges, ["micro", "minimal"]);
+  assert.equal(c.guard, true);
+  assert.equal(relateConfigs([{ id: "n" }])[0].ranges, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", ranges: ["tiny"] }]));
+  assert.throws(() => relateConfigs([{ id: "b", ranges: [] }]));
+  assert.throws(() => relateConfigs([{ id: "g", guard: "yes" }]));
+});
+
+test("Relate gate is optional, ordered, empty means none, and gatePf is bounded", () => {
+  const [c] = relateConfigs([{ id: "g", gate: ["indication", "configAll"], gatePf: 1.2 }]);
+  assert.deepEqual(c.gate, ["configAll", "indication"]);
+  assert.equal(c.gatePf, 1.2);
+  assert.equal(relateConfigs([{ id: "e", gate: [] }])[0].gate, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", gate: ["nope"] }]));
+  assert.throws(() => relateConfigs([{ id: "b", gatePf: 1 }]));
+});
+
+test("Relate Active skips 1..12 levels below steps and takes the loss trigger", () => {
+  const [c] = relateConfigs([{ id: "a", trigger: "loss", active: 3, steps: 6 }]);
+  assert.equal(c.active, 3);
+  assert.equal(c.trigger, "loss");
+  assert.equal(relateConfigs([{ id: "z", active: 0 }])[0].active, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", active: 6, steps: 6 }]));
+  assert.throws(() => relateConfigs([{ id: "b", active: 2.5 }]));
 });

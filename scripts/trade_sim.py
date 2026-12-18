@@ -36,6 +36,7 @@ import collections
 import heapq
 from array import array
 import json
+import hashlib
 import os
 import sys
 import time
@@ -301,7 +302,8 @@ def main() -> int:
     for st in book.by_idx:
         keys = [("type", f"{st.pack}/{st.kind}"), ("indication", st.pack), ("configuration", st.id), ("range", f"{st.pack}/{st.kind}/{range_of(st)}"), ("all", "all"),
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
-                ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}")]
+                ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}"),
+                ("step", f"trail/{st.trail_key}" if st.kind == "trail" else f"{st.kind}/step {st.step:02d}")]
         if st.kind != "trail":
             sl = f"{st.price_sl_pct:.2f}%" if st.price_sl_pct else f"{st.sl_ratio:.2f}"
             keys.append(("sl", f"{st.pack}/{st.kind}/sl {sl}"))
@@ -338,7 +340,7 @@ def main() -> int:
                         if not lane.evaluated:
                             continue
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += lane.evaluated
@@ -368,7 +370,7 @@ def main() -> int:
                             continue
                         passed, gain, loss, count = value
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += 1
@@ -542,7 +544,9 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)))
+                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                                          if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
@@ -630,6 +634,7 @@ def main() -> int:
            "tpranges": [summary(k) for k in sorted(groups) if k[0] == "tprange"],
            "tpranges_all": [summary(k) for k in sorted(groups) if k[0] == "tprange_all"],
            "sides": [summary(k) for k in sorted(groups) if k[0] == "side"],
+           "steps": [summary(k) for k in sorted(groups) if k[0] == "step"],
            "evaluations": evals,
            "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),

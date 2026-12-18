@@ -76,6 +76,17 @@ def trail_step_min_removes_only_short_arms():
     return ok, f"arms without {arms_free[:4]}.., with 6 steps {arms_cut[:4]}..; other Sets unchanged {others_same}"
 
 
+def micro_entry_sl_lists_reach_three_and_a_half():
+    """Owner 2026-12-18 ("for the micro steps the SL ratio can go up to 3.5"): an indicationConfigs entry's own SL list builds its Sets at 2.75 .. 3.5
+    (it snapped to the global grid's 2.5 before, so 3.0 and 3.5 became copies of 2.5); values above 3.5 stop at 3.5; the global grid is unchanged."""
+    entry = {"label": "micro wide stop", "enabled": True, "families": ["wickrev"], "ranges": [8], "timeframes": [1], "stepMin": 2, "stepMax": 3,
+             "slRatios": [1.0, 2.5, 3.0, 3.5, 9.0], "types": ["base"]}
+    b = _book(indicationConfigs=[entry], slMaxByRange={})
+    got = sorted({st.sl_ratio for st in b.by_idx if "wickrev" in st.pack})
+    ok = got == [1.0, 2.5, 3.0, 3.5] and SL_RATIOS[-1] == 2.5
+    return ok, f"entry ratios {got}; global grid ends at {SL_RATIOS[-1]}"
+
+
 def tp_steps():
     steps = list(range(TP_STEP_MIN, TP_STEP_DEFAULT_MAX + 1))
     tp = [round(k * TP_UNIT_PCT, 6) for k in steps]
@@ -447,6 +458,7 @@ CHECKS = [
     ("grid.long-and-wide-have-their-own-sl-ratios", sl_ratios_by_range),
     ("grid.max-sl-ratio-caps-the-grid", max_sl_ratio_caps_the_grid),
     ("grid.trail-step-min-removes-only-short-arms", trail_step_min_removes_only_short_arms),
+    ("grid.micro-entry-sl-lists-reach-three-and-a-half", micro_entry_sl_lists_reach_three_and_a_half),
     ("grid.min-sl-ratio-drops-lower-stops-and-exit-sets-hold-later", min_sl_ratio_and_exit_hold),
     ("grid.default-grid-follows-its-rules", default_grid_counts),
     ("grid.ids-unique-contiguous", ids_unique),
