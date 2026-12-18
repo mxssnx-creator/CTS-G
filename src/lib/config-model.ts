@@ -473,6 +473,8 @@ export type PulseOverlay = {
   minPfLong: number;
   /** Separate Signal-source floor; source integration is not yet active in CTS-G. */
   minPfSignals: number;
+  /** Signals floors per source range and Set type (owner 2026-12-18); absent ranges keep minPfSignals. */
+  minPfSignalsBy?: SignalFloorsBy;
   minPfMicroN: number;
   minPfMinimalN: number;
   minPfShortN: number;
@@ -619,10 +621,12 @@ export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback",
   "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
 ] as const;
-export const SIGNAL_RANGES = ["short", "medium"] as const;
+export const SIGNAL_RANGES = ["short", "medium", "long"] as const;
+/** An entry without ranges expands to these (engine DEFAULT_RANGES); "long" (owner 2026-12-18) is asked for by name. */
+export const DEFAULT_SIGNAL_RANGES = ["short", "medium"] as const;
 export const SIGNAL_TIMEFRAMES = [1, 5, 15, 30] as const;
 export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
-  label: "signals", enabled: true, sources: [...DEFAULT_SIGNAL_SOURCES], ranges: [...SIGNAL_RANGES], timeframes: [5, 15],
+  label: "signals", enabled: true, sources: [...DEFAULT_SIGNAL_SOURCES], ranges: [...DEFAULT_SIGNAL_RANGES], timeframes: [5, 15],
   stepMin: 5, stepMax: 12, slRatios: [0.5, 0.75, 1.0], types: ["base", "trail"],
 };
 
@@ -1350,6 +1354,10 @@ export interface SignalConfig {
   stepMax: number;
   slRatios: number[];
   types: string[];
+  /** The entry's base / Exit Sets' own max hold in minutes (1..720); absent = the engine's holds. */
+  holdMinutes?: number;
+  /** false: the entry's trailing Sets leave only by stop / trail / target; absent = the engine's trailTimeExit. */
+  trailTimeExit?: boolean;
 }
 export function signalConfigList(v: unknown): SignalConfig[] {
   if (!Array.isArray(v)) return [];
@@ -1363,18 +1371,47 @@ export function signalConfigList(v: unknown): SignalConfig[] {
     const tfs = words(e.timeframes).map(Number).filter((x) => (SIGNAL_TIMEFRAMES as readonly number[]).includes(x));
     const ratios = (Array.isArray(e.slRatios) ? e.slRatios : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0.05 && x <= 5);
     const types = words(e.types).filter((t) => (SET_TYPES as readonly string[]).includes(t));
+    const holdRaw = Math.round(Number(e.holdMinutes));
+    const hold = Number.isFinite(holdRaw) && holdRaw > 0 ? Math.min(720, holdRaw) : 0;
     return {
       label: String(e.label ?? `signals ${i + 1}`).slice(0, 60),
       enabled: e.enabled !== false,
       sources: sources.length ? sources : [...DEFAULT_SIGNAL_SOURCES],
-      ranges: ranges.length ? ranges : [...SIGNAL_RANGES],
+      ranges: ranges.length ? ranges : [...DEFAULT_SIGNAL_RANGES],
       timeframes: tfs.length ? tfs : [...DEFAULT_SIGNAL_CONFIG.timeframes],
       stepMin: lo,
       stepMax: hi,
       slRatios: ratios.length ? ratios : [...DEFAULT_SIGNAL_CONFIG.slRatios],
       types: types.length ? types : [...DEFAULT_SIGNAL_CONFIG.types],
+      ...(hold ? { holdMinutes: hold } : {}),
+      ...(typeof e.trailTimeExit === "boolean" ? { trailTimeExit: e.trailTimeExit } : {}),
     };
   });
+}
+
+/** minPfSignalsBy (engine set_engine.signal_floor_table): {range: PF} or {range: {base | exit | trail | "*": PF}} for the Signals source ranges, every PF in
+ *  [MIN_PF_FLOOR, 5]; unknown ranges, types and broken values are dropped. */
+export type SignalFloorsBy = Partial<Record<(typeof SIGNAL_RANGES)[number], number | Partial<Record<"base" | "exit" | "trail" | "*", number>>>>;
+export function signalFloorsBy(v: unknown): SignalFloorsBy {
+  const out: SignalFloorsBy = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  const pf = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? Math.min(5, pfFloor(x)) : null);
+  for (const [rng, raw] of Object.entries(v as Record<string, unknown>)) {
+    if (!(SIGNAL_RANGES as readonly string[]).includes(rng)) continue;
+    const key = rng as (typeof SIGNAL_RANGES)[number];
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      const kinds: Partial<Record<"base" | "exit" | "trail" | "*", number>> = {};
+      for (const [k, x] of Object.entries(raw as Record<string, unknown>)) {
+        const val = pf(x);
+        if (val !== null && (k === "base" || k === "exit" || k === "trail" || k === "*")) kinds[k] = val;
+      }
+      if (Object.keys(kinds).length) out[key] = kinds;
+    } else {
+      const val = pf(raw);
+      if (val !== null) out[key] = val;
+    }
+  }
+  return out;
 }
 
 export function indicationConfigList(v: unknown): IndicationConfig[] {
@@ -1891,6 +1928,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   };
   // A raw module disable must not be displayed or re-saved as an enabled strategy.
   out.minPfSignals = Math.max(PF_TYPE_DEFAULTS.minPfSignals, pfFloor(num(out.minPfSignals, PF_TYPE_DEFAULTS.minPfSignals)));
+  if (out.minPfSignalsBy !== undefined) out.minPfSignalsBy = signalFloorsBy(out.minPfSignalsBy);
   out.stratTrailing = out.stratTrailing && out.modules["strategy.trailing"] !== false;
   if (Array.isArray(live?.symbols)) out.symbols = live.symbols as string[];
   if (live?.symbolsAll != null) out.symbolsAll = bool(live.symbolsAll, out.symbolsAll);
@@ -1971,6 +2009,7 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
     relationLanes: relationLanesOf(overlay.relationLanes),
     blockRounds: blockRoundsOf(overlay.blockRounds),
     minPfSignals: Math.max(PF_TYPE_DEFAULTS.minPfSignals, pfFloor(num(overlay.minPfSignals, PF_TYPE_DEFAULTS.minPfSignals))),
+    ...(overlay.minPfSignalsBy !== undefined ? { minPfSignalsBy: signalFloorsBy(overlay.minPfSignalsBy) } : {}),
     symbols: capSymbols(overlay.symbols || []),
   };
   if (overlay.symbolsAll || next.symbols.includes("*") || next.symbols.includes("ALL")) {

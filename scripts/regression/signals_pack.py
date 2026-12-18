@@ -173,7 +173,59 @@ def slow_timeframes_read_two_warm_ups():
     return not short, f"packs outside their completed-bar warm-up contract: {short[:5]}"
 
 
+def the_long_range_is_slower_and_asked_for_by_name():
+    """Owner 2026-12-18 "Short, Medium, Long for Signals": every source has a long range whose warm-up is longer than its medium one; an entry without "ranges"
+    still expands to short + medium only (the shipped grids are unchanged), an entry naming "long" gets its own long packs."""
+    slower = all(ss.warmup_bars(s, "long") > ss.warmup_bars(s, "medium") > 0 for s in ss.SOURCES)
+    plain = sp.expand([{"sources": ["ema-cross"], "timeframes": [1]}], 2, 12, float, [1.0])["packs"]
+    named = sp.expand([{"sources": ["ema-cross"], "ranges": ["long"], "timeframes": [1]}], 2, 12, float, [1.0])["packs"]
+    bars = synth_bars(5, 900, drift=0.0003, vol=0.003)
+    closes = [b[3] for b in bars]
+    differ = ss.states(closes, "ema-cross", "long") != ss.states(closes, "ema-cross", "medium")
+    ok = slower and plain == ["sig-ema-cross-short-t1", "sig-ema-cross-medium-t1"] and named == ["sig-ema-cross-long-t1"] and differ
+    return ok, f"long slower={slower} plain={plain} named={named} states differ={differ}"
+
+
+def signal_floors_by_range_and_type():
+    """minPfSignalsBy: a Signals Set asks the floor of its source range and Set type ({range: PF} or {range: {kind | "*": PF}}), bounded to
+    [MIN_PF_FLOOR, 5]; a range without an entry keeps minPfSignals; other packs never read it."""
+    cfg = [{"sources": ["ema-cross"], "ranges": ["short", "medium", "long"], "timeframes": [1], "stepMin": 2, "stepMax": 4, "types": ["base", "trail"]}]
+    b = se.SetBook()
+    b.load(overlay(stratSignals=True, minPfStepAuto=False, signalConfigs=cfg, minPfSignalsBy={"short": 1.3, "long": {"trail": 1.1, "*": 1.6}, "medium": {"trail": 0.2}}))
+    got = {}
+    for st in b.by_idx:
+        if st.pack.startswith("sig-"):
+            got.setdefault((st.pack.split("-")[-2], st.kind), b.floor_of(st))
+    lowest = se.pf_floor(0.2)
+    want = {("short", "base"): (1.3, "signals-range"), ("short", "trail"): (1.3, "signals-range"), ("long", "base"): (1.6, "signals-range"),
+            ("long", "trail"): (1.1, "signals-range"), ("medium", "trail"): (lowest, "signals-range"), ("medium", "base"): (b.signal_min_pf, "signals")}
+    other = [b.floor_of(st) for st in b.by_idx if not st.pack.startswith("sig-")][:3]
+    ok = got == want and all(src != "signals-range" for _f, src in other)
+    return ok, f"floors={got} other={other}"
+
+
+def signal_entries_hold_their_own_time_exits():
+    """A Signals entry's holdMinutes is its base / Exit Sets' max hold and trailTimeExit false leaves its trailing Sets without a time exit; Sets of an entry
+    without those keys keep the engine's holds."""
+    cfg = [{"label": "own", "sources": ["ema-cross"], "ranges": ["short"], "timeframes": [1], "stepMin": 2, "stepMax": 4, "types": ["base", "exit", "trail"],
+            "holdMinutes": 45, "trailTimeExit": False},
+           {"label": "plain", "sources": ["macd-cross"], "ranges": ["short"], "timeframes": [1], "stepMin": 2, "stepMax": 4, "types": ["base", "exit", "trail"]}]
+    b = se.SetBook()
+    b.load(overlay(stratSignals=True, trailTimeExit=True, exitSetHoldBars=0, signalConfigs=cfg))
+    got = {}
+    for st in b.by_idx:
+        if st.pack.startswith("sig-"):
+            got.setdefault((st.pack.split("-")[1], st.kind), b.hold_bars_for(st))
+    never = se.HOLD_NEVER
+    ok = (got.get(("ema", "base")) == 45 and got.get(("ema", "exit")) == 45 and got.get(("ema", "trail")) == never
+          and got.get(("macd", "base")) == 0 and got.get(("macd", "trail")) not in (never, 45) and b.configured_hold_max >= 45)
+    return ok, f"holds={got} configured_hold_max={b.configured_hold_max}"
+
+
 CHECKS = [
+    ("signals-pack.the-long-range-is-slower-and-asked-for-by-name", the_long_range_is_slower_and_asked_for_by_name),
+    ("signals-pack.signal-floors-by-range-and-type", signal_floors_by_range_and_type),
+    ("signals-pack.signal-entries-hold-their-own-time-exits", signal_entries_hold_their_own_time_exits),
     ("signals-pack.the-signal-memo-preserves-utc-alignment", the_signal_memo_preserves_utc_alignment),
     ("signals-pack.slow-timeframes-read-two-warm-ups", slow_timeframes_read_two_warm_ups),
     ("signals-pack.the-signal-memo-keeps-only-signalling-packs-and-answers-the-same", the_signal_memo_keeps_only_signalling_packs_and_answers_the_same),

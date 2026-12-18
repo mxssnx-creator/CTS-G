@@ -104,6 +104,27 @@ EXTRA_INDICATOR_PREFIX = "extra."
 SIGNAL_PACK_PREFIXES = ("sig-", "signal.")
 
 
+def signal_floor_table(raw: Any) -> Dict[str, Any]:
+    """minPfSignalsBy cleaned: {range: PF} or {range: {kind | "*": PF}} for the Signals source ranges (short / medium / long) and Set types
+    (base / exit / trail); every PF at least MIN_PF_FLOOR (pf_floor) and at most 5; unknown ranges, types and broken values are dropped."""
+    out: Dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return out
+    for rng, v in raw.items():
+        if rng not in signal_packs.RANGES:
+            continue
+        if isinstance(v, dict):
+            kinds = {}
+            for k, x in v.items():
+                if k in ("base", "exit", "trail", "*") and isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x):
+                    kinds[k] = min(5.0, pf_floor(x))
+            if kinds:
+                out[rng] = kinds
+        elif isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            out[rng] = min(5.0, pf_floor(v))
+    return out
+
+
 def is_signal_pack(pack: str) -> bool:
     """Recognize a Signal-source pack without treating ordinary indications as Signals."""
     return pack in ("signal", "signals") or pack.startswith(SIGNAL_PACK_PREFIXES)
@@ -2516,6 +2537,7 @@ class SetBook:
         self.size_floors: Tuple[Tuple[int, float], ...] = tuple(zip((PF_SIZE_BOUNDS_DEFAULT[k] for k in _SIZE_N_KEYS), (PF_BY_SIZE_DEFAULTS[k] for k in _SIZE_PF_KEYS)))
         self.size_long_pf = PF_BY_SIZE_DEFAULTS["minPfLong"]
         self.signal_min_pf = PF_BY_SIZE_DEFAULTS["minPfSignals"]
+        self.signal_min_pf_by: Dict[str, Any] = {}
         self.max_modeled_stop_loss_pct = 0.0
         self.stop_cap_invalid = False
         self.consistency_pf = 0.0
@@ -2870,6 +2892,7 @@ class SetBook:
         self.size_floors = tuple(zip(bounds, pfs))
         self.size_long_pf = pf_floor(ov.get("minPfLong"), PF_BY_SIZE_DEFAULTS["minPfLong"])
         self.signal_min_pf = max(PF_BY_SIZE_DEFAULTS["minPfSignals"], pf_floor(ov.get("minPfSignals"), PF_BY_SIZE_DEFAULTS["minPfSignals"]))
+        self.signal_min_pf_by = signal_floor_table(ov.get("minPfSignalsBy"))
         raw_stop_cap = ov.get("maxModeledStopLossPct")
         try:
             stop_cap = 0.0 if raw_stop_cap is None else float(raw_stop_cap)
@@ -2966,6 +2989,7 @@ class SetBook:
             packs.extend(sig["packs"])
             self.pack_ranges.update(sig["ranges"])
             self.signal_report = {"enabled": True, "packs": len(sig["packs"]), "entries": sig["entries"], "dropped": sig["dropped"][:200]}
+            self.configured_hold_max = max([self.configured_hold_max] + [meta.get("holdMinutes", 0) for meta in sig["ranges"].values()])   # a Signals entry's own hold widens the history like any configured hold
         self.packs = packs       # an explicitly empty strategy selection stays empty
         lo = clamp_step(ov.get("shortRangeStepMin") or SHORT_STEP_MIN, STEP_MIN, STEP_MAX)
         hi = clamp_step(ov.get("shortRangeStepMax") or SHORT_STEP_MAX, lo, STEP_MAX)
@@ -4915,12 +4939,29 @@ class SetBook:
         if floors:
             return max(floors + ([self.signal_min_pf] if is_signal_pack(st.pack) else [])), "lanePolicy"
         if is_signal_pack(st.pack):
+            by = self.signal_floor_by(st)
+            if by is not None:
+                return by, "signals-range"
             return self.signal_min_pf, "signals"
         if self.pf_by_step and self.pf_range_floor:
             ranged = self.pf_range_floor.get(tp_range_of(self.step_bucket(st)))
             if ranged is not None:
                 return ranged, "range"
         return None
+
+    def signal_floor_by(self, st: "SetState") -> Optional[float]:
+        """minPfSignalsBy (owner 2026-12-18 "different min PF for different types / ranges Short, Medium, Long for Signals"): {range: PF} or
+        {range: {kind: PF, "*": PF}} for a Signals pack's source range (short / medium / long) and Set type (base / exit / trail). None = minPfSignals."""
+        table = getattr(self, "signal_min_pf_by", None)
+        if not table:
+            return None
+        p = signal_packs.parse(st.pack)
+        if p is None:
+            return None
+        got = table.get(p[1])
+        if isinstance(got, dict):
+            got = got.get(st.kind, got.get("*"))
+        return got
 
     def axis_set_verdict(self, st: "SetState", lane: str, now: float, cutoff: float, floor: float) -> Optional[Dict[str, Any]]:
         """axisSets: the Auto choice among every Axis setting for this Set's lane Set (its Real / Real Negative orders inside the evidence window, each judged
@@ -5835,9 +5876,13 @@ class SetBook:
 
     def hold_bars_for(self, st: "SetState") -> int:
         """The Set's own manual time exit in bars (one bar = one minute), 0 when its step has no hold of its own."""
-        if st.kind == "trail" and not getattr(self, "trail_time_exit", True):
+        meta = getattr(self, "pack_ranges", {}).get(st.pack) or {}
+        own_te = meta.get("trailTimeExit")                       # a Signals entry's own trailTimeExit wins over the global one
+        if st.kind == "trail" and not (own_te if isinstance(own_te, bool) else getattr(self, "trail_time_exit", True)):
             return HOLD_NEVER
-        configured = (getattr(self, "pack_ranges", {}).get(st.pack) or {}).get("holdMinutes")
+        configured = meta.get("holdMinutes")
+        if meta.get("signals") and st.kind == "trail":
+            configured = None                                     # a Signals entry's holdMinutes is the base / Exit Sets' max hold
         if getattr(self, "hold_on", True) and configured:
             return int(configured)
         if st.kind == "trail" and getattr(self, "trail_hold_bars", 0):
@@ -6627,6 +6672,7 @@ class SetBook:
             "deactN": self.deact_n,
             "minPf": self.min_pf,
             "minPfSignals": self.signal_min_pf,
+            "minPfSignalsBy": self.signal_min_pf_by,
             "maxModeledStopLossPct": self.max_modeled_stop_loss_pct,
             "stopCapInvalid": self.stop_cap_invalid,
             "maxDdS": self.max_dd_s,

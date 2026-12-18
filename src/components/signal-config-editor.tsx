@@ -98,6 +98,25 @@ export function SignalConfigEditor({ value, onChange }: { value: SignalConfig[];
                 onChange={(ev) => set(i, { slRatios: ev.target.value.split(/[,;\s]+/).map(Number).filter((x) => Number.isFinite(x) && x > 0) })} />
             </label>
           </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="text-xs text-muted">
+              Max hold, base / Exit (min, 0 = engine)
+              <input type="number" min={0} max={720} className="mt-1 w-full rounded-md border border-border bg-transparent px-2 py-1 text-sm" value={e.holdMinutes ?? 0}
+                onChange={(ev) => {
+                  const v = Math.max(0, Math.min(720, Math.round(Number(ev.target.value) || 0)));
+                  const { holdMinutes: _drop, ...rest } = e;
+                  onChange(value.map((x, k) => (k === i ? (v ? { ...rest, holdMinutes: v } : rest) : x)));
+                }} />
+            </label>
+            <label className="flex items-center gap-1 text-xs text-muted">
+              <input type="checkbox" checked={e.trailTimeExit === false}
+                onChange={(ev) => {
+                  const { trailTimeExit: _drop, ...rest } = e;
+                  onChange(value.map((x, k) => (k === i ? (ev.target.checked ? { ...rest, trailTimeExit: false } : rest) : x)));
+                }} />
+              Trailing without max hold
+            </label>
+          </div>
         </div>
       ))}
     </div>

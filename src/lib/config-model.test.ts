@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, SIGNAL_RANGES, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
@@ -11,7 +11,7 @@ test("Settings can render default and legacy signal entries without missing sele
   for (const entry of DEFAULT_OVERLAY.signalConfigs) {
     assert.equal(entry.enabled, true);
     assert.deepEqual(entry.sources, SIGNAL_KEEP);   // shipped: the four sources kept after the 2026-11-25 sweep
-    assert.deepEqual(entry.ranges, SIGNAL_RANGES);
+    assert.deepEqual(entry.ranges, DEFAULT_SIGNAL_RANGES);
   }
   const legacy = [{ label: "legacy", enabled: false, timeframes: [15] }] as typeof DEFAULT_OVERLAY.signalConfigs;
   const [entry] = overlayFromCts(cts(), { signalConfigs: legacy }).signalConfigs;
@@ -297,4 +297,15 @@ test("Normal and Trailing range processing survives save/reload without enabling
   const saved=overlayFromCts(cts(),syncOverlayFlags(loaded));
   assert.deepEqual(saved.strategyProcessingByRange,value);
   assert.equal(saved.stratNormal,false);
+});
+
+test("Signals: long range by name, entry holds, and floors per range and type", () => {
+  const [plain, named] = signalConfigList([{ sources: ["ema-cross"] }, { sources: ["ema-cross"], ranges: ["long", "bogus"], holdMinutes: 2000, trailTimeExit: false }]);
+  assert.deepEqual(plain.ranges, ["short", "medium"]);
+  assert.equal(plain.holdMinutes, undefined);
+  assert.deepEqual(named.ranges, ["long"]);
+  assert.equal(named.holdMinutes, 720);
+  assert.equal(named.trailTimeExit, false);
+  assert.deepEqual(signalFloorsBy({ short: 1.3, long: { trail: 0.5, "*": 9, x: 2 }, huge: 2, medium: "a" }), { short: 1.3, long: { trail: 1.02, "*": 5 } });
+  assert.deepEqual(signalFloorsBy(null), {});
 });

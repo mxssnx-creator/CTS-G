@@ -14,7 +14,13 @@ from trend_reversal import SOURCES as REVERSAL_SOURCES, reversal_at, signal_peri
 DEFAULT_SOURCES = ("ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian",
            "bb-bounce", "cci-reversal", "obv-trend")
 SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES
-RANGES = ("short", "medium")
+RANGES = ("short", "medium", "long")
+DEFAULT_RANGES = ("short", "medium")     # an entry without "ranges" expands to these; "long" (owner 2026-12-18) is asked for by name
+
+
+def _by_range(range_name, short, medium, long):
+    """The parameter of a range: short / medium as ported from CTS-A-O, long about twice medium (owner 2026-12-18 "Short, Medium, Long")."""
+    return short if range_name == "short" else medium if range_name == "medium" else long
 TIMEFRAMES = (1, 5, 15, 30)
 
 
@@ -25,10 +31,10 @@ def warmup_bars(source, range_name):
     if source in REVERSAL_SOURCES:
         period = signal_period(range_name)
         return period * (2 if source.endswith(("pullback", "confluence")) else 1) + 2
-    return {"ema-cross": (21, 55), "ema-trend": (26, 50),
-            "macd-cross": (26, 35), "rsi-reversal": (8, 15),
-            "rsi-momentum": (15, 22), "donchian": (11, 21), "bb-bounce": (20, 50),
-            "cci-reversal": (14, 20), "obv-trend": (20, 50)}[source][range_name == "medium"]
+    return _by_range(range_name, *{"ema-cross": (21, 55, 89), "ema-trend": (26, 50, 100),
+            "macd-cross": (26, 35, 70), "rsi-reversal": (8, 15, 22),
+            "rsi-momentum": (15, 22, 29), "donchian": (11, 21, 41), "bb-bounce": (20, 50, 100),
+            "cci-reversal": (14, 20, 40), "obv-trend": (20, 50, 100)}[source])
 
 
 def validate_bars(rows):
@@ -114,7 +120,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         tactic = source.removeprefix("trend-reversal-")
         return [reversal_at(rows, i, period, tactic) for i in range(len(rows))]
     if source == "bb-bounce":
-        period = 20 if range_name == "short" else 50
+        period = _by_range(range_name, 20, 50, 100)
         out = [0] * len(closes)
         for i in range(period - 1, len(closes)):
             window = closes[i-period+1:i+1]
@@ -129,7 +135,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "cci-reversal":
         if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
             raise ValueError("CCI needs corresponding high/low data")
-        period = 14 if range_name == "short" else 20
+        period = _by_range(range_name, 14, 20, 40)
         typical = [(h+l+c)/3 for h,l,c in zip(highs,lows,closes)]
         out = [0] * len(closes)
         for i in range(period-1,len(closes)):
@@ -145,25 +151,25 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "obv-trend":
         if volumes is None or len(volumes) != len(closes) or any(not math.isfinite(v) or v < 0 for v in volumes):
             raise ValueError("OBV needs corresponding finite, nonnegative volume")
-        period = 20 if range_name == "short" else 50
+        period = _by_range(range_name, 20, 50, 100)
         obv = [0.0] * len(closes)
         for i in range(1,len(closes)):
             obv[i] = obv[i-1] + (volumes[i] if closes[i]>closes[i-1] else -volumes[i] if closes[i]<closes[i-1] else 0)
         return [1 if x>y else -1 if x<y else 0 for x,y in zip(obv,ema(obv,period))]
     if source in ("ema-cross", "ema-trend"):
-        fast, slow = ((9, 21) if range_name == "short" else (21, 55)) if source == "ema-cross" else ((12, 26) if range_name == "short" else (20, 50))
+        fast, slow = _by_range(range_name, (9, 21), (21, 55), (34, 89)) if source == "ema-cross" else _by_range(range_name, (12, 26), (20, 50), (40, 100))
         a, b = ema(closes, fast), ema(closes, slow)
         if source == "ema-cross":
             return [1 if x > y else -1 if x < y else 0 for x, y in zip(a, b)]
         return [1 if x > y and c > y else -1 if x < y and c < y else 0 for x, y, c in zip(a, b, closes)]
     if source in ("rsi-reversal", "rsi-momentum"):
-        p, low, high = ((7, 15, 85) if range_name == "short" else (14, 25, 75)) if source == "rsi-reversal" else ((14, 20, 80) if range_name == "short" else (21, 20, 80))
+        p, low, high = _by_range(range_name, (7, 15, 85), (14, 25, 75), (21, 30, 70)) if source == "rsi-reversal" else _by_range(range_name, (14, 20, 80), (21, 20, 80), (28, 25, 75))
         sign = 1 if source == "rsi-reversal" else -1
         return [sign if x < low else -sign if x > high else 0 for x in rsi(closes, p)]
     if source == "donchian":
         if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
             raise ValueError("Donchian needs corresponding high/low data")
-        period, up, down, events = (10 if range_name == "short" else 20), deque(), deque(), []
+        period, up, down, events = _by_range(range_name, 10, 20, 40), deque(), deque(), []
         for i, close in enumerate(closes):
             while up and up[0] < i - period: up.popleft()
             while down and down[0] < i - period: down.popleft()
@@ -172,7 +178,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
             while down and lows[down[-1]] >= lows[i]: down.pop()
             up.append(i); down.append(i)
         return held(events)
-    fast, slow, length = (8, 21, 5) if range_name == "short" else (12, 26, 9)
+    fast, slow, length = _by_range(range_name, (8, 21, 5), (12, 26, 9), (24, 52, 18))
     line = [a - b for a, b in zip(ema(closes, fast), ema(closes, slow))]
     signal = ema(line, length)
     out, current, left = [0] * len(closes), 0, 0
