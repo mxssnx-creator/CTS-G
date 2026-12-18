@@ -1,12 +1,13 @@
 """Causal Last-N stage sets backed by ordered references to their Base tape."""
 from __future__ import annotations
 
+from array import array
 from bisect import bisect_left
 from collections import OrderedDict
+import hashlib
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from itertools import product
-import os
 import math
 import re
 import weakref
@@ -32,6 +33,11 @@ NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
 # Bound each fit on busy Sets. Both halves still need independent sample support.
 MAX_WINDOW_OBSERVATIONS = 256
+# Fits a shared (simulator) floor cache keeps per Set: every entry hour of the history of every block rule of every parent
+# (performance 2026-12-17: 128 evicted fits that the next slot asked again; with the 1-minute execution cycle 2048 still thrashed: a walk
+# asks every entry hour of a Set in order, so an LRU smaller than one walk serves nothing. 300 sampled Sets x 20 minutes: 2048 -> 206,678
+# fits / 24.1 s, unbounded -> 76,566 / 14.6 s, identical verdicts, largest Set 11,188 entries).
+FLOOR_CACHE_SIZE = 16384
 
 
 class Window(NamedTuple):
@@ -301,15 +307,10 @@ BYTE_BITS = tuple(tuple(bit for bit in range(8) if byte & (1 << bit)) for byte i
 BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence[float], float, int, int], bool]
 
 
-# Shared Auto fits kept per Set (LRU). One evaluation of a Set reads about 1,000 - 2,500 fits on the x01 grid: 128 kept
-# none of them from one minute to the next. Only the simulator passes a cache.
-FLOOR_CACHE_SIZE = int(os.environ.get("CTSG_FLOOR_CACHE_SIZE") or 4096)
-
-
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n", "prefixes")
+                 "learned_floors", "neg_n", "pos_n")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
@@ -331,7 +332,6 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
-        self.prefixes: dict[int, tuple] | None = None
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -375,28 +375,25 @@ class _Tape:
         # tape stays the same) and the fallback floor: both belong to the key,
         # or an earlier hour's fit is served (23 of 60 sampled Sets disagreed
         # with the engine, which fits without this cache).
+        # Local cache first: this tape is immutable and these bounds identify the exact sample slice without storing its row
+        # identities again (the fallback is part of the key: it can move between calls).
+        local = size, offset, kind, first, stop, fallback
+        if self.learned_floors is None:
+            self.learned_floors = {}
+        cached = self.learned_floors.get(local)
+        if cached is not None:
+            return cached
         if self.owner.floor_cache is not None:
-            # The fit reads only the members before `stop`: their decision bounds bisect entries that precede their own
-            # closes, so they never reach a later member. A tape that only gained later closes keeps its fits.
-            # One prefix object per tape and stop, shared by its keys (a tape holds a few thousand fits).
-            if self.prefixes is None:
-                self.prefixes = {}
-            prefix = self.prefixes.get(stop)
+            # The fit reads only the tape rows before `stop` (training pairs, their decisions and windows): keying on that prefix keeps a fit
+            # valid while newer closes join the tape (performance 2026-12-17: the whole membership in the key refitted every slot).
+            prefix = self.learned_floors.get(("prefix", stop))
             if prefix is None:
-                prefix = self.prefixes[stop] = tuple(self.ids[:stop])
+                prefix = self.learned_floors[("prefix", stop)] = hashlib.blake2b(array("q", self.ids[:stop]).tobytes(), digest_size=16).digest()
             key = size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)
-                return cached
-        else:
-            # Local cache: this tape is immutable and these bounds identify the
-            # exact sample slice without storing its row identities again.
-            key = size, offset, kind, first, stop
-            if self.learned_floors is None:
-                self.learned_floors = {}
-            cached = self.learned_floors.get(key)
-            if cached is not None:
+                self.learned_floors[local] = cached
                 return cached
         if np is not None and self.numeric is not None and stop - first >= 64:
             pairs = self.vector_observations(first, stop, size, offset, kind)
@@ -422,8 +419,7 @@ class _Tape:
             self.owner.floor_cache.move_to_end(key)
             while len(self.owner.floor_cache) > FLOOR_CACHE_SIZE:
                 self.owner.floor_cache.popitem(last=False)
-        else:
-            self.learned_floors[key] = floor
+        self.learned_floors[local] = floor
         return floor
 
     def vector_observations(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:

@@ -889,6 +889,41 @@ class StageGridTest(unittest.TestCase):
         reference = sg.StageHistory(grid, *zip(*rows), 4 * 3600, lambda _: 1.30, window_auto=other)
         self.assertEqual(probe.root.floor(4, 2, "pf", after), reference.root.floor(4, 2, "pf", after))
 
+    def test_shared_floor_cache_keeps_a_fit_while_newer_closes_join_and_refits_another_prefix(self):
+        """The shared key reads the tape prefix before the training cut (performance 2026-12-17): closes after the cut join the tape without a refit and
+        give the uncached floor; a tape whose earlier membership differs (one training row left out) is refitted and equals its own uncached floor."""
+        rng = random.Random(911)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005))) for i in range(130)]
+        later = rows + [(39000.0 + 60 * k, 38990.0 + 60 * k, rng.choice((.03, -.02))) for k in range(8)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        at = 10 * 3600 + 30
+        cache = OrderedDict()
+        make = lambda r, shared: sg.StageHistory(grid, *zip(*r), 4 * 3600, lambda _: 1.12, window_auto=policy,
+                                                 **({"floor_cache": cache, "floor_offset": 0} if shared else {}))
+        fits = []
+        real_fit = auto_set_pf.fit
+        def counting(*a, **k):
+            fits.append(1)
+            return real_fit(*a, **k)
+        with patch.object(auto_set_pf, "fit", counting):
+            h1 = make(rows, True)
+            first = h1.root.floor(4, 2, "pf", at)
+            n = len(fits)
+            h2 = make(later, True)
+            self.assertEqual(h2.root.floor(4, 2, "pf", at), first)
+            self.assertEqual(len(fits), n, "closes after the training cut must not refit")
+            h3 = make(later, False)
+            self.assertEqual(h3.root.floor(4, 2, "pf", at), first)
+            # a child tape without one training row: another prefix, its own fit, equal to the uncached reading
+            h4 = make(rows, True)
+            ids = tuple(i for i in range(len(rows)) if i != 40)
+            fitted = len(fits)
+            got = h4.child(h4.root, sum(1 << j for j in range(len(rows)) if j != 40)).floor(4, 2, "pf", at)
+            self.assertGreater(len(fits), fitted)
+            h5 = make(rows, False)
+            self.assertEqual(got, sg._Tape(h5, ids).floor(4, 2, "pf", at))
+
     def test_positive_and_negative_last_require_configured_pf(self):
         grid = sg.StageGrid.from_settings({})
         for kind, sign in (("positive", 1), ("negative", -1)):
