@@ -253,7 +253,9 @@
   "minPfLinked": true,
   "histLookbackAuto": false,
   "histLookbackMax": 4320,
-  "stageLastN": { "enabled": true },
+  "stageLastN": {
+    "enabled": true
+  },
   "stagesEnabled": true,
   "setGateShortN": 25,
   "setGateShortMaxRatio": 0.5,
@@ -442,13 +444,87 @@
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
   "minPfSetAutoEvery": 0,
-  "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
+  "autoPfDefaultByRange": {
+    "minimal": 1.24,
+    "short": 1.42
+  },
   "stratSignals": true,
   "signalConfigs": [
     {
-      "label": "signals 1/5m",
+      "label": "1m short base+trail: ema-cross, bb-bounce, ema-trend",
       "timeframes": [
-        1,
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "1m medium base+trail: bb-bounce, ema-trend",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m medium trail: ema-cross, macd-cross",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m short base+trail: macd-cross, ema-trend",
+      "timeframes": [
         5
       ],
       "stepMin": 5,
@@ -464,15 +540,151 @@
       ],
       "sources": [
         "macd-cross",
-        "bb-bounce",
-        "ema-cross",
         "ema-trend"
+      ],
+      "ranges": [
+        "short"
       ]
     },
     {
-      "label": "signals 15/30m trailing",
+      "label": "5m short trail: bb-bounce",
       "timeframes": [
-        15,
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m short base: ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "ema-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m medium base+trail: macd-cross, ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium base: bb-bounce",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium trail: ema-trend",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "15m short trail: macd-cross, bb-bounce, ema-cross",
+      "timeframes": [
+        15
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m short trail: macd-cross",
+      "timeframes": [
         30
       ],
       "stepMin": 6,
@@ -486,10 +698,81 @@
         "trail"
       ],
       "sources": [
-        "macd-cross",
-        "bb-bounce",
-        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m medium trail: bb-bounce, ema-trend",
+      "timeframes": [
+        30
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m long base+trail: ema-trend (post-Base on)",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
         "ema-trend"
+      ],
+      "ranges": [
+        "long"
+      ]
+    },
+    {
+      "label": "5m long base+trail: trend-reversal x3 (post-Base on)",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "trend-reversal-structure",
+        "trend-reversal-pullback",
+        "trend-reversal-confluence"
+      ],
+      "ranges": [
+        "long"
       ]
     }
   ],
