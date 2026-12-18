@@ -72,4 +72,20 @@ Development window (26 h, 12-15 03:00 .. 12-16 05:00 UTC), executed positions:
 **Identical.** Only 24 of the 6,668 shipped Sets have a TP step of 1-4 (all base Sets), the floor they ask without the key is 1.01 for 16 of them
 (the Micro range's own floor) and 1.24 for 8, and Main / Real / Exec keep that floor: lowering the Base floor to 0.9 admitted no order that
 reached execution on this data. By type: trailing 0.639 on 105 orders, base 0.465 on 12, Exit 0.0 on 5 (plus 0.084 on 8 of one more type).
-Simulator self-check 60/60 against the engine; replay 12 x 4,320 bars, peak RSS 650 MB. Sealed arms and the 10-day 15-symbol run are still running.
+Simulator self-check 60/60 against the engine; replay 12 x 4,320 bars, peak RSS 650 MB.
+
+Sealed window (14 h, 12-16 05:00 .. 19:00 UTC, read once; code 1b52a493, which carries main's bit-identical Auto-floor cache fix and parallel
+verdicts: the walk on 46f8fdc8 spent its time refitting Auto floors and was restarted from scratch):
+
+| arm | executed PF | orders | net % | first / second half PF | weaker half | hours with positive net |
+|---|---:|---:|---:|---|---:|---:|
+| `basePfLowSteps` 0.9 (shipped) | 0.891 | 75 | -3.35 | 0.622 (37) / 1.087 (38) | 0.622 | 7 of 14 |
+| without | 0.902 | 71 | -2.99 | 0.531 (35) / 1.177 (36) | 0.531 | 7 of 14 |
+
+Here the floor does reach execution: 4 Short Range orders at TP step 4 (`shortrange:S:sl1.25:st4`, PF 1.43) open only with it, and through the
+one-position-per-symbol occupancy they move 5 other entries (reversion, multi, flow, one MACD signal pack). Net: 4 more orders, PF 0.891 against
+0.902, net -3.35 % against -2.99 %, the weaker half 0.622 against 0.531. By type with / without: reversion trail 3.88 / 3.88 (15), reversion base
+0.60 (34) / 0.54 (33), general base 4.37 / 4.37 (7), multi trail 0.14 / 0.34 (10). **Verdict by the ship rule: not better on both windows**
+(equal on development, a little lower PF and net on sealed at 4 more orders, a better weaker half); a difference of 4 - 9 orders out of 71 - 75 is
+inside the noise. It stays shipped because the owner asked for it, not as a finding; revert = `basePfLowSteps` {"enabled": false}.
+Peak RSS 638 MB per arm; walk 18 min per arm once the verdicts were built (2 workers each).
