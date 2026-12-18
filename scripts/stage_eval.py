@@ -1013,7 +1013,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         except (OSError, EOFError, pickle.UnpicklingError):
             saved = None
         if isinstance(saved, dict) and saved.get("sig") == checkpoint_sig and saved.get("hours") == [float(x) for x in hours]:
-            done_through = saved["done_through"]
+            # done_through: the entry clock of the last completed minute (v2; a v1 file counted completed hours by their start)
+            done_through = saved["done_through"] + (3600.0 if saved.get("v") is None else 0.0)
             busy, executed, closes, opened = saved["busy"], saved["executed"], saved["closes"], saved["opened"]
             active_ends, ghist = saved["active_ends"], saved["ghist"]
 
@@ -1022,7 +1023,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             return
         tmp = checkpoint + ".tmp"
         with open(tmp, "wb") as fh:
-            pickle.dump({"sig": checkpoint_sig, "hours": [float(x) for x in hours], "done_through": float(h), "busy": busy, "executed": executed,
+            pickle.dump({"v": 2, "sig": checkpoint_sig, "hours": [float(x) for x in hours], "done_through": float(h), "busy": busy, "executed": executed,
                          "closes": closes, "opened": opened, "active_ends": active_ends, "ghist": ghist}, fh, protocol=pickle.HIGHEST_PROTOCOL)
             fh.flush()
             os.fsync(fh.fileno())
@@ -1073,8 +1074,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         return ranked_, valid_
 
     for h in hours:
-        if done_through is not None and float(h) <= done_through:
+        if done_through is not None and float(h) + 3600.0 <= done_through:
             continue
+        resumed_inside = done_through is not None and done_through > float(h)      # the hour's opening record is already in `executed`
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
@@ -1084,12 +1086,17 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         else:
             # hourly_valid off: the hour's diagnostic count of valid Sets is not taken; the entries rank only the packs and directions they need
             ranked, valid_n, ranked_t = {}, None, None
-        executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
+        if not resumed_inside:
+            executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
         ranked_packs: set | None = None
         ranked_side: Dict[int, Dict[Tuple[str, str, str], List[Any]]] = {}
         for minute in range(60):
             t = int(h) + minute * 60
             entry_t = float(t + 60)
+            if done_through is not None and entry_t <= done_through:
+                continue
+            if checkpoint and minute and minute % 10 == 0:
+                save_checkpoint(entry_t - 60.0)           # every 10 simulated minutes: a dense hour can take longer than a session stays up
             while active_ends and active_ends[0] <= entry_t:
                 heappop(active_ends)
             if refresh_s and minute and minute % every == 0:
@@ -1248,7 +1255,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     ghist.setdefault(se.set_group(st.id, lane_pick, gside), []).append((rec["t"], rec["net"]))
                 if cg:
                     ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
-        save_checkpoint(float(h))
+        save_checkpoint(float(h) + 3600.0)
     return executed
 
 
