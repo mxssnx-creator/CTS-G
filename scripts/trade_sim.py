@@ -329,7 +329,7 @@ def main() -> int:
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
     slots = [] if a.no_listing else [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
-    def evaluate_slots(slot_list, groups, offset=0):
+    def evaluate_slots(slot_list, groups, numbers=None):
         evals, stage_evals = [], []
         auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
         for now in slot_list:
@@ -339,6 +339,8 @@ def main() -> int:
             for st in book.by_idx:
                 # Effective Base PF must describe Base-passing Sets, independently
                 # of whether their later Main/Real windows already pass.
+                if a.stage_details and book.stage_grid:
+                    sg.grid_at(book, tapes, st, now)       # the detail rows need the streams: query them first, the gate below reuses this result
                 ok, key, n, gpf = sg.gate_base(book, tapes, st, now, coordinate=False)
                 keys = by_set_group[st.idx]
                 for k in keys:
@@ -402,7 +404,7 @@ def main() -> int:
                 executable = bool(sg.gate_metrics(book, tapes, st, now)[0])
                 hv["executable"] += executable
                 if book.stage_grid:
-                    base = sg.grid_at(book, tapes, st, now).counts[0]
+                    base = sg.grid_at(book, tapes, st, now, streams=False).counts[0]
                     gp, gl, evidence_n = base.gain, base.loss, base.orders
                 else:
                     _tx, _te, pp = tapes.window(st.idx, now, sg.evidence_s(book), book.win(st).base_long)
@@ -455,18 +457,28 @@ def main() -> int:
                                         int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
                                        if book.stage_grid and stage == "base" else {}),
                                     "gain": sr["gp"], "loss": sr["gl"]})
-            print(f"evaluation {offset + len(evals)}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
+            number = numbers[len(evals) - 1] if numbers else len(evals)
+            print(f"evaluation {number}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
         return evals, stage_evals
 
     evals, stage_evals = [], []
     workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
     if workers > 1 and hasattr(os, "fork"):
-        # hours are independent (Auto floors are learned from the orders closed before each hour), so contiguous blocks of hours run in forked
-        # children that inherit the frozen replay; their rows come back in hour order, their group sums are merged below
-        size = -(-len(slots) // workers)
-        blocks = [(i, slots[i:i + size]) for i in range(0, len(slots), size)]
+        # hours are independent (Auto floors are learned from the orders closed before each hour), so they run in forked children that inherit the
+        # frozen replay. Later hours cost far more (the Main / Real / Exec lanes have filled), so whole hours are dealt round-robin (performance
+        # 2026-12-17: contiguous blocks left the last worker with ten times the work); each child walks its hours in time order, the rows are put
+        # back in time order and the group sums are merged below
+        per_hour = max(1, 3600 // args_refresh)
+        hour_count = -(-len(slots) // per_hour)
+        blocks = []
+        for wi in range(workers):
+            idx = [k for h in range(wi, hour_count, workers) for k in range(h * per_hour, min(len(slots), (h + 1) * per_hour))]
+            if idx:
+                blocks.append((idx, [slots[k] for k in idx]))
+        workers = len(blocks)
         pipes = []
-        for offset, block in blocks:
+        for numbers, block in blocks:
+            offset = numbers[0]
             r, w = os.pipe()
             pid = os.fork()
             if pid == 0:
@@ -474,7 +486,7 @@ def main() -> int:
                 try:
                     os.close(r)
                     child_groups = {k: collections.defaultdict(float, v) for k, v in groups.items()}
-                    result = evaluate_slots(block, child_groups, offset)
+                    result = evaluate_slots(block, child_groups, [k + 1 for k in numbers])
                     with os.fdopen(w, "wb") as out:
                         pickle.dump((result, {k: dict(v) for k, v in child_groups.items()}, None), out, protocol=pickle.HIGHEST_PROTOCOL)
                     code = 0
@@ -510,6 +522,9 @@ def main() -> int:
         for (ev, sev), child_groups in merged:
             evals += ev
             stage_evals += sev
+        evals.sort(key=lambda e: e["t"])                     # stable: rows of one slot keep their order
+        stage_evals.sort(key=lambda e: e["t"])
+        for (ev, sev), child_groups in merged:
             for k, v in child_groups.items():
                 g = groups[k]
                 for field, value in v.items():
@@ -546,7 +561,8 @@ def main() -> int:
                       axis_pick=axis_pick, hourly_valid=not a.no_listing,
                       checkpoint=a.checkpoint or None,
                       checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint")},
-                                                 "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str))
+                                                 "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str),
+                      verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
