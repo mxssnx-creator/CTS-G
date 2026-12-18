@@ -181,6 +181,8 @@ def main() -> int:
     ap.add_argument("--patch", default="")
     ap.add_argument("--part", default="axis,block,dca")
     ap.add_argument("--sealed", action="store_true")
+    ap.add_argument("--eval-workers", type=int, default=0, help="forked verdict workers (0 = the in-process verdict, as before)")
+    ap.add_argument("--verdict-checkpoint", default="", help="verdict chunk prefix (e.g. a trade_sim OUT.verdicts-HASH of the same replay and overlay)")
     ap.add_argument("--last-hours", type=int, default=0, help="compare on the same final N full hours as trade_sim")
     ap.add_argument("--axis-arms", default="", help="JSON list of Axis arms to run instead of the built-in grid")
     ap.add_argument("--block-candidates", default="", help="part block2: JSON file, a list of {label, cfg} (cfg = Block v2 overlay keys, block_rules.clean_cfg)")
@@ -247,7 +249,10 @@ def main() -> int:
         return c
 
     def run(axis_coord=None):
-        rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=0, axis_coord=axis_coord)
+        # performance 2026-12-18: the stage verdicts do not depend on the Axis, so every arm reads the same verdicts precomputed in forked workers
+        # (stage_eval.precompute_verdicts; a trade_sim checkpoint prefix of the same replay, overlay and hours is reused as it is, any mismatch recomputes)
+        rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=0, axis_coord=axis_coord,
+                          verdict_workers=max(0, int(a.eval_workers)), verdict_checkpoint=a.verdict_checkpoint)
         return [r for r in rows if "net" in r and lo <= r["t_in"] < hi]
 
     def parent_events(ps):
