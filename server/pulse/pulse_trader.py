@@ -3995,6 +3995,31 @@ class Pulse:
         if symbol and isinstance(self.sets, SetBook) and not self.sets.symbol_allows(pack, symbol):
             return None, "", "symbol-lane"
         if self.exec_stage_enabled():
+            coord = getattr(self, "coord", None)
+            if (isinstance(self.sets, SetBook) and getattr(self.sets, "axis_on_exec", False) and coord is not None
+                    and any(ax.enabled for ax in coord.axes.values())):
+                # axisOnExec: the Axis judges each Exec candidate on its own Exec stream and its open positions (stage_eval.execute does the same)
+                blocked = []
+                def exec_allows(st):
+                    lane = self.sets.lane_of(st) or "pos"
+                    now = st.score_at
+                    cutoff = now - self._evidence_s()
+                    cf = cost_as_frac(self.position_cost_pct)
+                    rows = [{"t": t, "pnl_pct": value + cf} for t, value in (st.exe or ()) if cutoff <= t <= now]
+                    floor = self.set_axis_floor(st, lane)
+                    result = coord.judge(rows, coord.net_streak(rows), min_pf=floor)
+                    key = f"set:{st.id}:{lane}"
+                    scope = {"allow": result["allow"], "reasons": result["reasons"], "orders": len(rows),
+                             "pf": result["metrics"]["last15Pf"], "source": "exec", "minPf": result["metrics"]["minPf"]}
+                    coord.scopes[key] = scope
+                    cap = coord.slot_cap(0, scope["pf"], min_pf=floor)
+                    opened = sum(p.set_id == st.id and (p.lane or "pos") == lane for p in self.open.values())
+                    if not result["allow"] or opened >= cap:
+                        blocked.append(key)
+                        return False
+                    return True
+                chosen = self.sets.pick_any(pack, side=side, predicate=exec_allows)
+                return (chosen, self.sets.lane_of(chosen) or "pos", "") if chosen else (None, "", blocked[0] if blocked else "")
             chosen = self.sets.pick_any(pack, side=side)
             return (chosen, self.sets.lane_of(chosen) or "pos", "") if chosen else (None, "", "")
         ax_sets = isinstance(self.sets, SetBook) and getattr(getattr(self.sets, "axis_sets", None), "enabled", False)

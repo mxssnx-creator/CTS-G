@@ -8,7 +8,9 @@ The signal of a pack on 1m bar i: the 1m bars up to and including i are aggregat
 (``signal_sources.completed_bars``); a signal exists only on the 1m bar that completes a timeframe bar, and only when the source's state changed on that
 bar to a non-zero side (the onset ``signal_sources.onsets`` reads). Bars after i are never read.
 
-``signalConfigs`` entries: {"sources", "ranges", "timeframes", "stepMin", "stepMax", "slRatios", "types", "trailStepMin", "trailStepMax", "enabled", "label"};
+``signalConfigs`` entries: {"sources", "ranges", "timeframes", "stepMin", "stepMax", "slRatios", "types", "trailStepMin", "trailStepMax", "holdMinutes",
+"trailTimeExit", "enabled", "label"} (ranges short / medium / long, absent = short + medium; holdMinutes = the base / Exit Sets' own max hold;
+trailTimeExit false = the entry's trailing Sets leave only by stop / trail / target);
 each entry gives its packs their own TP-step range, SL ratios and Set types (the same geometry ``indicationConfigs`` uses).
 """
 from __future__ import annotations
@@ -16,7 +18,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from signal_sources import DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, completed_bars, states, warmup_bars
+from signal_sources import DEFAULT_RANGES, DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, completed_bars, states, warmup_bars
 
 from trend_reversal import SOURCES as REVERSAL_SOURCES, reversal_at, signal_period
 
@@ -56,7 +58,9 @@ def window_minutes(pack: str) -> int:
     source, rng, tf = p
     if source in REVERSAL_SOURCES:
         return (warmup_bars(source, rng) + 1) * tf
-    return int(min(WINDOW_CAP_SLOW if tf >= 15 else WINDOW_CAP, (6 * warmup_bars(source, rng) + 2) * tf))
+    w = warmup_bars(source, rng)
+    cap = WINDOW_CAP_SLOW if tf >= 15 else WINDOW_CAP
+    return int(min(max(cap, (2 * w + 2) * tf), (6 * w + 2) * tf))      # never under two warm-ups (the long range on 30 min needs more than the cap)
 
 
 def _blocks(rows: Sequence[Tuple[float, ...]], tf: int) -> List[List[float]]:
@@ -101,7 +105,7 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
             return direction, CONF, f"{source}:{rng}:t{tf}"
         return 0, 0.0, ""
     try:
-        st = states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg])
+        st = states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg], [b[0] for b in agg])
     except ValueError:
         return (0, 0.0, "")
     if st[-1] and st[-1] != st[-2]:
@@ -142,7 +146,7 @@ def expand(configs: Any, step_lo: int, step_hi: int, snap_ratio: Callable[[float
             continue
         label = str(raw.get("label") or f"signals {e_i + 1}")[:60]
         srcs = _words(raw.get("sources")) or list(DEFAULT_SOURCES)
-        rngs = _words(raw.get("ranges")) or list(RANGES)
+        rngs = _words(raw.get("ranges")) or list(DEFAULT_RANGES)
         tfs = _ints(raw.get("timeframes")) or list(TIMEFRAMES)
         lo = max(step_lo, min(step_hi, int(raw.get("stepMin") or step_lo)))
         hi = max(lo, min(step_hi, int(raw.get("stepMax") or step_hi)))
@@ -159,6 +163,9 @@ def expand(configs: Any, step_lo: int, step_hi: int, snap_ratio: Callable[[float
         t_hi = _ints([raw.get("trailStepMax")]) if raw.get("trailStepMax") not in (None, "") else []
         trail_lo = max(2, min(50, t_lo[0])) if t_lo else 0
         trail_hi = max(trail_lo, min(50, t_hi[0])) if t_hi else 0
+        hold = _ints([raw.get("holdMinutes")]) if raw.get("holdMinutes") not in (None, "", 0) else []
+        hold_min = max(1, min(720, hold[0])) if hold else 0                 # base / Exit Sets' own max hold (minutes); 0 = the engine's
+        trail_te = raw.get("trailTimeExit")                                 # false: this entry's trailing Sets have no time exit; absent = the engine's
         made = 0
         for s in srcs:
             for r in rngs:
@@ -175,7 +182,12 @@ def expand(configs: Any, step_lo: int, step_hi: int, snap_ratio: Callable[[float
                     packs[name] = None
                     ranges[name] = {"lo": lo, "hi": hi, "ratios": sorted(set(ratios)) or list(default_ratios), "kinds": kinds,
                                     "trailLo": trail_lo, "trailHi": trail_hi, "source": f"{s}:{r}:t{tf}", "entry": e_i, "signals": True}
+                    if hold_min:
+                        ranges[name]["holdMinutes"] = hold_min
+                    if isinstance(trail_te, bool):
+                        ranges[name]["trailTimeExit"] = trail_te
                     made += 1
         entries.append({"label": label, "packs": made, "stepMin": lo, "stepMax": hi, "ratios": len(ratios), "types": kinds,
-                        "trailStepMin": trail_lo or None, "trailStepMax": trail_hi or None})
+                        "trailStepMin": trail_lo or None, "trailStepMax": trail_hi or None, "holdMinutes": hold_min or None,
+                        "trailTimeExit": trail_te if isinstance(trail_te, bool) else None})
     return {"packs": list(packs), "ranges": ranges, "dropped": dropped, "entries": entries}

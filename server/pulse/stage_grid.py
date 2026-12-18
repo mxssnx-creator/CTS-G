@@ -313,10 +313,12 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n")
+                 "learned_floors", "neg_n", "pos_n", "base_cap")
 
-    def __init__(self, owner: StageHistory, ids: Sequence[int]) -> None:
+    def __init__(self, owner: StageHistory, ids: Sequence[int], base_cap: float | None = None) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
+        # Base-stage floor cap (StageHistory.base_floor_cap): only the walk's root tapes, which hold the Base windows, carry it.
+        self.base_cap = base_cap
         self.times = times = tuple(owner.closes[i] for i in ids)
         self.values = values = tuple(owner.nets[i] for i in ids)
         self.gains, self.losses = [0.0], [0.0]
@@ -353,6 +355,10 @@ class _Tape:
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
+        value = self._floor(size, offset, kind, when)
+        return value if self.base_cap is None else min(value, self.base_cap)
+
+    def _floor(self, size: int, offset: int, kind: str, when: float) -> float:
         policy = self.owner.window_auto
         fallback = self.owner.floor_at(size, when) if policy is None else policy.fallback
         if policy is None or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum:
@@ -607,7 +613,8 @@ class StageHistory:
                  main_filter: Callable[[Sequence[float]], bool] | None = None, filter_need: int = 0,
                  entry_floor: Callable[[float], float] | None = None,
                  window_auto: WindowAuto | None = None, *,
-                 floor_cache: OrderedDict | None = None, floor_offset: int = 0) -> None:
+                 floor_cache: OrderedDict | None = None, floor_offset: int = 0,
+                 base_floor_cap: float | None = None) -> None:
         self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
         self.lookback, self.base_risk = lookback, base_risk
         self.floors = {n: floor(n) for n in grid.floor_sizes}
@@ -615,6 +622,7 @@ class StageHistory:
         self.window_auto = window_auto
         self.floor_cache = floor_cache
         self.floor_offset = floor_offset
+        self.base_floor_cap = base_floor_cap
         self._entry_floors = None
         self.main_filter, self.filter_need = main_filter, filter_need
         self._root: _Tape | None = None
@@ -626,7 +634,7 @@ class StageHistory:
     @property
     def root(self) -> _Tape:
         if self._root is None:
-            self._root = _Tape(self, range(len(self.closes)))
+            self._root = _Tape(self, range(len(self.closes)), self.base_floor_cap)
         return self._root
 
     def _decision_tape(self, now: float) -> _Tape:
@@ -637,7 +645,7 @@ class StageHistory:
         if self.window_auto is not None:
             # Auto can read older, independently admitted outcomes of any
             # parent. Keep the available strictly closed context for training.
-            tape = self.root if end == len(self.closes) else _Tape(self, range(end))
+            tape = self.root if end == len(self.closes) else _Tape(self, range(end), self.base_floor_cap)
             self._decision = now, tape
             return tape
         earliest = now
@@ -651,7 +659,7 @@ class StageHistory:
             earliest = min(earliest, min(self.entries[i] for i in range(start, first)))
             first = start
         start = bisect_left(self.closes, earliest - self.lookback, 0, first)
-        tape = self.root if start == 0 and end == len(self.closes) else _Tape(self, range(start, end))
+        tape = self.root if start == 0 and end == len(self.closes) else _Tape(self, range(start, end), self.base_floor_cap)
         self._decision = now, tape
         return tape
 
@@ -687,8 +695,8 @@ class StageHistory:
             self._children.move_to_end(key)
             return view
         size = mask.bit_count()
-        if size == len(tape.ids):
-            return tape
+        if size == len(tape.ids) and tape.base_cap is None:
+            return tape          # a capped (Base) tape is never reused as its own child: the next stage asks the Set's own floor
         end = mask.bit_length()
         if mask >> (end - size) == (1 << size) - 1:
             ids = tape.ids[end - size:end]

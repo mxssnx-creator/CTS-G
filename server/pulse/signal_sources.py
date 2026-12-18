@@ -13,8 +13,19 @@ from trend_reversal import SOURCES as REVERSAL_SOURCES, reversal_at, signal_peri
 
 DEFAULT_SOURCES = ("ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian",
            "bb-bounce", "cci-reversal", "obv-trend")
-SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES
-RANGES = ("short", "medium")
+# Owner 2026-12-18 "add micro, minimal, short indications ... from cts-h and web research": not in DEFAULT_SOURCES (entries name them).
+#   act-breakout, conf-breakout, trend-eff: CTS-H shared/cts-trend-breakout (activity breakout, confirmed breakout, trend efficiency), on one series;
+#   qh-fade, qh-follow: the quarter-hour effect (arXiv 2607.09426: imbalance in the window at a 15-minute boundary predicts later returns, with a short-run
+#   reversal); with OHLCV only, the signed volume of the bar that opens a quarter hour stands in for the order imbalance.
+EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow")
+SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES + EXTRA_SOURCES
+RANGES = ("short", "medium", "long")
+DEFAULT_RANGES = ("short", "medium")     # an entry without "ranges" expands to these; "long" (owner 2026-12-18) is asked for by name
+
+
+def _by_range(range_name, short, medium, long):
+    """The parameter of a range: short / medium as ported from CTS-A-O, long about twice medium (owner 2026-12-18 "Short, Medium, Long")."""
+    return short if range_name == "short" else medium if range_name == "medium" else long
 TIMEFRAMES = (1, 5, 15, 30)
 
 
@@ -25,10 +36,13 @@ def warmup_bars(source, range_name):
     if source in REVERSAL_SOURCES:
         period = signal_period(range_name)
         return period * (2 if source.endswith(("pullback", "confluence")) else 1) + 2
-    return {"ema-cross": (21, 55), "ema-trend": (26, 50),
-            "macd-cross": (26, 35), "rsi-reversal": (8, 15),
-            "rsi-momentum": (15, 22), "donchian": (11, 21), "bb-bounce": (20, 50),
-            "cci-reversal": (14, 20), "obv-trend": (20, 50)}[source][range_name == "medium"]
+    if source in EXTRA_SOURCES:
+        n = _extra_n(source, range_name)
+        return {"conf-breakout": 3 * n, "trend-eff": 2 * n}.get(source, n) + 1
+    return _by_range(range_name, *{"ema-cross": (21, 55, 89), "ema-trend": (26, 50, 100),
+            "macd-cross": (26, 35, 70), "rsi-reversal": (8, 15, 22),
+            "rsi-momentum": (15, 22, 29), "donchian": (11, 21, 41), "bb-bounce": (20, 50, 100),
+            "cci-reversal": (14, 20, 40), "obv-trend": (20, 50, 100)}[source])
 
 
 def validate_bars(rows):
@@ -103,9 +117,62 @@ def held(events, keep=6):
     return out
 
 
-def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None):
+def _extra_n(source, range_name):
+    return _by_range(range_name, 20, 40, 80) if source.startswith("qh-") else _by_range(range_name, 10, 20, 40)
+
+
+def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times):
+    """The EXTRA_SOURCES on one completed-bar series; bar i reads bars <= i only."""
+    m = len(closes)
+    if any(col is None or len(col) != m for col in (highs, lows, volumes, opens)):
+        raise ValueError(f"{source} needs all OHLCV columns")
+    n = _extra_n(source, range_name)
+    events = [0] * m
+    if source in ("act-breakout", "conf-breakout"):
+        slow = ema(closes, 3 * n) if source == "conf-breakout" else None
+        trs = [highs[i] - lows[i] if i == 0 else max(highs[i], closes[i - 1]) - min(lows[i], closes[i - 1]) for i in range(m)]
+        for i in range(n, m):
+            hi, lo = max(highs[i - n:i]), min(lows[i - n:i])
+            side = 1 if closes[i] > hi else -1 if closes[i] < lo else 0
+            if not side:
+                continue
+            if source == "act-breakout":
+                tr_now, v_now = math.fsum(trs[i - 2:i + 1]) / 3, math.fsum(volumes[i - 2:i + 1]) / 3
+                tr_ref, v_ref = math.fsum(trs[i - n:i]) / n, math.fsum(volumes[i - n:i]) / n
+                ok = tr_now > 1.2 * tr_ref and v_now > 1.2 * v_ref
+            else:
+                ok = math.isfinite(slow[i]) and math.isfinite(slow[i - 1]) and (slow[i] - slow[i - 1]) * side > 0 and (closes[i] - slow[i]) * side > 0
+            events[i] = side if ok else 0
+        return held(events)
+    if source == "trend-eff":
+        trend = ema(closes, 2 * n)
+        out = [0] * m
+        for i in range(n, m):
+            move = closes[i] - closes[i - n]
+            path = math.fsum(abs(closes[k] - closes[k - 1]) for k in range(i - n + 1, i + 1))
+            side = 1 if move > 0 else -1 if move < 0 else 0
+            if side and path > 0 and abs(move) / path >= 0.5 and math.isfinite(trend[i]) and math.isfinite(trend[i - 1]) and (trend[i] - trend[i - 1]) * side > 0:
+                out[i] = side
+        return out
+    if times is None or len(times) != m:
+        raise ValueError(f"{source} needs the bar open times")
+    sign = -1 if source == "qh-fade" else 1
+    for i in range(n, m):
+        if int(times[i] // 60000) % 15:
+            continue                                                     # only the bar that opens a quarter hour
+        body = closes[i] - opens[i]
+        ref = math.fsum(abs(closes[k] - opens[k]) for k in range(i - n, i)) / n
+        vref = math.fsum(volumes[i - n:i]) / n
+        if body and ref > 0 and abs(body) > 2 * ref and volumes[i] > 1.5 * vref:
+            events[i] = sign * (1 if body > 0 else -1)
+    return held(events)
+
+
+def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, times=None):
     if source not in SOURCES or range_name not in RANGES:
         raise ValueError("unsupported Signal source/range")
+    if source in EXTRA_SOURCES:
+        return _extra_states(closes, source, range_name, highs, lows, volumes, opens, times)
     if source in REVERSAL_SOURCES:
         if any(col is None or len(col) != len(closes) for col in (opens, highs, lows, volumes)):
             raise ValueError("Trend-Reversal needs all OHLCV columns")
@@ -114,7 +181,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         tactic = source.removeprefix("trend-reversal-")
         return [reversal_at(rows, i, period, tactic) for i in range(len(rows))]
     if source == "bb-bounce":
-        period = 20 if range_name == "short" else 50
+        period = _by_range(range_name, 20, 50, 100)
         out = [0] * len(closes)
         for i in range(period - 1, len(closes)):
             window = closes[i-period+1:i+1]
@@ -129,7 +196,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "cci-reversal":
         if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
             raise ValueError("CCI needs corresponding high/low data")
-        period = 14 if range_name == "short" else 20
+        period = _by_range(range_name, 14, 20, 40)
         typical = [(h+l+c)/3 for h,l,c in zip(highs,lows,closes)]
         out = [0] * len(closes)
         for i in range(period-1,len(closes)):
@@ -145,25 +212,25 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
     if source == "obv-trend":
         if volumes is None or len(volumes) != len(closes) or any(not math.isfinite(v) or v < 0 for v in volumes):
             raise ValueError("OBV needs corresponding finite, nonnegative volume")
-        period = 20 if range_name == "short" else 50
+        period = _by_range(range_name, 20, 50, 100)
         obv = [0.0] * len(closes)
         for i in range(1,len(closes)):
             obv[i] = obv[i-1] + (volumes[i] if closes[i]>closes[i-1] else -volumes[i] if closes[i]<closes[i-1] else 0)
         return [1 if x>y else -1 if x<y else 0 for x,y in zip(obv,ema(obv,period))]
     if source in ("ema-cross", "ema-trend"):
-        fast, slow = ((9, 21) if range_name == "short" else (21, 55)) if source == "ema-cross" else ((12, 26) if range_name == "short" else (20, 50))
+        fast, slow = _by_range(range_name, (9, 21), (21, 55), (34, 89)) if source == "ema-cross" else _by_range(range_name, (12, 26), (20, 50), (40, 100))
         a, b = ema(closes, fast), ema(closes, slow)
         if source == "ema-cross":
             return [1 if x > y else -1 if x < y else 0 for x, y in zip(a, b)]
         return [1 if x > y and c > y else -1 if x < y and c < y else 0 for x, y, c in zip(a, b, closes)]
     if source in ("rsi-reversal", "rsi-momentum"):
-        p, low, high = ((7, 15, 85) if range_name == "short" else (14, 25, 75)) if source == "rsi-reversal" else ((14, 20, 80) if range_name == "short" else (21, 20, 80))
+        p, low, high = _by_range(range_name, (7, 15, 85), (14, 25, 75), (21, 30, 70)) if source == "rsi-reversal" else _by_range(range_name, (14, 20, 80), (21, 20, 80), (28, 25, 75))
         sign = 1 if source == "rsi-reversal" else -1
         return [sign if x < low else -sign if x > high else 0 for x in rsi(closes, p)]
     if source == "donchian":
         if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
             raise ValueError("Donchian needs corresponding high/low data")
-        period, up, down, events = (10 if range_name == "short" else 20), deque(), deque(), []
+        period, up, down, events = _by_range(range_name, 10, 20, 40), deque(), deque(), []
         for i, close in enumerate(closes):
             while up and up[0] < i - period: up.popleft()
             while down and down[0] < i - period: down.popleft()
@@ -172,7 +239,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
             while down and lows[down[-1]] >= lows[i]: down.pop()
             up.append(i); down.append(i)
         return held(events)
-    fast, slow, length = (8, 21, 5) if range_name == "short" else (12, 26, 9)
+    fast, slow, length = _by_range(range_name, (8, 21, 5), (12, 26, 9), (24, 52, 18))
     line = [a - b for a, b in zip(ema(closes, fast), ema(closes, slow))]
     signal = ema(line, length)
     out, current, left = [0] * len(closes), 0, 0
@@ -190,6 +257,7 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
 def onsets(rows, source, range_name, minutes):
     """Decision at a completed bar's end; a model fill can use the next 1m open."""
     bars = completed_bars(rows, minutes)
-    series = states([b[4] for b in bars], source, range_name, [b[2] for b in bars], [b[3] for b in bars], [b[5] for b in bars], [b[1] for b in bars])
+    series = states([b[4] for b in bars], source, range_name, [b[2] for b in bars], [b[3] for b in bars], [b[5] for b in bars], [b[1] for b in bars],
+                    [b[0] for b in bars])
     return {int(bars[i][0] + minutes * 60000): side for i, side in enumerate(series)
             if i > 0 and side and side != series[i - 1]}

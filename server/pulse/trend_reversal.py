@@ -113,4 +113,4 @@ def signal_family(tactic):
 
 
 def signal_period(range_name):
-    return 6 if range_name == "short" else 16
+    return 6 if range_name == "short" else 16 if range_name == "medium" else 32

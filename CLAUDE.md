@@ -2,6 +2,16 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-18, owner: "Always fix performance issues and make it work as fast as possible .. but ensure also complete functionality and correctness .. for all cts projects."** A slow path found in any session is fixed in that session, never by dropping work: a speed change must give identical results (the golden, the regression suite, an equality check of old against new on real data recorded in the commit), and nothing is skipped, sampled or cut to be faster unless the owner asks. Measure before and after (time, peak memory) and record both. Applies to CTS-G, CTS-A-O, CTS-K-N and CTS-C (each project's CLAUDE.md carries it).
+- **2026-12-18, owner: "Always enable working indications and configs by default."** An indication, signal source, pack or config that is shown to work (post-Base and executed PF better than the current setting on both halves / development AND sealed, with the order count beside it, per the 2026-11-15 selection rule) is switched ON in the shipped defaults the same session: the repo overlays (`overlay-bingx-x01.json` / `-x02.json`), the presets and the desk default; the engine's absent-key default and the fixtures (`common.overlay`) stay as they are so the golden and the checks keep their meaning. Something that does not pass stays opt-in and its record says so. Applying a default to a running engine (copy to `/opt/grok-x01-pulse`) is still a separate, explicit step.
+- **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
+  `trade_sim.py --eval-every 60` = 1-minute cycles; a `steps` dimension (per TP step / trailing pair, also in the stage tables). Simulator speed: this branch's own history reuse
+  (`floor_memo`, exact on 50,876 Set x minute pairs) was dropped in the merge with main, which has its own exact query and Auto-fit caches (`grid_at` result reuse by closed slice +
+  clock key, `StageHistory(floor_cache=)`). **x01 overlay, top-12 BingX symbols, last 24 h after 48 h, 1-minute cycles (measured on the pre-merge code): executed PF 1.096 on 211
+  orders, net +5.36 %, 12 of 24 hours positive** (breakout 3.44 / 42, Short Range 1.09 / 76, reversion S 0.32 / 66, flow S 0.03 / 15; long 2.04 / 130, short 0.25 / 81;
+  micro + minimal 0.48 / 154, short + normal 2.61 / 57): one window, no edge claimed. Everything-on grid (8,432 Sets, 80 packs): every pack processes on paper (`scripts/coverage_replay.py`);
+  its gate pass was too slow for 1-minute cycles, so no executed figure. Report `reports/trade_sim_12sym_1min_20261218.html` (`scripts/trade_sim_report.py`), record
+  `docs/verification/trade-sim-12sym-1min-20261218.md`.
 - **2026-11-17, owner (from CTS-A-O): "use own configs scope" — config-wide last-N windows.** CTS-A-O measured config-wide windows (a configuration's own
   last N results across all symbols) against windows per symbol × side on the same data: executed PF 0.56 -> **1.33**, General / Long executing again (PF 2.79 / 1.82),
   Micro better per symbol (so judged on both there). **CTS-G already judges every Set on one tape of all symbols (`SetBook._tape_at`), per direction: keep it.** Do not cut
