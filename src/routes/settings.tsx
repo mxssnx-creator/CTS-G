@@ -1419,16 +1419,34 @@ function SettingsPage() {
           )}
 
           {section === "block" && (
-            <Card title="Relate strategy" hint="Independent post-Base sizing policies. Twelve winning steps by default; a loss resets its relation. Stops must stay at or below half the TP distance after costs and minimum-distance adjustments.">
+            <Card title="Relate strategy" hint="Each config Set keeps its own record. After a losing close, the next position of that Set is the previous volume × N (default 2.5). Each further loss multiplies again until a win returns the next position to the base volume. N shrinks when the stop is wide (down to 1.25), and a loss streak longer than that stop can repay stays at the base size.">
               {overlay.relateConfigs.map((cfg, index) => {
                 const update = (change: Partial<RelateConfig>) => patch("relateConfigs", overlay.relateConfigs.map((c, i) => i === index ? { ...c, ...change } : c));
                 return <fieldset key={cfg.id} className="mb-5 rounded-xl border border-white/10 p-4">
                   <legend className="px-2 text-sm font-medium">{cfg.id}</legend>
                   <Grid>
                     <Toggle label="Enable policy" on={cfg.enabled} onChange={enabled => update({ enabled })} />
-                    <Num label="Winning steps" value={cfg.steps} min={2} max={15} step={1} onChange={steps => update({ steps })} />
-                    <Num label="Increase ratio" value={cfg.ratio} min={.2} max={6} step={.2} onChange={ratio => update({ ratio })} />
-                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={.5} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
+                    <label className="text-sm">Trigger
+                      <select className="mt-1 block w-full rounded border p-2" value={cfg.trigger} onChange={e => {
+                        const trigger = e.target.value === "win" || e.target.value === "every" ? e.target.value : "loss";
+                        update(trigger === "loss" ? { trigger, lossVolumeMultiplier: cfg.lossVolumeMultiplier ?? 2.5 } : { trigger });
+                      }}>
+                        <option value="loss">Loss · next volume × N until a win</option>
+                        <option value="win">Win · next volume steps up, a loss resets</option>
+                        <option value="every">Every order · one step each close</option>
+                      </select>
+                    </label>
+                    <Num label="Steps" value={cfg.steps} min={2} max={15} step={1} onChange={steps => update({ steps })} />
+                    {cfg.trigger === "loss" ? (
+                      <Num label="Loss volume multiplier" value={cfg.lossVolumeMultiplier ?? 2.5} min={1.25} max={8} step={0.25}
+                        hint="Previous losing volume × this. Wide stops are reduced toward 1.25 from TP/SL."
+                        onChange={lossVolumeMultiplier => update({ lossVolumeMultiplier })} />
+                    ) : (
+                      <Num label="Increase ratio" value={cfg.ratio} min={.2} max={6} step={.2} hint="Each step is the previous volume × (1 + ratio)." onChange={ratio => update({ ratio })} />
+                    )}
+                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={1.25} step={.01}
+                      hint="A wider stop is not raised. On a loss policy the factor is min(N, max(1.25, TP/SL))."
+                      onChange={maxSlRatio => update({ maxSlRatio })} />
                     <Num label="Policy stack ceiling" value={cfg.maxStack} min={1} max={8} step={.25} hint="Parallel policies share a total 8× ceiling, including Block and DCA." onChange={maxStack => update({ maxStack })} />
                     <Num label="Minimum return PF" value={cfg.minPf} min={1.01} max={10} step={.01} onChange={minPf => update({ minPf })} />
                     <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={250} step={1} onChange={lastN => update({ lastN })} />
