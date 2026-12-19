@@ -343,6 +343,16 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
         return item.result
+    # A kept history already knows which later minutes cannot change its answer.
+    # Skip the clock bisects and the stage walk on the 1-minute cycle.
+    if source is tapes:
+        held = tapes.__dict__.get("_exec_grid_history", {}).get(st.idx)
+        if held is not None and held[0] is columns and held[1] == policy:
+            hit = held[3]._cached(now, streams, se.PROC_KEEP)
+            if hit is not None:
+                had = bool(held[3]._slot and held[3]._slot[3])
+                cache[st.idx] = _GridQuery(columns, policy, now, ("stable", now), hit, had)
+                return hit
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
