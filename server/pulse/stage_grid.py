@@ -404,6 +404,8 @@ class _Tape:
                 self.owner.floor_cache.move_to_end(key)
                 self.learned_floors[local] = cached
                 return cached
+        if np is not None and stop - first >= 64 and len(self.ids) >= 96:
+            self.ensure_numeric()
         if np is not None and self.numeric is not None and stop - first >= 64:
             pairs = self.vector_observations(first, stop, size, offset, kind)
         else:
@@ -523,19 +525,24 @@ class _Tape:
         self.masks[key] = mask
         return mask
 
+    def ensure_numeric(self) -> None:
+        """Entry bounds and prefix sums shared by the mask and the floor fit."""
+        if self.numeric is not None or np is None:
+            return
+        times = np.asarray(self.times)
+        entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
+        floors = self.owner.entry_floors
+        local_floors = (np.fromiter((floors[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
+                        if floors is not None else None)
+        refit = auto_set_pf.REFIT_SECONDS
+        entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
+                       if self.owner.window_auto is not None else None)
+        self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
+                        np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
+                        local_floors, entry_hours)
+
     def vector_mask(self, size: int, offset: int, kind: str) -> int:
-        if self.numeric is None:
-            times = np.asarray(self.times)
-            entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
-            floors = self.owner.entry_floors
-            local_floors = (np.fromiter((floors[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
-                            if floors is not None else None)
-            refit = auto_set_pf.REFIT_SECONDS
-            entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
-                           if self.owner.window_auto is not None else None)
-            self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
-                            np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
-                            local_floors, entry_hours)
+        self.ensure_numeric()
         first, ends, gains, losses, local_floors, entry_hours = self.numeric
         valid = ends - first >= offset + size
         rows = np.flatnonzero(valid)

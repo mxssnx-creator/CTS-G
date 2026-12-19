@@ -460,9 +460,9 @@ def main() -> int:
                             book._grid_auto_models = models
 
                         for hi, h in enumerate(hours):
-                            apply_hour(float(h))
                             if hi < start_hour:
                                 continue
+                            apply_hour(float(h))
                             per_pack = pack_by_hour[float(h)]
                             first = float(h) + 60.0
                             seq_by_pack = {p: [first] + [x for x in xs if x != first] for p, xs in per_pack.items()}
