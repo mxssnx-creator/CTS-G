@@ -34,6 +34,7 @@ import os
 import pickle
 import sys
 import time
+import traceback
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
@@ -139,7 +140,10 @@ def _symbol_job(args):
     cand_side = b._cand_by_side(cands, dirs)
     # the rest after a winning close (overlay pauseMode / pausePack): the engine's own plan, chosen only from earlier results
     plan = b._pause_plan(s, bars, float(t0), warm, len(bars), cfg, dirs, confs, cands, acc)
-    for st in b.by_idx:
+    nsets = len(b.by_idx)
+    for n, st in enumerate(b.by_idx):
+        if n and n % 1000 == 0:
+            print(f"shadow {s} sets {n}/{nsets}", flush=True)
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
@@ -195,8 +199,13 @@ def build(names, bars, times, jobs: int):
         while pending:
             completed, _ = wait(pending, return_when=FIRST_COMPLETED)
             for future in completed:
-                pending.pop(future)
-                s,w,d,c,o = future.result()
+                symbol = pending.pop(future)
+                try:
+                    s, w, d, c, o = future.result()
+                except Exception:
+                    traceback.print_exc()
+                    print(f"shadow worker failed {symbol}; retrying in process", flush=True)
+                    s, w, d, c, o = _symbol_job((symbol, bars[symbol], times[symbol][0]))
                 part = {s: (w, d, c, o)}
                 compact_shadow(part)
                 out[s] = part[s]
@@ -343,6 +352,16 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
         return item.result
+    # A kept history already knows which later minutes cannot change its answer.
+    # Skip the clock bisects and the stage walk on the 1-minute cycle.
+    if source is tapes:
+        held = tapes.__dict__.get("_exec_grid_history", {}).get(st.idx)
+        if held is not None and held[0] is columns and held[1] == policy:
+            hit = held[3]._cached(now, streams, se.PROC_KEEP)
+            if hit is not None:
+                had = bool(held[3]._slot and held[3]._slot[3])
+                cache[st.idx] = _GridQuery(columns, policy, now, ("stable", now), hit, had)
+                return hit
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
@@ -974,9 +993,9 @@ class AutoFloors:
             book.set_floor_auto, book.step_floor_auto = own, {}
             book._grid_auto_models = models
             return True
-        hour = int(now // 3600) * 3600.0
-        boundary = hour - book.lookback * se.BAR_S
-        refresh_key = (hour, book.lookback)
+        slot = math.floor(now / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+        boundary = slot - book.lookback * se.BAR_S
+        refresh_key = (slot, book.lookback)
         if refresh_key == self.last:
             return False
         self.last = refresh_key

@@ -1,18 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
 
 test("Settings can render default and legacy signal entries without missing selectors", () => {
   assert.deepEqual(overlayFromCts(cts()).signalConfigs, DEFAULT_OVERLAY.signalConfigs);
+  // 2026-12-18 (owner: lighten the rules): the shipped entries are per source x range x timeframe x type, each enabled, with known
+  // sources and ranges; the long-range entries are on. The old single-shape default (SIGNAL_KEEP x default ranges) is gone.
   for (const entry of DEFAULT_OVERLAY.signalConfigs) {
     assert.equal(entry.enabled, true);
-    assert.deepEqual(entry.sources, SIGNAL_KEEP);   // shipped: the four sources kept after the 2026-11-25 sweep
-    assert.deepEqual(entry.ranges, DEFAULT_SIGNAL_RANGES);
+    assert.ok(entry.sources.length > 0 && entry.sources.every((x) => (SIGNAL_SOURCES as readonly string[]).includes(x)));
+    assert.ok(entry.ranges.length > 0 && entry.ranges.every((x) => (SIGNAL_RANGES as readonly string[]).includes(x)));
   }
+  assert.ok(DEFAULT_OVERLAY.signalConfigs.some((entry) => entry.ranges.includes("long")), "the long range is shipped on");
+  assert.ok(DEFAULT_OVERLAY.signalConfigs.some((entry) => entry.sources.includes("trend-reversal-confluence")), "the post-Base trend-reversal sources are shipped on");
   const legacy = [{ label: "legacy", enabled: false, timeframes: [15] }] as typeof DEFAULT_OVERLAY.signalConfigs;
   const [entry] = overlayFromCts(cts(), { signalConfigs: legacy }).signalConfigs;
   assert.equal(entry.enabled, false);

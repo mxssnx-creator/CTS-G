@@ -1,9 +1,12 @@
 """Causal post-Base Relate sizing, shared by Pulse and offline execution studies.
 
-Ported from CTS-A-O's RelateBook contract: a qualified winning parent can grow
-its next recorded portion; losses reset it. Sizing never improves unit-return PF
-by itself. Only confirmed owned final parents teach this live book. Parallel
-policies and relations keep independent histories and immutable entry receipts.
+Each config Set keeps its own record. The default policy multiplies the next
+order by the previous losing volume (2.5, then again on each further loss)
+and returns to the base volume after a win. A wider stop uses a smaller
+factor. Win and Every policies still step by 1 + ratio. Sizing never
+improves unit-return PF by itself. Only confirmed owned final parents teach
+this live book. Parallel policies and relations keep independent histories
+and immutable entry receipts.
 """
 from __future__ import annotations
 from collections import deque
@@ -17,9 +20,13 @@ from typing import Any
 RANGES = ('micro', 'minimal', 'short', 'normal', 'long', 'wide')   # position_cost.TP_RANGES names
 SOURCES = ('config', 'configAll', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range', 'step')
 MAX_STACK = 8.0
+# owner 2026-12-18: default is a loss run. The next order is the previous losing volume × 2.5 (not 1 + ratio),
+# compounding until a win; maxStack 8 admits 2.5 then 6.25; maxSlRatio 1.25 admits the grid and the factor, not a hard half-TP block.
 DEFAULT = {'id': 'relate-12', 'enabled': False, 'steps': 12, 'ratio': .2,
            'mode': 'shared', 'sources': ['config', 'symbol'], 'lastN': 250,
-           'minTrades': 60, 'minPf': 1.1, 'maxStack': 2., 'maxSlRatio': .5, 'maxLossRun': 0, 'trigger': 'win'}
+           'minTrades': 60, 'minPf': 1.1, 'maxStack': 8., 'maxSlRatio': 1.25, 'maxLossRun': 0,
+           'trigger': 'loss', 'lossVolumeMultiplier': 2.5}
+LOSS_FACTOR_FLOOR = 1.25
 
 
 def finite(x):
@@ -53,6 +60,18 @@ def clean_configs(raw):
         # owner 2026-11-25: 'win' = a level per winning close (a loss resets); 'every' = every subsequent order of the relation one level more, up to steps
         # owner 2026-12-18: 'loss' = a level per losing close of the relation (a win resets) -- used with `active`
         if c['trigger'] not in ('win','every','loss'): raise ValueError('Invalid Relate trigger')
+        # A loss policy uses lossVolumeMultiplier (default 2.5) unless it names a ratio other than the 0.2 default and no multiplier:
+        # that named ratio keeps the earlier 1+ratio ladder (saved loss receipts with an explicit ratio stay the same policy).
+        # Win and Every never carry the multiplier, so their identity is unchanged.
+        ratio_specified='ratio' in patch
+        mult_specified='lossVolumeMultiplier' in patch
+        ratio_is_default=finite(c.get('ratio')) and abs(c['ratio']-.2)<=1e-12
+        if c['trigger']!='loss' or (ratio_specified and not ratio_is_default and not mult_specified):
+            c.pop('lossVolumeMultiplier',None)
+        else:
+            if not mult_specified: c['lossVolumeMultiplier']=2.5
+            m=c.get('lossVolumeMultiplier')
+            if not finite(m) or not LOSS_FACTOR_FLOOR<=m<=MAX_STACK: raise ValueError('Invalid Relate lossVolumeMultiplier')
         # owner 2026-12-18 ("Relate ... with -Active option where it skips first steps (pos already losing) from optimal count 2-4"):
         # `active` k = the first k levels of a relation's run are counted but not raised (volume stays at the base); the raise starts at level
         # k + 1 with one ratio and compounds per further level, up to `steps` (which must exceed k). Absent / 0 = off (the earlier identity).
@@ -152,6 +171,25 @@ def qualifies(s,c):
 def stop_within_ratio(sl,tp,ratio):
     # Effective price distances, after costs/minimum-distance and tick rounding. No stop tightening or TP invention.
     return finite(sl) and finite(tp) and finite(ratio) and sl>0 and tp>0 and sl<=tp*ratio+1e-12
+
+
+def loss_volume_factor(c, sl, tp, pre):
+    """Step for a loss policy that carries lossVolumeMultiplier.
+
+    None keeps the 1+ratio ladder. 0 stays at the base: the record before this losing run already holds a
+    streak longer than one target can repay (max(1, floor(tp/sl))). Otherwise N = min(multiplier, max(1.25, tp/sl)).
+    A stop at least 2.5× inside the target keeps the full multiplier. A stop as wide as the target uses 1.25,
+    so a qualified loss still changes size instead of being rounded back to 1.
+    """
+    mult=c.get('lossVolumeMultiplier')
+    if not mult or c.get('trigger')!='loss': return None
+    if not (finite(sl) and finite(tp) and sl>0 and tp>0):
+        cover=1.
+    else:
+        cover=tp/sl
+    limit=max(1, int(cover)) if math.isfinite(cover) and cover>0 else 1
+    if int(pre.get('lossRun') or 0)>limit: return 0.
+    return min(float(mult), MAX_STACK, max(LOSS_FACTOR_FLOOR, cover if math.isfinite(cover) else LOSS_FACTOR_FLOOR))
 
 
 def receipt_parts(receipt):
@@ -255,12 +293,20 @@ class RelateBook:
                 trig=c.get('trigger','win')
                 won=trig=='every' or (known and prev[1] is not None and (prev[1]<0 if trig=='loss' else prev[1]>0))
                 level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
+                factor=loss_volume_factor(c,sl,tp,s) if trig=='loss' else None
+                if factor==0.:
+                    level=0   # the pre-run streak is longer than this stop can repay: do not raise this candidate
+                elif factor is None:
+                    factor=1+c['ratio']
                 skip=c.get('active') or 0
-                if not skip:
-                    vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
+                if not level:
+                    vol=base
+                elif not skip:
+                    # previous losing (or, on win/every, previous stepped) volume × the factor, until steps then hold
+                    vol=min(local_cap,prev[2]*factor if prev[3]<c['steps'] else prev[2])
                 elif level>skip:
                     # the first raised level starts from the base (levels 1..skip were counted at the base); later ones compound
-                    vol=min(local_cap,base*(1+c['ratio']) if prev[3]<=skip else (prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]))
+                    vol=min(local_cap,base*factor if prev[3]<=skip else (prev[2]*factor if prev[3]<c['steps'] else prev[2]))
                 else:
                     vol=base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}

@@ -638,8 +638,20 @@ export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
 export const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", sources: [...SIGNAL_KEEP], timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m short base+trail: ema-cross, bb-bounce, ema-trend", sources: ["ema-cross", "ema-trend", "bb-bounce"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m medium base+trail: bb-bounce, ema-trend", sources: ["ema-trend", "bb-bounce"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m medium trail: ema-cross, macd-cross", sources: ["ema-cross", "macd-cross"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short base+trail: macd-cross, ema-trend", sources: ["macd-cross", "ema-trend"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short trail: bb-bounce", sources: ["bb-bounce"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short base: ema-cross", sources: ["ema-cross"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium base+trail: macd-cross, ema-cross", sources: ["ema-cross", "macd-cross"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium base: bb-bounce", sources: ["bb-bounce"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium trail: ema-trend", sources: ["ema-trend"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "15m short trail: macd-cross, bb-bounce, ema-cross", sources: ["ema-cross", "macd-cross", "bb-bounce"], timeframes: [15], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "30m short trail: macd-cross", sources: ["macd-cross"], timeframes: [30], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "30m medium trail: bb-bounce, ema-trend", sources: ["ema-trend", "bb-bounce"], timeframes: [30], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m long base+trail: ema-trend (post-Base on)", sources: ["ema-trend"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["long"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m long base+trail: trend-reversal x3 (post-Base on)", sources: ["trend-reversal-structure", "trend-reversal-pullback", "trend-reversal-confluence"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["long"], slRatios: [0.5, 0.75, 1.0] },
 ];
 
 export const DEFAULT_OVERLAY: PulseOverlay = {

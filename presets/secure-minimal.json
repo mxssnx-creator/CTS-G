@@ -86,8 +86,11 @@
       "lastN": 250,
       "minTrades": 60,
       "minPf": 1.1,
-      "maxStack": 2,
-      "maxSlRatio": 0.5
+      "maxStack": 8,
+      "maxSlRatio": 1.25,
+      "maxLossRun": 0,
+      "trigger": "loss",
+      "lossVolumeMultiplier": 2.5
     }
   ],
   "relationLanes": {
