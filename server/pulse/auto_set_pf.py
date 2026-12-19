@@ -6,7 +6,7 @@ import math
 from array import array
 from typing import Iterable, Iterator, Sequence
 
-TRAINING_HOURS = 48
+TRAINING_HOURS = 48 * 5  # 240: Auto floors refit on a 5× longer range than the former 48h window
 REFIT_SECONDS = 3600
 DEFAULT_MIN_ADMITTED = 20
 DEFAULT_FALLBACKS = {"minimal": 1.24, "short": 1.42}
