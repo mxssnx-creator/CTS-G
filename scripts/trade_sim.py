@@ -406,7 +406,6 @@ def main() -> int:
                         for st in share:
                             out.setdefault(st.idx, ([], []))
                         walked = skipped = 0
-                        import auto_set_pf as _auto_pf
                         floor_models = {}
 
                         def apply_hour(now, share=share, floor_models=floor_models):
