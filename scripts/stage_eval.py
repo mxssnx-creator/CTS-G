@@ -974,9 +974,9 @@ class AutoFloors:
             book.set_floor_auto, book.step_floor_auto = own, {}
             book._grid_auto_models = models
             return True
-        hour = int(now // 3600) * 3600.0
-        boundary = hour - book.lookback * se.BAR_S
-        refresh_key = (hour, book.lookback)
+        slot = math.floor(now / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+        boundary = slot - book.lookback * se.BAR_S
+        refresh_key = (slot, book.lookback)
         if refresh_key == self.last:
             return False
         self.last = refresh_key

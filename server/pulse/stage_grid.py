@@ -32,7 +32,7 @@ SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
 # Bound each fit on busy Sets. Both halves still need independent sample support.
-MAX_WINDOW_OBSERVATIONS = 256 * 5  # same 5× stretch as the Auto floor training range
+MAX_WINDOW_OBSERVATIONS = 256
 # Fits a shared (simulator) floor cache keeps per Set: every entry hour of the history of every block rule of every parent
 # (performance 2026-12-17: 128 evicted fits that the next slot asked again; with the 1-minute execution cycle 2048 still thrashed: a walk
 # asks every entry hour of a Set in order, so an LRU smaller than one walk serves nothing. 300 sampled Sets x 20 minutes: 2048 -> 206,678
