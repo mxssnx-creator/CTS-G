@@ -29,6 +29,8 @@ usage: trade_sim.py --data DIR --cache shadow.pkl [--symbols 20] [--out FILE] [-
 """
 from __future__ import annotations
 
+import faulthandler
+import signal
 import argparse
 from pathlib import Path
 import bisect
@@ -208,6 +210,14 @@ def tp_range_name(st):
 
 
 def main() -> int:
+    # A session teardown sends SIGTERM. Dump stacks, but do not die: the run
+    # resumes from checkpoints and a killed worker throws away the whole pass.
+    faulthandler.enable(all_threads=True)
+    def _keep_running(signum, _frame):
+        sys.stderr.write(f"signal {signum} ignored; trade sim keeps running\n")
+        sys.stderr.flush()
+    signal.signal(signal.SIGTERM, _keep_running)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--cache", required=True)

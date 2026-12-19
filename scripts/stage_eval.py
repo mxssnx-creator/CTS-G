@@ -34,6 +34,7 @@ import os
 import pickle
 import sys
 import time
+import traceback
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
@@ -139,7 +140,10 @@ def _symbol_job(args):
     cand_side = b._cand_by_side(cands, dirs)
     # the rest after a winning close (overlay pauseMode / pausePack): the engine's own plan, chosen only from earlier results
     plan = b._pause_plan(s, bars, float(t0), warm, len(bars), cfg, dirs, confs, cands, acc)
-    for st in b.by_idx:
+    nsets = len(b.by_idx)
+    for n, st in enumerate(b.by_idx):
+        if n and n % 1000 == 0:
+            print(f"shadow {s} sets {n}/{nsets}", flush=True)
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
@@ -195,8 +199,13 @@ def build(names, bars, times, jobs: int):
         while pending:
             completed, _ = wait(pending, return_when=FIRST_COMPLETED)
             for future in completed:
-                pending.pop(future)
-                s,w,d,c,o = future.result()
+                symbol = pending.pop(future)
+                try:
+                    s, w, d, c, o = future.result()
+                except Exception:
+                    traceback.print_exc()
+                    print(f"shadow worker failed {symbol}; retrying in process", flush=True)
+                    s, w, d, c, o = _symbol_job((symbol, bars[symbol], times[symbol][0]))
                 part = {s: (w, d, c, o)}
                 compact_shadow(part)
                 out[s] = part[s]
