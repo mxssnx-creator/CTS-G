@@ -83,7 +83,9 @@ verdicts: the walk on 46f8fdc8 spent its time refitting Auto floors and was rest
 | without | 0.902 | 71 | -2.99 | 0.531 (35) / 1.177 (36) | 0.531 | 7 of 14 |
 
 Here the floor does reach execution: 4 Short Range orders at TP step 4 (`shortrange:S:sl1.25:st4`, PF 1.43) open only with it, and through the
-one-position-per-symbol occupancy they move 5 other entries (reversion, multi, flow, one MACD signal pack). Net: 4 more orders, PF 0.891 against
+occupancy (the shipped simulator path rests a slot of symbol and direction, not the symbol alone) they move 5 other short entries (reversion, multi, flow,
+one MACD signal pack). Recounted from the two trade files: 9 short entries open only with the floor and 5 open only without it (14 differing rows,
+all side -1; no long entry differs). Net: 4 more orders, PF 0.891 against
 0.902, net -3.35 % against -2.99 %, the weaker half 0.622 against 0.531. By type with / without: reversion trail 3.88 / 3.88 (15), reversion base
 0.60 (34) / 0.54 (33), general base 4.37 / 4.37 (7), multi trail 0.14 / 0.34 (10). **Verdict by the ship rule: not better on both windows**
 (equal on development, a little lower PF and net on sealed at 4 more orders, a better weaker half); a difference of 4 - 9 orders out of 71 - 75 is

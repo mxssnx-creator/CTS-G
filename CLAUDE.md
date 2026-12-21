@@ -19,7 +19,7 @@
   (e) **Measured (dev 26 h, 12 symbols, resumable trade_sim): `basePfLowSteps` changes nothing executed** -- PF 0.496 / 130 orders / -31.14 % with and
   without it, identical rows; only 24 of 6,668 Sets are steps 1-4 and their floor was already 1.01 (Micro) or 1.24, Main / Real / Exec unchanged.
   Weaker half 0.415, 7 of 26 hours positive. **Sealed (14 h, read once): with 0.891 / 75 / -3.35 %, without 0.902 / 71 / -2.99 %** (weaker half 0.622 /
-  0.531, 7 of 14 hours positive in both): 4 Short Range step-4 orders open only with it and displace 5 others. Not better on both windows (ship rule not
+  0.531, 7 of 14 hours positive in both): 4 Short Range step-4 orders open only with it; with the per-symbol-and-direction occupancy of the simulator's shipped path they move 5 other short entries (9 short entries open only with it, 5 only without; no long entry differs). Not better on both windows (ship rule not
   met); kept by the owner's instruction, revert = `enabled` false. The 10-day run is pending.
   (f) **Resumable walk**: `trade_sim --checkpoint` (state after every simulated hour) + `STAGE_SYMBOL_CHECKPOINT_DIR` (per-symbol replay); the
   container stops whenever the session is idle, so long runs only progress while a turn is active (an hourly scheduled turn kept them alive).
