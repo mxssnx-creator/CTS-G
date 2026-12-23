@@ -313,7 +313,7 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n", "base_cap")
+                 "learned_floors", "neg_n", "pos_n", "base_cap", "_floor_by_hour")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int], base_cap: float | None = None) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
@@ -337,6 +337,53 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
+        self._floor_by_hour: dict[tuple[int, int, str, float], float] = {}
+
+    def grow(self) -> None:
+        """Append the owner's new rows. Old mask bits stay valid; only the new rows are tested."""
+        start = len(self.ids)
+        stop = len(self.owner.closes)
+        if stop <= start or tuple(self.ids) != tuple(range(start)):
+            raise ValueError("only a root tape covering every row can grow")
+        old_sign = self.sign
+        ids = range(stop)
+        times = self.times + tuple(self.owner.closes[i] for i in range(start, stop))
+        values = self.values + tuple(self.owner.nets[i] for i in range(start, stop))
+        self.ids, self.times, self.values = ids, times, values
+        for net in values[start:]:
+            self.gains.append(self.gains[-1] + max(net, 0.0))
+            self.losses.append(self.losses[-1] + max(-net, 0.0))
+            self.neg_n.append(self.neg_n[-1] + (net < 0))
+            self.pos_n.append(self.pos_n[-1] + (net > 0))
+        self.sign = 1 if values and all(v > NEG_EPS for v in values) else (
+            -1 if values and all(v < -NEG_EPS for v in values) else 0
+        )
+        self.decisions = None
+        self.numeric = None
+        if self.learned_floors is not None:
+            self.learned_floors.clear()
+        self._floor_by_hour.clear()
+        if self.sign != old_sign:
+            self.masks.clear()
+            return
+        old_masks = dict(self.masks)
+        self.masks.clear()
+        if self.decisions is None:
+            self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
+        for key, mask in old_masks.items():
+            size, offset, kind = key
+            if kind == "samples":
+                for j in range(start, stop):
+                    lo, hi = self.decisions[j]
+                    if hi - lo >= size:
+                        mask |= 1 << j
+            else:
+                for j in range(start, stop):
+                    lo, hi = self.decisions[j]
+                    hi -= offset
+                    if hi - lo >= size and self.test(size, hi, kind, self.owner.entries[self.ids[j]], offset) is not None:
+                        mask |= 1 << j
+            self.masks[key] = mask
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -363,6 +410,15 @@ class _Tape:
         fallback = self.owner.floor_at(size, when) if policy is None else policy.fallback
         if policy is None or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum:
             return fallback
+        # Hourly Auto: every entry in the same completed hour reads the same training cut.
+        # Cache that answer so a later mask or test of this tape does not bisect again.
+        fast = None
+        if not policy.refit_every:
+            hour = math.floor(when / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+            fast = (size, offset, kind, hour, fallback)
+            hit = self._floor_by_hour.get(fast)
+            if hit is not None:
+                return hit
         lower, upper = auto_set_pf.training_window(when)
         first, stop = bisect_left(self.times, lower), bisect_left(self.times, upper)
         if policy.refit_every:
@@ -375,6 +431,8 @@ class _Tape:
             upper = float(stop)
         first = max(first, size + offset, stop - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
+            if fast is not None:
+                self._floor_by_hour[fast] = fallback
             return fallback
         # A replay can rebuild StageHistory each hour over the same immutable
         # Set tape. Key shared fits by the exact parent tape membership and
@@ -391,6 +449,8 @@ class _Tape:
             self.learned_floors = {}
         cached = self.learned_floors.get(local)
         if cached is not None:
+            if fast is not None:
+                self._floor_by_hour[fast] = cached
             return cached
         if self.owner.floor_cache is not None:
             # The fit reads only the tape rows before `stop` (training pairs, their decisions and windows): keying on that prefix keeps a fit
@@ -403,6 +463,8 @@ class _Tape:
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)
                 self.learned_floors[local] = cached
+                if fast is not None:
+                    self._floor_by_hour[fast] = cached
                 return cached
         if np is not None and self.numeric is not None and stop - first >= 64:
             pairs = self.vector_observations(first, stop, size, offset, kind)
@@ -429,6 +491,8 @@ class _Tape:
             while len(self.owner.floor_cache) > FLOOR_CACHE_SIZE:
                 self.owner.floor_cache.popitem(last=False)
         self.learned_floors[local] = floor
+        if fast is not None:
+            self._floor_by_hour[fast] = floor
         return floor
 
     def vector_observations(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:
@@ -615,7 +679,9 @@ class StageHistory:
                  window_auto: WindowAuto | None = None, *,
                  floor_cache: OrderedDict | None = None, floor_offset: int = 0,
                  base_floor_cap: float | None = None) -> None:
-        self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
+        self.grid = grid
+        # Copies: a later append must not mutate the caller's tape columns.
+        self.closes, self.entries, self.nets = list(closes), list(entries), list(nets)
         self.lookback, self.base_risk = lookback, base_risk
         self.floors = {n: floor(n) for n in grid.floor_sizes}
         self.entry_floor = entry_floor
@@ -625,6 +691,8 @@ class StageHistory:
         self.base_floor_cap = base_floor_cap
         self._entry_floors = None
         self.main_filter, self.filter_need = main_filter, filter_need
+        # History slices are copied so a later append cannot mutate the caller's tape.
+        self.closes, self.entries, self.nets = list(closes), list(entries), list(nets)
         self._root: _Tape | None = None
         self._decision: tuple[float, _Tape] | None = None
         self._views: OrderedDict[Sequence[int], _Tape] = OrderedDict()
@@ -662,6 +730,25 @@ class StageHistory:
         tape = self.root if start == 0 and end == len(self.closes) else _Tape(self, range(start, end), self.base_floor_cap)
         self._decision = now, tape
         return tape
+
+    def extend(self, closes: Sequence[float], entries: Sequence[float], nets: Sequence[float]) -> bool:
+        """Append rows when the new slice is this history plus a suffix. False means the caller must rebuild."""
+        old = len(self.closes)
+        if len(closes) <= old or len(entries) != len(closes) or len(nets) != len(closes):
+            return False
+        if list(closes[:old]) != self.closes or list(entries[:old]) != self.entries or list(nets[:old]) != self.nets:
+            return False
+        self.closes = list(closes)
+        self.entries = list(entries)
+        self.nets = list(nets)
+        self._entry_floors = None
+        self._decision = None
+        self._views.clear()
+        self._children.clear()
+        self._filter_masks.clear()
+        if self._root is not None:
+            self._root.grow()
+        return True
 
     def floor_at(self, n: int, at: float) -> float:
         return self.entry_floor(at) if self.entry_floor else self.floors[n]

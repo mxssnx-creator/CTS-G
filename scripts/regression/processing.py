@@ -1826,6 +1826,19 @@ def reused_stage_histories_answer_as_fresh_ones():
         else:
             _os.environ["STAGE_OVERLAY_PATCH"] = saved
     ok = differ == 0 and n > 1000 and queried > 100 and reused > 0
+    # An appended close must extend the kept history, and a changed prefix must refuse the append.
+    st = book.by_idx[0]
+    columns = kept.by_set[st.idx]
+    close, entry, gross = columns
+    if len(close) >= 8:
+        history = book.grid_history(st, closes=close[:6], entries=entry[:6], nets=[v - kept.cf for v in gross[:6]])
+        grown = history.extend(close[:8], entry[:8], [v - kept.cf for v in gross[:8]])
+        fresh_h = book.grid_history(st, closes=close[:8], entries=entry[:8], nets=[v - kept.cf for v in gross[:8]])
+        now = float(close[7]) + 1.0
+        same = grown and history.evaluate(now, streams=False) == fresh_h.evaluate(now, streams=False)
+        bad_close = list(close[:8]); bad_close[1] += 1.0
+        refused = not history.extend(bad_close, entry[:8], [v - kept.cf for v in gross[:8]])
+        ok = ok and same and refused
     return ok, f"{n} (Set, minute) queries over {len(minutes)} minutes, {queried} with stage counts, kept histories {reused}, differing {differ}"
 
 

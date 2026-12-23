@@ -445,10 +445,28 @@ def main() -> int:
                                     "gain": sr["gp"], "loss": sr["gl"]})
             number = numbers[len(evals) - 1] if numbers else len(evals)
             print(f"evaluation {number}/{len(slots)} Base={int(hv['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(hv['executable'])}", flush=True)
+            # Histories are exact caches. Dropping them after each listing hour keeps a
+            # 31,420-Set worker from growing through the cgroup limit; the next hour rebuilds them.
+            for key in ("_exec_grid_history", "_exec_grid_query", "_window_floor_cache"):
+                tapes.__dict__.pop(key, None)
+            import gc
+            gc.collect()
+            try:
+                import ctypes
+                ctypes.CDLL("libc.so.6").malloc_trim(0)
+            except (OSError, AttributeError):
+                pass
         return evals, stage_evals
 
     evals, stage_evals = [], []
-    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
+    import sim_workers
+    requested = int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)
+    workers = max(1, min(sim_workers.safe_worker_count(requested), len(slots)))
+    if workers != requested:
+        print(f"gate workers {workers} (requested {requested}; memory limit {sim_workers.memory_limit_bytes() // (1024 ** 2)} MiB)", flush=True)
+    cache_mb = sim_workers.worker_cache_mb(workers)
+    os.environ["CTSG_SIM_HISTORY_CACHE_MB"] = str(cache_mb)
+    sg.HISTORY_CACHE_MB = float(cache_mb)
     if workers > 1 and hasattr(os, "fork"):
         # hours are independent (Auto floors are learned from the orders closed before each hour), so they run in forked children that inherit the
         # frozen replay. Later hours cost far more (the Main / Real / Exec lanes have filled), so whole hours are dealt round-robin (performance
@@ -489,10 +507,11 @@ def main() -> int:
             os.close(w)
             pipes.append((pid, r))
         merged = []
-        for pid, r in pipes:
-            with os.fdopen(r, "rb") as stream:
-                data = stream.read()
-            _, status = os.waitpid(pid, 0)
+        try:
+            finished = sim_workers.wait_forks(pipes, "evaluation")
+        except RuntimeError:
+            raise
+        for pid, status, data in finished:
             if status or not data:
                 try:
                     _result, _groups, error = pickle.loads(data)
@@ -500,10 +519,10 @@ def main() -> int:
                     error = None
                 exit_code = os.waitstatus_to_exitcode(status) if status else "unknown"
                 detail = f": {error}" if error else ""
-                raise RuntimeError(f"evaluation worker for slot {offset} failed (exit {exit_code}){detail}")
+                raise RuntimeError(f"evaluation worker {pid} failed (exit {exit_code}){detail}")
             result, child_groups, error = pickle.loads(data)
             if error:
-                raise RuntimeError(f"evaluation worker for slot {offset} failed: {error}")
+                raise RuntimeError(f"evaluation worker {pid} failed: {error}")
             merged.append((result, child_groups))
         for (ev, sev), child_groups in merged:
             evals += ev
@@ -544,7 +563,7 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
@@ -603,6 +622,43 @@ def main() -> int:
                           "wins": sum(1 for x in tr if x > 0)})
         return out_h
 
+    def daily():
+        """One UTC day of executed entries: PF, orders, net, and the same figures by type, direction, TP step and symbol."""
+        days = []
+        if not trades and not run_hours:
+            return days
+        start = int(run_hours[0]) if run_hours else int(trades[0]["t_in"])
+        end = int(run_hours[-1]) + 3600 if run_hours else int(trades[-1]["t_in"]) + 1
+        day = start - (start % 86400)
+        while day < end:
+            nxt = day + 86400
+            rows = [r for r in trades if day <= r["t_in"] < nxt]
+            ev = [e for e in evals if day <= e["t"] < nxt]
+            def bucket(key):
+                groups_ = collections.defaultdict(list)
+                for r in rows:
+                    groups_[key(r)].append(r["net"])
+                return [{"group": name, "orders": len(vals), "wins": sum(1 for x in vals if x > 0),
+                         "exec_pf": acc_pf(vals), "net_pct": round(100 * sum(vals), 3)}
+                        for name, vals in sorted(groups_.items(), key=lambda item: str(item[0]))]
+            nets = [r["net"] for r in rows]
+            days.append({
+                "day": time.strftime("%Y-%m-%d", time.gmtime(day)),
+                "t": float(day),
+                "orders": len(nets),
+                "wins": sum(1 for x in nets if x > 0),
+                "exec_pf": acc_pf(nets),
+                "net_pct": round(100 * sum(nets), 3),
+                "valid_pct": round(sum(e["valid_pct"] for e in ev) / len(ev), 2) if ev else 0.0,
+                "executable_pct": round(sum(e["executable_pct"] for e in ev) / len(ev), 2) if ev else 0.0,
+                "by_type": bucket(lambda r: f"{r['pack']}/{r['kind']}"),
+                "by_side": bucket(lambda r: "long" if by_id[r["set"]].side > 0 else "short" if by_id[r["set"]].side < 0 else "both"),
+                "by_step": bucket(lambda r: by_id[r["set"]].step if r["set"] in by_id else r.get("step")),
+                "by_symbol": bucket(lambda r: r["symbol"]),
+            })
+            day = nxt
+        return days
+
     out = {"window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
            "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid" if book.stage_grid else "Base only; executable_pct is the separate full Base/Main/Real gate",
            "stage_last_n": book.stage_grid.settings() if book.stage_grid else None,
@@ -641,6 +697,8 @@ def main() -> int:
            "stage_evaluations": stage_evals,
            "hourly_scope": "entry cohorts: eventual returns grouped by entry hour; not realized hourly results",
            "hourly": hourly(),
+           "daily_scope": "entry cohorts grouped by UTC day of the entry; executed PF is gains over losses of those orders",
+           "daily": daily(),
            "settled_hourly_scope": "exit bar end: h < exit <= h+1h; held marks excluded; opened includes held entries",
            "settled_hourly": settlement_hours(trades, open_at_end, run_hours),
            "weighted_settled_hourly": settlement_hours(
