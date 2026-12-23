@@ -5158,10 +5158,13 @@ class SetBook:
                                      tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor,
                                      self.pf_set_auto_every)
                 if self.grid_auto_enabled() else None)
-        return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
+        history = stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
                                        floor_cache=floor_cache, floor_offset=floor_offset,
                                        base_floor_cap=self.base_pf_by_step.get(self.step_bucket(st)))
+        # The minute cache has to know when an open drawdown can fail. Without a risk rule it never does.
+        history.max_dd_s = params.max_dd_s if risk is not None else None
+        return history
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence."""
