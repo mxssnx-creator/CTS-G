@@ -270,6 +270,25 @@ def arm_section(label, out, idx):
     pos_h = sum(1 for h in hr if h["net_pct"] > 0)
     parts.append(f"<p>Hours with a positive executed net: <b>{pos_h} of {len(hr)}</b> "
                  f"({sum(1 for h in hr if h['orders'])} hours with orders).</p>")
+    days = out.get("daily") or []
+    if days:
+        parts.append("<h3>Daily executed results</h3>")
+        parts.append(table(
+            ["day UTC", "orders", "wins", "exec PF", "net %", "valid after Base %", "exec-ready %"],
+            [[d["day"], d["orders"], d["wins"], (fpf(d["exec_pf"]), pf_cls(d["exec_pf"])), fnum(d["net_pct"], 3),
+              fnum(d["valid_pct"]), fnum(d["executable_pct"])] for d in days]))
+        for d in days:
+            blocks = []
+            for title, key in (("type", "by_type"), ("direction", "by_side"), ("TP step", "by_step"), ("symbol", "by_symbol")):
+                rows = d.get(key) or []
+                if not rows:
+                    continue
+                blocks.append(f"<h4>{E(d['day'])} by {E(title)}</h4>" + table(
+                    ["group", "orders", "wins", "exec PF", "net %"],
+                    [[r["group"], r["orders"], r["wins"], (fpf(r["exec_pf"]), pf_cls(r["exec_pf"])), fnum(r["net_pct"], 3)] for r in rows]))
+            if blocks:
+                parts.append(f"<details><summary>{E(d['day'])}: {d['orders']} orders, exec PF {E(fpf(d['exec_pf']))}</summary>"
+                             + "".join(blocks) + "</details>")
 
     # stages
     sl = out.get("stage_last_n")

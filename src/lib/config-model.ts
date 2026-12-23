@@ -135,12 +135,12 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 
 /** TP grid, owner 2026-11-02: one TP step is an absolute 0.1 % of price (steps 2..32 = 0.2 % .. 3.2 %), not a multiple of PositionCost. Mirrors position_cost.py. */
 export const TP_UNIT_PCT = 0.1;
-export const TP_STEP_MIN = 2;
+export const TP_STEP_MIN = 1;
 export const TP_STEP_MAX = 50;
 export const TP_STEP_DEFAULT_MAX = 32;
 /** Named TP ranges (server: position_cost.TP_RANGES): each a band of TP steps switched on or off on its own (overlay tpRanges). Wide (3.3-5.0 %) is off by default. */
 export const TP_RANGES = [
-  { id: "micro", label: "Micro", lo: 2, hi: 3 },
+  { id: "micro", label: "Micro", lo: 1, hi: 3 },
   { id: "minimal", label: "Minimal", lo: 4, hi: 6 },
   { id: "short", label: "Short", lo: 7, hi: 12 },
   { id: "normal", label: "Normal", lo: 13, hi: 20 },
@@ -181,7 +181,7 @@ export const STEP_PF_RATIO_MIN = 0.1;
 export const STEP_PF_RATIO_MAX = 1.5;
 export const STEP_PF_RATIO_STEP = 0.05;
 export const STEP_PF_RATIO_DEFAULT = 0.2;
-export const STEP_PF_TP_MIN = 0.2;
+export const STEP_PF_TP_MIN = 0.1;
 export const STEP_PF_TP_MAX = 3.5;
 export const stepPfRatio = (raw: unknown): number => {
   const v = Number(raw);
@@ -773,11 +773,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   tpCostRatio: 5,
   slToTpRatio: 0.5,
   slToTpAuto: true,
-  slToTpRecalcN: 8,
-  slToTpRecalcEvery: 8,
+  slToTpRecalcN: 16,
+  slToTpRecalcEvery: 16,
   trailAuto: true,
-  trailRecalcN: 8,
-  trailRecalcEvery: 8,
+  trailRecalcN: 16,
+  trailRecalcEvery: 16,
   trailArmMin: 0.3,
   trailArmMax: 1.5,
   trailGiveMin: 0.1,
@@ -917,7 +917,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   trailPickByPack: {},
   minPfStepAuto: true,
   minPfStepRatio: STEP_PF_RATIO_DEFAULT,
-  minPfStepAutoN: 10,
+  minPfStepAutoN: 20,
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
   minPfSetAutoMin: 20,
@@ -929,7 +929,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   pauseMode: "auto",
   pauseFixedMin: 10,
   pauseCandidates: [...PAUSE_CANDIDATES_DEFAULT],
-  pauseAutoMax: 100,
+  pauseAutoMax: 200,
   pauseAutoMin: 30,
   pausePack: {},
   indicationConfigs: [],
@@ -1707,11 +1707,11 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     tpCostRatio: num(cts.tpCostRatio, 5),
     slToTpRatio: snapSlToTp(num(cts.slToTpRatio, 0.5)),
     slToTpAuto: bool(cts.slToTpAuto, true),
-    slToTpRecalcN: Math.max(8, num(cts.slToTpRecalcN, 8)),
-    slToTpRecalcEvery: num(cts.slToTpRecalcEvery, 8),
+    slToTpRecalcN: Math.max(8, num(cts.slToTpRecalcN, 16)),
+    slToTpRecalcEvery: num(cts.slToTpRecalcEvery, 16),
     trailAuto: bool(cts.trailAuto, true),
-    trailRecalcN: Math.max(8, num(cts.trailRecalcN, 8)),
-    trailRecalcEvery: num(cts.trailRecalcEvery, 8),
+    trailRecalcN: Math.max(8, num(cts.trailRecalcN, 16)),
+    trailRecalcEvery: num(cts.trailRecalcEvery, 16),
     trailArmMin: num(cts.trailArmMin, 0.3),
     trailArmMax: num(cts.trailArmMax, 1.5),
     trailGiveMin: num(cts.trailGiveMin, 0.1),
@@ -1854,7 +1854,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     ) as Record<string, TrailPick>,
     minPfStepAuto: bool(cts.minPfStepAuto, true),
     minPfStepRatio: stepPfRatio(cts.minPfStepRatio),
-    minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 10)))),
+    minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 20)))),
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
     minPfStepAutoScope: cts.minPfStepAutoScope === "step" ? "step" : "set",
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
@@ -1866,7 +1866,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     pauseMode: PAUSE_MODES.includes(cts.pauseMode as PauseMode) ? (cts.pauseMode as PauseMode) : DEFAULT_OVERLAY.pauseMode,
     pauseFixedMin: pauseMinutes(cts.pauseFixedMin, DEFAULT_OVERLAY.pauseFixedMin),
     pauseCandidates: pauseList(cts.pauseCandidates),
-    pauseAutoMax: Math.max(10, Math.min(500, Math.round(num(cts.pauseAutoMax, 100)))),
+    pauseAutoMax: Math.max(10, Math.min(500, Math.round(num(cts.pauseAutoMax, 200)))),
     pauseAutoMin: Math.max(8, Math.min(500, Math.round(num(cts.pauseAutoMin, 30)))),
     pausePack: pausePackMap(cts.pausePack),
     indicationConfigs: indicationConfigList(cts.indicationConfigs),

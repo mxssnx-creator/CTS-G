@@ -168,6 +168,55 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     return held(events)
 
 
+def _bb_bounce_at(closes, i, period):
+    if i < period - 1:
+        return 0
+    window = closes[i - period + 1:i + 1]
+    origin = window[0]
+    offsets = [x - origin for x in window]
+    mean = math.fsum(offsets) / period
+    sd = math.sqrt(math.fsum((x - mean) ** 2 for x in offsets) / period)
+    delta = closes[i] - origin - mean
+    return 1 if delta < -2 * sd else -1 if delta > 2 * sd else 0
+
+
+def _cci_at(typical, i, period):
+    if i < period - 1:
+        return 0
+    window = typical[i - period + 1:i + 1]
+    origin = window[0]
+    offsets = [x - origin for x in window]
+    mean = math.fsum(offsets) / period
+    deviation = math.fsum(abs(x - mean) for x in offsets) / period
+    delta = typical[i] - origin - mean
+    return 1 if delta < -1.5 * deviation else -1 if delta > 1.5 * deviation else 0
+
+
+def last_states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, times=None, count=2):
+    """The newest `count` values of states(...), identical to states(...)[-count:].
+
+    Local-window sources (bb-bounce, cci-reversal) evaluate only those bars.
+    Recursive sources still walk the series, then keep the tail.
+    """
+    if count <= 0:
+        return []
+    if source == "bb-bounce":
+        period = _by_range(range_name, 20, 50, 100)
+        n = len(closes)
+        start = max(0, n - count)
+        return [_bb_bounce_at(closes, i, period) for i in range(start, n)]
+    if source == "cci-reversal":
+        if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
+            raise ValueError("CCI needs corresponding high/low data")
+        period = _by_range(range_name, 14, 20, 40)
+        typical = [(h + l + c) / 3 for h, l, c in zip(highs, lows, closes)]
+        n = len(closes)
+        start = max(0, n - count)
+        return [_cci_at(typical, i, period) for i in range(start, n)]
+    series = states(closes, source, range_name, highs, lows, volumes, opens, times)
+    return series[-count:]
+
+
 def states(closes, source, range_name, highs=None, lows=None, volumes=None, opens=None, times=None):
     if source not in SOURCES or range_name not in RANGES:
         raise ValueError("unsupported Signal source/range")
@@ -182,33 +231,14 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         return [reversal_at(rows, i, period, tactic) for i in range(len(rows))]
     if source == "bb-bounce":
         period = _by_range(range_name, 20, 50, 100)
-        out = [0] * len(closes)
-        for i in range(period - 1, len(closes)):
-            window = closes[i-period+1:i+1]
-            # Center first: E[x²]-E[x]² loses all variance on near-flat prices.
-            origin = window[0]
-            offsets = [x-origin for x in window]
-            mean = math.fsum(offsets)/period
-            sd = math.sqrt(math.fsum((x-mean)**2 for x in offsets)/period)
-            delta = closes[i]-origin-mean
-            out[i] = 1 if delta < -2*sd else -1 if delta > 2*sd else 0
-        return out
+        return [_bb_bounce_at(closes, i, period) for i in range(len(closes))]
     if source == "cci-reversal":
         if highs is None or lows is None or len(highs) != len(closes) or len(lows) != len(closes):
             raise ValueError("CCI needs corresponding high/low data")
         period = _by_range(range_name, 14, 20, 40)
         typical = [(h+l+c)/3 for h,l,c in zip(highs,lows,closes)]
-        out = [0] * len(closes)
-        for i in range(period-1,len(closes)):
-            window = typical[i-period+1:i+1]
-            origin = window[0]
-            offsets = [x-origin for x in window]
-            mean = math.fsum(offsets)/period
-            deviation = math.fsum(abs(x-mean) for x in offsets)/period
-            delta = typical[i]-origin-mean
-            # CCI ±100 is exactly ±1.5 mean deviation. Avoid another division.
-            out[i] = 1 if delta < -1.5*deviation else -1 if delta > 1.5*deviation else 0
-        return out
+        # CCI ±100 is exactly ±1.5 mean deviation. Avoid another division.
+        return [_cci_at(typical, i, period) for i in range(len(closes))]
     if source == "obv-trend":
         if volumes is None or len(volumes) != len(closes) or any(not math.isfinite(v) or v < 0 for v in volumes):
             raise ValueError("OBV needs corresponding finite, nonnegative volume")

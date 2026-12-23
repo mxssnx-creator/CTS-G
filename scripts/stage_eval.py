@@ -326,6 +326,7 @@ def _bound_history_cache(tapes, histories) -> None:
         return
     histories.clear()
     tapes.__dict__.get("_window_floor_cache", {}).clear()
+    tapes.__dict__.get("_exec_grid_query", {}).clear()
     import gc
     gc.collect()
     try:
@@ -395,8 +396,16 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
             histories = tapes.__dict__.setdefault("_exec_grid_history", {})
             _bound_history_cache(tapes, histories)
             held = histories.get(st.idx)
-        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, end):
+        if held is not None and held[0] is columns and held[1] == policy and held[2][0] == cutoff and held[2][1] <= end:
             history = held[3]
+            if held[2][1] < end:
+                grown = history.extend(close[cutoff:end], entry[cutoff:end], [v - tapes.cf for v in gross[cutoff:end]])
+                if not grown:
+                    history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                                nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                                floor_cache=floor_cache, floor_offset=cutoff)
+                if histories is not None:
+                    histories[st.idx] = (columns, policy, (cutoff, end), history)
         else:
             history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
                                         nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
@@ -1132,10 +1141,8 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
         os.close(w_)
         pipes.append((pid, r))
     pre: Dict[int, Tuple[List[float], List[Any]]] = {}
-    for pid, r in pipes:
-        with os.fdopen(r, "rb") as stream:
-            data = stream.read()
-        _, status = os.waitpid(pid, 0)
+    import sim_workers
+    for pid, status, data in sim_workers.wait_forks(pipes, "verdict"):
         if status or not data:
             raise RuntimeError(f"verdict worker {pid} failed (status {status})")
         pre.update(pickle.loads(data))
@@ -1247,6 +1254,10 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     hour_times: set = set()
     # under the grid a Set is a candidate of one lane only (other_lanes is empty), so a per-candidate rule (axisOnExec) reads the same verdicts
     if (verdict_workers > 1 and grid_enabled and not refresh_s and hasattr(os, "fork") and hours):
+        import sim_workers
+        verdict_workers = sim_workers.safe_worker_count(verdict_workers)
+        cache_mb = sim_workers.worker_cache_mb(verdict_workers)
+        os.environ["CTSG_SIM_HISTORY_CACHE_MB"] = str(cache_mb)
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 

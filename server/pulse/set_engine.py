@@ -247,7 +247,7 @@ PRICE_STOP_ID = re.compile(r":sp[0-9.]+(?::st\d+)?(?::xt)?$")
 
 
 def price_distance_steps(raw: Any, max_step: int) -> List[float]:
-    grid = [step / 10 for step in range(2, max_step + 1)]
+    grid = [step / 10 for step in range(1, max_step + 1)]
     if not isinstance(raw, (list, tuple)):
         return grid
     chosen = {finite(value, -1.0) for value in raw if not isinstance(value, bool)}
@@ -1508,6 +1508,8 @@ class SetState:
     main_gl: float = 0.0
     proc: List[Tuple[float, float]] = field(default_factory=list)   # processed orders (exit t, net): opened while the Set passed Base
     proc_total: int = 0             # processed orders in the lookback (before the PROC_KEEP cap)
+    real: List[Tuple[float, float]] = field(default_factory=list)   # stage grid: Real Set orders (opened while Main passed); empty without the grid, where exe is the Real Set
+    real_total: int = 0
     # Compact complete Main evidence for recomputing short candidates after rows expire.
     # The capped proc tape alone does not retain each order's entry time or earlier votes.
     main_evidence: Optional[Tuple[array, array, array]] = None
@@ -1766,7 +1768,7 @@ def set_stop_base(st: "SetState") -> float:
 PAUSE_KEY = "@p"                                      # _hist_rows key of a pause reference tape: "<reference set id>@p<minutes>"
 PAUSE_CANDIDATES_DEFAULT = (2, 3, 5, 8, 12, 20, 30, 45, 60)    # minutes of rest after a winning close an indication may choose
 PAUSE_MAX = 240                                       # the longest pause any setting can ask (minutes)
-PAUSE_AUTO_MAX_DEFAULT = 100                          # reference orders judged (pooled over the pack's reference Sets on the symbol)
+PAUSE_AUTO_MAX_DEFAULT = 200                          # reference orders judged (pooled over the pack's reference Sets on the symbol)
 PAUSE_AUTO_MIN_DEFAULT = 30                           # reference orders a candidate needs before it can replace "no extra rest"
 PAUSE_MARGIN = 1.05                                   # a candidate must beat the no-extra-rest PF by 5 %
 PAUSE_MODES = ("off", "auto", "fixed")
@@ -1774,12 +1776,12 @@ PAUSE_MODES = ("off", "auto", "fixed")
 
 # Minimum PF by TP step (owner 2026-11-02): the same floor for every window and every stage of a Set, from the Set's own TP distance.
 #   manual: 1 + TP% x ratio, the TP on its 0.1 % grid rounded DOWN (0.25 % uses the 0.2 % value); 0.2 % at ratio 0.2 = 1.04, 3.5 % = 1.70
-#   auto:   per step 0.2 .. 3.5 % the LOWEST floor (1.00 .. 2.00) whose admitted orders -- the orders whose Set had that PF over its last 10 closed orders at
+#   auto:   per step 0.2 .. 3.5 % the LOWEST floor (1.00 .. 2.00) whose admitted orders -- the orders whose Set had that PF over its last 20 closed orders at
 #           entry -- delivered a PF within minPfStepAutoTol (5 %) of the best floor's, learned only from orders closed before the evaluation window; independent of
 #           the manual ratio (owner 2026-11-03); a step without enough admitted orders takes its direction's pooled floor, only without any the manual value
 STEP_PF_RATIO_MIN, STEP_PF_RATIO_MAX, STEP_PF_RATIO_STEP, STEP_PF_RATIO_DEFAULT = 0.1, 1.5, 0.05, 0.2
-STEP_PF_TP_MIN, STEP_PF_TP_MAX = 0.2, 3.5             # percent: the table's range (owner 2026-11-03: back to 3.5 %; a TP above it asks the 3.5 % floor)
-STEP_PF_AUTO_N_DEFAULT = 10                           # the Set's last N closed orders at entry that the Auto Mode selects on
+STEP_PF_TP_MIN, STEP_PF_TP_MAX = 0.1, 3.5             # percent: the table's range, from TP step 1 (owner 2026-12-23); a TP above 3.5 % asks the 3.5 % floor
+STEP_PF_AUTO_N_DEFAULT = 20                           # the Set's last N closed orders at entry that the Auto Mode selects on
 STEP_PF_AUTO_MIN_DEFAULT = 1                          # admitted orders a floor candidate needs: none (owner 2026-11-04, no minimum-orders gate; measured identical to 10 / 300 on windows C and B)
 STEP_PF_MARGIN = 1.05                                 # (earlier objective, kept for reference) a candidate had to beat the manual floor's delivered PF by 5 %
 STEP_PF_CANDIDATES = tuple(round(1.0 + 0.02 * i, 2) for i in range(51))      # 1.00 .. 2.00
@@ -2769,7 +2771,8 @@ class SetBook:
                 self.relation_state, self.relation_at = {}, 0.0      # lanes of the previous rules raise nothing
                 for st in self.by_idx:
                     st.last_error = "configuration changed; replay required"
-                    st.hist, st.proc, st.exe, st.neg = [], [], [], []
+                    st.hist, st.proc, st.real, st.exe, st.neg = [], [], [], [], []
+                    st.real_total = 0
                     st.main_evidence = None
                     st.exec_grid = None
                     st.held_exec_evidence.clear()
@@ -4573,13 +4576,22 @@ class SetBook:
                     self.pause_now[(pack, symbol, side)] = 0
                     continue
                 tapes: List[Tuple[int, List[tuple]]] = []
+                # Same Set, pause and bar window: one scan. A later pack or side that
+                # names the same reference Set reads that scan again.
+                scan_cache = self.__dict__.setdefault("_pause_scan_cache", {})
+                window_key = (symbol, warmup, n, id(bars), id(dirs[pack]), id(cs))
                 for minutes in (0,) + self.pause_candidates:
                     rows: List[tuple] = []
                     for ref in refs:
-                        lane = SetLane(ref, symbol)
-                        lane.pause = minutes
-                        for done in lane.scan(warmup, n, bars, dirs[pack], confs[pack], True, cfg, cs, acc):
-                            rows.append((base_ts + done["exit_i"] * BAR_S, done["pnl"]))
+                        cache_key = (window_key, ref.id, int(minutes))
+                        scanned = scan_cache.get(cache_key)
+                        if scanned is None:
+                            lane = SetLane(ref, symbol)
+                            lane.pause = minutes
+                            scanned = [(base_ts + done["exit_i"] * BAR_S, done["pnl"])
+                                       for done in lane.scan(warmup, n, bars, dirs[pack], confs[pack], True, cfg, cs, acc)]
+                            scan_cache[cache_key] = scanned
+                        rows.extend(scanned)
                     rows.sort(key=lambda r: r[0])
                     tapes.append((minutes, rows))
                 prefixes = []
@@ -4597,6 +4609,10 @@ class SetBook:
                         got = chosen_at[exit_i] = choices[hold_choice_at(tapes, prefixes, base_ts + exit_i * BAR_S, self.pause_auto_max, self.pause_auto_min,
                                                                          PAUSE_MARGIN, lookback_s)]
                     return got
+                # Last-N pause lanes: decide every reference exit once, from the orders closed before that bar.
+                for _minutes, rows in tapes:
+                    for exit_t, _pnl in rows:
+                        choose(int(round((exit_t - base_ts) / BAR_S)))
                 plan[key] = (0, choose)
                 self.pause_now[(pack, symbol, side)] = choose(n)
         return plan
@@ -5204,12 +5220,15 @@ class SetBook:
             else:
                 candidates.pop(st.id, None)
             streams = grid_result.streams
-            _, main, real = (streams + ((), (), ()))[:3]
+            # related_tapes yields the child of each stage: Main, Real, Exec, then the orders opened while Exec passed.
+            # proc is the Main Set, real is the Real Set, exe is the Exec Set the Axis reads (axisOnExec).
+            main, real, exe = (tuple(streams) + ((), (), ()))[:3]
             st.proc = [(row.close, row.net) for row in main]
-            st.exe = [(row.close, row.net) for row in real]
+            st.real = [(row.close, row.net) for row in real]
+            st.exe = [(row.close, row.net) for row in exe]
             st.neg, st.neg_total, st.neg_ent = [], 0, None
-            st.proc_total, st.exe_total = len(st.proc), len(st.exe)
-            st.exe_ent = array("d", (row.entry for row in real)) if self.axis_sets.enabled else None
+            st.proc_total, st.real_total, st.exe_total = len(st.proc), len(st.real), len(st.exe)
+            st.exe_ent = array("d", (row.entry for row in exe)) if self.axis_sets.enabled else None
             st.main_evidence, st.main_short_win, st.proc_replayed = None, 0, True
             if relations is not None and self.sl_auto_allows(st):
                 cf = cost_as_frac(self.cost_pct)
@@ -5246,7 +5265,7 @@ class SetBook:
         if self.stage_grid:
             coords = st.exec_grid.path if st.exec_grid else ()
             return ([v for t, v in st.proc if cutoff <= t <= upper],
-                    [v for t, v in st.exe if cutoff <= t <= upper],
+                    [v for t, v in st.real if cutoff <= t <= upper],
                     [], coords[1].short if len(coords) > 1 else 0)
         if getattr(st, "proc_replayed", False):
             m, r, q, short_n = list(st.proc or []), list(st.exe or []), list(getattr(st, "neg", None) or []), int(st.main_short_win or self.win(st).main_n)
@@ -6545,7 +6564,7 @@ class SetBook:
                     "mainPf": round(st.main_pf, 4),
                     "mainLastN": st.main_n,
                     "realId": st.id + REAL_SUFFIX,
-                    "realN": int(st.exe_total),
+                    "realN": int(st.real_total if self.stage_grid else st.exe_total),
                     "realPf": round(st.exe_pf, 4),
                     "realNegN": int(st.neg_total),
                     "realNegPf": round(st.neg_pf, 4),
@@ -6636,7 +6655,7 @@ class SetBook:
                 "mainWindowN": int(st.main_n),
                 "mainPf": round(st.main_pf, 4),
                 "realId": st.id + REAL_SUFFIX,
-                "realN": int(st.exe_total),
+                "realN": int(st.real_total if self.stage_grid else st.exe_total),
                 "realWindowN": int(st.exe_n),
                 "realPf": round(st.exe_pf, 4),
                 "realNegId": st.id + REALNEG_SUFFIX,

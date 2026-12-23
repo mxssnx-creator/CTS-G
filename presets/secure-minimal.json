@@ -238,11 +238,11 @@
   "tpCostRatio": 5,
   "slToTpRatio": 0.5,
   "slToTpAuto": true,
-  "slToTpRecalcN": 8,
-  "slToTpRecalcEvery": 8,
+  "slToTpRecalcN": 16,
+  "slToTpRecalcEvery": 16,
   "trailAuto": true,
-  "trailRecalcN": 8,
-  "trailRecalcEvery": 8,
+  "trailRecalcN": 16,
+  "trailRecalcEvery": 16,
   "trailArmMin": 0.3,
   "trailArmMax": 1.5,
   "trailGiveMin": 0.1,
@@ -378,7 +378,121 @@
   "setMaxDdtHours": 24,
   "setGateWindow": 50,
   "setGateMinTrades": 12,
-  "stageLastN": {"enabled": true, "base": {"short": [6, 9, 12, 15], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "long": [10, 20, 30, 40, 50]}, "main": {"short": [4, 8, 12, 16], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "real": {"short": [4, 8, 12, 16, 20, 24, 28, 30], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}, "exec": {"short": [20], "last": [1, 2, 3, 4, 5], "shortModes": ["positive", "negative"], "lastModes": ["positive", "negative"], "longModes": ["none", "inherit"]}},
+  "stageLastN": {
+    "enabled": true,
+    "base": {
+      "short": [
+        6,
+        9,
+        12,
+        15
+      ],
+      "last": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "shortModes": [
+        "positive",
+        "negative"
+      ],
+      "lastModes": [
+        "positive",
+        "negative"
+      ],
+      "long": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ]
+    },
+    "main": {
+      "short": [
+        4,
+        8,
+        12,
+        16
+      ],
+      "last": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "shortModes": [
+        "positive",
+        "negative"
+      ],
+      "lastModes": [
+        "positive",
+        "negative"
+      ],
+      "longModes": [
+        "none",
+        "inherit"
+      ]
+    },
+    "real": {
+      "short": [
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        30
+      ],
+      "last": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "shortModes": [
+        "positive",
+        "negative"
+      ],
+      "lastModes": [
+        "positive",
+        "negative"
+      ],
+      "longModes": [
+        "none",
+        "inherit"
+      ]
+    },
+    "exec": {
+      "short": [
+        20
+      ],
+      "last": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "shortModes": [
+        "positive",
+        "negative"
+      ],
+      "lastModes": [
+        "positive",
+        "negative"
+      ],
+      "longModes": [
+        "none",
+        "inherit"
+      ]
+    }
+  },
   "stagesEnabled": true,
   "lastNDisjoint": false,
   "setGateShortMode": "positive",
@@ -435,7 +549,10 @@
   "minPfByRange": {
     "micro": 1.01
   },
-  "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
+  "autoPfDefaultByRange": {
+    "minimal": 1.24,
+    "short": 1.42
+  },
   "rankByLane": true,
   "setScratchEnabled": false,
   "tpRanges": {
@@ -484,7 +601,7 @@
   "trailPickByPack": {},
   "minPfStepAuto": true,
   "minPfStepRatio": 0.2,
-  "minPfStepAutoN": 10,
+  "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
@@ -505,7 +622,7 @@
     45,
     60
   ],
-  "pauseAutoMax": 100,
+  "pauseAutoMax": 200,
   "pauseAutoMin": 30,
   "pausePack": {},
   "indicationConfigs": [],
@@ -616,5 +733,9 @@
   "configGatePf": 1,
   "configGateHours": 24,
   "configGateMin": 1,
-  "gateRecovery": true
+  "gateRecovery": true,
+  "dcaAutoFracs": [
+    0.4
+  ],
+  "dcaAutoMult": 0.5
 }

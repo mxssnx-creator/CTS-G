@@ -63,7 +63,7 @@ test("Set Block add evaluation uses cumulative defaults and bounds a saved rolli
 test("SL grids normalize legacy ratios once and empty grids retain the ten defaults", () => {
   const all = Array.from({length:10},(_,i)=>(i+1)/4);
   for (const v of [undefined, [], [NaN, Infinity, "wrong"]]) assert.deepEqual(overlayFromCts(cts({setSlRatios:v})).setSlRatios, all);
-  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.25,.5,1,2.5]);
+  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.1,.25,.5,1,2.5]);
 });
 
 test("absolute protection grids preserve their own valid stops and gaps across reload", () => {
@@ -255,7 +255,7 @@ test("the manual floor per TP step is 1 + TP% x ratio on the 0.1% grid rounded d
   // the same table as scripts/regression/step_pf.py
   const table: Array<[number, number, number]> = [
     [0.2, 0.2, 1.04], [0.25, 0.2, 1.04], [0.29, 0.2, 1.04], [0.3, 0.2, 1.06], [3.2, 0.2, 1.64], [3.5, 0.2, 1.7], [9.0, 0.2, 1.7], [5.0, 0.2, 1.7], [4.2, 0.2, 1.7], [1.5, 1.5, 3.25],
-    [0.1, 0.2, 1.04], [0.2, 1.1, 1.22], [3.5, 1.1, 4.85], [1.0, 0.1, 1.1], [0.5, 0.2, 1.1],
+    [0.1, 0.2, 1.02], [0.2, 1.1, 1.22], [3.5, 1.1, 4.85], [1.0, 0.1, 1.1], [0.5, 0.2, 1.1],
   ];
   for (const [tp, ratio, want] of table) assert.equal(manualStepPf(tp, ratio), want, `${tp}% at ratio ${ratio}`);
   const snaps: Array<[unknown, number]> = [[0.05, 0.1], [0.1, 0.1], [0.2, 0.2], [0.33, 0.35], [1.1, 1.1], [1.5, 1.5], [1.8, 1.5], ["x", 0.2], [null, 0.2], [Number.NaN, 0.2], [Infinity, 0.2]];
@@ -264,7 +264,7 @@ test("the manual floor per TP step is 1 + TP% x ratio on the 0.1% grid rounded d
 
 test("the TP-step floor settings are on by default, bounded, and survive a settings load", () => {
   const d = overlayFromCts(cts());
-  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.2, 10, 1]);
+  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.2, 20, 1]);
   const o = overlayFromCts(cts({ minPfByStep: false, minPfStepAuto: false, minPfStepRatio: 0.45, minPfStepAutoN: 12, minPfStepAutoMin: 500 }));
   assert.deepEqual([o.minPfByStep, o.minPfStepAuto, o.minPfStepRatio, o.minPfStepAutoN, o.minPfStepAutoMin], [false, false, 0.45, 12, 500]);
   assert.equal(d.rankByLane, true);
