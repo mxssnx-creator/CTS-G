@@ -1887,7 +1887,59 @@ def simulator_applies_the_group_gate_as_the_engine_does():
     return ok, f"gate off: {off}; gate on, every exit a loss: {on}; gate on, every exit a win: {on_win}"
 
 
+
+def reused_stage_histories_answer_as_fresh_ones():
+    """Performance 2026-12-18: the simulator keeps a Set's StageHistory between query minutes (reused while the Set's closed slice is the same) and keeps
+    up to CTSG_SIM_CHILD_CACHE child tapes per history. Walking every Set minute by minute with the kept histories and a large child cache must give the
+    same GridResult as a history built from nothing at each query with a child cache of 2 (constant eviction)."""
+    import json as _json
+    import os as _os
+    import stage_eval as sg
+    import stage_grid
+    from common import SMALL, T0, synth_bars
+    names = ["S0-USDT", "S1-USDT"]
+    bars = {s_: synth_bars(31 + i, 900, drift=0.0005 if i % 2 == 0 else -0.0005, vol=0.003) for i, s_ in enumerate(names)}
+    times = {s_: [int(T0) + 60 * k for k in range(len(bars[s_]))] for s_ in names}
+    patch = {**SMALL, "stageLastN": {"enabled": True}, "holdEnabled": False, "histLookbackBars": 400, "histLookbackAuto": False, "stratGeneral": True,
+             "stratIndications": True, "setMaxDdtHours": 36, "setGateMinTrades": 0}
+    saved = _os.environ.get("STAGE_OVERLAY_PATCH")
+    size = stage_grid.CHILD_CACHE_SIZE
+    try:
+        _os.environ["STAGE_OVERLAY_PATCH"] = _json.dumps(patch)
+        shadow = {}
+        for s_ in names:
+            _, warm, dirs, confs, out = sg._symbol_job((s_, bars[s_], times[s_][0]))
+            shadow[s_] = (warm, dirs, confs, out)
+        book = sg.make_book()
+        kept, fresh = sg.Tapes(book, names, times, shadow), sg.Tapes(book, names, times, shadow)
+        start = max(times[s_][0] for s_ in names) + book.lookback * 60
+        end = min(times[s_][-1] for s_ in names)
+        minutes = [float(t) for t in range(int(start) + 60, int(end), 7 * 60)]
+        n = differ = queried = 0
+        for now in minutes:
+            for st in book.by_idx:
+                stage_grid.CHILD_CACHE_SIZE = 4096
+                a = sg.grid_at(book, kept, st, now)
+                stage_grid.CHILD_CACHE_SIZE = 2
+                for k in ("_exec_grid_history", "_exec_grid_query", "_window_floor_cache"):
+                    fresh.__dict__.pop(k, None)
+                b = sg.grid_at(book, fresh, st, now)
+                n += 1
+                queried += bool(a.counts)
+                differ += a != b
+        reused = len(kept.__dict__.get("_exec_grid_history", {}))
+    finally:
+        stage_grid.CHILD_CACHE_SIZE = size
+        if saved is None:
+            _os.environ.pop("STAGE_OVERLAY_PATCH", None)
+        else:
+            _os.environ["STAGE_OVERLAY_PATCH"] = saved
+    ok = differ == 0 and n > 1000 and queried > 100 and reused > 0
+    return ok, f"{n} (Set, minute) queries over {len(minutes)} minutes, {queried} with stage counts, kept histories {reused}, differing {differ}"
+
+
 CHECKS = [
+    ("processing.reused-stage-histories-answer-as-fresh-ones", reused_stage_histories_answer_as_fresh_ones),
     ("processing.replay-freezes-market-before-concurrent-ingestion", replay_freezes_market_before_ingestion_advances_its_clock),
     ("processing.replay-asof-excludes-newer-candles", replay_asof_excludes_candles_newer_than_its_decision),
     ("processing.verdict-freshness-follows-the-replay-rotation", verdict_freshness_follows_the_replay_rotation),

@@ -1608,6 +1608,114 @@ def f_rangebrk(b, n):
     return None
 
 
+# ---- Micro range breakout research (owner 2026-12-18: "new indications, configs, calcs and techniques for the Micro Range ... with breakout
+# indications multiple"). Own group "microbrk" (outside every voted group, so no existing name changes). Sources: Crabel's range expansion after
+# contraction, follow-through confirmation of a break (a false break fails on the next bar), momentum ignition (consecutive closes on rising
+# volume), and an agreement vote of several independent breakout definitions on one bar (fewer false breaks than any one definition).
+_BREAKOUTS = ("donch", "bbb", "kelt", "nr", "inside", "atrx", "rvol", "maru", "squeeze", "brkvol", "rangebrk")
+
+
+def _break_votes(b, n):
+    up = dn = 0
+    for fam in _BREAKOUTS:
+        sig = FAMILIES[fam][1](b, n)
+        if sig:
+            if sig[0] > 0:
+                up += 1
+            else:
+                dn += 1
+    return up, dn
+
+
+def f_mbrk(b, n):
+    """Multiple breakouts: at least 3 of the 11 breakout definitions (donch, bbb, kelt, nr, inside, atrx, rvol, maru, squeeze, brkvol, rangebrk)
+    fire in one direction on the newest bar and none in the other."""
+    if len(b) < n + 3:
+        return None
+    up, dn = _break_votes(b, n)
+    if up >= 3 and not dn:
+        return 1, _conf(0.62, 0.03 * (up - 3))
+    if dn >= 3 and not up:
+        return -1, _conf(0.62, 0.03 * (dn - 3))
+    return None
+
+
+def f_mbrkv(b, n):
+    """Multiple breakouts with volume and close location: at least 2 breakout definitions agree (none against), the newest volume is at least
+    1.3 x the n-bar average before it and the close sits in the outer third of the bar's range."""
+    if len(b) < n + 3:
+        return None
+    v, c, h, l = _vo(b), _cl(b), _hi(b), _lo(b)
+    mv = sum(v[-n - 1 : -1]) / n
+    rng = h[-1] - l[-1]
+    if mv <= 0 or rng <= 0 or v[-1] < 1.3 * mv:
+        return None
+    up, dn = _break_votes(b, n)
+    pos = (c[-1] - l[-1]) / rng
+    if up >= 2 and not dn and pos >= 2 / 3:
+        return 1, _conf(0.62, 0.03 * (up - 2))
+    if dn >= 2 and not up and pos <= 1 / 3:
+        return -1, _conf(0.62, 0.03 * (dn - 2))
+    return None
+
+
+def f_brkfollow(b, n):
+    """Break with follow-through: the bar before the newest closed beyond the n-bar extreme before it, and the newest bar closes beyond that break
+    bar's own extreme (a false break would have closed back inside)."""
+    if len(b) < n + 3:
+        return None
+    c, h, l = _cl(b), _hi(b), _lo(b)
+    hi_, lo_ = max(h[-n - 2 : -2]), min(l[-n - 2 : -2])
+    if c[-2] > hi_ and c[-1] > h[-2]:
+        return 1, _conf(0.6, 0.08)
+    if c[-2] < lo_ and c[-1] < l[-2]:
+        return -1, _conf(0.6, 0.08)
+    return None
+
+
+def f_thrust(b, n):
+    """Range expansion thrust: the newest true range is at least 2 x the ATR of the n bars before it, the close is in the outer fifth of the bar and the
+    volume at least 1.3 x its n-bar average; the n bars before were quiet (their own ATR at most the ATR of the 2n bars before them)."""
+    if len(b) < 3 * n + 3:
+        return None
+    c, h, l, v = _cl(b), _hi(b), _lo(b), _vo(b)
+    atr = _atr(b[:-1], n)
+    atr_long = _atr(b[: -n - 1], 2 * n)
+    tr = max(h[-1], c[-2]) - min(l[-1], c[-2])
+    mv = sum(v[-n - 1 : -1]) / n
+    rng = h[-1] - l[-1]
+    if atr <= 0 or rng <= 0 or mv <= 0 or tr < 2 * atr or v[-1] < 1.3 * mv or atr > atr_long:
+        return None
+    pos = (c[-1] - l[-1]) / rng
+    if pos >= 0.8:
+        return 1, _conf(0.6, min(0.15, (tr / atr - 2) * 0.05))
+    if pos <= 0.2:
+        return -1, _conf(0.6, min(0.15, (tr / atr - 2) * 0.05))
+    return None
+
+
+def f_ignite(b, n):
+    """Momentum ignition: the last k = 3 closes each moved one way on rising volume, the move over those bars is at least 1 ATR(n) and the newest close
+    is beyond the high (low) of the n bars before the run."""
+    k = 3
+    if len(b) < n + k + 2:
+        return None
+    c, h, l, v = _cl(b), _hi(b), _lo(b), _vo(b)
+    atr = _atr(b[: -k], n)
+    if atr <= 0:
+        return None
+    d = [c[-i] - c[-i - 1] for i in range(k, 0, -1)]
+    vol_up = all(v[-i] > v[-i - 1] for i in range(k - 1, 0, -1))
+    move = c[-1] - c[-k - 1]
+    if not vol_up or abs(move) < atr:
+        return None
+    if all(x > 0 for x in d) and c[-1] > max(h[-n - k : -k]):
+        return 1, _conf(0.6, min(0.15, (move / atr - 1) * 0.05))
+    if all(x < 0 for x in d) and c[-1] < min(l[-n - k : -k]):
+        return -1, _conf(0.6, min(0.15, (-move / atr - 1) * 0.05))
+    return None
+
+
 FAMILIES: Dict[str, Tuple[str, Callable]] = {
     **{"trrev" + tactic: ("microreversal", signal_family(tactic)) for tactic in REVERSAL_TACTICS},
     # name: (group, function)
@@ -1635,6 +1743,9 @@ FAMILIES: Dict[str, Tuple[str, Callable]] = {
     # trend and break tactics (owner 2026-11-14); groups starting with "micro" are outside every voted group
     "trendpb": ("microtrend", f_trendpb), "trendflag": ("microtrend", f_trendflag),
     "brkvol": ("microbreak", f_brkvol), "brkretest": ("microbreak", f_brkretest), "rangebrk": ("microbreak", f_rangebrk),
+    # Micro range breakout research (owner 2026-12-18)
+    "mbrk": ("microbrk", f_mbrk), "mbrkv": ("microbrk", f_mbrkv), "brkfollow": ("microbrk", f_brkfollow),
+    "thrust": ("microbrk", f_thrust), "ignite": ("microbrk", f_ignite),
 }
 
 

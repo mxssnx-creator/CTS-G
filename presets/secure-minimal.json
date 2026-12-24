@@ -208,6 +208,10 @@
   "dcaOnSets": false,
   "dcaOnAxis": false,
   "dcaMaxExposureX": 0,
+  "dcaAutoFracs": [
+    0.4
+  ],
+  "dcaAutoMult": 0.5,
   "dcaMinPf": 1.25,
   "dcaPfWindow": 15,
   "dcaDeactN": 25,

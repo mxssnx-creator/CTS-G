@@ -2,12 +2,29 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-24, owner: "Load main branch, check diffs, fix all issues . Do complete audit and review and fix all issues."** Main merged into the branch; record
+  `docs/verification/merge-audit-20261224.md`. **One Base cap:** main's `baseMinPfByStep` {step: floor} and this branch's `basePfLowSteps` {maxStep, pf} did the same job in
+  two places. A Base window now asks the lower of the Set's floor and every cap that covers its step (`SetBook.base_low_floor` -> `StageParams.base_floor` ->
+  `StageHistory(base_floor_cap=)` -> `_Tape.base_cap`): engine, simulator and the older stage chain alike; a cap never raises a floor; negative windows and later stages keep the
+  Set's floor. **Defects fixed:** (1) with Auto PF off, tapes of 96 or more orders (`_Tape.vector_mask`) ignored the Base cap, so Base history and the current verdict asked
+  different floors; (2) a reload that changed only `minPfSignalsBy` kept verdicts judged at the old floors (missing in the evaluation signature); (3) the saved Secure Minimal
+  preset lacked `dcaAutoFracs` / `dcaAutoMult`; (4) a changed `--jobs` / `--eval-workers` threw away a simulator checkpoint.
+- **2026-12-18, owner: "Always fix performance issues and make it work as fast as possible .. but ensure also complete functionality and correctness .. for all cts projects."** A slow path found in any session is fixed in that session, never by dropping work: a speed change must give identical results (the golden, the regression suite, an equality check of old against new on real data recorded in the commit), and nothing is skipped, sampled or cut to be faster unless the owner asks. Measure before and after (time, peak memory) and record both. Applies to CTS-G, CTS-A-O, CTS-K-N and CTS-C (each project's CLAUDE.md carries it).
+- **2026-12-18, owner: "Always enable working indications and configs by default."** An indication, signal source, pack or config that is shown to work (post-Base and executed PF better than the current setting on both halves / development AND sealed, with the order count beside it, per the 2026-11-15 selection rule) is switched ON in the shipped defaults the same session: the repo overlays (`overlay-bingx-x01.json` / `-x02.json`), the presets and the desk default; the engine's absent-key default and the fixtures (`common.overlay`) stay as they are so the golden and the checks keep their meaning. Something that does not pass stays opt-in and its record says so. Applying a default to a running engine (copy to `/opt/grok-x01-pulse`) is still a separate, explicit step.
+- **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
+  `trade_sim.py --eval-every 60` = 1-minute cycles; a `steps` dimension (per TP step / trailing pair, also in the stage tables). Simulator speed: this branch's own history reuse
+  (`floor_memo`, exact on 50,876 Set x minute pairs) was dropped in the merge with main, which has its own exact query and Auto-fit caches (`grid_at` result reuse by closed slice +
+  clock key, `StageHistory(floor_cache=)`). **x01 overlay, top-12 BingX symbols, last 24 h after 48 h, 1-minute cycles (measured on the pre-merge code): executed PF 1.096 on 211
+  orders, net +5.36 %, 12 of 24 hours positive** (breakout 3.44 / 42, Short Range 1.09 / 76, reversion S 0.32 / 66, flow S 0.03 / 15; long 2.04 / 130, short 0.25 / 81;
+  micro + minimal 0.48 / 154, short + normal 2.61 / 57): one window, no edge claimed. Everything-on grid (8,432 Sets, 80 packs): every pack processes on paper (`scripts/coverage_replay.py`);
+  its gate pass was too slow for 1-minute cycles, so no executed figure. Report `reports/trade_sim_12sym_1min_20261218.html` (`scripts/trade_sim_report.py`), record
+  `docs/verification/trade-sim-12sym-1min-20261218.md`.
 - **2026-12-16, owner: "Micro / Minimal ... steps 1-4 ... lower min PF for stage Base ... use 0.9", "add all performing indications from other CTS projects", "fix all performance
   issues", "trade sim 1 min cycle", "10 days 15 symbols".** Record: `docs/verification/micro-steps-20261216.md`.
   (a) `basePfLowSteps` {maxStep 4, pf 0.9} (shipped x01 / x02; absent = off; fixtures pin it off): the Base windows of Sets whose TP step (trailing: arm) is at most 4 ask 0.9,
   under MIN_PF_FLOOR by the owner's instruction; Main / Real / Exec keep floor_of (`SetBook.base_floor_for`, `StageParams.base_floor`, simulator the same). The stage_grid
-  path (StageHistory, the shipped path) reads it since a7d66346's parent: the root / decision tape is the Base tape (`_Tape.base`), its pf / risk / positive windows ask
-  `StageHistory.base_floor`, negative windows and every child stage keep the Set's floor. Checks `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps`,
+  path (StageHistory, the shipped path) reads it since a7d66346's parent: the root / decision tape is the Base tape (`_Tape.base_cap`), its pf / risk / positive windows ask
+  at most `StageHistory.base_floor_cap`, negative windows and every child stage keep the Set's floor. Checks `step-pf.base-low-steps-lower-only-the-base-floor-of-the-lowest-steps`,
   `test_base_low_steps_floor_reaches_the_stage_grid_base_only`.
   (b) **Two simulator defects fixed:** the shared Auto-floor cache (`stage_grid._Tape.floor`, passed only by `stage_eval.grid_at`) ignored the training bounds, so a later
   decision hour reused an earlier hour's fit (trade_sim self-check 49/60 on fresh data; engine unaffected); and `grid_clock_key` keyed on `now` whenever the drawdown limit

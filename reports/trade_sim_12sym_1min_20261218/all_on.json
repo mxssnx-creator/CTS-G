@@ -1,0 +1,5 @@
+{"tpStepsOff": [], "packSidesOff": [],
+ "trailRanges": {"micro": true, "minimal": true, "short": true, "normal": true, "long": true, "wide": true},
+ "tpRanges": {"micro": true, "minimal": true, "short": true, "normal": true, "long": true, "wide": true},
+ "stratTrend": true, "stratGeneral": true, "stratMulti": true, "stratReversion": true, "stratFlow": true, "stratBreakout": true,
+ "stratShortRange": true, "stratSignals": true, "exitSets": true}

@@ -77,6 +77,7 @@ from position_cost import (
     row_net_pnl_pct,
     sl_floor_frac,
     snap_sl_ratio,
+    snap_sl_list_ratio,
     trail_floor_steps,
 )
 from indication_engine import (
@@ -101,6 +102,27 @@ import signal_packs
 PACKS = ("indications", "general")
 EXTRA_INDICATOR_PREFIX = "extra."
 SIGNAL_PACK_PREFIXES = ("sig-", "signal.")
+
+
+def signal_floor_table(raw: Any) -> Dict[str, Any]:
+    """minPfSignalsBy cleaned: {range: PF} or {range: {kind | "*": PF}} for the Signals source ranges (short / medium / long) and Set types
+    (base / exit / trail); every PF at least MIN_PF_FLOOR (pf_floor) and at most 5; unknown ranges, types and broken values are dropped."""
+    out: Dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return out
+    for rng, v in raw.items():
+        if rng not in signal_packs.RANGES:
+            continue
+        if isinstance(v, dict):
+            kinds = {}
+            for k, x in v.items():
+                if k in ("base", "exit", "trail", "*") and isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x):
+                    kinds[k] = min(5.0, pf_floor(x))
+            if kinds:
+                out[rng] = kinds
+        elif isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            out[rng] = min(5.0, pf_floor(v))
+    return out
 
 
 def is_signal_pack(pack: str) -> bool:
@@ -592,7 +614,7 @@ class StageParams:
     long_floor: float = 0.0         # the minimum PF of a window longer than the last bound
     real_neg_n: int = 0             # Real Negative lane: its own last N (lastNByRange realNegN); 0 = the Real window real_n
     negative_filter: Optional[Dict[str, Any]] = None  # own Main / Real recent-loss veto, never inverted PnL
-    base_floor: float = 0.0         # basePfLowSteps: the Base stage's own minimum PF for the lowest TP steps (0 = the floor); Main / Real / Exec keep theirs
+    base_floor: float = 0.0         # basePfLowSteps / baseMinPfByStep: the most a Base window of this Set asks (0 = no cap); Main / Real / Exec keep their floor
     exec_n: int = 0                 # execGateN: the last step before execution -- the newest exec_n results of the lane's Real Set at the same floor (0 = off)
 
     def floor_for(self, n: int) -> float:
@@ -603,6 +625,11 @@ class StageParams:
             if n <= lim:
                 return pf
         return self.long_floor
+
+    def base_floor_for(self, n: int) -> float:
+        """floor_for of a Base window: at most the Base cap."""
+        floor = self.floor_for(n)
+        return min(floor, self.base_floor) if self.base_floor else floor
 
 
 NEG_EPS = 1e-12                  # a Negative window's sum is below zero when it is under -NEG_EPS (a window of results that cancel exactly is not negative, whatever the float rounding of a prefix-sum difference says)
@@ -770,8 +797,8 @@ def stage_chain(ts: Sequence[float], ents: Sequence[float], nets: Sequence[float
     bis = bisect.bisect_left
     lb, full = P.lookback_s, (P.full_window or P.disjoint)
     bl, bs, bm = P.base_long, P.base_short, P.base_min_n
-    gm, floor = (bl if full else P.gate_min), (P.base_floor or P.floor_for(bl))  # strict means the complete Base window too
-    floor_s = (P.base_floor or P.floor_for(bs)) if bs else floor
+    gm, floor = (bl if full else P.gate_min), P.base_floor_for(bl)  # strict means the complete Base window too
+    floor_s = P.base_floor_for(bs) if bs else floor
     short_lo, short_hi = floor_s - 1e-4, floor_s + 1e-4
     s_need, m_need = (bs if full else 1), (bm if full else 1)
     pos_pre = neg_pre = None
@@ -1869,6 +1896,21 @@ def step_grid_pct(tp_pct: float) -> float:
     return round(max(STEP_PF_TP_MIN, min(STEP_PF_TP_MAX, g)), 1)
 
 
+def base_pf_by_step_of(raw) -> Dict[int, float]:
+    """baseMinPfByStep {TP step: floor}: the Base-stage floor cap per TP step, each within [1.01, 3.0] (no positive
+    PF gate asks 1 or less); bad entries are dropped."""
+    out: Dict[int, float] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            try:
+                step, floor = int(k), float(v)
+            except (TypeError, ValueError):
+                continue
+            if 1 <= step <= TP_STEP_MAX and math.isfinite(floor):
+                out[step] = round(min(3.0, max(1.01, floor)), 4)
+    return out
+
+
 def pf_range_floors_of(raw: Any) -> Dict[str, float]:
     """minPfByRange {range name: floor}: a flat minimum PF for the Sets of that TP range (owner 2026-11-04: lower optimal floors for Micro / Minimal / Short).
     Unknown names, unreadable and non-finite values are dropped; a floor is bounded to 1.0 .. 2.0."""
@@ -2517,6 +2559,7 @@ class SetBook:
         self.size_floors: Tuple[Tuple[int, float], ...] = tuple(zip((PF_SIZE_BOUNDS_DEFAULT[k] for k in _SIZE_N_KEYS), (PF_BY_SIZE_DEFAULTS[k] for k in _SIZE_PF_KEYS)))
         self.size_long_pf = PF_BY_SIZE_DEFAULTS["minPfLong"]
         self.signal_min_pf = PF_BY_SIZE_DEFAULTS["minPfSignals"]
+        self.signal_min_pf_by: Dict[str, Any] = {}
         self.max_modeled_stop_loss_pct = 0.0
         self.stop_cap_invalid = False
         self.consistency_pf = 0.0
@@ -2683,7 +2726,7 @@ class SetBook:
         checked = expand_entries(configs)
         stage_windows = stage_grid.StageGrid.from_settings(ov.get("stageLastN"))
         exact = any((c.get("lanePolicy") or {}).get("windowPath") for c in checked if c.get("enabled", True))
-        prepared = expand_indication_configs(configs, extra_known, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS) if exact else None
+        prepared = expand_indication_configs(configs, extra_known, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS) if exact else None
         if prepared is not None and not ov.get("lastNDisjoint", False):
             range_windows = last_n_by_range_of(ov.get("lastNByRange"))
             base_ratio = max(.1,min(1.,float(num(ov, "setGateShortMaxRatio", BASE_SHORT_MAX_RATIO))))
@@ -2717,6 +2760,10 @@ class SetBook:
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
                               [self.stage_params(pack) for pack in self.packs]))
+            if self.base_pf_by_step:
+                signature += repr(sorted(self.base_pf_by_step.items()))
+            if self.signal_min_pf_by:       # floors per Signals range / type: stage_params(pack) above has no Set, so it never shows them
+                signature += repr(sorted((k, sorted(v.items()) if isinstance(v, dict) else v) for k, v in self.signal_min_pf_by.items()))
             self._evaluation_config = signature
             if previous is not None and signature != previous:
                 # No row may validate new evaluation rules before it has been
@@ -2870,6 +2917,7 @@ class SetBook:
         self.size_floors = tuple(zip(bounds, pfs))
         self.size_long_pf = pf_floor(ov.get("minPfLong"), PF_BY_SIZE_DEFAULTS["minPfLong"])
         self.signal_min_pf = max(PF_BY_SIZE_DEFAULTS["minPfSignals"], pf_floor(ov.get("minPfSignals"), PF_BY_SIZE_DEFAULTS["minPfSignals"]))
+        self.signal_min_pf_by = signal_floor_table(ov.get("minPfSignalsBy"))
         raw_stop_cap = ov.get("maxModeledStopLossPct")
         try:
             stop_cap = 0.0 if raw_stop_cap is None else float(raw_stop_cap)
@@ -2950,7 +2998,7 @@ class SetBook:
             extra_names = []
         extra_names = sorted({str(x) for x in extra_names if extra_known(str(x))})
         # indicationConfigs: families x ranges x timeframes x relations, each entry with its own step range, SL ratios, types and pause
-        expanded = prepared if prepared is not None else expand_indication_configs(ov.get("indicationConfigs"), extra_known, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS)
+        expanded = prepared if prepared is not None else expand_indication_configs(ov.get("indicationConfigs"), extra_known, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS)
         extra_names = sorted(set(extra_names) | set(expanded["names"]))
         self.pack_ranges = {EXTRA_INDICATOR_PREFIX + n: r for n, r in expanded["ranges"].items()}
         self.configured_hold_max = max((meta.get("holdMinutes", 0) for meta in self.pack_ranges.values()), default=0)
@@ -2962,10 +3010,11 @@ class SetBook:
         # Signals (owner 2026-11-14): every (source, range, timeframe) of signal_sources is its own pack sig-<source>-<range>-t<tf> with its own Set grid
         self.signal_report = {"enabled": False, "packs": 0, "entries": [], "dropped": []}
         if bool(ov.get("stratSignals", False)):
-            sig = signal_packs.expand(ov.get("signalConfigs") or SIGNAL_CONFIGS_DEFAULT, STEP_MIN, STEP_MAX, snap_sl_ratio, SL_RATIOS)
+            sig = signal_packs.expand(ov.get("signalConfigs") or SIGNAL_CONFIGS_DEFAULT, STEP_MIN, STEP_MAX, snap_sl_list_ratio, SL_RATIOS)
             packs.extend(sig["packs"])
             self.pack_ranges.update(sig["ranges"])
             self.signal_report = {"enabled": True, "packs": len(sig["packs"]), "entries": sig["entries"], "dropped": sig["dropped"][:200]}
+            self.configured_hold_max = max([self.configured_hold_max] + [meta.get("holdMinutes", 0) for meta in sig["ranges"].values()])   # a Signals entry's own hold widens the history like any configured hold
         self.packs = packs       # an explicitly empty strategy selection stays empty
         lo = clamp_step(ov.get("shortRangeStepMin") or SHORT_STEP_MIN, STEP_MIN, STEP_MAX)
         hi = clamp_step(ov.get("shortRangeStepMax") or SHORT_STEP_MAX, lo, STEP_MAX)
@@ -3143,6 +3192,10 @@ class SetBook:
         self.config_gate = bool(ov.get("configGate", False))
         self.gate_recovery = bool(ov.get("gateRecovery", False))       # a blocked group / config scope reopens on its Sets' paper results after its last executed one
         self.axis_sets = axis_sets.config_of(ov.get("axisSets"))       # Axis Sets: per configuration and lane, the Auto choice among every Axis setting
+        # owner 2026-12-18 ("make also Axis and Block fully work"): under the stage grid the Exec pick took the Set without asking the Axis, so the
+        # Axis controls were inert. axisOnExec: the Axis (last / prev / cont / pause) judges each Exec candidate on its own Exec stream (st.exe) and
+        # its open positions, as Pulse._scope_choice does without the grid. Off = the earlier Exec pick.
+        self.axis_on_exec = bool(ov.get("axisOnExec", False))
         self.config_gate_n = int(_num("configGateN", 5, 1, 200))
         self.config_gate_pf = _num("configGatePf", 1.0, 0.5, 3.0)
         self.config_gate_hours = _num("configGateHours", 24.0, 1.0, 72.0)
@@ -3198,6 +3251,9 @@ class SetBook:
         self.base_low = base_low_steps_of(ov.get("basePfLowSteps"))
         self.pf_step_auto_high = max(self.pf_step_auto_low, min(2.0, float(num(ov, "minPfStepAutoHigh", STEP_PF_AUTO_HIGH_DEFAULT))))
         self.pf_range_floor = pf_range_floors_of(ov.get("minPfByRange"))
+        # baseMinPfByStep {TP step: floor} (owner 2026-12-18 "lower the min PF on stage Base for the TP steps 1-4 so they validate through"): a
+        # Set of a listed step asks at most this floor in its Base-stage windows; Main, Real and Exec keep the Set's own floor. Absent = unchanged.
+        self.base_pf_by_step = base_pf_by_step_of(ov.get("baseMinPfByStep"))
         self.pf_auto_defaults = pf_range_floors_of(ov.get("autoPfDefaultByRange", auto_set_pf.DEFAULT_FALLBACKS))
         self._manual_floor_cache = {}
         mode = str(ov.get("pauseMode") or "auto").lower()
@@ -4911,12 +4967,29 @@ class SetBook:
         if floors:
             return max(floors + ([self.signal_min_pf] if is_signal_pack(st.pack) else [])), "lanePolicy"
         if is_signal_pack(st.pack):
+            by = self.signal_floor_by(st)
+            if by is not None:
+                return by, "signals-range"
             return self.signal_min_pf, "signals"
         if self.pf_by_step and self.pf_range_floor:
             ranged = self.pf_range_floor.get(tp_range_of(self.step_bucket(st)))
             if ranged is not None:
                 return ranged, "range"
         return None
+
+    def signal_floor_by(self, st: "SetState") -> Optional[float]:
+        """minPfSignalsBy (owner 2026-12-18 "different min PF for different types / ranges Short, Medium, Long for Signals"): {range: PF} or
+        {range: {kind: PF, "*": PF}} for a Signals pack's source range (short / medium / long) and Set type (base / exit / trail). None = minPfSignals."""
+        table = getattr(self, "signal_min_pf_by", None)
+        if not table:
+            return None
+        p = signal_packs.parse(st.pack)
+        if p is None:
+            return None
+        got = table.get(p[1])
+        if isinstance(got, dict):
+            got = got.get(st.kind, got.get("*"))
+        return got
 
     def axis_set_verdict(self, st: "SetState", lane: str, now: float, cutoff: float, floor: float) -> Optional[Dict[str, Any]]:
         """axisSets: the Auto choice among every Axis setting for this Set's lane Set (its Real / Real Negative orders inside the evidence window, each judged
@@ -4997,16 +5070,21 @@ class SetBook:
         return self.pack_min_pf.get(pack, self.min_pf)
 
     def base_low_floor(self, st: Optional["SetState"]) -> float:
-        """basePfLowSteps (owner 2026-12-16): the Base stage's minimum PF of a Set whose TP step is at most maxStep (0 = none applies). Base only: Main,
-        Real, Real Negative and Exec keep floor_of."""
-        low = getattr(self, "base_low", None)
-        if low is None or st is None or self.step_bucket(st) > low[0]:
+        """The most a Base window of this Set asks (0 = no cap): the lower of basePfLowSteps (owner 2026-12-16: every TP step up to maxStep) and
+        baseMinPfByStep (owner 2026-12-18: per TP step). Base only: Main, Real, Real Negative and Exec keep floor_of."""
+        if st is None:
             return 0.0
-        return low[1]
+        step, low = self.step_bucket(st), getattr(self, "base_low", None)
+        caps = [low[1]] if low is not None and step <= low[0] else []
+        by_step = getattr(self, "base_pf_by_step", None) or {}
+        if step in by_step:
+            caps.append(by_step[step])
+        return min(caps, default=0.0)
 
     def base_floor_for(self, n: int, pack: str, st: Optional["SetState"] = None) -> float:
-        """The minimum PF a Base window of n orders asks: basePfLowSteps for the lowest TP steps, else floor_for."""
-        return self.base_low_floor(st) or self.floor_for(n, pack, st)
+        """The minimum PF a Base window of n orders asks: the Set's floor, at most its Base cap."""
+        floor, cap = self.floor_for(n, pack, st), self.base_low_floor(st)
+        return min(floor, cap) if cap else floor
 
     def win(self, st: Optional["SetState"]) -> LastN:
         """The last-N windows of one Set: its TP range's lastNByRange values (owner 2026-11-04: stages and last N independent per config), the global ones for what is
@@ -5111,7 +5189,8 @@ class SetBook:
                 if self.grid_auto_enabled() else None)
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
-                                       floor_cache=floor_cache, floor_offset=floor_offset, base_floor=params.base_floor)
+                                       floor_cache=floor_cache, floor_offset=floor_offset,
+                                       base_floor_cap=params.base_floor or None)
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float, aged: Optional[int] = None) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence.
@@ -5849,9 +5928,13 @@ class SetBook:
 
     def hold_bars_for(self, st: "SetState") -> int:
         """The Set's own manual time exit in bars (one bar = one minute), 0 when its step has no hold of its own."""
-        if st.kind == "trail" and not getattr(self, "trail_time_exit", True):
+        meta = getattr(self, "pack_ranges", {}).get(st.pack) or {}
+        own_te = meta.get("trailTimeExit")                       # a Signals entry's own trailTimeExit wins over the global one
+        if st.kind == "trail" and not (own_te if isinstance(own_te, bool) else getattr(self, "trail_time_exit", True)):
             return HOLD_NEVER
-        configured = (getattr(self, "pack_ranges", {}).get(st.pack) or {}).get("holdMinutes")
+        configured = meta.get("holdMinutes")
+        if meta.get("signals") and st.kind == "trail":
+            configured = None                                     # a Signals entry's holdMinutes is the base / Exit Sets' max hold
         if getattr(self, "hold_on", True) and configured:
             return int(configured)
         if st.kind == "trail" and getattr(self, "trail_hold_bars", 0):
@@ -6641,6 +6724,7 @@ class SetBook:
             "deactN": self.deact_n,
             "minPf": self.min_pf,
             "minPfSignals": self.signal_min_pf,
+            "minPfSignalsBy": self.signal_min_pf_by,
             "maxModeledStopLossPct": self.max_modeled_stop_loss_pct,
             "stopCapInvalid": self.stop_cap_invalid,
             "maxDdS": self.max_dd_s,

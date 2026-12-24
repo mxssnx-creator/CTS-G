@@ -26,6 +26,28 @@ AUTO_MAX_EXPOSURE_X = 2.0       # base size + all adds never above this multiple
 from position_cost import GATE_MIN_PF_DEFAULT, POSITION_COST_PCT_DEFAULT, gate_min_pf, last_n_cost_pf, normalize_cost_pct, signed_result_r
 from position_cost import row_net_pnl_pct, cost_as_frac
 
+def auto_plan_of(ov: Dict[str, Any]) -> Tuple[List[float], float]:
+    """The auto rung plan an overlay asks for: `dcaAutoFracs` (fractions of the position's own stop distance, 0.02 .. 0.9, at most
+    12, sorted) and `dcaAutoMult` (0.05 .. 2 x the original base volume per rung). Absent or unreadable = the measured one-rung plan."""
+    fr: List[float] = []
+    raw = ov.get("dcaAutoFracs")
+    if isinstance(raw, (list, tuple)):
+        for x in raw:
+            try:
+                v = float(x)
+            except Exception:
+                continue
+            if v == v and 0.02 <= v <= 0.9:
+                fr.append(v)
+    fr = sorted(set(fr))[:12] or list(AUTO_RUNG_FRACS)
+    try:
+        m = float(ov.get("dcaAutoMult", AUTO_RUNG_MULT))
+        m = AUTO_RUNG_MULT if m != m else max(0.05, min(2.0, m))
+    except Exception:
+        m = AUTO_RUNG_MULT
+    return fr, m
+
+
 DEFAULT_DIST = [0.5, 1.0, 1.5, 2.0]
 DEFAULT_MULT = [1.5, 2.0, 2.3, 2.5]
 
@@ -98,6 +120,8 @@ class DcaBook:
         self.on_sets = False           # dcaOnSets: Set positions may be added to (the add-on is scored on its own fills)
         self.on_axis = False           # dcaOnAxis: Set positions admitted through an enabled Axis may be added to
         self.max_expo = AUTO_MAX_EXPOSURE_X
+        self.auto_fracs = list(AUTO_RUNG_FRACS)   # dcaAutoFracs: the auto rungs, each a fraction of the position's own stop distance
+        self.auto_mult = AUTO_RUNG_MULT           # dcaAutoMult: every auto rung adds this multiple of the ORIGINAL base volume
         self.max_steps = 0
         self.distances = [d / 100.0 for d in DEFAULT_DIST]
         self.mults = list(DEFAULT_MULT)
@@ -133,6 +157,7 @@ class DcaBook:
             self.max_expo = AUTO_MAX_EXPOSURE_X if raw_expo is None else (0.0 if float(raw_expo) <= 0 else max(1.0, min(8.0, float(raw_expo))))
         except Exception:
             self.max_expo = AUTO_MAX_EXPOSURE_X
+        self.auto_fracs, self.auto_mult = auto_plan_of(ov)
         try:
             raw_steps = ov.get("dcaMaxSteps")
             if raw_steps is None:
@@ -195,9 +220,9 @@ class DcaBook:
         if sl <= 0:
             sl = 4 * cf                 # no stop known: a nominal four PositionCosts
         out = []
-        for i, f in enumerate(AUTO_RUNG_FRACS):
+        for i, f in enumerate(self.auto_fracs):
             d = min(max(f * sl, cf), 0.9 * sl)
-            out.append(DcaStep(n=i + 1, distance_pct=d, mult=AUTO_RUNG_MULT))
+            out.append(DcaStep(n=i + 1, distance_pct=d, mult=self.auto_mult))
         return out
 
     def attach(self, symbol: str, side: str, qty: float, entry: float, sl_frac: float = 0.0) -> DcaLane:
@@ -470,6 +495,22 @@ def self_test() -> List[Tuple[str, bool, str]]:
     out.append(("dca-exposure-ceiling-zero-means-none-and-sizes-from-the-original-base",
                 bool(free_add) and abs(free_add["qty"] - AUTO_RUNG_MULT * 1.0) < 1e-9 and z.max_expo == 0.0 and absent.max_expo == AUTO_MAX_EXPOSURE_X,
                 f"qty with no ceiling={free_add and free_add['qty']} (= {AUTO_RUNG_MULT} x the original base 1.0; under a 1.2x ceiling it was 0.2); ceiling 0 -> {z.max_expo}, absent -> {absent.max_expo}"))
+    # dcaAutoFracs / dcaAutoMult: a plan of several rungs, each its own fraction of the stop distance, each mult x the ORIGINAL base,
+    # measured from the entry the position opened at (stack_eval part dca12 arm "n3 f0.1+0.05 m0.5": fractions 0.10 / 0.15 / 0.20)
+    m3 = DcaBook()
+    m3.load({"dcaEnabled": True, "dcaCooldownSeconds": 0, "dcaAutoFracs": [0.2, 0.1, 0.15, 5, "x"], "dcaAutoMult": 0.5, "dcaMaxExposureX": 3})
+    got = []
+    for k, px in enumerate((99.69, 99.54, 99.39, 97.5)):   # stop 3 %: rungs at 0.30 / 0.45 / 0.60 %, then nothing more
+        r = m3.due("MMM-USDT", "LONG", 1.0, 100.0, px, now=10.0 + k, sl_frac=0.03)
+        got.append(None if r is None else (round(r["distancePct"], 6), round(r["qty"], 6)))
+        if r:
+            m3.record_fill(r["lane"], r["step"], r["qty"], px, "m%d" % k, now=10.0 + k)
+    want = [(0.003, 0.5), (0.0045, 0.5), (0.006, 0.5), None]
+    bare = DcaBook()
+    bare.load({"dcaEnabled": True, "dcaAutoFracs": "junk", "dcaAutoMult": "x"})
+    out.append(("dca-auto-plan-of-several-rungs-from-the-overlay", got == want and m3.auto_fracs == [0.1, 0.15, 0.2]
+                and bare.auto_fracs == list(AUTO_RUNG_FRACS) and bare.auto_mult == AUTO_RUNG_MULT,
+                f"rungs={got} (want {want}); fractions={m3.auto_fracs}; unreadable keys -> {bare.auto_fracs} x {bare.auto_mult}"))
     # the lane is scored on its own add-on results and switches off when they lose
     c = DcaBook()
     c.load({"dcaEnabled": True, "dcaCooldownSeconds": 0, "dcaPfWindow": 8, "dcaMinPf": 1.2, "minPfLinked": False})

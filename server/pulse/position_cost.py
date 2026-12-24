@@ -144,6 +144,19 @@ def snap_sl_ratio(value: Any) -> float:
     return snap_ratio(value)
 
 
+# owner 2026-12-18 ("for the micro steps the SL ratio can go up to 3.5"): an explicit per-entry SL list (indicationConfigs / signalConfigs
+# `slRatios`) may ask up to 3.5 by 0.25, the same ceiling as slMaxByRange; the shipped global grid (protection-policy slTpRatios) is unchanged.
+SL_LIST_MAX = 3.5
+
+
+def snap_sl_list_ratio(value: Any) -> float:
+    """snap_sl_ratio for an explicit SL list: the same grid and thin ratios, extended by 0.25 steps up to SL_LIST_MAX."""
+    x = finite(value, 0.5)
+    if x <= SL_TP_MAX + 1e-9:
+        return snap_sl_ratio(value)
+    return snap_ratio(x, SL_TP_MIN, SL_LIST_MAX, SL_TP_STEP)
+
+
 GATE_MIN_PF_DEFAULT = 1.25   # base gate: net PF must stay above this (every module reads this one constant)
 MIN_PF_FLOOR = 1.02          # no validation gate asks less than this net PF, whatever is configured (owner 2026-11-03: 1.02, was 1.05; Micro windows the same)
 # The one definition of the minimum PF by window size and of the Signals floor. SetBook (the engine's defaults and the overlay parse), the

@@ -232,11 +232,12 @@ class Coordinator:
         consec = max(int(consec), self.net_streak(closed_rows))
         last_w = self.axes["last"].max_window
         prev_w = min(self.prev_window, self.axes["prev"].max_window * 2)
-        cost = last_n_cost_pf(closed_rows, self.pf_window, self.position_cost_pct)
-        last_cost = last_n_cost_pf(closed_rows, last_w, self.position_cost_pct)
-        prev_cost = last_n_cost_pf(closed_rows, prev_w, self.position_cost_pct)
-        main_cost = last_n_cost_pf(closed_rows, max(3, self.main_eval), self.position_cost_pct)
-        real_cost = last_n_cost_pf(closed_rows, max(3, self.real_eval), self.position_cost_pct)
+        # Gates consume only the newest measurable closes, never the all-history skipped count.
+        cost = last_n_cost_pf(closed_rows, self.pf_window, self.position_cost_pct, scan_all=False)
+        last_cost = last_n_cost_pf(closed_rows, last_w, self.position_cost_pct, scan_all=False)
+        prev_cost = last_n_cost_pf(closed_rows, prev_w, self.position_cost_pct, scan_all=False)
+        main_cost = last_n_cost_pf(closed_rows, max(3, self.main_eval), self.position_cost_pct, scan_all=False)
+        real_cost = last_n_cost_pf(closed_rows, max(3, self.real_eval), self.position_cost_pct, scan_all=False)
         intern = intern or {}
         # first key PRESENT wins: a real PF of 0.0 must not fall through to the next key
         intern_pf = next((float(intern[k]) for k in ("pf", "indications", "general") if intern.get(k) is not None), 0.0)
@@ -269,7 +270,7 @@ class Coordinator:
         if getattr(self, "disjoint", False):
             before = list(closed_rows)[:-last_w] if last_w > 0 else list(closed_rows)
             prev_n = self.axes["prev"].max_window
-            prev_cost = last_n_cost_pf(before, prev_n, self.position_cost_pct)
+            prev_cost = last_n_cost_pf(before, prev_n, self.position_cost_pct, scan_all=False)
             metrics["prevPf"] = round(float(prev_cost["pf"]), 3)
             if self.axes["prev"].enabled and int(prev_cost["count"]) >= min(prev_n, max(1, self.prev_min_count)) and prev_cost["pf"] + 1e-9 < mp:
                 allow = False

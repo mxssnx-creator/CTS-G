@@ -417,3 +417,118 @@ def every_trigger_steps_each_subsequent_order_up_to_n():
 
 
 CHECKS.append(('relate.every-trigger-steps-each-subsequent-order-up-to-n', every_trigger_steps_each_subsequent_order_up_to_n))
+
+
+def ranges_restrict_raises_and_learning():
+    """Owner 2026-12-18 ("make Relate work with Micro, Minimal"): a policy with `ranges` raises and learns only from entries of those TP ranges;
+    an entry of another range keeps volume 1 and teaches it nothing; without `ranges` the policy identity is the earlier one."""
+    base = {"id": "r", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25}
+    ident = lambda rg: {"config": "c", "symbol": "A-USDT", "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Exec", "range": rg, "step": 3, "lane": "pos"}
+    b = RelateBook([{**base, "ranges": ["micro", "minimal"]}]); t = 1000.0
+    for i in range(6):   # six winning short-range closes: they may not qualify a micro raise
+        rc = b.decide(ident("short"), t, .003, .005, qualified=True); b.close(rc, f"s{i}", t + 1, .01, accepted=True, final=True); t += 10
+    micro_cold = b.decide(ident("micro"), t, .003, .005, qualified=True)["total"]
+    for i in range(6):
+        rc = b.decide(ident("micro"), t, .003, .005, qualified=True); b.close(rc, f"m{i}", t + 1, .01, accepted=True, final=True); t += 10
+    micro_hot = b.decide(ident("micro"), t, .003, .005, qualified=True)["total"]
+    short_after = b.decide(ident("short"), t, .003, .005, qualified=True)["total"]
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "guard": False}])[0])
+    bad = False
+    try: clean_configs([{**base, "ranges": ["tiny"]}])
+    except ValueError: bad = True
+    ok = micro_cold == 1.0 and micro_hot > 1.0 and short_after == 1.0 and same_id and bad
+    return ok, f"micro before its own closes {micro_cold}, after {micro_hot}; short entry {short_after}; identity kept {same_id}; unknown range refused {bad}"
+
+
+CHECKS.append(('relate.ranges-restrict-raises-and-learning', ranges_restrict_raises_and_learning))
+
+
+def guard_pauses_a_policy_in_deficit_until_paper_earns_it_back():
+    """Owner 2026-12-18 ("without losing"): with `guard`, a policy whose funded raises lost (extra volume x unit return summed) raises nothing more;
+    the raises it would have made are followed on paper, and once the paper earned the deficit back it raises again. Without `guard` it keeps raising."""
+    pol = {"id": "g", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["symbol"], "lastN": 10, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25, "trigger": "every"}
+    ident = {"config": "c", "symbol": "A-USDT", "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Exec", "range": "micro", "step": 3, "lane": "pos"}
+
+    def run(guard, nets):
+        b = RelateBook([{**pol, "guard": guard}]); t = 1000.0; out = []
+        for i, net in enumerate(nets):
+            rc = b.decide(ident, t, .003, .005, qualified=True); out.append(round(rc["total"], 3))
+            b.close(rc, f"p{i}", t + 1, net, accepted=True, final=True); t += 10
+        return out, b
+    nets = [.03] * 5 + [-.01, -.01] + [.01] * 6
+    g, book = run(True, nets)
+    n, _ = run(False, nets)
+    # order 6 is raised (x2) and loses 1 point of extra volume: the guard holds every later order at 1 (order 7 would have been x4 and lost
+    # 3 more points on paper) until the paper raises of the winning run have earned the deficit back, then it raises again
+    paused = g[5] == 2.0 and all(v == 1.0 for v in g[6:11]) and g[-1] > 1.0
+    ok = paused and all(v > 1.0 for v in n[5:]) and n[6] == 4.0
+    return ok, f"guard {g}; without {n}; ledger {book.guard}"
+
+
+CHECKS.append(('relate.guard-pauses-a-policy-in-deficit-until-paper-earns-it-back', guard_pauses_a_policy_in_deficit_until_paper_earns_it_back))
+
+
+def gate_raises_only_while_the_gate_relation_performs():
+    """Owner 2026-12-18 ("make Relate process with the performing ones"): with `gate` ["configAll"], a policy raising on its `direction` relation raises
+    an entry only while the entry's own config (all symbols) qualifies on its newest results; the gate relation adds no volume of its own; an entry
+    of a config that loses stays at volume 1 although its direction qualifies; without `gate` the identity is the earlier one."""
+    base = {"id": "gt", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["direction"], "lastN": 10, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0,
+            "maxSlRatio": 1.25, "trigger": "every"}
+    ident = lambda cfg, sym: {"config": cfg, "symbol": sym, "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Exec",
+                              "range": "micro", "step": 3, "lane": "pos"}
+    b = RelateBook([{**base, "gate": ["configAll"]}]); t = 1000.0
+    for i in range(8):   # config "good" wins, config "bad" loses: the direction relation (both configs) still qualifies (PF 8 x 1 % / 4 x 0.5 %)
+        for cfg, net in (("good", .01), ("bad", -.005)):
+            if cfg == "bad" and i % 2: continue
+            rc = b.decide(ident(cfg, "A-USDT"), t, .003, .005, qualified=True); b.close(rc, f"{cfg}{i}", t + 1, net, accepted=True, final=True); t += 10
+    good = b.decide(ident("good", "B-USDT"), t, .003, .005, qualified=True)
+    bad = b.decide(ident("bad", "B-USDT"), t, .003, .005, qualified=True)
+    plain = RelateBook([base])
+    gate_part = list(good["policies"].values())[0]["parts"].get("configAll", {})
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "gate": []}])[0])
+    ok = good["total"] > 1.0 and bad["total"] == 1.0 and gate_part.get("extra", 1) == 0 and same_id
+    return ok, f"performing config {good['total']}, losing config {bad['total']}; gate part extra {gate_part.get('extra')}; identity kept {same_id}"
+
+
+CHECKS.append(('relate.gate-raises-only-while-the-gate-relation-performs', gate_raises_only_while_the_gate_relation_performs))
+
+
+def active_skips_the_first_levels_and_raises_from_level_k_plus_one():
+    """Owner 2026-12-18 ("Relate on Micro, Minimal with -Active option where it skips first steps (pos already losing) from optimal count 2-4"):
+    `active` k counts the first k levels of a relation's run at the base volume and raises from level k + 1 (one ratio, then compounding per level up
+    to `steps`); with trigger 'loss' the levels are the relation's consecutive losing closes (a win resets). active absent / 0 keeps the identity and
+    the earlier sizes; active >= steps is refused."""
+    from relate_engine import RelateBook, clean_configs, policy_key
+    base = {"id": "a", "enabled": True, "steps": 5, "ratio": 1.0, "sources": ["symbol"], "lastN": 40, "minTrades": 5, "minPf": 1.01,
+            "maxStack": 8.0, "maxSlRatio": 1.25}
+    ident = {"config": "c", "symbol": "A-USDT", "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Main-Real",
+             "range": "micro", "step": 3, "lane": "pos"}
+
+    def run(patch, nets):
+        b = RelateBook([{**base, **patch}]); t = 1000.0; out = []
+        for i, net in enumerate(nets):
+            rc = b.decide(ident, t, 0.004, 0.005, qualified=True); out.append(round(rc["total"], 4))
+            b.close(rc, f"p{i}", t + 1, net, accepted=True, final=True); t += 10
+        return out
+    warm = [0.02] * 10
+    every = run({"trigger": "every", "active": 2}, warm[:5] + [0.02] * 6)
+    every0 = run({"trigger": "every"}, warm[:5] + [0.02] * 6)
+    nets = warm + [-0.005, -0.005, -0.005, 0.02, -0.005]
+    loss = run({"trigger": "loss", "active": 2}, nets)
+    loss0 = run({"trigger": "loss"}, nets)
+    # the losing run itself pushes the window PF under the floor (6 x 0.01 against 3 x -0.03): 'loss' qualifies on the record before the run
+    deep = run({"trigger": "loss", "active": 2}, [0.01] * 6 + [-0.03, -0.03, -0.03, 0.01])
+    want_every = [1.0] * 5 + [1.0, 1.0, 2.0, 4.0, 8.0, 8.0]
+    want_every0 = [1.0] * 5 + [2.0, 4.0, 8.0, 8.0, 8.0, 8.0]
+    want_loss = [1.0] * 10 + [1.0, 1.0, 1.0, 2.0, 1.0]
+    want_loss0 = [1.0] * 10 + [1.0, 2.0, 4.0, 8.0, 1.0]
+    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "active": 0}])[0]) != policy_key(clean_configs([{**base, "active": 2}])[0])
+    try:
+        clean_configs([{**base, "active": 5}]); refused = False
+    except ValueError:
+        refused = True
+    ok = deep[6:] == [1.0, 1.0, 1.0, 2.0] and every == want_every and every0 == want_every0 and loss == want_loss and loss0 == want_loss0 and same_id and refused
+    return ok, f"deep run {deep[6:]}; every+active2 {every[5:]}; every {every0[5:]}; loss+active2 {loss[10:]}; loss {loss0[10:]}; identity {same_id}; active>=steps refused {refused}"
+
+
+CHECKS.append(('relate.active-skips-the-first-levels-and-raises-from-level-k-plus-one', active_skips_the_first_levels_and_raises_from_level_k_plus_one))

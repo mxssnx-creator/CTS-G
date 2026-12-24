@@ -290,6 +290,46 @@ class _GridQuery(NamedTuple):
     streams: bool
 
 
+HISTORY_CACHE_MB = float(os.environ.get("CTSG_SIM_HISTORY_CACHE_MB") or 2000)
+# A kept history is evaluated at every query minute: keep its child tapes and their masks (engine default 128 evicted them
+# on every query of the x01 grid; 4096: 2.3x faster per minute slot, identical answers).
+import stage_grid as _stage_grid
+_stage_grid.CHILD_CACHE_SIZE = int(os.environ.get("CTSG_SIM_CHILD_CACHE") or 4096)
+
+
+def _bound_history_cache(tapes, histories) -> None:
+    """Keep the reused stage histories and shared Auto fits under a resident-memory budget: every few thousand queries,
+    past HISTORY_CACHE_MB of process memory they are dropped (exact: they are rebuilt from the same orders)."""
+    count = tapes.__dict__.get("_exec_grid_history_calls", 0) + 1
+    tapes.__dict__["_exec_grid_history_calls"] = count
+    if count % 4096 or not histories:
+        return
+    def resident_mb():
+        with open("/proc/self/statm", encoding="ascii") as stream:
+            return int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+    try:
+        now_mb = resident_mb()
+    except (OSError, ValueError, IndexError):
+        return
+    # Freed memory is not always returned to the system: clear again only after a further quarter of the budget of
+    # growth, else a process that stays above the budget would rebuild every history on every query.
+    if now_mb <= max(HISTORY_CACHE_MB, tapes.__dict__.get("_exec_grid_history_rss", 0.0) + HISTORY_CACHE_MB / 4):
+        return
+    histories.clear()
+    tapes.__dict__.get("_window_floor_cache", {}).clear()
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+    try:
+        tapes.__dict__["_exec_grid_history_rss"] = resident_mb()
+    except (OSError, ValueError, IndexError):
+        tapes.__dict__["_exec_grid_history_rss"] = now_mb
+
+
 def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
     params = book.stage_params(st.pack, st)
@@ -328,10 +368,23 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
                 floor_item = (columns, policy, OrderedDict())
                 shared[st.idx] = floor_item
             floor_cache = floor_item[2]
-        result = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                                   nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
-                                   floor_cache=floor_cache, floor_offset=cutoff).evaluate(
-                                       now, streams=streams, limit=se.PROC_KEEP)
+        # A StageHistory reads only the Set's closed slice and the rules, not the clock: it is kept while no order of
+        # the Set closed or aged out of the history and evaluated again at the new time. (The drawdown part of the clock
+        # key changes every minute once the oldest visible close is older than the drawdown limit.)
+        held = histories = None
+        if source is tapes:
+            histories = tapes.__dict__.setdefault("_exec_grid_history", {})
+            _bound_history_cache(tapes, histories)
+            held = histories.get(st.idx)
+        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, end):
+            history = held[3]
+        else:
+            history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                        nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                        floor_cache=floor_cache, floor_offset=cutoff)
+            if histories is not None:
+                histories[st.idx] = (columns, policy, (cutoff, end), history)
+        result = history.evaluate(now, streams=streams, limit=se.PROC_KEEP)
     cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
 
@@ -609,6 +662,14 @@ def lane_stream_entries(book, tapes: Tapes, st, now: float, lane: str) -> List[T
     return [(ts[k], ents[k], nets[k]) for k in ch[key] if ts[k] >= now - lb]
 
 
+def exec_axis_coord(book, coord):
+    """The Axis coordinator the execution applies: without the stage grid the one given; under the grid only with axisOnExec (Pulse._scope_choice
+    asks the Axis on the Exec candidates only then), else none."""
+    if not getattr(book, "stage_grid", None):
+        return coord
+    return coord if getattr(book, "axis_on_exec", False) else None
+
+
 def axis_judge(book, tapes: Tapes, coord, st, now: float, lane: str, cache: Optional[Dict] = None):
     """The engine's Axis verdict on one Set and lane (Pulse._scope_choice.allows without the open-position cap): coord.judge on the lane's own stream at
     that Set's floor (minPfLinked) or the coordinator's. Returns (allow, last15 PF, floor)."""
@@ -618,6 +679,9 @@ def axis_judge(book, tapes: Tapes, coord, st, now: float, lane: str, cache: Opti
         if c is not None and c[0] <= now < c[1]:
             return c[2]
     rows = [{"t": t, "pnl_pct": v + tapes.cf} for t, v in lane_stream(book, tapes, st, now, lane)]
+    if getattr(book, "stage_grid", None):
+        lo_t = now - evidence_s(book)
+        rows = [r for r in rows if r["t"] >= lo_t]      # the engine reads st.exe inside the evidence window
     windows = book.win(st)
     n = windows.real_neg_n if lane == "neg" else windows.real_n
     floor = float(book.floor_for(n, st.pack, st)) if getattr(coord, "min_pf_linked", True) else None
@@ -1082,7 +1146,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     grid_enabled = bool(getattr(book, "stage_grid", None))
     axis_sizing = None
     if grid_enabled:
-        axis_sizing, axis_pick, axis_coord = axis_pick, None, None
+        # Axis Sets size only under the grid; the Axis itself judges the Exec candidates only with axisOnExec (Pulse._scope_choice does the same)
+        axis_sizing, axis_pick = axis_pick, None
+        axis_coord = exec_axis_coord(book, axis_coord)
     sequences = {}
     for pack in book.packs:
         if grid_enabled:
@@ -1188,7 +1254,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
 
     pre_times: Dict[str, set] = {}
     hour_times: set = set()
-    if (verdict_workers > 1 and grid_enabled and not refresh_s and not both_lanes and hasattr(os, "fork") and hours):
+    # under the grid a Set is a candidate of one lane only (other_lanes is empty), so a per-candidate rule (axisOnExec) reads the same verdicts
+    if (verdict_workers > 1 and grid_enabled and not refresh_s and hasattr(os, "fork") and hours):
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 

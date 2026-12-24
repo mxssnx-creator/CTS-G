@@ -14,6 +14,7 @@ import math
 import os
 from typing import Any
 
+RANGES = ('micro', 'minimal', 'short', 'normal', 'long', 'wide')   # position_cost.TP_RANGES names
 SOURCES = ('config', 'configAll', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range', 'step')
 MAX_STACK = 8.0
 DEFAULT = {'id': 'relate-12', 'enabled': False, 'steps': 12, 'ratio': .2,
@@ -50,10 +51,37 @@ def clean_configs(raw):
         if abs(c['ratio']*5-round(c['ratio']*5)) > 1e-9: raise ValueError('Relate ratios use 0.2 increments')
         if c['mode'] not in ('shared','additive'): raise ValueError('Invalid Relate mode')
         # owner 2026-11-25: 'win' = a level per winning close (a loss resets); 'every' = every subsequent order of the relation one level more, up to steps
-        if c['trigger'] not in ('win','every'): raise ValueError('Invalid Relate trigger')
+        # owner 2026-12-18: 'loss' = a level per losing close of the relation (a win resets) -- used with `active`
+        if c['trigger'] not in ('win','every','loss'): raise ValueError('Invalid Relate trigger')
+        # owner 2026-12-18 ("Relate ... with -Active option where it skips first steps (pos already losing) from optimal count 2-4"):
+        # `active` k = the first k levels of a relation's run are counted but not raised (volume stays at the base); the raise starts at level
+        # k + 1 with one ratio and compounds per further level, up to `steps` (which must exceed k). Absent / 0 = off (the earlier identity).
+        if c.get('active'):
+            x=c['active']
+            if type(x) is not int or not 1<=x<=12 or x>=c['steps']: raise ValueError('Invalid Relate active')
+        else:
+            c.pop('active',None)
         if not isinstance(c['sources'],list) or not c['sources'] or any(s not in SOURCES for s in c['sources']):
             raise ValueError('Invalid Relate sources')
         c['sources']=[s for s in SOURCES if s in c['sources']]
+        # owner 2026-12-18 ("Relate with Micro, Minimal without losing"): `ranges` = only entries of these TP ranges are raised and teach the
+        # policy (absent = every range); `guard` = the policy's own raised volume must not be in deficit (a deficit pauses its raises, they are
+        # followed on paper, and raising resumes once the paper raises earned the deficit back). Both absent keep the earlier identity.
+        if c.get('ranges') is not None:
+            rg=c['ranges']
+            if not isinstance(rg,list) or not rg or any(r not in RANGES for r in rg): raise ValueError('Invalid Relate ranges')
+            c['ranges']=[r for r in RANGES if r in rg]
+        if 'guard' in c and not isinstance(c['guard'],bool): raise ValueError('Invalid Relate guard')
+        # owner 2026-12-18 ("make Relate process with the performing ones"): `gate` = relations that must themselves qualify (their newest
+        # lastN results at gatePf, default minPf, with minTrades) before any part of the policy raises; a gate relation is recorded and judged,
+        # but adds volume only if it is also a source. Absent / empty = no gate (the earlier identity).
+        if c.get('gate'):
+            g=c['gate']
+            if not isinstance(g,list) or any(x not in SOURCES for x in g): raise ValueError('Invalid Relate gate')
+            c['gate']=[x for x in SOURCES if x in g]
+            if c.get('gatePf') is not None and (not finite(c['gatePf']) or not 1.000001<=c['gatePf']<=100): raise ValueError('Invalid Relate gatePf')
+        else:
+            c.pop('gate',None);c.pop('gatePf',None)
         result.append(c)
     return result
 
@@ -62,6 +90,11 @@ def policy_key(c):
     # maxLossRun 0 (off) is hashed as absent: every policy and saved receipt from before the key existed keeps its identity
     if not c.get('maxLossRun'): c={k:v for k,v in c.items() if k!='maxLossRun'}
     if c.get('trigger','win')=='win': c={k:v for k,v in c.items() if k!='trigger'}   # the earlier rule keeps its identity
+    if c.get('ranges') is None: c={k:v for k,v in c.items() if k!='ranges'}
+    if not c.get('guard'): c={k:v for k,v in c.items() if k!='guard'}
+    if not c.get('active'): c={k:v for k,v in c.items() if k!='active'}
+    if not c.get('gate'): c={k:v for k,v in c.items() if k not in ('gate','gatePf')}
+    elif c.get('gatePf') is None: c={k:v for k,v in c.items() if k!='gatePf'}
     return c['id']+':'+hashlib.sha256(json.dumps(c,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:20]
 
 
@@ -84,6 +117,12 @@ def identity_keys(x):
         # owner 2026-11-25: the TP step (any pack) per direction and lane; an identity without a step reads as 'none'
         'step': json.dumps(['step',str(x.get('step','none')),x['side'],lane]),
     }
+
+
+def observed(c):
+    """The relations a policy records: its sources and its gate relations, in SOURCES order."""
+    want=set(c['sources'])|set(c.get('gate') or ())
+    return [x for x in SOURCES if x in want]
 
 
 def stats(values):
@@ -127,8 +166,8 @@ def receipt_parts(receipt):
     updates=[];extra=0.
     for pk,p in policies.items():
         c=clean_configs([p['policy']])[0]
-        if pk!=policy_key(c) or set(p['parts'])!=set(c['sources']): raise ValueError('Relate receipt policy changed')
-        for source in c['sources']:
+        if pk!=policy_key(c) or set(p['parts'])!=set(observed(c)): raise ValueError('Relate receipt policy changed')
+        for source in observed(c):
             part=p['parts'][source];volume=part.get('volume');level=part.get('level');addition=part.get('extra')
             if not finite(volume) or not 0<volume<=MAX_STACK or not finite(addition) or addition<0 or abs(volume-base-addition)>1e-9:
                 raise ValueError('Invalid Relate funded portion')
@@ -164,12 +203,17 @@ def validate_saved(saved):
 class RelateBook:
     def __init__(self, configs=None, path=None):
         self.configs=clean_configs(configs);self.path=path;self.books={};self.seen={};self.pending={};self.error='';self.closed=0
+        self.guard={}   # policy key -> {'real': net of its funded raises, 'paper': net of the raises it withheld while in deficit}
         if path and os.path.exists(path):
             try:
                 with open(path) as f: saved=json.load(f)
                 validate_saved(saved)
                 self.books=saved['books'];self.seen=saved['seen'];self.closed=saved['closed']
                 self.pending=saved.get('pending',{})
+                guard=saved.get('guard',{})
+                if not isinstance(guard,dict) or any(not isinstance(g,dict) or not finite(g.get('real')) or not finite(g.get('paper')) for g in guard.values()):
+                    raise ValueError('Invalid Relate guard ledger')
+                self.guard=guard
                 if len(self.seen)>100000: self.error='Relate audit capacity reached; new raises disabled'
             except Exception as e:
                 self.error='Relate state unavailable: '+type(e).__name__
@@ -186,17 +230,39 @@ class RelateBook:
         requests=[]
         for c in self.configs:
             if not c['enabled']: continue
+            if c.get('ranges') is not None and identity.get('range') not in c['ranges']: continue
             pk=policy_key(c);book=self.books.get(pk,{})
             parts={};diagnostics={};local_cap=min(cap,c['maxStack']);eligible=stop_within_ratio(sl,tp,c['maxSlRatio'])
+            gate_ok=True
+            if c.get('gate'):
+                gc={**c,'minPf':c.get('gatePf') or c['minPf']}
+                for source in c['gate']:
+                    rows=[r for r in book.get(source+':'+keys[source],{}).get('rows',[]) if r[0]<now][-c['lastN']:]
+                    gs=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics['gate:'+source]=gs
+                    gate_ok=gate_ok and qualifies(gs,gc)
+                    if source not in c['sources']: parts[source]={'level':0,'extra':0.}
             for source in c['sources']:
                 state=book.get(source+':'+keys[source],{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
-                s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s   # unscored closes (downtime, unverified) teach nothing: they no longer poison the window as 'unknown'
+                s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s
+                if c.get('trigger')=='loss':
+                    # trigger 'loss': the relation is qualified on its record BEFORE the current losing run (the run itself is what raises)
+                    allr=[r for r in state.get('rows',[]) if r[0]<now and r[1] is not None];run=0
+                    while run<len(allr) and allr[-1-run][1]<0: run+=1
+                    s=stats([r[1] for r in allr[:len(allr)-run]][-c['lastN']:]);diagnostics[source]=s   # unscored closes (downtime, unverified) teach nothing: they no longer poison the window as 'unknown'
                 prev=rows[-1] if rows else None
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
-                won=c.get('trigger','win')=='every' or (known and prev[1] is not None and prev[1]>0)
-                level=min(c['steps'],prev[3]+1) if eligible and qualifies(s,c) and known and won else 0
-                vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
+                trig=c.get('trigger','win')
+                won=trig=='every' or (known and prev[1] is not None and (prev[1]<0 if trig=='loss' else prev[1]>0))
+                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
+                skip=c.get('active') or 0
+                if not skip:
+                    vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
+                elif level>skip:
+                    # the first raised level starts from the base (levels 1..skip were counted at the base); later ones compound
+                    vol=min(local_cap,base*(1+c['ratio']) if prev[3]<=skip else (prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]))
+                else:
+                    vol=base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}
             active=[p for p in parts.values() if p['level']>0]
             divisor=max(1,len(active)) if c['mode']=='shared' else 1
@@ -205,7 +271,12 @@ class RelateBook:
             scale=min(1.,room/wanted) if wanted else 0.
             for p in parts.values(): p['extra']*=scale
             requested=sum(p['extra'] for p in parts.values())
-            receipt['policies'][pk]={'id':c['id'],'policy':c,'parts':parts,'stats':diagnostics,'stopEligible':eligible}
+            held=0.
+            if c.get('guard') and self.guard_engaged(pk) and requested>0:
+                held=requested;requested=0.
+                for p in parts.values(): p['extra']=0.;p['level']=0
+            receipt['policies'][pk]={'id':c['id'],'policy':c,'parts':parts,'stats':diagnostics,'stopEligible':eligible,'gateOk':gate_ok}
+            if held: receipt['policies'][pk]['paperExtra']=held
             requests.append(requested)
         extra=sum(requests);factor=min(1.,max(0.,cap-base)/extra) if extra else 0.
         for p in receipt['policies'].values():
@@ -213,6 +284,20 @@ class RelateBook:
                 part['extra']*=factor;part['volume']=base+part['extra']
         receipt['total']=min(cap,base+extra*factor)
         return receipt
+
+    def guard_engaged(self, pk):
+        g=self.guard.get(pk)
+        return bool(g) and g['real']<-1e-12 and g['paper']<-g['real']
+
+    def _guard_close(self, receipt, r):
+        if r is None: return
+        for pk,p in receipt['policies'].items():
+            if not p['policy'].get('guard'): continue
+            g=self.guard.setdefault(pk,{'real':0.,'paper':0.})
+            g['real']+=math.fsum(part['extra'] for part in p['parts'].values())*r
+            g['paper']+=float(p.get('paperExtra',0.))*r
+            if g['real']>=-1e-12 or g['paper']>=-g['real']:
+                g['real']=0. if g['real']<0 else g['real'];g['paper']=0.
 
     @staticmethod
     def resized(receipt, actual_total):
@@ -240,6 +325,7 @@ class RelateBook:
             state=book.setdefault(key,{'rows':[]});rows=state['rows']
             rows.append([at,r,volume,level])
             rows.sort(key=lambda x:x[0]);del rows[:-last_n]
+        self._guard_close(receipt,r)
         self.seen[event]=at;self.closed+=1
         # Never prune deduplication evidence and then re-admit an old parent as a new observation.
         if len(self.seen)>100000:
@@ -262,13 +348,13 @@ class RelateBook:
         if not self.path: return
         try:
             tmp=self.path+'.tmp'
-            with open(tmp,'w') as f: json.dump({'version':1,'books':self.books,'seen':self.seen,'pending':self.pending,'closed':self.closed},f,allow_nan=False)
+            with open(tmp,'w') as f: json.dump({'version':1,'books':self.books,'seen':self.seen,'pending':self.pending,'closed':self.closed,'guard':self.guard},f,allow_nan=False)
             os.replace(tmp,self.path)
         except Exception:
             self.error='Relate persistence failed; new raises disabled'
             raise
 
     def snapshot(self):
-        return {'configs':self.configs,'closedParents':self.closed,'pendingEntries':len(self.pending),'relations':sum(len(b) for b in self.books.values()),
+        return {'configs':self.configs,'closedParents':self.closed,'guard':self.guard,'pendingEntries':len(self.pending),'relations':sum(len(b) for b in self.books.values()),
                 'observations':sum(len(v['rows']) for b in self.books.values() for v in b.values()),'error':self.error,
                 'basis':'confirmed owned parent unit returns; sizing portions tracked separately'}
