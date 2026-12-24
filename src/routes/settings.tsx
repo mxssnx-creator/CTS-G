@@ -73,6 +73,13 @@ import {
   TP_STEP_MAX,
   TP_STEP_DEFAULT_MAX,
   TP_STEP_MIN,
+  PF_RATIO_DEFAULT,
+  PF_RATIO_MAX,
+  minPfRatio,
+  holdsByRange,
+  manualFloor,
+  ratioFloor,
+  stageFloors,
   TP_UNIT_PCT,
   PRICE_SL_DISTANCES,
   PRICE_TRAIL_GAPS,
@@ -588,7 +595,7 @@ function SettingsPage() {
           )}
           {section === "sets" && (
             <Card
-              title="Pause after success"
+              title="Pause after a close"
               hint="After a WINNING close (net of PositionCost above zero) a Set lane rests at least this long before its next entry, on top of the cooldown. Auto Mode picks the pause for every indication and symbol from a few reference Sets of that indication, using only results that closed before the moment of the choice; it needs enough orders and a clear lead over no extra rest, else the cooldown alone applies. A pause per indication below overrides the mode. Replay and live use the same rule."
             >
               <Grid>
@@ -633,6 +640,40 @@ function SettingsPage() {
                   hint="below this a candidate cannot replace no extra rest"
                   onChange={(v) => patch("pauseAutoMin", v)}
                 />
+                <label className="rounded-lg border border-border bg-bg2 px-3 py-3">
+                  <span className="font-mono text-xs text-muted">Learned per</span>
+                  <select
+                    className="mt-1 w-full rounded border border-border bg-bg px-2 py-1 font-mono text-sm"
+                    value={overlay.pauseScope}
+                    onChange={(e) => patch("pauseScope", e.target.value === "range" ? "range" : "pack")}
+                    data-testid="pause-scope"
+                  >
+                    <option value="pack">indication, symbol and direction</option>
+                    <option value="range">indication, Set type, TP range, symbol and direction</option>
+                  </select>
+                </label>
+                <label className="rounded-lg border border-border bg-bg2 px-3 py-3">
+                  <span className="font-mono text-xs text-muted">After a losing close</span>
+                  <select
+                    className="mt-1 w-full rounded border border-border bg-bg px-2 py-1 font-mono text-sm"
+                    value={overlay.pauseLoss}
+                    onChange={(e) => patch("pauseLoss", (PAUSE_MODES as string[]).includes(e.target.value) ? (e.target.value as PauseMode) : "off")}
+                    data-testid="pause-loss"
+                  >
+                    <option value="off">off (cooldown only)</option>
+                    <option value="auto">auto (learned from what followed losses)</option>
+                    <option value="fixed">fixed</option>
+                  </select>
+                </label>
+                {overlay.pauseLoss === "fixed" && <Slider
+                  label="Fixed pause after a loss"
+                  value={overlay.pauseLossFixedMin}
+                  min={0}
+                  max={PAUSE_MAX}
+                  step={1}
+                  unit=" min"
+                  onChange={(v) => patch("pauseLossFixedMin", v)}
+                />}
               </Grid>
               <Grid>
                 <CsvField
@@ -684,6 +725,29 @@ function SettingsPage() {
                   step={1}
                   hint={`below ${overlay.holdAutoMin ?? 10} orders a Set keeps the global stop`}
                   onChange={(v) => patch("holdAutoMin", v)}
+                />
+                <Slider
+                  label="Auto: decide again after N orders"
+                  value={overlay.holdAutoEvery}
+                  min={0}
+                  max={100}
+                  step={1}
+                  hint={overlay.holdAutoEvery ? `the Set keeps its hold until ${overlay.holdAutoEvery} further orders have closed` : "0 = at every entry"}
+                  onChange={(v) => patch("holdAutoEvery", v)}
+                />
+              </Grid>
+              <Grid>
+                <CsvField
+                  label="Default hold per TP range (range=minutes)"
+                  value={Object.entries(overlay.holdByRange).map(([k, m]) => `${k}=${m}`).join(", ")}
+                  hint={`${TP_RANGES.map((r) => r.id).join(", ")}; missing = the global time stop. Auto starts from it. Trailing Sets have none`}
+                  onCommit={(t) => patch("holdByRange", Object.fromEntries(Object.entries(holdsByRange(Object.fromEntries(t.split(",").map((x) => x.split("=").map((y) => y.trim())).filter((x) => x.length === 2)))).map(([k, m]) => [k, m[0]])))}
+                />
+                <CsvField
+                  label="Auto candidates per TP range (range=min/min/min)"
+                  value={Object.entries(overlay.holdCandidatesByRange).map(([k, m]) => `${k}=${m.join("/")}`).join(", ")}
+                  hint="e.g. micro=5/10/20/40; missing = the step tables"
+                  onCommit={(t) => patch("holdCandidatesByRange", holdsByRange(Object.fromEntries(t.split(",").map((x) => x.split("=").map((y) => y.trim())).filter((x) => x.length === 2).map(([k, m]) => [k, m.split("/")]))))}
                 />
               </Grid>
               <div className="grid gap-2 sm:grid-cols-2" data-testid="step-hold">
@@ -794,11 +858,20 @@ function SettingsPage() {
                 <Slider
                   label="Min TP step"
                   value={overlay.setMinStep}
-                  min={2}
+                  min={TP_STEP_MIN}
                   max={TP_STEP_MAX}
                   step={1}
                   hint={`TP = k × ${TP_UNIT_PCT}% of price, whatever PositionCost is. Default 2 (grid start 0.2%). k = ${overlay.setMinStep} → TP ${tpPctOfStep(overlay.setMinStep).toFixed(1)}%. Losing live fills raise min step.`}
                   onChange={(v) => patch("setMinStep", Math.max(TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
+                />
+                <Slider
+                  label="Target after costs up to TP step"
+                  value={overlay.tpAddCost}
+                  min={1}
+                  max={TP_STEP_MAX}
+                  step={1}
+                  hint={`Steps 1–${overlay.tpAddCost} place the target at step × ${TP_UNIT_PCT}% plus PositionCost, so a win keeps the full step. Step 1 always does.`}
+                  onChange={(v) => patch("tpAddCost", Math.max(1, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Slider
                   label="Step max"
@@ -2663,6 +2736,26 @@ function PfWindowControls({
         onChange={(v) => patch("minPfStepAuto", v)}
       />
       <Slider
+        label="Min PF ratio 1–10 (0 = off)"
+        value={overlay.minPfRatio}
+        min={0}
+        max={PF_RATIO_MAX}
+        step={1}
+        hint={overlay.minPfRatio
+          ? `Floors Base / Main / Real / Exec: ${[1, 5, 10, 18].map((k) => `step ${k} ${stageFloors(ratioFloor(k * TP_UNIT_PCT, overlay.minPfRatio), overlay.minPfStageIncrease).map((f) => f.toFixed(2)).join(" / ")}`).join(" · ")}. Lower = more orders at a lower PF, higher = fewer orders at a higher PF; it steers Auto the same way`
+          : `PF value against order amount. Off: the ratio below applies. Suggested ${PF_RATIO_DEFAULT}`}
+        onChange={(v) => patch("minPfRatio", minPfRatio(v))}
+      />
+      {overlay.minPfRatio > 0 && <Slider
+        label="Min PF: rise per stage (× 10 %)"
+        value={overlay.minPfStageIncrease}
+        min={0}
+        max={10}
+        step={0.1}
+        hint="Main, Real and Exec each ask this much more above 1 than the stage before (1 = 10 %)"
+        onChange={(v) => patch("minPfStageIncrease", Math.max(0, Math.min(10, Math.round(v * 10) / 10)))}
+      />}
+      <Slider
         label="Manual: ratio (floor = 1 + TP% × ratio)"
         value={overlay.minPfStepRatio}
         min={STEP_PF_RATIO_MIN}
@@ -2756,7 +2849,7 @@ function PfWindowControls({
           {stats?.sets?.setFloors && <p className="text-xs text-muted">{stats.sets.setFloors.learned ?? 0} Sets using learned floors · {stats.sets.setFloors.defaults ?? 0} using defaults</p>}
           <Grid>
             {TP_RANGES.map(({ id, label, lo }) => (
-              <Num key={id} label={`${label} Auto PF fallback`} value={overlay.autoPfDefaultByRange[id] ?? manualStepPf(lo * TP_UNIT_PCT, overlay.minPfStepRatio)}
+              <Num key={id} label={`${label} Auto PF fallback`} value={overlay.autoPfDefaultByRange[id] ?? manualFloor(lo * TP_UNIT_PCT, overlay)}
                 min={1} max={2} step={0.01} hint="Used when the Set has too few samples or Auto finds no improvement. Set-specific floors take precedence."
                 onChange={(value) => patch("autoPfDefaultByRange", { ...overlay.autoPfDefaultByRange, [id]: value })} />
             ))}

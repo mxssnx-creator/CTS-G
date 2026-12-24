@@ -193,6 +193,36 @@ export const stepPfRatio = (raw: unknown): number => {
 export const stepPfGridPct = (tpPct: number): number =>
   Math.round(Math.max(STEP_PF_TP_MIN, Math.min(STEP_PF_TP_MAX, Math.floor(tpPct * 10 + 1e-9) / 10)) * 10) / 10;
 export const manualStepPf = (tpPct: number, ratio: number): number => Math.round((1 + stepPfGridPct(tpPct) * ratio) * 1e6) / 1e6;
+/** {TP range: minutes or a list} -> ascending whole minutes 1 .. 1440, at most eight (server: set_engine.holds_by_range_of). */
+export const HOLD_RANGE_MAX = 1440;
+export const holdsByRange = (raw: unknown): Partial<Record<TpRangeId, number[]>> => {
+  const out: Partial<Record<TpRangeId, number[]>> = {};
+  for (const [key, value] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    const id = TP_RANGES.find((r) => r.id === key.toLowerCase())?.id;
+    const minutes = (Array.isArray(value) ? value : [value]).map(Number).filter((x) => x >= 1 && x <= HOLD_RANGE_MAX).map(Math.trunc);
+    if (id && minutes.length) out[id] = [...new Set(minutes)].sort((a, b) => a - b).slice(0, 8);
+  }
+  return out;
+};
+/** minPfRatio (server: auto_set_pf.ratio_of): a whole number 1 .. 10, anything else is off. */
+export const PF_RATIO_MAX = 10;
+export const PF_RATIO_DEFAULT = 4;
+export const minPfRatio = (raw: unknown): number => {
+  const v = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+  return Number.isInteger(v) && v >= 1 && v <= PF_RATIO_MAX ? v : 0;
+};
+/** The Base floor of a TP distance at a ratio (server: auto_set_pf.ratio_floor). */
+export const ratioFloor = (tpPct: number, ratio: number): number =>
+  Math.min(10, Math.max(1, Math.round((1 + (ratio / 10) * tpPct + Number.EPSILON) * 1e4) / 1e4));
+/** The floors of Base, Main, Real and Exec: each stage's part above 1 is increase x 10 % larger than the stage before. */
+export const stageFloors = (base: number, increase: number): number[] => {
+  const out = [base];
+  for (let i = 0; i < 3; i++) out.push(Math.round((1 + (out[i] - 1) * (1 + increase / 10) + Number.EPSILON) * 1e4) / 1e4);
+  return out;
+};
+/** The manual floor of a TP step as the engine asks it: minPfRatio when set, else the step ratio. */
+export const manualFloor = (tpPct: number, o: { minPfRatio?: number; minPfStepRatio: number }): number =>
+  o.minPfRatio ? ratioFloor(stepPfGridPct(tpPct), o.minPfRatio) : manualStepPf(tpPct, o.minPfStepRatio);
 export type DirectionMode = "split" | "both";
 export type PauseMode = "off" | "auto" | "fixed";
 export const PAUSE_MODES: PauseMode[] = ["off", "auto", "fixed"];
@@ -515,6 +545,12 @@ export type PulseOverlay = {
   holdAuto: boolean;
   holdAutoMax: number;
   holdAutoMin: number;
+  /** Default max hold (minutes) of a TP range's base and Exit Sets; Auto starts from it. Missing = the global time stop. */
+  holdByRange: Partial<Record<TpRangeId, number>>;
+  /** The holds Auto tries in a TP range; missing = the step tables. */
+  holdCandidatesByRange: Partial<Record<TpRangeId, number[]>>;
+  /** Auto decides again only after this many further closed orders of the Set; 0 = at every entry. */
+  holdAutoEvery: number;
   // Pause after success: rest after a WINNING close of a Set lane, per indication (pack) and symbol. off / auto (chosen from reference Sets, only from
   // earlier results) / fixed. pausePack fixes minutes for one pack and wins over the mode.
   // Minimum PF by TP step: one floor per Set for every window and stage. Auto learns it per step from orders that closed before the evaluation window.
@@ -559,6 +595,17 @@ export type PulseOverlay = {
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
   minPfAutoOrdersFactor: number;
+  /** PF value against order amount, 1 .. 10 as in CTS-K-N (server: auto_set_pf.ratio_floor): Base floor = 1 + ratio / 10 x TP %; also steers Auto. 0 = off (minPfStepRatio). */
+  minPfRatio: number;
+  /** With minPfRatio: every stage after Base asks this factor x 10 % more above 1 than the stage before. */
+  minPfStageIncrease: number;
+  /** The TP steps up to this one earn their step after the PositionCost (target = step x 0.1 % + cost). Step 1 always does. */
+  tpAddCost: number;
+  /** One learned pause per indication, or per indication x Set type x TP range. */
+  pauseScope: "pack" | "range";
+  /** Rest after a LOSING close, on its own rule. */
+  pauseLoss: PauseMode;
+  pauseLossFixedMin: number;
   /** The lowest floor Auto may choose (1.00 .. 2.00). */
   minPfStepAutoLow: number;
   /** Highest floor a TP step may ask (server: set_engine.STEP_PF_AUTO_HIGH_DEFAULT); 2 = no cap. */
@@ -895,6 +942,9 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   holdAuto: false,
   holdAutoMax: 50,
   holdAutoMin: 10,
+  holdByRange: {},
+  holdCandidatesByRange: {},
+  holdAutoEvery: 0,
   directionMode: "split",
   minPfByStep: true,
   minPfByRange: { micro: MICRO_RANGE_PF_DEFAULT },
@@ -924,6 +974,12 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
+  minPfRatio: 0,
+  minPfStageIncrease: 1,
+  tpAddCost: 1,
+  pauseScope: "pack",
+  pauseLoss: "off",
+  pauseLossFixedMin: 0,
   minPfStepAutoLow: 1.02,
   minPfStepAutoHigh: 2,
   pauseMode: "auto",
@@ -1198,6 +1254,9 @@ export type CtsSettings = {
   holdAuto?: boolean;
   holdAutoMax?: number;
   holdAutoMin?: number;
+  holdByRange?: Record<string, number>;
+  holdCandidatesByRange?: Record<string, number[]>;
+  holdAutoEvery?: number;
   directionMode?: string;
   minPfByStep?: boolean;
   minPfByRange?: Partial<Record<TpRangeId, number>>;
@@ -1227,6 +1286,12 @@ export type CtsSettings = {
   minPfSetAutoEvery?: number;
   minPfStepAutoTol?: number;
   minPfAutoOrdersFactor?: number;
+  minPfRatio?: number;
+  minPfStageIncrease?: number;
+  tpAddCost?: number | boolean;
+  pauseScope?: string;
+  pauseLoss?: string;
+  pauseLossFixedMin?: number;
   minPfStepAutoLow?: number;
   minPfStepAutoHigh?: number;
   pauseMode?: string;
@@ -1825,6 +1890,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     holdEnabled: bool(cts.holdEnabled, true),
     holdAuto: bool(cts.holdAuto, false),
     holdAutoMax: Math.max(10, Math.min(50, Math.round(num(cts.holdAutoMax, 50)))),
+    holdByRange: Object.fromEntries(Object.entries(holdsByRange(cts.holdByRange)).map(([id, list]) => [id, list[0]])),
+    holdCandidatesByRange: holdsByRange(cts.holdCandidatesByRange),
+    holdAutoEvery: Math.max(0, Math.min(1000, Math.trunc(num(cts.holdAutoEvery, 0)))),
     holdAutoMin: Math.max(3, Math.min(50, Math.round(num(cts.holdAutoMin, 10)))),
     directionMode: cts.directionMode === "both" ? "both" : "split",
     minPfByStep: bool(cts.minPfByStep, true),
@@ -1861,6 +1929,12 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
+    minPfRatio: minPfRatio(cts.minPfRatio),
+    minPfStageIncrease: Math.max(0, Math.min(10, Math.round(num(cts.minPfStageIncrease, 1) * 10) / 10)),
+    tpAddCost: cts.tpAddCost === true ? TP_STEP_MAX : Math.max(1, Math.min(TP_STEP_MAX, Math.floor(num(cts.tpAddCost, 1)))),
+    pauseScope: cts.pauseScope === "range" ? "range" : "pack",
+    pauseLoss: PAUSE_MODES.includes(cts.pauseLoss as PauseMode) ? (cts.pauseLoss as PauseMode) : "off",
+    pauseLossFixedMin: pauseMinutes(cts.pauseLossFixedMin, 0),
     minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
     minPfStepAutoHigh: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
     pauseMode: PAUSE_MODES.includes(cts.pauseMode as PauseMode) ? (cts.pauseMode as PauseMode) : DEFAULT_OVERLAY.pauseMode,

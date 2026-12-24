@@ -18,6 +18,7 @@ import pulse_trader as pt
 import set_engine as se
 import stage_grid as sg
 import auto_set_pf
+import fastcore
 from indication_extra import (CTS_C_TECHNICAL, THIN_INDICATOR_SETTINGS, bollinger_reclaim, keltner_cross,
                               resolve, rsi_trend_reclaim, sar_retest, sar_signal, sar_state)
 from stage_eval import AutoFloors, execute, gate_metrics, grid_at, relation_rows
@@ -187,7 +188,7 @@ class StageGridTest(unittest.TestCase):
             fit_calls.append(tuple(pairs))
             return original(pairs, *args)
 
-        with patch.object(auto_set_pf, "fit", side_effect=record):
+        with patch.object(auto_set_pf, "fit", side_effect=record), fastcore.python_only():      # counts the Python walk's fits
             grid_at(book, tapes, st, now)
             first_count = len(fit_calls)
             self.assertGreater(first_count, 0)
@@ -1347,6 +1348,72 @@ class StageGridTest(unittest.TestCase):
         row = next(item for item in book.snapshot()["index"] if item["id"] == st.id)
         self.assertEqual(row["mainN"], len(st.proc))
         self.assertEqual(row["realN"], len(st.real))
+
+
+
+class RatioFloorTests(unittest.TestCase):
+    """minPfRatio (owner 2026-12-24): CTS-K-N's take-profit ladder, one meaning for manual and Auto, re-fits after N results."""
+    # reference values computed with CTS-K-N lib/main-trade-profit-factor.ts stageThresholdsFromTakeProfit (step x 0.1 %, factor, increase 1)
+    LADDER = {(1, 4): (1.04, 1.044, 1.0484, 1.0532), (2, 4): (1.08, 1.088, 1.0968, 1.1065), (5, 4): (1.2, 1.22, 1.242, 1.2662),
+              (10, 4): (1.4, 1.44, 1.484, 1.5324), (18, 4): (1.72, 1.792, 1.8712, 1.9583), (2, 1): (1.02, 1.022, 1.0242, 1.0266),
+              (50, 10): (6.0, 6.5, 7.05, 7.655)}
+
+    def test_ladder_equals_cts_k_n(self):
+        for (step, ratio), want in self.LADDER.items():
+            base = auto_set_pf.ratio_floor(step * .1, ratio)
+            self.assertEqual(tuple(sg.stage_floor(base, d, .1) for d in range(4)), want, (step, ratio))
+        self.assertEqual([auto_set_pf.ratio_of(v) for v in (None, 0, "4", 10, 11, 4.5, "x", math.inf)], [0, 0, 4, 10, 0, 0, 0, 0])
+        self.assertEqual(sg.stage_floor(1.4, 3, .1, 1.45), 1.45)
+        self.assertEqual(sg.stage_floor(1.4, 0, .1, 1.27), 1.4)
+
+    def rows(self, n=700, seed=5):
+        rng, now, out = random.Random(seed), 0.0, []
+        for i in range(n):
+            now += rng.choice((60, 120, 300))
+            out.append((now, now - rng.choice((30, 90, 600)), rng.gauss(.0012 if (i // 60) % 2 else -.0002, .006)))
+        return sorted(out)
+
+    def test_each_stage_asks_its_own_floor(self):
+        grid, rows = sg.StageGrid.from_settings({"enabled": True}), self.rows()
+        for policy in (None, sg.WindowAuto(1.12, 100000, (1.1, 1.3), .01, 0.0)):
+            asked, real = {}, sg._Tape.floor
+            def spy(tape, size, offset, kind, when):
+                value = real(tape, size, offset, kind, when)
+                asked.setdefault(tape.depth, set()).add(round(value, 6))
+                return value
+            with patch.object(sg._Tape, "floor", spy), fastcore.python_only():      # the spy sits in the Python walk
+                history = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.12, window_auto=policy, stage_increase=.1)
+                staged = history.evaluate(rows[-1][0] + 1)
+            self.assertGreaterEqual(len(asked), 3)
+            for depth, values in asked.items():
+                self.assertEqual(values, {sg.stage_floor(1.12, depth, .1)}, depth)
+            plain = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.12, window_auto=policy).evaluate(rows[-1][0] + 1)
+            self.assertEqual(staged.counts[0], plain.counts[0], "Base keeps its floor")
+            self.assertNotEqual(staged.counts[1:], plain.counts[1:])
+
+    def test_refit_follows_results_not_the_clock(self):
+        """With refit_every N the floor moves exactly every N closed results, reads only earlier ones, and the vector and scalar paths agree."""
+        rows = self.rows()
+        policy = sg.WindowAuto(1.12, 12, (1.02, 1.1, 1.25, 1.5, 2.0), .01, 0.6, 25)
+        grid = sg.StageGrid.from_settings({"enabled": True})
+        history = sg.StageHistory(grid, *zip(*rows), 30 * 3600, lambda _: 1.12, window_auto=policy)
+        base = 20 + 12
+        seen = [history.root.floor(20, 0, "pf", rows[k][0] + 1e-3) for k in range(len(rows))]
+        moves = [k + 1 for k in range(1, len(rows)) if seen[k] != seen[k - 1]]
+        self.assertTrue(moves)
+        self.assertTrue(all((k - base) % 25 == 0 for k in moves), moves)
+        self.assertTrue(any(int(rows[k - 1][0] // auto_set_pf.REFIT_SECONDS) == int(rows[k - 26][0] // auto_set_pf.REFIT_SECONDS) for k in moves))
+        k = moves[-1]
+        future = [r if i < k else (r[0], r[1], -r[2]) for i, r in enumerate(rows)]
+        other = sg.StageHistory(grid, *zip(*future), 30 * 3600, lambda _: 1.12, window_auto=policy)
+        self.assertEqual(other.root.floor(20, 0, "pf", rows[k - 1][0] + 1e-3), seen[k - 1])
+        for size, offset, kind in ((20, 0, "pf"), (10, 3, "pf"), (8, 0, "negative")):
+            scalar = 0
+            for i in range(len(rows)):
+                lo, hi = history.root.indices(history.entries[i])
+                if hi - offset - lo >= size and history.root.test(size, hi - offset, kind, history.entries[i], offset) is not None:
+                    scalar |= 1 << i
+            self.assertEqual(history.root.vector_mask(size, offset, kind), scalar, (size, offset, kind))
 
 
 if __name__ == "__main__":

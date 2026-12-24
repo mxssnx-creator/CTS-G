@@ -6,6 +6,7 @@ Reference: CTS-A-O 2599b652, registry.ts and math/indicators.ts.
 """
 from __future__ import annotations
 
+import fastcore
 import math
 from collections import deque
 
@@ -75,6 +76,9 @@ def completed_bars(rows, minutes):
 
 
 def ema(values, period):
+    got = fastcore.lib.source_ema(values, period) if fastcore.lib is not None and type(period) is int else None
+    if got is not None:
+        return got
     out = [math.nan] * len(values)
     start = next((i for i, x in enumerate(values) if math.isfinite(x)), len(values))
     total, previous, k = 0.0, math.nan, 2 / (period + 1)

@@ -5241,7 +5241,7 @@ class Pulse:
                     self.consec_loss = 4
                     log("pause new entries 120s after cold streak")
         wait = self.symbol_backoff(pos.symbol, pnl_pct, hold, reason, set_lane=bool(pos.set_id), pack=pos.pack,
-                                   side=1 if pos.side == "LONG" else -1, net_pnl_pct=rec.net_pnl_pct)
+                                   side=1 if pos.side == "LONG" else -1, net_pnl_pct=rec.net_pnl_pct, set_id=pos.set_id)
         self.rest_position_slot(pos, wait)
         if not pos.set_id:
             # Block scores the parents it may stack on (positions without a Set); a Set close is its own lane's result
@@ -5257,7 +5257,7 @@ class Pulse:
         self._stats_force = True
 
     def symbol_backoff(self, sym: str, pnl_pct: float, hold_s: float, reason: str, set_lane: bool = False,
-                       pack: str = "", side: int = 0, net_pnl_pct: Optional[float] = None) -> float:
+                       pack: str = "", side: int = 0, net_pnl_pct: Optional[float] = None, set_id: str = "") -> float:
         """Seconds before this symbol may be entered again. A stop-out within 30 s of the entry (a book that moves faster
         than the strategy can act on) bans the symbol for SYM_BAN_S, whatever the lane: a venue safety. After a Set close
         the wait is the Set lane's own cooldown (setCooldownBars, as replayed), never a backoff from other closes. After an
@@ -5269,11 +5269,15 @@ class Pulse:
         net = net_pnl_pct if net_pnl_pct is not None else float(pnl_pct) - cost_as_frac(self.position_cost_pct)
         if set_lane:
             wait = float(getattr(self.sets, "cooldown_bars", 2)) * 60.0
-            if pack and net > 0:
-                # the replay's rest after a WINNING close (set_engine.rest_after): this indication's pause on the symbol, at least the cooldown
-                pause = getattr(self.sets, "pause_minutes", None)
-                if pause is not None:
-                    wait = max(wait, float(pause(pack, sym, side)) * 60.0)
+            pause = getattr(self.sets, "pause_minutes", None)
+            if pack and pause is not None:
+                # the replay's rest after this close (set_engine.rest_after): the Set's own pause scope on the symbol, after a win or after a loss
+                st = getattr(self.sets, "sets", {}).get(set_id) or getattr(self.sets, "retired", {}).get(set_id)
+                scoped = {"st": st} if st is not None and getattr(self.sets, "pause_scoped", False) else {}
+                if net > 0:
+                    wait = max(wait, float(pause(pack, sym, side, **scoped)) * 60.0)
+                elif getattr(self.sets, "pause_loss_mode", "off") != "off":
+                    wait = max(wait, float(pause(pack, sym, side, loss=True, **scoped)) * 60.0)
             return wait
         fails = getattr(self, "sym_fails", None)
         if fails is None:

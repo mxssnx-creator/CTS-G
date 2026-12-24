@@ -277,7 +277,7 @@ def main() -> int:
 
     def _floor(self, size, offset, kind, when):
         policy = self.owner.window_auto
-        fallback = self.owner.floor_at(size, when) if policy is None else policy.fallback
+        fallback = self.fallback(size, when)
         if policy is None or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum:
             return fallback
         if policy.refit_every:
@@ -291,28 +291,27 @@ def main() -> int:
         first = max(first, size + offset, stop - max(_stage_grid.MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
             return fallback
-        blob = None
-        cheap = (id(self.times), id(self.values), id(self.ids), size, offset, kind, first, stop, fallback)
-        hit = _fit_memo.get(cheap)
-        if hit is None:
+        # The answer is kept on the tape itself (it is immutable while these bounds hold; an object address could belong to a later tape), and one digest of the
+        # training rows serves every window block that reads the same slice.
+        known = self.learned_floors
+        if known is None:
+            known = self.learned_floors = {}
+        local = ("fit", size, offset, kind, first, stop, fallback)
+        value = known.get(local)
+        if value is not None:
+            return value
+        rows = ("rows", first, stop)
+        digest = known.get(rows)
+        if digest is None:
             blob = array("d", self.times[first:stop])
             blob.extend(self.values[first:stop])
-            ids = self.ids
-            entries = self.owner.entries
-            if isinstance(ids, range) and ids.step == 1:
-                blob.extend(entries[ids.start + first:ids.start + stop])
-            else:
-                blob.extend(entries[ids[j]] for j in range(first, stop))
-            sig = (size, offset, kind, fallback, hashlib.blake2b(blob.tobytes(), digest_size=8).digest())
-            hit = _fit_memo.get(sig)
-            if hit is not None:
-                _fit_memo[cheap] = hit
-        if hit is not None:
-            return hit
-        value = _orig_floor(self, size, offset, kind, when)
-        _fit_memo[cheap] = value
-        if blob is not None:
-            _fit_memo[sig] = value
+            blob.extend(array("d", map(self.owner.entries.__getitem__, self.ids[first:stop])))
+            digest = known[rows] = hashlib.blake2b(blob.tobytes(), digest_size=16).digest()
+        sig = (size, offset, kind, fallback, digest)
+        value = _fit_memo.get(sig)
+        if value is None:
+            value = _fit_memo[sig] = _orig_floor(self, size, offset, kind, when)
+        known[local] = value
         return value
 
     _stage_grid._Tape._floor = _floor

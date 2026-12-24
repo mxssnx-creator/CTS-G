@@ -95,6 +95,7 @@ from indication_engine import (
 )
 from indication_extra import (FAMILY_WINDOW as EXTRA_WINDOW, LOOKBACK as EXTRA_LOOKBACK, extra_votes,
                               known as extra_known, thin_signals, window_of)
+import fastcore
 from risk_variants import fixed_trail, parse_trail, trail_grid, trailing_stop
 from indication_config import source_name, expand as expand_indication_configs
 import signal_packs
@@ -1477,6 +1478,7 @@ class SetState:
     trail_give: float
     micro_sl_floor: Optional[float] = field(default=None, kw_only=True)  # captured absolute price fraction; None retains the legacy global policy
     price_sl_pct: float = field(default=0.0, kw_only=True)
+    tp_add_cost: bool = field(default=False, kw_only=True)      # the target is the TP step PLUS the PositionCost (tpAddCost: every step up to it; step 1 always)
     trail_sl: float = 0.0           # a trailing Set of a trailing stop family (trailSlRatios): initial stop = trail_sl x its arm; 0 = the shipped family (TRAIL_SL_RATIO x the mid-step TP)
     step: int = 3
     tp_pct: float = 0.0045
@@ -1697,17 +1699,39 @@ class BarIndex:
     """Range-min/max lookups over one symbol's bars (sparse tables), built once per replay of that symbol. A base lane
     (no trailing) then finds its exit bar with a few lookups instead of walking every bar it holds. The answers are the
     same bars the walk finds; the walk stays for trailing lanes, whose stop moves with every bar."""
-    __slots__ = ("n", "lo", "hi", "cl_min", "cl_max", "close")
+    __slots__ = ("n", "lo", "hi", "cl_min", "cl_max", "close", "_bars", "_columns", "_views")
 
     def __init__(self, bars: Sequence[Sequence[float]]) -> None:
         self.n = len(bars)
-        lows = [float(b[2]) for b in bars]
-        highs = [float(b[1]) for b in bars]
-        self.close = [float(b[3]) for b in bars]
-        self.lo = self._table(lows, min)
-        self.hi = self._table(highs, max)
-        self.cl_min = self._table(self.close, min)
-        self.cl_max = self._table(self.close, max)
+        self._bars = bars
+        self._views: Dict[Tuple[str, int], Tuple[Any, array]] = {}
+
+    def __getattr__(self, name: str) -> Any:
+        """The tables and columns are built when a scan first asks for them: the native scan never needs the tables (about 60 MB for two weeks of bars)."""
+        make = {"lo": lambda: self._table([float(b[2]) for b in self._bars], min), "hi": lambda: self._table([float(b[1]) for b in self._bars], max),
+                "close": lambda: [float(b[3]) for b in self._bars], "cl_min": lambda: self._table(self.close, min),
+                "cl_max": lambda: self._table(self.close, max), "_columns": self._price_columns}.get(name)
+        if make is None:
+            raise AttributeError(name)
+        value = make()
+        setattr(self, name, value)
+        return value
+
+    def _price_columns(self) -> Optional[Tuple[array, ...]]:
+        """open, high, low and close as doubles for the native scan; None when a price is not a positive finite number (the Python scan then decides)."""
+        cols = tuple(array("d", (float(b[k]) for b in self._bars)) for k in range(4))
+        return cols if all(c and min(c) > 0 and max(c) < math.inf and not any(v != v for v in c) for c in cols) else None
+
+    def view(self, code: str, values: Sequence[int]) -> array:
+        """A signal or candidate column as a typed array, kept while this index lives (the symbol's frame is frozen; the entry holds the source itself)."""
+        if isinstance(values, array) and values.typecode == code:
+            return values
+        got = self._views.get((code, id(values)))
+        if got is None or len(got[1]) != len(values):
+            got = (values, array(code, values))
+            if len(values) >= 64:
+                self._views[(code, id(values))] = got
+        return got[1]
 
     @staticmethod
     def _table(arr: List[float], fn: Callable[[float, float], float]) -> List[List[float]]:
@@ -1750,7 +1774,14 @@ def lane_fracs(st: "SetState", cost_pct: float, floor_steps: Optional[int] = Non
     """The SL and TP distances (fractions of the entry) of a Set's lane, as SetLane opens a position: SL = TP x the Set's
     ratio (TRAIL_SL_RATIO for a trailing Set), never under PositionCost + the minimum steps; TP never under TP_MIN_COSTS x PositionCost.
     The live trader takes a Set position's levels from here, so live and replay share one formula."""
-    return max(getattr(st, "micro_sl_floor", None) if getattr(st, "micro_sl_floor", None) is not None else sl_floor_frac(cost_pct, min_distance_pct=min_sl_distance_pct), set_stop_base(st)), max(TP_MIN_COSTS * cost_as_frac(cost_pct), st.tp_pct)
+    return (max(getattr(st, "micro_sl_floor", None) if getattr(st, "micro_sl_floor", None) is not None else sl_floor_frac(cost_pct, min_distance_pct=min_sl_distance_pct), set_stop_base(st)),
+            target_frac(st.tp_pct, cost_as_frac(cost_pct), getattr(st, "tp_add_cost", False)))
+
+
+def target_frac(tp_frac: float, cost_frac: float, add_cost: bool) -> float:
+    """The gross target distance of a Set: its TP step, plus the PositionCost when the Set counts its step net (tpAddCost, owner 2026-12-24: step 1 = 0.1 %
+    earned after 0.12 % cost), never under TP_MIN_COSTS x PositionCost. The one formula of replay, simulator and live."""
+    return max(TP_MIN_COSTS * cost_frac, tp_frac + cost_frac if add_cost else tp_frac)
 
 
 def set_stop_base(st: "SetState") -> float:
@@ -1909,20 +1940,109 @@ def pf_range_floors_of(raw: Any) -> Dict[str, float]:
     return out
 
 
+def holds_by_range_of(raw: Any, many: bool = False) -> Dict[str, Any]:
+    """{TP range: minutes} (holdByRange) or {TP range: candidate minutes} (holdCandidatesByRange); unknown ranges and unusable values are dropped."""
+    out: Dict[str, Any] = {}
+    known = {n for n, _lo, _hi in TP_RANGES}
+    for k, v in (raw.items() if isinstance(raw, dict) else ()):
+        values = v if many and isinstance(v, (list, tuple)) else [v]
+        minutes = sorted({int(x) for x in (finite(y, 0.0) for y in values if not isinstance(y, bool)) if 1 <= x <= HOLD_RANGE_MAX})
+        if str(k).lower() in known and minutes:
+            out[str(k).lower()] = tuple(minutes[:HOLD_RANGE_CANDIDATES]) if many else minutes[0]
+    return out
+
+
 def manual_step_floor(tp_pct: float, ratio: float) -> float:
     """Neutral 1 + (TP step % x ratio): 1.04 at 0.2 % with the default ratio 0.2."""
     return round(1.0 + step_grid_pct(tp_pct) * float(ratio), 6)
 
 
-def rest_after(cooldown: int, pause: int, win: bool) -> int:
-    """Bars a lane rests after a close: the cooldown always, and after a WIN (net of PositionCost above zero) at least `pause` bars."""
-    return max(cooldown, pause) if win and pause > 0 else cooldown
+def rest_after(cooldown: int, pause: int, win: bool, pause_loss: int = 0) -> int:
+    """Bars a lane rests after a close: the cooldown always, after a WIN (net of PositionCost above zero) at least `pause` bars, after any other close at
+    least `pause_loss` bars (pauseLoss, 0 = the cooldown alone)."""
+    return max(cooldown, pause if win else pause_loss, 0)
+
+
+PAUSE_LOSS = "~loss"             # suffix of a pause scope: its rest after a LOSING close
+PAUSE_SCOPES = ("pack", "range")
+PAUSE_LOSS_MODES = ("off", "auto", "fixed")
+
+
+class BarChoice:
+    """A causal choice of minutes per bar (hold_choice_at over its candidates' closed orders), asked bar by bar or as the whole column."""
+    __slots__ = ("tapes", "prefixes", "base_ts", "max_n", "min_n", "margin", "lookback_s", "_at", "_table")
+
+    def __init__(self, tapes, prefixes, base_ts: float, max_n: int, min_n: int, margin: float, lookback_s: float) -> None:
+        self.tapes, self.prefixes, self.base_ts = tapes, prefixes, base_ts
+        self.max_n, self.min_n, self.margin, self.lookback_s = max_n, min_n, margin, lookback_s
+        self._at: Dict[int, int] = {}            # the choice is a function of the bar alone and many Sets close on the same bars
+        self._table: Optional[array] = None
+
+    def __call__(self, i: int) -> int:
+        if self._table is not None and 0 <= i < len(self._table):
+            return self._table[i]
+        got = self._at.get(i)
+        if got is None:
+            got = self._at[i] = self.tapes[hold_choice_at(self.tapes, self.prefixes, self.base_ts + i * BAR_S, self.max_n, self.min_n, self.margin,
+                                                          self.lookback_s)][0]
+        return got
+
+    def table(self, n: int) -> array:
+        """The choice at bars 0 .. n."""
+        if self._table is None or len(self._table) <= n:
+            packed = fastcore.lib and fastcore.lib.choices(list(self.prefixes), float(self.base_ts), float(BAR_S), n, self.max_n, self.min_n, self.margin,
+                                                           self.lookback_s)
+            if packed:
+                minutes = [int(t[0]) for t in self.tapes]
+                self._table = array("i", map(minutes.__getitem__, memoryview(packed).cast("i")))
+            else:
+                self._table = array("i", (self(i) for i in range(n + 1)))
+        return self._table
+
+
+class SteppedChoice(BarChoice):
+    """A BarChoice that is only made again after every `every` further orders of the reference (holdAutoEvery): between two decisions the last one stands.
+    A bar reads the decision of the newest completed step, made on the orders closed up to it, so it stays causal."""
+    __slots__ = ("times", "picks")
+
+    def __init__(self, tapes, prefixes, base_ts: float, max_n: int, min_n: int, margin: float, lookback_s: float, every: int,
+                 decided: Optional[Tuple[List[float], List[int]]] = None) -> None:
+        super().__init__(tapes, prefixes, base_ts, max_n, min_n, margin, lookback_s)
+        self.times, self.picks = decided or self.decisions(tapes, prefixes, max_n, min_n, margin, lookback_s, every)
+
+    @staticmethod
+    def decisions(tapes, prefixes, max_n: int, min_n: int, margin: float, lookback_s: float, every: int) -> Tuple[List[float], List[int]]:
+        """(time from which each decision holds, its minutes); before the first one the reference stands."""
+        times: List[float] = []
+        picks: List[int] = []
+        for t in prefixes[0][0][every - 1::every]:
+            after = math.nextafter(t, math.inf)              # every order closed at or before t is known from here on
+            if not times or after > times[-1]:
+                times.append(after)
+                picks.append(tapes[hold_choice_at(tapes, prefixes, after, max_n, min_n, margin, lookback_s)][0])
+        return times, picks
+
+    def at(self, t: float) -> int:
+        k = bisect.bisect_right(self.times, t)
+        return self.picks[k - 1] if k else self.tapes[0][0]
+
+    def __call__(self, i: int) -> int:
+        return self.at(self.base_ts + i * BAR_S)
+
+    def table(self, n: int) -> array:
+        if self._table is None or len(self._table) <= n:
+            self._table = array("i", (self(i) for i in range(n + 1)))
+        return self._table
+
+
+SCAN_REASONS = ("sl", "tp", "time", "scratch+")
 
 
 class SetLane:
     """One (Set, symbol) trade state machine. The only implementation of the bar loop: the engine
     replay (SetBook._replay_symbol) and the streaming simulator both call step()."""
-    __slots__ = ("st", "symbol", "sid", "open", "cool", "use_trail", "fixed_gap", "arm", "give", "sl_base", "sl_floor", "tp_frac", "hold", "honor", "pause")
+    __slots__ = ("st", "symbol", "sid", "open", "cool", "use_trail", "fixed_gap", "arm", "give", "sl_base", "sl_floor", "tp_frac", "tp_add_cost", "hold", "honor", "pause",
+                 "pause_loss", "choose_loss")
 
     def __init__(self, st: "SetState", symbol: str) -> None:
         self.st = st
@@ -1938,11 +2058,14 @@ class SetLane:
         self.sl_base = set_stop_base(st)
         self.sl_floor = st.micro_sl_floor
         self.tp_frac = st.tp_pct
+        self.tp_add_cost = bool(getattr(st, "tp_add_cost", False))
         # TP by kind: a base Set takes its TP (the step is its target), an Exit Set never does (exitIgnoreTp is its own
         # strategy type), a trailing Set follows cfg["honor_tp"] (not exitIgnoreTp)
         self.honor = lane_honors_tp(st.kind)
         self.hold = int(getattr(st, "hold_bars", 0) or 0)      # the Set's own time exit (bars); 0 = the global one
         self.pause = int(getattr(st, "pause_bars", 0) or 0)     # bars of rest after a WINNING close, on top of the cooldown
+        self.pause_loss = 0                                       # bars of rest after a LOSING close (pauseLoss); choose_loss picks them per exit bar
+        self.choose_loss: Optional[Callable[[int], int]] = None
 
     def step(self, i: int, bar: Sequence[float], d: int, conf: float, allowed: bool, cfg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Advance one bar. Returns the closed trade (a dict) or None.
@@ -1986,7 +2109,7 @@ class SetLane:
             if why:
                 raw = (px - entry) / entry * side
                 self.open = None
-                self.cool = rest_after(cfg["cooldown"], self.pause, net_pnl_pct(raw, cfg["cost_pct"]) > 0)
+                self.cool = rest_after(cfg["cooldown"], self.pause, net_pnl_pct(raw, cfg["cost_pct"]) > 0, self.pause_loss)
                 return {"set_id": self.sid, "symbol": self.symbol, "side": "LONG" if side > 0 else "SHORT",
                         "dir": side, "entry_i": int(o["i"]), "exit_i": i, "entry_px": entry, "exit_px": float(px),
                         "reason": why, "pnl_pct": raw, "pnl": net_pnl_pct(raw, cfg["cost_pct"]),
@@ -2000,13 +2123,44 @@ class SetLane:
         close = float(bar[3])
         cost_frac = cost_as_frac(cfg["cost_pct"])
         sl_frac = max(self.sl_floor if self.sl_floor is not None else sl_floor_frac(cfg["cost_pct"], min_distance_pct=cfg.get("min_sl_distance_pct")), self.sl_base)   # never under PositionCost + steps
-        tp_frac = max(TP_MIN_COSTS * cost_frac, self.tp_frac)       # a TP never under TP_MIN_COSTS x PositionCost
+        tp_frac = target_frac(self.tp_frac, cost_frac, self.tp_add_cost)       # a TP never under TP_MIN_COSTS x PositionCost
         if d > 0:
             sl, tp = close * (1 - sl_frac), close * (1 + tp_frac)
         else:
             sl, tp = close * (1 + sl_frac), close * (1 - tp_frac)
         self.open = {"side": d, "entry": close, "sl": sl, "tp": tp, "peak": close, "i": i, "trail": None}
         return None
+
+    def scan_columns(self, i0: int, i1: int, dirs: Sequence[int], cfg: Dict[str, Any], cand: Sequence[int], acc: "BarIndex",
+                     select_pause: Any = None, select_hold: Any = None) -> Optional[Tuple[array, ...]]:
+        """scan() by the native kernel: (entry bars, exit bars, reason codes, sides, entry prices, exit prices, gross moves), the same orders to the bit.
+        None = not covered here (no kernel, a lane that is already in a position, a choice that has no column): scan() walks in Python."""
+        lib = fastcore.lib
+        if lib is None or self.open is not None or acc is None or cand is None or acc.n < i1:
+            return None
+        choices = (select_pause, self.choose_loss, select_hold)
+        if any(c is not None and not isinstance(c, BarChoice) for c in choices) or acc._columns is None:
+            return None
+        cost_pct = cfg["cost_pct"]
+        cost_frac = cost_as_frac(cost_pct)
+        sl_floor = self.sl_floor if self.sl_floor is not None else sl_floor_frac(cost_pct, min_distance_pct=cfg.get("min_sl_distance_pct"))
+        win, loss, hold = (c.table(acc.n) if c is not None else None for c in choices)
+        n, ei, xi, why, side, ep, xp, raw, o, cool = lib.scan(
+            *acc._columns, acc.view("i", cand), acc.view("b", dirs), win, loss, hold, i0, i1, int(self.cool), int(cfg["cooldown"]),
+            int(cfg["time_bars"] if select_hold is not None else self.hold or cfg["time_bars"]), int(cfg["scratch_bars"]), int(self.pause), int(self.pause_loss),
+            bool(cfg["honor_tp"] if self.honor is None else self.honor), self.use_trail, bool(self.fixed_gap), bool(cfg.get("trail_armed_free")),
+            float(cfg["scratch_min"]), cost_frac, max(sl_floor, self.sl_base), target_frac(self.tp_frac, cost_frac, self.tp_add_cost), self.arm, self.give)
+        self.cool = cool
+        if o is not None:
+            self.open = dict(zip(("side", "entry", "sl", "tp", "peak", "i", "trail"), o))
+            if select_hold is not None:
+                self.open["time_bars"] = o[7]
+        out = []
+        for code, raw_bytes in zip("iibbddd", (ei, xi, why, side, ep, xp, raw)):
+            column = array(code)
+            column.frombytes(raw_bytes)
+            out.append(column)
+        return tuple(out)
 
     def scan(
         self,
@@ -2033,12 +2187,19 @@ class SetLane:
         thr = cfg["entry_conf"]
         if cand is None:
             cand = [i for i in range(i0, i1) if dirs[i] != 0 and confs[i] >= thr]
+        columns = self.scan_columns(i0, i1, dirs, cfg, cand, acc, select_pause, select_hold) if allowed and acc is not None else None
+        if columns is not None:
+            cost, sid, symbol = cfg["cost_pct"], self.sid, self.symbol
+            return [{"set_id": sid, "symbol": symbol, "side": "LONG" if d > 0 else "SHORT", "dir": d, "entry_i": a, "exit_i": z, "entry_px": e, "exit_px": x,
+                     "reason": SCAN_REASONS[w], "pnl_pct": g, "pnl": net_pnl_pct(g, cost), "hold_s": (z - a) * BAR_S, "hold_bars": z - a}
+                    for a, z, w, d, e, x, g in zip(*columns)]
         time_bars = self.hold or cfg["time_bars"]
         armed_free = bool(cfg.get("trail_armed_free"))        # trailHoldArmedFree: an armed trail has no time exit (the walk path; the lookup path runs only unarmed)
         scratch_bars = cfg["scratch_bars"]
         scratch_min = cfg["scratch_min"]
         cooldown = cfg["cooldown"]
         pause_fixed = self.pause
+        loss_fixed, choose_loss = self.pause_loss, self.choose_loss
         cost_pct = cfg["cost_pct"]
         cost_frac = cost_as_frac(cost_pct)
         sl_floor = self.sl_floor if self.sl_floor is not None else sl_floor_frac(cost_pct, min_distance_pct=cfg.get("min_sl_distance_pct"))
@@ -2137,7 +2298,9 @@ class SetLane:
                         "hold_s": held * BAR_S, "hold_bars": held,
                     })
                     o = None
-                    cool = rest_after(cooldown, int(select_pause(j)) if select_pause is not None else pause_fixed, net_pnl_pct(raw, cost_pct) > 0)
+                    won = net_pnl_pct(raw, cost_pct) > 0
+                    cool = rest_after(cooldown, (int(select_pause(j)) if select_pause is not None else pause_fixed) if won else 0, won,
+                                      0 if won else int(choose_loss(j)) if choose_loss is not None else loss_fixed)
                     i = j + 1
                     continue
             if o is not None:
@@ -2199,7 +2362,9 @@ class SetLane:
                             "hold_s": held * BAR_S, "hold_bars": held,
                         })
                         o = None
-                        cool = rest_after(cooldown, int(select_pause(i)) if select_pause is not None else pause_fixed, net_pnl_pct(raw, cost_pct) > 0)
+                        won = net_pnl_pct(raw, cost_pct) > 0
+                        cool = rest_after(cooldown, (int(select_pause(i)) if select_pause is not None else pause_fixed) if won else 0, won,
+                                          0 if won else int(choose_loss(i)) if choose_loss is not None else loss_fixed)
                         i += 1
                         break
                     i += 1
@@ -2222,7 +2387,7 @@ class SetLane:
                 d = int(dirs[j])
                 close = float(bars[j][3])
                 sl_frac = max(sl_floor, sl_base)
-                tp_use = max(TP_MIN_COSTS * cost_frac, tp_frac)
+                tp_use = target_frac(tp_frac, cost_frac, self.tp_add_cost)
                 if d > 0:
                     sl, tp = close * (1 - sl_frac), close * (1 + tp_use)
                 else:
@@ -2262,6 +2427,7 @@ HOLD_KEY = "@h"                                       # _hist_rows key of an Aut
 STEP_HOLD_STEPS = 12
 HOLD_AUTO_LOW = (10, 15, 20, 30, 40, 50)              # Auto Mode candidates in minutes, steps 1..5 (the desk range 1-50)
 HOLD_AUTO_HIGH = (30, 60, 90, 120, 180, 240, 350)      # steps 6..12 (the desk range 30-350)
+HOLD_RANGE_MAX, HOLD_RANGE_CANDIDATES = 1440, 8         # holdByRange / holdCandidatesByRange: at most a day, at most eight candidates per TP range
 HOLD_AUTO_MAX_ORDERS = 50                              # a Set is judged on its existing orders, never more than this many
 HOLD_AUTO_MIN_ORDERS = 10                              # never below MIN_VALIDATION_N (8)
 HOLD_AUTO_MARGIN = 1.02                                # a candidate must beat the global time stop's PF by 2% to replace it
@@ -2302,17 +2468,41 @@ SCAN_FORK_MIN_SETS = 64          # fewer Sets than this are scanned in the repla
 SCAN_FORK_TIMEOUT_S = 1800.0
 
 
+def pause_range_of(st: "SetState") -> str:
+    """The TP range a Set's pause belongs to: of its TP step, a trailing Set of its arm."""
+    return tp_range_of(max(1, int(round(float(st.trail_arm) / TP_UNIT_PCT)) if st.kind == "trail" else int(st.step)))
+
+
+def pause_pack_of(scope: str) -> str:
+    """The pack of a pause scope ("<pack>", "<pack>|<type>|<TP range>", each with PAUSE_LOSS for the rest after a loss)."""
+    return scope.split("|", 1)[0].removesuffix(PAUSE_LOSS)
+
+
 def _scan_share(book: "SetBook", symbol: str, sets: Sequence["SetState"], packs: Sequence[str], bars, base_ts: float, warmup: int, n: int,
                 cfg: Dict[str, Any], dirs, confs, cand, acc, cand_side) -> Tuple[Dict[Tuple[str, str, int], int], List[Tuple[str, "RowCols", bytes]]]:
     """One share of a symbol's Sets: the pause plan of the packs it touches, then each Set's scan exactly as _replay_symbol's loop does (no hold
     candidates: the forked path is off with hold Auto). Returns (pause_now entries of these packs on this symbol, [(set id, columns, tape key)])."""
     plan = book._pause_plan(symbol, bars, base_ts, warmup, n, cfg, dirs, confs, cand, acc, packs=packs)
     own = set(packs)
-    pauses = {k: v for k, v in book.pause_now.items() if k[1] == symbol and k[0] in own}
+    pauses = {k: v for k, v in book.pause_now.items() if k[1] == symbol and pause_pack_of(k[0]) in own}
     out: List[Tuple[str, RowCols, bytes]] = []
     for st in sets:
         lane = SetLane(st, symbol)
         sel_pause = book._lane_pause(lane, st.pack, plan, st.side)
+        got = lane.scan_columns(warmup, n, dirs[st.pack], cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
+        if got is not None:
+            if got[0]:
+                ei, xi, why, side, _ep, _xp, raw = got
+                cols = RowCols([])
+                cols.symbol, cols.set_id = symbol, st.id
+                cols.t.extend(base_ts + x * BAR_S for x in xi)
+                cols.pnl.extend(net_pnl_pct(g, cfg["cost_pct"]) for g in raw)
+                cols.pct.extend(raw)
+                cols.hold.extend((x - e) * BAR_S for e, x in zip(ei, xi))
+                cols.side.extend(_code("LONG" if d > 0 else "SHORT") for d in side)
+                cols.reason.extend(_code(SCAN_REASONS[w]) for w in why)
+                out.append((st.id, cols, b"".join(c.tobytes() for c in (ei, xi, raw, why, side))))
+            continue
         trades = lane.scan(warmup, n, bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
         if not trades:
             continue
@@ -2591,11 +2781,14 @@ class SetBook:
         self.set_floor_auto: Dict[str, float] = {}             # Set id -> its own learned Auto floor (minPfStepAutoScope "set"); absent = the defaults
         self.pf_step_auto_tol = STEP_PF_AUTO_TOL_DEFAULT
         self.pf_auto_factor = 0.0
+        self.pf_ratio, self.pf_stage_increase = 0, 0.0
         self.step_floor_auto: Dict[Tuple[int, int], float] = {}   # (TP step bucket in 0.1 % units, side) -> the floor the Auto Mode learned (absent: the manual value)
         self.step_floor_report: List[Dict[str, Any]] = []
         self._manual_floor_cache: Dict[Tuple[int, float], float] = {}
         self.pause_mode = "auto"                      # rest after a WINNING close: off / auto (per indication and symbol, the default) / fixed
         self.pause_fixed = 0
+        self.pause_scoped, self.pause_loss_mode, self.pause_loss_fixed = False, "off", 0
+        self.tp_add_cost = 1
         self.pause_candidates: Tuple[int, ...] = PAUSE_CANDIDATES_DEFAULT
         self.pause_auto_max = PAUSE_AUTO_MAX_DEFAULT
         self.pause_auto_min = PAUSE_AUTO_MIN_DEFAULT
@@ -2732,11 +2925,11 @@ class SetBook:
                               self.min_bars, self.max_flat_share, self.max_jump, self.warmup,
                               self.max_modeled_stop_loss_pct, self.stop_cap_invalid,
                               self.trail_armed_free, self.pack_ranges,
-                              self.hold_auto_min, self.hold_auto_max,
+                              self.hold_auto_min, self.hold_auto_max, sorted(self.hold_range_try.items()), self.hold_auto_every, sorted(self.hold_range.items()),
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
                               self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high,
-                              self.pf_auto_defaults, self.pf_range_floor,
-                              self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
+                              self.pf_auto_defaults, self.pf_range_floor, self.pf_ratio, self.pf_stage_increase,
+                              self.tp_add_cost, self.pause_scoped, self.pause_loss_mode, self.pause_loss_fixed, self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
                               [self.stage_params(pack) for pack in self.packs]))
             if self.base_pf_by_step:
@@ -2949,12 +3142,22 @@ class SetBook:
         self.hold_auto_margin = max(1.0, min(2.0, 1.0 + float(num(ov, "holdAutoMarginPct", (HOLD_AUTO_MARGIN - 1.0) * 100)) / 100.0))     # a candidate must beat the global stop by this     # off by default (2026-11-03): measured worse than no hold on both windows
         self.hold_auto_max = int(max(HOLD_AUTO_MIN_ORDERS, min(HOLD_AUTO_MAX_ORDERS, num(ov, "holdAutoMax", HOLD_AUTO_MAX_ORDERS))))
         self.hold_auto_min = int(max(MIN_VALIDATION_N, min(self.hold_auto_max, num(ov, "holdAutoMin", HOLD_AUTO_MIN_ORDERS))))
+        # owner 2026-12-24 "max hold time calcs for each config Set and optimal defaults": holdByRange {TP range: minutes} is the default of the base and Exit
+        # Sets of a range (and what Auto starts from and falls back to), holdCandidatesByRange {TP range: [minutes]} what Auto tries there, holdAutoEvery
+        # N > 0 decides again only after N further closed orders of the Set. Absent = the global time stop, the step tables, at every bar.
+        self.hold_range = holds_by_range_of(ov.get("holdByRange")) if self.hold_on else {}
+        self.hold_range_try = holds_by_range_of(ov.get("holdCandidatesByRange"), many=True)
+        self.hold_auto_every = int(max(0, min(1000, finite(ov.get("holdAutoEvery"), 0.0))))
         self.step_hold = parse_step_hold(ov.get("stepHoldOn"), ov.get("stepHoldMin")) if self.hold_on else {}
         opt = num(ov, "exitOptSlPct", 0.30)
         self.opt_sl = opt / 100.0   # exitOptSlPct is percent
         self.min_step_cfg = clamp_step(ov.get("setMinStep") or ov.get("minStepRange") or STEP_MIN)
         self.tp_step_min = int(max(0, min(STEP_MAX, finite(ov.get("tpStepMin"), 0.0))))      # the TP / Exit Sets' lowest step (0 = setMinStep)
         self.step_max = clamp_step(ov.get("setStepMax") or STEP_DEFAULT_MAX, self.min_step_cfg, STEP_MAX)
+        # tpAddCost: the TP steps up to this one earn their step on top of the PositionCost (target = step x 0.1 % + cost). Step 1 always does (owner
+        # 2026-12-24): a 0.1 % target under a 0.12 % cost could only lose. false / 0 = step 1 alone, true = every step, a number = up to that step.
+        add = ov.get("tpAddCost")
+        self.tp_add_cost = STEP_MAX if add is True else max(1, int(max(0, min(STEP_MAX, finite(add, 0.0)))))
         # owner 2026-11-03: the minimum TP step is 2 and stays there; step-adapt (raise it after losing live fills) is off by default -- on x02 it had
         # raised the minimum to 11 and removed every Set from 0.2 % to 1.0 %
         self.step_adapt = bool(ov.get("setStepAdapt", False))
@@ -3223,7 +3426,12 @@ class SetBook:
         # minPfSetAutoEvery: a Set's own Auto floor is fitted once it has its minimal samples, then re-fitted only after this many new closed samples (0 = every hour)
         self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
-        self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0))))   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
+        # minPfRatio (owner 2026-12-24, as in CTS-K-N): 1 .. 10 = PF against order amount, one meaning for the manual floor (1 + ratio / 10 x TP %, every later
+        # stage 10 % x minPfStageIncrease more above 1) and for each Set's own Auto choice. Absent / 0 = the earlier rules.
+        self.pf_ratio = auto_set_pf.ratio_of(ov.get("minPfRatio"))
+        self.pf_stage_increase = (max(0.0, min(10.0, float(num(ov, "minPfStageIncrease", auto_set_pf.STAGE_INCREASE_DEFAULT)))) / 10.0) if self.pf_ratio else 0.0
+        own_factor = auto_set_pf.ratio_orders_factor(self.pf_ratio) if self.pf_ratio else 0.0
+        self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0)))) or own_factor   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
         # the lowest floor Auto may choose (minPfStepAutoLow): live x02 2026-11-03 showed Auto at 1.00 for most steps above 1.6 %, under MIN_PF_FLOOR
         self.pf_step_auto_low = max(1.0, min(2.0, float(num(ov, "minPfStepAutoLow", STEP_PF_AUTO_LOW_DEFAULT))))
         self.pf_step_auto_high = max(self.pf_step_auto_low, min(2.0, float(num(ov, "minPfStepAutoHigh", STEP_PF_AUTO_HIGH_DEFAULT))))
@@ -3236,6 +3444,13 @@ class SetBook:
         mode = str(ov.get("pauseMode") or "auto").lower()
         self.pause_mode = mode if mode in PAUSE_MODES else "auto"
         self.pause_fixed = self._pause_minutes(ov.get("pauseFixedMin"))
+        # owner 2026-12-24 "pause times for each detailed config and won, lost and long, short": pauseScope "range" learns one pause per indication x Set type
+        # x TP range (and direction) instead of one per indication; pauseLoss is the rest after a losing close, learned or fixed on its own.
+        scope = str(ov.get("pauseScope") or "pack").lower()
+        self.pause_scoped = scope == "range"
+        loss = str(ov.get("pauseLoss") or "off").lower()
+        self.pause_loss_mode = loss if loss in PAUSE_LOSS_MODES else "off"
+        self.pause_loss_fixed = self._pause_minutes(ov.get("pauseLossFixedMin"))
         raw_c = ov.get("pauseCandidates")
         if isinstance(raw_c, str):
             raw_c = [x for x in raw_c.replace(";", ",").split(",") if x.strip()]
@@ -3356,6 +3571,7 @@ class SetBook:
                 st.evaluated_at = 0.0
             step = st.step if st.kind != "trail" else int(round(st.trail_arm / TP_UNIT_PCT))
             st.micro_sl_floor = self.micro_min_sl_pct / 100.0 if self.micro_min_sl_pct is not None and tp_range_of(step) == "micro" else None
+            st.tp_add_cost = st.kind != "trail" and step <= self.tp_add_cost     # a trailing Set leaves by its trail; its mid-step TP only places its stop
             st.idx = idx
             next_sets[st.id] = st
             by_idx.append(st)
@@ -3566,10 +3782,12 @@ class SetBook:
         self.by_idx = by_idx
         for st_ in by_idx:
             manual = self.hold_bars_for(st_)
-            if manual or not self.hold_auto:
+            if not self.hold_auto or self.own_hold(st_):
                 st_.hold_bars, st_.hold_auto = manual, False      # a manual step hold wins; auto off clears an earlier choice
             elif not self.auto_holds(st_):
-                st_.hold_bars, st_.hold_auto = 0, False
+                st_.hold_bars, st_.hold_auto = manual, False
+            elif not st_.hold_auto:
+                st_.hold_bars = manual                             # not decided yet: the range's default
         self.progress.sets_total = len(self.sets)
         self._topo_gen += 1
 
@@ -3687,7 +3905,8 @@ class SetBook:
         manual = max((getattr(self, "step_hold", None) or {}).values(), default=0)
         if getattr(self, "hold_on", True):
             manual = max(manual, getattr(self, "configured_hold_max", 0))
-        automatic = max(HOLD_AUTO_HIGH) if getattr(self, "hold_auto", False) else 0
+        automatic = max(HOLD_AUTO_HIGH + tuple(h for t in getattr(self, "hold_range_try", {}).values() for h in t)) if getattr(self, "hold_auto", False) else 0
+        automatic = max([automatic, *getattr(self, "hold_range", {}).values()])
         hold_bars = max(0, int(getattr(self, "hist_time_bars", 0)), int(manual), automatic, int(getattr(self, "exit_set_hold_bars", 0) or 0),
                         int(getattr(self, "trail_hold_bars", 0) or 0))
         training = (auto_set_pf.TRAINING_HOURS + 1) * 60 if self.grid_auto_enabled() else 0
@@ -4518,7 +4737,7 @@ class SetBook:
                 sel_pause = self._lane_pause(lane, st.pack, pause_plan, st.side)
                 key = st.id
                 if h is not None:
-                    lane.hold = h                    # 0 = the global time stop; the Set's chosen hold never feeds its own judgement
+                    lane.hold = h or self.range_hold(st)      # 0 = its TP range's default, else the global time stop; the Set's chosen hold never feeds its own judgement
                     key = st.id if h == 0 else f"{st.id}{HOLD_KEY}{h}"
                 trades = lane.scan(warmup, n, bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
                 sig = tuple((d["entry_i"], d["exit_i"], d["reason"], d["pnl_pct"], d["side"]) for d in trades)
@@ -4563,58 +4782,75 @@ class SetBook:
         sides = (1, -1) if self.direction_split else (0,)
         cand_side = self._cand_by_side(cand, dirs)
         for pack in (self.packs if packs is None else packs):      # packs: a forked scan's own share (scan_forked); None = every pack
-            if not self.pause_active(pack):
-                continue
             for side in sides:
-                key = (pack, side)
-                if pack in self.pause_pack or self.pause_mode == "fixed":
-                    plan[key] = (self.pause_minutes(pack, symbol, side), None)
-                    continue
-                refs = self.pause_refs(pack, side)
-                cs = cand_side[key]
-                if not refs or not cs:
-                    self.pause_now[(pack, symbol, side)] = 0
-                    continue
-                tapes: List[Tuple[int, List[tuple]]] = []
-                for minutes in (0,) + self.pause_candidates:
-                    rows: List[tuple] = []
-                    for ref in refs:
-                        # Never kept past this call: a reference Set belongs to one pack and side, so nothing reads a scan twice, and a cache
-                        # keyed by object addresses grew for good and could answer with another window's scan (2026-12-24).
-                        lane = SetLane(ref, symbol)
-                        lane.pause = minutes
-                        rows.extend((base_ts + done["exit_i"] * BAR_S, done["pnl"])
-                                    for done in lane.scan(warmup, n, bars, dirs[pack], confs[pack], True, cfg, cs, acc))
-                    rows.sort(key=lambda r: r[0])
-                    tapes.append((minutes, rows))
-                prefixes = []
-                for _m, rows in tapes:
-                    gains, losses = prefix_sums([r[1] for r in rows])
-                    prefixes.append(([r[0] for r in rows], gains, losses))
-                lookback_s = self.lookback * BAR_S
-                choices = [m for m, _ in tapes]
-
-                chosen_at: Dict[int, int] = {}          # the choice is a function of the exit bar alone and many Sets close on the same bars
-
-                def choose(exit_i: int, prefixes=prefixes, tapes=tapes, choices=choices, lookback_s=lookback_s, chosen_at=chosen_at) -> int:
-                    got = chosen_at.get(exit_i)
-                    if got is None:
-                        got = chosen_at[exit_i] = choices[hold_choice_at(tapes, prefixes, base_ts + exit_i * BAR_S, self.pause_auto_max, self.pause_auto_min,
-                                                                         PAUSE_MARGIN, lookback_s)]
-                    return got
-                # Last-N pause lanes: decide every reference exit once, from the orders closed before that bar.
-                for _minutes, rows in tapes:
-                    for exit_t, _pnl in rows:
-                        choose(int(round((exit_t - base_ts) / BAR_S)))
-                plan[key] = (0, choose)
-                self.pause_now[(pack, symbol, side)] = choose(n)
+                for scope, refs in self.pause_scopes(pack, side):
+                    for loss in (False, True):
+                        mode = self.pause_loss_mode if loss else ("fixed" if pack in self.pause_pack else self.pause_mode)
+                        if mode == "off" or pack in self.pause_off:
+                            continue
+                        name = scope + PAUSE_LOSS if loss else scope
+                        if mode == "fixed":
+                            plan[(name, side)] = (self.pause_minutes(scope, symbol, side, loss), None)
+                            continue
+                        cs = cand_side[(pack, side)]
+                        if not refs or not cs:
+                            self.pause_now[(name, symbol, side)] = 0
+                            continue
+                        choose = self._pause_choice(symbol, bars, base_ts, warmup, n, cfg, dirs[pack], confs[pack], cs, acc, refs, loss)
+                        plan[(name, side)] = (0, choose)
+                        self.pause_now[(name, symbol, side)] = choose(n)
         return plan
+
+    def _pause_choice(self, symbol: str, bars, base_ts: float, warmup: int, n: int, cfg: Dict[str, Any], dirs, confs, cand, acc,
+                      refs: Sequence["SetState"], loss: bool) -> BarChoice:
+        """The causal choice of one scope: its reference Sets replayed once per candidate pause (after wins, or after losses)."""
+        tapes: List[Tuple[int, List[tuple]]] = []
+        for minutes in (0,) + self.pause_candidates:
+            rows: List[tuple] = []
+            for ref in refs:
+                # Never kept past this call: a reference Set belongs to one pack and side, so nothing reads a scan twice, and a cache
+                # keyed by object addresses grew for good and could answer with another window's scan (2026-12-24).
+                lane = SetLane(ref, symbol)
+                if loss:
+                    lane.pause_loss = minutes
+                else:
+                    lane.pause = minutes
+                got = lane.scan_columns(warmup, n, dirs, cfg, cand, acc)
+                if got is not None:
+                    rows.extend((base_ts + x * BAR_S, net_pnl_pct(g, cfg["cost_pct"])) for x, g in zip(got[1], got[6]))
+                else:
+                    rows.extend((base_ts + done["exit_i"] * BAR_S, done["pnl"])
+                                for done in lane.scan(warmup, n, bars, dirs, confs, True, cfg, cand, acc))
+            rows.sort(key=lambda r: r[0])
+            tapes.append((minutes, rows))
+        prefixes = []
+        for _m, rows in tapes:
+            gains, losses = prefix_sums([r[1] for r in rows])
+            prefixes.append(([r[0] for r in rows], gains, losses))
+        choose = BarChoice(tapes, prefixes, base_ts, self.pause_auto_max, self.pause_auto_min, PAUSE_MARGIN, self.lookback * BAR_S)
+        # Last-N pause lanes: decide every reference exit once, from the orders closed before that bar.
+        if fastcore.lib is not None:
+            choose.table(n)
+        else:
+            for _minutes, rows in tapes:
+                for exit_t, _pnl in rows:
+                    choose(int(round((exit_t - base_ts) / BAR_S)))
+        return choose
+
+    @staticmethod
+    def pause_entry(plan: Dict[Tuple[str, int], Any], st: "SetState", loss: bool = False) -> Any:
+        """The plan's entry for a Set after a win or a loss: its own scope (pauseScope "range"), else its indication's; None = the cooldown alone."""
+        tail, side = PAUSE_LOSS if loss else "", int(st.side or 0)
+        own = plan.get((f"{st.pack}|{st.kind}|{pause_range_of(st)}{tail}", side))
+        return own if own is not None else plan.get((st.pack + tail, side))
 
     @staticmethod
     def _lane_pause(lane: "SetLane", pack: str, plan: Dict[Tuple[str, int], Tuple[int, Optional[Callable[[int], int]]]], side: int = 0
                     ) -> Optional[Callable[[int], int]]:
         """Give a lane its pack's and side's pause: a constant on the lane, or the choice function for scan(select_pause=...)."""
-        ent = plan.get((pack, int(side or 0)))
+        ent, lost = (SetBook.pause_entry(plan, lane.st, loss) for loss in (False, True))
+        if lost is not None:
+            lane.pause_loss, lane.choose_loss = int(lost[0]), lost[1]
         if ent is None:
             return None
         lane.pause = int(ent[0])
@@ -4882,9 +5118,10 @@ class SetBook:
             gp_, gl_ = sum(x for x in w if x > 0), -sum(x for x in w if x < 0)
             return pf_of(gp_, gl_, len(w)), len(w)
 
+        ref = self.range_hold(st)
         ref_pf, ref_n = judge(base)
-        best = (ref_pf, 0, base, ref_n)
-        cands = [(0, self._tape_rows(st.id, tape_order, float("-inf"), until=until))]
+        best = (ref_pf, ref, base, ref_n)
+        cands = [(ref, self._tape_rows(st.id, tape_order, float("-inf"), until=until))]
         for h in holds:
             rows_all = self._tape_rows(f"{st.id}{HOLD_KEY}{h}", tape_order, float("-inf"), until=until)
             cands.append((h, rows_all))
@@ -4892,24 +5129,28 @@ class SetBook:
             pf, n = judge(rows)
             if n >= self.hold_auto_min and pf > best[0] and pf >= ref_pf * getattr(self, "hold_auto_margin", HOLD_AUTO_MARGIN):
                 best = (pf, h, rows, n)
-        # the choice now (on every order closed so far) is what a new position opens with
-        st.hold_bars, st.hold_auto = best[1], True
-        st.hold_auto_pf, st.hold_auto_n = round(best[0], 4), best[3]
         prefixes = []
         for _hold, rows in cands:
             gains, losses = prefix_sums([finite(r[4]) - cf for r in rows])
             prefixes.append(([finite(r[0]) for r in rows], gains, losses))
+        rule = (self.hold_auto_max, self.hold_auto_min, getattr(self, "hold_auto_margin", HOLD_AUTO_MARGIN), self.lookback * BAR_S)
+        decided = SteppedChoice.decisions(cands, prefixes, *rule, self.hold_auto_every) if self.hold_auto_every else None
+        if decided is not None:                                    # what stands since the newest completed step
+            minutes = decided[1][-1] if decided[1] else ref
+            chosen = next(rows for h, rows in cands if h == minutes)
+            pf, n = judge([r for r in chosen if r[0] >= cutoff])
+            best = (pf, minutes, chosen, n)
+        # the choice now (on every order closed so far) is what a new position opens with
+        st.hold_bars, st.hold_auto = best[1], True
+        st.hold_auto_pf, st.hold_auto_n = round(best[0], 4), best[3]
         out: List[tuple] = []
         for symbol in tape_order:
             data = self._hist_inputs.get(symbol)
             if data is None or st.pack not in data["dirs"]:
                 raise ValueError("automatic-hold replay inputs unavailable")
             bars, base_ts = data["bars"], data["base_ts"]
-            def choose(i: int) -> int:
-                idx = hold_choice_at(cands, prefixes, base_ts + i * BAR_S,
-                                     self.hold_auto_max, self.hold_auto_min,
-                                     getattr(self, "hold_auto_margin", HOLD_AUTO_MARGIN), self.lookback * BAR_S)
-                return cands[idx][0]
+            choose = (SteppedChoice(cands, prefixes, base_ts, *rule, self.hold_auto_every, decided) if decided is not None
+                      else BarChoice(cands, prefixes, base_ts, *rule))
             lane = SetLane(st, symbol)
             sel_pause = self._lane_pause(lane, st.pack, data.get("pause") or {}, st.side)
             cand_side = data.get("cand_side") or self._cand_by_side(data["cand"], data["dirs"])      # inputs built before the direction split carry only `cand`
@@ -5018,17 +5259,18 @@ class SetBook:
         mine = self.own_manual_floor(st)
         if mine:
             return mine
-        value = self.pf_auto_defaults.get(tp_range_of(self.step_bucket(st)))
+        value = None if self.pf_ratio else self.pf_auto_defaults.get(tp_range_of(self.step_bucket(st)))
         if value is not None:
             return min(self.pf_step_auto_high, max(self.pf_step_auto_low, value)), "auto-range-default"
         return self.manual_step_floor_for(st), "manual-step"
 
     def manual_step_floor_for(self, st: "SetState") -> float:
         bucket = self.step_bucket(st)
-        key = (bucket, self.pf_step_ratio)          # a pure function of the step and the ratio, asked for several times per Set by every verdict and snapshot
+        key = (bucket, self.pf_ratio or self.pf_step_ratio)          # a pure function of the step and the ratio, asked for several times per Set by every verdict and snapshot
         got = self._manual_floor_cache.get(key)
         if got is None:
-            got = self._manual_floor_cache[key] = manual_step_floor(bucket * TP_UNIT_PCT, self.pf_step_ratio)
+            got = self._manual_floor_cache[key] = (auto_set_pf.ratio_floor(bucket * TP_UNIT_PCT, self.pf_ratio) if self.pf_ratio
+                                                          else manual_step_floor(bucket * TP_UNIT_PCT, self.pf_step_ratio))
         return min(got, self.pf_step_auto_high)
 
     def step_floor(self, st: "SetState") -> float:
@@ -5154,14 +5396,16 @@ class SetBook:
         history = stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
                                        floor_cache=floor_cache, floor_offset=floor_offset,
-                                       base_floor_cap=self.base_pf_by_step.get(self.step_bucket(st)))
+                                       base_floor_cap=self.base_pf_by_step.get(self.step_bucket(st)),
+                                       stage_increase=self.pf_stage_increase, stage_cap=self.pf_step_auto_high)
         # The minute cache has to know when an open drawdown can fail. Without a risk rule it never does.
         history.max_dd_s = params.max_dd_s if risk is not None else None
+        history.risk_rule = () if self.stop_cap_exceeded(st) else (params.max_dd_s, params.consistency)
         return history
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence."""
-        hour = auto_set_pf.training_window(now)[1] if self.grid_auto_enabled() else None
+        hour = auto_set_pf.training_window(now)[1] if self.grid_auto_enabled() and not self.pf_set_auto_every else None
         # No Base long window can reach a drawdown limit before its
         # oldest visible close can reach it. Consistency is tape-only.
         drawdown = now if params.max_dd_s <= params.lookback_s and now - first_visible >= params.max_dd_s else None
@@ -5857,6 +6101,29 @@ class SetBook:
                     out.append(best)
         return out
 
+    def pause_scope_of(self, st: "SetState") -> str:
+        return f"{st.pack}|{st.kind}|{pause_range_of(st)}" if self.pause_scoped and st.pack not in self.pause_pack else st.pack
+
+    def pause_scopes(self, pack: str, side: int) -> List[Tuple[str, List["SetState"]]]:
+        """(scope, reference Sets) of an indication's pauses on one side. pauseScope "pack": the indication as a whole. "range": every Set type x TP range the
+        grid holds, each judged on its own two Sets (the middle step, SL ratio nearest 1.0 and nearest 2.0; a trailing scope its first and last pair)."""
+        if not self.pause_scoped or pack in self.pause_pack:
+            return [(pack, self.pause_refs(pack, side))]
+        groups: Dict[str, List[SetState]] = {}
+        for st in self.by_idx:
+            if st.pack == pack and st.side == int(side or 0):
+                groups.setdefault(self.pause_scope_of(st), []).append(st)
+        out = []
+        for scope, sets in groups.items():
+            if sets[0].kind == "trail":
+                refs = [sets[0], sets[-1]]
+            else:
+                steps = sorted({st.step for st in sets})
+                mid = steps[len(steps) // 2]
+                refs = [min(sets, key=lambda st: (abs(st.step - mid), abs(st.sl_ratio - ratio), st.id)) for ratio in (1.0, 2.0)]
+            out.append((scope, list({st.id: st for st in refs}.values())))
+        return out
+
     def _pause_report(self) -> Dict[str, Any]:
         """What the pause does now: the mode and settings, and per pack (and direction, in a split book) the minutes the Auto Mode chose across symbols."""
         by_pack: Dict[str, List[int]] = {}
@@ -5867,30 +6134,48 @@ class SetBook:
             vals.sort()
             chosen[pack] = {"symbols": len(vals), "withPause": sum(1 for v in vals if v > 0), "median": vals[len(vals) // 2], "max": vals[-1]}
         return {"mode": self.pause_mode, "fixedMin": self.pause_fixed, "candidates": list(self.pause_candidates), "autoMax": self.pause_auto_max,
+                "scope": "range" if self.pause_scoped else "pack", "loss": self.pause_loss_mode, "lossFixedMin": self.pause_loss_fixed,
                 "autoMin": self.pause_auto_min, "packs": dict(self.pause_pack), "off": sorted(self.pause_off), "chosen": chosen}
 
     def pause_active(self, pack: str) -> bool:
         return pack not in self.pause_off and (self.pause_mode != "off" or pack in self.pause_pack)
 
-    def pause_minutes(self, pack: str, symbol: str = "", side: int = 0) -> int:
+    def pause_minutes(self, pack: str, symbol: str = "", side: int = 0, loss: bool = False, st: Optional["SetState"] = None) -> int:
         """Minutes a lane of this indication rests after a winning close on the symbol right now (what a new close would wait):
         the manual pack value, else the fixed value, else the Auto Mode's latest choice for (pack, symbol, side); 0 = only the cooldown. side 0 asked of
-        a split book: the longest of the two directions (a display value; live asks with the closed position's side)."""
+        a split book: the longest of the two directions (a display value; live asks with the closed position's side). loss: the rest after a losing close.
+        pack may be a pause scope; st names the Set whose scope is asked."""
+        scope = self.pause_scope_of(st) if st is not None else pack
+        pack = pause_pack_of(pack)
         if pack in self.pause_off:
             return 0
+        if loss:
+            if self.pause_loss_mode != "auto":
+                return self.pause_loss_fixed if self.pause_loss_mode == "fixed" else 0
+            both = [self.pause_now.get((scope + PAUSE_LOSS, symbol, sd)) for sd in ((int(side),) if side else (0, 1, -1))]
+            return max([int(v) for v in both if v is not None], default=0)
         if pack in self.pause_pack:
             return self.pause_pack[pack]
         if self.pause_mode == "fixed":
             return self.pause_fixed
         if self.pause_mode == "auto":
             if side:
-                return int(self.pause_now.get((pack, symbol, int(side)), 0))
-            both = [self.pause_now.get((pack, symbol, sd)) for sd in (0, 1, -1)]
+                return int(self.pause_now.get((scope, symbol, int(side)), 0))
+            both = [self.pause_now.get((scope, symbol, sd)) for sd in (0, 1, -1)]
             return max([int(v) for v in both if v is not None], default=0)
         return 0
 
     def hold_bars_for(self, st: "SetState") -> int:
-        """The Set's own manual time exit in bars (one bar = one minute), 0 when its step has no hold of its own."""
+        """The Set's time exit in bars (one bar = one minute): its own manual hold, else its TP range's default; 0 = the global time stop."""
+        return self.own_hold(st) or self.range_hold(st)
+
+    def range_hold(self, st: "SetState") -> int:
+        """holdByRange: the default hold of a base or Exit Set's TP range. A trailing Set has none (owner: trailing without a max hold time)."""
+        table = getattr(self, "hold_range", None)
+        return int(table.get(tp_range_of(self.step_of(st)), 0)) if table and st.kind != "trail" else 0
+
+    def own_hold(self, st: "SetState") -> int:
+        """The Set's own manual time exit in bars, 0 when its step has no hold of its own."""
         meta = getattr(self, "pack_ranges", {}).get(st.pack) or {}
         own_te = meta.get("trailTimeExit")                       # a Signals entry's own trailTimeExit wins over the global one
         if st.kind == "trail" and not (own_te if isinstance(own_te, bool) else getattr(self, "trail_time_exit", True)):
@@ -5911,9 +6196,11 @@ class SetBook:
     def auto_holds(self, st: "SetState") -> Tuple[int, ...]:
         """The hold candidates (minutes) the Auto Mode tries on this Set; empty when auto is off or its step has a manual hold.
         Each Set (pack x range x step, or trailing pair) is judged alone: the candidates change only its own exit."""
-        if not getattr(self, "hold_auto", False) or self.hold_bars_for(st) or st.kind == "trail":
+        if not getattr(self, "hold_auto", False) or self.own_hold(st) or st.kind == "trail":
             return ()                # a trailing Set leaves by its own trail, stop and the global time stop: no Auto hold (owner 2026-11-03)
-        return HOLD_AUTO_LOW if self.step_of(st) <= 5 else HOLD_AUTO_HIGH
+        own = getattr(self, "hold_range_try", {}).get(tp_range_of(self.step_of(st)))
+        ref = self.range_hold(st)
+        return tuple(h for h in own or (HOLD_AUTO_LOW if self.step_of(st) <= 5 else HOLD_AUTO_HIGH) if h != ref)
 
     @property
     def scratch_bars(self) -> int:

@@ -96,34 +96,30 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
     w = window_minutes(pack)
     lo = max(0, i + 1 - w)
     open0 = close_ts - 60.0 - (i - lo) * 60.0
-    # Packs of one bar share the timestamped window and the timeframe aggregation.
-    # The fingerprint is the window's OHLCV bytes, so an interior correction misses.
-    gen = (id(bars), i, int(round(close_ts * 1000.0)))
+    # Packs of one bar share the timestamped windows, the timeframe aggregation and its columns, keyed by the window's first bar. The entry holds the bars
+    # themselves (an address alone could belong to another, later list) and the newest row's values (a bar replaced in place is read again).
+    gen = (i, len(bars), float(close_ts), tuple(bars[i]))
     cache = getattr(_local, "bar", None)
-    if cache is None or cache[0] != gen:
-        cache = _local.bar = (gen, {}, {}, {}, {})
-    _gen, fps, rows_at, agg_at, states_at = cache
-    fp = fps.get(lo)
-    if fp is None:
-        try:
-            fp = array("d", [float(v) for r in bars[lo:i + 1] for v in r[:5]]).tobytes()
-        except (TypeError, ValueError, IndexError):
-            fp = None
-        fps[lo] = fp
-    if fp is not None and fp in rows_at:
-        rows = rows_at[fp]
-    else:
-        rows = [(int(round((open0 + 60.0 * k) * 1000.0)), float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]))
-                for k, r in enumerate(bars[lo:i + 1])]
-        if fp is not None:
-            rows_at[fp] = rows
-    agg_key = (fp, tf)
-    if fp is not None and agg_key in agg_at:
-        agg = agg_at[agg_key]
-    else:
-        agg = _blocks(rows, tf) if tf > 1 else [list(r) for r in rows]
-        if fp is not None:
-            agg_at[agg_key] = agg
+    if cache is None or cache[0] is not bars or cache[1] != gen:
+        cache = _local.bar = (bars, gen, {}, {}, {})
+    _bars, _gen, rows_at, agg_at, states_at = cache
+    # A window inside a wider one of this bar is its tail: the same timestamped rows and the same UTC-aligned blocks (whole-second clocks only, so every
+    # timestamp is exact).
+    wide = min(rows_at) if rows_at and float(close_ts).is_integer() else lo
+    rows = rows_at.get(lo)
+    if rows is None:
+        rows = rows_at[wide][lo - wide:] if wide < lo else [
+            (int(round((open0 + 60.0 * k) * 1000.0)), float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])) for k, r in enumerate(bars[lo:i + 1])]
+        rows_at[lo] = rows
+    agg = agg_at.get((lo, tf))
+    if agg is None:
+        whole = agg_at.get((wide, tf)) if wide < lo else None
+        if whole is not None:
+            first = rows[0][0]
+            agg = [b for b in whole if b[0] >= first]
+        else:
+            agg = _blocks(rows, tf) if tf > 1 else [list(r) for r in rows]
+        agg_at[(lo, tf)] = agg
     if len(agg) < 2 or agg[-1][0] + tf * 60000 != int(round(close_ts * 1000.0)):
         return (0, 0.0, "")                                  # the newest completed timeframe bar must end at bar i
     if source in REVERSAL_SOURCES:
@@ -136,13 +132,11 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
             return direction, CONF, f"{source}:{rng}:t{tf}"
         return 0, 0.0, ""
     try:
-        st_key = (fp, source, rng, tf)
-        if fp is not None and st_key in states_at:
-            st = states_at[st_key]
-        else:
-            st = last_states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg], [b[0] for b in agg])
-            if fp is not None:
-                states_at[st_key] = st
+        cols = states_at.get((lo, tf))
+        if cols is None:
+            cols = states_at[(lo, tf)] = list(map(list, zip(*agg)))
+        times, opens, highs, lows, closes, volumes = cols
+        st = last_states(closes, source, rng, highs, lows, volumes, opens, times)
     except ValueError:
         return (0, 0.0, "")
     if st[-1] and st[-1] != st[-2]:

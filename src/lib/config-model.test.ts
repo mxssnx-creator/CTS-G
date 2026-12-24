@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, manualFloor, minPfRatio, ratioFloor, stageFloors, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
@@ -323,4 +323,22 @@ test("DCA auto rungs: fractions of the stop read as the engine reads them, one l
   assert.equal(overlayFromCts(cts()).dcaAutoMult, 0.5);
   assert.deepEqual(overlayFromCts(cts({ dcaAutoFracs: [0.1, 0.15, 0.2], dcaAutoMult: 9 })).dcaAutoFracs, [0.1, 0.15, 0.2]);
   assert.equal(overlayFromCts(cts({ dcaAutoMult: 9 })).dcaAutoMult, 2);
+});
+
+test("minimum PF ratio, target after costs and pause scope load with the engine's bounds", () => {
+  const d = overlayFromCts(cts());
+  assert.deepEqual([d.minPfRatio, d.minPfStageIncrease, d.tpAddCost, d.pauseScope, d.pauseLoss, d.pauseLossFixedMin], [0, 1, 1, "pack", "off", 0]);
+  const o = overlayFromCts(cts({ minPfRatio: 4, minPfStageIncrease: 2, tpAddCost: true, pauseScope: "range", pauseLoss: "fixed", pauseLossFixedMin: 7 }));
+  assert.deepEqual([o.minPfRatio, o.minPfStageIncrease, o.tpAddCost, o.pauseScope, o.pauseLoss, o.pauseLossFixedMin], [4, 2, 50, "range", "fixed", 7]);
+  for (const bad of [0, 11, 4.5, "x", null]) assert.equal(minPfRatio(bad), 0);
+  assert.deepEqual([0.1, 0.2, 0.5, 1, 1.8].map((tp) => ratioFloor(tp, 4)), [1.04, 1.08, 1.2, 1.4, 1.72]);
+  assert.deepEqual(stageFloors(1.08, 1), [1.08, 1.088, 1.0968, 1.1065]);
+  assert.equal(manualFloor(1, { minPfRatio: 0, minPfStepRatio: 0.2 }), 1.2);
+});
+
+test("hold defaults and candidates per TP range drop what the engine drops", () => {
+  const d = overlayFromCts(cts());
+  assert.deepEqual([d.holdByRange, d.holdCandidatesByRange, d.holdAutoEvery], [{}, {}, 0]);
+  const o = overlayFromCts(cts({ holdByRange: { micro: 25, short: 90, bogus: 5, minimal: -4 }, holdCandidatesByRange: { micro: [40, 10, 25, 999999, "x"] }, holdAutoEvery: 25 }));
+  assert.deepEqual([o.holdByRange, o.holdCandidatesByRange, o.holdAutoEvery], [{ micro: 25, short: 90 }, { micro: [10, 25, 40] }, 25]);
 });

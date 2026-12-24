@@ -116,6 +116,115 @@ def _init_replay_market(bars, times):
     _REPLAY_MARKET = (bars, times)
 
 
+_SIGNAL_CODE: List[Any] = []
+
+
+def _signal_code() -> str:
+    """Digest of the code that computes a signal: every top-level definition of set_engine.py that pack_signals reaches by name, the whole of every engine
+    module those definitions import (and what those import), and the ported indication assets. The books, lanes and floors are not part of it."""
+    import ast
+    import replay_cache
+    from pathlib import Path
+    if _SIGNAL_CODE:
+        return _SIGNAL_CODE[0]
+    engine = Path(PULSE)
+    local = {f.stem: f for f in engine.glob("*.py")}
+    source = local["set_engine"].read_text()
+    defs, imports = {}, {}
+    for node in ast.parse(source).body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for name in node.names:
+                imports[name.asname or name.name.split(".")[0]] = node.module if isinstance(node, ast.ImportFrom) else name.name
+        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            defs.setdefault(node.name, []).append(node)
+        else:                                         # a constant, a try block, a loop: every name it binds
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
+                    defs.setdefault(sub.id, []).append(node)
+                elif isinstance(sub, (ast.Import, ast.ImportFrom)):
+                    for name in sub.names:
+                        imports[name.asname or name.name.split(".")[0]] = sub.module if isinstance(sub, ast.ImportFrom) else name.name
+    def modules_of(tree):
+        for sub in ast.walk(tree):
+            if isinstance(sub, ast.ImportFrom) and sub.module:
+                yield sub.module
+            elif isinstance(sub, ast.Import):
+                yield from (name.name for name in sub.names)
+    todo, seen, modules, parts = ["pack_signals"], set(), set(), []
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if name in imports:
+            modules.add(imports[name])
+        for node in defs.get(name, ()):
+            parts.append(name + ast.get_source_segment(source, node))
+            modules.update(modules_of(node))
+            own = set()
+            if isinstance(node, ast.FunctionDef):         # a local name is not the module's name of the same spelling
+                own = {sub.id for sub in ast.walk(node) if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store)}
+                own |= {sub.arg for sub in ast.walk(node) if isinstance(sub, ast.arg)}
+                own -= {n for sub in ast.walk(node) if isinstance(sub, ast.Global) for n in sub.names}
+            todo.extend(sub.id for sub in ast.walk(node) if isinstance(sub, ast.Name) and sub.id not in own)
+    todo, files = [m for m in modules if m in local and m != "set_engine"], {}
+    while todo:
+        name = todo.pop()
+        if name not in files:
+            files[name] = replay_cache.file_sha(local[name])
+            todo.extend(m for m in modules_of(ast.parse(local[name].read_text())) if m in local and m != "set_engine")
+    if "fastcore" in files:
+        # the kernels before this mark are the signal helpers; the lane scan and the stage walk after it never touch a signal
+        files["ctsfast.c"] = hashlib.sha256((engine / "native" / "ctsfast.c").read_text().split("/* ---- set_engine ---- */")[0].encode()).hexdigest()
+    assets = engine.resolve().parents[1] / "shared/cts-indications"
+    ported = [(str(f.relative_to(assets)), replay_cache.file_sha(f)) for f in sorted(assets.rglob("*")) if f.is_file() and f.suffix in (".ts", ".json")]
+    _SIGNAL_CODE.append(hashlib.sha256(repr((sorted(parts), sorted(files.items()), ported)).encode()).hexdigest())
+    _SIGNAL_CODE.append((sorted(seen & set(defs)), sorted(files)))
+    return _SIGNAL_CODE[0]
+
+
+def symbol_signals(symbol, bars, packs, settings, base_ts, warm):
+    """(directions, confidences) of every pack on one symbol. With STAGE_SIGNAL_CACHE_DIR each pack's signals are kept on disk and reused by every later run
+    whose bars, start, warm-up, indication settings, peers and engine code are the same: settings that act after the signals (floors, windows, steps, stops,
+    pauses, holds) then replay without computing one signal again. Without it: the plain computation."""
+    root = os.environ.get("STAGE_SIGNAL_CACHE_DIR")
+    if not root:
+        sig = se.pack_signals(bars, packs, settings, base_ts, warm)
+        return {p: [x[0] for x in sig[p]] for p in packs}, {p: [float(x[1]) for x in sig[p]] for p in packs}
+    shared = hashlib.sha256(json.dumps([symbol, float(base_ts), warm, len(bars)]).encode())
+    shared.update(array("d", (float(v) for row in bars for v in row)).tobytes())
+    shared.update(json.dumps(settings, sort_keys=True, default=repr).encode())
+    shared.update(_signal_code().encode())
+    folder = os.path.join(root, shared.hexdigest())
+    os.makedirs(folder, exist_ok=True)
+    path = {p: os.path.join(folder, hashlib.sha256(p.encode()).hexdigest()) for p in packs}
+    dirs, confs, n = {}, {}, len(bars)
+    for p in packs:
+        try:
+            with open(path[p], "rb") as f:
+                raw = f.read()
+        except FileNotFoundError:
+            continue
+        d, c = array("b"), array("d")
+        if len(raw) != n * 9 + 32 or hashlib.sha256(raw[32:]).digest() != raw[:32]:
+            continue                                  # a broken file is computed again
+        d.frombytes(raw[32:32 + n])
+        c.frombytes(raw[32 + n:])
+        dirs[p], confs[p] = d.tolist(), c.tolist()
+    missing = [p for p in packs if p not in dirs]
+    if missing:
+        sig = se.pack_signals(bars, missing, settings, base_ts, warm)
+        for p in missing:
+            dirs[p], confs[p] = [int(x[0]) for x in sig[p]], [float(x[1]) for x in sig[p]]
+            body = array("b", dirs[p]).tobytes() + array("d", confs[p]).tobytes()
+            part = f"{path[p]}.{os.getpid()}"
+            with open(part, "wb") as f:
+                f.write(hashlib.sha256(body).digest() + body)
+            os.replace(part, path[p])
+    print(f"signals {symbol} reused {len(packs) - len(missing)}/{len(packs)} packs", flush=True)
+    return {p: dirs[p] for p in packs}, {p: confs[p] for p in packs}
+
+
 def _symbol_job(args):
     s, bars, t0 = args
     b = make_book()
@@ -130,9 +239,7 @@ def _symbol_job(args):
              open=r[0], high=r[1], low=r[2], close=r[3], volume=r[4])
              for i, r in enumerate(rows)]}
             for peer, rows in markets.items() if peer != s and (wanted is None or peer in wanted)]
-    sig = se.pack_signals(bars, b.packs, settings, float(t0) + 60.0, warm)
-    dirs = {p: [x[0] for x in sig[p]] for p in b.packs}
-    confs = {p: [float(x[1]) for x in sig[p]] for p in b.packs}
+    dirs, confs = symbol_signals(s, bars, b.packs, settings, float(t0) + 60.0, warm)
     cfg = lane_cfg(b)
     acc = se.BarIndex(bars)
     out = {}
@@ -149,6 +256,10 @@ def _symbol_job(args):
             continue
         lane = se.SetLane(st, s)
         sel_pause = b._lane_pause(lane, st.pack, plan, st.side)
+        got = lane.scan_columns(0, len(bars), dirs[st.pack], cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
+        if got is not None:
+            out[st.idx] = (got[0], got[1], got[6])
+            continue
         trades = lane.scan(0, len(bars), bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
         ent = array("i", (t["entry_i"] for t in trades))
         ex = array("i", (t["exit_i"] for t in trades))
@@ -156,7 +267,7 @@ def _symbol_job(args):
         out[st.idx] = (ent, ex, pp)
     pauses = {}
     for key, (fixed, fn) in plan.items():
-        pauses[key] = array("H", (min(65535, int(fn(i))) for i in range(len(bars)))) if fn is not None else array("H", [min(65535, int(fixed))] * len(bars))
+        pauses[key] = array("H", (min(65535, m) for m in fn.table(len(bars) - 1)[:len(bars)])) if fn is not None else array("H", [min(65535, int(fixed))] * len(bars))
     out[-1] = pauses            # (pack, side) -> the pause (minutes) the plan chooses at each exit bar: what an executed win waits
     return s, warm, dirs, confs, out
 
@@ -340,15 +451,28 @@ def _bound_history_cache(tapes, histories) -> None:
         tapes.__dict__["_exec_grid_history_rss"] = now_mb
 
 
+def source_is_static(tapes) -> bool:
+    """The replay's own tapes: their floors are learned by AutoFloors, which hands the book new dictionaries (a test's stand-in may edit one in place)."""
+    return isinstance(tapes, Tapes)
+
+
 def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
-    params = book.stage_params(st.pack, st)
+    # A Set's rules change only with the settings or the learned floors, and a replay replaces those as whole objects.
+    rules = tapes.__dict__.setdefault("_exec_grid_rules", {})
+    basis = (book.set_floor_auto, book.step_floor_auto, book._evaluation_config, book.stage_grid, book.lookback, tapes.cf)
+    kept = rules.get(st.idx) if source_is_static(tapes) else None
+    if kept is not None and all(a is b for a, b in zip(kept[0], basis)):
+        policy = kept[1]
+    else:
+        policy = (book.stage_grid, book.stage_params(st.pack, st), tapes.cf, book._evaluation_config)
+        rules[st.idx] = (basis, policy)
+    params = policy[1]
     source = tape_source(tapes, st.idx, now, params.lookback_s)
     columns = source.by_set[st.idx]
     close, entry, gross = columns
     cache = tapes.__dict__.setdefault("_exec_grid_query", {})
     grid = book.stage_grid
-    policy = (grid, params, tapes.cf, book._evaluation_config)
     item = cache.get(st.idx)
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
@@ -1409,10 +1533,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 tr = tr[0]
                 # the symbol rests after the close as the lane and live do: the cooldown, and after a WIN at least the pause the plan chose at that exit bar
                 rest = int(cfg["cooldown"])
-                if tr["pnl_pct"] - cf > 0:       # a win: net of PositionCost above zero (the lane's own test)
-                    pz = (shadow[s][3].get(-1) or {}).get((pack, st.side))
-                    if pz is not None:
-                        rest = max(rest, int(pz[tr["exit_i"]]))
+                pz = book.pause_entry(shadow[s][3].get(-1) or {}, st, loss=tr["pnl_pct"] - cf <= 0)       # a win: net of PositionCost above zero (the lane's own test)
+                if pz is not None:
+                    rest = max(rest, int(pz[tr["exit_i"]]))
                 busy[slot] = tr["exit_i"] + rest
                 legs = block_legs(bars[s], tr, block, book.cost_pct) if block else []
                 from relational_volume import set_factor, strategy_weight
