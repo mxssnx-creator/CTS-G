@@ -1471,6 +1471,50 @@ class Pulse:
             self._persist_lev()
         return changed
 
+    def venue_foreign_symbols(self, max_age: float = 3.0) -> Optional[set]:
+        """Symbols on which the account holds a position or an order that is not this engine's (owner 2026-12-24: "fremde Positionen ignorieren und nicht
+        beeinflussen"). Leverage and margin mode belong to the symbol, not to a position, so such a symbol is left alone altogether. None = the venue
+        did not answer: nothing may be changed on an unknown state. One account-wide read serves every symbol asked within max_age seconds."""
+        now = time.time()
+        hit = self.__dict__.get("_foreign_read")
+        if hit and now - hit[0] < max_age:
+            return hit[1]
+        r = self.api.get("/openApi/swap/v2/user/positions")
+        rows = venue_position_rows(r.get("data")) if isinstance(r, dict) and self.ok(r) else None
+        if rows is None:
+            return None
+        o = self.api.get("/openApi/swap/v2/trade/openOrders")
+        if not isinstance(o, dict) or not self.ok(o):
+            return None
+        data = o.get("data") or {}
+        orders = data.get("orders") if isinstance(data, dict) else data
+        intents = {(i["symbol"], i["side"]) for i in self.__dict__.get("exec_intents", {}).values()}
+        unknown = self.__dict__.get("unknown_entry") or {}
+        found = set()
+        for sym, side, _qty, _row in rows:
+            if (self.tracked_position(sym, side) is None and (sym, side) not in intents
+                    and now - float(unknown.get(self.position_key(sym, side), 0) or 0) >= 180.0):
+                found.add(sym)
+        for row in orders if isinstance(orders, list) else []:
+            sym = str(row.get("symbol") or "")
+            # an order the venue attached to our own position carries no client id: only a symbol without a position of ours is foreign by its order
+            if sym and not self.order_is_ours(row) and not any(p.symbol == sym for p in self.open.values()):
+                found.add(sym)
+        self._foreign_read = (now, found)
+        self.foreign_syms = found
+        return found
+
+    def leaves_symbol_alone(self, symbol: str) -> bool:
+        """True when nothing may be sent for this symbol: something foreign is on it, or the venue did not say."""
+        found = self.venue_foreign_symbols()
+        if found is None:
+            log(f"SKIP {symbol}: positions unreadable, nothing changed", every=30.0, key=f"foreign?:{symbol}")
+            return True
+        if symbol in found:
+            log(f"SKIP {symbol}: foreign position or order, left alone", every=60.0, key=f"foreign:{symbol}")
+            return True
+        return False
+
     def ensure_max_leverage(self, symbol: str, force: bool = False) -> int:
         """Actively set this symbol to its exchange max long/short. Cached, no GET spam."""
         c = self.contracts.get(symbol)
@@ -1498,6 +1542,8 @@ class Pulse:
                 # current can be 500 while pair max is 10 — must POST down
             elif applied >= mx > 0 and not force:
                 return applied
+        if self.leaves_symbol_alone(symbol):
+            return applied
         want = tgt
         ok_both = True
         for side in ("LONG", "SHORT"):
@@ -3913,7 +3959,9 @@ class Pulse:
                 return
 
     def occupying(self, sym: str, side: str = "", pack: str = "", set_id: str = "") -> bool:
-        """Exchange exposure is aggregated by symbol and direction."""
+        """Exchange exposure is aggregated by symbol and direction. A symbol with a foreign position or order is taken in both directions."""
+        if sym in self.__dict__.get("foreign_syms", ()):
+            return True
         if self.exec_stage_enabled() and side:
             key = self.position_key(sym, side)
             has_intent = any(intent["symbol"] == sym and intent["side"] == side.upper()
@@ -4199,6 +4247,8 @@ class Pulse:
         strict_budget = self.strict_entry_budget()
         notional = qty * px
         if notional > self.max_book_notional() * 1.02:
+            return
+        if self.leaves_symbol_alone(sym):
             return
         self.ensure_max_leverage(sym)
         lev = self.leverage_for(c)
@@ -7373,6 +7423,7 @@ class Pulse:
             self.rest_position_slot(pos, 90.0)
         self.ignored_foreign = len(foreign)
         self.foreign_slots = foreign
+        self.venue_foreign_symbols(max_age=0.0)
         book_slots = {self.position_key(pos.symbol, pos.side) for pos in self.open.values()}
         missing = book_slots - live
         issues = [f"book-only {slot}" for slot in sorted(missing)]

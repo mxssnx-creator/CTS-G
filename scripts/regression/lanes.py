@@ -53,6 +53,10 @@ class _Venue:
         self.price = lambda: 100.0         # set to the current tick once the Pulse exists
 
     def get(self, path, extra=None):
+        if path.endswith("/user/positions"):
+            return {"code": 0, "data": []}
+        if path.endswith("/trade/openOrders"):
+            return {"code": 0, "data": {"orders": []}}
         return {"code": 0, "data": {"balance": {"equity": "1000", "availableMargin": "900"}, "maxLongLeverage": "50",
                                     "maxShortLeverage": "50", "longLeverage": "50", "shortLeverage": "50"}}
 
@@ -1015,7 +1019,8 @@ class _FilledOrderVenue(_Venue):
 
     def get(self, path, extra=None):
         if path.endswith("/user/positions"):
-            return {"code": 0, "data": [] if self.flat else [{"symbol": SYM, "positionSide": "LONG", "positionAmt": "1"}]}
+            return {"code": 0, "data": [] if self.flat or not any(p.endswith("/trade/order") for p, _ in self.posts)      # nothing held before our own entry
+                    else [{"symbol": SYM, "positionSide": "LONG", "positionAmt": "1"}]}
         if path.endswith("/trade/order"):
             oid = str((extra or {}).get("orderId") or "")
             st = "FILLED" if oid == self.filled_oid else "NEW"

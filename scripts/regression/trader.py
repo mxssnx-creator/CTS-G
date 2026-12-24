@@ -270,6 +270,10 @@ class _StubExchange:
         self.requested = requested
 
     def get(self, path, extra=None):
+        if path.endswith("/user/positions"):
+            return {"code": 0, "data": []}
+        if path.endswith("/trade/openOrders"):
+            return {"code": 0, "data": {"orders": []}}
         return {"code": 0, "data": {"balance": {"equity": "100", "availableMargin": "50"}, "maxLongLeverage": "150",
                                     "maxShortLeverage": "150", "longLeverage": "150", "shortLeverage": "150"}}
 
@@ -3954,3 +3958,58 @@ def blocked_gates_recover_on_paper_results_after_their_last_executed_one():
 
 
 CHECKS.append(("trader.blocked-gates-recover-on-paper-results-after-their-last-executed-one", blocked_gates_recover_on_paper_results_after_their_last_executed_one))
+
+
+def foreign_positions_and_orders_are_never_touched():
+    """Owner 2026-12-24 "fremde Positionen ignorieren und nicht beeinflussen": on a symbol with a position or an order that is not ours the engine sends
+    nothing (no leverage, no margin mode, no entry in either direction); an unreadable account changes nothing either; a free symbol works as before."""
+    class Venue(_EntryBudgetVenue):
+        def __init__(self, positions, orders, readable=True):
+            super().__init__()
+            self.positions, self.orders, self.readable = positions, orders, readable
+
+        def get(self, path, extra=None):
+            if path.endswith("/user/positions"):
+                return {"code": 0, "data": self.positions} if self.readable else {"code": 100410, "msg": "rate limit"}
+            if path.endswith("/trade/openOrders"):
+                return {"code": 0, "data": {"orders": self.orders}}
+            got = super().get(path, extra)
+            if path.endswith("/trade/leverage"):
+                got["data"].update(longLeverage="10", shortLeverage="10")      # below the maximum: the engine would raise it
+            return got
+
+    held = [{"symbol": "BTC-USDT", "positionSide": "LONG", "positionAmt": "5", "avgPrice": "100", "leverage": 10}]
+    one_way = [{"symbol": "BTC-USDT", "positionSide": "BOTH", "positionAmt": "5", "avgPrice": "100", "leverage": 10}]
+    stop = [{"symbol": "BTC-USDT", "orderId": "9", "type": "STOP_MARKET", "positionSide": "LONG", "stopPrice": "90"}]
+
+    def run(positions, orders, readable, action):
+        def go():
+            sym = "BTC-USDT"
+            venue = Venue(positions, orders, readable)
+            p = pt.Pulse(venue, {sym: pt.Contract(sym, 0.001, 0.001, 3, 2, 0.1, 150)})
+            p.boot_ts, p.halted, p.available, p.equity = 0.0, False, 100.0, 100.0
+            p.size_pct, p.volume_factor, p.size_max = 1.0, 5.0, 25.0
+            p.px[sym] = 100.0
+            p.control_orders = False
+            p.sets.use_historic_gate = False
+            st = types.SimpleNamespace(id="indications:L:1m:sl1.00:st5", pack="indications", kind="base", step=5, idx=0, sl_ratio=1.0, trail_key="",
+                                       trail_arm=0.0, trail_give=0.0, hold_bars=0)
+            p._scope_choice = lambda pack, side=0, symbol="": (st, "pos", "")
+            p.sets.lane_fracs = lambda _st: (0.01, 0.015)
+            p.entry_sense = lambda *a, **k: None
+            venue.posts.clear()
+            if action == "lev":
+                p.ensure_max_leverage(sym, force=True)
+            else:
+                p.place(sym, action, "set:indications:x", 0.9)
+            return [path.rsplit("/", 1)[-1] for path, _ in venue.posts]
+        return _isolated(go)
+    got = {f"{label}/{action}": run(positions, orders, readable, action)
+           for label, positions, orders, readable in (("position", held, [], True), ("one-way", one_way, [], True), ("order", [], stop, True), ("unreadable", [], [], False))
+           for action in ("lev", 1, -1)}
+    free = {action: run([], [], True, action) for action in ("lev", 1, -1)}
+    ok = not any(got.values()) and "leverage" in free["lev"] and all("order" in free[a] for a in (1, -1))
+    return ok, f"sent on foreign / unreadable: { {k: v for k, v in got.items() if v} }; sent on a free symbol: {free}"
+
+
+CHECKS.append(("trader.foreign-positions-and-orders-are-never-touched", foreign_positions_and_orders_are_never_touched))
