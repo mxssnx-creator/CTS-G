@@ -8,6 +8,9 @@
   Measured, identical results: trade sim of 12 h, 4 symbols, new floor rules 829.9 s / 840 MB -> 49.0 s / 374 MB. A second pass on the stage walk, 16,000 recorded calls of a real
   run: 18.6 s -> 3.3 s (a floor is fitted only when an order's PF lies between the lowest and highest candidate; an order one window refused is not asked by the others; a fit is kept
   by the rows it reads, so a history that lost its oldest orders finds it again). `signal_packs` builds the widest window of a minute once and slices the others.
+  **Defect fixed (kernel, live too):** a Set whose stages split into ten thousands of different order lists compared each list with all before it: one Set
+  (`general:L:1m:sl1.25:st5`, 2,587 orders) held a worker for over 27 minutes; lists are found by hash now, 0.99 s, same answers on 140 variants of that history (check
+  `native.a-set-with-very-many-stage-paths-is-judged-in-seconds`).
   **Workers:** the simulator allowed 8 GB a worker and so ran one; with the kernels a worker was measured at 1.15 GB, `sim_workers.worker_bytes` follows that (Python only: 8 GB as before).
   With more than one worker two defects showed (the path had never run): a worker with over 64 KB of results waited for a reader that waited for its exit, and stage rows
   were repeated per worker; one and three workers now give the same report (check `replay-provenance.the-event-driven-gate-...`). Auto-floor training pairs come from the kernel

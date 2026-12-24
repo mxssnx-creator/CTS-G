@@ -213,9 +213,36 @@ def grids_equal():
             f"{queries} queries ({ready} ready, {kinds} rule combinations): counts, path, evidence, streams, floors, validity; seeds differing {diff}")
 
 
+MANY_PATHS = """
+import random, stage_grid as g
+rng, t, m, rows = random.Random(3), 0.0, 0.0, []
+for _ in range(1200):
+    t += 60.0 * rng.randint(1, 9)
+    m = .985 * m + rng.gauss(0, .2)
+    rows.append((t, t - 60.0 * rng.randint(1, 120), .0038 if rng.random() < .74 + .05 * m else -.0062))
+h = g.StageHistory(g.StageGrid.from_settings({"enabled": True}), *zip(*rows), 32 * 3600.0, lambda _: 1.24, None,
+                   window_auto=g.WindowAuto(1.24, 20, tuple(round(1.02 + .02 * k, 2) for k in range(13)), .05, 0.0, 0))
+r = h.evaluate(rows[-1][0] + 1, streams=True, limit=200)
+print(r.ready, r.counts[-1].evaluated)
+"""
+
+
+def many_paths():
+    """One history whose stages split into ten thousands of orders lists: every list was compared with all before it, so a single Set of a real 20-symbol week
+    held a simulator worker for over 27 minutes (0.99 s with the lists found by hash; this one: over 70 s against about 1 s)."""
+    if missing():
+        return missing()
+    try:
+        r = subprocess.run([sys.executable, "-B", "-c", MANY_PATHS], cwd=PULSE, capture_output=True, text=True, timeout=45)
+    except subprocess.TimeoutExpired:
+        return False, "one evaluation took over 45 s"
+    return r.stdout.split() == ["True", "2758000"], (r.stdout or r.stderr[-300:]).strip()
+
+
 CHECKS = [("native.the-engine-runs-without-the-kernels", runs_without),
           ("native.lane-scan-trades-the-same-orders-as-python", scans_equal),
           ("native.indicator-helpers-equal-python", indicators_equal),
           ("native.stage-walk-equals-python", grids_equal),
+          ("native.a-set-with-very-many-stage-paths-is-judged-in-seconds", many_paths),
           ("native.floor-and-sl-learning-equal-python", learners_equal),
           ("native.simulator-workers-follow-the-measured-size", workers_fit)]

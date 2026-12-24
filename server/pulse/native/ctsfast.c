@@ -432,8 +432,9 @@ typedef struct {
     int *ids, *neg, *pos, *lo, *hi;
     double *t, *v, *e, *g, *l;
     uint64_t *h1, *h2, hash;
-    Block **blocks;
-int *back; } Tape;
+    Block **blocks; int *back;
+    struct Walk *walks;                                          /* the walks that started on this tape */
+} Tape;
 typedef struct { int lng, shrt, last, last_neg, short_neg; } Win;
 typedef struct { int depth, lng, start, count; } Rules;
 typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; } Count;
@@ -445,8 +446,8 @@ typedef struct {
     int has_base_cap, risk, minimum, every, max_obs, floors_n[STAGE_N];
     double fallback[STAGE_N], *floors[STAGE_N];
     const double *cands; int cands_n;
-    Tape **tapes; int tapes_n, tapes_cap;
-    Walk *walks; uint64_t *base_mask; int streams; uint64_t seed1, seed2;
+    Tape **tapes; int tapes_n, tapes_cap;                        /* open addressing by a tape's hash: one call can build ten thousands of tapes */
+    uint64_t *base_mask; int streams; uint64_t seed1, seed2;
 } Ctx;
 typedef struct { uint64_t a, b; double v; } Fit;
 #define FITS (1u << 20)             /* 24 MB, touched as used: thousands of Sets share it */
@@ -507,6 +508,7 @@ static double stage_floor(double base, int depth, double increase, double cap) {
     cap = PMAX(base, cap);
     return PMIN(f, cap);
 }
+static void seat(Tape **at, int cap, Tape *t) { unsigned h = (unsigned)(t->hash >> 20) & (cap - 1); while (at[h]) h = (h + 1) & (cap - 1); at[h] = t; }
 static Tape *tape_new(Ctx *x, const Tape *from, const int *rows, int n, int depth, int capped, uint64_t hash) {
     Tape *t = take(&x->mem, sizeof(Tape));                       /* rows: positions in `from` */
     if (!t) return NULL;
@@ -523,13 +525,13 @@ static Tape *tape_new(Ctx *x, const Tape *from, const int *rows, int n, int dept
         up &= v > NEG_EPS; down &= v < -NEG_EPS;
     }
     t->sign = up ? 1 : down ? -1 : 0;
-    if (x->tapes_n == x->tapes_cap) {
-        Tape **more = take(&x->mem, 2 * (x->tapes_cap + 32) * sizeof(Tape *));
+    if (2 * x->tapes_n >= x->tapes_cap) {
+        int cap = x->tapes_cap ? 2 * x->tapes_cap : 64; Tape **more = take(&x->mem, cap * sizeof(Tape *));
         if (!more) return NULL;
-        if (x->tapes_n) memcpy(more, x->tapes, x->tapes_n * sizeof(Tape *));
-        x->tapes = more; x->tapes_cap = 2 * (x->tapes_cap + 32);
+        for (int i = 0; i < x->tapes_cap; i++) if (x->tapes[i]) seat(more, cap, x->tapes[i]);
+        x->tapes = more; x->tapes_cap = cap;
     }
-    x->tapes[x->tapes_n++] = t;
+    seat(x->tapes, x->tapes_cap, t); x->tapes_n++;
     return t;
 }
 static int decisions(Ctx *x, Tape *t) {                          /* the closes each entry could see */
@@ -769,8 +771,9 @@ static Tape *child_of(Ctx *x, Tape *t, const uint64_t *mask) {
     int *rows = take(&x->mem, n * sizeof(int) + 8), k = 0; uint64_t h = 0;
     if (!rows) return NULL;
     for (int i = 0; i < words; i++) for (uint64_t b = mask[i]; b; b &= b - 1) { rows[k] = i * 64 + __builtin_ctzll(b); h = mix(h, t->ids[rows[k]], K1); k++; }
-    for (int i = 0; i < x->tapes_n; i++) {
-        Tape *o = x->tapes[i]; int same = o->n == n && o->hash == h && o->depth == depth && !o->capped;
+    unsigned at = (unsigned)(h >> 20) & (x->tapes_cap - 1);
+    for (Tape *o; (o = x->tapes[at]); at = (at + 1) & (x->tapes_cap - 1)) {
+        int same = o->n == n && o->hash == h && o->depth == depth && !o->capped;
         for (int j = 0; same && j < n; j++) same = o->ids[j] == t->ids[rows[j]];
         if (same) return o;
     }
@@ -785,7 +788,7 @@ static const Rules *rules_of(const Ctx *x, int depth, int lng) {
     return NULL;
 }
 static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
-    for (Walk *w = x->walks; w; w = w->next) if (w->tape == t && w->depth == depth && w->lng == lng) return w;
+    for (Walk *w = t->walks; w; w = w->next) if (w->depth == depth && w->lng == lng) return w;
     Walk *res = take(&x->mem, sizeof(Walk)); const Rules *rs = rules_of(x, depth, lng);
     if (!res || !rs) { x->mem.failed = 1; return NULL; }
     res->tape = t; res->depth = depth; res->lng = lng;
@@ -835,7 +838,7 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
             memcpy(res->path + 1, n->path, (STAGE_N - 1) * sizeof(int));
         }
     }
-    res->next = x->walks; x->walks = res;
+    res->next = t->walks; t->walks = res;
     return res;
 }
 static double dd_until(const Ctx *x, const Tape *t) {            /* StageHistory._dd_until: the first instant an open drawdown can change a Base risk block */
