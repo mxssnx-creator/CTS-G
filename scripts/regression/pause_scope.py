@@ -101,6 +101,16 @@ def step_one():
     return ok, f"gross targets {got}, up to 5 {got5}, every step {goty}; step 1 targets net {wins} % on {len(rows)} orders, smallest stop {stops:.3f} %"
 
 
-CHECKS = [("pause.win-and-loss-rest-by-type-range-and-direction", scopes),
+def ratio_ladder():
+    """minPfRatio against CTS-K-N's table: the unit tests of scripts/test_stage_grid.py, so the suite and its mutants ask them too."""
+    import unittest
+    import test_stage_grid
+    result = unittest.TestResult()
+    unittest.defaultTestLoader.loadTestsFromTestCase(test_stage_grid.RatioFloorTests).run(result)
+    return result.wasSuccessful() and result.testsRun >= 3, f"{result.testsRun} tests; {[str(t) + e[-200:] for t, e in result.failures + result.errors]}"
+
+
+CHECKS = [("step-pf.ratio-floors-follow-the-cts-k-n-ladder-per-stage", ratio_ladder),
+          ("pause.win-and-loss-rest-by-type-range-and-direction", scopes),
           ("pause.loss-rest-is-causal-and-off-without-its-key", causal),
           ("grid.step-one-earns-its-step-after-the-cost", step_one)]

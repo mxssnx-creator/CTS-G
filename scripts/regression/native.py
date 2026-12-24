@@ -27,7 +27,7 @@ def scans():
     b = book(stratSignals=False, exitIgnoreTp=True, trailTimeExit=False)
     diff = orders = lanes = 0
     for seed in (1, 2):
-        bars = walk(1500, seed)
+        bars = [[o, h * 1.05, lo * .95, *rest] if k % 37 == 0 else [o, h, lo, *rest] for k, (o, h, lo, *rest) in enumerate(walk(1500, seed))]      # some bars touch stop and target
         n, rng = len(bars), random.Random(seed)
         dirs = [rng.choice((1, -1)) if rng.random() < .2 else 0 for _ in bars]
         confs = [1.0] * n
@@ -38,14 +38,17 @@ def scans():
                    "trail_armed_free": scratch == 10}
             for st in b.by_idx[::29]:
                 rows = [(t0 + 60.0 * k, rng.gauss(0, .003)) for k in range(100, n, 9)]
-                pre = ([t for t, _ in rows], *se.prefix_sums([v for _, v in rows]))
-                choice = lambda: se.BarChoice([(0, rows), (17, rows)], [pre, pre], t0, 20, 1, .5, 3600.0)
+                other = [(t + 60.0 * rng.randint(0, 5), rng.gauss(0, .003)) for t, _ in rows]
+                other.sort()
+                pre = [([t for t, _ in r], *se.prefix_sums([v for _, v in r])) for r in (rows, other)]
+                choice = lambda: se.BarChoice([(0, rows), (17, other)], pre, t0, 20, 1, 1.02, 3600.0)
+                own_hold = rng.choice((0, 9, 45))
 
                 def one():
                     out = []
                     for sel, hold in ((None, None), (choice(), None), (choice(), choice())):
                         lane = se.SetLane(st, "X-USDT")
-                        lane.pause, lane.pause_loss = 4, 6
+                        lane.pause, lane.pause_loss, lane.hold = 4, 6, own_hold
                         if sel is not None:
                             lane.choose_loss = choice()
                         got = lane.scan(60, n, bars, dirs, confs, True, cfg, cands[st.side], se.BarIndex(bars), select_pause=sel, select_hold=hold)
@@ -103,7 +106,7 @@ def grids():
         auto = g.WindowAuto(rng.choice((1.08, 1.2)), 6, tuple(round(1 + .02 * k, 2) for k in range(1, 14)), .05, rng.choice((0.0, .6)), rng.choice((0, 12, 25)))
         extra = {"window_auto": auto, "stage_increase": rng.choice((0.0, .1)), "stage_cap": 1.27, "base_floor_cap": rng.choice((None, 1.05))}
         kinds.add((mode, auto.refit_every > 0, extra["stage_increase"] > 0, extra["base_floor_cap"] is not None))
-        times = sorted(float(int(rng.uniform(rows[n // 2][0], rows[-1][0] + 7200))) for _ in range(4))
+        times = sorted(float(int(rng.uniform(rows[n // 2][0], rows[-1][0] + 7200))) for _ in range(2)) + [rows[-n // 5][0], rows[-1][0]]           # also at the very second of a close
 
         def one():
             out = []

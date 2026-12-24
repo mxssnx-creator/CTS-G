@@ -1358,6 +1358,9 @@ class RatioFloorTests(unittest.TestCase):
               (10, 4): (1.4, 1.44, 1.484, 1.5324), (18, 4): (1.72, 1.792, 1.8712, 1.9583), (2, 1): (1.02, 1.022, 1.0242, 1.0266),
               (50, 10): (6.0, 6.5, 7.05, 7.655)}
 
+    def test_the_same_ratio_moves_auto_from_orders_to_pf(self):
+        self.assertEqual([auto_set_pf.ratio_orders_factor(r) for r in (1, 4, 7, 10)], [.9, .6, .3, 0.0])
+
     def test_ladder_equals_cts_k_n(self):
         for (step, ratio), want in self.LADDER.items():
             base = auto_set_pf.ratio_floor(step * .1, ratio)
@@ -1413,7 +1416,8 @@ class RatioFloorTests(unittest.TestCase):
                 lo, hi = history.root.indices(history.entries[i])
                 if hi - offset - lo >= size and history.root.test(size, hi - offset, kind, history.entries[i], offset) is not None:
                     scalar |= 1 << i
-            self.assertEqual(history.root.vector_mask(size, offset, kind), scalar, (size, offset, kind))
+            if sg.np is not None:                 # without numpy only the scalar path exists
+                self.assertEqual(history.root.vector_mask(size, offset, kind), scalar, (size, offset, kind))
 
 
 if __name__ == "__main__":
