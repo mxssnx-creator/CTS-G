@@ -2235,6 +2235,9 @@ function SettingsPage() {
                 <Slider label="Exit Set hold" value={overlay.exitSetHoldBars} min={0} max={720} step={30} unit="min" hint="time exit of Exit Sets (no TP); 0 = the global time stop" onChange={(v) => patch("exitSetHoldBars", v)} />
                 <Toggle label="Time exit on trailing Sets (on by default; off: no max hold, they leave by stop and trail only)" on={overlay.trailTimeExit} onChange={(v) => patch("trailTimeExit", v)} />
                 <Slider label="Trailing Sets' own max hold" value={overlay.trailHoldBars} min={0} max={1440} step={30} unit="min" hint="with the time exit on: 0 = the global time stop" onChange={(v) => patch("trailHoldBars", v)} />
+                <Toggle label="Trailing stop moves once per completed 1m candle (off: on every tick live, which the replay cannot prove)" on={overlay.trailOnClose} onChange={(v) => patch("trailOnClose", v)} />
+                <SwitchedOff label="TP steps switched off" value={overlay.tpStepsOff.join(", ")} placeholder="e.g. 5, 7, 19" onSave={(xs) => patch("tpStepsOff", xs.map(Number).filter((k) => Number.isInteger(k) && k >= 1))} />
+                <SwitchedOff label="Indication directions switched off" value={overlay.packSidesOff.join(", ")} placeholder="e.g. flow:L, reversion:S" onSave={(xs) => patch("packSidesOff", xs.filter((k) => /^.+:[LS]$/.test(k)))} />
                 <Toggle label="No time exit once a trail has armed (the max hold applies only while unarmed)" on={overlay.trailHoldArmedFree} onChange={(v) => patch("trailHoldArmedFree", v)} />
                 {(["micro", "minimal", "short", "normal", "long", "wide"] as const).map((rg) => {
                   const xs = overlay.slRatiosByRange?.[rg] ?? [];
@@ -3399,6 +3402,17 @@ function WindowChips({
       </div>
       {hint ? <span className="text-xs text-muted">{hint}</span> : null}
     </div>
+  );
+}
+
+/** A comma separated list saved when the field is left. */
+function SwitchedOff({ label, value, placeholder, onSave }: { label: string; value: string; placeholder: string; onSave: (xs: string[]) => void }) {
+  return (
+    <label className="block text-xs text-muted">
+      {label}
+      <input key={value} defaultValue={value} placeholder={placeholder} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-bg2 px-3 font-mono text-xs text-fg"
+        onBlur={(e) => { if (e.target.value !== value) onSave(e.target.value.split(",").map((x) => x.trim()).filter(Boolean)); }} />
+    </label>
   );
 }
 

@@ -93,7 +93,7 @@ def _book(**extra):
 def _replay_cfg(b):
     return {"entry_conf": b.entry_conf, "time_bars": b.hist_time_bars, "scratch_bars": b.scratch_bars,
             "scratch_min": b.scratch_min, "cooldown": b.cooldown_bars, "cost_pct": b.cost_pct,
-            "honor_tp": bool(getattr(b, "hist_honor_tp", True)), "sl_floor_steps": b.sl_min_steps}
+            "honor_tp": bool(getattr(b, "hist_honor_tp", True)), "sl_floor_steps": b.sl_min_steps, "trail_on_close": b.trail_on_close}
 
 
 def _scaled(bars, i):
@@ -173,10 +173,12 @@ def live(b, st, bars, i, d, others=False, on_cycle=None, dca=None, after_open=No
             for bi in range(i + 1, len(bars)):
                 o_, h_, l_, c_ = (float(x) for x in bars[bi][:4])
                 ticks = (o_, l_, h_, c_) if side > 0 else (o_, h_, l_, c_)
+                if len(bars[bi]) > 5:                    # a candle with its own path: two ticks between open and close
+                    ticks = (o_, *bars[bi][5], c_)
                 for k, (dt, px) in enumerate(zip((1.0, 20.0, 40.0, 60.0), ticks)):
                     clock.t = T_BASE + bi * 60.0 + dt
                     if k == 3:
-                        p.last_closed_1m = {SYM: (int((T_BASE + bi * 60.0) // 60), c_)}
+                        p.last_closed_1m = {SYM: (int((T_BASE + bi * 60.0) // 60), c_, h_, l_)}
                     p.px[SYM] = px
                     p.manage()
                     if dca is not None and SYM in p.open:
@@ -323,6 +325,42 @@ def trailing_does_not_assume_intrabar_extreme_order():
             if len(rows) != 1 or rows[0]["exit_i"] != exit_i or abs(rows[0]["exit_px"] - px) > 1e-9 or rows[0]["reason"] != "sl":
                 bad.append((side, label, rows))
     return not bad, f"cases={len(fixtures)} x four paths; mismatches={bad[:2]}"
+
+
+def a_trail_moves_once_per_candle_in_replay_and_live():
+    """trailOnClose: a trailing stop raised by a candle is in place at that candle's close. A close beyond it exits at that close, never at the better
+    price "extreme minus give"; an intrabar spike and fall no close confirms does not trail. Live gives the replay's bar and reason on random series, whose candles
+    are wider than the give, with the price of an exit on a close equal to it."""
+    ov = {"exitIgnoreTp": True, "trailOnClose": True, "trailMinStep": 3}
+    rng, bad, same, closes, spikes = random.Random(11), [], 0, 0, 0
+    sets = [st for st in _book(**ov).by_idx if st.kind == "trail" and st.pack == "indications" and st.trail_arm <= 0.8]
+    for n in range(120):
+        st, d, px, bars = sets[n % len(sets)], 1 if n % 2 else -1, 100.0, []
+        for _ in range(160):
+            o_ = px
+            px *= 1 + rng.gauss(0, 0.005)
+            bars.append([o_, max(o_, px) * (1 + abs(rng.gauss(0, 0.0015))), min(o_, px) * (1 - abs(rng.gauss(0, 0.0015))), px, 1.0])
+        bars = _scaled(bars, 5)
+        _, rep = replay(_book(**ov), st, bars, 5, d)
+        _, liv, _ = live(_book(**ov), st, bars, 5, d)
+        if not _same_exit(rep, liv, bars):
+            bad.append((st.id, d, rep and (rep["reason"], rep["exit_i"], rep["exit_px"]), liv))
+        else:
+            same += 1
+        if rep and rep["reason"] == "sl" and rep["exit_px"] == bars[rep["exit_i"]][3]:
+            closes += 1
+            bad += [] if abs(liv[2] - rep["exit_px"]) < 1e-9 else [("price", st.id, rep["exit_px"], liv)]
+    st = sets[0]
+    spike = [[100.0, 100.01, 99.99, 100.0, 1.0]] * 6 + [[100.0, 101.0, 99.99, 100.0, 1.0]] + [[100.0, 100.01, 99.99, 100.0, 1.0]] * 3
+    _, rep = replay(_book(**ov), st, spike, 5, 1)
+    _, old = replay(_book(**{**ov, "trailOnClose": False}), st, spike, 5, 1)
+    honest = rep and rep["exit_px"] == 100.0 and old and old["exit_px"] > 100.3
+    # the candle runs past the arm, falls back by more than the give and closes at its high: no completed candle was ever beyond a stop
+    dip = [[100.0, 100.01, 99.99, 100.0, 1.0]] * 6 + [[100.0, 101.0, 99.99, 101.0, 1.0, (101.0, 100.05)], [101.0, 101.0, 100.99, 101.0, 1.0]]
+    _, rep_dip = replay(_book(**ov), st, dip, 5, 1)
+    _, liv_dip, _ = live(_book(**ov), st, dip, 5, 1)
+    honest = honest and rep_dip is None and liv_dip is None
+    return not bad and closes >= 5 and bool(honest), f"{same} equal exits, {closes} on a close; spike books {rep and rep['exit_px']} (off: {old and old['exit_px']}); dip {rep_dip and rep_dip['reason']}/{liv_dip}; mismatches={bad[:3]}"
 
 
 def set_lane_matches_the_replay_on_random_series():
@@ -1461,6 +1499,7 @@ def a_parent_opens_at_the_carried_stack_level_and_each_add_is_one_partial():
 
 CHECKS = [
     ("trader.lanes-parity-rule-by-rule", set_lane_matches_the_replay_rule_by_rule),
+    ("trader.lanes-a-trail-moves-once-per-candle-in-replay-and-live", a_trail_moves_once_per_candle_in_replay_and_live),
     ("trader.configured-scratch-reaches-replay-and-live", configured_scratch_threshold_reaches_replay_and_live),
     ("trader.trailing-intrabar-order-is-causal", trailing_does_not_assume_intrabar_extreme_order),
     ("trader.lanes-parity-random-series", set_lane_matches_the_replay_on_random_series),

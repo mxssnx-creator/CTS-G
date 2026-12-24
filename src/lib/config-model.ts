@@ -661,6 +661,9 @@ export type PulseOverlay = {
   setTrailingDistance: "dynamic" | "fixed" | "both";
   trailHoldBars: number;
   trailHoldArmedFree: boolean;
+  trailOnClose: boolean;
+  tpStepsOff: number[];
+  packSidesOff: string[];
   exitPfWindow: number;
   exitDeactN: number;
   exitMinPf: number;
@@ -1032,6 +1035,9 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   setTrailingDistance: "dynamic",
   trailHoldBars: 0,
   trailHoldArmedFree: false,
+  trailOnClose: true,
+  tpStepsOff: [],
+  packSidesOff: [],
   exitPfWindow: 8,
   exitDeactN: 25,
   exitMinPf: 1.25,
@@ -1346,6 +1352,9 @@ export type CtsSettings = {
   setTrailingDistance?: PulseOverlay["setTrailingDistance"];
   trailHoldBars?: number;
   trailHoldArmedFree?: boolean;
+  trailOnClose?: boolean;
+  tpStepsOff?: unknown[];
+  packSidesOff?: unknown[];
   exitPfWindow?: number;
   exitDeactN?: number;
   exitMinPf?: number;
@@ -1998,6 +2007,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     setTrailingDistance: cts.setTrailingDistance ?? "dynamic",
     trailHoldBars: Math.max(0, Math.min(4320, num(cts.trailHoldBars, 0))),
     trailHoldArmedFree: cts.trailHoldArmedFree === true,
+    trailOnClose: cts.trailOnClose === true,
+    tpStepsOff: Array.isArray(cts.tpStepsOff) ? cts.tpStepsOff.map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= TP_STEP_MAX) : [],
+    packSidesOff: Array.isArray(cts.packSidesOff) ? cts.packSidesOff.map(String).filter((k) => /^.+:[LS]$/.test(k)) : [],
     exitPfWindow: num(cts.exitPfWindow, 15),
     exitDeactN: num(cts.exitDeactN, 25),
     exitMinPf: pfFloor(num(cts.exitMinPf, GATE_MIN_PF_DEFAULT)),

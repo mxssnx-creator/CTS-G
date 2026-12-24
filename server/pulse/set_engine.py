@@ -97,7 +97,7 @@ from indication_engine import (
 from indication_extra import (FAMILY_WINDOW as EXTRA_WINDOW, LOOKBACK as EXTRA_LOOKBACK, extra_votes,
                               known as extra_known, thin_signals, window_of)
 import fastcore
-from risk_variants import fixed_trail, parse_trail, trail_grid, trailing_stop
+from risk_variants import TRAIL_ARM_MAX, TRAIL_GIVE_MAX, fixed_trail, parse_trail, trail_grid, trailing_stop
 from indication_config import source_name, expand as expand_indication_configs
 import signal_packs
 
@@ -2045,6 +2045,18 @@ class SteppedChoice(BarChoice):
 SCAN_REASONS = ("sl", "tp", "time", "scratch+")
 
 
+def set_trail(raw: Any) -> Tuple[float, float]:
+    """(arm, give) of an explicit trailVariants entry. parse_trail holds the Exit lane's bounds (arm to 1.5, give to 0.5 %) and turned "3.0:2.0" into 1.5:0.5
+    without a word; a Set may trail up to TRAIL_DISTANCE_LIMIT_PCT."""
+    try:
+        arm, give = (float(x) for x in str(raw).split(":", 1))
+    except ValueError:
+        return parse_trail(raw)
+    if math.isfinite(arm) and math.isfinite(give) and 0 < give <= arm <= TRAIL_DISTANCE_LIMIT_PCT + 1e-9 and (arm > TRAIL_ARM_MAX or give > TRAIL_GIVE_MAX):
+        return round(arm, 2), round(give, 2)
+    return parse_trail(raw)
+
+
 class SetLane:
     """One (Set, symbol) trade state machine. The only implementation of the bar loop: the engine
     replay (SetBook._replay_symbol) and the streaming simulator both call step()."""
@@ -2103,7 +2115,7 @@ class SetLane:
                     trail = o.get("trail")
                     close = float(bar[3])
                     if trail is not None and (close <= trail if side > 0 else close >= trail):
-                        why, px = "sl", trail
+                        why, px = "sl", close if cfg.get("trail_on_close") else trail
                 elif side > 0:
                     o["peak"] = max(o["peak"], float(bar[1]))
                 else:
@@ -2155,7 +2167,7 @@ class SetLane:
         n, ei, xi, why, side, ep, xp, raw, o, cool = lib.scan(
             *acc._columns, acc.view("i", cand), acc.view("b", dirs), win, loss, hold, i0, i1, int(self.cool), int(cfg["cooldown"]),
             int(cfg["time_bars"] if select_hold is not None else self.hold or cfg["time_bars"]), int(cfg["scratch_bars"]), int(self.pause), int(self.pause_loss),
-            bool(cfg["honor_tp"] if self.honor is None else self.honor), self.use_trail, bool(self.fixed_gap), bool(cfg.get("trail_armed_free")),
+            bool(cfg["honor_tp"] if self.honor is None else self.honor), self.use_trail, bool(self.fixed_gap), bool(cfg.get("trail_armed_free")) | (bool(cfg.get("trail_on_close")) << 1),
             float(cfg["scratch_min"]), cost_frac, max(sl_floor, self.sl_base), target_frac(self.tp_frac, cost_frac, self.tp_add_cost), self.arm, self.give)
         self.cool = cool
         if o is not None:
@@ -2201,6 +2213,7 @@ class SetLane:
                      "reason": SCAN_REASONS[w], "pnl_pct": g, "pnl": net_pnl_pct(g, cost), "hold_s": (z - a) * BAR_S, "hold_bars": z - a}
                     for a, z, w, d, e, x, g in zip(*columns)]
         time_bars = self.hold or cfg["time_bars"]
+        on_close = bool(cfg.get("trail_on_close"))             # trailOnClose: a stop raised by this candle is first in place at its close
         armed_free = bool(cfg.get("trail_armed_free"))        # trailHoldArmedFree: an armed trail has no time exit (the walk path; the lookup path runs only unarmed)
         scratch_bars = cfg["scratch_bars"]
         scratch_min = cfg["scratch_min"]
@@ -2351,7 +2364,7 @@ class SetLane:
                                     t = trailing_stop(side, entry, peak, give, fixed_gap)
                                     trail = t if trail is None else min(trail, t)
                             if trail is not None and (close <= trail if side > 0 else close >= trail):
-                                why, px = "sl", trail
+                                why, px = "sl", close if on_close else trail
                         elif side > 0:
                             peak = max(peak, high)
                         else:
@@ -2853,6 +2866,9 @@ class SetBook:
         self.trail_time_exit = True
         self.trail_hold_bars = 0
         self.trail_armed_free = False
+        self.trail_on_close = False
+        self.tp_steps_off: frozenset = frozenset()
+        self.pack_sides_off: frozenset = frozenset()
         self.sl_low = False                                   # setSlLow: SL ratios 0.2 / 0.3 / 0.4 x TP on top of setSlRatios
         self.tp_ranges: Dict[str, bool] = dict(TP_RANGES_DEFAULT)   # tpRanges: the named TP ranges switched on (Micro .. Wide)
         self.trail_step_max = TRAIL_STEP_MAX                  # trailStepMax: the largest trailing arm in TP steps (22 = 2.2 %, up to TRAIL_STEP_CEIL)
@@ -2931,7 +2947,7 @@ class SetBook:
                               self.min_sl_distance_pct, self.micro_min_sl_pct, self.micro_min_trail_pct, self.trail_min_steps, self.hold_auto, getattr(self, "hold_auto_margin", HOLD_AUTO_MARGIN), self.lookback, self.hist_keep_last_complete,
                               self.min_bars, self.max_flat_share, self.max_jump, self.warmup,
                               self.max_modeled_stop_loss_pct, self.stop_cap_invalid,
-                              self.trail_armed_free, self.pack_ranges,
+                              self.trail_armed_free, self.trail_on_close, self.pack_ranges,
                               self.hold_auto_min, self.hold_auto_max, sorted(self.hold_range_try.items()), self.hold_auto_every, sorted(self.hold_range.items()),
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
                               self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high,
@@ -3161,6 +3177,12 @@ class SetBook:
         opt = num(ov, "exitOptSlPct", 0.30)
         self.opt_sl = opt / 100.0   # exitOptSlPct is percent
         self.min_step_cfg = clamp_step(ov.get("setMinStep") or ov.get("minStepRange") or STEP_MIN)
+        # tpStepsOff [steps] and packSidesOff ["pack:L", "pack:S"]: the TP steps and the indication directions the owner switched off. They were set on x01
+        # since 2026-11-27 and no engine code read them, so the switched-off Sets kept running (found 2026-12-24).
+        steps_off, sides_off = ov.get("tpStepsOff"), ov.get("packSidesOff")
+        self.tp_steps_off = frozenset(int(k) for k in (steps_off if isinstance(steps_off, (list, tuple)) else ()) if type(k) in (int, float) and k == int(k))
+        self.pack_sides_off = frozenset((str(x)[:-2], 1 if str(x).endswith(":L") else -1)
+                                        for x in (sides_off if isinstance(sides_off, (list, tuple)) else ()) if str(x)[-2:] in (":L", ":S"))
         self.tp_step_min = int(max(0, min(STEP_MAX, finite(ov.get("tpStepMin"), 0.0))))      # the TP / Exit Sets' lowest step (0 = setMinStep)
         self.step_max = clamp_step(ov.get("setStepMax") or STEP_DEFAULT_MAX, self.min_step_cfg, STEP_MAX)
         # tpAddCost: the TP steps up to this one earn their step on top of the PositionCost (target = step x 0.1 % + cost). Step 1 always does (owner
@@ -3259,6 +3281,11 @@ class SetBook:
         self.exit_set_hold_bars = int(max(0, min(720, finite(ov.get("exitSetHoldBars"), 0.0))))
         self.trail_time_exit = bool(ov.get("trailTimeExit", True))      # false: trailing Sets have no time exit (hold_bars_for -> HOLD_NEVER)
         self.trail_hold_bars = int(max(0, min(4320, finite(ov.get("trailHoldBars"), 0.0))))   # trailing Sets' own max hold in minutes; 0 = the global time stop
+        # trailOnClose (owner 2026-12-24 "fix all trailing problems"): the trailing stop moves once per completed candle, from that candle's extreme, and
+        # a close beyond the new stop exits at that close. Off: the replay booked such an exit at the stop itself, "candle high minus give", a price no
+        # order could have had, and live trailed on every tick; the shorter the give, the better the replay looked (arm / give 0.2 / 0.05 %: PF 0.68
+        # booked, 0.50 executable, 20 symbols x 20 days). On: replay, simulator and live follow the one rule a candle can prove.
+        self.trail_on_close = ov.get("trailOnClose") is True
         self.trail_armed_free = bool(ov.get("trailHoldArmedFree", False))  # the time exit applies only while a trailing Set's trail has not armed
         self.tp_ranges = tp_ranges_on(ov.get("tpRanges"))
         try:
@@ -3294,7 +3321,7 @@ class SetBook:
             # an explicit list obeys the overall minimum trailing distance too: a give under PositionCost + n steps is lifted
             gfloor = trail_floor_steps(self.trail_min_steps) * self.cost_pct
             seen_tr: Dict[str, Tuple[str, float, float]] = {}
-            for a_, g_ in (parse_trail(x) for x in raw_tr):
+            for a_, g_ in (set_trail(x) for x in raw_tr):
                 g2 = round(max(g_, gfloor), 4)
                 a2 = round(max(a_, g2), 4)
                 key = f"{a2:.2f}:{g2:.2f}"      # the trail_grid format: exact to the cent, so lifted variants never merge
@@ -3550,7 +3577,8 @@ class SetBook:
         # tpStepMin (owner 2026-11-15, "update min step defaults to make profit"): the TP Sets' lowest step, applied to this grid only, so the trailing
         # Sets' stop (_trail_mid_step, from setMinStep) does not move
         lo = max(lo, int(getattr(self, "tp_step_min", 0) or 0))
-        return [k for k in range(lo, hi + 1) if on.get(tp_range_of(k), True)]
+        off = getattr(self, "tp_steps_off", ())
+        return [k for k in range(lo, hi + 1) if on.get(tp_range_of(k), True) and k not in off]
 
     def _trail_mid_step(self) -> int:
         """The mid step whose TP sets the shipped trailing Sets' stop (TRAIL_SL_RATIO x that TP): the middle of setMinStep .. setStepMax within the shipped
@@ -3590,15 +3618,16 @@ class SetBook:
             by_idx.append(st)
             idx += 1
         sides = (1, -1) if self.direction_split else (0,)
-        for pack, side in [(p, sd) for p in self.packs for sd in sides]:
+        off_sides = getattr(self, "pack_sides_off", ())
+        for pack, side in [(p, sd) for p in self.packs for sd in sides if (p, sd) not in off_sides]:
             pack_i = self.packs.index(pack)
-            pack_steps = self.short_steps if pack == SHORT_PACK else self.steps
+            pack_steps = [k for k in self.short_steps if k not in self.tp_steps_off] if pack == SHORT_PACK else self.steps
             pr = self.pack_ranges.get(pack)
             pack_ratios = self.sl_grid_all
             pack_kinds = SET_KINDS
             if pr:
                 # an indicationConfigs entry: its own TP-step range, SL ratios and Set types for this indication
-                pack_steps = list(range(max(int(pr["lo"]), self.tp_step_min), int(pr["hi"]) + 1))
+                pack_steps = [k for k in range(max(int(pr["lo"]), self.tp_step_min), int(pr["hi"]) + 1) if k not in self.tp_steps_off]
                 pack_ratios = list(pr["ratios"])
                 pack_kinds = tuple(pr["kinds"])
             if self.price_distance_grid:
@@ -4718,6 +4747,7 @@ class SetBook:
             "honor_tp": bool(getattr(self, "hist_honor_tp", True)),
             "min_sl_distance_pct": self.min_sl_distance_pct,
             "trail_armed_free": bool(getattr(self, "trail_armed_free", False)),
+            "trail_on_close": bool(getattr(self, "trail_on_close", False)),
         }
         # per pack: directions, confidences and the bars where an entry is possible (shared by all its Sets)
         dirs: Dict[str, List[int]] = {}

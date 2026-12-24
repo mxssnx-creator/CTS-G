@@ -51,7 +51,7 @@ def main(run):
     config = {"entry_conf": book.entry_conf, "time_bars": book.hist_time_bars,
               "scratch_bars": book.scratch_bars, "scratch_min": book.scratch_min,
               "cooldown": book.cooldown_bars, "cost_pct": cost, "honor_tp": book.hist_honor_tp,
-              "min_sl_distance_pct": book.min_sl_distance_pct, "trail_armed_free": book.trail_armed_free}
+              "min_sl_distance_pct": book.min_sl_distance_pct, "trail_armed_free": book.trail_armed_free, "trail_on_close": book.trail_on_close}
     rows, missed = [], Counter()
     trades = run / "state" / "trades-bingx-x02.jsonl"
     for line in trades.read_text().splitlines() if trades.exists() else ():

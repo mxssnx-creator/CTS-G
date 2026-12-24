@@ -35,7 +35,7 @@ def scans():
         t0 = 1_700_000_040.0
         for scratch in (se.SCRATCH_NEVER, 10):
             cfg = {"entry_conf": .5, "time_bars": 240, "scratch_bars": scratch, "scratch_min": .0016, "cooldown": 3, "cost_pct": b.cost_pct, "honor_tp": True,
-                   "trail_armed_free": scratch == 10}
+                   "trail_armed_free": scratch == 10, "trail_on_close": seed == 2}
             for st in b.by_idx[::29]:
                 rows = [(t0 + 60.0 * k, rng.gauss(0, .003)) for k in range(100, n, 9)]
                 other = [(t + 60.0 * rng.randint(0, 5), rng.gauss(0, .003)) for t, _ in rows]

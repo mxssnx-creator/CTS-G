@@ -282,9 +282,10 @@ static PyObject *py_scan(PyObject *self, PyObject *args) {
     Py_ssize_t i0, i1; long long cool, cooldown, time_bars, scratch_bars, pause_win, pause_loss;
     int honor, trailing, fixed, armed_free;
     double scratch_min, cost, sl_frac, tp_frac, arm, give;
-    if (!PyArg_ParseTuple(args, "y*y*y*y*y*y*z*z*z*nnLLLLLLppppdddddd", &bo, &bh, &bl, &bc, &bcand, &bdirs, &bwin, &bloss, &bhold, &i0, &i1, &cool, &cooldown,
+    if (!PyArg_ParseTuple(args, "y*y*y*y*y*y*z*z*z*nnLLLLLLpppidddddd", &bo, &bh, &bl, &bc, &bcand, &bdirs, &bwin, &bloss, &bhold, &i0, &i1, &cool, &cooldown,
                           &time_bars, &scratch_bars, &pause_win, &pause_loss, &honor, &trailing, &fixed, &armed_free, &scratch_min, &cost, &sl_frac, &tp_frac,
                           &arm, &give)) return NULL;
+    const int on_close = armed_free >> 1; armed_free &= 1;       /* the two trailing switches share one argument */
     const double *O = bo.buf, *H = bh.buf, *L = bl.buf, *C = bc.buf;
     const int *cand = bcand.buf, *win = bwin.buf, *loss = bloss.buf, *hold = bhold.buf; const signed char *dirs = bdirs.buf;
     Py_ssize_t nc = bcand.len / sizeof(int), n = bh.len / sizeof(double), k = 0, m = 0, cap = 0;
@@ -330,7 +331,7 @@ static PyObject *py_scan(PyObject *self, PyObject *args) {
                         else trail = has_trail ? PMIN(trail, t) : t;
                         has_trail = 1;
                     }
-                    if (has_trail && (side > 0 ? close <= trail : close >= trail)) { r = 0; px = trail; }
+                    if (has_trail && (side > 0 ? close <= trail : close >= trail)) { r = 0; px = on_close ? close : trail; }
                 }
             }
             if (r < 0 && held >= tb && !(has_trail && armed_free)) { r = 2; px = close; }

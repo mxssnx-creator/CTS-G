@@ -323,6 +323,19 @@ def trailing_families_are_their_own_sets():
                 f"{lane_ok}; ids {id_ok}; stop within the 3 % limit {limit_ok}; trailStepMax 30 -> largest arm {arms} %")
 
 
+def switched_off_steps_and_directions_build_no_set():
+    """tpStepsOff and packSidesOff remove exactly the Sets they name, in every pack, and nothing else; an explicit trailVariants pair beyond the Exit lane's bounds is
+    built as written (it was cut to 1.5:0.5 without a word)."""
+    kw = dict(setStepMax=32, stratShortRange=True, stratTrend=True, stratSignals=True, signalConfigs=[{"timeframes": [5], "stepMin": 2, "stepMax": 12}])
+    ref, cut = _book(**kw), _book(tpStepsOff=[4, 7, 19], packSidesOff=["trend:L", "shortrange:S"], **kw)
+    off = {i for i, st in ref.sets.items() if st.kind != "trail" and st.step in (4, 7, 19) or (st.pack, st.side) in (("trend", 1), ("shortrange", -1))}
+    # an Exit Set stands for a stop distance: when its step is off, the next step with that distance builds it
+    want, got = set(ref.sets) - off, {i for i, st in cut.sets.items() if i in ref.sets or st.kind != "exit" or st.step in (4, 7, 19)}
+    pairs = sorted({(st.trail_arm, st.trail_give) for st in _book(trailVariants=["3.0:2.0", "0.6:0.48"]).by_idx if st.kind == "trail"})
+    ok = len(off) > 50 and got == want and pairs == [(0.6, 0.48), (3.0, 2.0)]
+    return ok, f"{len(off)} Sets off, missing {len(want - got)}, left over {len(got - want)}; trailing pairs {pairs}"
+
+
 def trailing_ranges_and_an_entrys_thin_trailing_range():
     """trailRanges (the arm's step in the TP bands Micro .. Wide) removes only the trailing Sets of a range switched off; every other Set keeps its id and
     figures. An indicationConfigs entry's trailStepMin / trailStepMax builds only those arms for its packs (a thin trailing range), the other packs keep the
@@ -462,6 +475,7 @@ CHECKS = [
     ("grid.min-sl-ratio-drops-lower-stops-and-exit-sets-hold-later", min_sl_ratio_and_exit_hold),
     ("grid.default-grid-follows-its-rules", default_grid_counts),
     ("grid.ids-unique-contiguous", ids_unique),
+    ("grid.switched-off-steps-and-directions-build-no-set", switched_off_steps_and_directions_build_no_set),
     ("grid.trail-give-le-arm-and-floor", trail_rules_default),
     ("grid.trail-min-step-clamp", trail_min_step_clamp),
     ("grid.trail-grid-pure", trail_grid_pure),

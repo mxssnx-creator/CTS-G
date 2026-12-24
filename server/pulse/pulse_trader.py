@@ -923,6 +923,8 @@ class Position:
     peak: float
     trail_armed: bool = False
     trail: Optional[float] = None
+    trail_minute: int = 0                 # trailOnClose: the last completed minute the trailing stop was judged on
+    trail_peak: float = 0.0               # .. and the best price of the completed minutes since the entry
     order_id: str = ""
     sl_oid: str = ""
     tp_oid: str = ""
@@ -2586,7 +2588,7 @@ class Pulse:
                 if rec:
                     if not hasattr(self, "last_closed_1m"):
                         self.last_closed_1m = {}
-                    self.last_closed_1m[s] = (int(rec[0]), float(rec[4]))   # the minute that just completed and its close
+                    self.last_closed_1m[s] = (int(rec[0]), float(rec[4]), float(rec[2]), float(rec[3]))   # the minute that just completed: its close, high and low
                     bars = self.klines_tf["1m"].setdefault(s, [])
                     bars.append([rec[1], rec[2], rec[3], rec[4], 0.0])
                     del bars[:-KLINE_LIMIT]
@@ -5387,10 +5389,22 @@ class Pulse:
         # Off stops new adjustments, never removes an already protective stop.
         if (self.trailing_allowed_for(pos) and pos.trail_set_id
                 and pos.trail_set_id == pos.set_id and arm > 0 and give > 0):
-            fav = (pos.peak - e) / e if side > 0 else (e - pos.peak) / e
+            peak, last = pos.peak, None
+            if getattr(self.sets, "trail_on_close", False):
+                # the replay's rule: the stop moves once per completed candle, from the candles since the entry
+                bar = (getattr(self, "last_closed_1m", None) or {}).get(pos.symbol)
+                if bar and len(bar) > 3 and int(bar[0]) > pos.trail_minute and int(bar[0]) >= int(float(pos.opened_at) // 60):
+                    pos.trail_minute, last = int(bar[0]), float(bar[1])
+                    pos.trail_peak = max(pos.trail_peak or e, float(bar[2])) if side > 0 else min(pos.trail_peak or e, float(bar[3]))
+                peak = pos.trail_peak if last is not None else e
+            fav = (peak - e) / e if side > 0 else (e - peak) / e
             if fav >= arm:
                 pos.trail_armed = True
-                trail = trailing_stop(side, e, pos.peak, give, fixed_trail(pos.trail_key))
+                trail = trailing_stop(side, e, peak, give, fixed_trail(pos.trail_key))
+                held = trail if pos.trail is None else max(trail, pos.trail) if side > 0 else min(trail, pos.trail)
+                if last is not None and (last <= held if side > 0 else last >= held):
+                    self.close_pos(pos, px, "sl")         # the candle closed beyond its own new stop
+                    return
                 better = pos.trail is None or (trail > pos.trail + 1e-12 if side > 0 else trail < pos.trail - 1e-12)
                 if better:
                     prev = pos.trail
