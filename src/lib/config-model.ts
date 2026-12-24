@@ -662,6 +662,10 @@ export type PulseOverlay = {
   trailHoldBars: number;
   trailHoldArmedFree: boolean;
   trailOnClose: boolean;
+  /** What the parts of a lane's window ask (the whole window asks the Set's minimum PF); 0 = the parts ask the full floor too. */
+  stageBlockPf: number;
+  /** {TP step: hours}: the longest drawdown a Set of that step may show; a missing step reads setMaxDdtHours. */
+  maxDdtByStep: Record<string, number>;
   tpStepsOff: number[];
   packSidesOff: string[];
   exitPfWindow: number;
@@ -1036,6 +1040,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   trailHoldBars: 0,
   trailHoldArmedFree: false,
   trailOnClose: true,
+  stageBlockPf: 1,
+  maxDdtByStep: {},
   tpStepsOff: [],
   packSidesOff: [],
   exitPfWindow: 8,
@@ -1353,6 +1359,8 @@ export type CtsSettings = {
   trailHoldBars?: number;
   trailHoldArmedFree?: boolean;
   trailOnClose?: boolean;
+  stageBlockPf?: number;
+  maxDdtByStep?: Record<string, unknown>;
   tpStepsOff?: unknown[];
   packSidesOff?: unknown[];
   exitPfWindow?: number;
@@ -1951,8 +1959,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     pauseScope: cts.pauseScope === "range" ? "range" : "pack",
     pauseLoss: PAUSE_MODES.includes(cts.pauseLoss as PauseMode) ? (cts.pauseLoss as PauseMode) : "off",
     pauseLossFixedMin: pauseMinutes(cts.pauseLossFixedMin, 0),
-    minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
-    minPfStepAutoHigh: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
+    minPfStepAutoLow: Math.max(1, Math.min(3, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
+    minPfStepAutoHigh: Math.max(1, Math.min(3, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
     pauseMode: PAUSE_MODES.includes(cts.pauseMode as PauseMode) ? (cts.pauseMode as PauseMode) : DEFAULT_OVERLAY.pauseMode,
     pauseFixedMin: pauseMinutes(cts.pauseFixedMin, DEFAULT_OVERLAY.pauseFixedMin),
     pauseCandidates: pauseList(cts.pauseCandidates),
@@ -2008,6 +2016,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     trailHoldBars: Math.max(0, Math.min(4320, num(cts.trailHoldBars, 0))),
     trailHoldArmedFree: cts.trailHoldArmedFree === true,
     trailOnClose: cts.trailOnClose === true,
+    stageBlockPf: num(cts.stageBlockPf, 0) > 0 ? Math.max(1, Math.min(3, num(cts.stageBlockPf, 0))) : 0,
+    maxDdtByStep: Object.fromEntries(Object.entries(cts.maxDdtByStep ?? {}).map(([k, v]) => [k, Number(v)] as const)
+      .filter(([k, v]) => /^[1-9]\d*$/.test(k) && Number(k) <= TP_STEP_MAX && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.max(1, Math.min(72, v))])),
     tpStepsOff: Array.isArray(cts.tpStepsOff) ? cts.tpStepsOff.map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= TP_STEP_MAX) : [],
     packSidesOff: Array.isArray(cts.packSidesOff) ? cts.packSidesOff.map(String).filter((k) => /^.+:[LS]$/.test(k)) : [],
     exitPfWindow: num(cts.exitPfWindow, 15),

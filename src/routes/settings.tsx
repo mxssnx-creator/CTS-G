@@ -2236,6 +2236,9 @@ function SettingsPage() {
                 <Toggle label="Time exit on trailing Sets (on by default; off: no max hold, they leave by stop and trail only)" on={overlay.trailTimeExit} onChange={(v) => patch("trailTimeExit", v)} />
                 <Slider label="Trailing Sets' own max hold" value={overlay.trailHoldBars} min={0} max={1440} step={30} unit="min" hint="with the time exit on: 0 = the global time stop" onChange={(v) => patch("trailHoldBars", v)} />
                 <Toggle label="Trailing stop moves once per completed 1m candle (off: on every tick live, which the replay cannot prove)" on={overlay.trailOnClose} onChange={(v) => patch("trailOnClose", v)} />
+                <Slider label="Min PF of a window's parts (long, short, minimal)" value={overlay.stageBlockPf} min={0} max={3} step={0.05} hint="the whole window asks the Set's minimum PF; 0 = every part asks it too" onChange={(v) => patch("stageBlockPf", v > 0 ? Math.max(1, v) : 0)} />
+                <SwitchedOff label="Longest drawdown time per TP step (step:hours; other steps read the general limit)" value={Object.entries(overlay.maxDdtByStep).map(([k, v]) => `${k}:${v}`).join(", ")} placeholder="e.g. 5:6, 20:16"
+                  onSave={(xs) => patch("maxDdtByStep", Object.fromEntries(xs.map((x) => x.split(":").map(Number)).filter(([k, v]) => Number.isInteger(k) && k > 0 && v > 0)))} />
                 <SwitchedOff label="TP steps switched off" value={overlay.tpStepsOff.join(", ")} placeholder="e.g. 5, 7, 19" onSave={(xs) => patch("tpStepsOff", xs.map(Number).filter((k) => Number.isInteger(k) && k >= 1))} />
                 <SwitchedOff label="Indication directions switched off" value={overlay.packSidesOff.join(", ")} placeholder="e.g. flow:L, reversion:S" onSave={(xs) => patch("packSidesOff", xs.filter((k) => /^.+:[LS]$/.test(k)))} />
                 <Toggle label="No time exit once a trail has armed (the max hold applies only while unarmed)" on={overlay.trailHoldArmedFree} onChange={(v) => patch("trailHoldArmedFree", v)} />
@@ -2836,19 +2839,19 @@ function PfWindowControls({
         label="Auto: lowest floor it may choose"
         value={overlay.minPfStepAutoLow ?? 1}
         min={1}
-        max={2}
+        max={3}
         step={0.01}
         hint="Auto never chooses a floor under this. At 1.00 it can admit break-even Sets after costs (x02 showed 1.00 for most steps above 1.6 %)."
-        onChange={(v) => patch("minPfStepAutoLow", Math.max(1, Math.min(2, Math.round(v * 100) / 100)))}
+        onChange={(v) => patch("minPfStepAutoLow", Math.max(1, Math.min(3, Math.round(v * 100) / 100)))}
       />
       <Slider
         label="Highest floor a TP step may ask"
         value={overlay.minPfStepAutoHigh ?? 2}
         min={1}
-        max={2}
+        max={3}
         step={0.01}
         hint="Caps the learned Auto floor and the manual 1 + TP % x ratio at this value in every stage (owner 2026-11-04: 1.27). A configuration's own manual floor (Signals 2.20, Micro range) is not capped. 2.00 = no cap."
-        onChange={(v) => patch("minPfStepAutoHigh", Math.max(1, Math.min(2, Math.round(v * 100) / 100)))}
+        onChange={(v) => patch("minPfStepAutoHigh", Math.max(1, Math.min(3, Math.round(v * 100) / 100)))}
       />
       {overlay.stageLastN.enabled ? (
         <div className="col-span-full space-y-2">

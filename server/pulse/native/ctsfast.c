@@ -444,6 +444,7 @@ typedef struct {
     Arena mem;
     const Rules *rules; int rules_n; const Win *wins;
     double now, lookback, increase, cap, base_cap, max_dd, consistency, tolerance, factor, train_s, refit_s;
+    double block_pf;                                             /* what a part of a window asks; 0 = the Set's floor */
     int has_base_cap, risk, minimum, every, max_obs, floors_n[STAGE_N];
     double fallback[STAGE_N], *floors[STAGE_N];
     const double *cands; int cands_n;
@@ -681,8 +682,9 @@ static double floor_raw(Ctx *x, Tape *t, Block *b, double when) {
     b->floored = 1; b->at = at; b->floor = value;
     return value;
 }
+static int is_part(const Ctx *x, const Block *b) { return x->block_pf > 0 && (b->offset || b->kind != PF); }
 static double floor_of(Ctx *x, Tape *t, Block *b, double when) {
-    double v = floor_raw(x, t, b, when);
+    double v = is_part(x, b) ? x->block_pf : floor_raw(x, t, b, when);
     return t->capped && x->has_base_cap ? PMIN(v, x->base_cap) : v;
 }
 static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
@@ -707,8 +709,9 @@ static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
 }
 /* A learned floor is one of the stage's candidates, so most orders need no fit: below the lowest candidate every floor refuses, above the highest every one
  * admits. -1 = refused, 1 = admitted, 0 = the floor decides (a margin wider than close_to's keeps the exact comparison for everything near a floor). */
-static int settled(const Ctx *x, const Tape *t, double gain, double loss) {
+static int settled(const Ctx *x, const Tape *t, const Block *b, double gain, double loss) {
     const double *f = x->floors[t->depth]; double low = f[0], high = f[x->floors_n[t->depth] - 1];
+    if (is_part(x, b)) low = high = x->block_pf;
     if (t->capped && x->has_base_cap) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
     return gain < loss * low * (1 - 1e-7) ? -1 : gain > loss * high * (1 + 1e-7) ? 1 : 0;
 }
@@ -719,7 +722,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
         if (fabs(fabs(net) - NEG_EPS) <= 1e-8 * big) net = fsum(v, b->size, 0);
         if (b->kind == NEGATIVE) { net = -net; gain = ev.loss; loss = ev.gain; }
         if (net <= NEG_EPS) return 0;
-        int known = loss > 0 ? settled(x, t, gain, loss) : 1;
+        int known = loss > 0 ? settled(x, t, b, gain, loss) : 1;
         if (known < 0) return 0;
         if (!known) {
             double f = floor_of(x, t, b, entry);
@@ -732,7 +735,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
         *out = ev;
         return 1;
     }
-    int known = loss > 0 ? settled(x, t, gain, loss) : 1;
+    int known = loss > 0 ? settled(x, t, b, gain, loss) : 1;
     if (known < 0) return 0;
     if (!known) {
         double f = floor_of(x, t, b, entry);
@@ -922,9 +925,9 @@ done:
 static PyObject *py_grid(PyObject *self, PyObject *args) {
     Py_buffer closes, entries, nets, rules, cands; Ctx x; double fallback; int end, limit; PyObject *out = NULL;
     memset(&x, 0, sizeof x);
-    if (!PyArg_ParseTuple(args, "y*y*y*iy*y*ddddpdiddiddiiddpi", &closes, &entries, &nets, &end, &rules, &cands, &x.now, &x.lookback, &x.increase, &x.cap,
+    if (!PyArg_ParseTuple(args, "y*y*y*iy*y*ddddpdiddiddiiddpid", &closes, &entries, &nets, &end, &rules, &cands, &x.now, &x.lookback, &x.increase, &x.cap,
                           &x.has_base_cap, &x.base_cap, &x.risk, &x.max_dd, &x.consistency, &x.minimum, &x.tolerance, &x.factor, &x.every, &x.max_obs,
-                          &x.train_s, &x.refit_s, &x.streams, &limit)) return NULL;
+                          &x.train_s, &x.refit_s, &x.streams, &limit, &x.block_pf)) return NULL;
     const double *c = cands.buf; int n = (int)(closes.len / 8); const int *head = rules.buf;
     fallback = c[0]; x.cands = c + 1; x.cands_n = (int)(cands.len / 8) - 1;
     x.rules_n = head[0]; x.rules = (const Rules *)(head + 1); x.wins = (const Win *)(head + 1 + 4 * x.rules_n);

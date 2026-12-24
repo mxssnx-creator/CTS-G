@@ -137,6 +137,7 @@ def every_set_opens():
     def run():
         venue = HedgeVenue()
         p, sets = _pulse(venue, (1, 3, 1))
+        p.size_max = 2.5                     # the ceiling of ONE order, just above the 2.0 of one lane: three lanes still open three
         _enter(p)
         parts = {x.set_id: x for x in p.open.values()}
         again = len(_enter(p))

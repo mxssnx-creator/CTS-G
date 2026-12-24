@@ -2,6 +2,12 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-24 (night), owner: "always keep functional and successful states, improve, never make them worse again: high PF, high order count, hourly success percentage."**
+  General rule for every setting, indication, gate and stage: before a change ships, the state it replaces is measured on the same data, and the change ships only when
+  (1) the PF, (2) the order count and (3) the **share of positive hours** are each at least as good, on every period read; all three stand next to each other in every report.
+  A working state is committed before it is changed, so it can always be restored. A result chosen on a period is not evidence on that period.
+- **2026-12-24 (night), owner: "for new indications and qualifications the stage Main PF is relevant."** A new indication (pack x direction) qualifies by the PF of the orders
+  its Main stage admitted, read in periods it was not chosen on, with the order count beside it; not by the unfiltered or the Base PF.
 - **2026-12-24 (later), owner: "Optimiere performance und Speed und mem ... multi async processings" / "Alle fehler beheben".** Hot paths run in one C extension
   (`server/pulse/native/ctsfast.c`, loader `fastcore.py`), compiled on the machine at first use into `~/.cache/cts-g-native`; without a compiler, or with `CTSG_NATIVE=0`, the
   Python code runs. Results are the same bits: every kernel change needs the `native.*` checks and an equality run of old against new on recorded calls.

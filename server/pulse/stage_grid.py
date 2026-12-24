@@ -441,7 +441,8 @@ class _Tape:
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
-        value = self._floor(size, offset, kind, when)
+        block = self.owner.block_pf if offset or kind != "pf" else 0.0       # stageBlockPf: a part of the window; the whole window (offset 0, "pf") keeps the Set's floor
+        value = block or self._floor(size, offset, kind, when)
         return value if self.base_cap is None else min(value, self.base_cap)
 
     def fallback(self, size: int, when: float) -> float:
@@ -667,7 +668,9 @@ class _Tape:
         left = right - size
         gain, loss = gains[right] - gains[left], losses[right] - losses[left]
         policy = self.owner.window_auto
-        if policy is not None and policy.refit_every:
+        if self.owner.block_pf and (offset or kind != "pf"):
+            floors = self.floor(size, offset, kind, 0.0)
+        elif policy is not None and policy.refit_every:
             # Every entry between two re-fits reads the same fit: resolve it once per anchor.
             base = size + offset + policy.minimum
             anchors = np.where(ends[rows] < base, -1, (ends[rows] - base) // policy.refit_every)
@@ -775,8 +778,11 @@ class StageHistory:
                  entry_floor: Callable[[float], float] | None = None,
                  window_auto: WindowAuto | None = None, *,
                  floor_cache: OrderedDict | None = None, floor_offset: int = 0,
-                 base_floor_cap: float | None = None, stage_increase: float = 0.0, stage_cap: float = math.inf) -> None:
+                 base_floor_cap: float | None = None, stage_increase: float = 0.0, stage_cap: float = math.inf,
+                 block_pf: float = 0.0) -> None:
         self.grid = grid
+        # stageBlockPf: what each part of a window (long, short, last) asks; 0 = the Set's floor, like the whole window
+        self.block_pf = block_pf
         self.stage_increase, self.stage_cap = max(0.0, stage_increase), stage_cap
         # Copies: a later append must not mutate the caller's tape columns.
         self.closes, self.entries, self.nets = list(closes), list(entries), list(nets)
@@ -1050,7 +1056,7 @@ class StageHistory:
                        float(self.stage_cap), self.base_floor_cap is not None, float(self.base_floor_cap or 0.0),
                        0 if self.base_risk is None else 1 if self.risk_rule else 2, float(max_dd), float(consistency), auto.minimum, auto.tolerance,
                        auto.orders_factor, auto.refit_every, MAX_WINDOW_OBSERVATIONS, auto_set_pf.TRAINING_HOURS * 3600.0, float(auto_set_pf.REFIT_SECONDS),
-                       streams, -1 if limit is None else limit)
+                       streams, -1 if limit is None else limit, float(self.block_pf))
         if out is None:
             return None
         counts, picks, evidence, dd_until, along = out

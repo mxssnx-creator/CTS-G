@@ -104,7 +104,7 @@ def grids():
             lambda ts, v, gp, lp, at, e, s: se._base_tail_ok(ts, v, gp, lp, at, e, s, limit, consistency))
         never = mode == 3 and seed % 8 == 3
         auto = g.WindowAuto(rng.choice((1.08, 1.2)), 6, tuple(round(1 + .02 * k, 2) for k in range(1, 14)), .05, rng.choice((0.0, .6)), rng.choice((0, 12, 25)))
-        extra = {"window_auto": auto, "stage_increase": rng.choice((0.0, .1)), "stage_cap": 1.27, "base_floor_cap": rng.choice((None, 1.05))}
+        extra = {"window_auto": auto, "stage_increase": rng.choice((0.0, .1)), "stage_cap": 1.27, "base_floor_cap": rng.choice((None, 1.05)), "block_pf": (0.0, 1.0, 1.1)[seed % 3]}
         kinds.add((mode, auto.refit_every > 0, extra["stage_increase"] > 0, extra["base_floor_cap"] is not None))
         times = sorted(float(int(rng.uniform(rows[n // 2][0], rows[-1][0] + 7200))) for _ in range(2)) + [rows[-n // 5][0], rows[-1][0]]           # also at the very second of a close
 
