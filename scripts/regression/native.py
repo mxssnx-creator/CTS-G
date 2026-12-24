@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-from common import PULSE
+from common import PULSE, ROOT
 import fastcore
 import indication_extra
 import indication_lib as lib
@@ -147,6 +147,25 @@ def runs_without():
     return all(v[0] == "True" and v[-1] == "2.75" for v in out.values()), str(out)
 
 
+def workers_fit():
+    """Simulator workers: as many as the memory holds at the measured size, the old 8 GB a worker without the kernels, never none."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import sim_workers as sw
+    gb, keep = 1024 ** 3, (sw.memory_limit_bytes, sw.resident_bytes, os.cpu_count)
+    try:
+        os.cpu_count = lambda: 8
+        got = []
+        for limit, used in ((16, 1), (16, 4), (4, 1)):
+            sw.memory_limit_bytes, sw.resident_bytes = (lambda v=limit: v * gb), (lambda v=used: v * gb)
+            python = fastcore.python_only()
+            got.append(sw.safe_worker_count(8))
+            with python:
+                got.append(sw.safe_worker_count(8))
+    finally:
+        sw.memory_limit_bytes, sw.resident_bytes, os.cpu_count = keep
+    return got == ([1] * 6 if fastcore.lib is None else [6, 1, 1, 1, 1, 1]), f"workers native / Python at 16 GB (1 and 4 GB parent) and 4 GB: {got}"
+
+
 def scans_equal():
     if missing():
         return missing()
@@ -172,4 +191,5 @@ def grids_equal():
 CHECKS = [("native.the-engine-runs-without-the-kernels", runs_without),
           ("native.lane-scan-trades-the-same-orders-as-python", scans_equal),
           ("native.indicator-helpers-equal-python", indicators_equal),
-          ("native.stage-walk-equals-python", grids_equal)]
+          ("native.stage-walk-equals-python", grids_equal),
+          ("native.simulator-workers-follow-the-measured-size", workers_fit)]

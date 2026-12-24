@@ -1850,30 +1850,35 @@ def learn_step_floor(pairs: Sequence[Tuple[float, float]], min_admitted: int, to
     return {"floor": pick[0], "pf": pick[1], "admitted": pick[2], "bestPf": best, "orders": len(prs), "pfAll": pf_of(g_[-1], l_[-1])}
 
 
-def learn_sl_range(by_ratio: Dict[float, Sequence[float]], min_orders: int, tol: float) -> Optional[Dict[str, Any]]:
+def learn_sl_range(by_ratio: Dict[float, Sequence[float]], min_orders: int, tol: float, totals: bool = True) -> Optional[Dict[str, Any]]:
     """The Auto SL range of one TP step (owner 2026-11-14: "auto min and max SL ratios for each step"): over every contiguous interval of the SL ratios present
     (sorted), the nets of its orders pooled; among the intervals with at least `min_orders` orders the best PF, and the WIDEST interval within `tol` of it (the
     most valid Sets at nearly the best PF; ties: the higher PF, then the lower ratios). None when no interval has the orders. Pure: engine and simulator call it."""
     ratios = sorted(r for r, v in by_ratio.items() if v)
     if not ratios:
         return None
-    rows = []
-    for i in range(len(ratios)):
-        g = l_ = 0.0
-        n = 0
-        for j in range(i, len(ratios)):
-            for x in by_ratio[ratios[j]]:
-                if x > 0:
-                    g += x
-                else:
-                    l_ -= x
-                n += 1
-            if n >= min_orders:
-                rows.append((ratios[i], ratios[j], pf_of(g, l_, n), n, j - i))
+    if fastcore.lib is not None:
+        sums = fastcore.lib.interval_sums([v if isinstance(v, array) else array("d", v) for v in (by_ratio[r] for r in ratios)])
+    else:
+        sums = []
+        for i in range(len(ratios)):
+            g = l_ = 0.0
+            n = 0
+            for j in range(i, len(ratios)):
+                for x in by_ratio[ratios[j]]:
+                    if x > 0:
+                        g += x
+                    else:
+                        l_ -= x
+                    n += 1
+                sums.append((i, j, g, l_, n))
+    rows = [(ratios[i], ratios[j], pf_of(g, l_, n), n, j - i) for i, j, g, l_, n in sums if n >= min_orders]
     if not rows:
         return None
     best = max(r[2] for r in rows)
     pick = max((r for r in rows if r[2] + 1e-12 >= best * (1.0 - tol)), key=lambda r: (r[4], r[2], -r[0]))
+    if not totals:
+        return {"lo": pick[0], "hi": pick[1], "pf": pick[2], "orders": pick[3], "bestPf": best}
     g_all = sum(x for v in by_ratio.values() for x in v if x > 0)
     l_all = -sum(x for v in by_ratio.values() for x in v if x <= 0)
     return {"lo": pick[0], "hi": pick[1], "pf": pick[2], "orders": pick[3], "bestPf": best,

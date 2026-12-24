@@ -601,9 +601,18 @@ def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
         book._tape_rows = lambda key, order, cutoff, until=None: [r for r in rows.get(key, ()) if cutoff <= r[0] <= (float("inf") if until is None else until)]
         try:
             book._learn_step_sl_ranges(names, hour - book.lookback * se.BAR_S)
+            eng = dict(book.step_sl_auto)
+            # A replay longer than the history the engine holds: the orders before it are gone for the engine, so the simulator may not learn from them.
+            held, book.history_bars = book.history_bars, lambda: 700
+            for key in rows:
+                rows[key] = [r for r in rows[key] if r[0] >= hour - 700 * 60]
+            book._learn_step_sl_ranges(names, hour - book.lookback * se.BAR_S)
+            short = dict(book.step_sl_auto)
+            sg.AutoFloors(book, tapes)._apply_sl(book, hour)
+            sim_short = dict(book.step_sl_auto)
+            book.history_bars, book.step_sl_auto = held, eng
         finally:
             book._tape_rows = real
-        eng = dict(book.step_sl_auto)
     finally:
         if saved is None:
             _os.environ.pop("STAGE_OVERLAY_PATCH", None)
@@ -614,8 +623,8 @@ def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
                     and not (narrowed[(book.auto_step_bucket(st), st.side)][0] <= st.sl_ratio <= narrowed[(book.auto_step_bucket(st), st.side)][1])), None)
     trail = next((st for st in book.by_idx if st.kind == "trail"), None)
     gate_ok = outside is not None and book.base_validation_reason(outside) == "slrange" and (trail is None or book.sl_auto_allows(trail))
-    ok = bool(eng) and sim == eng == packed and gate_ok
-    return ok, f"{len(eng)} steps learned (engine), simulator equal {sim == eng}, packed equal {packed == eng}; narrowed {len(narrowed)}; outside Set reason slrange {gate_ok}"
+    ok = bool(eng) and sim == eng == packed and gate_ok and bool(short) and short != eng and sim_short == short
+    return ok, f"{len(eng)} steps learned (engine), simulator equal {sim == eng}, packed equal {packed == eng}, on a held history of 700 bars {sim_short == short} (another answer: {short != eng}); narrowed {len(narrowed)}; outside Set reason slrange {gate_ok}"
 
 
 def shipped_floors_are_all_above_one():

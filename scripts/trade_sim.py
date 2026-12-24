@@ -369,6 +369,10 @@ def main() -> int:
         if checkpoint:
             ck_sig = hashlib.md5(repr((list(map(float, hours)), cfg.get("entry_conf"), [[st.idx for st in c] for c in chunks], "jump",
                                         int(_auto_pf.TRAINING_HOURS), int(_auto_pf.REFIT_SECONDS))).encode()).hexdigest()[:16]
+        if getattr(book, "sl_auto", False):              # learned once here: the forked workers inherit every hour
+            learner = sg.AutoFloors(book, tapes)
+            for h in hours:
+                learner._apply_sl(book, float(h))
         pipes = []
         nchunks = len(chunks)
         for _ in range(max(1, min(workers, nchunks))):
@@ -412,14 +416,7 @@ def main() -> int:
                             # A grid floor depends only on that Set. Fitting all 7,078 Sets
                             # every hour made every chunk pay for the whole book.
                             if getattr(book, "sl_auto", False):
-                                hour = int(float(now) // 3600) * 3600
-                                saved = auto.__dict__.setdefault("_sl_by_hour", {})
-                                hit = saved.get(hour)
-                                if hit is None:
-                                    auto._apply_sl(book, now)
-                                    saved[hour] = book.step_sl_auto
-                                else:
-                                    book.step_sl_auto = hit
+                                auto._apply_sl(book, now)
                             if not auto.on:
                                 return
                             if not auto.grid:

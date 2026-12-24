@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from typing import Any, Iterator, Optional
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "native", "ctsfast.c")
-FLAGS = ("-O2", "-fPIC", "-shared", "-ffp-contract=off", "-fno-fast-math")
+FLAGS = ("-O3", "-fPIC", "-shared", "-ffp-contract=off", "-fno-fast-math")
 lib: Any = None
 why = "off"
 

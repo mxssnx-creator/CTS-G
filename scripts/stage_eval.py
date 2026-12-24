@@ -1060,42 +1060,45 @@ class AutoFloors:
             self.sets.append(((book.auto_step_bucket(st), st.side), list(tx), sig, pairs, st.id))
 
     def _apply_sl(self, book, now: float) -> None:
-        """slAutoRange in the simulator: SetBook._learn_step_sl_ranges on the same orders (base / Exit Sets, closed before the evaluation window, one Set per
-        distinct tape and SL ratio), learned every test hour."""
+        """slAutoRange in the simulator: SetBook._learn_step_sl_ranges on the same orders (base / Exit Sets without a fixed price stop, closed before the
+        evaluation window and inside the history the engine holds, one Set per distinct tape and SL ratio), learned every test hour. What an hour learned
+        stays with the tapes, so the gate pass, every verdict worker and the execution read one result."""
         hour = int(now // 3600) * 3600.0
-        boundary = hour - book.lookback * se.BAR_S
-        key_now = (hour, book.lookback)
-        if getattr(self, "_sl_last", None) == key_now:
-            return
-        self._sl_last = key_now
+        boundary, oldest = hour - book.lookback * se.BAR_S, hour - book.history_bars() * se.BAR_S
         tapes = self.tapes
-        if getattr(self, "_sl_sets", None) is None:
+        saved = tapes.__dict__.setdefault("_sl_by_hour", {})
+        key_now = (hour, boundary, oldest, book.sl_auto_min, book.sl_auto_tol)
+        learned = saved.get(key_now)
+        if learned is not None:
+            book.step_sl_auto = learned
+            return
+        if tapes.__dict__.get("_sl_sets") is None:
             rows = []
             for st in book.by_idx:
-                if st.kind == "trail":
+                if st.kind == "trail" or st.price_sl_pct:
                     continue
                 tx, te, pp = tapes.by_set[st.idx]
                 symbols = getattr(tapes, "symbols_by_set", {}).get(st.idx) or (f"unknown:{st.id}",) * len(tx)
-                sig, run = [], 0
-                for t_, e_, x_, symbol in zip(tx, te, pp, symbols):
-                    run = hash((run, se.auto_evidence_key(t_, symbol, x_, e_, st.side)))
-                    sig.append(run)
-                rows.append(((book.auto_step_bucket(st), st.side), round(float(st.sl_ratio), 4), list(tx), sig, [x - tapes.cf for x in pp]))
-            self._sl_sets = rows
-        by: Dict[Tuple[int, int], Dict[float, List[float]]] = {}
+                sig = array("q", (hash(se.auto_evidence_key(t_, symbol, x_, e_, st.side)) for t_, e_, x_, symbol in zip(tx, te, pp, symbols)))
+                rows.append(((book.auto_step_bucket(st), st.side), round(float(st.sl_ratio), 4), tx, sig, array("d", (x - tapes.cf for x in pp))))
+            tapes._sl_sets = rows
+        by: Dict[Tuple[int, int], Dict[float, Any]] = {}
         seen: set = set()
-        for key, ratio, tx, sig, nets in self._sl_sets:
-            cut = bisect.bisect_left(tx, boundary)
-            if cut <= 0 or (sig[cut - 1], ratio) in seen:
+        for key, ratio, tx, sig, nets in tapes._sl_sets:
+            first, cut = bisect.bisect_left(tx, oldest), bisect.bisect_left(tx, boundary)
+            if cut <= first:
                 continue
-            seen.add((sig[cut - 1], ratio))
-            by.setdefault(key, {}).setdefault(ratio, []).extend(nets[:cut])
+            copy = (key[1], ratio, sig[first:cut].tobytes())
+            if copy in seen:
+                continue
+            seen.add(copy)
+            by.setdefault(key, {}).setdefault(ratio, array("d")).extend(nets[first:cut])
         learned = {}
         for key, by_ratio in by.items():
-            got = se.learn_sl_range(by_ratio, book.sl_auto_min, book.sl_auto_tol)
+            got = se.learn_sl_range(by_ratio, book.sl_auto_min, book.sl_auto_tol, totals=False)
             if got:
                 learned[key] = (got["lo"], got["hi"])
-        book.step_sl_auto = learned
+        saved[key_now] = book.step_sl_auto = learned
 
     def apply(self, book, now: float) -> bool:
         """Learn before the evaluation window, matching native replay; refresh hourly."""

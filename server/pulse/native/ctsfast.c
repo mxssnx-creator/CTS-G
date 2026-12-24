@@ -426,14 +426,14 @@ static void *take(Arena *a, size_t n) {                          /* zeroed memor
 static void drop(Arena *a) { while (a->head) { Chunk *c = a->head; a->head = c->next; free(c); } }
 
 typedef struct { long count; double gain, loss; } Ev;
-typedef struct Block { int size, offset, kind, tested, ok, floored; long long at; double floor; uint64_t *mask; Ev ev; } Block;
+typedef struct Block { int size, offset, kind, tested, ok, floored; long long at; double floor; uint64_t *mask; Ev ev; uint8_t *seen; } Block;
 typedef struct {
     int n, depth, capped, sign, slots, used;
     int *ids, *neg, *pos, *lo, *hi;
     double *t, *v, *e, *g, *l;
     uint64_t *h1, *h2, hash;
     Block **blocks;
-} Tape;
+int *back; } Tape;
 typedef struct { int lng, shrt, last, last_neg, short_neg; } Win;
 typedef struct { int depth, lng, start, count; } Rules;
 typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; } Count;
@@ -449,7 +449,7 @@ typedef struct {
     Walk *walks; uint64_t *base_mask; int streams; uint64_t seed1, seed2;
 } Ctx;
 typedef struct { uint64_t a, b; double v; } Fit;
-#define FITS (1u << 16)
+#define FITS (1u << 20)             /* 24 MB, touched as used: thousands of Sets share it */
 static Fit fits[FITS];
 
 static double fsum(const double *v, int n, int sign) {           /* math.fsum of the results of one sign, losses as positive numbers; sign 0 = of all */
@@ -567,26 +567,26 @@ static Ev evidence(const Tape *t, int size, int end) {
     if (t->g[end] > 0 && gain <= 1e-10 * t->g[end]) gain = t->pos[end] != t->pos[start] ? fsum(t->v + start, size, 1) : 0.0;
     return (Ev){size, gain, loss};
 }
-static int outcomes(const double *pf, const double *net, int n, const double *floors, int m, double (*out)[3]) {
-    memset(out, 0, m * sizeof(*out));
-    for (int i = 0; i < n; i++) {
-        int lo = 0, hi = m; double p = pf[i] + 1e-12;            /* bisect_right */
-        while (lo < hi) { int mid = (lo + hi) / 2; if (p < floors[mid]) hi = mid; else lo = mid + 1; }
-        if (!lo) continue;
-        double *b = out[lo - 1], v = net[i];
-        b[0] += 1; b[1] += PMAX(0.0, v); b[2] += PMAX(0.0, -v);
-    }
+static int reach(double pf, const double *floors, int m) {       /* bisect_right: how many of the ascending floors this PF passes */
+    int lo = 0, hi = m; double p = pf + 1e-12;
+    while (lo < hi) { int mid = (lo + hi) / 2; if (p < floors[mid]) hi = mid; else lo = mid + 1; }
+    return lo;
+}
+static void outcomes(const uint8_t *hit, const double *net, int n, int m, double (*out)[3]) {
+    double sum[130][3];                                          /* slot 0 takes the orders under every floor and is not read */
+    memset(sum, 0, (m + 1) * sizeof(*sum));
+    for (int i = 0; i < n; i++) { double *b = sum[hit[i]], v = net[i]; b[0] += 1; b[1] += PMAX(0.0, v); b[2] += PMAX(0.0, -v); }
+    memcpy(out, sum + 1, m * sizeof(*out));
     double c = 0, g = 0.0, l = 0.0;
     for (int i = m - 1; i >= 0; i--) { c += out[i][0]; g += out[i][1]; l += out[i][2]; out[i][0] = c; out[i][1] = g; out[i][2] = l; }
-    return 1;
 }
-static double fit(Ctx *x, const double *pf, const double *net, int n, int depth) { /* auto_set_pf.fit, the fallback when nothing is learned */
+static double fit(Ctx *x, const uint8_t *hit, const double *net, int n, int depth) { /* auto_set_pf.fit, the fallback when nothing is learned */
     double fallback = x->fallback[depth], (*first)[3], (*second)[3], score_f = 0.0, bs = 0, bc = 0, bf = 0; const double *floors = x->floors[depth];
     int least = (x->minimum + 1) / 2 > 3 ? (x->minimum + 1) / 2 : 3, m = x->floors_n[depth], have = 0;
     if (n < 2 * least) return fallback;
     double buf[2 * 128][3];
     first = buf; second = buf + 128;
-    outcomes(pf, net, n / 2, floors, m, first); outcomes(pf + n / 2, net + n / 2, n - n / 2, floors, m, second);
+    outcomes(hit, net, n / 2, m, first); outcomes(hit + n / 2, net + n / 2, n - n / 2, m, second);
     for (int i = 0; i < m; i++) {
         if (PMIN(first[i][0], second[i][0]) < least) continue;
         double est[2];
@@ -602,6 +602,15 @@ static double fit(Ctx *x, const double *pf, const double *net, int n, int depth)
         if (!have || score > bs || (score == bs && (count > bc || (count == bc && -floors[i] > -bf)))) { have = 1; bs = score; bc = count; bf = floors[i]; }
     }
     return !have || bs <= score_f * (1 + x->tolerance) + 1e-12 ? fallback : bf;
+}
+#define R1 0xD6E8FEB86659FD93ull
+#define R2 0xA0761D6478BD642Full
+#define POWERS 8192
+static void powers(int n, uint64_t *a, uint64_t *b) {            /* R1^n, R2^n */
+    static uint64_t p[POWERS][2]; static int have;
+    if (!have) { p[0][0] = p[0][1] = 1; for (int i = 1; i < POWERS; i++) { p[i][0] = p[i - 1][0] * R1; p[i][1] = p[i - 1][1] * R2; } have = 1; }
+    *a = p[n & (POWERS - 1)][0]; *b = p[n & (POWERS - 1)][1];
+    for (n /= POWERS; n > 0; n--) { *a *= p[POWERS - 1][0] * R1; *b *= p[POWERS - 1][1] * R2; }
 }
 static double floor_raw(Ctx *x, Tape *t, Block *b, double when) {
     int base = b->size + b->offset + x->minimum, first, stop; long long at; double fallback = x->fallback[t->depth];
@@ -623,32 +632,45 @@ static double floor_raw(Ctx *x, Tape *t, Block *b, double when) {
     double value = fallback;
     if (stop - first >= x->minimum) {
         if (!decisions(x, t)) return fallback;
-        if (!t->h1) {
-            uint64_t *h = take(&x->mem, 2 * (t->n + 1) * sizeof(uint64_t));
-            if (!h) return fallback;
-            t->h2 = h + t->n + 1; h[0] = x->seed1; t->h2[0] = x->seed2;
+        if (!t->h1) {                                            /* rolling hashes of the rows, so any stretch of a tape has its own key in O(1) */
+            uint64_t *h = take(&x->mem, 2 * (t->n + 1) * sizeof(uint64_t)); int *reach_back = take(&x->mem, (t->n + 1) * sizeof(int));
+            if (!h || !reach_back) return fallback;
+            t->h2 = h + t->n + 1;
             for (int i = 0; i < t->n; i++) {
                 uint64_t a = bits_of(t->t[i]), c = bits_of(t->e[i]), d = bits_of(t->v[i]);
-                h[i + 1] = mix(mix(mix(h[i], a, K1), c, K1), d, K1); t->h2[i + 1] = mix(mix(mix(t->h2[i], a, K2), c, K2), d, K2);
+                h[i + 1] = h[i] * R1 + mix(mix(mix(K2, a, K1), c, K1), d, K1); t->h2[i + 1] = t->h2[i] * R2 + mix(mix(mix(K1, a, K2), c, K2), d, K2);
             }
-            t->h1 = h;
+            reach_back[t->n] = t->n;                             /* the oldest row any order from here on reads */
+            for (int i = t->n - 1; i >= 0; i--) reach_back[i] = PMIN(t->lo[i], reach_back[i + 1]);
+            t->back = reach_back; t->h1 = h;
         }
-        uint64_t q = (uint64_t)b->size << 40 | (uint64_t)b->offset << 20 | (uint64_t)b->kind, r = (uint64_t)first << 32 | (uint64_t)stop, w = bits_of(fallback);
-        uint64_t k1 = mix(mix(mix(t->h1[stop], q, K1), r, K1), w, K1), k2 = mix(mix(mix(t->h2[stop], q, K2), r, K2), w, K2);
+        /* The key covers what the fit reads and nothing else: a history that lost older orders at its front finds its earlier fits again. */
+        int from = PMIN(t->back[first], first), len = stop - from; uint64_t p1, p2;
+        powers(len, &p1, &p2);
+        uint64_t q = (uint64_t)b->size << 40 | (uint64_t)b->offset << 20 | (uint64_t)b->kind, r = (uint64_t)(first - from) << 32 | (uint64_t)len, w = bits_of(fallback);
+        uint64_t k1 = mix(mix(mix(mix(x->seed1, t->h1[stop] - t->h1[from] * p1, K1), q, K1), r, K1), w, K1);
+        uint64_t k2 = mix(mix(mix(mix(x->seed2, t->h2[stop] - t->h2[from] * p2, K2), q, K2), r, K2), w, K2);
         Fit *f = &fits[k1 & (FITS - 1)];
         if (f->a == k1 && f->b == k2) value = f->v;
         else {
-            double small[512], *pf = stop - first <= 256 ? small : take(&x->mem, 2 * (stop - first) * sizeof(double)); int m = 0;
-            if (!pf) return fallback;
-            double *net = pf + (stop - first);
+            double few[256], *net = few; uint8_t some[256], *hit = some; int m = 0;
+            if (stop - first > 256) { net = take(&x->mem, (stop - first) * (sizeof(double) + 1)); hit = (uint8_t *)(net + (stop - first)); }
+            if (!b->seen) b->seen = take(&x->mem, t->n + 1);
+            if (!net || !b->seen) return fallback;
             for (int i = first; i < stop; i++) {
-                int hi = t->hi[i] - b->offset;
-                if (hi - t->lo[i] < b->size) continue;
-                Ev ev = evidence(t, b->size, hi); double g = ev.gain, l = ev.loss;
-                if (b->kind == NEGATIVE) { g = ev.loss; l = ev.gain; }
-                if (g > 0 && (b->kind > NEGATIVE || g - l > NEG_EPS)) { pf[m] = l > 0 ? g / l : INFINITY; net[m++] = t->v[i]; }
+                int seen = b->seen[i];                           /* what an order's own window shows never changes: read once per call, 1 = no evidence, 2 + floors passed */
+                if (!seen) {
+                    int hi = t->hi[i] - b->offset; seen = 1;
+                    if (hi - t->lo[i] >= b->size) {
+                        Ev ev = evidence(t, b->size, hi); double g = ev.gain, l = ev.loss;
+                        if (b->kind == NEGATIVE) { g = ev.loss; l = ev.gain; }
+                        if (g > 0 && (b->kind > NEGATIVE || g - l > NEG_EPS)) seen = 2 + reach(l > 0 ? g / l : INFINITY, x->floors[t->depth], x->floors_n[t->depth]);
+                    }
+                    b->seen[i] = seen;
+                }
+                if (seen > 1) { hit[m] = seen - 2; net[m++] = t->v[i]; }
             }
-            value = fit(x, pf, net, m, t->depth);
+            value = fit(x, hit, net, m, t->depth);
             f->a = k1; f->b = k2; f->v = value;
         }
     }
@@ -679,6 +701,13 @@ static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
     if (in) { double d = entry - peak_t; most = PMAX(most, d); }
     return most < x->max_dd;
 }
+/* A learned floor is one of the stage's candidates, so most orders need no fit: below the lowest candidate every floor refuses, above the highest every one
+ * admits. -1 = refused, 1 = admitted, 0 = the floor decides (a margin wider than close_to's keeps the exact comparison for everything near a floor). */
+static int settled(const Ctx *x, const Tape *t, double gain, double loss) {
+    const double *f = x->floors[t->depth]; double low = f[0], high = f[x->floors_n[t->depth] - 1];
+    if (t->capped && x->has_base_cap) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
+    return gain < loss * low * (1 - 1e-7) ? -1 : gain > loss * high * (1 + 1e-7) ? 1 : 0;
+}
 static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
     Ev ev = evidence(t, b->size, end); double gain = ev.gain, loss = ev.loss; const double *v = t->v + end - b->size;
     if (b->kind <= NEGATIVE) {
@@ -686,7 +715,9 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
         if (fabs(fabs(net) - NEG_EPS) <= 1e-8 * big) net = fsum(v, b->size, 0);
         if (b->kind == NEGATIVE) { net = -net; gain = ev.loss; loss = ev.gain; }
         if (net <= NEG_EPS) return 0;
-        if (loss > 0) {
+        int known = loss > 0 ? settled(x, t, gain, loss) : 1;
+        if (known < 0) return 0;
+        if (!known) {
             double f = floor_of(x, t, b, entry);
             if (close_to(gain, loss * f)) {
                 double up = fsum(v, b->size, 1), down = fsum(v, b->size, -1);
@@ -697,35 +728,38 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
         *out = ev;
         return 1;
     }
-    if (loss > 0) {
+    int known = loss > 0 ? settled(x, t, gain, loss) : 1;
+    if (known < 0) return 0;
+    if (!known) {
         double f = floor_of(x, t, b, entry);
         if (close_to(gain, loss * f)) { gain = fsum(v, b->size, 1); loss = fsum(v, b->size, -1); ev = (Ev){b->size, gain, loss}; }
         if (gain < loss * f) return 0;
-    } else if (gain <= 0) return 0;
+    } else if (loss <= 0 && gain <= 0) return 0;
     if (b->kind == RISK && !risk_ok(x, t, entry, end, end - b->size)) return 0;
     *out = ev;
     return 1;
 }
-static const uint64_t *mask_of(Ctx *x, Tape *t, int size, int offset, int kind) {
-    Block *b = block_of(x, t, size, offset, kind);
-    if (!b) return NULL;
-    if (b->mask) return b->mask;
-    uint64_t *m = take(&x->mem, ((t->n + 63) / 64 + 1) * sizeof(uint64_t)); Ev ev;
-    if (!m || !decisions(x, t)) return NULL;
-    for (int i = 0; i < t->n; i++) {
-        int end = t->hi[i] - offset;
-        if (end - t->lo[i] >= size && test(x, t, b, end, t->e[i], &ev)) m[i >> 6] |= 1ull << (i & 63);
+static int narrow(Ctx *x, Tape *t, uint64_t *m, int size, int offset, int kind) { /* keeps the entries this window admits; one that another window refused is not asked */
+    Block *b = block_of(x, t, size, offset, kind); int words = (t->n + 63) / 64;
+    if (!b || !decisions(x, t)) return 0;
+    if (!b->mask && !(b->mask = take(&x->mem, 2 * (words + 1) * sizeof(uint64_t)))) return 0;
+    uint64_t *asked = b->mask + words + 1; Ev ev;
+    for (int w = 0; w < words; w++) {
+        for (uint64_t open = m[w] & ~asked[w]; open; open &= open - 1) {
+            int i = w * 64 + __builtin_ctzll(open), end = t->hi[i] - offset;
+            if (end - t->lo[i] >= size && test(x, t, b, end, t->e[i], &ev)) b->mask[w] |= open & -open;
+        }
+        asked[w] |= m[w]; m[w] &= b->mask[w];
     }
-    return b->mask = m;
+    return 1;
 }
 static uint64_t *child_mask(Ctx *x, Tape *t, const Win *w, int depth) {
-    int words = (t->n + 63) / 64 + 1; uint64_t *m = take(&x->mem, words * sizeof(uint64_t));
-    const uint64_t *part[4] = {mask_of(x, t, w->last, 0, w->last_neg ? NEGATIVE : POSITIVE), mask_of(x, t, w->shrt, w->last, w->short_neg ? NEGATIVE : PF), NULL, NULL};
-    if (w->lng) part[2] = mask_of(x, t, w->lng, w->last + w->shrt, depth ? PF : RISK);
-    part[3] = mask_of(x, t, w->lng + w->shrt + w->last, 0, PF);
-    if (x->mem.failed) return NULL;
-    for (int i = 0; i < words; i++) { m[i] = part[0][i] & part[1][i] & part[3][i]; if (part[2]) m[i] &= part[2][i]; }
-    return m;
+    int words = (t->n + 63) / 64; uint64_t *m = take(&x->mem, (words + 1) * sizeof(uint64_t));
+    if (!m) return NULL;
+    for (int i = 0; i < t->n; i++) m[i >> 6] |= 1ull << (i & 63);
+    if (!narrow(x, t, m, w->last, 0, w->last_neg ? NEGATIVE : POSITIVE) || !narrow(x, t, m, w->shrt, w->last, w->short_neg ? NEGATIVE : PF)
+        || !narrow(x, t, m, w->lng + w->shrt + w->last, 0, PF) || (w->lng && !narrow(x, t, m, w->lng, w->last + w->shrt, depth ? PF : RISK))) return NULL;
+    return x->mem.failed ? NULL : m;
 }
 static Tape *child_of(Ctx *x, Tape *t, const uint64_t *mask) {
     int n = 0, words = (t->n + 63) / 64;
@@ -938,11 +972,34 @@ static PyObject *py_round(PyObject *self, PyObject *args) {
     return PyArg_ParseTuple(args, "di", &x, &d) ? PyFloat_FromDouble(round_to(x, d)) : NULL;
 }
 
+static PyObject *py_interval_sums(PyObject *self, PyObject *arg) { /* groups of results -> (gain, loss, count) of every run of neighbouring groups, added order by order */
+    PyObject *seq = PySequence_Tuple(arg), *out = NULL; Py_ssize_t n = seq ? PyTuple_GET_SIZE(seq) : 0, got = 0;
+    if (!seq) return NULL;
+    Py_buffer *v = PyMem_Calloc(n + 1, sizeof(Py_buffer));
+    if (!v) { Py_DECREF(seq); return PyErr_NoMemory(); }
+    for (; got < n; got++) if (PyObject_GetBuffer(PyTuple_GET_ITEM(seq, got), v + got, PyBUF_SIMPLE)) goto done;
+    if (!(out = PyList_New(0))) goto done;
+    for (Py_ssize_t i = 0; i < n; i++) {
+        double g = 0, l = 0; Py_ssize_t count = 0;
+        for (Py_ssize_t j = i; j < n; j++) {
+            const double *x = v[j].buf; Py_ssize_t m = v[j].len / (Py_ssize_t)sizeof(double);
+            for (Py_ssize_t k = 0; k < m; k++) { double up = x[k] > 0 ? x[k] : 0.0, down = x[k] > 0 ? 0.0 : x[k]; g += up; l -= down; }
+            count += m;
+            PyObject *row = Py_BuildValue("(nnddn)", i, j, g, l, count);
+            if (!row || PyList_Append(out, row)) { Py_XDECREF(row); Py_CLEAR(out); goto done; }
+            Py_DECREF(row);
+        }
+    }
+done:
+    while (got > 0) PyBuffer_Release(v + --got);
+    PyMem_Free(v); Py_DECREF(seq);
+    return out;
+}
 static PyMethodDef methods[] = {
     {"grid", py_grid, METH_VARARGS, NULL}, {"exact_sum", py_math_fsum, METH_O, NULL}, {"round_to", py_round, METH_VARARGS, NULL},
     {"fsum", py_fsum, METH_O, NULL}, {"ema", py_ema, METH_VARARGS, NULL}, {"source_ema", py_source_ema, METH_VARARGS, NULL}, {"wma", py_wma, METH_VARARGS, NULL},
     {"rsi", py_rsi, METH_VARARGS, NULL}, {"tr", py_tr, METH_O, NULL}, {"adx", py_adx, METH_VARARGS, NULL}, {"kama", py_kama, METH_VARARGS, NULL},
     {"supertrend", py_supertrend, METH_VARARGS, NULL}, {"aggregate", py_aggregate, METH_VARARGS, NULL}, {"pack", py_pack, METH_VARARGS, NULL},
-    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {NULL, NULL, 0, NULL}};
+    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {"interval_sums", py_interval_sums, METH_O, NULL}, {NULL, NULL, 0, NULL}};
 static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "ctsfast", NULL, -1, methods, NULL, NULL, NULL, NULL};
 PyMODINIT_FUNC PyInit_ctsfast(void) { return PyModule_Create(&module); }

@@ -16,6 +16,18 @@ import time
 # by hour 28 and was still growing. Two such workers crossed the 15 GB cgroup.
 WORKER_BYTES = 8 * 1024 ** 3
 PARENT_RESERVE_BYTES = 3 * 1024 ** 3
+# With the C kernels a stage walk leaves nothing behind in Python: on 6 symbols x 5,798 Sets a worker settled at 1.15 GB beside a 0.84 GB parent (its
+# inherited pages counted in full), so the parent's own size is the measure.
+NATIVE_WORKER_BYTES = 2 * 1024 ** 3
+
+
+def worker_bytes() -> int:
+    """What one forked worker may grow to: measured per engine (C kernels loaded or Python only)."""
+    try:
+        import fastcore
+    except ImportError:
+        return WORKER_BYTES
+    return min(WORKER_BYTES, max(NATIVE_WORKER_BYTES, int(1.5 * resident_bytes()))) if fastcore.lib is not None else WORKER_BYTES
 
 
 def _read_int(path: str) -> int | None:
@@ -70,13 +82,13 @@ def resident_bytes() -> int:
         return 0
 
 
-def safe_worker_count(requested: int, *, per_worker: int = WORKER_BYTES) -> int:
+def safe_worker_count(requested: int, *, per_worker: int = 0) -> int:
     """Workers that fit in the memory limit beside this process, at least 1."""
     requested = max(1, int(requested))
     limit = memory_limit_bytes()
     used = max(resident_bytes(), PARENT_RESERVE_BYTES)
     room = max(0, limit - used - 512 * 1024 ** 2)
-    fit = max(1, room // max(1, per_worker))
+    fit = max(1, room // max(1, per_worker or worker_bytes()))
     cpus = os.cpu_count() or 1
     return max(1, min(requested, fit, cpus))
 

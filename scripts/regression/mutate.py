@@ -101,7 +101,7 @@ MUTATIONS = [
     ("signals pack: a held state signals on every completed bar, not only its onset",
      "signal_packs.py", "    if st[-1] and st[-1] != st[-2]:", "    if st[-1]:"),
     ("signals pack: the signal reads the bar after i",
-     "signal_packs.py", "enumerate(bars[lo:i + 1])]", "enumerate(bars[lo:i + 2])]"),
+     "signal_packs.py", "enumerate(bars[wide:i + 1])]", "enumerate(bars[wide:i + 2])]"),
     ("config gate: a losing configuration is not blocked",
      "set_engine.py", "        ok, pf, k = group_verdict(rows_of(key) or (), now, book.config_gate_n, book.config_gate_pf, book.config_gate_hours, book.config_gate_min)\n        if not ok:", "        ok, pf, k = group_verdict(rows_of(key) or (), now, book.config_gate_n, book.config_gate_pf, book.config_gate_hours, book.config_gate_min)\n        if False:"),
     ("gate recovery: paper from before the last executed result reopens a scope",
@@ -1065,6 +1065,12 @@ MUTATIONS = [
      "native/ctsfast.c", "if (size < need) continue;", "if (size < need - 1) continue;"),
     ("native walk: every path descends as a long one",
      "native/ctsfast.c", "int key = depth ? lng : w->lng, p = 0;", "int key = 1, p = 0;"),
+    ("signals pack: a narrower window keeps one block too many of the widest one",
+     "signal_packs.py", "cut = bisect_left(whole, first, key=itemgetter(0))", "cut = max(0, bisect_left(whole, first, key=itemgetter(0)) - 1)"),
+    ("native walk: an order above the lowest floor is admitted without its fit",
+     "native/ctsfast.c", "high = f[x->floors_n[t->depth] - 1];", "high = f[0];"),
+    ("native walk: a refused order counts as answered for every window",
+     "native/ctsfast.c", "asked[w] |= m[w]; m[w] &= b->mask[w];", "asked[w] = ~0ull; m[w] &= b->mask[w];"),
 ]
 
 
