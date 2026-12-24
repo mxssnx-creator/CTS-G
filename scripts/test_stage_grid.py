@@ -1279,5 +1279,53 @@ class StageGridTest(unittest.TestCase):
         self.assertIn("set:general:", candidates[pulse.position_key(symbols[1], "LONG")][3])
 
 
+    def test_extended_history_matches_a_history_built_from_the_longer_slice(self):
+        """A close that stays inside the history window appends to the kept StageHistory. The next evaluate must match a history built from the longer slice."""
+        rng = random.Random(19)
+        rows = [(i * 60.0, i * 60.0 - 30.0, rng.choice((0.02, -0.01, 0.015, -0.02))) for i in range(80)]
+        grid = sg.StageGrid.from_settings({"enabled": True})
+        closes, entries, nets = zip(*rows)
+        kept = sg.StageHistory(grid, closes[:60], entries[:60], nets[:60], 4 * 3600, lambda _: 1.12)
+        before = kept.evaluate(rows[59][0] + 1, streams=False)
+        self.assertTrue(kept.extend(closes, entries, nets))
+        after = kept.evaluate(rows[-1][0] + 1, streams=True)
+        fresh = sg.StageHistory(grid, closes, entries, nets, 4 * 3600, lambda _: 1.12)
+        self.assertEqual(after, fresh.evaluate(rows[-1][0] + 1, streams=True))
+        self.assertNotEqual(before.counts, after.counts)
+        # A changed prefix is a different tape: extend refuses and the caller rebuilds.
+        mutated = list(closes)
+        mutated[3] += 1
+        self.assertFalse(kept.extend(mutated, entries, nets))
+
+    def test_grid_publishes_main_real_and_exec_streams_separately(self):
+        """Each stage set holds only the orders that passed the stage before it. Main, Real and Exec are different tapes."""
+        small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"histLookbackBars": 200, "histLookbackAuto": False, "minPfStepAuto": False,
+                   "stageLastN": {"base": {**small, "long": [10]},
+                                  **{stage: {**small, "longModes": ["none"]} for stage in sg.STAGES[1:]}}})
+        st = next(item for item in book.by_idx if item.kind == "base")
+        tape = [(60.0 * i, "BTC-USDT", "LONG", 0.0, 0.02 if i % 5 else -0.004, 30, "tp", st.id) for i in range(1, 120)]
+        now = 120 * 60
+        got = book.grid_history(st, tape).evaluate(now, streams=True)
+        self.assertTrue(got.ready)
+        self.assertEqual(len(got.streams), 4)
+        book.set_processed(st, tape, now, grid_result=got)
+        self.assertEqual(len(st.proc), len(got.streams[0]))
+        self.assertEqual(len(st.real), len(got.streams[1]))
+        self.assertEqual(len(st.exe), len(got.streams[2]))
+        self.assertEqual([row[0] for row in st.proc], [row.close for row in got.streams[0]])
+        self.assertEqual([row[0] for row in st.real], [row.close for row in got.streams[1]])
+        self.assertEqual([row[0] for row in st.exe], [row.close for row in got.streams[2]])
+        self.assertGreater(len(st.proc), len(st.real))
+        self.assertGreater(len(st.real), len(st.exe))
+        main, real, _neg, _short = book._streams(st, now=now)
+        self.assertEqual(len(main), len(st.proc))
+        self.assertEqual(len(real), len(st.real))
+        row = next(item for item in book.snapshot()["index"] if item["id"] == st.id)
+        self.assertEqual(row["mainN"], len(st.proc))
+        self.assertEqual(row["realN"], len(st.real))
+
+
 if __name__ == "__main__":
     unittest.main()

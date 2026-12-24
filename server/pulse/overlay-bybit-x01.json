@@ -205,7 +205,7 @@
   },
   "minPfStepAuto": true,
   "minPfStepRatio": 0.2,
-  "minPfStepAutoN": 10,
+  "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
   "minPfStepAutoTol": 5,
   "pauseMode": "auto",
@@ -221,7 +221,7 @@
     45,
     60
   ],
-  "pauseAutoMax": 100,
+  "pauseAutoMax": 200,
   "pauseAutoMin": 30,
   "pausePack": {},
   "indicationConfigs": [],

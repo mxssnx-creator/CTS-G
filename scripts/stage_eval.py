@@ -34,6 +34,7 @@ import os
 import pickle
 import sys
 import time
+import traceback
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
@@ -139,7 +140,10 @@ def _symbol_job(args):
     cand_side = b._cand_by_side(cands, dirs)
     # the rest after a winning close (overlay pauseMode / pausePack): the engine's own plan, chosen only from earlier results
     plan = b._pause_plan(s, bars, float(t0), warm, len(bars), cfg, dirs, confs, cands, acc)
-    for st in b.by_idx:
+    nsets = len(b.by_idx)
+    for n, st in enumerate(b.by_idx):
+        if n and n % 1000 == 0:
+            print(f"shadow {s} sets {n}/{nsets}", flush=True)
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
@@ -195,8 +199,13 @@ def build(names, bars, times, jobs: int):
         while pending:
             completed, _ = wait(pending, return_when=FIRST_COMPLETED)
             for future in completed:
-                pending.pop(future)
-                s,w,d,c,o = future.result()
+                symbol = pending.pop(future)
+                try:
+                    s, w, d, c, o = future.result()
+                except Exception:
+                    traceback.print_exc()
+                    print(f"shadow worker failed {symbol}; retrying in process", flush=True)
+                    s, w, d, c, o = _symbol_job((symbol, bars[symbol], times[symbol][0]))
                 part = {s: (w, d, c, o)}
                 compact_shadow(part)
                 out[s] = part[s]
@@ -317,6 +326,7 @@ def _bound_history_cache(tapes, histories) -> None:
         return
     histories.clear()
     tapes.__dict__.get("_window_floor_cache", {}).clear()
+    tapes.__dict__.get("_exec_grid_query", {}).clear()
     import gc
     gc.collect()
     try:
@@ -343,6 +353,16 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
         return item.result
+    # A kept history already knows which later minutes cannot change its answer.
+    # Skip the clock bisects and the stage walk on the 1-minute cycle.
+    if source is tapes:
+        held = tapes.__dict__.get("_exec_grid_history", {}).get(st.idx)
+        if held is not None and held[0] is columns and held[1] == policy:
+            hit = held[3]._cached(now, streams, se.PROC_KEEP)
+            if hit is not None:
+                had = bool(held[3]._slot and held[3]._slot[3])
+                cache[st.idx] = _GridQuery(columns, policy, now, ("stable", now), hit, had)
+                return hit
     cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
@@ -376,8 +396,16 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
             histories = tapes.__dict__.setdefault("_exec_grid_history", {})
             _bound_history_cache(tapes, histories)
             held = histories.get(st.idx)
-        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, end):
+        if held is not None and held[0] is columns and held[1] == policy and held[2][0] == cutoff and held[2][1] <= end:
             history = held[3]
+            if held[2][1] < end:
+                grown = history.extend(close[cutoff:end], entry[cutoff:end], [v - tapes.cf for v in gross[cutoff:end]])
+                if not grown:
+                    history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
+                                                nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
+                                                floor_cache=floor_cache, floor_offset=cutoff)
+                if histories is not None:
+                    histories[st.idx] = (columns, policy, (cutoff, end), history)
         else:
             history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
                                         nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
@@ -974,9 +1002,9 @@ class AutoFloors:
             book.set_floor_auto, book.step_floor_auto = own, {}
             book._grid_auto_models = models
             return True
-        hour = int(now // 3600) * 3600.0
-        boundary = hour - book.lookback * se.BAR_S
-        refresh_key = (hour, book.lookback)
+        slot = math.floor(now / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+        boundary = slot - book.lookback * se.BAR_S
+        refresh_key = (slot, book.lookback)
         if refresh_key == self.last:
             return False
         self.last = refresh_key
@@ -1113,10 +1141,8 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
         os.close(w_)
         pipes.append((pid, r))
     pre: Dict[int, Tuple[List[float], List[Any]]] = {}
-    for pid, r in pipes:
-        with os.fdopen(r, "rb") as stream:
-            data = stream.read()
-        _, status = os.waitpid(pid, 0)
+    import sim_workers
+    for pid, status, data in sim_workers.wait_forks(pipes, "verdict"):
         if status or not data:
             raise RuntimeError(f"verdict worker {pid} failed (status {status})")
         pre.update(pickle.loads(data))
@@ -1228,6 +1254,10 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     hour_times: set = set()
     # under the grid a Set is a candidate of one lane only (other_lanes is empty), so a per-candidate rule (axisOnExec) reads the same verdicts
     if (verdict_workers > 1 and grid_enabled and not refresh_s and hasattr(os, "fork") and hours):
+        import sim_workers
+        verdict_workers = sim_workers.safe_worker_count(verdict_workers)
+        cache_mb = sim_workers.worker_cache_mb(verdict_workers)
+        os.environ["CTSG_SIM_HISTORY_CACHE_MB"] = str(cache_mb)
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 

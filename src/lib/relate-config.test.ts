@@ -23,10 +23,26 @@ test("relate: bounds equal the server's (minimum closes 5, last-N 10, stop ceili
     assert.throws(() => ok(bad), /./, JSON.stringify(bad));
 });
 
-test("Relate trigger: every subsequent order or only after a win, refused otherwise", () => {
-  assert.equal(relateConfigs(undefined)[0].trigger, "win");
+test("Relate trigger: loss is the default, every and win are explicit, anything else is refused", () => {
+  const d = relateConfigs(undefined)[0];
+  assert.equal(d.trigger, "loss");
+  assert.equal(d.lossVolumeMultiplier, 2.5);
+  assert.equal(d.maxStack, 8);
+  assert.equal(d.maxSlRatio, 1.25);
+  assert.equal(d.enabled, false);
   assert.equal(relateConfigs([{ id: "e", trigger: "every" }])[0].trigger, "every");
+  assert.equal(relateConfigs([{ id: "e", trigger: "every" }])[0].lossVolumeMultiplier, undefined);
   assert.throws(() => relateConfigs([{ id: "x", trigger: "sometimes" }]));
+});
+
+test("Relate loss multiplier is 2.5 of the previous loss unless a non-default ratio keeps the ladder", () => {
+  assert.equal(relateConfigs([{ id: "d" }])[0].lossVolumeMultiplier, 2.5);
+  assert.equal(relateConfigs([{ id: "d", trigger: "loss", ratio: 0.2 }])[0].lossVolumeMultiplier, 2.5);
+  assert.equal(relateConfigs([{ id: "d", trigger: "loss", ratio: 1 }])[0].lossVolumeMultiplier, undefined);
+  assert.equal(relateConfigs([{ id: "d", trigger: "loss", ratio: 1, lossVolumeMultiplier: 2 }])[0].lossVolumeMultiplier, 2);
+  assert.equal(relateConfigs([{ id: "w", trigger: "win", lossVolumeMultiplier: 2.5 }])[0].lossVolumeMultiplier, undefined);
+  assert.throws(() => relateConfigs([{ id: "b", trigger: "loss", lossVolumeMultiplier: 9 }]));
+  assert.throws(() => relateConfigs([{ id: "b", trigger: "loss", lossVolumeMultiplier: 1 }]));
 });
 
 test("Relate ranges and guard are optional, ordered and validated", () => {

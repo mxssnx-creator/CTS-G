@@ -3,8 +3,10 @@ export type RelateSource = (typeof RELATE_SOURCES)[number];
 export type RelateConfig = {
   id: string; enabled: boolean; steps: number; ratio: number; mode: "shared" | "additive";
   sources: RelateSource[]; lastN: number; minTrades: number; minPf: number; maxStack: number; maxSlRatio: number; maxLossRun: number;
-  /** "win": one level per winning close, a loss resets; "every": every subsequent order of the relation one level more, up to steps (owner 2026-11-25). */
+  /** "loss" (default): one level per losing close, a win resets; "win": one level per winning close, a loss resets; "every": every subsequent order, up to steps. */
   trigger: "win" | "every" | "loss";
+  /** Loss path only. Next volume is the previous losing volume × this factor (default 2.5). Absent on the 1+ratio ladder. */
+  lossVolumeMultiplier?: number;
   /** Active: the first k levels of a run are counted at the base volume, raises start at level k + 1; absent / 0 = off (2026-12-18). */
   active?: number;
   /** Only entries of these TP ranges raise and teach the policy; absent = every range (owner 2026-12-18). */
@@ -18,7 +20,8 @@ export type RelateConfig = {
 export const RELATE_RANGES = ["micro", "minimal", "short", "normal", "long", "wide"] as const;
 export type RelateRange = (typeof RELATE_RANGES)[number];
 export const DEFAULT_RELATE_CONFIG: RelateConfig = { id: "relate-12", enabled: false, steps: 12, ratio: .2,
-  mode: "shared", sources: ["config", "symbol"], lastN: 250, minTrades: 60, minPf: 1.1, maxStack: 2, maxSlRatio: .5, maxLossRun: 0, trigger: "win" };
+  mode: "shared", sources: ["config", "symbol"], lastN: 250, minTrades: 60, minPf: 1.1, maxStack: 8, maxSlRatio: 1.25, maxLossRun: 0,
+  trigger: "loss", lossVolumeMultiplier: 2.5 };
 
 /** Invalid policies are refused whole; silently changing a sizing policy would reuse the wrong evidence. */
 export function relateConfigs(raw: unknown): RelateConfig[] {
@@ -27,6 +30,9 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
   const ids = new Set<string>();
   return raw.map((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid Relate policy");
+    const patch = item as Record<string, unknown>;
+    const ratioSpecified = Object.prototype.hasOwnProperty.call(patch, "ratio");
+    const multSpecified = Object.prototype.hasOwnProperty.call(patch, "lossVolumeMultiplier");
     const c = { ...DEFAULT_RELATE_CONFIG, ...item } as RelateConfig;
     if (typeof c.id !== "string" || !c.id || c.id.length > 64 || ids.has(c.id)) throw new Error("Relate IDs must be unique");
     ids.add(c.id);
@@ -40,6 +46,14 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
       if (typeof n !== "number" || !Number.isFinite(n) || n < lo || n > hi || (integer && !Number.isInteger(n))) throw new Error(`Invalid Relate ${key}`);
     }
     if (c.minTrades > c.lastN || Math.abs(c.ratio*5-Math.round(c.ratio*5))>1e-9) throw new Error("Invalid Relate sample or ratio step");
+    const ratioIsDefault = Math.abs(c.ratio - 0.2) <= 1e-12;
+    // Same rule as the server: loss × 2.5 unless a non-default ratio was named and no multiplier was.
+    if (c.trigger !== "loss" || (ratioSpecified && !ratioIsDefault && !multSpecified)) delete c.lossVolumeMultiplier;
+    else {
+      if (!multSpecified) c.lossVolumeMultiplier = 2.5;
+      const m = c.lossVolumeMultiplier;
+      if (typeof m !== "number" || !Number.isFinite(m) || m < 1.25 || m > 8) throw new Error("Invalid Relate lossVolumeMultiplier");
+    }
     if (!Array.isArray(c.sources) || !c.sources.length || c.sources.some(s => !RELATE_SOURCES.includes(s))) throw new Error("Invalid Relate sources");
     if (c.ranges !== undefined && c.ranges !== null) {
       if (!Array.isArray(c.ranges) || !c.ranges.length || c.ranges.some(r => !RELATE_RANGES.includes(r))) throw new Error("Invalid Relate ranges");

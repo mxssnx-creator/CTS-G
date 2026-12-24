@@ -15,10 +15,15 @@ each entry gives its packs their own TP-step range, SL ratios and Set types (the
 """
 from __future__ import annotations
 
+from array import array
 import math
+import threading
+from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from signal_sources import DEFAULT_RANGES, DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, completed_bars, states, warmup_bars
+_local = threading.local()
+
+from signal_sources import DEFAULT_RANGES, DEFAULT_SOURCES, RANGES, SOURCES, TIMEFRAMES, completed_bars, last_states, states, warmup_bars
 
 from trend_reversal import SOURCES as REVERSAL_SOURCES, reversal_at, signal_period
 
@@ -35,6 +40,7 @@ def pack_name(source: str, range_name: str, tf: int) -> str:
     return f"{PREFIX}{source}-{range_name}-t{int(tf)}"
 
 
+@lru_cache(maxsize=1024)
 def parse(pack: str) -> Optional[Tuple[str, str, int]]:
     """(source, range, timeframe) of a Signals pack name, None for any other name."""
     if not isinstance(pack, str) or not pack.startswith(PREFIX):
@@ -90,9 +96,34 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
     w = window_minutes(pack)
     lo = max(0, i + 1 - w)
     open0 = close_ts - 60.0 - (i - lo) * 60.0
-    rows = [(int(round((open0 + 60.0 * k) * 1000.0)), float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]))
-            for k, r in enumerate(bars[lo:i + 1])]
-    agg = _blocks(rows, tf) if tf > 1 else [list(r) for r in rows]
+    # Packs of one bar share the timestamped window and the timeframe aggregation.
+    # The fingerprint is the window's OHLCV bytes, so an interior correction misses.
+    gen = (id(bars), i, int(round(close_ts * 1000.0)))
+    cache = getattr(_local, "bar", None)
+    if cache is None or cache[0] != gen:
+        cache = _local.bar = (gen, {}, {}, {}, {})
+    _gen, fps, rows_at, agg_at, states_at = cache
+    fp = fps.get(lo)
+    if fp is None:
+        try:
+            fp = array("d", [float(v) for r in bars[lo:i + 1] for v in r[:5]]).tobytes()
+        except (TypeError, ValueError, IndexError):
+            fp = None
+        fps[lo] = fp
+    if fp is not None and fp in rows_at:
+        rows = rows_at[fp]
+    else:
+        rows = [(int(round((open0 + 60.0 * k) * 1000.0)), float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]))
+                for k, r in enumerate(bars[lo:i + 1])]
+        if fp is not None:
+            rows_at[fp] = rows
+    agg_key = (fp, tf)
+    if fp is not None and agg_key in agg_at:
+        agg = agg_at[agg_key]
+    else:
+        agg = _blocks(rows, tf) if tf > 1 else [list(r) for r in rows]
+        if fp is not None:
+            agg_at[agg_key] = agg
     if len(agg) < 2 or agg[-1][0] + tf * 60000 != int(round(close_ts * 1000.0)):
         return (0, 0.0, "")                                  # the newest completed timeframe bar must end at bar i
     if source in REVERSAL_SOURCES:
@@ -105,7 +136,13 @@ def signal(bars: Sequence[Sequence[float]], i: int, close_ts: float, pack: str) 
             return direction, CONF, f"{source}:{rng}:t{tf}"
         return 0, 0.0, ""
     try:
-        st = states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg], [b[0] for b in agg])
+        st_key = (fp, source, rng, tf)
+        if fp is not None and st_key in states_at:
+            st = states_at[st_key]
+        else:
+            st = last_states([b[4] for b in agg], source, rng, [b[2] for b in agg], [b[3] for b in agg], [b[5] for b in agg], [b[1] for b in agg], [b[0] for b in agg])
+            if fp is not None:
+                states_at[st_key] = st
     except ValueError:
         return (0, 0.0, "")
     if st[-1] and st[-1] != st[-2]:
