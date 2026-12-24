@@ -63,7 +63,8 @@ test("Set Block add evaluation uses cumulative defaults and bounds a saved rolli
 test("SL grids normalize legacy ratios once and empty grids retain the ten defaults", () => {
   const all = Array.from({length:10},(_,i)=>(i+1)/4);
   for (const v of [undefined, [], [NaN, Infinity, "wrong"]]) assert.deepEqual(overlayFromCts(cts({setSlRatios:v})).setSlRatios, all);
-  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.25,.5,1,2.5]);
+  // Thin ratios (under the 0.25 grid's first step) stay available as 0.1 .. 0.25 by 0.05 (snapSlRatio): 0.1 is kept, 0.3 -> 0.25, 0.6 -> 0.5, 3 and 5 -> 2.5.
+  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.1,.25,.5,1,2.5]);
 });
 
 test("absolute protection grids preserve their own valid stops and gaps across reload", () => {
