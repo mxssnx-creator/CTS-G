@@ -29,4 +29,4 @@ histories and precomputed verdicts in the simulator, desk round-trip of every ne
 
 ## Checks
 
-Regression 787 pass / 0 fail; engine test 112 / 112; typecheck clean; trend-breakout tests 52 / 52; stage-grid tests 51.
+Regression 787 pass / 0 fail; engine test 112 / 112; typecheck clean; trend-breakout tests 52 / 52; stage-grid tests 49.

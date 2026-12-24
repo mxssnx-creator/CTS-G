@@ -155,3 +155,49 @@ def _fit(pairs: Iterator[tuple[float, float]], length: int, min_admitted: int, f
     if best is None or best[0] <= fallback_score * (1 + tolerance) + 1e-12:
         return None
     return -best[2]
+
+
+def fit_slices(np, bins, nets, slices, floors, min_admitted: int, fallback: float, tolerance: float, orders_factor: float) -> list[float | None]:
+    """_fit of many slices [a, b) of one observation list at once, bit-identical to the scalar rule: bincount and cumsum add in the scalar order.
+
+    bins[i] = the highest index of `floors` (sorted, the fallback among them) that observation i reaches, -1 for none; nets[i] = its result."""
+    minimum = max(3, (min_admitted + 1) // 2)
+    out: list[float | None] = [None] * len(slices)
+    todo = [(k, a, b) for k, (a, b) in enumerate(slices) if b - a >= 2 * minimum]
+    if not todo:
+        return out
+    width = len(floors) + 1                                   # column 0 takes the observations under every floor
+    starts = np.array([a for _, a, _ in todo])
+    sizes = np.array([b - a for _, a, b in todo])
+    group = np.repeat(np.arange(len(todo)), sizes)
+    within = np.arange(len(group)) - np.repeat(np.cumsum(sizes) - sizes, sizes)
+    rows = np.repeat(starts, sizes) + within
+    fold = within >= np.repeat(sizes // 2, sizes)             # the earlier half, then the recent half
+    cell = (group * 2 + fold) * width + bins[rows] + 1
+    net = nets[rows]
+    shape, cells = (len(todo), 2, width), len(todo) * 2 * width
+
+    def table(weights=None):
+        got = np.bincount(cell, weights=weights, minlength=cells).reshape(shape)[:, :, 1:]
+        return np.cumsum(got[:, :, ::-1], axis=2)[:, :, ::-1]
+    counts, gains, losses = table(), table(np.where(net > 0, net, 0.0)), table(np.where(net < 0, -net, 0.0))
+    ratio = np.where(gains > 0, 5.0, 0.0)
+    np.divide(gains, losses, out=ratio, where=losses > 0)
+    scores = ((np.minimum(5.0, ratio) - 1) * counts / (counts + min_admitted)).min(axis=1)
+    allowed = (counts.min(axis=1) >= minimum) & (scores > 0)
+    admitted = counts.sum(axis=1)
+    for j in np.flatnonzero(allowed.any(axis=1)):
+        k, a, b = todo[j]
+        best, fallback_score = None, 0.0
+        for f in np.flatnonzero(allowed[j]):
+            floor, score, count = floors[f], float(scores[j, f]), int(admitted[j, f])
+            if orders_factor > 0:
+                score *= (count / (b - a)) ** orders_factor
+            if floor == fallback:
+                fallback_score = score
+            candidate = (score, count, -floor)
+            if best is None or candidate > best:
+                best = candidate
+        if best[0] > fallback_score * (1 + tolerance) + 1e-12:
+            out[k] = -best[2]
+    return out

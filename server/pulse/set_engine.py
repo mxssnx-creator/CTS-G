@@ -5165,7 +5165,7 @@ class SetBook:
     def grid_history(self, st: SetState, rows: Sequence[tuple] = (), *,
                      closes: Sequence[float] = (), entries: Sequence[float] = (),
                      nets: Sequence[float] = (), params: StageParams | None = None,
-                     floor_cache=None, floor_offset: int = 0) -> stage_grid.StageHistory:
+                     floor_cache=None, floor_offset: int = 0, whole: bool = False) -> stage_grid.StageHistory:
         if params is None:
             params = self.stage_params(st.pack, st)
         if rows:
@@ -5190,7 +5190,7 @@ class SetBook:
         return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
                                        floor_cache=floor_cache, floor_offset=floor_offset,
-                                       base_floor_cap=params.base_floor or None)
+                                       base_floor_cap=params.base_floor or None, whole=whole)
 
     def grid_clock_key(self, params: StageParams, now: float, first_visible: float, aged: Optional[int] = None) -> tuple:
         """Time inputs that can change a verdict with the same closed evidence.

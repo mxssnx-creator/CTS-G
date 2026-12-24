@@ -235,6 +235,9 @@ def main() -> int:
                     "with the same data, settings and arguments continues after the last completed hour (identical positions)")
     ap.add_argument("--no-listing", action="store_true", help="skip the hourly validation listing (effective PF / valid share; about 90 s per hour over 6,668 Sets); "
                     "the execution walk gates every order either way and does not read it")
+    ap.add_argument("--fixed-history-start", action="store_true", help="long data: every stage query reads all loaded orders before its minute instead of the "
+                    "newest history_bars(); one history then serves a Set's whole walk (much faster). More context than the engine keeps: check the "
+                    "Sets that trade against the exact start (default)")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
     args_refresh = max(60, min(3600, int(a.eval_every)))
@@ -286,6 +289,7 @@ def main() -> int:
         print(f"cache holds {held} Sets, the book {len(book.by_idx)}: rebuild the cache for this grid")
         return 2
     tapes = sg.Tapes(book, names, times, shadow)
+    tapes.fixed_start = bool(a.fixed_history_start)
     print('Replay tapes ready', flush=True)
     stage_index = None
     if a.indexed_stage and not book.stage_grid:
@@ -565,7 +569,7 @@ def main() -> int:
                       checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint", "jobs", "eval_workers")},
                                                  "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str),
                       verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
-                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay, *(['fixed-history-start'] if a.fixed_history_start else [])], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
@@ -686,6 +690,7 @@ def main() -> int:
         "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
         "shadow_closes": sum(sum(lo < times[s][xi]+60 <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
         for pack in book.packs]
+    out["fixed_history_start"] = bool(a.fixed_history_start)
     out["runtime"] = {"elapsed_s": round(time.time() - t0, 3), "jobs": a.jobs,
                       "parent_peak_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
                       "max_child_peak_rss_mib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024}

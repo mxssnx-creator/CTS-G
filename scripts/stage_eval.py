@@ -343,7 +343,8 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
         return item.result
-    cutoff = bisect.bisect_left(close, now - book.history_bars() * 60.0)
+    # fixed_start (trade_sim --fixed-history-start): read every loaded order before `now` instead of the engine's sliding history_bars().
+    cutoff = 0 if getattr(tapes, "fixed_start", False) else bisect.bisect_left(close, now - book.history_bars() * 60.0)
     end = bisect.bisect_left(close, now)
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
     if end - visible < grid.sample_bounds[0, 0][0]:
@@ -372,18 +373,21 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
         # the Set closed or aged out of the history and evaluated again at the new time. (The drawdown part of the clock
         # key changes every minute once the oldest visible close is older than the drawdown limit.)
         held = histories = None
+        # A verdict alone (no streams) reads one history over the whole tape, kept while the history's first order stays the same.
+        whole = source is tapes and not streams and book.grid_auto_enabled()
+        last = len(close) if whole else end
         if source is tapes:
             histories = tapes.__dict__.setdefault("_exec_grid_history", {})
             _bound_history_cache(tapes, histories)
             held = histories.get(st.idx)
-        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, end):
+        if held is not None and held[0] is columns and held[1] == policy and held[2] == (cutoff, last, whole):
             history = held[3]
         else:
-            history = book.grid_history(st, closes=close[cutoff:end], entries=entry[cutoff:end],
-                                        nets=[v - tapes.cf for v in gross[cutoff:end]], params=params,
-                                        floor_cache=floor_cache, floor_offset=cutoff)
+            history = book.grid_history(st, closes=close[cutoff:last], entries=entry[cutoff:last],
+                                        nets=[v - tapes.cf for v in gross[cutoff:last]], params=params,
+                                        floor_cache=None if whole else floor_cache, floor_offset=cutoff, whole=whole)
             if histories is not None:
-                histories[st.idx] = (columns, policy, (cutoff, end), history)
+                histories[st.idx] = (columns, policy, (cutoff, last, whole), history)
         result = history.evaluate(now, streams=streams, limit=se.PROC_KEEP)
     cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
@@ -865,6 +869,15 @@ class AutoFloors:
     minPfStepAutoTol of the best delivered PF; step -> pooled direction -> manual), re-learned at every test hour from the orders CLOSED BEFORE that hour,
     so the evaluation window is never judged with a floor fitted on it. Copies retain symbol, direction and entry provenance, as in the engine."""
 
+    only = None         # stage grid: learn only these Sets (a Set's own floor reads its own orders); None = every Set
+    _sl_memo = None     # hour -> the SL ranges learned for it: they pool every Set, so a walk that passes the hours again reads them back
+
+    def restrict(self, sets) -> None:
+        """Learn the per-Set floors of `sets` only and start over at the next apply. Stage grid only: without it a step's floor pools every Set."""
+        if self.grid:
+            self.only = list(sets)
+            self.last = None
+
     def __init__(self, book, tapes: "Tapes"):
         self.tapes = tapes
         self.on = bool(getattr(book, "pf_by_step", False) and getattr(book, "pf_step_auto", False))
@@ -913,6 +926,12 @@ class AutoFloors:
         if getattr(self, "_sl_last", None) == key_now:
             return
         self._sl_last = key_now
+        if self._sl_memo is None:
+            self._sl_memo = {}
+        known = self._sl_memo.get(key_now)
+        if known is not None:
+            book.step_sl_auto = dict(known)
+            return
         tapes = self.tapes
         if getattr(self, "_sl_sets", None) is None:
             rows = []
@@ -940,6 +959,7 @@ class AutoFloors:
             got = se.learn_sl_range(by_ratio, book.sl_auto_min, book.sl_auto_tol)
             if got:
                 learned[key] = (got["lo"], got["hi"])
+        self._sl_memo[key_now] = dict(learned)
         book.step_sl_auto = learned
 
     def apply(self, book, now: float) -> bool:
@@ -957,7 +977,7 @@ class AutoFloors:
             own = {}
             models = {}
             earliest = upper - book.history_bars() * se.BAR_S
-            for st in book.by_idx:
+            for st in (book.by_idx if self.only is None else self.only):
                 tx, te, pp = self.tapes.by_set[st.idx]
                 start = bisect.bisect_left(tx, earliest)
                 end = bisect.bisect_left(tx, upper)
@@ -1087,19 +1107,21 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
                             continue
                         except Exception:
                             pass
+                    # One Set at a time: its floors are relearned for that Set only (relearning all Sets for every hour of every chunk
+                    # was three quarters of the walk) and its histories are dropped when it is done, so memory does not grow with the walk.
                     for st in share:
-                        out[st.idx] = ([], [])
-                    for h in hours:
-                        auto.apply(book, float(h))
-                        per_pack = pack_by_hour[float(h)]
-                        first = float(h) + 60.0
-                        for st in share:
-                            ts_, vs_ = out[st.idx]
-                            for now in [first] + [x for x in per_pack.get(st.pack, ()) if x != first]:
+                        auto.restrict([st])
+                        ts_, vs_ = out[st.idx] = ([], [])
+                        for h in hours:
+                            auto.apply(book, float(h))
+                            first = float(h) + 60.0
+                            for now in [first] + [x for x in pack_by_hour[float(h)].get(st.pack, ()) if x != first]:
                                 ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
                                 if not vs_ or vs_[-1] != (ok_, key_):
                                     ts_.append(now)
                                     vs_.append((ok_, key_))
+                        for name in ("_exec_grid_query", "_exec_grid_history", "_window_floor_cache"):
+                            tapes.__dict__.get(name, {}).pop(st.idx, None)
                     if ck_path:
                         tmp = f"{ck_path}.{os.getpid()}.tmp"
                         with open(tmp, "wb") as stream:

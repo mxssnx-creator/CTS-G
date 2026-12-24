@@ -997,6 +997,100 @@ class StageGridTest(unittest.TestCase):
                 with patch.object(sg, "np", None):
                     self.assertEqual(vector, slow.root.mask(10, 2, kind), (cap, kind))
 
+    def test_batched_hour_fits_equal_the_scalar_fit_bit_for_bit(self):
+        """hour_floors sums the fits of every hour of a tape at once; each floor must equal floor() without numpy exactly, with and without the
+        shared cache, for every block kind, tie-heavy and loss-free results, open lags and a Base cap."""
+        if sg.np is None:
+            self.skipTest("numpy not installed")
+        rng, compared, learned = random.Random(20261224), 0, 0
+        for case in range(24):
+            n, menu = rng.choice((97, 180, 700)), rng.choice(((.01, .01, -.01), (.012, .003, -.004, -.011, 0.0), (.01, .01, .01, .02, -.03)))
+            close, rows = 0.0, []
+            for _ in range(n):
+                close += rng.choice((30.0, 400.0, 1500.0, 0.0))
+                rows.append((close, close - rng.choice((60.0, 2000.0)), rng.choice(menu) * rng.choice((1.0, 1.1))))
+            auto = sg.WindowAuto(rng.choice((1.1, 1.24, 1.42)), rng.choice((6, 20)), tuple(round(1.02 + .02 * k, 2) for k in range(13)), .05,
+                                 rng.choice((0.0, .5)))
+            cap = rng.choice((None, None, 1.1))
+            shared = sg.OrderedDict()
+            def history(cache=None):
+                return sg.StageHistory(sg.StageGrid.from_settings({}), *zip(*rows), 30 * 3600, lambda _: 1.5, window_auto=auto,
+                                       base_floor_cap=cap, floor_cache=cache)
+            for size, offset, kind in ((5, 0, "pf"), (10, 3, "risk"), (4, 1, "negative"), (3, 0, "positive"), (30, 5, "pf")):
+                fast, again, slow = history(shared), history(shared), history()
+                hours = sg.np.unique(sg.np.floor(sg.np.array([r[1] for r in rows]) / 3600) * 3600)
+                fast.root.mask(size, offset, kind), again.root.mask(size, offset, kind)
+                with patch.object(sg, "np", None):
+                    want = [slow.root.floor(size, offset, kind, float(h)) for h in hours]
+                if fast.root.numeric is None:
+                    continue
+                self.assertEqual(fast.root.hour_floors(size, offset, kind, hours), want, (case, size, offset, kind))
+                self.assertEqual(again.root.hour_floors(size, offset, kind, hours), want, (case, size, offset, kind))
+                compared += len(want)
+                learned += sum(w != auto.fallback and w != cap for w in want)
+        self.assertGreater(compared, 2000)
+        self.assertGreater(learned, 200, "the probe must learn floors, not only fall back")
+
+    def test_whole_tape_history_answers_every_minute_as_a_cut_one(self):
+        """The simulator keeps one history over a Set's whole tape and reads the prefix closed before each minute: verdict, path, evidence and
+        tallies must equal a history cut at that minute, so a later result never reaches an earlier decision."""
+        rng, ready, moved = random.Random(1224), 0, 0
+        few = {"last": [1, 2], "lastModes": ["positive", "negative"], "shortModes": ["positive"]}
+        grid = sg.StageGrid.from_settings({"base": {"long": [10, 20], "short": [6], **few}, "main": {"short": [4], **few},
+                                           "real": {"short": [4, 8], **few}, "exec": {"short": [8], **few}})
+        for case in range(10):
+            close, rows = 0.0, []
+            good = rng.choice((.5, .7, .95))
+            for k in range(rng.choice((150, 320))):
+                close += rng.choice((60.0, 900.0, 1800.0))
+                win = 1.0 if case == 9 and k < 90 else good      # one tape starts loss-free: a uniform sign that only holds for the prefix
+                rows.append((close, close - rng.choice((60.0, 1500.0)), rng.choice((.01, .013)) if rng.random() < win else -.011))
+            auto = sg.WindowAuto(1.1, 6, (1.02, 1.1, 1.2, 1.3), .05, .5)
+            risk = lambda t, v, g, l, d, e, s: se._base_tail_ok(t, v, g, l, d, e, s, 6 * 3600, 0.0)
+            def history(part, whole=False):
+                return sg.StageHistory(grid, *zip(*part), 24 * 3600, lambda _: 1.2, risk, window_auto=auto,
+                                       base_floor_cap=(None, 1.05)[case % 2], whole=whole)
+            shared, last = history(rows, True), None
+            for now in sorted(rng.uniform(rows[40][0], close + 60) for _ in range(6)) + [close + 1]:
+                got, want = shared.evaluate(now), history([r for r in rows if r[0] < now]).evaluate(now)
+                self.assertEqual((got.path, got.evidence), (want.path, want.evidence), (case, now))
+                for a, b in zip(got.counts, want.counts):
+                    self.assertEqual((a.evaluated, a.sample_full, a.qualified, a.negative_short, a.negative_last, a.orders),
+                                     (b.evaluated, b.sample_full, b.qualified, b.negative_short, b.negative_last, b.orders))
+                    self.assertAlmostEqual(a.gain, b.gain, places=6)
+                    self.assertAlmostEqual(a.loss, b.loss, places=6)
+                ready += got.ready
+                moved += last is not None and last != got.path
+                last = got.path
+            with self.assertRaises(ValueError):
+                shared.evaluate(close + 1, streams=True)
+        self.assertGreater(ready, 10)
+        self.assertGreater(moved, 10)
+
+    def test_restricted_auto_floors_equal_the_full_pass(self):
+        """The verdict workers learn only their chunk's Sets and read the pooled SL ranges back; both must equal the full hourly pass."""
+        rng = random.Random(8)
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "setStepMax": 5, "stratIndications": False, "minPfStepAuto": True, "minPfStepAutoScope": "set",
+                   "minPfSetAutoMin": 6, "slAutoRange": True, "slAutoMin": 5, "histLookbackBars": 720})
+        now, by_set = 3600.0 * 60, {}
+        for st in book.by_idx:
+            t = sorted(rng.uniform(0, now) for _ in range(120))
+            by_set[st.idx] = (t, [x - 300 for x in t], [rng.choice((.02, .01, -.012)) for _ in t])
+        tapes = SimpleNamespace(by_set=by_set, cf=se.cost_as_frac(book.cost_pct))
+        share, hours, full = book.by_idx[3:9], [now - 7200, now - 3600, now], {}
+        auto = AutoFloors(book, tapes)
+        for h in hours:
+            auto.apply(book, h)
+            full[h] = dict(book.set_floor_auto), dict(book.step_sl_auto)
+        self.assertTrue(full[now][0] and full[now][1])
+        for _ in range(2):                                    # a second chunk walks the same hours again
+            auto.restrict(share)
+            for h in hours:
+                auto.apply(book, h)
+                self.assertEqual(dict(book.set_floor_auto), {st.id: full[h][0][st.id] for st in share if st.id in full[h][0]})
+                self.assertEqual(dict(book.step_sl_auto), full[h][1])
+
     def test_base_caps_combine_as_the_lower_one(self):
         book = se.SetBook()
         book.load({"stageLastN": {}, "setStepMax": 6, "stratIndications": False, "minPfStepAuto": False,
