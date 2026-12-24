@@ -123,16 +123,16 @@ def the_event_driven_gate_equals_judging_every_set_every_cycle():
                                      "--symbols", "2", "--jobs", "1", "--eval-workers", "1", "--eval-every", "60", "--last-hours", "2", "--stage-details",
                                      "--patch", json.dumps(patch), "--out", os.path.join(out, tag + ".json"), *extra],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        runs = [start("fast"), start("full", "--full-gate")]
+        runs = [start("fast"), start("full", "--full-gate"), start("forked", "--eval-workers", "3")]
         logs = [r.communicate(timeout=240)[0] for r in runs]
         if any(r.returncode for r in runs) or not os.path.isfile(os.path.join(out, "fast.json")):
             return False, f"exits={[r.returncode for r in runs]}: {logs[0][-300:]}"
-        fast, full = (json.load(open(os.path.join(out, t + ".json"))) for t in ("fast", "full"))
+        fast, full, forked = (json.load(open(os.path.join(out, t + ".json"))) for t in ("fast", "full", "forked"))
         bad = []
         def walk(x, y, path=""):
             if isinstance(x, dict) and isinstance(y, dict):
                 for k in set(x) | set(y):
-                    if path or k != "runtime":
+                    if path not in ("", "forked") or k != "runtime":
                         walk(x.get(k), y.get(k), path + "/" + str(k))
             elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
                 for i, (p, q) in enumerate(zip(x, y)):
@@ -143,8 +143,12 @@ def the_event_driven_gate_equals_judging_every_set_every_cycle():
             elif x != y:
                 bad.append(path)
         walk(fast, full)
+        walk(fast, forked, "forked")
         judged = sum(r["evaluated"] for r in full["stage_evaluations"] if r["dimension"] == "all")
-        return not bad and judged > 0, f"differing fields={len(bad)} {bad[:3]}; stage verdicts compared={int(judged)}"
+        import fastcore
+        split = "verdicts 1/" in logs[2]                      # the execution's verdicts came from forked workers (the memory of a small machine allows one only)
+        return (not bad and judged > 0 and (split or fastcore.lib is None or (os.cpu_count() or 1) < 2),
+                f"differing fields={len(bad)} {bad[:3]}; stage verdicts compared={int(judged)}; three forked workers used={split}")
 
 
 def micro_short_selection_preserves_losses_and_sample_requirements():

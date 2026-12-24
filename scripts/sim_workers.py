@@ -9,8 +9,8 @@ soon as any worker exits.
 from __future__ import annotations
 
 import os
+import selectors
 import signal
-import time
 
 # Measured on the 8-symbol, 31,420-Set all-on gate pass: one worker passed 6 GB
 # by hour 28 and was still growing. Two such workers crossed the 15 GB cgroup.
@@ -110,35 +110,35 @@ def wait_forks(pipes, label: str):
     same order. Raises RuntimeError if any worker exits non-zero or writes nothing.
     """
     pending = {pid: fd for pid, fd in pipes}
+    owner = {fd: pid for pid, fd in pipes}
+    parts = {pid: [] for pid in pending}
     finished = {}
+    reader = selectors.DefaultSelector()
+    for fd in owner:
+        reader.register(fd, selectors.EVENT_READ)
     try:
+        # A pipe holds 64 KB: a worker with a larger result ends only once somebody reads it, so every pipe is drained while the workers run.
         while pending:
-            progressed = False
-            for pid, fd in list(pending.items()):
-                waited, status = os.waitpid(pid, os.WNOHANG)
-                if waited != pid:
+            for key, _ in reader.select():
+                fd, pid = key.fd, owner[key.fd]
+                chunk = os.read(fd, 1 << 20)
+                if chunk:
+                    parts[pid].append(chunk)
                     continue
-                progressed = True
+                reader.unregister(fd)
+                _, status = os.waitpid(pid, 0)
                 pending.pop(pid)
-                data = b""
-                try:
-                    while True:
-                        chunk = os.read(fd, 1 << 20)
-                        if not chunk:
-                            break
-                        data += chunk
-                finally:
-                    os.close(fd)
+                os.close(fd)
+                data = b"".join(parts.pop(pid))
                 finished[pid] = (status, data)
                 if status or not data:
-                    _stop(pending)
                     code = os.waitstatus_to_exitcode(status) if status else "empty"
                     raise RuntimeError(f"{label} worker {pid} failed (exit {code})")
-            if pending and not progressed:
-                time.sleep(0.05)
     except BaseException:
         _stop(pending)
         raise
+    finally:
+        reader.close()
     return [(pid, finished[pid][0], finished[pid][1]) for pid, _fd in pipes]
 
 

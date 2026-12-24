@@ -501,7 +501,7 @@ def main() -> int:
             _, status = os.waitpid(pid, 0)
             if status or not data:
                 raise RuntimeError(f"verdict worker {pid} failed (status {status})")
-            pre.update(pickle.load(data))
+            pre.update(pickle.loads(data))
         return pre, pre_times, hour_times
 
     sg.precompute_verdicts = _fast_verdicts
@@ -837,9 +837,13 @@ def main() -> int:
                 print(f"evaluation {number}/{len(slots)} Base={int(live['valid'])} {'Exec' if book.stage_grid else 'Real'}={int(live['executable'])} refresh={refreshed}", flush=True)
         for st in book.by_idx:
             flush_to(st.idx, len(slot_list))
+        return evals, {k: dict(v) for k, v in stage_acc.items()}
+
+    def stage_rows(stage_acc):
+        """One row per dimension, group and stage over every sample, whichever worker judged it."""
         stage_evals = []
-        for (dimension, group, stage), sr in sorted(stage_acc.items()):
-            stage_evals.append({"t": slot_list[0] if slot_list else None, "dimension": dimension, "group": group, "stage": stage,
+        for (dimension, group, stage), sr in sorted((k, collections.defaultdict(float, v)) for k, v in stage_acc.items()):
+            stage_evals.append({"t": slots[0] if slots else None, "dimension": dimension, "group": group, "stage": stage,
                                 "evaluated": sr["evaluated"], "passed": sr["passed"],
                                 "passed_pct": round(100 * sr["passed"] / sr["evaluated"], 3) if sr["evaluated"] else 0.0,
                                 "selection_pf": pf(sr["gp"], sr["gl"]), "orders": sr["orders"],
@@ -855,8 +859,8 @@ def main() -> int:
                                     int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
                                    if book.stage_grid and stage == "base" else {}),
                                 "gain": sr["gp"], "loss": sr["gl"],
-                                "pooled_samples": len(slot_list)})
-        return evals, stage_evals
+                                "pooled_samples": len(slots)})
+        return stage_evals
 
     evals, stage_evals = [], []
     import sim_workers
@@ -910,7 +914,7 @@ def main() -> int:
                     os._exit(code)
             os.close(w)
             pipes.append((pid, r))
-        merged = []
+        merged, stage_acc = [], {}
         try:
             finished = sim_workers.wait_forks(pipes, "evaluation")
         except RuntimeError:
@@ -930,9 +934,12 @@ def main() -> int:
             merged.append((result, child_groups))
         for (ev, sev), child_groups in merged:
             evals += ev
-            stage_evals += sev
+            for key, fields in sev.items():
+                acc = stage_acc.setdefault(key, collections.defaultdict(float))
+                for field, value in fields.items():
+                    acc[field] += value
         evals.sort(key=lambda e: e["t"])                     # stable: rows of one slot keep their order
-        stage_evals.sort(key=lambda e: e["t"])
+        stage_evals = stage_rows(stage_acc)
         for (ev, sev), child_groups in merged:
             for k, v in child_groups.items():
                 g = groups[k]
@@ -943,7 +950,8 @@ def main() -> int:
                         g[field] += value
         sg.AutoFloors(book, tapes).apply(book, slots[-1])      # leave the book in the state the last hour's pass leaves it in
     elif slots:
-        evals, stage_evals = evaluate_slots(slots, groups)
+        evals, stage_acc = evaluate_slots(slots, groups)
+        stage_evals = stage_rows(stage_acc)
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
 
     coordinator = None
