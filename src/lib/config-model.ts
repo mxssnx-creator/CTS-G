@@ -1,4 +1,4 @@
-import { stageGridOf, type StageGridConfig } from "./stage-grid.ts";
+import { stageGridOf, type StageGridConfig, type ExecEndConfig, execEndOf } from "./stage-grid.ts";
 import {relationalVolumeSettings,type RelationalVolumeRatios} from "../../shared/cts-volume/ratios.ts";
 import { DEFAULT_LAST_N_LANES, lastNLanes, type LastNLane } from "./lane-policy.ts";
 import { relateConfigs, type RelateConfig } from "./relate-config.ts";
@@ -649,6 +649,9 @@ export type PulseOverlay = {
   slAutoTol: number;
   execGateN: number;
   stageLastN: StageGridConfig;
+  /** Every validated Exec Set opens its own order; live mirrors them without a further evaluation. Off: only the best one of a signal. */
+  execAllSets: boolean;
+  execEnd: ExecEndConfig;
   slRatiosByRange: Record<string, number[]>;
   setPriceDistanceGrid: boolean;
   setPriceSlDistances: number[];
@@ -1018,6 +1021,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoTol: 5,
   execGateN: 0,
   stageLastN: stageGridOf(null),
+  execAllSets: false,
+  execEnd: execEndOf(null),
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   setPriceDistanceGrid: false,
   setPriceSlDistances: PRICE_SL_DISTANCES,
@@ -1330,6 +1335,8 @@ export type CtsSettings = {
   slAutoTol?: number;
   execGateN?: number;
   stageLastN?: StageGridConfig;
+  execAllSets?: boolean;
+  execEnd?: ExecEndConfig;
   slRatiosByRange?: Record<string, number[]>;
   setPriceDistanceGrid?: boolean;
   setPriceSlDistances?: number[];
@@ -1971,6 +1978,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     slAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.slAutoMin, 20)))),
     slAutoTol: Math.max(0, Math.min(50, num(cts.slAutoTol, 5))),
     stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : undefined)),
+    execAllSets: (live?.execAllSets ?? cts.execAllSets) === true,
+    execEnd: execEndOf(live?.execEnd ?? cts.execEnd),
     execGateN: Math.max(0, Math.min(200, Math.round(num(cts.execGateN, 0)))),
     slRatiosByRange: ((raw: unknown): Record<string, number[]> => {
       if (!raw || typeof raw !== "object") return { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] };
@@ -2000,6 +2009,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   };
   out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
   out.stageLastN = stageGridOf(out.stageLastN);
+  out.execAllSets = out.execAllSets === true;
+  out.execEnd = execEndOf(out.execEnd);
   out.histLookbackBars = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackBars, 4320))));
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
@@ -2099,6 +2110,8 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
   const next: PulseOverlay = {
     ...overlay,
     stageLastN: stageGridOf(overlay.stageLastN),
+    execAllSets: overlay.execAllSets,
+    execEnd: execEndOf(overlay.execEnd),
     autoPfDefaultByRange: pfRangeFloorsOf(overlay.autoPfDefaultByRange),
     ...blockAddAutoSettings(overlay.blockAddLastN, overlay.blockAddAutoMin),
     relateConfigs: relateConfigs(overlay.relateConfigs),

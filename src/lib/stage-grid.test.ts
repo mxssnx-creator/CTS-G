@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { postStageEvidence, stageGridOf } from "./stage-grid.ts";
+import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
 
 test("Post-Base uses the distinct validated closes of every qualified Base lane", () => {
   const validatedBase = { orders: 100, gain: 1.25, loss: 1, pf: 1.25 };
@@ -48,4 +48,9 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
   assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [20]);
   assert.deepEqual(stageGridOf({ real: { short: [] } }).real.short, [4, 8, 12, 16, 20, 24, 28, 30]);
   assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.short, [4, 8, 12, 16]);
+});
+
+test("Exec End is off without its key and keeps every valid choice", () => {
+  assert.deepEqual(execEndOf(undefined), { enabled: false, windows: [20], pause: [0], next: [1] });
+  assert.deepEqual(execEndOf({ enabled: true, windows: [30, 5, 7], pause: [0, 9, 3], next: [] }), { enabled: true, windows: [5, 30], pause: [0, 3], next: [1] });
 });

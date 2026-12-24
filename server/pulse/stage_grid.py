@@ -169,8 +169,11 @@ class StageGrid:
         sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
         return frozenset(sizes.union(self.longs))
 
-    def insufficient(self) -> GridResult:
-        return GridResult((StageCount(evaluated=len(self.rules[0, 0])), *(StageCount() for _ in STAGES[1:])))
+    def insufficient(self, nets: Sequence[float] = ()) -> GridResult:
+        """The result of a Set with fewer orders in the lookback (nets) than any Base lane needs."""
+        base = StageCount(evaluated=len(self.rules[0, 0]), all_orders=len(nets), all_gain=math.fsum(x for x in nets if x > 0),
+                          all_loss=math.fsum(-x for x in nets if x < 0))
+        return GridResult((base, *(StageCount() for _ in STAGES[1:])))
 
     def path(self, base_id: str, identity: str) -> Path:
         prefix = base_id + "/"
@@ -256,6 +259,9 @@ class StageCount:
     orders: int = 0
     gain: float = 0.0
     loss: float = 0.0
+    all_orders: int = 0        # every order of the stage's Sets in the lookback, before a lane of the stage judged them
+    all_gain: float = 0.0
+    all_loss: float = 0.0
 
     def add(self, other: StageCount, copies: int = 1) -> None:
         self.evaluated += other.evaluated * copies
@@ -266,11 +272,21 @@ class StageCount:
         self.orders += other.orders * copies
         self.gain += other.gain * copies
         self.loss += other.loss * copies
+        self.all_orders += other.all_orders * copies
+        self.all_gain += other.all_gain * copies
+        self.all_loss += other.all_loss * copies
+
+    def same(self, other: StageCount) -> bool:
+        """Equal counts and sums; the whole-stage sums may differ in the last bits, as a history that starts earlier adds them from another start."""
+        names = [n for n in self.__slots__ if n not in ("all_gain", "all_loss")]
+        return (all(getattr(self, n) == getattr(other, n) for n in names)
+                and all(math.isclose(getattr(self, n), getattr(other, n), rel_tol=1e-9, abs_tol=1e-12) for n in ("all_gain", "all_loss")))
 
     def report(self, total: int) -> dict:
         return {"configured": total, "evaluated": self.evaluated, "sampleFull": self.sample_full,
                 "qualified": self.qualified, "negativeShort": self.negative_short, "negativeLast": self.negative_last,
                 "samplePct": round(100 * self.sample_full / self.evaluated, 2) if self.evaluated else 0,
+                "all": Evidence(self.all_orders, self.all_gain, self.all_loss).report(),
                 **Evidence(self.orders, self.gain, self.loss).report()}
 
 
@@ -1065,7 +1081,8 @@ class StageHistory:
         right = bisect_left(self.closes, now)
         if right - bisect_left(self.closes, now - self.lookback, 0, right) < self.grid.sample_bounds[0, 0][0]:
             root = self._decision_tape(now)
-            result = self.grid.insufficient()
+            low, high = root.indices(now)
+            result = self.grid.insufficient(root.values[low:high])
             self._remember(now, root, result, streams, limit)
             return result
         validated_base_mask = 0
@@ -1085,6 +1102,7 @@ class StageHistory:
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start
+            tally.all_orders, tally.all_gain, tally.all_loss = tape.evidence(size, end)     # manual floors hand Exec its newest orders only (last_stage)
             if size < bounds[depth, base_long][0]:
                 return GridResult(counts)
             results: dict[tuple[int, int, str], Evidence | None] = {}

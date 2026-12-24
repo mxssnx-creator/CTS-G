@@ -31,6 +31,16 @@ _catchers: dict = {}
 _catchers_lock = threading.Lock()
 
 MUTATIONS = [
+    ('exec lanes: a lane reads results that close after the entry', 'exec_lanes.py', '    return [i for i, at in enumerate(entries) if state[bisect_left(closes, at)]]', '    return [i for i, at in enumerate(entries) if state[min(len(state) - 1, bisect_left(closes, at) + 1)]]'),
+    ('exec lanes: Next opens one position more', 'exec_lanes.py', '            left = lane.next - 1 if is_open else lane.pause', '            left = lane.next if is_open else lane.pause'),
+    ('exec lanes: Pause skips one position less', 'exec_lanes.py', '            left = lane.next - 1 if is_open else lane.pause', '            left = lane.next - 1 if is_open else max(0, lane.pause - 1)'),
+    ('exec lanes: on without its key', 'exec_lanes.py', '    if not isinstance(raw, dict) or raw.get("enabled") is not True:\n        return ()', '    if not isinstance(raw, dict):\n        return ()'),
+    ("exec lanes: the kernel skips a lane's own results", 'native/ctsfast.c', 'hit[k] = n && state[n] && (!m || lane_passes(own, m > window ? m - window : 0, m, floor));', 'hit[k] = n && state[n];'),
+    ('mirror: open lanes do not add their volume', 'pulse_trader.py', '                exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0 ', '                exec_axis_vol = 1.0 '),
+    ("mirror: one order's ceiling holds for all lanes together", 'pulse_trader.py', '                orders = exec_axis_vol if exec_set else 1.0 ', '                orders = 1.0 '),
+    ("mirror: one part's close takes another part's quantity", 'pulse_trader.py', '        if (exchange and not pos.close_pending and len(self.parts(pos.symbol, pos.side)) > 1\n                and self.close_from_venue(pos, reason)):', '        if False:'),
+    ('mirror: a restart merges the parts of one slot', 'pulse_trader.py', '            self.track_position(pos, key if pos.exec_lane_id else "") ', '            self.track_position(pos) '),
+    ('mirror: what live cannot open is not counted', 'pulse_trader.py', '                self._exec_inc("notMirrored", len(waiting))', '                pass'),
     ("relate recovery: requested quantity becomes a confirmed fill", "pulse_trader.py", "            qty = executed_qty(row)  # requested/original quantity is never a fill receipt", "            qty = filled_qty(row, 0)  # wrong: an acknowledgement is not a fill"),
     ("relate recovery: foreign order scope is accepted", "pulse_trader.py", "            if (not isinstance(row, dict) or self.order_cid(row) != cid\n                    or row.get(\"symbol\") != pos.symbol or row.get(\"positionSide\") != pos.side\n                    or row.get(\"side\") != (\"BUY\" if pos.side == \"LONG\" else \"SELL\")):", "            if not isinstance(row, dict) or self.order_cid(row) != cid:"),
     ("relate recovery: the entry fee leg is lost on restart", "pulse_trader.py", "            fee, source = self.fill_cost(row, qty, avg, pos.symbol, pos)", "            fee, source = self.fill_cost(row, qty, avg, pos.symbol)"),

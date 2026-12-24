@@ -437,7 +437,7 @@ typedef struct {
 } Tape;
 typedef struct { int lng, shrt, last, last_neg, short_neg; } Win;
 typedef struct { int depth, lng, start, count; } Rules;
-typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; } Count;
+typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; long all_orders; double all_gain, all_loss; } Count;
 typedef struct Walk { Tape *tape; int depth, lng, path_n, path[STAGE_N]; Ev ev; Count counts[STAGE_N]; struct Walk *next; } Walk;
 typedef struct {
     Arena mem;
@@ -497,6 +497,7 @@ static int close_to(double a, double b) {                        /* math.isclose
     return d <= fabs(1e-8 * b) || d <= fabs(1e-8 * a) || d <= 0.0;
 }
 static int left_of(const double *a, int n, double x) { int lo = 0, hi = n; while (lo < hi) { int mid = (lo + hi) / 2; if (a[mid] < x) lo = mid + 1; else hi = mid; } return lo; }
+static inline int near_left(const double *a, int n, double x, int at) { while (at < n && a[at] < x) at++; while (at > 0 && !(a[at - 1] < x)) at--; return at; }   /* left_of from a guess: neighbouring orders look close by */
 static inline uint64_t bits_of(double x) { uint64_t u; memcpy(&u, &x, 8); return u; }
 static inline uint64_t mix(uint64_t h, uint64_t x, uint64_t k) { h = (h ^ x) * k; return h ^ (h >> 29) ^ (h >> 47); }
 #define K1 0x9E3779B97F4A7C15ull
@@ -539,7 +540,7 @@ static int decisions(Ctx *x, Tape *t) {                          /* the closes e
     int *lo = take(&x->mem, 2 * (t->n + 1) * sizeof(int));
     if (!lo) return 0;
     t->hi = lo + t->n + 1;
-    for (int i = 0; i < t->n; i++) { lo[i] = left_of(t->t, t->n, t->e[i] - x->lookback); t->hi[i] = left_of(t->t, t->n, t->e[i]); }
+    for (int i = 0, a = 0, b = 0; i < t->n; i++) { lo[i] = a = near_left(t->t, t->n, t->e[i] - x->lookback, a); t->hi[i] = b = near_left(t->t, t->n, t->e[i], b); }
     t->lo = lo;
     return 1;
 }
@@ -794,6 +795,7 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
     res->tape = t; res->depth = depth; res->lng = lng;
     Count *c = res->counts; c->evaluated = rs->count;
     int start = left_of(t->t, t->n, x->now - x->lookback), end = left_of(t->t, t->n, x->now), size = end - start, words = (t->n + 63) / 64, stage = 0;
+    Ev all = evidence(t, size, end); c->all_orders = all.count; c->all_gain = all.gain; c->all_loss = all.loss;    /* the stage's own Set, before any lane judged it */
     double rank = 0.0; long count = 0;                           /* picked key: (stage, (rank, count)) */
     struct Path { int lng, first; long copies; uint64_t *mask; } *paths = take(&x->mem, rs->count * sizeof(*paths) + 8); int paths_n = 0;
     if (!paths) return NULL;
@@ -831,6 +833,7 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
             Count *a = c + 1 + d, *b = n->counts + d; long k = paths[p].copies;
             a->evaluated += b->evaluated * k; a->full += b->full * k; a->qualified += b->qualified * k; a->neg_short += b->neg_short * k;
             a->neg_last += b->neg_last * k; a->orders += b->orders * k; a->gain += b->gain * k; a->loss += b->loss * k;
+            a->all_orders += b->all_orders * k; a->all_gain += b->all_gain * k; a->all_loss += b->all_loss * k;
         }
         double r = rank_of(n->ev); int s = 1 + n->path_n;
         if (s > stage || (s == stage && (r > rank || (r == rank && n->ev.count > count)))) {
@@ -951,7 +954,7 @@ static PyObject *py_grid(PyObject *self, PyObject *args) {
         PyObject *counts = PyTuple_New(STAGE_N), *path = PyTuple_New(r->path_n), *streams = NULL;
         for (int d = 0; counts && d < STAGE_N; d++) {
             Count *k = r->counts + d;
-            PyObject *row = Py_BuildValue("(lllllldd)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss);
+            PyObject *row = Py_BuildValue("(llllllddldd)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss, k->all_orders, k->all_gain, k->all_loss);
             if (!row) Py_CLEAR(counts); else PyTuple_SET_ITEM(counts, d, row);
         }
         for (int d = 0; path && d < r->path_n; d++) PyTuple_SET_ITEM(path, d, PyLong_FromLong(r->path[d]));
@@ -1021,11 +1024,46 @@ done:
     PyMem_Free(g); PyBuffer_Release(&a); PyBuffer_Release(&b); PyBuffer_Release(&c);
     return out;
 }
+static int lane_passes(const double *net, int from, int to, double floor) {           /* exec_lanes._passes */
+    double gain = 0.0, loss = 0.0;
+    for (int i = from; i < to; i++) { if (net[i] > 0) gain += net[i]; else loss -= net[i]; }
+    return loss > 0 ? gain + 1e-12 >= floor * loss : gain > 0;
+}
+static PyObject *py_exec_lanes(PyObject *self, PyObject *args) {                      /* exec_lanes.open_lanes: 1 per lane (window, pause, next) that opens now */
+    Py_buffer e, c, v, l; double floor; (void)self;
+    if (!PyArg_ParseTuple(args, "y*y*y*y*d", &e, &c, &v, &l, &floor)) return NULL;
+    const double *entry = e.buf, *close = c.buf, *net = v.buf; const int *lane = l.buf;
+    int n = (int)(v.len / sizeof(double)), lanes = (int)(l.len / (3 * sizeof(int))), bad = e.len != v.len || c.len != v.len;
+    int *seen = malloc((n + 1) * sizeof(int)); signed char *pass = malloc(n + 1), *state = malloc(n + 1); double *own = malloc((n + 1) * sizeof(double));
+    PyObject *out = !bad && seen && pass && state && own ? PyBytes_FromStringAndSize(NULL, lanes) : NULL;
+    if (out) {
+        char *hit = PyBytes_AS_STRING(out); int window = -1;
+        for (int i = 0; i < n; i++) seen[i] = left_of(close, n, entry[i]);
+        for (int k = 0; k < lanes; k++, lane += 3) {
+            if (lane[0] != window) { window = lane[0]; memset(pass, -1, n + 1); }     /* -1: this count is not judged yet for this window */
+            int is_open = 0, left = 0; state[0] = 0;
+            for (int done = 1; done <= n; done++) {
+                if (left) left--;
+                else {
+                    if (pass[done] < 0) pass[done] = (signed char)lane_passes(net, done > window ? done - window : 0, done, floor);
+                    is_open = pass[done]; left = is_open ? lane[2] - 1 : lane[1];
+                }
+                state[done] = (signed char)is_open;
+            }
+            int m = 0;
+            if (n && state[n]) for (int i = 0; i < n; i++) if (state[seen[i]]) own[m++] = net[i];
+            hit[k] = n && state[n] && (!m || lane_passes(own, m > window ? m - window : 0, m, floor));
+        }
+    } else if (!PyErr_Occurred()) PyErr_SetString(PyExc_ValueError, "exec_lanes: columns differ in length or no memory");
+    free(seen); free(pass); free(state); free(own);
+    PyBuffer_Release(&e); PyBuffer_Release(&c); PyBuffer_Release(&v); PyBuffer_Release(&l);
+    return out;
+}
 static PyMethodDef methods[] = {
     {"grid", py_grid, METH_VARARGS, NULL}, {"exact_sum", py_math_fsum, METH_O, NULL}, {"round_to", py_round, METH_VARARGS, NULL},
     {"fsum", py_fsum, METH_O, NULL}, {"ema", py_ema, METH_VARARGS, NULL}, {"source_ema", py_source_ema, METH_VARARGS, NULL}, {"wma", py_wma, METH_VARARGS, NULL},
     {"rsi", py_rsi, METH_VARARGS, NULL}, {"tr", py_tr, METH_O, NULL}, {"adx", py_adx, METH_VARARGS, NULL}, {"kama", py_kama, METH_VARARGS, NULL},
     {"supertrend", py_supertrend, METH_VARARGS, NULL}, {"aggregate", py_aggregate, METH_VARARGS, NULL}, {"pack", py_pack, METH_VARARGS, NULL},
-    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {"interval_sums", py_interval_sums, METH_O, NULL}, {"dated", py_dated, METH_VARARGS, NULL}, {NULL, NULL, 0, NULL}};
+    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {"interval_sums", py_interval_sums, METH_O, NULL}, {"dated", py_dated, METH_VARARGS, NULL}, {"exec_lanes", py_exec_lanes, METH_VARARGS, NULL}, {NULL, NULL, 0, NULL}};
 static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "ctsfast", NULL, -1, methods, NULL, NULL, NULL, NULL};
 PyMODINIT_FUNC PyInit_ctsfast(void) { return PyModule_Create(&module); }

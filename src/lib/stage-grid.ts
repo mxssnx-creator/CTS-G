@@ -60,7 +60,28 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   };
 }
 
+export const END_WINDOWS = [1, 5, 10, 15, 20, 25, 30] as const;
+export const END_PAUSES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const END_NEXTS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** The last evaluation of Exec (server/pulse/exec_lanes.py): every window x pause x next combination is a lane with orders of its own. */
+export type ExecEndConfig = { enabled: boolean; windows: number[]; pause: number[]; next: number[] };
+
+export function execEndOf(raw: unknown): ExecEndConfig {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  return {
+    enabled: input.enabled === true,
+    windows: selected<number>(END_WINDOWS, input.windows, [20]),
+    pause: selected<number>(END_PAUSES, input.pause, [0]),
+    next: selected<number>(END_NEXTS, input.next, [1]),
+  };
+}
+
 export type StageGridFigures = {
+  /** Every order of the stage's Sets, before a lane of the stage judged them. */
+  all?: StageEvidence;
+  /** Sets with a lane in the stage, and those with a lane the stage validated. */
+  sets?: number;
+  setsPassed?: number;
   configured: number;
   evaluated: number;
   sampleFull: number;

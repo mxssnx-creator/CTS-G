@@ -548,6 +548,19 @@
   "holdCandidatesByRange": {},
   "holdAutoEvery": 0,
   "directionMode": "split",
+  "execAllSets": false,
+  "execEnd": {
+    "enabled": false,
+    "windows": [
+      20
+    ],
+    "pause": [
+      0
+    ],
+    "next": [
+      1
+    ]
+  },
   "minPfByStep": true,
   "minPfByRange": {
     "micro": 1.01

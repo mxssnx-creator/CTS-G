@@ -33,6 +33,7 @@ from lane_policy import expand_entries, negative_filter_ok
 import relation_lanes
 import axis_sets
 import stage_grid
+import exec_lanes
 import auto_set_pf
 from modules import trailing_enabled, range_processing, additional_processing_enabled
 from position_cost import (
@@ -1554,6 +1555,7 @@ class SetState:
     neg_win_gl: float = 0.0
     stage: Dict[str, Any] = field(default_factory=dict)             # stage_verdicts of the last evaluation
     exec_grid: Optional[stage_grid.GridResult] = None
+    exec_ends: Tuple[exec_lanes.Lane, ...] = ()                     # execEnd: the End / Pause / Next lanes that open an order now
     held_exec_evidence: Dict[str, Tuple[Tuple[float, float], ...]] = field(default_factory=dict)
     sample_counts: Optional[Dict[str, int]] = None  # eligible own closes at the scored clock; None means not measured
     proc_replayed: bool = False     # proc comes from a replay pass (else processed_stream derives it from the held tape)
@@ -2939,6 +2941,8 @@ class SetBook:
                               [self.stage_params(pack) for pack in self.packs]))
             if self.base_pf_by_step:
                 signature += repr(sorted(self.base_pf_by_step.items()))
+            if self.exec_end:
+                signature += repr(self.exec_end)
             self._evaluation_config = signature
             if previous is not None and signature != previous:
                 # No row may validate new evaluation rules before it has been
@@ -3382,6 +3386,10 @@ class SetBook:
         # Axis controls were inert. axisOnExec: the Axis (last / prev / cont / pause) judges each Exec candidate on its own Exec stream (st.exe) and
         # its open positions, as Pulse._scope_choice does without the grid. Off = the earlier Exec pick.
         self.axis_on_exec = bool(ov.get("axisOnExec", False))
+        # execAllSets: every Set validated through Exec opens its own order at a signal of its pack and direction, instead of the best-ranked one alone
+        self.exec_all_sets = bool(ov.get("execAllSets", False))
+        # execEnd: the End last-N, Pause and Next lanes on each Set's Exec stream (exec_lanes); every open lane is an order of its own. Needs execAllSets.
+        self.exec_end = exec_lanes.config_of(ov.get("execEnd")) if self.exec_all_sets else ()
         self.config_gate_n = int(_num("configGateN", 5, 1, 200))
         self.config_gate_pf = _num("configGatePf", 1.0, 0.5, 3.0)
         self.config_gate_hours = _num("configGateHours", 24.0, 1.0, 72.0)
@@ -5468,6 +5476,10 @@ class SetBook:
             st.proc = [(row.close, row.net) for row in main]
             st.real = [(row.close, row.net) for row in real]
             st.exe = [(row.close, row.net) for row in exe]
+            st.exec_ends = ()
+            if self.exec_end and grid_result.ready and exe:
+                closes, entries, nets = zip(*exe)
+                st.exec_ends = exec_lanes.open_lanes(entries, closes, nets, self.exec_end, self.floor_of(st)[0])
             st.neg, st.neg_total, st.neg_ent = [], 0, None
             st.proc_total, st.real_total, st.exe_total = len(st.proc), len(st.real), len(st.exe)
             st.exe_ent = array("d", (row.entry for row in exe)) if self.axis_sets.enabled else None
@@ -6057,6 +6069,13 @@ class SetBook:
         candidates = self._exec_candidates.get((pack, kind), {})
         return (st for st in candidates.values() if self.sets.get(st.id) is st
                 and (not side or st.side in (0, side)) and self.is_eligible(st))
+
+    def exec_orders(self, pack: str, side: int) -> List[SetState]:
+        """execAllSets: every validated Exec Set a signal of this pack and direction opens (each its own order, best rank first); with execEnd only a Set
+        whose End / Pause / Next lanes open one. This is the last decision before the exchange: live mirrors the list."""
+        with self._lock:
+            return sorted((st for kind in SET_KINDS for st in self._eligible_exec(pack, kind, side) if st.exec_ends or not self.exec_end),
+                          key=self.lane_rank_key, reverse=True)
 
     def _valid_for(self, pack: str, kind: str = "base", side: int = 0) -> List[SetState]:
         if self.stage_grid:
@@ -6791,12 +6810,16 @@ class SetBook:
             return None
         totals = [stage_grid.StageCount() for _ in stage_grid.STAGES]
         post = [stage_grid.Evidence() for _ in stage_grid.STAGES]
+        reached = [0] * len(totals)              # Base Sets with at least one lane in the stage, and with at least one lane the stage validated
+        passed = [0] * len(totals)
         validated_base = stage_grid.Evidence()
         for st in self.by_idx:
             if st.exec_grid is None or st.last_error:
                 continue
-            for total, counts in zip(totals, st.exec_grid.counts):
-                total.add(counts)
+            for i, counts in enumerate(st.exec_grid.counts):
+                totals[i].add(counts)
+                reached[i] += counts.evaluated > 0
+                passed[i] += counts.qualified > 0
             for i, evidence in enumerate(st.exec_grid.post_evidence):
                 post[i] += evidence
             if self.sl_auto_allows(st):
@@ -6804,8 +6827,8 @@ class SetBook:
         return {"config": self.stage_grid.settings(), "baseSets": len(self.by_idx),
                 "validatedBase": validated_base.report(),
                 "postStages": {name: evidence.report() for name, evidence in zip(stage_grid.STAGES, post)},
-                "stages": {name: total.report(capacity * len(self.by_idx))
-                           for name, total, capacity in zip(stage_grid.STAGES, totals, self.stage_grid.capacities())}}
+                "stages": {name: {**total.report(capacity * len(self.by_idx)), "sets": reached[i], "setsPassed": passed[i]}
+                           for i, (name, total, capacity) in enumerate(zip(stage_grid.STAGES, totals, self.stage_grid.capacities()))}}
 
     def _snapshot(self) -> Dict[str, Any]:
         rows = []

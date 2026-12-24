@@ -1,5 +1,5 @@
 import { REVERSAL_TACTICS } from "../../shared/cts-reversal/reversal.ts";
-import { StageGridPanel, StageGridSettings } from "@/components/stage-grid";
+import { ExecEndSettings, StageGridPanel, StageGridSettings } from "@/components/stage-grid";
 import execIndicationProfiles from "../../presets/exec-indication-profiles.json" with { type: "json" };
 import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
@@ -1320,6 +1320,9 @@ function SettingsPage() {
           {section === "stages" && (
             <Card title="Stage Last-N lanes" hint="Base → Main → Real → Exec → Live">
               <StageGridSettings value={overlay.stageLastN} onChange={(value) => patch("stageLastN", value)} />
+              {overlay.stageLastN.enabled && (
+                <ExecEndSettings all={overlay.execAllSets} value={overlay.execEnd} onAll={(value) => patch("execAllSets", value)} onChange={(value) => patch("execEnd", value)} />
+              )}
               <div className="mt-3"><StageGridPanel live={stats} /></div>
             </Card>
           )}

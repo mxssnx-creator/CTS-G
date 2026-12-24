@@ -335,7 +335,8 @@ def main() -> int:
         return min(enter, age), t1
 
     def _fast_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack, idx_of, workers, checkpoint=""):
-        """Same verdicts as stage_eval.precompute_verdicts, but a Set is not re-walked while its closed window cannot change."""
+        """Same verdicts as stage_eval.precompute_verdicts, but a Set is not re-walked while its closed window cannot change, and a Set that trades one direction
+        is only judged at that direction's signals (execution drops it at the others before it reads the verdict) and at every hour."""
         pack_by_hour = {}
         pre_times = {}
         hour_times = {float(h) + 60.0 for h in hours}
@@ -353,13 +354,14 @@ def main() -> int:
                         continue
                     for p in book.packs:
                         if dirs[p][i] != 0 and confs[p][i] >= cfg["entry_conf"] and book.symbol_allows(p, s):
-                            lst = per_pack.setdefault(p, [])
-                            if not lst or lst[-1] != entry_t:
-                                lst.append(entry_t)
+                            for side in (0, dirs[p][i]):         # 0 = either direction, for a Set that trades both
+                                lst = per_pack.setdefault((p, side), [])
+                                if not lst or lst[-1] != entry_t:
+                                    lst.append(entry_t)
             pack_by_hour[float(h)] = per_pack
-            for p, ts in per_pack.items():
+            for (p, _), ts in per_pack.items():
                 pre_times.setdefault(p, set()).update(ts)
-        load = {st.idx: 24 + sum(len(pack_by_hour[float(h)].get(st.pack, ())) for h in hours) for st in eligible_sets}
+        load = {st.idx: 24 + sum(len(pack_by_hour[float(h)].get((st.pack, st.side), ())) for h in hours) for st in eligible_sets}
         order = sorted(eligible_sets, key=lambda st: (-load[st.idx], st.idx))
         size = max(1, min(16, len(order) // (max(1, workers) * 8) or 1))
         chunks = [order[k:k + size] for k in range(0, len(order), size)]
@@ -367,7 +369,7 @@ def main() -> int:
         counter = _mp.Value("i", 0)
         ck_sig = ""
         if checkpoint:
-            ck_sig = hashlib.md5(repr((list(map(float, hours)), cfg.get("entry_conf"), [[st.idx for st in c] for c in chunks], "jump",
+            ck_sig = hashlib.md5(repr((list(map(float, hours)), cfg.get("entry_conf"), [[st.idx for st in c] for c in chunks], "jump-side",
                                         int(_auto_pf.TRAINING_HOURS), int(_auto_pf.REFIT_SECONDS))).encode()).hexdigest()[:16]
         if getattr(book, "sl_auto", False):              # learned once here: the forked workers inherit every hour
             learner = sg.AutoFloors(book, tapes)
@@ -466,7 +468,7 @@ def main() -> int:
                             hist_map = tapes.__dict__.get("_exec_grid_history") or {}
                             for st in share:
                                 ts_, vs_ = out[st.idx]
-                                seq = seq_by_pack.get(st.pack) or (first,)
+                                seq = seq_by_pack.get((st.pack, st.side)) or (first,)
                                 i, n = 0, len(seq)
                                 while i < n:
                                     now = seq[i]
@@ -670,7 +672,9 @@ def main() -> int:
                     fields = [("evaluated", lane.evaluated), ("passed", lane.qualified),
                               ("samples_full", lane.sample_full),
                               ("samples_insufficient", lane.evaluated - lane.sample_full),
-                              ("gp", lane.gain), ("gl", lane.loss), ("orders", lane.orders)]
+                              ("gp", lane.gain), ("gl", lane.loss), ("orders", lane.orders),
+                              ("sets", 1), ("sets_passed", int(lane.qualified > 0)),
+                              ("all_gp", lane.all_gain), ("all_gl", lane.all_loss), ("all_orders", lane.all_orders)]
                     if post is not None:
                         fields += [("post_gp", post.gain), ("post_gl", post.loss), ("post_orders", post.count)]
                     if base is not None:
@@ -716,7 +720,7 @@ def main() -> int:
                     gl = -sum(x - cf for x in pp if x - cf < 0)
                     evidence_n = len(pp)
                 cached_nxt = nxt_cache.get(st.idx)
-                if cached_nxt is not None and now <= cached_nxt[0]:
+                if cached_nxt is not None and cached_nxt[1] and now <= cached_nxt[0]:      # {} = the Set was not valid then: nothing was read
                     nxt, until = cached_nxt[1], cached_nxt[0]
                 else:
                     future, until = future_tapes.window_until(st.idx, now, max(nxt_ns))
@@ -852,6 +856,9 @@ def main() -> int:
                                 "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3) if sr["evaluated"] else 0.0,
                                 "requested_orders": sr["requested_orders"],
                                 "available_orders": sr["available_orders"],
+                                **({"sets": sr["sets"], "sets_passed": sr["sets_passed"],
+                                    "all_paper": sg.se.stage_grid.Evidence(int(sr["all_orders"]), sr["all_gp"], sr["all_gl"]).report()}
+                                   if book.stage_grid else {}),
                                 **({"post_paper": sg.se.stage_grid.Evidence(
                                     int(sr["post_orders"]), sr["post_gp"], sr["post_gl"]).report()}
                                    if book.stage_grid else {}),
@@ -976,7 +983,7 @@ def main() -> int:
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
                       axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
-                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
@@ -1120,12 +1127,13 @@ def main() -> int:
                                "scope": "same executed parents weighted by entry volume; percent of one base notional, not account return"},
            "open_at_end": [{**{k: r[k] for k in ("t_in", "t_mark", "symbol", "set", "pack", "kind", "lane", "side", "entry", "mark")},
                             "exec_lane_id": r.get("execLaneId") or None,
+                            "ends": list(r.get("ends") or ()),
                             "mark_net_pct": round(100 * r["mark_net"], 4)} for r in open_at_end],
            "closed_and_marked_pf": acc_pf([r["net"] for r in trades] + [r["mark_net"] for r in open_at_end]),
            "exits": dict(collections.Counter(r["reason"] for r in trades)),
            "trades": [{"t_in": r["t_in"], "t_out": r["t"], "symbol": r["symbol"], "set": r["set"], "pack": r["pack"],
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
-                       "exec_lane_id": r.get("execLaneId") or None,
+                       "exec_lane_id": r.get("execLaneId") or None, "ends": list(r.get("ends") or ()),
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),

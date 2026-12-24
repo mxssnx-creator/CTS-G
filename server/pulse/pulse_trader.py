@@ -1233,7 +1233,7 @@ class Pulse:
                              if self.cid_ours(cid) and isinstance(intent, dict) and intent.get("id")
                              and intent.get("symbol") and intent.get("side") in ("LONG", "SHORT")
                              and 0 <= time.time() - float(number(intent.get("at")) or 0) <= 86400
-                             and not self.tracked_position(str(intent.get("symbol") or ""), str(intent.get("side") or ""))}
+                             and not self.intent_booked(cid, intent)}
         self.block = BlockBook(BLOCK_PATH, {
             "variantBlockEnabled": True,
             "blockMaxStack": 6,
@@ -1785,7 +1785,8 @@ class Pulse:
 
     def ban_sym(self, sym: str, sec: float = 1800.0) -> None:
         self.ignore_syms[sym] = time.time() + sec
-        self.owned_syms.discard(sym)
+        if not (self.exec_stage_enabled() and any(p.symbol == sym for p in self.open.values())):      # other parts of the symbol are still ours
+            self.owned_syms.discard(sym)
         if not self.exec_stage_enabled():
             self.rounds_release(self.open.get(sym))
             self.open.pop(sym, None)
@@ -1831,7 +1832,7 @@ class Pulse:
         except Exception:
             return
         fields = {f.name for f in Position.__dataclass_fields__.values()}  # type: ignore[attr-defined]
-        for rec in (data or {}).values():
+        for key, rec in (data or {}).items():
             if not isinstance(rec, dict):
                 continue
             try:
@@ -1843,7 +1844,7 @@ class Pulse:
                 continue
             if pos.client_id and not self.cid_ours(pos.client_id):
                 continue
-            self.track_position(pos)
+            self.track_position(pos, key if pos.exec_lane_id else "")      # the parts of one slot keep their own keys, whatever the settings say by now
             self.owned_syms.add(pos.symbol)
             if pos.client_id:
                 self.seen_fill_cids.add(pos.client_id)
@@ -1860,6 +1861,12 @@ class Pulse:
         except OSError:
             self.last_error = "Exec order intent persistence failed"
             return False
+
+    def intent_booked(self, cid: str, intent: Dict[str, Any]) -> bool:
+        """The request is in the book: its slot is held, or (one part per Set) the part it opened is."""
+        if self.mirrors_exec():
+            return any(p.client_id == cid for p in self.open.values())
+        return self.tracked_position(str(intent.get("symbol") or ""), str(intent.get("side") or "")) is not None
 
     def clear_exec_intent(self, cid: str) -> None:
         if self.__dict__.get("exec_intents", {}).pop(cid, None) is not None:
@@ -2841,6 +2848,19 @@ class Pulse:
             return [o for o in rows if str(o.get("symbol") or "") == symbol]
         return rows
 
+    def order_of_part(self, o: Dict[str, Any], pos: "Position") -> bool:
+        """Whether an own order on the position's symbol and side belongs to this part. Alone on its slot (or without execAllSets) every one does; next to
+        other parts only an order known by its id, or whose client id names this Set and no other part holds."""
+        others = [p for p in self.parts(pos.symbol, pos.side) if p is not pos]
+        if not others:
+            return True
+        oid = real_oid(o.get("orderId") or o.get("orderID"))
+        def held(p):
+            return oid and oid in {str(p.sl_oid), str(p.tp_oid), str(p.sec_sl_oid), str(p.sec_tp_oid)}
+        if held(pos):
+            return True
+        return not any(held(p) for p in others) and bool(pos.set_id) and str((self.parse_track(self.order_cid(o)) or {}).get("set_id") or "") == pos.set_id
+
     def our_orders(self, symbol: Optional[str] = None) -> List[Dict[str, Any]]:
         rows = self.list_orders(symbol)
         return [o for o in rows if self.cid_ours(self.order_cid(o))]
@@ -2888,7 +2908,7 @@ class Pulse:
         self.last_error = f"cancel {symbol} {r.get('msg')}"[:200]
         return False
 
-    def cancel_controls(self, symbol: str, keep: Optional[set] = None, *, side: str = "") -> None:
+    def cancel_controls(self, symbol: str, keep: Optional[set] = None, *, side: str = "", part: Optional["Position"] = None) -> None:
         """Cancel owned controls only for the confirmed-flat position direction.
 
         Unknown/one-way order direction is not evidence that it belongs to a
@@ -2902,6 +2922,8 @@ class Pulse:
             if not self.order_is_ours(o):
                 continue
             if side and str(o.get("positionSide") or "").upper() != side.upper():
+                continue
+            if part is not None and not self.order_of_part(o, part):
                 continue
             oid = str(o.get("orderId") or "")
             typ = str(o.get("type") or "")
@@ -3196,7 +3218,7 @@ class Pulse:
         if self.ctrl_exists_budget_spent():
             return real_oid(pos.sl_oid if is_sl else pos.tp_oid)
         have_this = real_oid(pos.sl_oid if is_sl else pos.tp_oid)
-        exists_key = f"{pos.symbol}:{pos.side}:{'sl' if is_sl else 'tp'}"
+        exists_key = f"{self.part_key(pos)}:{'sl' if is_sl else 'tp'}"
         if time.time() < self.__dict__.setdefault("ctrl_exists_until", {}).get(exists_key, 0):
             return have_this                  # the venue said this control already exists: no repeat inside the back-off
         if have_this and time.time() < self.ctrl_skip.get(self.control_slot(pos), 0):
@@ -3279,7 +3301,7 @@ class Pulse:
                         if side != pos.side:
                             continue
                         live = real_oid(o.get("orderId") or o.get("orderID"))
-                        if not live or not self._oid_in_book(live, pos.symbol) or not self.control_covers_quantity(pos, o):
+                        if not live or not self._oid_in_book(live, pos.symbol) or not self.order_of_part(o, pos) or not self.control_covers_quantity(pos, o):
                             continue
                         matching = (typ in SL_TYPES or self._cid_kind(o) in ("s", "u")) if is_sl else (typ in TP_TYPES or self._cid_kind(o) in ("t", "v"))
                         if matching:
@@ -3583,7 +3605,8 @@ class Pulse:
                 return
         banned = self.api.path_cd.get("/openApi/swap/v2/trade/openOrders", 0) > time.time()
         all_rows = [] if banned else self.list_orders(pos.symbol)
-        orders = [o for o in all_rows if self.order_is_ours(o) and str(o.get("symbol") or pos.symbol) == pos.symbol]
+        orders = [o for o in all_rows if self.order_is_ours(o) and str(o.get("symbol") or pos.symbol) == pos.symbol
+                  and (str(o.get("positionSide") or "").upper() != pos.side or self.order_of_part(o, pos))]
         if banned:
             if not real_oid(pos.sl_oid):
                 oid = self.place_ctrl(pos, "sec-sl", want_sl)
@@ -3902,25 +3925,45 @@ class Pulse:
         pos.qty = qty
         # market_close already combined all partial prices. Do not blend them twice.
         pos.close_filled_qty = pos.close_filled_value = 0.0
-        self.cancel_controls(pos.symbol, side=pos.side)
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)
         self.close_pos(pos, price, pos.close_reason or "pending-close", exchange=False)
         return True
 
     def exec_stage_enabled(self) -> bool:
         return bool(getattr(getattr(self, "sets", None), "stage_grid", None))
 
-    @staticmethod
-    def position_key(symbol: str, side: str) -> str:
-        return f"{symbol}:{side.upper()}"
+    def mirrors_exec(self) -> bool:
+        """execAllSets: live decides nothing after Exec. Every Exec Set holds its own part of the venue's position: own quantity, stop, target and exit."""
+        return self.exec_stage_enabled() and bool(getattr(self.sets, "exec_all_sets", False))
 
-    def entry_slot_rests(self, symbol: str, side: str, now: float) -> bool:
+    @staticmethod
+    def position_key(symbol: str, side: str, set_id: str = "") -> str:
+        return f"{symbol}:{side.upper()}" + (f":{set_id}" if set_id else "")
+
+    def part_key(self, pos: "Position") -> str:
+        """The book key of a position; under execAllSets a part of the venue's position is named by its Set."""
+        return self.position_key(pos.symbol, pos.side, pos.set_id if pos.exec_lane_id and self.mirrors_exec() else "")
+
+    def parts(self, symbol: str, side: str) -> List["Position"]:
+        """Every own position on this symbol and direction: one, or under execAllSets one per Set."""
+        return [p for p in self.open.values() if p.symbol == symbol and p.side == side]
+
+    def is_open(self, pos: "Position") -> bool:
+        return any(p is pos for p in self.open.values())
+
+    def in_parts(self, symbol: str, side: str) -> bool:
+        """The slot is kept as parts: execAllSets, or several still open after it was switched off."""
+        return self.mirrors_exec() or len(self.parts(symbol, side)) > 1
+
+    def entry_slot_rests(self, symbol: str, side: str, now: float, set_id: str = "") -> bool:
         cooldown = getattr(self, "cooldown", {})
-        return now < max(cooldown.get(symbol, 0.0), cooldown.get(self.position_key(symbol, side), 0.0))
+        return now < max(cooldown.get(symbol, 0.0), cooldown.get(self.position_key(symbol, side), 0.0),
+                         cooldown.get(self.position_key(symbol, side, set_id), 0.0))
 
     def rest_position_slot(self, pos: Position, wait: float) -> None:
         deadline = time.time() + wait
         if self.exec_stage_enabled() or pos.exec_lane_id:
-            key = self.position_key(pos.symbol, pos.side)
+            key = self.part_key(pos)
             # A completed candle can enter once per slot, including when
             # the configured rest is zero and the fill closes immediately.
             deadline = max(deadline, (math.floor(pos.opened_at / 60.0) + 1) * 60.0)
@@ -3929,7 +3972,7 @@ class Pulse:
         self.cooldown[key] = max(self.cooldown.get(key, 0.0), deadline)
 
     def tracked_position(self, symbol: str, side: str) -> Optional[Position]:
-        pos = self.open.get(self.position_key(symbol, side))
+        pos = self.open.get(self.position_key(symbol, side)) or next((p for p in self.parts(symbol, side) if p.exec_lane_id), None)
         if pos is None:
             legacy = self.open.get(symbol)
             if legacy is not None and legacy.side == side:
@@ -3937,11 +3980,13 @@ class Pulse:
         return pos
 
     def control_slot(self, pos: Position) -> str:
-        return self.position_key(pos.symbol, pos.side) if self.exec_stage_enabled() else pos.symbol
+        return self.part_key(pos) if self.exec_stage_enabled() else pos.symbol
 
-    def track_position(self, pos: Position) -> None:
-        if self.exec_stage_enabled() or pos.exec_lane_id or self.position_key(pos.symbol, pos.side) in self.open:
-            key = self.position_key(pos.symbol, pos.side)
+    def track_position(self, pos: Position, saved_key: str = "") -> None:
+        if saved_key:
+            key = saved_key
+        elif self.exec_stage_enabled() or pos.exec_lane_id or self.position_key(pos.symbol, pos.side) in self.open:
+            key = self.part_key(pos)
         else:
             other = self.open.get(pos.symbol)
             key = self.position_key(pos.symbol, pos.side) if other and other.side != pos.side else pos.symbol
@@ -3951,17 +3996,20 @@ class Pulse:
             self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, 1)
 
     def forget_position(self, pos: Position) -> None:
-        for key in (self.position_key(pos.symbol, pos.side), pos.symbol):
-            if self.open.get(key) is pos:
-                del self.open[key]
-                if pos.exec_lane_id and isinstance(getattr(self, "sets", None), SetBook):
-                    self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, -1)
-                return
+        for key in [k for k, p in self.open.items() if p is pos]:
+            del self.open[key]
+            if pos.exec_lane_id and isinstance(getattr(self, "sets", None), SetBook):
+                self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, -1)
 
     def occupying(self, sym: str, side: str = "", pack: str = "", set_id: str = "") -> bool:
         """Exchange exposure is aggregated by symbol and direction. A symbol with a foreign position or order is taken in both directions."""
         if sym in self.__dict__.get("foreign_syms", ()):
             return True
+        if set_id and self.mirrors_exec():
+            key = self.position_key(sym, side)          # an unresolved request of the slot (unknown fill) blocks every part, an open part only itself
+            return (any(p.set_id == set_id for p in self.parts(sym, side)) or key in getattr(self, "foreign_slots", ())
+                    or any(i["symbol"] == sym and i["side"] == side for i in self.__dict__.get("exec_intents", {}).values())
+                    or time.time() - getattr(self, "unknown_entry", {}).get(key, 0) < 180)
         if self.exec_stage_enabled() and side:
             key = self.position_key(sym, side)
             has_intent = any(intent["symbol"] == sym and intent["side"] == side.upper()
@@ -4203,7 +4251,8 @@ class Pulse:
             return False, f"top {key_q} {top_q} under the order {qty}"
         return True, ""
 
-    def place(self, sym: str, direction: int, reason: str, conf: float) -> None:
+    def place(self, sym: str, direction: int, reason: str, conf: float, exec_set: str = "") -> None:
+        """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
         if self.entries_blocked():
             return
         if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
@@ -4215,12 +4264,12 @@ class Pulse:
         if time.time() - self.last_entry_ts < STAGGER_S and MAX_OPEN > 0:
             return
         side = "LONG" if direction > 0 else "SHORT"
-        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, side):
+        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, side, set_id=exec_set):
             return
         if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
             return   # reconcile an uncertain Relate order before another admission
-        if self.entry_slot_rests(sym, side, time.time()):
+        if self.entry_slot_rests(sym, side, time.time(), exec_set):
             return
         if self.ignore_syms.get(sym, 0) > time.time():
             return
@@ -4229,7 +4278,7 @@ class Pulse:
         if MAX_PER_GROUP > 0 and self.group_count(self.group_of(sym)) >= MAX_PER_GROUP:
             return
         pack = pack_of_reason(reason)
-        skip = self.entry_sense(sym, direction, reason, conf, pack)
+        skip = None if exec_set else self.entry_sense(sym, direction, reason, conf, pack)
         if skip:
             if time.time() - self.skip_log.get("sense", 0) > 40:
                 log(f"SKIP {sym} {skip}", every=40.0, key="sense", quiet=True)
@@ -4258,7 +4307,12 @@ class Pulse:
         order_side = "BUY" if direction > 0 else "SELL"
         exec_lane_id = ""
         exec_axis_vol = 1.0
-        if self.exec_stage_enabled():
+        if exec_set:
+            with self.sets._lock:
+                chosen, chosen_lane, blocked_by = self.sets.sets.get(exec_set), "pos", ""
+                exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
+                exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0      # every open End / Pause / Next lane is one volume
+        elif self.exec_stage_enabled():
             with self.sets._lock:
                 chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)
                 exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
@@ -4348,7 +4402,7 @@ class Pulse:
             # Block v2 carry (blockCarry, off by default): a Set parent opens at V0 x (1 + the ratios up to the level its relation carries), never above the book
             # room or the hard size ceiling; its adds stay fractions of that parent's own (original) volume
             sb_ = getattr(self, "set_block", None)
-            if sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
+            if not exec_set and sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
                 bscale = sb_.entry_scale(exec_lane_id or chosen.id, lane, "LONG" if direction > 0 else "SHORT", sym, self.block)
                 if bscale > 1.0 + 1e-9:
                     cap_b = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
@@ -4361,9 +4415,10 @@ class Pulse:
                         notional = qty * px
                         margin = notional / max(1, lev)
             if abs(vm - 1.0) > 1e-9:
-                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
+                orders = exec_axis_vol if exec_set else 1.0          # every open lane is an order of its own: the ceilings of one order hold for each, the margin for all
+                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * orders, self.max_book_notional() * orders, self.avail_notional(c))
                 if strict_budget is not None:
-                    cap_n = min(cap_n, strict_budget)
+                    cap_n = min(cap_n, strict_budget * orders)
                 q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
                 if q2 <= 0:
                     return
@@ -4378,7 +4433,7 @@ class Pulse:
             # together with the static multiples never exceeds VOLUME_MULT_MAX. When it does not fit, the entry opens at the size it had: a raise never
             # cancels an entry.
             try:
-                rel_ask, rel_why = self.sets.relation_mult(chosen, lane)
+                rel_ask, rel_why = (1.0, []) if exec_set else self.sets.relation_mult(chosen, lane)      # a mirrored order keeps the size Exec gave it
             except Exception:
                 rel_ask, rel_why = 1.0, []
             if isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
@@ -4402,7 +4457,7 @@ class Pulse:
             # last block lost raise this entry by their ratio x level of the ORIGINAL volume, until their weighted net is back at zero. Best effort like the
             # relation raise: rounded DOWN to the lot step, under the size ceiling, the book room, the margin and VOLUME_MULT_MAX; never cancels an entry.
             rb_ = getattr(self, "rounds", None)
-            if rb_ is not None and rb_.cfg.enabled:
+            if not exec_set and rb_ is not None and rb_.cfg.enabled:
                 try:
                     rounds_keys = block_rounds.keys_of(sym, direction, chosen.pack, chosen.kind, int(getattr(chosen, "step", 0) or 0), lane, exec_lane_id or chosen.id)
                     r_ask, rounds_why = rb_.ask(rounds_keys)
@@ -4443,7 +4498,7 @@ class Pulse:
         except Exception:
             sl_check = float(sl_pct_a)
         relate = getattr(self, "relate", None)
-        if chosen and relate is not None and any(cfg["enabled"] for cfg in relate.configs):
+        if chosen and not exec_set and relate is not None and any(cfg["enabled"] for cfg in relate.configs):
             from position_cost import tp_range_of
             sl_r, tp_r = self.sets.lane_fracs(chosen)
             sl_r = abs(px - self.round_px(c, px * (1 - direction * sl_r))) / px
@@ -4751,7 +4806,9 @@ class Pulse:
         if not self.ok(r):
             return False
         live = venue_position_rows(r.get("data"))
-        return live is not None and not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
+        if live is None:
+            return False
+        return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
 
     def venue_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
         """The venue fill that closed this position: ("sl" or "tp", fill price) when its own stop or TP order FILLED,
@@ -4880,7 +4937,7 @@ class Pulse:
                 # but before recording Closed. The saved fill journal has the
                 # complete quantity, value and fees; never send a zero-qty close
                 # or discard this real execution during restart.
-                self.cancel_controls(pos.symbol, side=pos.side)
+                self.cancel_controls(pos.symbol, side=pos.side, part=pos)
                 self.close_pos(pos, pos.close_filled_value / pos.close_filled_qty,
                                pos.close_reason, exchange=False)
         if not self.open:
@@ -4922,7 +4979,7 @@ class Pulse:
             settlement=self.verified_position_settlement(pos)
             if settlement:
                 pos.downtime_close=True
-                self.cancel_controls(pos.symbol,side=pos.side)
+                self.cancel_controls(pos.symbol, side=pos.side, part=pos)
                 self.close_pos(pos,settlement['exit'],'external-position-close',exchange=False)
                 self.note_restore('closed-by-history',pos.symbol,pos.side,'exact owned position settled while offline')
                 self.rest_position_slot(pos, 90.0)
@@ -4931,7 +4988,7 @@ class Pulse:
             self.note_restore("dropped", pos.symbol, pos.side, "the venue no longer holds it (two reads)")
             self._exec_inc("dropped")       # left the book with no close record: counted, never lost
             self.note_manual_close(pos, "restored position gone from the venue")
-            self.cancel_controls(pos.symbol, side=pos.side)
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self.rounds_release(pos)
             self.forget_position(pos)
             self.rest_position_slot(pos, 90.0)
@@ -4946,7 +5003,7 @@ class Pulse:
         log(f"VENUE {hit[0]} {pos.symbol} {pos.side} @{hit[1]} ({why})")
         if why == "restart":
             self.note_restore("closed-by-venue", pos.symbol, pos.side, f"{hit[0]} @{hit[1]} while the engine was down")
-        self.cancel_controls(pos.symbol, side=pos.side)   # an exchange-side SL/TP does not cancel its sibling
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         self.close_pos(pos, hit[1], hit[0], exchange=False)
         return True
 
@@ -5024,7 +5081,7 @@ class Pulse:
             return None  # unavailable or ambiguous evidence remains unverified
 
     def drop_ghost(self, pos: Position, why: str) -> None:
-        if self.tracked_position(pos.symbol, pos.side) is None:
+        if not self.is_open(pos):
             return
         if pos.close_pending:
             self.settle_pending_close(pos)
@@ -5036,20 +5093,23 @@ class Pulse:
             return
         settlement=self.verified_position_settlement(pos)
         if settlement:
-            self.cancel_controls(pos.symbol,side=pos.side)
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self.close_pos(pos,settlement['exit'],'external-position-close',exchange=False)
             return
         self.note_manual_close(pos, why)
         log(f"GHOST drop {pos.symbol} {pos.side} {why} qty={pos.qty}")
-        self.cancel_controls(pos.symbol, side=pos.side)   # an exchange-side SL/TP does not cancel its sibling
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         pos.exit_price_estimated = True
         self.close_pos(pos, self.px.get(pos.symbol) or pos.entry, why, exchange=False)
 
     def close_pos(self, pos: Position, px: float, reason: str, exchange: bool = True) -> None:
-        if self.tracked_position(pos.symbol, pos.side) is not pos:
+        if not self.is_open(pos):
             return  # an already-settled parent cannot close a later position
         quality_issue = any(k in str(reason or "").lower() for k in ("oversized", "ctrl-no-position", "no-ctrl", "bad-fill"))
         skip_eval = False   # verified emergency closes are real cash outcomes, including their losses
+        if (exchange and not pos.close_pending and len(self.parts(pos.symbol, pos.side)) > 1
+                and self.close_from_venue(pos, reason)):
+            return              # this part's own stop or target had filled: a market close would have taken another part's quantity
         if exchange:
             if pos.close_pending or pos.close_filled_qty > 0:
                 reason = pos.close_reason or reason
@@ -5066,7 +5126,7 @@ class Pulse:
                     self.ignore_syms[pos.symbol] = time.time() + 1800.0
                 log(f"CLOSE FAIL {pos.symbol} {pos.side} {reason}: {self.last_error}", every=30.0, key=f"close-fail:{pos.symbol}")
                 return
-            self.cancel_controls(pos.symbol, side=pos.side)
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - 2)
             pos.qty = q_full
         else:
@@ -5697,6 +5757,7 @@ class Pulse:
                        "wins": int(n.get("wins", 0)), "losses": int(n.get("losses", 0)), "skippedNotScored": int(n.get("skipped", 0)), "downtimeCloses": int(n.get("downtime", 0)), "droppedNoRecord": int(n.get("dropped", 0)),
                        "setsThatTraded": len(self.__dict__.get("exec_sets", {}))},
             # entries never sent: the venue's book was too far from the decision price or too thin (book_allows), or a Real scope blocked
+            **({"mirror": {"mirrored": int(n.get("mirrored", 0)), "notMirrored": int(n.get("notMirrored", 0))}} if self.mirrors_exec() else {}),
             "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0))},
             # what the stack types made on the settled Set parents, next to the same parents without them
             "blockRounds": (self.rounds.snapshot() if getattr(self, "rounds", None) is not None else None),
@@ -6284,6 +6345,8 @@ class Pulse:
         return opens
 
     def maybe_block_adds(self) -> None:
+        if self.mirrors_exec():
+            return                                    # live mirrors Exec: no add of its own
         """CTS Block Live: add-on only against an existing same-side parent."""
         self.maybe_set_block_adds()
         if self.halted or not self.block.enabled or not self.strat_block:
@@ -6607,6 +6670,8 @@ class Pulse:
         return False
 
     def maybe_dca_adds(self) -> None:
+        if self.mirrors_exec():
+            return
         """Independent CTS DCA adds — own distances/mults/PF, not Block."""
         if not getattr(self.dca, "enabled", False) or self.halted:
             return
@@ -6900,6 +6965,7 @@ class Pulse:
         # eligibility by pack AND direction for this cycle, never across cycles:
         # stage/Axis verdicts may change while the completed-bar signal is cached.
         grid_enabled = self.exec_stage_enabled()
+        mirror = self.mirrors_exec()
         eligible: Dict[Tuple[str, int, str], bool] = {}
         def can_enter(candidate, symbol):
             pack, side = candidate[0], int(candidate[1])
@@ -6916,7 +6982,7 @@ class Pulse:
         for s in SYMBOLS:
             if not grid_enabled and self.occupying(s):
                 continue
-            if grid_enabled and self.occupying(s, "LONG") and self.occupying(s, "SHORT"):
+            if grid_enabled and not mirror and self.occupying(s, "LONG") and self.occupying(s, "SHORT"):
                 continue
             bar_t = minute - 60.0
             hit = memo.get(s)
@@ -6933,6 +6999,15 @@ class Pulse:
                     sig = []
                 hit = memo[s] = (bar_t, sig)
             hits = hit[1]
+            if mirror:
+                for pack, d, conf, why in hits:
+                    if not self.sets.symbol_allows(pack, s):
+                        continue
+                    side = "LONG" if int(d) > 0 else "SHORT"
+                    for st in self.sets.exec_orders(pack, int(d)):
+                        if not self.occupying(s, side, pack, st.id) and not self.entry_slot_rests(s, side, now, st.id):
+                            out[self.position_key(s, side, st.id)] = (float(conf), s, int(d), f"set:{pack}:{why}", st.id)
+                continue
             for desired in ((1, -1) if grid_enabled else (0,)):
                 side = "LONG" if desired == 1 else "SHORT"
                 if desired and (self.occupying(s, side) or self.entry_slot_rests(s, side, now)):
@@ -6944,6 +7019,21 @@ class Pulse:
                     key = self.position_key(s, side) if desired else s
                     out[key] = (float(conf), s, int(d), f"set:{pack}:{why}")
         return out
+
+    def mirror_note(self, due: Any = (), opened: str = "") -> None:
+        """Counts what live mirrored of Exec: an order due in a minute that never opened (margin, venue minimum, thin book, a halt) is `notMirrored`,
+        counted once when its minute is over, never dropped silently."""
+        minute = int(time.time() // 60)
+        at, waiting = self.__dict__.get("_mirror_due", (minute, set()))
+        if at != minute:
+            if waiting:
+                self._exec_inc("notMirrored", len(waiting))
+            waiting = set()
+        waiting |= set(due)
+        if opened:
+            waiting.discard(opened)
+            self._exec_inc("mirrored")
+        self._mirror_due = (minute, waiting)
 
     def maybe_entries(self) -> None:
         if self.halted:
@@ -6995,6 +7085,8 @@ class Pulse:
             # indication and general scores (60-bar windows, a forming minute, regime and outbreak terms) never saw those
             # tapes; entering on them traded positions no Set was validated on.
             best = self.set_entry_candidates()
+            if self.mirrors_exec():
+                self.mirror_note(due=best)
         elif self.strat_ind and bool(self.indications.settings.get("enabled")):
             for s in SYMBOLS:
                 if s in self.open:
@@ -7054,8 +7146,8 @@ class Pulse:
             self.maybe_block_adds()
             self.maybe_dca_adds()
             return
-        n_l = sum(1 for _, _, d, _ in ranked if d > 0)
-        n_s = sum(1 for _, _, d, _ in ranked if d < 0)
+        n_l = sum(1 for r in ranked if r[2] > 0)
+        n_s = sum(1 for r in ranked if r[2] < 0)
         prefer = -1 if n_s >= n_l + 3 else (1 if n_l >= n_s + 3 else 0)
         if prefer:
             ranked = [r for r in ranked if r[2] == prefer] + [r for r in ranked if r[2] != prefer]
@@ -7073,16 +7165,18 @@ class Pulse:
         # Yield between slow synchronous venue placements so the next cycle can
         # manage held positions. Eligible candidates remain available next cycle.
         entry_deadline = time.monotonic() + max(0.05, SCAN_S)
-        for conf, s, d, why in ranked:
+        for conf, s, d, why, *set_id in ranked:
             if self.entries_blocked():
                 break
             if float(self.available or 0) <= 0 or time.time() < self.cooldown.get("__book__", 0):
                 break
             # the pack is the signal's own (place() reads it from the reason): a signal never borrows another pack's Sets
             before = len(self.open)
-            self.place(s, d, why, conf)
+            self.place(s, d, why, conf, *set_id)
             if len(self.open) > before:
                 placed += 1
+                if set_id:
+                    self.mirror_note(opened=self.position_key(s, "LONG" if d > 0 else "SHORT", set_id[0]))
             else:
                 skipped += 1
             room = self.avail_notional()
@@ -7153,7 +7247,7 @@ class Pulse:
             pos.entry_fee_usdt = pos.base_entry_fee_usdt = fee
             pos.fee_source = ("reported-fee" if source == "reported-fee" else
                               "configured-estimate" if source == "configured-estimate" else "exchange-rate-estimate")
-            if self.tracked_position(pos.symbol, pos.side) is pos and self.save_open_book() and str(row.get("status") or "").upper() in ("FILLED", "CANCELED", "CANCELLED", "EXPIRED"):
+            if self.is_open(pos) and self.save_open_book() and str(row.get("status") or "").upper() in ("FILLED", "CANCELED", "CANCELLED", "EXPIRED"):
                 relate.release(cid)
             return True
         return False
@@ -7221,7 +7315,7 @@ class Pulse:
         # requests remain reserved to avoid resubmitting on the same slot.
         pending = self.__dict__.get("exec_intents", {})
         for cid, intent in list(pending.items()):
-            if self.tracked_position(intent["symbol"], intent["side"]):
+            if self.intent_booked(cid, intent):
                 self.clear_exec_intent(cid)
                 continue
             if time.time() - intent["at"] < 2.0:
@@ -7298,6 +7392,17 @@ class Pulse:
             except Exception:
                 liq = 0.0
             pid = str(p.get("positionId") or p.get("positionID") or "")
+            if ours is not None and self.in_parts(sym, side):
+                if not self.reconcile_parts(sym, side, qty, liq, pid):
+                    continue
+                ours = None                 # the venue holds more than the parts: the rest is an entry whose answer was lost
+                qty = qty - sum(p.qty for p in self.parts(sym, side))
+                recovered_exec = next(((cid_, intent_, row_) for cid_, intent_ in list(pending.items()) if intent_["symbol"] == sym and intent_["side"] == side
+                                       for row_ in (self.confirmed_order({}, sym, cid_),)
+                                       if abs((executed_qty(row_) or 0.0) - qty) <= max(1e-12, qty * 1e-8)), None)
+                if recovered_exec is None:
+                    self.last_error = f"unattributed position increase ignored: {sym} {side}; waiting for exact own fills"
+                    continue
             if ours is not None:
                 if ours.close_pending:
                     self.settle_pending_close(ours)
@@ -7441,6 +7546,33 @@ class Pulse:
         )[:160]
         self.save_open_book()
 
+    def reconcile_parts(self, sym: str, side: str, venue_qty: float, liq: float, position_id: str) -> bool:
+        """execAllSets: the venue holds one position per symbol and side, the book its parts. True when the venue holds more than the parts. A smaller venue
+        quantity is explained by the parts' own stop and target fills only, never spread over them."""
+        for part in self.parts(sym, side):
+            if part.close_pending:
+                self.settle_pending_close(part)
+                continue
+            part.liq = liq if liq > 0 else part.liq
+            part.position_id = position_id or part.position_id
+            if part.close_filled_qty == 0:
+                part.notional = part.qty * part.entry
+        tol = max(1e-12, venue_qty * 1e-8)
+        for part in self.parts(sym, side):
+            if sum(p.qty for p in self.parts(sym, side)) <= venue_qty + tol:
+                break
+            if not part.close_pending:
+                self.close_from_venue(part, "partial-reconcile")
+        parts = self.parts(sym, side)
+        held = sum(p.qty for p in parts)
+        if held > venue_qty + tol:
+            if any(p.close_pending for p in parts):
+                return False
+            for part in parts:
+                part.controls_ok = part.ctrl_verified = False
+            self.last_error = f"unattributed position reduction: {sym} {side}; waiting for own fills"
+        return bool(parts) and held < venue_qty - tol
+
     def sync_own_fills(self) -> None:
         """Pull FILLED orders with our tracking id. Ignore everything else. Feed Set live tape."""
         self.did_io = True
@@ -7492,7 +7624,7 @@ class Pulse:
                 if status != "PARTIALLY_FILLED":
                     self.seen_fill_cids.add(cid)
                 if full:
-                    self.cancel_controls(held.symbol, side=held.side)
+                    self.cancel_controls(held.symbol, side=held.side, part=held)
                     self.close_pos(held, px, why, exchange=False)
                 n += 1
                 continue

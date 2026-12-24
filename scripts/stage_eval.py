@@ -45,6 +45,7 @@ PULSE = os.path.join(HERE, "..", "server", "pulse")
 sys.path.insert(0, PULSE)
 import set_engine as se  # noqa: E402
 import auto_set_pf  # noqa: E402
+import exec_lanes  # noqa: E402
 from position_cost import cost_as_frac, signed_result_r
 from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
 
@@ -495,7 +496,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
     if end - visible < grid.sample_bounds[0, 0][0]:
         cache.pop(st.idx, None)
-        return grid.insufficient()
+        return grid.insufficient([v - tapes.cf for v in gross[visible:end]])
     if source is tapes:
         clock = book.grid_clock_key(params, now, close[visible])
     else:
@@ -997,7 +998,7 @@ def self_check(book, tapes: Tapes, hours: Sequence[float], samples: int = 40) ->
         valid, key, n, pf = gate_metrics(book, tapes, st, now)
         if getattr(book, "stage_grid", None):
             checked = grid_at(book, tapes, st, now)
-            bad += int(bool(valid) != eng_valid or checked.path != st.exec_grid.path or checked.counts != st.exec_grid.counts
+            bad += int(bool(valid) != eng_valid or checked.path != st.exec_grid.path or not all(a.same(b) for a, b in zip(checked.counts, st.exec_grid.counts))
                        or (eng_valid and key != book.lane_rank_key(st, eng_lane)))
             st.hist = []
             continue
@@ -1315,6 +1316,11 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         else:
             sequences[pack] = [(lane, kinds) for lane in getattr(book, "lane_order", ("pos", "neg"))
                                for kinds in (("base", "exit"), ("trail",))]
+    # execAllSets: every Set validated through Exec at a signal opens its own order; only its own open position and its own rest hold it back, and nothing after
+    # Exec judges it again (owner 2026-12-24: "Live stage dont do any further evals"). Off: one position per symbol and direction, the best-ranked Set's.
+    exec_all = grid_enabled and bool(getattr(book, "exec_all_sets", False))
+    if exec_all:
+        axis_coord = None
     busy = {} if grid_enabled else {s: -1 for s in names}
     executed: List[Dict[str, Any]] = []
     closes: List[Tuple[float, float]] = []          # (exit t, net) of executed positions, for the axes
@@ -1393,6 +1399,68 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 
+    def open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t) -> None:
+        """One order of Set st at bar i of symbol s, on the Set's own lane until its own exit; slot rests until that exit and the rest after it."""
+        _, dirs, confs, _ = shadow[s]
+        ends = book.exec_end if exec_all else ()
+        result = grid_at(book, tapes, st, ranked_t, streams=bool(ends)) if grid_enabled else None
+        path_id = lane_id(st.id, result.path) if result else ""
+        open_ends = ()
+        if ends:                                     # the lanes judge the Exec stream; none open = no order
+            closes_, entries_, nets_ = zip(*result.streams[-1]) if result.streams and result.streams[-1] else ((), (), ())
+            open_ends = exec_lanes.open_lanes(entries_, closes_, nets_, ends, book.floor_of(st)[0])
+            if not open_ends:
+                return
+        lane = se.SetLane(st, s)
+        end = end_of[s]
+        # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
+        tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
+        if not tr:
+            if lane.open is not None:
+                # An unfinished position still occupies its symbol.  Do not
+                # retrospectively try later signals as though it were flat.
+                busy[slot] = end - 1
+                # The position also occupies its Axis continuation slot.
+                # Its exit is unknown beyond this replay window; omitting
+                # it here lets other symbols exceed the live per-Set cap.
+                opened.append((float("inf"), st.id, lane_pick))
+                if max_open > 0:
+                    heappush(active_ends, float("inf"))
+                if include_open:
+                    pos = lane.open
+                    mark = float(bars[s][end - 1][3])
+                    executed.append({"open_at_end": True, "t_in": float(t + 60),
+                                     "t_mark": float(times[s][end - 1] + 60),
+                                     "symbol": s, "set": st.id, "pack": pack,
+                                     "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": tuple(x.key for x in open_ends),
+                                     "side": "LONG" if pos["side"] > 0 else "SHORT",
+                                     "entry": pos["entry"], "mark": mark,
+                                     "mark_net": (mark / pos["entry"] - 1) * pos["side"] - cf})
+            return
+        tr = tr[0]
+        # the symbol rests after the close as the lane and live do: the cooldown, and after a WIN at least the pause the plan chose at that exit bar
+        rest = int(cfg["cooldown"])
+        pz = book.pause_entry(shadow[s][3].get(-1) or {}, st, loss=tr["pnl_pct"] - cf <= 0)       # a win: net of PositionCost above zero (the lane's own test)
+        if pz is not None:
+            rest = max(rest, int(pz[tr["exit_i"]]))
+        busy[slot] = tr["exit_i"] + rest
+        legs = block_legs(bars[s], tr, block, book.cost_pct) if block else []
+        from relational_volume import set_factor, strategy_weight
+        weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
+        axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
+        rec = {"t": float(times[s][tr["exit_i"]] + 60), "t_in": float(t + 60), "symbol": s, "set": st.id,
+               "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": tr["pnl_pct"] - cf, "legs": legs,
+               "tr": tr, "fracs": book.lane_fracs(st), "ends": tuple(x.key for x in open_ends), "vol": max(1, len(open_ends)) * vol_pick * set_factor(weights, st, s) * axis_weight}
+        executed.append(rec)
+        closes.append((rec["t"], rec["net"]))
+        opened.append((rec["t"], st.id, lane_pick))
+        if max_open > 0:
+            heappush(active_ends, rec["t"])
+        if gg is not None:
+            ghist.setdefault(se.set_group(st.id, lane_pick, gside), []).append((rec["t"], rec["net"]))
+        if cg:
+            ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
+
     for h in hours:
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
@@ -1424,6 +1492,15 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                                   if book.symbol_allows(p, s) and dirs[p][i] != 0 and (not desired or dirs[p][i] == desired)
                                   and confs[p][i] >= cfg["entry_conf"]), key=lambda x: -x[1])
                 if not signals:
+                    continue
+                if exec_all:
+                    for pack, _conf, d in signals:
+                        for st in sets_by_pack.get(pack, ()):
+                            if st.side not in (0, d) or i <= busy.get((s, desired, st.idx), -1) or not verdict(st, entry_t)[0]:
+                                continue
+                            if max_open > 0 and len(active_ends) >= max_open:
+                                break
+                            open_order(s, i, t, entry_t, st, pack, "pos", 1.0, (s, desired, st.idx), entry_t)
                     continue
                 if not refresh_s and ranked_t != entry_t:
                     # The hour's diagnostic needs every Set. Exact entry ranking
@@ -1506,56 +1583,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     break
                 else:
                     continue
-                path_id = lane_id(st.id, grid_at(book, tapes, st, ranked_t, streams=False).path) if grid_enabled else ""
-                lane = se.SetLane(st, s)
-                end = end_of[s]
-                # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
-                tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
-                if not tr:
-                    if lane.open is not None:
-                        # An unfinished position still occupies its symbol.  Do not
-                        # retrospectively try later signals as though it were flat.
-                        busy[slot] = end - 1
-                        # The position also occupies its Axis continuation slot.
-                        # Its exit is unknown beyond this replay window; omitting
-                        # it here lets other symbols exceed the live per-Set cap.
-                        opened.append((float("inf"), st.id, lane_pick))
-                        if max_open > 0:
-                            heappush(active_ends, float("inf"))
-                        if include_open:
-                            pos = lane.open
-                            mark = float(bars[s][end - 1][3])
-                            executed.append({"open_at_end": True, "t_in": float(t + 60),
-                                             "t_mark": float(times[s][end - 1] + 60),
-                                             "symbol": s, "set": st.id, "pack": pack,
-                                             "kind": st.kind, "lane": lane_pick, "execLaneId": path_id,
-                                             "side": "LONG" if pos["side"] > 0 else "SHORT",
-                                             "entry": pos["entry"], "mark": mark,
-                                             "mark_net": (mark / pos["entry"] - 1) * pos["side"] - cf})
-                    continue
-                tr = tr[0]
-                # the symbol rests after the close as the lane and live do: the cooldown, and after a WIN at least the pause the plan chose at that exit bar
-                rest = int(cfg["cooldown"])
-                pz = book.pause_entry(shadow[s][3].get(-1) or {}, st, loss=tr["pnl_pct"] - cf <= 0)       # a win: net of PositionCost above zero (the lane's own test)
-                if pz is not None:
-                    rest = max(rest, int(pz[tr["exit_i"]]))
-                busy[slot] = tr["exit_i"] + rest
-                legs = block_legs(bars[s], tr, block, book.cost_pct) if block else []
-                from relational_volume import set_factor, strategy_weight
-                weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
-                axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
-                rec = {"t": float(times[s][tr["exit_i"]] + 60), "t_in": float(t + 60), "symbol": s, "set": st.id,
-                       "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": tr["pnl_pct"] - cf, "legs": legs,
-                       "tr": tr, "fracs": book.lane_fracs(st), "vol": vol_pick * set_factor(weights, st, s) * axis_weight}
-                executed.append(rec)
-                closes.append((rec["t"], rec["net"]))
-                opened.append((rec["t"], st.id, lane_pick))
-                if max_open > 0:
-                    heappush(active_ends, rec["t"])
-                if gg is not None:
-                    ghist.setdefault(se.set_group(st.id, lane_pick, gside), []).append((rec["t"], rec["net"]))
-                if cg:
-                    ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
+                open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t)
     return executed
 
 

@@ -251,6 +251,8 @@ export type Execution = {
   };
   /** Profit group gate: settings and per group (pack x type x range x lane x side) the newest executed results it judges. */
   groups?: { enabled: boolean; n: number; pf: number; hours: number; min: number; scopes: Record<string, { orders: number; pf: number | null; allow: boolean }> };
+  /** execAllSets: the Exec Sets due that live opened, and those the venue, the margin or a safety rule did not let through. */
+  mirror?: { mirrored: number; notMirrored: number };
   /** Entries never sent: thin venue book, or a Real scope blocked. */
   entriesSkipped?: { thinBook: number; scopeBlocked: number };
   /** Block rounds procedures (block_rounds snapshot). */

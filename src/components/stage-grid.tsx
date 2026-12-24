@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type StageGridConfig, type StageName, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  type ExecEndConfig, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -77,6 +77,49 @@ export function StageGridSettings({ value, onChange }: {
   );
 }
 
+export function ExecEndSettings({ all, value, onAll, onChange }: {
+  all: boolean;
+  value: ExecEndConfig;
+  onAll: (value: boolean) => void;
+  onChange: (value: ExecEndConfig) => void;
+}) {
+  return (
+    <section className="mt-3 space-y-2 rounded-md border border-border p-3" aria-label="Exec orders">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={all} onChange={(e) => onAll(e.target.checked)} />
+        Every validated Exec Set opens its own order
+      </label>
+      <p className="text-xs text-muted">
+        Live mirrors them all: each Set keeps its own quantity, stop, target and time exit, at full size. Many Sets on one signal multiply the risk on that symbol. Off: only the best Set of a signal opens.
+      </p>
+      {all && (
+        <>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={value.enabled} onChange={(e) => onChange({ ...value, enabled: e.target.checked })} />
+            End last N, Pause and Next lanes
+          </label>
+          {value.enabled && (
+            <>
+              <p className="text-xs text-muted">
+                End: the newest N Exec results must reach the Set&apos;s minimum PF. Pause: after a failed End the next results are not judged. Next: a passed End opens the lane for the next positions.
+                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel; every open one is an order of its own.
+              </p>
+              <Choices<number> label="End last N" choices={END_WINDOWS} values={value.windows} onChange={(windows) => onChange({ ...value, windows })} />
+              <Choices<number> label="Pause" choices={END_PAUSES} values={value.pause} onChange={(pause) => onChange({ ...value, pause })} />
+              <Choices<number> label="Next" choices={END_NEXTS} values={value.next} onChange={(next) => onChange({ ...value, next })} />
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function pfText(row?: { pf: number | null; gain: number; loss: number }) {
+  if (!row) return "—";
+  return row.pf?.toFixed(2) ?? (row.gain > 0 && row.loss === 0 ? "No losses" : "—");
+}
+
 function signLabel(mode: string) {
   return mode === "positive" ? "Positive" : "Negative";
 }
@@ -97,7 +140,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
         <table className="w-full min-w-[37rem] text-left text-xs">
           <thead className="text-muted">
             <tr>
-              {["Stage", "Configured lanes", "Reached", "Full samples", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
+              {["Stage", "Sets passed", "Lanes validated", "Full samples", "Stage orders", "Stage PF", "Validated orders", "Validated window PF", "Post-stage orders", "Post-stage PF"].map((label, i) => (
                 <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
               ))}
             </tr>
@@ -109,31 +152,32 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
               return (
                 <tr key={stage} className="border-t border-border">
                   <th scope="row" className="py-2 font-medium">{STAGE_LABEL[stage]}</th>
-                  <td className="px-2 text-right">{count.format(row.configured)}</td>
-                  <td className="px-2 text-right">{count.format(row.evaluated)}</td>
-                  <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.sets == null ? "—" : `${count.format(row.setsPassed ?? 0)} / ${count.format(row.sets)}`}</td>
                   <td className="px-2 text-right">
-                    {count.format(row.qualified)}
+                    {count.format(row.qualified)} / {count.format(row.evaluated)}
                     {row.negativeShort != null && row.negativeLast != null && (
                       <div className="whitespace-nowrap text-[10px] text-muted">
                         {count.format(row.negativeShort)} Short− · {count.format(row.negativeLast)} Last−
                       </div>
                     )}
                   </td>
+                  <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.all ? count.format(row.all.orders) : "—"}</td>
+                  <td className="px-2 text-right">{pfText(row.all)}</td>
                   <td className="px-2 text-right">{count.format(row.orders)}</td>
-                  <td className="px-2 text-right">{row.pf?.toFixed(2) ?? (row.gain > 0 && row.loss === 0 ? "No losses" : "—")}</td>
+                  <td className="px-2 text-right">{pfText(row)}</td>
                   <td className="px-2 text-right">{post ? count.format(post.orders) : "—"}</td>
-                  <td className="px-2 text-right">{post?.pf?.toFixed(2) ?? (post && post.gain > 0 && post.loss === 0 ? "No losses" : "—")}</td>
+                  <td className="px-2 text-right">{pfText(post)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      {grid.postStages && <p className="text-xs text-muted">Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
+      {grid.postStages && <p className="text-xs text-muted">Stage PF reads every order of the Sets that reached the stage, validated or not. Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
       {executed && (
         <p className="text-xs text-muted">
-          Live mirrors Exec · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
+          Live mirrors Exec{live.execution?.mirror && ` · ${count.format(live.execution.mirror.mirrored)} mirrored, ${count.format(live.execution.mirror.notMirrored)} not mirrored`} · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
           {executed.activeControlOrders != null && ` · ${count.format(executed.activeControlOrders)} live controls`}
           {" · "}{count.format(executed.closedFilledOrders)} filled orders on closed positions · {executed.orders == null || !executed.orders ? "Exec PF awaiting settled positions" : executed.noLoss ? `Exec PF no losses (${executed.orders} closed positions)` : `Exec PF ${executed.pf?.toFixed(2) ?? "—"} (${executed.orders} closed positions)`}
           {!!executed.cashOrders && ` · Cash PF ${executed.cashNoLoss ? "no losses" : executed.cashPf?.toFixed(2) ?? "—"}`}
