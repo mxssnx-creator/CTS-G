@@ -181,7 +181,7 @@ def settings_reach_the_engine_and_the_replay_key():
     on = _book(minPfStepRatio=0.45, minPfStepAutoN=12, minPfStepAutoMin=500)
     bad = _book(minPfStepRatio="x", minPfStepAutoN=999, minPfStepAutoMin=1)
     off = _book(minPfByStep=False, minPfStepAuto=False)
-    ok = (d.pf_by_step and d.pf_step_auto and d.pf_step_ratio == 0.2 and d.pf_step_auto_n == 10
+    ok = (d.pf_by_step and d.pf_step_auto and d.pf_step_ratio == 0.2 and d.pf_step_auto_n == 20
           and (on.pf_step_ratio, on.pf_step_auto_n, on.pf_step_auto_min) == (0.45, 12, 500)
           and (bad.pf_step_ratio, bad.pf_step_auto_n, bad.pf_step_auto_min) == (0.2, 50, 1)
           and not off.pf_by_step and not off.pf_step_auto

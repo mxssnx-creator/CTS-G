@@ -357,7 +357,10 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     # Skip the clock bisects and the stage walk on the 1-minute cycle.
     if source is tapes:
         held = tapes.__dict__.get("_exec_grid_history", {}).get(st.idx)
-        if held is not None and held[0] is columns and held[1] == policy:
+        # The history holds only the slice that was closed when it was built, so it cannot see a later close itself:
+        # the slice must still be the one this minute reads.
+        if (held is not None and held[0] is columns and held[1] == policy
+                and held[2] == (bisect.bisect_left(close, now - book.history_bars() * 60.0), bisect.bisect_left(close, now))):
             hit = held[3]._cached(now, streams, se.PROC_KEEP)
             if hit is not None:
                 had = bool(held[3]._slot and held[3]._slot[3])
@@ -1002,7 +1005,9 @@ class AutoFloors:
             book.set_floor_auto, book.step_floor_auto = own, {}
             book._grid_auto_models = models
             return True
-        slot = math.floor(now / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+        # Step / Set scope: the engine learns on every pass (`_learn_step_floors(tape_order, now - lookback)`), so this stays hourly.
+        # The 8 h refit belongs to the stage-grid models above only.
+        slot = math.floor(now / 3600) * 3600
         boundary = slot - book.lookback * se.BAR_S
         refresh_key = (slot, book.lookback)
         if refresh_key == self.last:

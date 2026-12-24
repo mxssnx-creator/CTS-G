@@ -539,6 +539,7 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual([r['symbol'] for r in final], names)
         self.assertLess(final[0]['t'], final[1]['t_in'])
 
+    @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_pf_independence_and_strict_boundaries(self):
         early = 72 * 3600
         rows = [(early + i * 60, early + i * 60 - 30, net)
@@ -580,6 +581,7 @@ class StageGridTest(unittest.TestCase):
                                            book.step_auto_candidates(), book.pf_step_auto_tol, book.pf_auto_factor)
         self.assertEqual(model.at(early + 3600), updated.at(early + 3600))
 
+    @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_set_auto_refit_pause_by_samples_is_causal_order_free_and_cheaper(self):
         rng = random.Random(71)
         closes = [60 * i for i in range(70 * 60)]
@@ -604,6 +606,23 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(len(set(before)), 1)
         # no fit before the minimal samples exist, and a fit never reads a close at or after the hour
         self.assertIsNone(every.learned(0))
+
+    def test_shipped_refit_is_every_eight_hours_on_seventy_two(self):
+        """Owner 2026-12-19: 72 h of training, refit every 8 h. Nothing may move inside a slot, and a slot reads only closes before it."""
+        self.assertEqual((auto_set_pf.TRAINING_HOURS, auto_set_pf.REFIT_SECONDS), (72, 8 * 3600))
+        slot = 100 * 8 * 3600
+        self.assertEqual(auto_set_pf.training_window(slot - 1)[1], slot - 8 * 3600)
+        for now in (slot, slot + 1, slot + 8 * 3600 - 1):
+            self.assertEqual(auto_set_pf.training_window(now), (slot - 72 * 3600, slot))
+        closes = [slot - 60.0 * k for k in range(400, 0, -1)]
+        rng = random.Random(71)
+        nets = [(.012 if rng.random() < (.75 if i % 90 >= 35 else .31) else -.008) for i in range(400)]
+        args = (12, 20, 1.04, (1.08, 1.15, 1.35, 1.70, 2.5, 3.5), .05, .3)
+        base = auto_set_pf.RollingFloors(closes, [c - 30 for c in closes], nets, *args)
+        later = auto_set_pf.RollingFloors(closes + [slot + 60.0 * k for k in range(200)], [c - 30 for c in closes] + [slot + 60.0 * k - 30 for k in range(200)],
+                                          nets + [.5] * 200, *args)
+        self.assertIsNotNone(base.learned(slot))
+        self.assertEqual(later.learned(slot + 7 * 3600), base.learned(slot))
 
     def test_packed_auto_pf_matches_training_window_observations(self):
         rng = random.Random(53)
@@ -630,6 +649,7 @@ class StageGridTest(unittest.TestCase):
         self.assertIsNone(results[0])
         self.assertTrue(any(floor is not None for floor in results))
 
+    @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_hold_set_learns_only_from_processed_hold_tape(self):
         book = se.SetBook()
         book.load({"stageLastN": {}, "minPfByStep": True, "minPfStepAuto": True,
@@ -829,6 +849,7 @@ class StageGridTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sg.StageGrid.from_settings({"main": {"short": [30]}})
 
+    @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_floor_is_local_to_parent_window_sign_and_training_prefix(self):
         rng = random.Random(730)
         rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005)))
@@ -909,6 +930,7 @@ class StageGridTest(unittest.TestCase):
             different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
             self.assertEqual(len(fit_calls), 2)
 
+    @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window(self):
         """The shared cache is keyed by the exact tape membership, but a fit also depends on the training window (the hour boundary `upper`) and on the
         fallback floor. Orders that closed inside the current hour are left out of the fit until the next hour boundary: the tape (ids) is the same

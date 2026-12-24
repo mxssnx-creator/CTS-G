@@ -233,6 +233,7 @@ def main() -> int:
     ap.add_argument("--trades", action="store_true", help="print every executed position")
     ap.add_argument("--stage-details", action="store_true", help="export each hourly last-N stage by type and TP range")
     ap.add_argument("--execution-cache", default="", help="trusted local detailed executed parents, for independent strategy comparisons")
+    ap.add_argument("--full-gate", action="store_true", help="judge every Set at every cycle instead of only when its verdict can move (slow reference)")
     ap.add_argument("--axis-current", action="store_true", help="apply the overlay's Axis rules to every entry, as live")
     ap.add_argument('--native-memory',action='store_true',help='use the original unpacked consumers as a reference')
     query_mode = ap.add_mutually_exclusive_group()
@@ -608,7 +609,7 @@ def main() -> int:
         cohort_heap = []
         stage_gen = {}
         cohort_gen = {}
-        use_fast = bool(a.stage_details and book.stage_grid)
+        use_fast = bool(a.stage_details and book.stage_grid and not a.full_gate)
 
         def apply_live(sign, idx, payload, nxt):
             ok, executable, n, gp, gl, evidence_n, _delta, _full = payload
@@ -727,25 +728,26 @@ def main() -> int:
             nxt_cache[st.idx] = (until, nxt)
             return (ok, executable, n, gp, gl, evidence_n, stage_delta or None, full_base), nxt, until
 
-        def span_changed(history, now):
-            slot = history._slot
-            if slot is None:
-                return True
-            t0 = slot[1]
-            closes = history.closes
-            if bisect.bisect_left(closes, now) != bisect.bisect_left(closes, t0):
-                return True
-            look = history.lookback
-            return bisect.bisect_left(closes, now - look) != bisect.bisect_left(closes, t0 - look)
+        # The visible span is read on the Set's full tape: history.closes stops at the last evaluated minute and never shows the next
+        # close, and a Set with too few orders has no kept history at all.
+        spans, looks = {}, {}
 
-        def stage_deadline(history, now, hour):
+        def visible_span(st, now):
+            look = looks.get(st.idx)
+            if look is None:
+                look = looks[st.idx] = float(book.stage_params(st.pack, st).lookback_s)
+            closes = tapes.by_set[st.idx][0]
+            return bisect.bisect_left(closes, now - look), bisect.bisect_left(closes, now)
+
+        def stage_deadline(held, now, hour):
             nxt_hour = (hour + 1) * 3600.0
+            history = held[3] if held else None
             if history is None or history._slot is None or history.entry_floor is not None:
                 return min(now + 60.0, nxt_hour)
             t1 = float(history._slot[2])
             if t1 <= now:
                 t1 = math.inf
-            closes = history.closes
+            closes = held[0][0]
             end = bisect.bisect_left(closes, now)
             nxt_close = math.nextafter(float(closes[end]), math.inf) if end < len(closes) else math.inf
             look = history.lookback
@@ -760,11 +762,12 @@ def main() -> int:
             gen = stage_gen.get(st.idx, 0) + 1
             stage_gen[st.idx] = gen
             hist = (tapes.__dict__.get("_exec_grid_history") or {}).get(st.idx)
-            history = hist[3] if hist else None
-            heapq.heappush(stage_heap, (stage_deadline(history, now, hour), st.idx, gen))
+            heapq.heappush(stage_heap, (stage_deadline(hist, now, hour), st.idx, gen))
 
         def recompute(st, now, hour, minute_i):
             idx = st.idx
+            if use_fast:
+                spans[idx] = visible_span(st, now)
             held = sticky.get(idx)
             result = sg.grid_at(book, tapes, st, now) if a.stage_details and book.stage_grid else None
             cached = nxt_cache.get(idx)
@@ -802,10 +805,8 @@ def main() -> int:
                     recompute(st, now, hour, minute_i)
                     refreshed += 1
             else:
-                hist_map = tapes.__dict__.get("_exec_grid_history") or {}
                 for st in book.by_idx:
-                    hist = hist_map.get(st.idx)
-                    if hist is not None and span_changed(hist[3], now):
+                    if spans.get(st.idx) != visible_span(st, now):
                         recompute(st, now, hour, minute_i)
                         refreshed += 1
                 while cohort_heap and cohort_heap[0][0] < now:

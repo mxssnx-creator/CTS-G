@@ -4576,22 +4576,15 @@ class SetBook:
                     self.pause_now[(pack, symbol, side)] = 0
                     continue
                 tapes: List[Tuple[int, List[tuple]]] = []
-                # Same Set, pause and bar window: one scan. A later pack or side that
-                # names the same reference Set reads that scan again.
-                scan_cache = self.__dict__.setdefault("_pause_scan_cache", {})
-                window_key = (symbol, warmup, n, id(bars), id(dirs[pack]), id(cs))
                 for minutes in (0,) + self.pause_candidates:
                     rows: List[tuple] = []
                     for ref in refs:
-                        cache_key = (window_key, ref.id, int(minutes))
-                        scanned = scan_cache.get(cache_key)
-                        if scanned is None:
-                            lane = SetLane(ref, symbol)
-                            lane.pause = minutes
-                            scanned = [(base_ts + done["exit_i"] * BAR_S, done["pnl"])
-                                       for done in lane.scan(warmup, n, bars, dirs[pack], confs[pack], True, cfg, cs, acc)]
-                            scan_cache[cache_key] = scanned
-                        rows.extend(scanned)
+                        # Never kept past this call: a reference Set belongs to one pack and side, so nothing reads a scan twice, and a cache
+                        # keyed by object addresses grew for good and could answer with another window's scan (2026-12-24).
+                        lane = SetLane(ref, symbol)
+                        lane.pause = minutes
+                        rows.extend((base_ts + done["exit_i"] * BAR_S, done["pnl"])
+                                    for done in lane.scan(warmup, n, bars, dirs[pack], confs[pack], True, cfg, cs, acc))
                     rows.sort(key=lambda r: r[0])
                     tapes.append((minutes, rows))
                 prefixes = []
