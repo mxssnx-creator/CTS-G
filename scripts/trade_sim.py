@@ -289,7 +289,6 @@ def main() -> int:
         print(f"cache holds {held} Sets, the book {len(book.by_idx)}: rebuild the cache for this grid")
         return 2
     tapes = sg.Tapes(book, names, times, shadow)
-    tapes.fixed_start = bool(a.fixed_history_start)
     print('Replay tapes ready', flush=True)
     stage_index = None
     if a.indexed_stage and not book.stage_grid:
@@ -310,6 +309,7 @@ def main() -> int:
         lo, hi = hours[-a.last_hours], hours[-1] + 3600
     run_hours = [h for h in hours if lo <= h < hi]
     n_chk, bad = sg.self_check(book, tapes, run_hours, samples=60)
+    tapes.fixed_start = bool(a.fixed_history_start)      # after the check: the engine comparison is always on the engine's own history start
     print(f"symbols={len(names)} sets={len(book.by_idx)} hours={len(run_hours)} ({'last %d h' % a.last_hours if a.last_hours else 'sealed' if a.sealed else 'development'}) "
           f"{time.strftime('%m-%d %H:%M', time.gmtime(lo))}..{time.strftime('%m-%d %H:%M', time.gmtime(hi))} UTC "
           f"self-check {n_chk - bad}/{n_chk} gate+rank match the engine  [{time.time() - t0:.0f}s]", flush=True)
