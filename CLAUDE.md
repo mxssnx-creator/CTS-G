@@ -9,6 +9,9 @@
   run: 18.6 s -> 3.3 s (a floor is fitted only when an order's PF lies between the lowest and highest candidate; an order one window refused is not asked by the others; a fit is kept
   by the rows it reads, so a history that lost its oldest orders finds it again). `signal_packs` builds the widest window of a minute once and slices the others.
   **Workers:** the simulator allowed 8 GB a worker and so ran one; with the kernels a worker was measured at 1.15 GB, `sim_workers.worker_bytes` follows that (Python only: 8 GB as before).
+  With more than one worker two defects showed (the path had never run): a worker with over 64 KB of results waited for a reader that waited for its exit, and stage rows
+  were repeated per worker; one and three workers now give the same report (check `replay-provenance.the-event-driven-gate-...`). Auto-floor training pairs come from the kernel
+  too (20,000 orders: 25 -> 5 ms, same bits, check `native.floor-and-sl-learning-equal-python`).
   **Defect fixed (simulator only):** `AutoFloors._apply_sl` (`slAutoRange`) learned from every order since the first bar and from Sets with a fixed price stop; the engine learns from
   the history it holds (`history_bars`) and leaves those Sets out. Replays longer than the held history with `slAutoRange` on learned other SL ranges than live. It is also
   learned once per hour for all workers now (it was 98 % of a worker's time). Check `step-pf.the-simulator-learns-the-engines-sl-ranges-and-the-gate-reads-them`.

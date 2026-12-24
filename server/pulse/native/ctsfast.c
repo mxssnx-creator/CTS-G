@@ -995,11 +995,34 @@ done:
     PyMem_Free(v); Py_DECREF(seq);
     return out;
 }
+static PyObject *py_dated(PyObject *self, PyObject *args) {     /* auto_set_pf.dated_observations over a whole tape: (closes, PF at entry, results) as packed doubles */
+    Py_buffer a, b, c; int previous; PyObject *out = NULL;
+    if (!PyArg_ParseTuple(args, "y*y*y*i", &a, &b, &c, &previous)) return NULL;
+    Py_ssize_t n = a.len / 8, m = 0; const double *t = a.buf, *e = b.buf, *v = c.buf;
+    double *g = NULL;
+    if (b.len != a.len || c.len != a.len || previous < 1 || n > INT_MAX / 2) { PyErr_SetString(PyExc_ValueError, "columns differ"); goto done; }
+    if (!(g = PyMem_Malloc((5 * n + 2) * sizeof(double)))) { PyErr_NoMemory(); goto done; }
+    double *l = g + n + 1, *when = l + n + 1, *pf = when + n, *net = pf + n;
+    g[0] = l[0] = 0;
+    for (Py_ssize_t i = 0; i < n; i++) { g[i + 1] = g[i] + PMAX(0.0, v[i]); l[i + 1] = l[i] + PMAX(0.0, -v[i]); }
+    for (Py_ssize_t i = 0; i < n; i++) {
+        int before = left_of(t, (int)i, e[i]), from = before - previous;
+        if (from < 0) continue;
+        double gain = g[before] - g[from], loss = l[before] - l[from];
+        if (l[before] > 0 && loss <= 1e-10 * l[before]) loss = fsum(v + from, previous, -1);
+        if (g[before] > 0 && gain <= 1e-10 * g[before]) gain = fsum(v + from, previous, 1);
+        if (gain > 0) { when[m] = t[i]; pf[m] = loss > 0 ? gain / loss : INFINITY; net[m++] = v[i]; }
+    }
+    out = Py_BuildValue("(y#y#y#)", (char *)when, m * 8, (char *)pf, m * 8, (char *)net, m * 8);
+done:
+    PyMem_Free(g); PyBuffer_Release(&a); PyBuffer_Release(&b); PyBuffer_Release(&c);
+    return out;
+}
 static PyMethodDef methods[] = {
     {"grid", py_grid, METH_VARARGS, NULL}, {"exact_sum", py_math_fsum, METH_O, NULL}, {"round_to", py_round, METH_VARARGS, NULL},
     {"fsum", py_fsum, METH_O, NULL}, {"ema", py_ema, METH_VARARGS, NULL}, {"source_ema", py_source_ema, METH_VARARGS, NULL}, {"wma", py_wma, METH_VARARGS, NULL},
     {"rsi", py_rsi, METH_VARARGS, NULL}, {"tr", py_tr, METH_O, NULL}, {"adx", py_adx, METH_VARARGS, NULL}, {"kama", py_kama, METH_VARARGS, NULL},
     {"supertrend", py_supertrend, METH_VARARGS, NULL}, {"aggregate", py_aggregate, METH_VARARGS, NULL}, {"pack", py_pack, METH_VARARGS, NULL},
-    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {"interval_sums", py_interval_sums, METH_O, NULL}, {NULL, NULL, 0, NULL}};
+    {"scan", py_scan, METH_VARARGS, NULL}, {"choices", py_choices, METH_VARARGS, NULL}, {"interval_sums", py_interval_sums, METH_O, NULL}, {"dated", py_dated, METH_VARARGS, NULL}, {NULL, NULL, 0, NULL}};
 static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "ctsfast", NULL, -1, methods, NULL, NULL, NULL, NULL};
 PyMODINIT_FUNC PyInit_ctsfast(void) { return PyModule_Create(&module); }

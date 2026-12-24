@@ -6,6 +6,8 @@ import math
 from array import array
 from typing import Iterable, Iterator, Sequence
 
+import fastcore
+
 TRAINING_HOURS = 72
 REFIT_SECONDS = 8 * 3600
 DEFAULT_MIN_ADMITTED = 20
@@ -75,10 +77,15 @@ class RollingFloors:
         self.closes = array("d")
         self._entry_pfs = array("d")
         self._net_returns = array("d")
-        for close, entry_pf, net in dated_observations(closes, entries, nets, previous, -math.inf, math.inf):
-            self.closes.append(close)
-            self._entry_pfs.append(entry_pf)
-            self._net_returns.append(net)
+        if fastcore.lib is not None and previous >= 1:
+            columns = (x if isinstance(x, array) and x.typecode == "d" else array("d", x) for x in (closes, entries, nets))
+            for column, packed in zip((self.closes, self._entry_pfs, self._net_returns), fastcore.lib.dated(*columns, previous)):
+                column.frombytes(packed)
+        else:
+            for close, entry_pf, net in dated_observations(closes, entries, nets, previous, -math.inf, math.inf):
+                self.closes.append(close)
+                self._entry_pfs.append(entry_pf)
+                self._net_returns.append(net)
         self.fallback = fallback
         self.options = min_admitted, fallback, tuple(candidates), tolerance, orders_factor
         self._fit: dict[tuple[int, int], float | None] = {}

@@ -147,6 +147,31 @@ def runs_without():
     return all(v[0] == "True" and v[-1] == "2.75" for v in out.values()), str(out)
 
 
+def learners_equal():
+    """The Auto floors' training pairs and the SL range sums: the same bits from C and Python, exact ties and tiny leftovers included."""
+    if missing():
+        return missing()
+    import auto_set_pf
+    rng, bad, pairs = random.Random(11), [], 0
+    for case in range(200):
+        t, rows = 0.0, []
+        for _ in range(rng.choice((0, 3, 30, 200))):
+            t += rng.choice((0.0, 60.0, 300.0))
+            rows.append((t, t - 60.0 * rng.randint(0, 90), rng.choice((0.0, .01, -.01, 1e-14, -1e-14, rng.gauss(0, .01)))))
+        cols = [list(c) for c in zip(*rows)] or [[], [], []]
+        by = {r / 4: [rng.gauss(0, .01) for _ in range(rng.randint(0, 40))] for r in range(1, rng.randint(2, 8))}
+
+        def one():
+            m = auto_set_pf.RollingFloors(*cols, rng_prev, 6, 1.1, (1.02, 1.2, 1.4), .05, .6)
+            return m.closes.tolist(), m._entry_pfs.tolist(), m._net_returns.tolist(), se.learn_sl_range(by, 5, .05)
+        rng_prev = rng.choice((1, 5, 10))
+        x, y = both(one)
+        pairs += len(x[0])
+        if x != y:
+            bad.append(case)
+    return not bad and pairs > 1000, f"200 tapes, {pairs} training pairs, 200 SL ranges; differing {bad[:3]}"
+
+
 def workers_fit():
     """Simulator workers: as many as the memory holds at the measured size, the old 8 GB a worker without the kernels, never none."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -192,4 +217,5 @@ CHECKS = [("native.the-engine-runs-without-the-kernels", runs_without),
           ("native.lane-scan-trades-the-same-orders-as-python", scans_equal),
           ("native.indicator-helpers-equal-python", indicators_equal),
           ("native.stage-walk-equals-python", grids_equal),
+          ("native.floor-and-sl-learning-equal-python", learners_equal),
           ("native.simulator-workers-follow-the-measured-size", workers_fit)]
