@@ -96,3 +96,25 @@ six periods. All arms were read on the period they are ranked on: a best arm amo
 
 `scripts/hour_live_sim.py`, 80 symbols, the same 2,700 hours, one restart in the middle, before the Block add: 1,836 of 1,836 positions as in the replay, 32 of them apart by at most 0.21 % (the venue takes no
 stop closer than 0.2 %), PF 0.852 against 0.852 per position, 1.023 by volume; at most 277 open, book = venue, every stop working, none lost by the restart.
+
+## Common indicators and researched sources through the same stages (2026-12-25)
+
+Hourly candles, 80 symbols, two years, the same stops, trail, holding times, stage lanes (30 / 15 / 15, weak window) and cost as the volume-shock Sets; each with the turnover filter (over 3 x the 7-day mean)
+and without. RSI 7 / 14 / 28 (reversal 20 / 30, trend 70), parabolic SAR, Supertrend, Bollinger fade and squeeze, ADX, EMA cross, MACD, Fibonacci pullbacks 0.382 / 0.618, sweeps of the range, engulfing, pin,
+wide candles, stochastic; relative strength across the symbols, market breadth, the lead of BTC. 256 cells of source x direction x filter, 4.5 M Base orders.
+
+| Read | Stage Main PF / orders | Exec PF / orders |
+| --- | --- | --- |
+| Indicators, no turnover filter, everything | 0.98 / 2,010,968 | 0.97 / 1,033,503 |
+| Indicators, with it, everything | 1.05 / 218,231 | 1.06 / 82,224 |
+| 94 cells chosen by Main PF on the first year: first year | 1.22 / 559,272 | 1.18 / 240,230 |
+| the same cells: second year | 1.01 / 546,602 | 0.98 / 276,252 |
+| 17 cells with Main over 1 in all four half-years and 500 orders, frozen, then read once on 2022-24 (4 h candles, 16 coins) | 0.76 / 25,675 (5 of 17 over 1) | 0.62 / 10,852 |
+| the 5 cells of relative strength, breadth and BTC frozen the same way, 2022-24 | 0.94 / 5,281 (2 of 5 over 1) | 0.88 / 1,376 |
+
+- Picked by a good year, an indicator delivers nothing in the next one: **none is switched on.** The low PF is the sources' own, the stages do not change it.
+- Two held on 2022-24 as well: RSI 28 over 70 long with the turnover filter (Main 1.55 / 1,297, older 1.36 / 362) and **breadth 24 h long** (nine of ten symbols higher than a day before, and the symbol's own
+  turnover over 3 x: Main 1.30 / 4,040, all four half-years over 1, older 1.78 / 244). Both are the volume shock's own kind of move.
+- Breadth next to the reference Sets, Exec: 2.27 / 18,533 -> 2.21 / 20,386 (net 508 -> 532, drawdown 65 -> 71, newest period 1.01 -> 0.99); with the filter at 5 x 2.25 / 19,262. More orders and net, lower PF, more
+  drawdown, a newest period at 0.61 on its own: under the owner's rule it does not ship. It is the first candidate to read again on later data.
+- Short after BTC fell three standard deviations in 4 h read Exec 2.49 / 2,065 on the two years, all half-years over 1, and 0.69 on 2022-24: a feature of one falling market.
