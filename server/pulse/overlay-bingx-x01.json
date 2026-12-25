@@ -61,7 +61,7 @@
         "maxDdtHours": 18,
         "axis": false,
         "historyDays": 730,
-        "symbolCount": 100,
+        "symbolCount": 50,
         "maxPerHour": 3,
         "autoFloors": [
             1.27,
@@ -98,10 +98,6 @@
     "coreRefreshS": 3600,
     "coreSubShare": 0.5,
     "coreTopPerRange": 8,
-    "coreSlRatios": [
-        1.5,
-        2.5
-    ],
     "coreTrails": [
         "a",
         "b"

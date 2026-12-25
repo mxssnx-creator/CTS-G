@@ -290,6 +290,14 @@ def balance_sizing() -> None:
     check("position size follows the balance", abs(low - 10.8) < 1e-9 and abs(Pulse._core_notional(t) - 24.0) < 1e-9)
 
 
+def sl_caps() -> None:
+    cfg = ce.CoreConfig()
+    widest = [max(cfg.ratios_for(s)) for s in cfg.steps]
+    check("the higher the TP step, the narrower the widest stop", widest == sorted(widest, reverse=True)
+          and widest[0] == 3.0 and widest[-1] == 1.0, str(widest))
+    check("the grid keeps only the allowed ratios", all(x.sl_ratio in cfg.ratios_for(x.step) for lane in cfg.lanes for x in cfg.grid(lane)))
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -429,6 +437,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    sl_caps()
     hourly_positions()
     exec_end_lanes()
     blocked_orders()

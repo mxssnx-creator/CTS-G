@@ -52,7 +52,9 @@ class CoreConfig:
     modes: Tuple[str, ...] = sc.MODES
     min_step: int = 1
     steps: Tuple[int, ...] = sc.STEPS_DEFAULT
-    sl_ratios: Tuple[float, ...] = (1.5, 2.5)  # 0.6 and 1.0 lost in simulation
+    sl_ratios: Tuple[float, ...] = (0.6, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)  # each step takes the two widest its cap allows
+    # (highest TP step, widest SL:TP ratio): falls as the step rises; much tighter caps lost in the week replay
+    sl_caps: Tuple[Tuple[int, float], ...] = ((6, 3.0), (12, 2.5), (21, 2.0), (40, 1.5), (999, 1.0))
     trails: Tuple[str, ...] = ("a", "b")  # fixed TP/SL ("off") and trail-only lost in simulation
     history_min: int = 7200  # 5 days of 1m candles
     refresh_s: int = 600
@@ -128,6 +130,9 @@ class CoreConfig:
         raw_steps = ov.get("coreSteps")
         if isinstance(raw_steps, list) and raw_steps:
             c.steps = tuple(sorted({max(1, min(70, int(x))) for x in raw_steps}))
+        caps = ov.get("coreSlCaps")
+        if isinstance(caps, list):  # [] = no cap
+            c.sl_caps = tuple(sorted((int(a), float(b)) for a, b in caps))
         raw_r = ov.get("coreSlRatios")
         if isinstance(raw_r, list) and raw_r:
             c.sl_ratios = tuple(sorted({round(max(0.3, min(3.0, float(x))), 1) for x in raw_r}))
@@ -185,6 +190,14 @@ class CoreConfig:
         c.block_max_mult = num("coreBlockMaxMult", c.block_max_mult, 1.0, 5.0)
         return c
 
+    def ratios_for(self, step: int) -> Tuple[float, ...]:
+        """The SL:TP ratios this TP step trades."""
+        if not self.sl_caps:
+            return self.sl_ratios
+        cap = next((c for top, c in self.sl_caps if step <= top), self.sl_caps[-1][1])
+        fit = tuple(r for r in self.sl_ratios if r <= cap + 1e-9)
+        return fit[-2:] if fit else (cap,)
+
     def range_of(self, step: int) -> Optional[Tuple[str, float]]:
         for name, first, last, pf in self.ranges:
             if first <= step <= last:
@@ -196,6 +209,8 @@ class CoreConfig:
         if self.short_step_max and lane in self.short_lanes and "off" not in trails:
             trails += ("off",)  # the proven short-TP configs also use fixed TP/SL
         specs = sc.exit_grid(lane, self.steps, self.sl_ratios, trails, self.min_step)
+        allowed = {step: self.ratios_for(step) for step in self.steps}
+        specs = [s for s in specs if s.sl_ratio in allowed[s.step]]
         return [s for s in specs if s.fracs(self.cost)[1] <= self.max_sl + 1e-9 and self.range_of(s.step)
                 and (s.trail == "off" or s.step >= self.trail_min_step)
                 and (s.trail in self.trails or s.step <= self.short_step_max)]
