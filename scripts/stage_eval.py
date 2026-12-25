@@ -1126,8 +1126,10 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
             candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0,
-            verdict_checkpoint: str = "") -> List[Dict[str, Any]]:
-    """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
+            verdict_checkpoint: str = "", slot_group=None) -> List[Dict[str, Any]]:
+    """slot_group(pack) (opt-in): each group holds its own position per symbol and direction, so one group never blocks another; None = the engine's
+    rule, one position per symbol and direction over all packs.
+    pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
     A sparse replay can walk each opened position directly and avoid building all symbol exit indices."""
@@ -1231,6 +1233,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 
+    groups = list(dict.fromkeys(slot_group(p) for p in book.packs)) if slot_group else [None]
     for h in hours:
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
@@ -1248,10 +1251,12 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 ranked, _ = rank_at(entry_t, eligible_sets)
                 ranked_t = entry_t
             slots = ((s, d) for s in names for d in (1, -1)) if grid_enabled else ((s, 0) for s in names)
-            for s, desired in slots:
+            for s, desired, group in ((s_, d_, g_) for s_, d_ in slots for g_ in groups):
                 if max_open > 0 and len(active_ends) >= max_open:
                     break
                 slot = (s, desired) if desired else s
+                if group is not None:
+                    slot = (s, desired, group)
                 i = idx_of[s].get(t)
                 if i is None or i <= busy.get(slot, -1):
                     continue
@@ -1259,7 +1264,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if i < w:
                     continue
                 signals = sorted(((p, confs[p][i], dirs[p][i]) for p in book.packs
-                                  if book.symbol_allows(p, s) and dirs[p][i] != 0 and (not desired or dirs[p][i] == desired)
+                                  if (group is None or slot_group(p) == group)
+                                  and book.symbol_allows(p, s) and dirs[p][i] != 0 and (not desired or dirs[p][i] == desired)
                                   and confs[p][i] >= cfg["entry_conf"]), key=lambda x: -x[1])
                 if not signals:
                     continue

@@ -194,6 +194,9 @@ def tp_range_name(st):
     return tp_range_of(st.step)
 
 
+SLOT_GROUPS = {"family": lambda pack: pack.split("~")[0], "pack": lambda pack: pack}
+
+
 def confirm_bars(shadow, names, packs, entry_conf, window):
     """{(symbol, direction): bytearray per bar}: 1 where one of `packs` signalled that direction on this bar or the window-1 bars before it."""
     out = {}
@@ -256,6 +259,8 @@ def main() -> int:
     ap.add_argument("--confirm-packs", default="indications,general", help="comma list of packs in --confirm-cache that may confirm")
     ap.add_argument("--confirm-window", type=int, default=5, help="minutes, the entry bar included, in which a confirming signal must have fired")
     ap.add_argument("--only-packs", default="", help="comma list of pack name prefixes; only their Sets may open (verdicts are unchanged)")
+    ap.add_argument("--independent", choices=["family", "pack"], default="",
+                    help="opt-in: each family (or pack) holds its own position per symbol and direction; default: one over all, as the engine does")
     ap.add_argument("--no-listing", action="store_true",
                     help="skip the hourly validation listing (valid %%, effective PF, next-N); the executed positions are the same")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
@@ -596,7 +601,8 @@ def main() -> int:
             confirm = confirm_bars(other, names, [p for p in a.confirm_packs.split(",") if p], sg.lane_cfg(book)["entry_conf"], a.confirm_window)
             del other
         keep = entry_filter(times, confirm, tuple(p for p in a.only_packs.split(",") if p))
-    rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
+    slot_group = SLOT_GROUPS.get(a.independent)
+    rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, slot_group=slot_group, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
                       candidate_filter=keep, axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
