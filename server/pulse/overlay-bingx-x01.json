@@ -974,7 +974,7 @@
     "trail": {"from": 1, "tightFrom": 3, "tight": 0.5},
     "paperOnly": ["hour-ema-cross-short", "hour-ema-cross-medium", "hour-ema-trend-medium", "hour-ema-trend-long", "hour-wick-reject-short", "hour-wick-reject-medium", "hour-wick-reject-long"],
     "carry": true,
-    "agree": 200
+    "agree": 100
   },
   "execAllSets": true
 }

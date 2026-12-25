@@ -319,6 +319,9 @@ TAG = "G" + (
     if _CONN_SUFFIX.startswith("x")
     else "x01"
 )
+# Another program on the same account may sign its orders with the same tag (seen 2026-12-25 on the mainnet account): PULSE_ORDER_TAG gives this engine one of its own, four characters.
+if re.fullmatch(r"G[a-z][0-9]{2}", os.environ.get("PULSE_ORDER_TAG", "")):
+    TAG = os.environ["PULSE_ORDER_TAG"]
 SL_TYPES = {"STOP_MARKET", "STOP", "TRIGGER_MARKET"}
 TP_TYPES = {"TAKE_PROFIT_MARKET", "TAKE_PROFIT", "TP_MARKET"}
 

@@ -695,6 +695,14 @@ def a_left_over_order_explains_the_parts_it_closed():
     return got == want, "; ".join(f"{k}: {v}" + ("" if v == want[k] else f" WANTED {want[k]}") for k, v in got.items())
 
 
+def an_engine_can_sign_with_a_tag_of_its_own():
+    """Another program on the account signs with Gx01. With PULSE_ORDER_TAG the engine signs otherwise and never takes that program's orders for its own; a bad tag changes nothing."""
+    code = "import pulse_trader as t; p = t.Pulse.__new__(t.Pulse); print(t.TAG, p.cid_ours('gx01ktb9f5sg35bp'), p.cid_ours(t.TAG + 'oabc'))"
+    got = [subprocess.run([sys.executable, "-B", "-c", code], cwd=os.path.dirname(os.path.abspath(pt.__file__)), capture_output=True, text=True,
+                          env={**os.environ, "PULSE_CONN": "bingx-x01", "PULSE_ORDER_TAG": tag}).stdout.split()[-3:] for tag in ("", "Gh01", "bad tag")]
+    return got == [["Gx01", "True", "True"], ["Gh01", "False", "True"], ["Gx01", "True", "True"]], f"{got}"
+
+
 def trailing_stops_move_together():
     """Eight parts on one side want a higher stop in the same pass. Two requests place the new stops and two take the old ones away, instead of sixteen; one part whose old stop fills on the
     way, one the venue refuses and one whose answer is lost end exactly as they do one by one: no second stop for a part that left, the refused one alone, the lost one looked up."""
@@ -1265,6 +1273,7 @@ CHECKS = [
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
+    ("hour-sets.an-engine-can-sign-with-a-tag-of-its-own", an_engine_can_sign_with_a_tag_of_its_own),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
     ("hour-sets.a-small-account-opens-what-enough-chains-agree-on", a_small_account_opens_what_enough_chains_agree_on),
     ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),
