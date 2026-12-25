@@ -1247,7 +1247,7 @@ class Pulse:
                 self._pre_pause_halt = self.halt_reason
             self.halted = True
             self.halt_reason = "paused"
-        elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= DD_HALT:
+        elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= self.dd_halt():
             if not self.halted:
                 self._halt_eq = self.equity
             self.halted = True
@@ -1259,10 +1259,17 @@ class Pulse:
             self.halted = True
             self.halt_reason = f"equity {self.equity:.4f} below min"
             self._pre_pause_halt = None
-        elif self.equity >= EQ_MIN and self.start_eq > 0 and (self.start_eq - self.equity) / max(self.start_eq, 1e-9) < DD_HALT * 0.6:
+        elif self.equity >= EQ_MIN and self.start_eq > 0 and (self.start_eq - self.equity) / max(self.start_eq, 1e-9) < self.dd_halt() * 0.6:
             self.halted = False
             self.halt_reason = None
             self._pre_pause_halt = None
+
+    def dd_halt(self) -> float:
+        """Session drawdown that stops new entries; overlay drawdownHaltPct 0 = none."""
+        v = (getattr(self, "overlay", None) or {}).get("drawdownHaltPct")
+        if v is None:
+            return DD_HALT
+        return float(v) / 100.0 if float(v) > 0 else float("inf")
 
     def bump(self, kind: str = "tick") -> None:
         self.last_event = kind
@@ -5353,7 +5360,7 @@ class Pulse:
             elif self.equity and self.equity < EQ_MIN:
                 self.halted = True
                 self.halt_reason = f"equity {self.equity:.4f} below min"
-            elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= DD_HALT:
+            elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= self.dd_halt():
                 self.halted = True
                 self.halt_reason = "drawdown halt"
             else:

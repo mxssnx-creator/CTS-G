@@ -34,6 +34,7 @@
     "coreLongHours": 72,
     "coreMaxNotional": 0,
     "coreHourMarginShare": 0.5,
+    "drawdownHaltPct": 0,
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
