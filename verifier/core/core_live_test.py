@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
 import core_engine as ce
+import lane_book
 import core_hour as ch  # noqa: E402
 import hour_book as hb  # noqa: E402
 import core_live as cl  # noqa: E402
@@ -330,6 +331,23 @@ def timeframe_confirmation() -> None:
     check("only small steps on short lanes need it", cfg.confirm(5, 8) == (5, 15, 60) and cfg.confirm(5, 12) == () and cfg.confirm(60, 3) == ())
 
 
+def lane_book_parity() -> None:
+    def bars(upto):
+        n = 9000
+        out = {}
+        for k in range(4):
+            close = 100 * np.exp(np.cumsum(np.random.default_rng(k).normal(0, 0.0015, n)))
+            t = np.arange(n, dtype=np.int64) * 60_000
+            out[f"C{k}-USDT"] = sc.Bars(t[:upto], close[:upto], close[:upto] * 1.001, close[:upto] * 0.999, close[:upto], np.ones(upto))
+        return out
+    key = lambda r: (r["t"], r["symbol"], r["set"])
+    full = {key(r): r for r in lane_book.entries(bars(9000))}
+    cut = lane_book.entries(bars(7000))
+    check("the lane book takes entries", len(cut) > 0, str(len(cut)))
+    check("an entry never depends on later candles", all(key(r) in full for r in cut)
+          and all(full[key(r)]["net"] == r["net"] for r in cut if r["net"] is not None))
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -469,6 +487,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    lane_book_parity()
     timeframe_confirmation()
     micro_base_floor()
     micro_coordination()

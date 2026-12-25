@@ -1,0 +1,88 @@
+"""Lane book: small-TP trailing entries gated by each Set's own last closes.
+
+A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
+coins. Every signal is simulated; a signal is *taken* when, from the closes
+known before its entry bar, the Set's last 8 read PF >= 3, its last 15 PF >= 1.5
+and the newest close lost. `entries()` is the only implementation: the replay
+and the forward paper run both call it, so they cannot differ.
+
+Replayed this way on 29 coins, 2026-10-31 .. 2026-12-25 (three periods of 21,
+21 and 13 days), after 0.1% cost: TP steps 10 and 12 read PF 1.03-1.41, TP step 8
+0.91-1.29 and is left out. Longs and shorts swing with the market (long 0.40 in
+the oldest period). The rule was chosen on this data, so it needs a forward
+record (scripts/sim/lane_shadow.py) before it may place orders.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+import numpy as np
+
+import strategy_core as sc
+import ind_ported
+
+INDICATIONS = tuple(ind_ported.MICRO) + ("ema-50-100", "rsimom-14-25", "break-20", "confluence-break", "axis",
+                                         "htf-pullback", "supertrend-pb")
+LANE = 5
+STEPS = (10, 12)
+RATIO = 1.5
+TRAIL = "only"
+CONFIRM = (5, 15, 60)
+WINDOWS = ((8, 3.0), (15, 1.5))
+MIN_CLOSES = 10
+COST = 0.001
+
+
+def entries(bars: Dict[str, sc.Bars], cost: float = COST) -> List[Dict[str, Any]]:
+    """Every gated entry in the candles. `net` is None while it is still open."""
+    rows: Dict[tuple, List[tuple]] = {}
+    for sym, b in bars.items():
+        ls = sc.LaneSet(b, (LANE,))
+        for ind in INDICATIONS:
+            for mode in ("follow", "fade"):
+                idx, d = ls.signals(sc.Stream(ind, LANE, mode), CONFIRM)
+                for step in STEPS:
+                    spec = sc.exit_grid(LANE, (step,), (RATIO,), (TRAIL,), 1)
+                    if not spec or not len(idx):
+                        continue
+                    tr = sc.simulate(b, idx, d, spec, cost=cost)
+                    done = {int(r["entry_i"]) - 1: r for r in tr}  # by signal bar
+                    free = 0
+                    for i, side in zip(idx.tolist(), d.tolist()):
+                        if i < free:
+                            continue
+                        r = done.get(i)
+                        rows.setdefault((ind, mode, int(side), step), []).append((
+                            int(b.t[i]) + 60_000, sym,  # entry: the open of the next minute
+                            None if r is None else int(b.t[int(r["exit_i"])]) + 60_000,
+                            None if r is None else float(r["ret"]) - cost, float(b.c[i])))
+                        if r is None:
+                            break  # that position is still open
+                        free = int(r["exit_i"]) + 3  # the simulator's cooldown
+    out: List[Dict[str, Any]] = []
+    for (ind, mode, side, step), got in rows.items():
+        closed = sorted((x, n) for _, _, x, n, _ in got if x is not None)
+        ex = np.array([x for x, _ in closed], dtype=np.int64)
+        net = np.array([n for _, n in closed], dtype=np.float64)
+        for t, sym, x, n, price in got:
+            k = int(np.searchsorted(ex, t, side="right"))
+            if k < MIN_CLOSES or net[k - 1] > 0:
+                continue
+            ok = True
+            for last, floor in WINDOWS:
+                v = net[max(0, k - last):k]
+                win, loss = float(v[v > 0].sum()), float(-v[v <= 0].sum())
+                if not (win >= floor * loss and win > 0):
+                    ok = False
+                    break
+            if ok:
+                out.append({"t": t, "symbol": sym, "set": f"{ind}@{LANE}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
+                            "side": side, "step": step, "exit": x, "net": n, "price": price})
+    out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
+    return out
+
+
+def pf(rows: List[Dict[str, Any]]) -> float:
+    win = sum(r["net"] for r in rows if r["net"] and r["net"] > 0)
+    loss = -sum(r["net"] for r in rows if r["net"] and r["net"] <= 0)
+    return win / loss if loss > 0 else 0.0

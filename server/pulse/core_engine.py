@@ -141,9 +141,11 @@ class CoreConfig:
         raw_steps = ov.get("coreSteps")
         if isinstance(raw_steps, list) and raw_steps:
             c.steps = tuple(sorted({max(1, min(70, int(x))) for x in raw_steps}))
+        c.micro_step_max = num("coreMicroStepMax", c.micro_step_max, 0, 8, int)
+        c.micro_base_pf = num("coreMicroBasePf", c.micro_base_pf, 0.3, 1.5)
         tfs = ov.get("coreConfirmTfs")
         if isinstance(tfs, list):  # [] = no confirmation
-            c.confirm_tfs = tuple(sorted(int(x) for x in tfs if int(x) in (5, 15, 30, 60, 240)))
+            c.confirm_tfs = tuple(sorted(int(x) for x in tfs if int(x) in (1, 2, 5, 15, 30, 60, 240)))
         c.confirm_step_max = num("coreConfirmStepMax", c.confirm_step_max, 0, 70, int)
         caps = ov.get("coreSlCaps")
         if isinstance(caps, list):  # [] = no cap
