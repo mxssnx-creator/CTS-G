@@ -105,6 +105,7 @@ class ErrorLog:
         self.ring: Deque[Dict[str, Any]] = deque(maxlen=80)
         self.n = 0
         self._last: Dict[str, float] = {}
+        self._more: Dict[str, int] = {}
 
     def write(self, kind: str, **kw: Any) -> None:
         rec = {"t": round(time.time(), 3), "kind": kind}
@@ -115,8 +116,11 @@ class ErrorLog:
             key = kind + str(kw.get("code") or kw.get("msg") or "")[:48]
             now = time.time()
             if now - self._last.get(key, 0.0) < 8.0:
+                self._more[key] = self._more.get(key, 0) + 1
                 return
             self._last[key] = now
+            if self._more.get(key):
+                rec["unwritten"] = self._more.pop(key)        # how often the same answer came since the last line: a flood reads as one
         line = dumps(rec) + "\n"
         with self.lock:
             try:

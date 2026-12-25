@@ -93,6 +93,8 @@ MUTATIONS = [
     ('hour sets: a moved stop is not saved', 'pulse_trader.py', '        self.save_open_book()                             # the new', '        pass                             # the new'),
     ('hour sets: beside takes the place of the paths', 'hour_book.py', 'if mine and own[name].get("beside") is True:', 'if False:'),
     ('hour sets: the wick source among the trend sources', 'hour_book.py', ' or x == "wick-reject")', ')'),
+    ('gone control: an unknown stop order is asked for on every pass', 'pulse_trader.py', 'if asked and time.time() < after:', 'if False:'),
+    ('gone control: a known order is kept as unknown', 'pulse_trader.py', 'str(reply.get("code")) == "109421" or "order not exist" in str(reply.get("msg") or "").lower()):\n            if len(gone)', 'True):\n            if len(gone)'),
     ('value step: a refused value closes the order path', 'bingx_fast.py', 'if "position value for this leverage" in msg.lower():', 'if False:'),
     ('value step: the leverage of a foreign symbol is changed', 'pulse_trader.py', 'if lev <= 1 or need <= 0 or self.leaves_symbol_alone(symbol):', 'if lev <= 1 or need <= 0:'),
     ('value step: the first halving is taken as it is', 'pulse_trader.py', 'if most >= need * 1.02:', 'if True:'),

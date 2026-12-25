@@ -4342,7 +4342,7 @@ class Pulse:
         books = self.__dict__.setdefault("_books", {})
         now = time.monotonic()
         want = [s for s in dict.fromkeys(symbols) if s not in books or now - books[s][0] > BOOK_FRESH_S]
-        if not symbols or symbols[0] not in want or len(symbols) < 2 or not hasattr(self.api, "gather_public"):
+        if not symbols or symbols[0] not in want or len(symbols) < 2 or not hasattr(self.__dict__.get("api"), "gather_public"):
             return
         try:
             rows = self.api.gather_public([("/openApi/swap/v2/quote/ticker", {"symbol": s}) for s in want[:12]], timeout=1.5)
@@ -4964,6 +4964,20 @@ class Pulse:
             return False
         return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
 
+    def control_row(self, symbol: str, oid: str) -> Dict[str, Any]:
+        """The venue's answer for one of our stop / target orders. An order it does not know (109421) is asked once more after 30 s and then never again: 20 such answers in 8 minutes ban the
+        whole order path, closes included (x02 2026-12-25: the lost controls of a few parts were read on every pass and held every order for 8 minutes at a time)."""
+        gone = self.__dict__.setdefault("gone_controls", {})
+        asked, after = gone.get(oid, (0, 0.0))
+        if asked and time.time() < after:
+            return {"code": 109421, "msg": "order not exist", "error": True}
+        reply = self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})
+        if isinstance(reply, dict) and (str(reply.get("code")) == "109421" or "order not exist" in str(reply.get("msg") or "").lower()):
+            if len(gone) > 4096:
+                gone.clear()
+            gone[oid] = (asked + 1, time.time() + 30.0 if not asked else math.inf)
+        return reply
+
     def venue_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
         """The venue fill that closed this position: ("sl" or "tp", fill price) when its own stop or TP order FILLED,
         else None. A position the venue closed is a real close of its lane, not a ghost."""
@@ -4976,7 +4990,7 @@ class Pulse:
                 if not real_oid(oid):
                     continue
                 try:
-                    r = self.api.get("/openApi/swap/v2/trade/order", {"symbol": pos.symbol, "orderId": str(oid)})
+                    r = self.control_row(pos.symbol, str(oid))
                 except Exception:
                     continue
                 data = r.get("data") if isinstance(r, dict) else None
@@ -5169,7 +5183,7 @@ class Pulse:
             return False                         # alone on its side the venue refuses such an order itself
         for oid in {real_oid(x) for x in ((pos.sl_oid, pos.sec_sl_oid) if is_sl else (pos.tp_oid, pos.sec_tp_oid))} - {""}:
             try:
-                data = self.api.get("/openApi/swap/v2/trade/order", {"symbol": pos.symbol, "orderId": oid}).get("data") or {}
+                data = self.control_row(pos.symbol, oid).get("data") or {}
                 order = data.get("order") if isinstance(data.get("order"), dict) else data
                 if str(order.get("symbol") or pos.symbol) == pos.symbol and (str(order.get("status") or "").upper() in ("FILLED", "FINISHED", "FILLED_FULLY") or float(order.get("executedQty") or 0) > 0):
                     return True
@@ -5190,7 +5204,7 @@ class Pulse:
             if (symbol, side) != (pos.symbol, pos.side):
                 continue
             try:
-                data = self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid}).get("data") or {}
+                data = self.control_row(symbol, oid).get("data") or {}
                 order = data.get("order") if isinstance(data.get("order"), dict) else data
                 price, filled = float(order.get("avgPrice") or 0), float(order.get("executedQty") or 0)
             except Exception:

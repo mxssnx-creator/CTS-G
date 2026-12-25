@@ -2429,6 +2429,39 @@ class _ValueStepVenue(_StubExchange):
         return super().post(path, body)
 
 
+def a_control_the_venue_does_not_know_is_not_asked_for_good():
+    """Found live on x02 (2026-12-25): the lost stop and target orders of a few parts were read on every pass; 20 "order not exist" in 8 minutes ban the whole order path, closes included."""
+    from bingx_fast import ErrorLog
+    p, asked, now = pt.Pulse.__new__(pt.Pulse), [], [1000.0]
+    def get(path, e):
+        asked.append(e["orderId"])
+        return {"code": 0, "data": {"order": {"symbol": "A", "status": "FILLED", "avgPrice": "9", "executedQty": "1"}}} if e["orderId"] == "2" else {"code": 109421, "msg": "order not exist"}
+    p.api = types.SimpleNamespace(get=get)
+    real = pt.time.time
+    pt.time.time = lambda: now[0]
+    try:
+        gone = lambda r: r.get("code") == 109421
+        first = [gone(p.control_row("A", "1")) for _ in range(5)] == [True] * 5 and asked == ["1"]
+        now[0] += 31
+        second = [gone(p.control_row("A", "1")) for _ in range(5)] == [True] * 5 and asked == ["1", "1"]
+        now[0] += 1e6
+        never = gone(p.control_row("A", "1")) and asked == ["1", "1"]
+        known = all(p.control_row("A", "2")["code"] == 0 for _ in range(3)) and asked[2:] == ["2"] * 3
+        with tempfile.TemporaryDirectory() as d:
+            log = ErrorLog(os.path.join(d, "e.jsonl"))
+            for _ in range(5):
+                log.write("api", code=1, msg="x")
+            now[0] += 9
+            log.write("api", code=1, msg="x")
+            rows = [json.loads(x) for x in open(log.path)]
+    finally:
+        pt.time.time = real
+    counted = [r.get("unwritten") for r in rows] == [None, 4]
+    source = open(pt.__file__).read()
+    one = source.count('self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})') == 1 and source.count("self.control_row(") == 3
+    return first and second and never and known and counted and one, f"asked {asked}, once {first}, again after 30 s {second}, never again {never}, known orders read each time {known}, unwritten counted {counted}, one reader {one}"
+
+
 def an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else():
     """Found live on x02 (2026-12-25): one "maximum position value for this leverage" closed the order path for every other order (it was read as a rate limit) and 32 due orders
     waited. The leverage is halved until the side fits, never on a symbol with a foreign position; the books of the next entries are read together."""
@@ -3973,6 +4006,7 @@ CHECKS = [
     ("trader.fifty-short-histories-bound-refresh", fifty_short_histories_refresh_without_full_repaging),
     ("trader.history-chunks-rotate-fairly", history_chunks_rotate_even_when_many_positions_are_open),
     ("trader.load-governor-keeps-the-set-replay-running-at-the-books-footprint", load_governor_keeps_the_set_replay_running_at_the_books_footprint),
+    ("trader.a-control-the-venue-does-not-know-is-not-asked-for-good", a_control_the_venue_does_not_know_is_not_asked_for_good),
     ("trader.an-order-over-the-leverages-value-step-lowers-it-and-stops-nothing-else", an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else),
     ("trader.thin-book-entry-is-never-sent", thin_book_entry_is_never_sent),
     ("trader.leverage-keeps-liquidation-beyond-the-stop", leverage_keeps_liquidation_beyond_the_stop),
