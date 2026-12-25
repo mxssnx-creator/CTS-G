@@ -100,6 +100,34 @@ def exits_follow_the_rule():
     return wrong == 0 and len(closed) > 300, f"{len(closed)} orders {reasons}, {wrong} differ"
 
 
+def block_adds_follow_the_rule():
+    """The Block add of every Exec order again from its candles: the first close 1.5 stops ahead that is not beyond the new stop, out with the order; only Exec orders have one, the
+    lanes never read one, `block: false` changes nothing else."""
+    history = _history(2)
+    one = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
+    book, _, closed = _runs(one, history)
+    off, _, plain = _runs({**one, "block": False}, history)
+    at = {s: {r[0]: r for r in rows} for s, rows in history.items()}
+    wrong, made, total = 0, 0, 0.0
+    for r in closed:
+        s, e, best, want = book.sets[r.set_i], at[r.symbol][r.entry_hour][4], 0.0, None
+        for hour in range(r.entry_hour + 1, r.exit_hour):
+            _, _, h, l, c, _ = at[r.symbol][hour]
+            best = max(best, h / e - 1 if s.side > 0 else 1 - l / e)
+            if r.stage and s.side * (c / e - 1) >= 1.5 * s.stop / 100 and s.side * (c / e - 1) > best - s.stop / 100:
+                want = hour, s.side * (e * (1 + s.side * (r.net + 0.0012)) / c - 1) - 0.0012
+                break
+        wrong += (want is None) != (r.add is None) or want is not None and (want[0] != r.add_hour or abs(want[1] - r.add) > 1e-12)
+        made += want is not None
+        total += want[1] if want else 0.0
+    same = [r[:7] for r in closed] == [r[:7] for r in plain] and not any(r.add is not None for r in plain) and "block" not in off.report()
+    figures = book.report()["block"]
+    sums = figures["adds"] == made and abs(book.added[1] - book.added[2] - total) < 1e-9
+    bounds = [hb.block_of(x) for x in (None, True, False, {"enabled": False}, {"at": 2, "volume": 3}, {"at": 0, "volume": 1.5})]
+    good = wrong == 0 and made > 20 and same and sums and bounds == [(1.5, 1), (1.5, 1), (0.0, 0), (0.0, 0), (2.0, 3), (1.5, 1)]
+    return good, f"{made} adds on {len(closed)} orders, {wrong} differ; the orders without adds the same {same}, figures {figures}, settings {bounds}"
+
+
 def nothing_reads_the_future():
     """The decisions of the first 1,200 hours stay the same when every later candle is another one; another symbol's or Set's removal leaves a Set's own exits alone."""
     a, b = _history(3), _history(3)
@@ -166,12 +194,14 @@ def live_steps_equal_the_replay():
     want, opened, _ = _runs(one, history)
     exec_orders = {}
     for o in want.executable(opened):
-        exec_orders.setdefault(o.entry_hour, set()).add((o.symbol, want.sets[o.set_i].id))
+        exec_orders.setdefault(o.entry_hour, set()).add((o.symbol, want.sets[o.set_i].id, False))
+        if o.add:
+            exec_orders.setdefault(o.add_hour, set()).add((o.symbol, want.sets[o.set_i].id, True))
     want_stop = {s.id: s.stop for s in want.sets}
     folder = tempfile.mkdtemp()
     venue = _Klines(history)
     live = hl.HourLive(folder, venue, history_h=5000, pause=lambda s: None)
-    names, bad, seen, asks = sorted(history), 0, 0, []
+    names, bad, seen, adds, asks = sorted(history), 0, 0, 0, []
     for hour in range(end - 400, end + 1):
         venue.now = hour * 3600 + 10
         if hour == end - 250:                                             # a new process on the same files
@@ -182,7 +212,8 @@ def live_steps_equal_the_replay():
         before = venue.asked
         live.tick(names, venue.now)
         asks.append(venue.asked - before)
-        got = [(b.symbol, i) for b in live.candidates(venue.now) for i in b.sets]
+        got = [(b.symbol, i, hl.is_add(b.set_id)) for b in live.candidates(venue.now) for i in b.sets]
+        adds += sum(x[2] for x in got)
         bad += any(want_stop[i] != b.stop for b in live.candidates(venue.now) for i in b.sets)
         bad += set(got) != exec_orders.get(hour - 1, set()) or len(got) != len(set(got))
         seen += len(got)
@@ -191,7 +222,7 @@ def live_steps_equal_the_replay():
             live.take(b.symbol, b.set_id)
         bad += len(live.candidates(venue.now))                            # taken: not again in its hour
     first, restart, quiet = asks[0], asks[150], max(asks[1:150])
-    return bad == 0 and seen > 10 and quiet == 6 and restart == 6, f"{seen} Exec orders opened, {bad} hours differ; requests first {first}, restart {restart}, per hour {quiet}"
+    return bad == 0 and seen > 10 and adds > 10 and quiet == 6 and restart == 6, f"{seen} Exec orders opened ({adds} Block adds), {bad} hours differ; requests first {first}, restart {restart}, per hour {quiet}"
 
 
 def missing_answers_never_shift_a_symbol():
@@ -291,9 +322,9 @@ def the_trader_equals_the_replay():
     if "{" not in text:
         return False, (run.stderr or text)[-400:]
     got = json.JSONDecoder().raw_decode(text[text.index("\n{") + 1:])[0]
-    good = (got["compared"] > 50 and got["onlyLive"] == got["onlyReplay"] == got["sidesWhereBookAndVenueDiffer"] == got["openWithoutWorkingStop"] == 0
+    good = (got["compared"] > 50 and got["blockAdds"] > 5 and got["onlyLive"] == got["onlyReplay"] == got["sidesWhereBookAndVenueDiffer"] == got["openWithoutWorkingStop"] == 0
             and got["largestGrossGap"] <= 0.0025 and abs(got["pfLive"] - got["pfReplay"]) < 0.02 and not any(got["errors"].values()))
-    return good, f"{got['compared']} positions, {got['differ']} apart by at most {got['largestGrossGap']:.4f} (the venue takes no stop closer than 0.2 %), PF {got['pfLive']} live, {got['pfReplay']} replay; one side only {got['onlyLive']} / {got['onlyReplay']}; {got['errors']}"
+    return good, f"{got['compared']} positions ({got['blockAdds']} Block adds), {got['differ']} apart by at most {got['largestGrossGap']:.4f} (the venue takes no stop closer than 0.2 %), PF {got['pfLive']} live, {got['pfReplay']} replay; one side only {got['onlyLive']} / {got['onlyReplay']}; {got['errors']}"
 
 
 def the_demo_reads_the_real_markets_candles():
@@ -332,6 +363,7 @@ def the_demo_reads_the_real_markets_candles():
 CHECKS = [
     ("hour-sets.each-stage-judges-its-own-set-on-earlier-closes", each_stage_judges_its_own_set),
     ("hour-sets.exits-follow-the-rule-candle-by-candle", exits_follow_the_rule),
+    ("hour-sets.block-adds-follow-the-rule-and-no-stage-reads-them", block_adds_follow_the_rule),
     ("hour-sets.nothing-reads-the-future-and-sets-are-independent", nothing_reads_the_future),
     ("hour-sets.late-symbols-and-the-stable-reference-configuration", late_symbols_and_reference),
     ("hour-sets.live-steps-equal-the-replay-over-restart-and-missed-hours", live_steps_equal_the_replay),

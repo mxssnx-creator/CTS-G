@@ -46,16 +46,27 @@ def run(paths, config, periods=6):
     for r in rows:
         entries.setdefault((r.symbol, r.entry_hour, book.sets[r.set_i].side), []).append(r.net)
     out["perEntry"] = {"pf": pf([sum(v) / len(v) for v in entries.values()]), "entries": len(entries)}
+    parts = [(r.symbol, book.sets[r.set_i].side, r.entry_hour, r.exit_hour, r.net, 1) for r in rows]
+    out["exec"] = stack(parts, history, first, last)
+    if book.block[1]:
+        adds = [(r.symbol, book.sets[r.set_i].side, r.add_hour, r.exit_hour, r.add, book.block[1]) for r in rows if r.add is not None]
+        whole = [[r.net for r in rows if a <= r.entry_hour < b] + [r.add * book.block[1] for r in rows if r.add is not None and a <= r.entry_hour < b] for a, b in ((start + k * width, start + (k + 1) * width) for k in range(periods))]
+        out["withBlock"] = {**stack(parts + adds, history, first, last), "orders": len(rows), "adds": len(adds), "addPf": pf([x[4] for x in adds]), "periods": [pf(c) for c in whole]}
+    return out
+
+
+def stack(parts, history, first, last):
+    """The whole stack marked every hour: one unit per part (symbol, side, entry hour, exit hour, net, volume)."""
     change, active = [0.0] * (last - first + 1), [0] * (last - first + 2)
     close = {s: {int(r[0]): r[4] for r in h} for s, h in history.items()}
-    for r in rows:
-        side, prices, before = book.sets[r.set_i].side, close[r.symbol], 0.0
-        for hour in range(r.entry_hour + 1, r.exit_hour + 1):
-            now = r.net if hour == r.exit_hour else side * (prices[hour] / prices[r.entry_hour] - 1)
+    for symbol, side, opened, ended, net, volume in parts:
+        prices, before = close[symbol], 0.0
+        for hour in range(opened + 1, ended + 1):
+            now = volume * (net if hour == ended else side * (prices[hour] / prices[opened] - 1))
             change[hour - first] += now - before
             before = now
-        active[r.entry_hour - first] += 1
-        active[r.exit_hour - first] -= 1
+        active[opened - first] += volume
+        active[ended - first] -= volume
     total = peak = draw = held = most = 0.0
     for x, a in zip(change, active):
         total += x
@@ -66,10 +77,9 @@ def run(paths, config, periods=6):
     moved = [x for x in change if x]
     days = [sum(change[i:i + 24]) for i in range(0, len(change) // 24 * 24, 24)]
     days = [x for x in days if x]
-    out["exec"] = {"pf": pf([r.net for r in rows]), "orders": len(rows), "wins": round(sum(r.net > 0 for r in rows) / max(1, len(rows)), 4), "netUnits": round(total, 2),
+    return {"pf": pf([p[4] * p[5] for p in parts]), "orders": len(parts), "wins": round(sum(p[4] > 0 for p in parts) / max(1, len(parts)), 4), "netUnits": round(total, 2),
                    "drawdownUnits": round(draw, 2), "mostOpen": int(most), "positiveHours": round(sum(x > 0 for x in moved) / max(1, len(moved)), 4),
                    "positiveDays": round(sum(x > 0 for x in days) / max(1, len(days)), 4)}
-    return out
 
 
 def main():
@@ -94,7 +104,7 @@ def main():
     text = json.dumps(got, indent=1)
     if a.out:
         open(a.out, "w").write(text + "\n")
-    print(json.dumps({k: got[k] for k in ("exec", "perEntry", "periods", "stages")}, indent=1))
+    print(json.dumps({k: got[k] for k in ("exec", "withBlock", "perEntry", "periods", "stages") if k in got}, indent=1))
     return 0
 
 

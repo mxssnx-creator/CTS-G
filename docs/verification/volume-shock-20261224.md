@@ -82,9 +82,17 @@ six periods. All arms were read on the period they are ranked on: a best arm amo
 - No order-dropping gate meets the owner's rule (it loses a third of the orders). Pause after a loss lifts the total and makes the newest period worse.
 - Relate and Block rounds raise the volume; net and drawdown grow together (drawdown x1.9 to x2.5 for PF +6 % to +11 %).
 - The trend add is a plateau, not a single cell: 0.5, 1, 1.5 stops and the pyramids read 2.50 - 2.65 and lift every period. Its drawdown is x1.3 at net x1.23; days in profit 45.1 % -> 42.9 %.
-  Not wired live yet.
+  **Shipped on by default (owner, 2026-12-25)**, `hourSets.block` (`at` 1.5, `volume` 1; `false` = off), in the replay, the simulator and live; no stage reads an add.
+- **Two ways to count it.** The table nets each add with the order it follows (2.54). Counted as orders of their own, as live opens and scores them, Exec with adds reads **2.33** against 2.27: 3,791 adds at
+  PF 2.65 (an add whose candle closed beyond its own new stop is left out), net 508 -> 628, drawdown 65 -> 86, hours 49.6 -> 49.7 %, days 44.9 -> 43.6 %; periods 1.25 1.50 3.62 3.63 2.18 1.05 against
+  1.26 1.49 3.69 3.36 2.34 1.01: better on three, lower on three. Counted this way it does NOT meet the rule "as good on every period"; it is on by the owner's instruction.
 
 ## The newest 2,700 hours (112 days)
 
 5,256 Exec orders at PF **1.01**; as positions of equal size (1,842, one per symbol, side, hour and stop) **0.84**. In blocks of 450 hours, per order: 0.29, 0.50, 1.25, 2.33, 0.50, 1.65. The two-year figure
 (2.27) rests on earlier periods; the recent state is break-even at best. This is the figure to weigh before real money.
+
+## The live path against the replay
+
+`scripts/hour_live_sim.py`, 80 symbols, the same 2,700 hours, one restart in the middle, before the Block add: 1,836 of 1,836 positions as in the replay, 32 of them apart by at most 0.21 % (the venue takes no
+stop closer than 0.2 %), PF 0.852 against 0.852 per position, 1.023 by volume; at most 277 open, book = venue, every stop working, none lost by the restart.

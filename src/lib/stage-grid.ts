@@ -84,6 +84,12 @@ export function hourSetsOf(raw: unknown): HourSetsConfig {
   return { ...input, enabled: input.enabled === true };
 }
 
+/** The Block add (one more volume 1.5 stops in favour) is on unless it was switched off. */
+export function hourBlockOn(config: HourSetsConfig): boolean {
+  const block = config.block as { enabled?: unknown } | boolean | undefined;
+  return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
+}
+
 export type HourSetsReport = {
   enabled: boolean;
   phase: string;
@@ -92,6 +98,8 @@ export type HourSetsReport = {
   open?: number;
   hours?: number;
   hoursPositive?: number;
+  /** Block adds of the Exec orders: closed adds, their PF, and the PF of Exec orders and adds together. */
+  block?: { at: number; volume: number; adds: number; pf: number; with: number };
   stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
 };
 

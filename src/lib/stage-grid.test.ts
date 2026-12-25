@@ -1,3 +1,4 @@
+import { hourBlockOn, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -53,4 +54,10 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
 test("Exec End is off without its key and keeps every valid choice", () => {
   assert.deepEqual(execEndOf(undefined), { enabled: false, windows: [20], pause: [0], next: [1] });
   assert.deepEqual(execEndOf({ enabled: true, windows: [30, 5, 7], pause: [0, 9, 3], next: [] }), { enabled: true, windows: [5, 30], pause: [0, 3], next: [1] });
+});
+
+test("the Block add of the hourly Sets is on unless switched off", () => {
+  const on = [undefined, true, {}, { at: 2 }, { enabled: true }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
+  const off = [false, { enabled: false }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
+  assert.deepEqual([on, off], [[true, true, true, true, true], [false, false]]);
 });

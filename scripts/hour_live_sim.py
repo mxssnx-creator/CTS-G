@@ -168,10 +168,15 @@ def main():
     _, closed = hb.replay(book, {s: [r for r in rows if r[0] > start - hl.HISTORY_H] for s, rows in history.items()})
     sim, volume = {}, {}
     for r in closed:
-        if r.stage >= len(book.lanes) and r.entry_hour >= start - 1:
+        if r.stage >= len(book.lanes) and max(r.entry_hour, r.add_hour) >= start - 1:
             s = book.sets[r.set_i]
             k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour)
-            sim[k] = r
+            if r.entry_hour >= start - 1:
+                sim[k] = r
+            if r.add is not None and r.add_hour >= start - 1:
+                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True)
+                sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
+                volume[b] = volume.get(b, 0) + book.block[1]
             volume[k] = volume.get(k, 0) + 1
     both, wrong, far = sorted(set(sim) & set(live)), [], 0.0
     for k in both:
@@ -184,7 +189,7 @@ def main():
     pf = lambda v: round(sum(x for x in v if x > 0) / max(-sum(x for x in v if x <= 0), 1e-12), 3)
     print(json.dumps({"symbols": len(names), "hours": a.hours, "positionsDue": due, "closedLive": len(live), "closedReplay": len(sim), "compared": len(both), "differ": len(wrong), "largestGrossGap": round(far, 6),
                       "onlyLive": len(set(live) - set(sim)), "onlyReplay": len(set(sim) - set(live)), "pfLive": pf([float(live[k].pnl_pct or 0) - book.cost for k in both]),
-                      "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "errors": dict(errors),
+                      "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors),
                       "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow}, indent=1))
     for w in wrong[:10]:
         print("differs", w)

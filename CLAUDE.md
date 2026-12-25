@@ -2,6 +2,16 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25, owner: "Block nachkauf als default aktiviert lassen."** The Block add of the volume-shock Sets (`hourSets.block`, `at` 1.5 stop distances in favour, `volume` 1, out with its order) is on by
+  default in the engine, the replay and the desk. Exec with adds PF 2.33 against 2.27 when every add counts as its own order (2.54 netted with its order), net +24 %, drawdown +32 %. Do not switch it off
+  without the owner.
+- **2026-12-25, owner: "conn x02 mit 80 symbols starten ... diffs sim vs live checken" / "nicht performende Signal sources ... deaktivieren".** The volume-shock Sets run live through `server/pulse/hour_live.py`
+  (overlay `hourSets`, needs `stageLastN` + `execAllSets`): the same `HourBook` as the replay, one step per completed hour, Sets of one symbol, side, hour and stop as ONE position with the volume of all.
+  x02 overlay: every 1m pack and the Signals off (their executed PF read 0.4 - 0.9 on every window), the 80 reference coins as a fixed list, 50 USDT a Set. The demo reads the REAL market's candles
+  (`hour_live.market_fetch`): the demo venue has its own (0 of 199 hours equal). Before any change of this path: `scripts/hour_live_sim.py` (the real trader over a stub venue on recorded candles) must
+  give the replay's positions. **Read before real money:** the newest 112 days are at PF 1.01 per order and 0.84 per position of equal size. x01 is not switched to these Sets and is not started by this entry.
+  Not possible together on these Sets: 80 % of hours positive and PF above 1 (a 0.4 % target wins 81 % of its orders at PF 0.40). Limit entries were worse than market entries on this family
+  (2.04 - 2.15 against 2.27), better than market but under 1 on TP steps 1 - 18.
 - **2026-12-24 (night), owner: "Thats a correct good result .. note it as stable and for later relevance to keep success."** The stable reference is the volume-shock family on hourly candles
   (`server/pulse/hour_book.py`, 416 Sets, stages Base last 30 -> Main last 15 -> Real last 15, each asking for a WEAK window, PF under 1): delivered PF Base 1.415 / 141,802 orders ->
   Main 1.614 / 65,842 -> Real 1.823 / 35,048 -> **Exec 2.269 / 18,533**, positive hours 49.6 %, 80 symbols, two years; per entry 1.84. Never change its signals, stops or lanes without

@@ -9,6 +9,9 @@ enters the Real Set, and so on: every stage judges the closed orders of its own 
 was WEAK (`below`: PF under the bound) and falls when it was strong (measured on 80 symbols and two years, docs/verification/volume-shock-20261224.md), so the shipped lanes
 ask for a weak window. `atLeast` lanes are the usual rule. A window that is not full gives no verdict, like the stage grid.
 
+Block add (owner 2026-12-25: on by default). The first candle that closes `block.at` (1.5) stop distances in favour of an open Exec order adds `block.volume` (1) order's volume at
+that close; the add has the order's stop, target and time exit. No stage reads it: the lanes judge the orders themselves.
+
 One streaming path for the history, the simulator and the engine: `HourBook.step(hour, candles)` first closes and trails the open paper orders on that candle, then decides the
 new ones at its close from orders that had closed on EARLIER candles. Pure Python, no clock, no I/O."""
 from __future__ import annotations
@@ -30,6 +33,7 @@ STOPS: Dict[float, int] = {3.0: 240, 5.0: 480, 8.0: 720, 12.0: 720}      # trail
 TARGET = {1: 1.0, -1: 0.5}       # the outer exit, far beyond the trail: live needs a target order on the venue, so the rule has the same one
 VOLUMES = (5.0, 8.0)
 LANES: Tuple[Tuple[Tuple[int, float, bool], ...], ...] = (((30, 1.0, True),), ((15, 1.0, True),), ((15, 1.0, True),))
+BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many stop distances in its favour, in volumes of the order
 STAGE_NAMES = ("base", "main", "real", "exec")
 
 
@@ -51,10 +55,12 @@ class HourSet(NamedTuple):
 
 
 class Order:
-    __slots__ = ("set_i", "symbol", "entry_hour", "entry", "best", "level", "end", "stage")
+    __slots__ = ("set_i", "symbol", "entry_hour", "entry", "best", "level", "end", "stage", "add", "add_hour")
 
     def __init__(self, set_i: int, symbol: str, hour: int, price: float, stop: float, hold: int, stage: int) -> None:
         self.set_i, self.symbol, self.entry_hour, self.entry, self.best, self.level, self.end, self.stage = set_i, symbol, hour, price, 0.0, -stop, hour + hold, stage
+        self.add_hour = -1
+        self.add = 0.0                                                # the price of its Block add, 0 = none yet
 
 
 class Closed(NamedTuple):
@@ -65,6 +71,8 @@ class Closed(NamedTuple):
     net: float
     stage: int                   # how many stages had passed at the entry: 0 = a Base order only, 3 = also in the Exec tape
     reason: str
+    add: Optional[float] = None  # the net result of its Block add per unit, None = none was made
+    add_hour: int = -1
 
 
 class _Lane:
@@ -112,6 +120,15 @@ def hold_of(stop: float) -> int:
     return STOPS.get(stop) or min(720, int(round(96 * stop)))
 
 
+def block_of(raw: Any) -> Tuple[float, int]:
+    """(stop distances, volumes) of the Block add; absent = the default, false = (0, 0)."""
+    if raw is False or isinstance(raw, dict) and raw.get("enabled") is False:
+        return 0.0, 0
+    cfg = raw if isinstance(raw, dict) else {}
+    at, volume = cfg.get("at"), cfg.get("volume")
+    return (float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0.25 <= at <= 10 else BLOCK[0]), (volume if type(volume) is int and 1 <= volume <= 3 else BLOCK[1])
+
+
 def _numbers(raw: Any, default: Sequence[float], lo: float, hi: float) -> Tuple[float, ...]:
     if not isinstance(raw, (list, tuple)):
         return tuple(default)
@@ -129,6 +146,7 @@ class HourBook:
         stops = _numbers(cfg.get("stops"), tuple(STOPS), 0.5, 30.0)
         off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
         self.lanes = lanes_of(cfg.get("lanes"))
+        self.block = block_of(cfg.get("block"))
         self.sets: List[HourSet] = [s for i in range(len(SIGNALS)) for v in self.volumes for x in stops for side in (1, -1)
                                     for s in (HourSet(i, v, x, hold_of(x), side),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
@@ -143,6 +161,8 @@ class HourBook:
         self._open: Dict[str, Dict[int, Order]] = {}
         self._stage: List[List[List[_Lane]]] = [[[_Lane(*lane) for lane in stage] for stage in self.lanes] for _ in self.sets]
         self.totals: List[List[List[float]]] = [[[0, 0.0, 0.0] for _ in range(len(self.lanes) + 1)] for _ in self.sets]      # per Set and stage tape: orders, gains, losses
+        self.adds: List[Order] = []                                   # the orders whose Block add opens at the newest candle's close
+        self.added = [0, 0.0, 0.0]                                    # closed adds, their gains and losses (in volumes of an order)
         self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
 
     # ---- signals ----------------------------------------------------------------------------------------------------------------
@@ -211,6 +231,7 @@ class HourBook:
         if hour <= self.hour:
             return [], []
         closed: List[Closed] = []
+        adds: List[Order] = []
         names = sorted(candles)
         for symbol in names:
             o, h, l, c, v = (float(x) for x in candles[symbol][:5])
@@ -239,9 +260,15 @@ class HourBook:
                     if best > row.best:
                         row.best = best
                         row.level = max(row.level, best - s.stop / 100)
+                    ahead = s.side * (c / e - 1)
+                    if (not row.add and self.block[1] and row.stage >= len(self.lanes) and ahead >= self.block[0] * s.stop / 100 and ahead > row.level
+                            and (enter is None or symbol in enter)):
+                        row.add, row.add_hour = c, hour
+                        adds.append(row)
                     continue
                 del book[i]
-                closed.append(Closed(i, symbol, row.entry_hour, hour, gross - self.cost, row.stage, reason))
+                add = s.side * (e * (1 + s.side * gross) / row.add - 1) - self.cost if row.add else None
+                closed.append(Closed(i, symbol, row.entry_hour, hour, gross - self.cost, row.stage, reason, add, row.add_hour))
         busy = {(row.symbol, row.set_i) for row in closed}
         opened: List[Order] = []
         for symbol in names:
@@ -255,7 +282,12 @@ class HourBook:
                 opened.append(row)
         for row in closed:                                            # booked after the entries: a verdict reads only what closed on an earlier candle
             self._book(row)
-        done = [row.net for row in closed if row.stage >= len(self.lanes)]
+        self.adds = adds
+        more = [self.block[1] * row.add for row in closed if row.add is not None]
+        self.added[0] += len(more)
+        self.added[1] += math.fsum(x for x in more if x > 0)
+        self.added[2] -= math.fsum(x for x in more if x < 0)
+        done = [row.net for row in closed if row.stage >= len(self.lanes)] + more
         if done:
             self.hours[0] += 1
             self.hours[1] += math.fsum(done) > 0
@@ -302,6 +334,11 @@ class HourBook:
             packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).append(t[-1])
         out["packs"] = {k: figures(v) for k, v in packs.items()}
         out["hours"], out["hoursPositive"] = self.hours
+        if self.block[1]:
+            n, gain, loss = self.added
+            out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([t[-1] for t in self.totals] + [[0.5, gain, loss]])["pf"]}
+            out["block"]["adds"] = out["block"].pop("orders")
+            out["block"].pop("sets")
         out["open"] = sum(len(b) for b in self._open.values())
         return out
 

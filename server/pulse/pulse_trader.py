@@ -4320,6 +4320,9 @@ class Pulse:
             with self.sets._lock:
                 if hour_live.is_hour(exec_set):
                     chosen = hour_live.state_of(exec_set, SetState, self.hours.sets_of(sym, exec_set))
+                    now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
+                    if now and direction * (px - now[1]) > 0:
+                        chosen.price_sl_pct = direction * (1 - now[1] / px) * 100       # a Block add opens with the stop of the orders it follows
                     exec_lane_id = exec_set if chosen is not None and chosen.exec_ends else ""
                 else:
                     chosen = self.sets.sets.get(exec_set)
@@ -5464,6 +5467,10 @@ class Pulse:
                 self.close_pos(pos, px, "time")
             return
         at, level = now
+        goal = self.hours.goal(pos.symbol, pos.set_id)
+        if goal and side * (px - goal) >= 0:
+            self.close_pos(pos, px, "tp")                    # a Block add leaves with the orders it follows
+            return
         if at >= hour + hold:
             self.close_pos(pos, px, "time")
             return

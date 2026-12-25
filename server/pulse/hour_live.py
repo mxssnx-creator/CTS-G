@@ -26,7 +26,7 @@ HISTORY_H = 730 * 24
 FRESH_S = 300.0                  # an entry may still open this long after its hour closed: the first requests of 80 symbols take part of it
 SETTLE_S = 4.0                   # the venue finishes the candle
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
-ID = re.compile(r"^hour:([LS]):1h:d([0-9.]+):@(\d+)$")
+ID = re.compile(r"^hour:([LS]):1h:d([0-9.]+)(b?):@(\d+)$")      # b: the Block add of the orders that opened at that hour
 
 
 class Bundle(NamedTuple):
@@ -37,10 +37,16 @@ class Bundle(NamedTuple):
     hold: int
     hour: int
     sets: Tuple[str, ...]
+    at: int = -1                 # an add: the hour at whose close it opens
 
 
-def bundle_id(side: int, stop: float, hour: int) -> str:
-    return f"hour:{'L' if side > 0 else 'S'}:1h:d{stop:g}:@{hour}"
+def bundle_id(side: int, stop: float, hour: int, add: bool = False) -> str:
+    return f"hour:{'L' if side > 0 else 'S'}:1h:d{stop:g}{'b' if add else ''}:@{hour}"
+
+
+def is_add(set_id: Any) -> bool:
+    m = ID.match(str(set_id or ""))
+    return bool(m and m.group(3))
 
 
 def is_hour(set_id: Any) -> bool:
@@ -53,7 +59,7 @@ def parse(set_id: str) -> Optional[Tuple[int, float, int, int]]:
     if not m:
         return None
     stop = float(m.group(2))
-    return (1 if m.group(1) == "L" else -1), stop, hb.hold_of(stop), int(m.group(3))
+    return (1 if m.group(1) == "L" else -1), stop, hb.hold_of(stop), int(m.group(4))
 
 
 def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) -> Any:
@@ -258,7 +264,7 @@ class HourLive:
         with self._lock:
             if book is not self.book:
                 return False
-            self.due = {(b.symbol, b.set_id): b for b in self.bundles(opened)} if now - (last + 1) * 3600 <= FRESH_S else {}
+            self.due = {(b.symbol, b.set_id): b for b in self.bundles(opened) + self.add_bundles()} if now - (last + 1) * 3600 <= FRESH_S else {}
             self.taken.clear()
             self.ready, self.phase, self._report = True, "live", book.report()
         late = [s for s in universe if book.last.get(s) != last]            # joined the universe, or missed an hour: from the next candle on it takes part
@@ -275,10 +281,18 @@ class HourLive:
             groups.setdefault((row.symbol, s.side, s.stop, row.entry_hour), []).append(s.id)
         return [Bundle(bundle_id(side, stop, hour), symbol, side, stop, hb.hold_of(stop), hour, tuple(ids)) for (symbol, side, stop, hour), ids in sorted(groups.items())]
 
+    def add_bundles(self) -> List[Bundle]:
+        """The Block adds at the newest candle's close, as positions of their own beside the ones they follow."""
+        book, groups = self.book, {}
+        for row in book.adds:
+            s = book.sets[row.set_i]
+            groups.setdefault((row.symbol, s.side, s.stop, row.entry_hour), []).extend([s.id] * book.block[1])
+        return [Bundle(bundle_id(side, stop, hour, True), symbol, side, stop, hb.hold_of(stop), hour, tuple(ids), book.hour) for (symbol, side, stop, hour), ids in sorted(groups.items())]
+
     # ---- what the trader reads ------------------------------------------------------------------------------------------------------
     def candidates(self, now: float) -> List[Bundle]:
         with self._lock:
-            return [b for key, b in self.due.items() if key not in self.taken and now - (b.hour + 1) * 3600 <= FRESH_S]
+            return [b for key, b in self.due.items() if key not in self.taken and now - (max(b.hour, b.at) + 1) * 3600 <= FRESH_S]
 
     def take(self, symbol: str, set_id: str) -> None:
         self.taken.add((symbol, set_id))
@@ -295,7 +309,25 @@ class HourLive:
             if got is None or not self.ready or not bars or book.last.get(symbol) != book.hour or entry <= 0:
                 return None
             side, stop, _, hour = got
+            if is_add(set_id):                                             # an add hangs on the entry of the orders it follows, not on its own
+                entry = self._parent(bars, hour)
+                if not entry:
+                    return None
             return book.hour, hb.stop_price(entry, side, stop, bars, min(book.hour - hour, len(bars[0])))
+
+    def _parent(self, bars: Tuple[List[float], ...], hour: int) -> float:
+        ago = self.book.hour - hour
+        return bars[3][-1 - ago] if 0 <= ago < len(bars[3]) else 0.0
+
+    def goal(self, symbol: str, set_id: str) -> Optional[float]:
+        """Where an add takes its profit: the target of the orders it follows."""
+        got = parse(set_id)
+        with self._lock:
+            bars = self.book.bars.get(symbol)
+            if got is None or not is_add(set_id) or not self.ready or not bars:
+                return None
+            entry, reach = self._parent(bars, got[3]), self.book.target[got[0]]
+            return entry * (1 + got[0] * reach) if entry and reach < 1e9 else None
 
     def report(self) -> Dict[str, Any]:
         with self._lock:

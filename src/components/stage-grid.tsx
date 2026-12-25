@@ -162,6 +162,11 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
               </tbody>
             </table>
           </div>
+          {report.block && (
+            <p className="text-xs">
+              Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
+            </p>
+          )}
           <p className="text-xs text-muted">
             Paper results after costs over the loaded history{!!report.hours && ` · ${((100 * (report.hoursPositive ?? 0)) / report.hours).toFixed(1)}% of ${count.format(report.hours)} hours with closed Exec orders were positive`}.
           </p>
