@@ -3436,11 +3436,27 @@ class Pulse:
 
     def wants_tp(self, pos: Position) -> bool:
         """A trailing hour position has no target: its take-profit sat 50 - 100 % away and only used up the account's limit of TP / SL orders (x02, 2026-12-25:
-        110206 refused stops, entries were opened and closed at once). One that is already at the venue stays with its position."""
+        110206 refused stops, entries were opened and closed at once). One that is still at the venue is followed until `release_target` has cancelled it."""
         if real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")) or "tp" in pos.control_pending:
             return True
         got = hour_live.parse(pos.set_id)
         return got is None or got.target > 0
+
+    def release_target(self, pos: Position) -> bool:
+        """Cancels the target order an earlier version placed for a trailing hour position (its own order, by its number, only while its stop works): one place under the account's limit."""
+        got, oid = hour_live.parse(pos.set_id), real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))
+        if got is None or got.target > 0 or not oid or pos.control_pending or pos.close_pending or not real_oid(pos.sl_oid) or not pos.controls_ok:
+            return False
+        if time.time() < self.ctrl_skip.get(f"target:{oid}", 0):
+            return False
+        self.ctrl_skip[f"target:{oid}"] = time.time() + 300.0
+        if not self.cancel_order(pos.symbol, oid):
+            return False                                # it may have filled: it stays with the position and the reconciler reads it
+        pos.tp_oid = pos.sec_tp_oid = ""
+        self._order_est = max(0, int(self._order_est) - 1)
+        self.save_open_book()
+        log(f"TARGET released {pos.symbol} {pos.side} oid={oid}: the engine keeps it")
+        return True
 
     def note_ctrl_cap(self) -> None:
         """The venue takes no further TP / SL order: no entry for a while (an entry without a stop is closed at once, at a cost). Stops are still asked for."""
@@ -3485,6 +3501,7 @@ class Pulse:
             return 0
         miss = 0
         now = time.time()
+        next((p for p in list(self.open.values()) if self.release_target(p)), None)           # one a pass
         for pos in list(self.open.values()):
             px = self.px.get(pos.symbol) or pos.entry
             need = self.missing_controls(pos)

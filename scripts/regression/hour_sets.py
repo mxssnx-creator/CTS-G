@@ -708,7 +708,7 @@ def a_refused_size_is_asked_once():
 
 
 def a_trailing_order_needs_no_target_at_the_venue():
-    """The account's number of TP / SL orders is limited: a trailing position keeps one order there (its stop), a fixed target both, a target that already works stays; after a refusal
+    """The account's number of TP / SL orders is limited: a trailing position keeps one order there (its stop), a fixed target both, a target that already works is followed until it is cancelled (its own only, never after a fill or without a working stop); after a refusal
     for the limit nothing opens for five minutes (counted), then again, and stops of open positions are asked for meanwhile."""
     def run():
         venue = HedgeVenue()
@@ -735,6 +735,16 @@ def a_trailing_order_needs_no_target_at_the_venue():
         p.ctrl_skip.clear()
         p.ensure_controls(trails)
         stays = trails.tp_oid == old["orderId"] and old["status"] == "NEW"
+        old["status"] = "FILLED"
+        p.release_target(trails)
+        stays = stays and trails.tp_oid == old["orderId"]                          # filled meanwhile: followed until its fill is read
+        old["status"], sl = "NEW", trails.sl_oid
+        p.ctrl_skip.clear()
+        trails.sl_oid = ""
+        stays = stays and not p.release_target(trails)                             # never without a working stop
+        trails.sl_oid = sl
+        p.priority_controls()
+        stays = stays and (old["status"], trails.tp_oid, trails.sl_oid, p.missing_controls(trails), kinds(fixed)) == ("CANCELED", "", sl, False, ["STOP_MARKET", "TAKE_PROFIT_MARKET"])
         post, batch, refusal, asked = venue.post, venue.batch_place, {"code": 110206, "msg": "The number of your TP/SL orders has exceeded the limit."}, []
         venue.batch_place = lambda orders: refusal
         venue.post = lambda path, body: post(path, body) if body.get("type") == "MARKET" else asked.append(body) or refusal
@@ -771,7 +781,7 @@ def a_trailing_order_needs_no_target_at_the_venue():
     full, *got = _isolated(run)
     got = tuple(got)
     want = ((["STOP_MARKET"], ["STOP_MARKET", "TAKE_PROFIT_MARKET"], [False, False], [True, True]), (["STOP_MARKET"], 3, True, True), True, True, True, True, (1, True), True, True)
-    return got == want and full == (True, False), f"blocked with as many orders as at the refusal, with one fewer {full}; venue orders of a trailing and a fixed position, missing, ok {got[0]}; after a check {got[1]}; an old target stays {got[2]}; at the limit: closed again {got[3]}, no entry {got[4]}, stops asked for {got[5]}, not mirrored and told {got[6]}, five minutes {got[7]}, then opens {got[8]}"
+    return got == want and full == (True, False), f"blocked with as many orders as at the refusal, with one fewer {full}; venue orders of a trailing and a fixed position, missing, ok {got[0]}; after a check {got[1]}; an old target is released {got[2]}; at the limit: closed again {got[3]}, no entry {got[4]}, stops asked for {got[5]}, not mirrored and told {got[6]}, five minutes {got[7]}, then opens {got[8]}"
 
 
 def a_trail_that_starts_later_follows_the_rule():

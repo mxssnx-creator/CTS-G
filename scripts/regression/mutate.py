@@ -65,6 +65,11 @@ MUTATIONS = [
     ("hour sets: a target that works is forgotten", "pulse_trader.py", """"sec_tp_oid", "")) or "tp" in pos.control_pending:
             return True""", """"sec_tp_oid", "")) or "tp" in pos.control_pending:
             return False"""),
+    ("hour sets: an old target is never released", "pulse_trader.py", "if self.release_target(p)), None)", "if False), None)"),
+    ("hour sets: a target is released without a working stop", "pulse_trader.py", "or not real_oid(pos.sl_oid) or not pos.controls_ok:", "or False:"),
+    ("hour sets: a filled target is dropped", "pulse_trader.py", """        if not self.cancel_order(pos.symbol, oid):
+            return False   """, """        if not self.cancel_order(pos.symbol, oid) and False:
+            return False   """),
     ("hour sets: a full venue still gets entries", "pulse_trader.py", """time.time() + ENTRY_CAP_REST_S""", """0.0"""),
     ("hour sets: entries at a full venue are not counted", "pulse_trader.py", "                self.mirror_note(due=self.hour_candidates())      # due", "                pass      # due"),
     ("hour sets: a full venue is asked again although nothing left", "pulse_trader.py", "        if full > 0 and time.time() - at", "        if False and time.time() - at"),
