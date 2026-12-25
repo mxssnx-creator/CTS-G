@@ -7,11 +7,15 @@ share symbol, direction, entry hour and stop distance have the same entry, stop,
 Candles are kept on disk per symbol (six doubles a row), so a restart asks the venue only for the hours it lacks. Own thread; the trading loop only reads `due` and `bars`."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
 import time
+import urllib.parse
+import urllib.request
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import hour_book as hb
@@ -62,6 +66,22 @@ def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) 
     st.side, st.kind, st.step, st.tp_pct, st.hold_bars, st.idx = side, "base", 0, hb.TARGET[side], hold * 60, hour % 36 ** 4
     st.exec_ends = tuple(sets)
     return st
+
+
+MARKET = "https://open-api.bingx.com"
+
+
+def market_fetch(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
+    """The real market's public candles, no key sent. The demo venue has its own candles (0 of 199 hours equal on four symbols, turnover 0.2x to 3.5x), and these Sets read the turnover."""
+    def one(item):
+        path, extra = item
+        try:
+            with urllib.request.urlopen(f"{MARKET}{path}?{urllib.parse.urlencode(extra)}", timeout=15) as answer:
+                return path, extra, json.loads(answer.read().decode())
+        except Exception as exc:
+            return path, extra, {"error": True, "msg": str(exc)[:120]}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(one, batch))
 
 
 def rows_of(data: Any) -> Dict[int, List[float]]:

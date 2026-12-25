@@ -70,6 +70,12 @@ def each_stage_judges_its_own_set():
 def exits_follow_the_rule():
     """Every order walked again on its candles: the stop as it stood before the candle first (a gap fills at the open), then target, then time, then the stop trails."""
     history = _history(2)
+    rnd = random.Random(9)
+    for rows in history.values():                                         # every tenth candle opens away from the close before it, some beyond a stop
+        for r in rows[1:]:
+            if rnd.random() < 0.1:
+                r[1] *= math.exp(rnd.gauss(0, 0.05))
+                r[2], r[3] = max(r[2], r[1]), min(r[3], r[1])
     book, _, closed = _runs(history=history)
     at = {s: {r[0]: r for r in rows} for s, rows in history.items()}
     wrong, reasons = 0, {}
@@ -134,14 +140,14 @@ class _Klines:
     """A venue of hourly candles: pages, the forming candle, and refusals."""
 
     def __init__(self, history):
-        self.history, self.now, self.asked, self.down = history, 0, 0, set()
+        self.history, self.now, self.asked, self.down, self.torn = history, 0, 0, set(), None
 
     def __call__(self, batch):
         out = []
         for path, extra in batch:
             self.asked += 1
             s = extra["symbol"]
-            if s in self.down:
+            if s in self.down or s == self.torn and int(extra["startTime"]) <= self.history[s][700][0] * 3600000 <= int(extra["endTime"]):
                 out.append((path, extra, {"code": 100410, "msg": "rate"}))
                 continue
             a, b = int(extra["startTime"]), int(extra["endTime"])
@@ -161,6 +167,7 @@ def live_steps_equal_the_replay():
     exec_orders = {}
     for o in want.executable(opened):
         exec_orders.setdefault(o.entry_hour, set()).add((o.symbol, want.sets[o.set_i].id))
+    want_stop = {s.id: s.stop for s in want.sets}
     folder = tempfile.mkdtemp()
     venue = _Klines(history)
     live = hl.HourLive(folder, venue, history_h=5000, pause=lambda s: None)
@@ -176,9 +183,13 @@ def live_steps_equal_the_replay():
         live.tick(names, venue.now)
         asks.append(venue.asked - before)
         got = [(b.symbol, i) for b in live.candidates(venue.now) for i in b.sets]
+        bad += any(want_stop[i] != b.stop for b in live.candidates(venue.now) for i in b.sets)
         bad += set(got) != exec_orders.get(hour - 1, set()) or len(got) != len(set(got))
         seen += len(got)
         bad += any(live.candidates(venue.now + 400))
+        for b in live.candidates(venue.now):
+            live.take(b.symbol, b.set_id)
+        bad += len(live.candidates(venue.now))                            # taken: not again in its hour
     first, restart, quiet = asks[0], asks[150], max(asks[1:150])
     return bad == 0 and seen > 10 and quiet == 6 and restart == 6, f"{seen} Exec orders opened, {bad} hours differ; requests first {first}, restart {restart}, per hour {quiet}"
 
@@ -200,9 +211,14 @@ def missing_answers_never_shift_a_symbol():
         venue.now, venue.down = hour * 3600 + 10, {"S0"} if hour == end - 20 else set()
         live.tick(["S0", "S1", "S2"], venue.now)
     tails = all(live.book.bars[s][3][-300:] == [r[4] for r in history[s]][-300:] for s in ("S0", "S1", "S2"))
+    part = hl.HourLive(tempfile.mkdtemp(), venue, history_h=5000, pause=lambda s: None)
+    part.configure(CONFIG, 0.0012)
+    venue.torn = "S1"                                                     # one page of its history refused: it waits, never flat hours in its place
+    part.tick(["S0", "S1", "S2"], venue.now)
+    torn = part.ready and "S1" not in part.book.bars
     live.configure({**CONFIG, "enabled": False}, 0.0012)
     off = not live.tick(["S0"], venue.now + 3600) and not live.candidates(venue.now)
-    return not refused and joined and tails and off, f"starts with most answers missing {refused}, one missing joins later {joined}, candles aligned after gaps {tails}, off {off}"
+    return not refused and joined and tails and torn and off, f"one page refused waits {torn}, starts with most answers missing {refused}, one missing joins later {joined}, candles aligned after gaps {tails}, off {off}"
 
 
 def live_opens_one_position_per_bundle():
@@ -280,6 +296,39 @@ def the_trader_equals_the_replay():
     return good, f"{got['compared']} positions, {got['differ']} apart by at most {got['largestGrossGap']:.4f} (the venue takes no stop closer than 0.2 %), PF {got['pfLive']} live, {got['pfReplay']} replay; one side only {got['onlyLive']} / {got['onlyReplay']}; {got['errors']}"
 
 
+def the_demo_reads_the_real_markets_candles():
+    import urllib.request
+    asked, saved = [], urllib.request.urlopen
+
+    class Answer:
+        def __init__(self, url, **_):
+            asked.append(url)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return b'{"code": 0, "data": []}'
+    def run():
+        p, _ = _pulse(HedgeVenue(), (1,))
+        calls = []
+        p.api = types.SimpleNamespace(base="https://open-api-vst.bingx.com", gather_public=lambda batch, timeout: calls.append(batch) or [])
+        demo = p._hour_fetch([(hl.PATH, {"symbol": SYM, "limit": "1"})])
+        p.api.base = "https://open-api.bingx.com"
+        p._hour_fetch([(hl.PATH, {"symbol": SYM, "limit": "1"})])
+        return demo, len(calls)
+    urllib.request.urlopen = Answer
+    try:
+        demo, own = _isolated(run)
+    finally:
+        urllib.request.urlopen = saved
+    good = asked == [f"https://open-api.bingx.com{hl.PATH}?symbol={SYM}&limit=1"] and demo[0][2] == {"code": 0, "data": []} and own == 1
+    return good, f"demo asked {asked}, a live connection its own client {own} time(s)"
+
+
 CHECKS = [
     ("hour-sets.each-stage-judges-its-own-set-on-earlier-closes", each_stage_judges_its_own_set),
     ("hour-sets.exits-follow-the-rule-candle-by-candle", exits_follow_the_rule),
@@ -288,5 +337,6 @@ CHECKS = [
     ("hour-sets.live-steps-equal-the-replay-over-restart-and-missed-hours", live_steps_equal_the_replay),
     ("hour-sets.missing-answers-never-shift-a-symbols-candles", missing_answers_never_shift_a_symbol),
     ("hour-sets.the-trader-closes-every-position-as-the-replay-does", the_trader_equals_the_replay),
+    ("hour-sets.the-demo-reads-the-real-markets-candles", the_demo_reads_the_real_markets_candles),
     ("hour-sets.live-opens-one-position-per-bundle-and-trails-it", live_opens_one_position_per_bundle),
 ]

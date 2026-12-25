@@ -7084,6 +7084,8 @@ class Pulse:
         return out
 
     def _hour_fetch(self, batch):
+        if "open-api-vst.bingx.com" in str(getattr(self.api, "base", "")):
+            return hour_live.market_fetch(batch)
         return self.api.gather_public(batch, timeout=6.0) if hasattr(self.api, "gather_public") else [(p, e, self.api.public(p, e)) for p, e in batch]
 
     def _hour_loop(self) -> None:
