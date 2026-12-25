@@ -974,7 +974,7 @@
     "trail": {"from": 1, "tightFrom": 3, "tight": 0.5},
     "paperOnly": ["hour-ema-cross-short", "hour-ema-cross-medium", "hour-ema-trend-medium", "hour-ema-trend-long", "hour-wick-reject-short", "hour-wick-reject-medium", "hour-wick-reject-long"],
     "carry": true,
-    "agree": 100,
+    "agree": 100, "byEquity": [{"from": 3, "agree": 50, "agreeLanes": [{"n": 40, "below": 1.0, "by": "side"}, {"n": 50, "below": 1.0, "by": "side"}, {"n": 60, "below": 1.0, "by": "side"}, {"n": 80, "below": 1.0, "by": "side"}, {"n": 100, "below": 1.0, "by": "side"}, {"n": 40, "below": 1.0, "by": "stop+side"}, {"n": 50, "below": 1.0, "by": "stop+side"}, {"n": 60, "below": 1.0, "by": "stop+side"}]}],
     "agreeLanes": [{"n": 40, "below": 1.0, "by": "side"}, {"n": 50, "below": 1.0, "by": "side"}, {"n": 60, "below": 1.0, "by": "side"}, {"n": 80, "below": 1.0, "by": "side"}, {"n": 100, "below": 1.0, "by": "side"}],
     "frames": [
       {
@@ -1003,7 +1003,7 @@
           [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 10, "below": 1, "by": "exit+side"}]]
         ],
         "tradeSteps": [50, 75, 100],
-        "agree": 50,
+        "agree": 50, "byEquity": [{"from": 15, "agree": 30}, {"from": 30, "agree": 20}, {"from": 40, "agree": 5}],
         "agreeLanes": [{"n": 20, "below": 1.0, "by": "all"}, {"n": 30, "below": 1.0, "by": "all"}, {"n": 20, "below": 1.0, "by": "side"}, {"n": 30, "below": 1.0, "by": "side"}]
       }
     ]

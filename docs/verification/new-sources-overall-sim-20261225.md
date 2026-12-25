@@ -249,3 +249,22 @@ One smallest order is larger than the whole account, so luck decides at this siz
 
 **General and indications (1-minute grid), 12 coins, 48 hours, x01 floors:** 9,065 orders, executed PF 0.58 (general 0.67, indications 0.53), net -978 % of one order: at two USDT an order twelve times the account. On x01 they run
 through every stage and open nothing (`packsOnPaper`); the switch is per pack.
+
+**How many orders an account carries (`byEquity`), owner: "Update x01, ensure many orders open".** Starts every two days over the newest 92 days, 14 days each, the open positions valued every hour, liquidation at 0.5 % of the volume, the halt at
+80 %. Hour N / 30-minute N = orders of the parallel chains that have to agree. "Orders a day" are the ones that opened before a halt or liquidation.
+
+| account | setting | orders a day | halt | of it liquidated | median |
+|---|---|---|---|---|---|
+| 1.6 | **100 / 50 (runs)** | **4.8** | 40 % | 38 % | x 3.46 |
+| 1.6 | 50 / 50 | 4.7 | 52 % | 50 % | x 0.04 |
+| 1.6 | 50 / 20 | 3.6 | 80 % | 78 % | 0 |
+| 1.6 | 50 / 2 | 3.8 | 98 % | 98 % | 0 |
+| 3 | **50 / 50** | **6.9** | 35 % | 32 % | x 2.87 |
+| 15 | **50 / 30** | **14.2** | 12 % | 8 % | x 1.59 |
+| 30 | **50 / 20** | **20.2** | 0 % | 0 % | x 1.37 |
+| 40 | **50 / 5** | **33.7** | 0 % | 0 % | x 1.38 |
+
+With 1.6 USDT asking for less agreement does not bring more orders: the account is gone first. So the settings follow the account by themselves: `byEquity` [{"from", "agree", "agreeLanes"}] for the hour and per frame, up at `from`, down again only
+under 80 % of it (`hour_live.for_account`, check `hour-sets.a-larger-account-opens-more-by-itself`). PF of what opens then, 22 coins | 90 other coins: hour N 50 with the windows of direction and of stop + direction 1.64 on 2,457 | 1.72 on 3,746
+(half years 1.72 / 1.53 / 1.65 / 1.82); 30 minutes N 30 1.87 on 1,117 | 1.39, N 20 1.95 on 1,527 | 1.43, N 5 1.59 on 2,773 | 1.45. Limits: the levels were chosen on these 92 days, starts overlap, fills are the replay's, and the third newest
+30-day block of the 30-minute book is under 1 for N 5 - 30 (0.90 - 0.97).

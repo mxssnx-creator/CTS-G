@@ -67,6 +67,7 @@ MUTATIONS = [
     ('hour sets: a left-over order explains a part opened later', 'pulse_trader.py', 'for p in among or (pos,) if float(p.opened_at or 0) <= at]', 'for p in among or (pos,)]'),
     ('hour sets: a fill explains one part only', 'pulse_trader.py', 'if left - part.qty > filled * 1e-6:', 'if False:'),
     ('hour sets: a pack on paper opens orders', 'set_engine.py', '        if pack in getattr(self, "packs_on_paper", ()):\n            return []\n', ''),
+    ('hour sets: an account size level flips back at once', 'hour_live.py', 'equity < 0.8 * levels', 'equity < levels'),
     ('hour sets: a TP step on paper opens orders', 'hour_book.py', 's.step > 0 and bool(trade) and s.step not in trade or ', ''),
     ('hour sets: an agreed position ignores its windows', 'hour_live.py', ' and (not self.book.agree_lanes or self.book.agreed.get(key))', ''),
     ('hour sets: only opened positions count in the agreement windows', 'hour_book.py', '            if took is None:\n', '            if not took:\n'),

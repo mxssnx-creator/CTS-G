@@ -8,6 +8,8 @@
   book: only TP steps 50 / 75 / 100 trade (`tradeSteps`)**, over 1 in almost every month on both coin groups; steps up to 18 lose, all are judged. **`packsOnPaper`: general and indications** run through every stage on x01 and open nothing
   (executed PF 0.58 on 9,065 orders in 48 hours). Thirty days from 1.6 USDT: median x 3.1, but 35 % reach the 80 % halt; the
   account is far too small for the strategy. 22 coins only, the others ask 4 - 16 USDT for one order. **Do not pick coins by their past PF:** the ones under 1 did better the week after, over 14, 30, 60 and 120 days.
+  **"Ensure many orders open" -> `byEquity`:** x01 raises its own order count with the account: 1.6 USDT 4.8 orders a day, from 3 6.9, from 15 14, from 30 20, from 40 34. Do not lower `agree` on a 1.6 USDT account: it is liquidated
+  in 50 - 98 % of 14-day starts and opens fewer orders (`hour_live.for_account`). The earlier 35 % halt figure ignored open losses; with them it is 40 % in 14 days, nearly all of it liquidation.
   **Another program trades the same mainnet account and signs with `Gx01` too:** the engine adopted its position. x01 signs with **`Gh01`** now (`PULSE_ORDER_TAG`, set by `scripts/ensure_x01.sh`); do not take it away.
   The live book reads up to 730 days of hourly candles (a separate replay gives the same figures). The repo overlay of x01 is not the live one: the live one has the 22 coins and other floors.
   **1-minute book:** TP steps 1 - 10, its trailing shocks on paper. None of 84,744 combinations holds a PF over 1 in all four cells there. **Control orders:** a left-over stop or target explains every part it closed.

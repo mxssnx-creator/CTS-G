@@ -114,12 +114,36 @@ def rows_of(data: Any, tf: int = 60) -> Dict[int, List[float]]:
     return out
 
 
+def for_account(raw: Any, equity: float, at: Dict[int, int]) -> Any:
+    """`byEquity` [{"from": 20, "agree": 20, "agreeLanes": [...]}, ...] of the hour or of a frame: from that account size on these keys replace the ones beside them, so a larger account opens more.
+    The largest level reached counts. `at` keeps the level of each book: it goes up at `from` and down again only under 80 % of it, because every change reads the whole history anew."""
+    if not isinstance(raw, dict):
+        return raw
+    out = {k: v for k, v in raw.items() if k != "byEquity"}
+    tf = raw.get("tf") if type(raw.get("tf")) is int else 60
+    rows = raw.get("byEquity")
+    levels = sorted((r for r in rows if isinstance(r, dict) and type(r.get("from")) in (int, float) and r["from"] > 0), key=lambda r: r["from"]) if isinstance(rows, list) else []
+    now = min(at.get(tf, 0), len(levels))
+    if equity > 0:                                                          # not read yet: the level stays
+        while now < len(levels) and equity >= levels[now]["from"]:
+            now += 1
+        while now and equity < 0.8 * levels[now - 1]["from"]:
+            now -= 1
+    at[tf] = now
+    if now:
+        out.update({k: levels[now - 1][k] for k in ("agree", "agreeLanes") if k in levels[now - 1]})
+    if isinstance(raw.get("frames"), list):
+        out["frames"] = [for_account(f, equity, at) for f in raw["frames"]]
+    return out
+
+
 class HourLive:
     def __init__(self, folder: str, fetch: Callable[[List[Tuple[str, Dict[str, Any]]]], List[Tuple[str, Dict[str, Any], Dict[str, Any]]]], log: Callable[..., None] = lambda *a, **k: None,
                  history_h: int = HISTORY_H, pause: Callable[[float], None] = time.sleep, tf: int = 60) -> None:
         self.folder, self.fetch, self.log, self.history_h, self.pause = folder, fetch, log, history_h, pause
         self.tf, self.sec, self.fresh = tf, tf * 60, min(FRESH_S, tf * 60.0)       # an entry never waits past the next candle
         self.frames: Dict[int, "HourLive"] = {}                            # the shorter frames, each its own book, candles, thread and orders
+        self.levels: Dict[int, int] = {}                                   # `byEquity`: the level each book is at
         self.key: Any = None
         self.book = hb.HourBook()
         self.ready = False

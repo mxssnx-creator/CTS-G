@@ -1,6 +1,7 @@
 """Volume-shock Sets on hourly candles (server/pulse/hour_book.py): the rules read a second time in plain code, and the stable reference's configuration."""
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import os
@@ -1182,6 +1183,28 @@ def a_pack_on_paper_is_judged_and_opens_nothing():
     return ok, f"Sets, orders of general, of indications: {out}"
 
 
+def a_larger_account_opens_more_by_itself():
+    """`byEquity`: the largest level the account reaches replaces `agree` and its windows, the hour and every frame on its own; back only under 80 % of a level, no change while the equity is unknown, and no
+    level (or no such key) leaves the settings as they are, so the book is not built anew. The trader hands its own equity over."""
+    raw = {"enabled": True, "agree": 100, "stops": [5], "byEquity": [{"from": 50, "agree": 20}, {"from": 20, "agree": 50, "agreeLanes": [{"n": 9, "below": 1, "by": "side"}]}, {"from": -1, "agree": 1}, "x"],
+           "frames": [{"tf": 30, "stops": [5], "agree": 40, "byEquity": [{"from": 30, "agree": 5}]}]}
+    at, got = {}, []
+    for equity in (1.6, 20.0, 17.0, 15.9, 31.0, 0.0, 60.0, 41.0, 39.0, 1.0):
+        out = hl.for_account(raw, equity, at)
+        got.append((out["agree"], out["frames"][0]["agree"], len(out.get("agreeLanes", ()))))
+    want = [(100, 40, 0), (50, 40, 1), (50, 40, 1), (100, 40, 0), (50, 5, 1), (50, 5, 1), (20, 5, 0), (20, 5, 0), (50, 5, 1), (100, 40, 0)]
+    plain = {"enabled": True, "agree": 3, "frames": [{"tf": 5}]}
+    live = hl.HourLive("", lambda b: [], tf=60)
+    live.configure(hl.for_account(raw, 1.6, live.levels), 0.001)
+    first = live.book
+    live.configure(hl.for_account(raw, 2.6, live.levels), 0.001)
+    same = live.book is first
+    live.configure(hl.for_account(raw, 66.0, live.levels), 0.001)
+    ok = got == want and hl.for_account(plain, 99.0, {}) == plain and hl.for_account(None, 9.0, {}) is None and same and live.book.agree == 20 and live.frames[30].book.agree == 5 \
+        and "for_account((getattr(self, \"overlay\", None) or {}).get(\"hourSets\"), self.equity" in inspect.getsource(pt.Pulse._hour_loop)
+    return ok, f"agree of the hour, of the frame, windows: {got}"
+
+
 def agreed_positions_have_windows_of_their_own():
     """`agreeLanes`: a position enough orders agree on opens when one of the windows over the earlier ones reads the wanted result. Against a plain reading of the whole list, on random orders;
     the ones that did not open count in the windows too, a later close never moves an entry, and live opens exactly those. A TP step outside `tradeSteps` is judged and opens nothing."""
@@ -1329,6 +1352,7 @@ CHECKS = [
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
     ("hour-sets.an-engine-can-sign-with-a-tag-of-its-own", an_engine_can_sign_with_a_tag_of_its_own),
+    ("hour-sets.a-larger-account-opens-more-by-itself", a_larger_account_opens_more_by_itself),
     ("hour-sets.agreed-positions-have-windows-of-their-own", agreed_positions_have_windows_of_their_own),
     ("hour-sets.a-pack-on-paper-is-judged-and-opens-nothing", a_pack_on_paper_is_judged_and_opens_nothing),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),

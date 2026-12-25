@@ -7549,7 +7549,7 @@ class Pulse:
         threads: Dict[int, threading.Thread] = {}
         while not self._hist_stop:
             try:
-                self.hours.configure((getattr(self, "overlay", None) or {}).get("hourSets"), cost_as_frac(self.position_cost_pct))
+                self.hours.configure(hour_live.for_account((getattr(self, "overlay", None) or {}).get("hourSets"), self.equity, self.hours.levels), cost_as_frac(self.position_cost_pct))
                 if self.hours.book.enabled:
                     self.hours.tick(self._hour_symbols())
                 for tf, frame in self.hours.frames.items():
