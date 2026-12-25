@@ -2,6 +2,14 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (latest), owner: "Research new working signals sources ... from TP step 8", "Make the Signals do eval with higher min PF", "immer alle orders prozessieren", "Keine limits,caps,ceilings für sets und orders und lanes", "overall trade sim ... 80 symbols ... every 4 hours".**
+  Record: `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Sources:** only `wick-reject` short held in the unread year and above random entries (own group, on); supertrend, tema-cross, narrow-range-break are implemented and off. **Signals floors:** three `signal+side` last-80 paths at 1.2 / 1.35 / 1.5 run beside
+  the 13 book paths (`groups.<name>.beside`): +47 % orders, better without crash days, total PF 1.57 -> 1.50, positive hours 45.4 -> 45.0 %. A higher floor inside the multi-stage chains lowers the PF; do not raise it there.
+  **30-minute steps:** new chains (gate `step+side` / `exit+side` last 3000 at 1.4); on the 80 sim coins 0.97 / 0.94 / 1.22 in three 120-day windows against 0.56 / none / none before: more orders, still no edge.
+  **Live:** 101209 is a matter of one symbol (the leverage steps down, never beside a foreign position), not a stop of the order path; no cap on the number of paths and Block rounds. The account is shared: its other user's errors ban the
+  order path for all, and a "close all" from outside closed every position at 13:04:13 UTC.
+  **Overall sim report:** `scripts/overall_report.py` (every candle book and the 1-minute Set grid, results every 4 hours, German).
 - **2026-12-25 (night, later), owner: "new indications configs ... from lowest tp steps ... optimal pauses and max hold times for each TP config, long, short".** Record: `docs/verification/low-steps-new-information-20261225.md`.
   Market-relative, BTC-lead, breadth, turnover and clock information, 3,960 hold x pause x stop settings per step and side, and limit orders: steps 1 - 12 stay under PF 1 on new days (step 1 0.00, 4 0.60, 8 0.81, 12 0.86; limit orders at most
   0.58 for steps 1 - 4), the same ranking in both periods. Nothing added. **Rule: compare every new indication with random entries of the same coin, side, stop and hold.** A burst rule with PF 1.27 / 1.28 in both half years was only the

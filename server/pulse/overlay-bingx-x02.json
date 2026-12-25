@@ -956,9 +956,10 @@
       "volumes": [3, 5, 8, 15],
       "modes": ["follow", "fade"],
       "block": false,
-      "lanes": [[{"n": 12000, "atLeast": 1.1, "by": "exit+side"}], [{"n": 1500, "atLeast": 1, "by": "side"}], [{"n": 50, "atLeast": 1, "by": "symbol"}]],
+      "lanes": [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1500, "atLeast": 1.2, "by": "side"}]],
       "paths": [
-        [[{"n": 12000, "atLeast": 1, "by": "exit+side"}], [{"n": 300, "atLeast": 1, "by": "side"}], [{"n": 300, "atLeast": 1, "by": "exit+side"}]]
+        [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1000, "atLeast": 1.2, "by": "all"}]],
+        [[{"n": 3000, "atLeast": 1.4, "by": "exit+side"}], [{"n": 200, "below": 1, "by": "side"}]]
       ]
     }],
     "indications": {"direction": ["medium"], "move": true, "active": true, "channel": true, "rsi": true, "turn": true, "ema-cross": true, "macd-cross": ["medium", "long"], "ema-trend": true, "rsi-momentum": true, "donchian": true, "obv-trend": true, "wick-reject": true, "act-breakout": true, "conf-breakout": true, "trend-eff": true},

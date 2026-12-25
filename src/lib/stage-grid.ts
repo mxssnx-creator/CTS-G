@@ -135,9 +135,6 @@ function hourPathOf(raw: unknown): HourPath | null {
   return path.length && path.every((stage) => stage.length) ? path : null;
 }
 
-/** The chains the engine runs for this configuration: `lanes` first, then the parallel `paths` (hour_book.paths_of). */
-export const HOUR_MAX_PATHS = 24;
-
 /** The indications and Signal sources beside the volume-shock signals (hour_book.KINDS), each range as Sets of its own. */
 export const HOUR_RANGES = ["short", "medium", "long"] as const;
 export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
@@ -158,14 +155,15 @@ export function hourRangeToggled(raw: unknown, kind: string, range: string): Rec
   return Object.fromEntries(Object.entries(now).filter(([, names]) => names.length));
 }
 
+/** The chains the engine runs for this configuration: `lanes` first, then the parallel `paths` (hour_book.paths_of). */
 export function hourPathsOf(config: Record<string, unknown>): HourPath[] {
   const paths = [hourPathOf(config.lanes) ?? HOUR_DEFAULT_PATH, ...(Array.isArray(config.paths) ? config.paths : []).map(hourPathOf).filter((path): path is HourPath => path !== null)];
-  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i).slice(0, HOUR_MAX_PATHS);
+  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i);
 }
 
 export function hourPathsPatch(paths: HourPath[]): { lanes: HourPath; paths: HourPath[] } {
   const clean = JSON.parse(JSON.stringify(paths)) as HourPath[];      // a cleared key is absent, as the engine reads it
-  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1, HOUR_MAX_PATHS) };
+  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1) };
 }
 
 export type HourSetsReport = {

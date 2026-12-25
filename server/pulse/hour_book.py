@@ -67,7 +67,6 @@ BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many st
 SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side")      # exit: step, stop and fade of a Set
 REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
 GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
-MAX_PATHS = 24
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
 
@@ -194,7 +193,7 @@ def rounds_of(raw: Any) -> Tuple[Tuple[str, int, int, str], ...]:
         if isinstance(row, dict) and row.get("enabled") is not False and row.get("by") in SCOPES and type(row.get("n")) is int and 1 <= row["n"] <= 100:
             top = row.get("levels")
             out.append((row["by"], row["n"], top if type(top) is int and 1 <= top <= 5 else 1, row.get("from") if row.get("from") in STAGE_NAMES[:4] else "exec"))
-    return tuple(dict.fromkeys(out))[:6]
+    return tuple(dict.fromkeys(out))
 
 
 def lanes_of(raw: Any, default: Any = LANES) -> Tuple[Tuple[Tuple[Any, ...], ...], ...]:
@@ -228,7 +227,7 @@ def paths_of(cfg: Dict[str, Any], default: Any = LANES) -> Tuple[Tuple[Tuple[Tup
         path = lanes_of(raw, None)
         if path and path not in out:
             out.append(path)
-    return tuple(out[:MAX_PATHS])
+    return tuple(out)
 
 
 def hold_of(stop: float, tf: int = 60) -> int:

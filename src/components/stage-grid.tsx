@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_MAX_PATHS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockOn, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -249,8 +249,8 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-medium">Paths side by side ({paths.length} of {HOUR_MAX_PATHS})</span>
-        <button type="button" className={FIELD} disabled={paths.length >= HOUR_MAX_PATHS} onClick={() => set([...paths, paths[paths.length - 1].map((lanes) => lanes.map((x) => ({ ...x, n: x.n + 5 })))])}>Add path</button>
+        <span className="font-medium">Paths side by side ({paths.length})</span>
+        <button type="button" className={FIELD} onClick={() => set([...paths, paths[paths.length - 1].map((lanes) => lanes.map((x) => ({ ...x, n: x.n + 5 })))])}>Add path</button>
         <button type="button" className={FIELD} onClick={() => set(HOUR_BROAD_PATHS)}>Eight paths for many coins</button>
         <button type="button" className={FIELD} onClick={() => onChange({ lanes: undefined, paths: undefined })}>Original lanes</button>
       </div>
@@ -361,8 +361,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
       })}
       <div className="space-y-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-medium">Block rounds ({rounds.length} of 6)</span>
-          <button type="button" className={FIELD} disabled={rounds.length >= 6} onClick={() => patch({ rounds: [...rounds, { by: "symbol+side", n: 5 + rounds.length, levels: 1, from: "main" }] })}>Add</button>
+          <span className="font-medium">Block rounds ({rounds.length})</span>
+          <button type="button" className={FIELD} onClick={() => patch({ rounds: [...rounds, { by: "symbol+side", n: 5 + rounds.length, levels: 1, from: "main" }] })}>Add</button>
         </div>
         <p className="text-muted">After a losing block of N results the group trades one more volume until it is back at zero. In tests it raised net and drawdown together, so none is on by default.</p>
         {rounds.map((row, i) => {

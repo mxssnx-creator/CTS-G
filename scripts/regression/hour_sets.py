@@ -1011,7 +1011,7 @@ def groups_are_judged_on_their_own():
     apart = key(book, closed) == key(alone[0], alone[2]) and "groups" not in alone[0].report()
     figures = {k: (g["base"]["orders"], g["exec"]["orders"]) for k, g in book.report()["groups"].items()} == {k: tuple(v) for k, v in per.items()}
     many = hb.paths_of({"lanes": chains[0], "paths": [[lane(n, below=1.0)] for n in range(1, 40)]})
-    return wrong == 0 and apart and figures and len(per) == 5 and all(v[1] for v in per.values()) and len(many) == 24, f"{len(closed)} orders, {wrong} differ, orders and volumes {per}; shock Sets as alone {apart}, figures {figures}, {len(many)} paths"
+    return wrong == 0 and apart and figures and len(per) == 5 and all(v[1] for v in per.values()) and len(many) == 40, f"{len(closed)} orders, {wrong} differ, orders and volumes {per}; shock Sets as alone {apart}, figures {figures}, {len(many)} paths"
 
 
 CHECKS = [
