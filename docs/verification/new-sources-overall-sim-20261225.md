@@ -196,3 +196,32 @@ direction N 5 - 10 (the ones at about 1 or more in all four cells). Steps 1 - 6 
 They stay on, on paper.
 
 **Speed.** Chains that begin alike share their windows (`HourBook._tree`): the hourly book with 140 chains takes half the time, orders and report bit for bit the same.
+
+## 12. One week with 120 coins, the small account, control orders
+
+**Week 2026-12-18 .. 12-25, 120 coins, every candle book, the shipped x02 settings** (`reports/overall_120sym_7d_20261225.html`): PF by volume 2.02 on 167,895 orders with adds, 75 of 167 hours positive.
+**Without HOME-USDT 1.30** (155,644): one coin is 54 % of the hourly book's net. Hour 2.95, 5 minutes 1.76, 1 minute 2.05 (without HOME 0.85), 30 minutes 0.89. Long 4.10, short 0.59 (hour). 39 of 93 coins positive.
+**Choosing coins by their past PF does not work:** the week after, coins with PF 1 or more over the last 14 / 30 / 60 / 120 days read 1.57 / 1.54 / 1.46 / 1.53, those under 1 2.07 / 2.07 / 2.12 / 2.21.
+**20 coins, 14 days, stage by stage** (`reports/stage_report_20sym_14d_20261225.html`): executed PF hour 0.83 (510 orders; 1.18 by volume), 30 minutes 0.90 (7,152; 1.04), 5 minutes 1.72 (135), 1 minute 0.93 (18).
+
+**Agreement (`hourSets.agree` N).** An account that cannot hold every volume opens a position with one volume, and only when at least N orders of the parallel chains ask for it. A year, each position counted once:
+
+| N | 30 coins: PF, orders | 90 coins: PF, orders |
+|---|---|---|
+| 1 | 1.35 | 1.47 |
+| 50 | 1.66, 2,054 | 1.66, 5,486 |
+| 100 | 1.82, 1,108 | 1.82, 2,756 |
+| 150 | 2.27 | 1.69 |
+
+**x01, 1.62 USDT.** Every order is the venue's smallest one (about 2 USDT), at the contract's highest leverage. 22 of the 30 large coins are used; BTC, ETH, BNB, AAVE, AVAX, UNI, INJ and LTC ask 4 - 16 USDT for one order.
+The hourly book run on exactly these 22 for a year: N 100 PF 1.59 (748), 150 1.77 (417), **200 2.04 (268 orders; half years 1.42 and 2.38; long 2.88, short 1.18)**, 250 1.86 (177). Thirty days from 1.62 USDT, started
+every three days of the year: with N 200 66 % end in plus, median x 1.56, **16 % reach the 80 % halt**; with N 100 43 % do. N was chosen on this same year. On 5 USDT the halt was next to never reached.
+
+**1-minute book, only TP steps 1 - 10.** 84,744 combinations of shock size, pattern, step, stop and hold: none is over PF 1 in all four cells. The best chain (direction last 1000 at 1 -> own Set last 50 at 1.5 -> weak last 1) reads 0.79 / 0.97 /
+1.40 / 1.47 over four weeks of 30 coins, 0.93 together (21,001 orders); step 10 alone 1.12, step 1 0.57. So every step stays judged on paper behind the strict gate. The steps 12 - 18 left this book (the 30-minute one has them) and its
+trailing shocks went on paper. A single print of hundreds of times the turnover without a move is a block trade, not a signal: the lead "fade of 500 x turnover" was that.
+
+**Defects fixed (control orders).** When a part of a side closed, its unused stop or target could fill before it was cancelled and take another part's quantity. That was only recognised for the last part of a side and for 15 minutes: the rest
+read as "closed by hand", which kept symbol and direction from opening for four hours, or left a part with a stop of a quantity it no longer had, refused for good. Now such a fill closes the parts it took at its price, one or several, or
+makes a part smaller and places its stop anew. The live test venue (`scripts/hour_live_sim.py`) audits every open position's stop and target after each candle: 0 faults in 43,900 controls, before 2 faults and 4 false closes.
+Check `hour-sets.a-left-over-order-explains-the-parts-it-closed`.

@@ -1032,7 +1032,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoTol: 5,
   execGateN: 0,
   stageLastN: stageGridOf(null),
-  execAllSets: false,
+  execAllSets: true,
   execEnd: execEndOf(null),
   hourSets: { enabled: false },
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
