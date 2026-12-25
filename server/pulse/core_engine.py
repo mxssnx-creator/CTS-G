@@ -24,7 +24,7 @@ passing relation stacks one volume increment.
 from __future__ import annotations
 
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -58,6 +58,15 @@ class CoreConfig:
     top_per_range: int = 8  # best streams per (lane, range)
     max_sl: float = 0.04  # widest stop a lot may carry
     max_lots: int = 0  # 0 = as many as the account can protect
+    trail_min_step: int = 5  # trailing exits only from this TP step up
+    top_per_step: int = 2  # best streams per (lane, TP step)
+    auto_pf: bool = True  # each TP step picks its own PF floor from forward results
+    auto_hours: int = 24  # the newest hours used as that forward sample
+    auto_min_pf: float = 1.05  # a step with no floor reaching this forward PF is off
+    auto_min_trades: int = 40
+    split_sides: bool = True  # long and short of a config are separate Sets
+    pauses: bool = True  # each selected Set picks a pause after lost / won trades
+    refresh_closes: int = 25  # re-evaluate only after this many own closes (at most 4x refresh_s)
     block_enabled: bool = True
     block_window: int = 10
     block_ratio: float = 0.25
@@ -110,6 +119,15 @@ class CoreConfig:
         c.top_per_range = num("coreTopPerRange", c.top_per_range, 1, 200, int)
         c.max_sl = num("coreMaxSlPct", c.max_sl * 100, 0.3, 30.0) / 100.0
         c.max_lots = num("coreMaxLots", c.max_lots, 0, 10000, int)
+        c.trail_min_step = num("coreTrailMinStep", c.trail_min_step, 1, 60, int)
+        c.top_per_step = num("coreTopPerStep", c.top_per_step, 1, 50, int)
+        c.auto_pf = bool(ov.get("coreAutoPf", True))
+        c.auto_hours = num("coreAutoHours", c.auto_hours, 4, 96, int)
+        c.auto_min_pf = num("coreAutoMinPf", c.auto_min_pf, 0.8, 3.0)
+        c.auto_min_trades = num("coreAutoMinTrades", c.auto_min_trades, 10, 5000, int)
+        c.split_sides = bool(ov.get("coreSplitSides", True))
+        c.pauses = bool(ov.get("corePauses", True))
+        c.refresh_closes = num("coreRefreshCloses", c.refresh_closes, 0, 1000, int)
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)
@@ -125,7 +143,8 @@ class CoreConfig:
 
     def grid(self, lane: int) -> List[sc.ExitSpec]:
         specs = sc.exit_grid(lane, self.steps, self.sl_ratios, self.trails, self.min_step)
-        return [s for s in specs if s.fracs(self.cost)[1] <= self.max_sl + 1e-9 and self.range_of(s.step)]
+        return [s for s in specs if s.fracs(self.cost)[1] <= self.max_sl + 1e-9 and self.range_of(s.step)
+                and (s.trail == "off" or s.step >= self.trail_min_step)]
 
 
 @dataclass
@@ -148,6 +167,10 @@ class ValidSet:
     windows: Dict[str, float] = field(default_factory=dict)
     range: str = ""
     green: float = 0.0  # share of its active hours that were positive
+    side: int = 0  # +1 long only, -1 short only, 0 both
+    pfn: Dict[int, float] = field(default_factory=dict)  # PF of the newest N closes
+    pause_lost: int = 0
+    pause_won: int = 0
     # recent closes for the Block relations: (exit_ms, symbol, dir, net)
     tape: List[Tuple[int, str, int, float]] = field(default_factory=list)
 
@@ -165,10 +188,162 @@ class Result:
     fails: Dict[str, int] = field(default_factory=dict)
     # range -> stage -> {sets, pf (average long-window PF of those Sets)}
     stages: Dict[str, Dict[str, Dict[str, float]]] = field(default_factory=dict)
+    # TP step -> {floor, pf, n, on}: the step's own floor and its forward result
+    auto: Dict[int, Dict[str, float]] = field(default_factory=dict)
+    # what would trade on the fixed range floors alone (for comparison)
+    fixed: List[ValidSet] = field(default_factory=list)
 
 
 def _pf(gp: float, gl: float) -> float:
     return gp / gl if gl > 0 else (99.0 if gp > 0 else 0.0)
+
+
+AUTO_FLOORS = (1.0, 1.15, 1.3, 1.5, 2.0, 3.0)
+AUTO_SAMPLES = (20, 40, 80)  # how many of a Set's newest closes its PF is read from
+HOLD_FACTORS = (0.5, 1.0, 2.0)  # max hold time choices around the lane/step default
+
+
+def sample_pf(net: np.ndarray, n: int) -> Optional[float]:
+    """PF of the newest n closes, None while there are fewer."""
+    if len(net) < n:
+        return None
+    w = net[-n:]
+    up = float(w[w > 0].sum())
+    return _pf(up, up - float(w.sum()))
+
+
+def _auto_add(acc: Dict[int, np.ndarray], cfg: "CoreConfig", step: int, ex: np.ndarray, net: np.ndarray, now_ms: int) -> None:
+    """Judge a Set as it stood `auto_hours` ago and record what it did since,
+    under every (sample count, floor) it passed then."""
+    cut = now_ms - cfg.auto_hours * HOUR_MS
+    z = int(np.searchsorted(ex, cut, side="right"))
+    if z < cfg.base_closes or z >= len(ex):
+        return
+    lo = int(np.searchsorted(ex, cut - cfg.long_hours * HOUR_MS, side="right"))
+    if z - lo < 5 or float(net[lo:z].sum()) <= 0:
+        return
+    for n, floor in cfg.windows:
+        if sc.cts_ratio(float(net[max(0, z - n):z].mean()), cfg.cost) < floor:
+            return
+    fwd = net[z:]
+    up, down = float(fwd[fwd > 0].sum()), float(-fwd[fwd < 0].sum())
+    row = acc.get(step)
+    if row is None:
+        row = acc[step] = np.zeros((len(AUTO_SAMPLES), len(AUTO_FLOORS), 3))
+    for k, samples in enumerate(AUTO_SAMPLES):
+        pf = sample_pf(net[:z], samples)
+        if pf is None:
+            continue
+        for i, f in enumerate(AUTO_FLOORS):
+            if pf >= f:
+                row[k, i] += (up, down, len(fwd))
+
+
+def auto_floors(acc: Dict[int, np.ndarray], cfg: "CoreConfig") -> Dict[int, Dict[str, float]]:
+    """Each TP step's own (sample count, floor): the pair whose Sets did best
+    forward. Longer samples and lower floors win ties (more evidence)."""
+    out: Dict[int, Dict[str, float]] = {}
+    for step, row in acc.items():
+        best = None
+        for k, samples in enumerate(AUTO_SAMPLES):
+            for i, f in enumerate(AUTO_FLOORS):
+                gp, gl, n = row[k, i]
+                if n >= cfg.auto_min_trades:
+                    pf = _pf(float(gp), float(gl))
+                    if best is None or pf > best[1] + 1e-9 or (abs(pf - best[1]) <= 1e-9 and samples > best[3]):
+                        best = (f, pf, int(n), samples)
+        if best:
+            out[step] = {"floor": best[0], "samples": best[3], "pf": round(min(best[1], 99.0), 3), "n": best[2],
+                         "on": bool(best[1] >= cfg.auto_min_pf)}
+    return out
+
+
+STAGE_ORDER = {"base": 1, "main": 2, "real": 3}
+
+
+def passes_auto(pfn: Dict[int, float], rule: Dict[str, float]) -> bool:
+    got = pfn.get(int(rule["samples"]))
+    return got is not None and got >= rule["floor"]
+
+
+def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_pf: float) -> Tuple[Optional[str], Dict[str, Any]]:
+    """One tape (closes sorted by exit) against every gate: (failed gate, figures)."""
+    long_ms = cfg.long_hours * HOUR_MS
+    lo = int(np.searchsorted(ex, now_ms - long_ms, side="right"))
+    w = net[lo:].astype(np.float64)
+    gp, gl = float(w[w > 0].sum()), float(-w[w < 0].sum())
+    st: Dict[str, Any] = {"gp": gp, "gl": gl, "reached": 0, "pf": _pf(gp, gl)}
+    if len(ex) < cfg.base_closes or len(w) < 5:
+        return "few", st
+    if gp <= gl:
+        return "net", st
+    st["reached"] = 1
+    windows: Dict[str, float] = {}
+    for n, floor in cfg.windows:
+        r = sc.cts_ratio(float(net[-n:].astype(np.float64).mean()), cfg.cost)
+        windows[f"last{n}"] = round(r, 3)
+        if r < floor:
+            return f"last{n}", st
+    st["reached"] = 2
+    if st["pf"] < floor_pf:
+        return "long", st
+    cuts = np.searchsorted(ex, now_ms - long_ms + np.arange(5) * long_ms // 4, side="right")
+    if sum(1 for q in range(4) if float(net[cuts[q]:cuts[q + 1]].sum()) > 0) < cfg.sub_share * 4 - 1e-9:
+        return "sub", st
+    hour = now_ms // HOUR_MS - ex[lo:] // HOUR_MS
+    per_hour = np.bincount(hour, weights=w)
+    green = float((per_hour[np.bincount(hour) > 0] > 0).mean())
+    if green < cfg.min_green:
+        return "green", st
+    st["reached"] = 3
+    lcb = float(w.mean() - w.std() / np.sqrt(len(w)))
+    st.update(score=round(lcb / cfg.cost * (0.5 + green), 4), avg=float(w.mean()), windows=windows, green=round(green, 3))
+    return None, st
+
+
+def pause_minutes(lane: int) -> int:
+    return max(15, min(240, lane * 8))
+
+
+def tune_sets(sets: List[ValidSet], views: Sequence[Tuple[str, sc.Bars, sc.LaneSet]], cfg: CoreConfig, now_ms: int,
+              rules: Dict[int, Dict[str, float]]) -> None:
+    """Each selected Set picks its own max hold time and its pause after a lost
+    or won trade, by what reads best on its history. Only those few Sets are
+    re-simulated, so the choice costs a few seconds however large the grid is."""
+    for s in sets:
+        p = pause_minutes(s.lane)
+        base = sc.ExitSpec.parse(s.spec)
+        holds = sorted({int(min(2880, max(30, base.hold_min * f))) for f in HOLD_FACTORS})
+        waits = ((0, 0), (p, 0), (0, p), (p, p)) if cfg.pauses else ((0, 0),)
+        variants = [replace(base, hold_min=h, pause_lost=l, pause_won=w) for h in holds for l, w in waits
+                    if (h, l, w) != (base.hold_min, 0, 0)]
+        parts: List[Tuple[np.ndarray, ...]] = []
+        for si, (sym, b, ls) in enumerate(views):
+            idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode))
+            if s.side:
+                keep = d == s.side
+                idx, d = idx[keep], d[keep]
+            tr = sc.simulate(b, idx, d, variants, cost=cfg.cost)
+            if len(tr):
+                parts.append((tr["cfg"], b.t[tr["exit_i"]] + 60_000, (tr["ret"] - cfg.cost).astype(np.float32),
+                              np.full(len(tr), si, np.int16), tr["dir"].astype(np.int8)))
+        if not parts:
+            continue
+        which, ex, net, sym_i, dirs = (np.concatenate([x[k] for x in parts]) for k in range(5))
+        for v, spec in enumerate(variants):
+            sel = np.nonzero(which == v)[0]
+            sel = sel[np.argsort(ex[sel], kind="stable")]
+            bad, st = judge(ex[sel], net[sel], cfg, now_ms, 1.0)
+            if bad or st["score"] <= s.score or st["pf"] < s.pf_long:
+                continue
+            pfn = {k: round(min(x, 99.0), 3) for k in AUTO_SAMPLES for x in (sample_pf(net[sel], k),) if x is not None}
+            if s.step in rules and rules[s.step]["on"] and not passes_auto(pfn, rules[s.step]):
+                continue
+            s.score, s.pf_long, s.avg_long = st["score"], round(min(st["pf"], 99), 3), st["avg"]
+            s.windows, s.green, s.n, s.pfn = st["windows"], st["green"], len(sel), pfn
+            s.spec, s.hold_min = spec.id, spec.hold_min  # id stays: it names the Set
+            s.pause_lost, s.pause_won = spec.pause_lost, spec.pause_won
+            s.tape = [(int(ex[k]), views[int(sym_i[k])][0], int(dirs[k]), float(net[k])) for k in sel[-max(cfg.block_window * 4, 40):]]
 
 
 def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = None) -> Result:
@@ -189,10 +364,12 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
     fails.update(few=0, net=0, long=0, sub=0, green=0)
     long_ms = cfg.long_hours * HOUR_MS
     keep_tape = max(cfg.block_window * 4, 40)
+    sides = (1, -1) if cfg.split_sides else (0,)
     lane_acc: Dict[int, List[float]] = {m: [0, 0, 0.0, 0.0] for m in cfg.lanes}  # sets, passed, gp, gl
     # range -> stage -> [sets, sum of PF]
     stage_acc = {name: {k: [0, 0.0] for k in ("base", "main", "real", "exec")} for name, *_ in cfg.ranges}
     found: List[ValidSet] = []
+    auto_acc: Dict[int, np.ndarray] = {}
     edges_h = now_ms // HOUR_MS
 
     def count(rng: str, stage: str, pf: float) -> None:
@@ -206,7 +383,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
         for ind in cfg.indications:
             for mode in cfg.modes:
                 stream = sc.Stream(ind, lane, mode)
-                res.sets_total += ncfg
+                res.sets_total += ncfg * len(sides)
                 parts: List[Tuple[np.ndarray, ...]] = []
                 for si, (sym, b, ls) in enumerate(views):
                     idx, d = ls.signals(stream)
@@ -224,76 +401,68 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                     a, z = int(edges[ci]), int(edges[ci + 1])
                     if a == z:
                         continue
-                    res.sets_traded += 1
-                    rng, range_pf = cfg.range_of(spec.step)
-                    lo = a + int(np.searchsorted(ex[a:z], now_ms - long_ms, side="right"))
-                    w = net[lo:z].astype(np.float64)
-                    gp = float(w[w > 0].sum())
-                    gl = float(-w[w < 0].sum())
-                    acc = lane_acc[lane]
-                    acc[0] += 1
-                    acc[2] += gp
-                    acc[3] += gl
-                    if z - a < cfg.base_closes or len(w) < 5:
-                        fails["few"] += 1
-                        continue
-                    if gp <= gl:
-                        fails["net"] += 1
-                        continue
-                    pf_long = _pf(gp, gl)
-                    count(rng, "base", pf_long)
-                    x = net[a:z].astype(np.float64)
-                    win: Dict[str, float] = {}
-                    bad = None
-                    for n, floor in cfg.windows:
-                        r = sc.cts_ratio(float(x[-n:].mean()), cfg.cost)
-                        win[f"last{n}"] = round(r, 3)
-                        if r < floor and bad is None:
-                            bad = f"last{n}"
-                    if bad:
-                        fails[bad] += 1
-                        continue
-                    count(rng, "main", pf_long)
-                    if pf_long < range_pf:
-                        fails["long"] += 1
-                        continue
-                    edges_t = now_ms - long_ms + np.arange(5) * long_ms // 4
-                    cuts = a + np.searchsorted(ex[a:z], edges_t, side="right")
-                    pos_q = sum(1 for q in range(4) if float(net[cuts[q]:cuts[q + 1]].sum()) > 0)
-                    if pos_q < cfg.sub_share * 4 - 1e-9:
-                        fails["sub"] += 1
-                        continue
-                    hour = edges_h - ex[lo:z] // HOUR_MS
-                    per_hour = np.bincount(hour, weights=w)
-                    active = np.bincount(hour) > 0
-                    green = float((per_hour[active] > 0).mean())
-                    if green < cfg.min_green:
-                        fails["green"] += 1
-                        continue
-                    count(rng, "real", pf_long)
-                    acc[1] += 1
-                    tp, sl, arm, give = spec.fracs(cfg.cost)
-                    lcb = float(w.mean() - w.std() / np.sqrt(len(w)))
-                    tail = range(max(a, z - keep_tape), z)
-                    found.append(ValidSet(
-                        id=f"{stream.id}|{spec.id}", ind=ind, lane=lane, mode=mode, spec=spec.id, step=spec.step,
-                        tp=tp, sl=sl, arm=arm, give=give, hold_min=spec.hold_min,
-                        score=round(lcb / cfg.cost * (0.5 + green), 4), n=z - a, pf_long=round(min(pf_long, 99), 3),
-                        avg_long=float(w.mean()), windows=win, range=rng, green=round(green, 3),
-                        tape=[(int(ex[k]), syms[int(sym_i[k])], int(dirs[k]), float(net[k])) for k in tail],
-                    ))
+                    for side in sides:
+                        if side:
+                            sel = np.nonzero(dirs[a:z] == side)[0] + a
+                            if not len(sel):
+                                continue
+                            exs, nets = ex[sel], net[sel]
+                        else:
+                            sel = np.arange(a, z)
+                            exs, nets = ex[a:z], net[a:z]
+                        res.sets_traded += 1
+                        rng, range_pf = cfg.range_of(spec.step)
+                        if cfg.auto_pf:
+                            _auto_add(auto_acc, cfg, spec.step, exs, nets, now_ms)
+                            range_pf = 1.0  # the step's own floor is applied below
+                        bad, st = judge(exs, nets, cfg, now_ms, range_pf)
+                        acc = lane_acc[lane]
+                        acc[0] += 1
+                        acc[2] += st["gp"]
+                        acc[3] += st["gl"]
+                        for stage in ("base", "main", "real"):
+                            if st["reached"] >= STAGE_ORDER[stage]:
+                                count(rng, stage, st["pf"])
+                        if bad:
+                            fails[bad] += 1
+                            continue
+                        acc[1] += 1
+                        tp, sl, arm, give = spec.fracs(cfg.cost)
+                        tail = sel[-keep_tape:]
+                        found.append(ValidSet(
+                            id=f"{stream.id}|{spec.id}" + ("|L" if side > 0 else "|S" if side < 0 else ""), ind=ind,
+                            lane=lane, mode=mode, spec=spec.id, step=spec.step, tp=tp, sl=sl, arm=arm, give=give,
+                            hold_min=spec.hold_min, score=st["score"], n=len(nets), pf_long=round(min(st["pf"], 99), 3),
+                            avg_long=st["avg"], windows=st["windows"], range=rng, green=st["green"], side=side,
+                            pfn={k: round(min(v, 99.0), 3) for k in AUTO_SAMPLES for v in (sample_pf(nets, k),) if v is not None},
+                            tape=[(int(ex[k]), syms[int(sym_i[k])], int(dirs[k]), float(net[k])) for k in tail],
+                        ))
     res.passed = len(found)
-    # best exit per (stream, range), then the best streams of every (lane, range)
     found.sort(key=lambda s: (s.score, s.n), reverse=True)
-    taken: Dict[Tuple[int, str], int] = {}
-    seen: set = set()
-    for s in found:
-        key = (s.ind, s.lane, s.mode, s.range)
-        if s.score <= 0 or key in seen or taken.get((s.lane, s.range), 0) >= cfg.top_per_range:
-            continue
-        seen.add(key)
-        taken[(s.lane, s.range)] = taken.get((s.lane, s.range), 0) + 1
-        res.valid.append(s)
+
+    def pick(rows: Iterable[ValidSet]) -> Tuple[List[ValidSet], Dict[Tuple[int, int], int]]:
+        """Best exit per (stream, step), then the best streams of every (lane, step)."""
+        out: List[ValidSet] = []
+        taken: Dict[Tuple[int, int], int] = {}
+        seen: set = set()
+        for s in rows:
+            key = (s.ind, s.lane, s.mode, s.step, s.side)
+            if s.score <= 0 or key in seen or taken.get((s.lane, s.step), 0) >= cfg.top_per_step:
+                continue
+            seen.add(key)
+            taken[(s.lane, s.step)] = taken.get((s.lane, s.step), 0) + 1
+            out.append(s)
+        return out, taken
+
+    res.auto = auto_floors(auto_acc, cfg)
+    res.fixed, _ = pick(s for s in found if s.pf_long >= cfg.range_of(s.step)[1])
+    if cfg.auto_pf:
+        gated = [s for s in found if res.auto.get(s.step, {}).get("on") and passes_auto(s.pfn, res.auto[s.step])]
+    else:
+        gated = [s for s in found if s.pf_long >= cfg.range_of(s.step)[1]]
+    res.valid, taken = pick(gated)
+    tune_sets(res.valid, views, cfg, now_ms, res.auto if cfg.auto_pf else {})
+    for s in res.valid:
         count(s.range, "exec", s.pf_long)
     res.fails = fails
     res.stages = {name: {k: {"sets": int(n), "pf": round(total / n, 3) if n else 0.0} for k, (n, total) in row.items()}
@@ -377,7 +546,7 @@ def candidates(bars: Dict[str, sc.Bars], valid: Sequence[ValidSet], cfg: CoreCon
         ls = sc.LaneSet(v, lanes)
         for s in valid:
             idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode))
-            if len(idx) and int(idx[-1]) == len(v) - 1:
+            if len(idx) and int(idx[-1]) == len(v) - 1 and (not s.side or int(d[-1]) == s.side):
                 out.append(Candidate(sym, int(d[-1]), s, last_ms))
     out.sort(key=lambda c: c.set.score, reverse=True)
     return out
@@ -392,5 +561,5 @@ def summary(res: Result, limit: int = 120) -> Dict[str, Any]:
     return {
         "at": res.at_ms, "tookMs": round(res.took_ms, 1), "symbols": res.symbols, "setsTotal": res.sets_total,
         "setsTraded": res.sets_traded, "passed": res.passed, "valid": len(res.valid), "lanes": res.lanes,
-        "fails": res.fails, "stages": res.stages, "rows": rows,
+        "fails": res.fails, "stages": res.stages, "auto": {str(k): v for k, v in sorted(res.auto.items())}, "rows": rows,
     }

@@ -678,6 +678,10 @@ function SettingsPage() {
                     />
                   ))}
                   <Num label="Min TP step" value={overlay.coreMinStep} min={1} max={60} step={1} hint="target = cost × (1 + step)" onChange={(v) => patch("coreMinStep", v)} />
+                  <Num label="Trailing from TP step" value={overlay.coreTrailMinStep} min={1} max={60} step={1} onChange={(v) => patch("coreTrailMinStep", v)} />
+                  <EnableSlider label="Auto PF floor per TP step" on={overlay.coreAutoPf} onChange={(v) => patch("coreAutoPf", v)} />
+                  <Num label="Auto PF · forward sample" value={overlay.coreAutoHours} min={4} max={96} step={4} unit="h" onChange={(v) => patch("coreAutoHours", v)} />
+                  <Num label="Auto PF · step needs" value={overlay.coreAutoMinPf} min={0.8} max={3} step={0.01} hint="Forward PF, else the step is off" onChange={(v) => patch("coreAutoMinPf", v)} />
                   <Num label="Widest stop" value={overlay.coreMaxSlPct} min={0.3} max={30} step={0.1} unit="%" onChange={(v) => patch("coreMaxSlPct", v)} />
                   <Num label="Max open notional" value={overlay.coreMaxNotional} min={0} max={1000000} step={50} hint="0 = margin only" onChange={(v) => patch("coreMaxNotional", v)} />
                 </Grid>
@@ -712,7 +716,10 @@ function SettingsPage() {
                   <Num label="Min closes" value={overlay.coreBaseCloses} min={5} max={500} step={5} onChange={(v) => patch("coreBaseCloses", v)} />
                   <Num label="Positive hours" value={overlay.coreMinGreen} min={0} max={1} step={0.05} hint="share of a Set's active hours" onChange={(v) => patch("coreMinGreen", v)} />
                   <Num label="Positive quarters" value={overlay.coreSubShare} min={0} max={1} step={0.25} onChange={(v) => patch("coreSubShare", v)} />
-                  <Num label="Best streams per lane and range" value={overlay.coreTopPerRange} min={1} max={200} step={1} onChange={(v) => patch("coreTopPerRange", v)} />
+                  <Num label="Best streams per lane and TP step" value={overlay.coreTopPerStep} min={1} max={50} step={1} onChange={(v) => patch("coreTopPerStep", v)} />
+                  <EnableSlider label="Long and short separately" on={overlay.coreSplitSides} onChange={(v) => patch("coreSplitSides", v)} />
+                  <EnableSlider label="Pause per Set after lost / won" on={overlay.corePauses} onChange={(v) => patch("corePauses", v)} />
+                  <Num label="Re-evaluate after closes" value={overlay.coreRefreshCloses} min={0} max={1000} step={5} hint="At the latest after 4× the interval" onChange={(v) => patch("coreRefreshCloses", v)} />
                   <Num label="Re-evaluate every" value={overlay.coreRefreshS} min={60} max={3600} step={60} unit="s" onChange={(v) => patch("coreRefreshS", v)} />
                   <Num label="Candle history" value={overlay.coreHistoryMin} min={720} max={20160} step={720} unit="min" onChange={(v) => patch("coreHistoryMin", v)} />
                 </Grid>

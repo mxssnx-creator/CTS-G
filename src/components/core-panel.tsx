@@ -82,6 +82,18 @@ export function CorePanel({ stats }: { stats: LiveStats | null }) {
           <p className="mt-1 text-xs text-muted">Stage PF is measured on the history used to select the Sets. Forward results are the closed figures above.</p>
         </div>
       ) : null}
+      {ev?.auto && Object.keys(ev.auto).length ? (
+        <div>
+          <div className="font-mono text-xs text-muted">Automatic PF floor per TP step · floor → forward PF</div>
+          <div className="mt-1 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {Object.entries(ev.auto).map(([step, a]) => (
+              <div key={step} className="rounded-lg border border-border bg-bg2 px-3 py-1.5 font-mono text-sm">
+                step {step}: {a.on ? `${a.floor} on last ${a.samples} → ${a.pf.toFixed(2)}` : `off (${a.pf.toFixed(2)})`}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {ev ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

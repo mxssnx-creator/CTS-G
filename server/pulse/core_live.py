@@ -64,6 +64,8 @@ class Lot:
     mult: float = 1.0
     level: int = 0
     closing: str = ""
+    pause_lost: int = 0  # the Set's own rest after this lot, minutes
+    pause_won: int = 0
     entry_hour: int = 0  # hourly Sets only: trail by completed hours, software target
     trail: float = 0.0  # hourly Sets: trailing distance as a fraction, 0 = fixed stop
 
@@ -160,6 +162,7 @@ class CoreLive:
         self._last_hour_check = 0.0
         # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
         self.rest: Dict[Tuple[str, str], int] = {}
+        self._closed_since_eval = 0
         self.load_state()
 
     # ------------------------------------------------------------- state
@@ -181,12 +184,15 @@ class CoreLive:
             except TypeError:
                 continue
         self.live_closes = [tuple(x) for x in raw.get("closes") or []][-2000:]
+        self.rest = {(a, b): int(t) for a, b, t in raw.get("rest") or []}
 
     def save_state(self) -> None:
         tmp = f"{self.state_path}.tmp"
         with self._save_lock:
             with self.lock:
-                body = {"lots": [asdict(l) for l in self.lots.values()], "closes": list(self.live_closes[-2000:])}
+                now = _now_ms()
+                body = {"lots": [asdict(l) for l in self.lots.values()], "closes": list(self.live_closes[-2000:]),
+                        "rest": [[a, b, t] for (a, b), t in self.rest.items() if t > now]}
             with open(tmp, "w") as f:
                 json.dump(body, f)
             os.replace(tmp, self.state_path)
@@ -257,9 +263,13 @@ class CoreLive:
                 self._err("eval", exc)
                 self._pool = None
             self._future = None
-        if now - self._last_eval < self.cfg.refresh_s or self.stats["warm"] < 0.9 or not self.bars:
+        age = now - self._last_eval
+        # longer between recalculations while there is nothing new to learn from
+        enough = self._closed_since_eval >= self.cfg.refresh_closes or age >= 4 * self.cfg.refresh_s
+        if age < self.cfg.refresh_s or not enough or self.stats["warm"] < 0.9 or not self.bars:
             return
         self._last_eval = now
+        self._closed_since_eval = 0
         if self._pool is None:
             # one evaluation per worker: its few hundred MB go back to the
             # system between runs instead of staying resident
@@ -403,7 +413,7 @@ class CoreLive:
             arm=s.arm, give=s.give, opened_ms=now, expires_ms=now + s.hold_min * MINUTE,
             # the bar that contains the fill is partly before it: start with the next one
             last_bar_ms=now // MINUTE * MINUTE, cid=cid, mult=round(mult, 3), level=level,
-            entry_hour=entry_hour, trail=s.give if entry_hour else 0.0,
+            entry_hour=entry_hour, trail=s.give if entry_hour else 0.0, pause_lost=s.pause_lost, pause_won=s.pause_won,
         )
         if entry_hour:
             lot.give = 0.0
@@ -486,7 +496,8 @@ class CoreLive:
             if self.lots.pop(lot.id, None) is None:
                 return
             self.live_closes.append((now, lot.set_id, lot.symbol, d, net))
-            self.rest[(lot.symbol, lot.set_id)] = now + 2 * MINUTE
+            self.rest[(lot.symbol, lot.set_id)] = now + (2 + (lot.pause_won if net > 0 else lot.pause_lost)) * MINUTE
+            self._closed_since_eval += 1
             del self.live_closes[:-2000]
             self._block = None
             self.stats["exits"] += 1

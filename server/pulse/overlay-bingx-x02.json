@@ -35,6 +35,14 @@
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
+    "coreTrailMinStep": 5,
+    "coreTopPerStep": 2,
+    "coreAutoPf": true,
+    "coreSplitSides": true,
+    "corePauses": true,
+    "coreRefreshCloses": 25,
+    "coreAutoHours": 24,
+    "coreAutoMinPf": 1.05,
     "coreMinuteSets": false,
     "hourSets": { "enabled": true, "historyDays": 365, "symbolCount": 100 },
     "coreModes": [
@@ -61,7 +69,7 @@
             1.18
         ]
     ],
-    "coreRefreshS": 600,
+    "coreRefreshS": 3600,
     "coreSubShare": 0.5,
     "coreTopPerRange": 8,
     "coreTrails": [

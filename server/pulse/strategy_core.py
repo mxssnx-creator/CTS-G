@@ -35,7 +35,8 @@ MIN_SL = 0.002
 class _ExitCfg(ctypes.Structure):
     _fields_ = [
         ("tp", ctypes.c_double), ("sl", ctypes.c_double), ("arm", ctypes.c_double),
-        ("give", ctypes.c_double), ("hold", ctypes.c_int32), ("pad", ctypes.c_int32),
+        ("give", ctypes.c_double), ("cost", ctypes.c_double), ("hold", ctypes.c_int32),
+        ("pause_lost", ctypes.c_int32), ("pause_won", ctypes.c_int32), ("pad", ctypes.c_int32),
     ]
 
 
@@ -415,6 +416,12 @@ INDICATIONS: Dict[str, Callable[[Lane], np.ndarray]] = {
     "axis": ind_axis,
     "pulse": ind_pulse,
 }
+import sys  # noqa: E402
+
+sys.modules.setdefault("strategy_core", sys.modules[__name__])
+import ind_ported  # noqa: E402  (needs the helpers above)
+
+INDICATIONS.update(ind_ported.FAMILIES)
 LANES: Tuple[int, ...] = (1, 5, 15, 60)
 MODES: Tuple[str, ...] = ("follow", "fade")
 
@@ -482,6 +489,8 @@ class ExitSpec:
     sl_ratio: float
     trail: str
     hold_min: int
+    pause_lost: int = 0  # minutes without a new entry after a lost trade
+    pause_won: int = 0
 
     def fracs(self, cost: float = COST_DEFAULT) -> Tuple[float, float, float, float]:
         """(tp, sl, arm, give) as price fractions. tp 0 = trailing only."""
@@ -519,7 +528,7 @@ def _cfg_array(specs: Sequence[ExitSpec], cost: float):
     arr = (_ExitCfg * len(specs))()
     for i, sp in enumerate(specs):
         tp, sl, arm, give = sp.fracs(cost)
-        arr[i] = _ExitCfg(tp, sl, arm, give, sp.hold_min, 0)
+        arr[i] = _ExitCfg(tp, sl, arm, give, cost, sp.hold_min, sp.pause_lost, sp.pause_won, 0)
     return arr
 
 

@@ -261,6 +261,36 @@ def block_levels() -> None:
     check("losing relations never raise volume", ce.BlockOverall(cfg, [s]).multiplier(s, "AAA-USDT", 1) == (1.0, 0))
 
 
+def evaluation_is_causal() -> None:
+    """Floors, sample counts, holds and pauses come only from candles before now."""
+    b = synth(6000, 11)
+    cut = 5000
+    cfg = ce.CoreConfig(indications=("move", "ema-9-21", "laguerre"), lanes=(1, 5), history_min=4000,
+                        auto_min_trades=5, auto_min_pf=0.0, long_hours=48, min_green=0.0, sub_share=0.0,
+                        windows=((10, 0.5),), base_closes=10, cost=0.0002)
+    now = int(b.t[cut - 1]) + 60_000
+    pre = sc.Bars(b.t[:cut], b.o[:cut], b.h[:cut], b.l[:cut], b.c[:cut], b.v[:cut])
+    x, y = ce.evaluate({"AAA-USDT": b}, cfg, now), ce.evaluate({"AAA-USDT": pre}, cfg, now)
+
+    def key(r):
+        return (r.passed, r.auto, [(s.id, s.spec, s.pause_lost, s.pause_won, s.pfn, s.score) for s in r.valid])
+
+    check("evaluation reads nothing after its decision time", key(x) == key(y) and len(x.valid) > 0, f"{x.passed} {len(x.valid)}")
+    check("long and short are separate Sets", all(s.side in (1, -1) and s.id.endswith(("|L", "|S")) for s in x.valid))
+    check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
+
+
+def pauses() -> None:
+    b = synth(6000, 7)
+    spec = sc.ExitSpec(2, 1.0, "off", 120, pause_lost=45, pause_won=20)
+    idx = np.arange(300, 5800, 3, dtype=np.int32)
+    tr = sc.simulate(b, idx, np.ones(len(idx), np.int8), [spec], cost=0.001)
+    gaps = tr["entry_i"][1:] - tr["exit_i"][:-1]
+    need = np.where(tr["ret"][:-1] > 0.001, 20, 45)
+    check("a Set rests after lost and won trades as configured", len(tr) > 20 and bool((gaps > need).all())
+          and int((gaps - need).min()) < 6, f"{len(tr)} {int((gaps - need).min())}")
+
+
 def hourly_lot() -> None:
     """A lot of the hourly Sets: no resting target, stop trails by completed
     hours in percentage moves from the fill (a demo venue's price can differ)."""
@@ -289,6 +319,8 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    pauses()
+    evaluation_is_causal()
     hourly_lot()
     no_lookahead()
     independence()

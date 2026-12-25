@@ -77,7 +77,7 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
             ls = sc.LaneSet(v, lanes)
             for s in valid:
                 idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode))
-                keep = np.nonzero((idx >= a - lo) & (idx < z - lo))[0]
+                keep = np.nonzero((idx >= a - lo) & (idx < z - lo) & ((s.side == 0) | (d == s.side)))[0]
                 spec = sc.ExitSpec.parse(s.spec)
                 for k in keep:
                     tr = sc.simulate(v, idx[k:k + 1], d[k:k + 1], [spec], cost=cfg.cost)
@@ -101,9 +101,10 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
         if book is None:
             book = block_cache[t_eval] = ce.BlockOverall(cfg, evals[t_eval].valid)
         mult, level = book.multiplier(s, sym, d)
-        open_until[key] = exit_ms + cooldown_min * 60_000
+        open_until[key] = exit_ms + (cooldown_min + (s.pause_won if net > 0 else s.pause_lost)) * 60_000
         trades.append({"entry": entry_ms, "exit": exit_ms, "sym": sym, "dir": d, "set": s.id,
-                       "lane": s.lane, "step": s.step, "range": s.range, "net": net,
+                       "lane": s.lane, "step": s.step, "range": s.range, "net": net, "side": s.side, "hold": s.hold_min,
+                       "pause": ("both" if s.pause_lost and s.pause_won else "after lost" if s.pause_lost else "after won" if s.pause_won else "none"),
                        "ind": s.ind, "mode": s.mode, "pf_long": s.pf_long, "green": s.green,
                        "lastn": min(s.windows.values(), default=0.0), "score": s.score, "mult": mult, "level": level})
     return trades

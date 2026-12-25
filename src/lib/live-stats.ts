@@ -76,6 +76,7 @@ export type CoreSnapshot = {
     lanes: Record<string, { sets: number; passed: number; used: number; pf: number }>;
     fails: Record<string, number>;
     stages?: Record<string, Record<"base" | "main" | "real" | "exec", { sets: number; pf: number }>>;
+    auto?: Record<string, { floor: number; samples: number; pf: number; n: number; on: boolean }>;
     rows: { id: string; lane: number; step: number; score: number; n: number; pf_long: number; windows: Record<string, number> }[];
   } | null;
 };

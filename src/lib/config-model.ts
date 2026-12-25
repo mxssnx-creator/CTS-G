@@ -127,6 +127,11 @@ export type PulseOverlay = {
   coreModes: string[];
   coreTrails: string[];
   coreMinStep: number;
+  coreTrailMinStep: number;
+  coreTopPerStep: number;
+  coreAutoPf: boolean;
+  coreAutoHours: number;
+  coreAutoMinPf: number;
   coreWindows: number[][];
   coreLongHours: number;
   coreRanges: [string, number, number, number][];
@@ -135,6 +140,9 @@ export type PulseOverlay = {
   coreSubShare: number;
   coreTopPerRange: number;
   coreRefreshS: number;
+  coreRefreshCloses: number;
+  coreSplitSides: boolean;
+  corePauses: boolean;
   coreHistoryMin: number;
   coreMaxSlPct: number;
   coreMaxNotional: number;
@@ -291,6 +299,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreModes: ["follow", "fade"],
   coreTrails: ["off", "a", "b", "only"],
   coreMinStep: 1,
+  coreTrailMinStep: 5,
+  coreTopPerStep: 2,
+  coreAutoPf: true,
+  coreAutoHours: 24,
+  coreAutoMinPf: 1.05,
   coreWindows: [
     [10, 1.05],
     [25, 1.05],
@@ -306,7 +319,10 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreBaseCloses: 25,
   coreSubShare: 0.5,
   coreTopPerRange: 8,
-  coreRefreshS: 600,
+  coreRefreshS: 3600,
+  coreRefreshCloses: 25,
+  coreSplitSides: true,
+  corePauses: true,
   coreHistoryMin: 7200,
   coreMaxSlPct: 4,
   coreMaxNotional: 0,
