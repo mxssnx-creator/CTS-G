@@ -277,5 +277,42 @@
     "volumeFactor": 0.05,
     "coreMaxDdtHours": 18,
     "coreBlockPerforming": 1.27,
-    "coreMarginSlots": 58
+    "coreMarginSlots": 58,
+    "laneBook": {
+        "enabled": true,
+        "symbols": [
+            "1000BONK-USDT",
+            "1000PEPE-USDT",
+            "4-USDT",
+            "ATOM-USDT",
+            "AUCTION-USDT",
+            "BANANA-USDT",
+            "BNB-USDT",
+            "BOME-USDT",
+            "CFX-USDT",
+            "CRV-USDT",
+            "DOT-USDT",
+            "DYM-USDT",
+            "ENS-USDT",
+            "FIL-USDT",
+            "IMX-USDT",
+            "INJ-USDT",
+            "JUP-USDT",
+            "LTC-USDT",
+            "NEAR-USDT",
+            "NOT-USDT",
+            "ORDI-USDT",
+            "PENDLE-USDT",
+            "PEOPLE-USDT",
+            "RUNE-USDT",
+            "SEI-USDT",
+            "STX-USDT",
+            "TAO-USDT",
+            "UNI-USDT",
+            "XRP-USDT"
+        ],
+        "days": 4,
+        "guardN": 30,
+        "guardPf": 1.0
+    }
 }

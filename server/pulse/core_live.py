@@ -30,6 +30,7 @@ import numpy as np
 
 import core_engine as ce
 import core_hour as ch
+import core_lane as cl
 import strategy_core as sc
 
 KLINES = "/openApi/swap/v3/quote/klines"
@@ -159,6 +160,7 @@ class CoreLive:
         self._last_minute = 0
         self._block: Optional[ce.BlockOverall] = None
         self.hour = ch.HourRunner(api, log)
+        self.lane = cl.LaneRunner(self.market, log)
         self.minute_on = True
         self._last_hour_check = 0.0
         # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
@@ -176,6 +178,7 @@ class CoreLive:
         self.cfg = ce.CoreConfig.from_overlay(overlay)
         self.minute_on = bool(overlay.get("coreMinuteSets", True))
         self.hour.load(overlay, self.cfg.cost)
+        self.lane.load(overlay, self.cfg.cost)
 
     def load_state(self) -> None:
         try:
@@ -392,8 +395,9 @@ class CoreLive:
         px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
         if px <= 0:
             return None
-        mult, level = (volume, 0) if entry_hour else self.block().multiplier(s, sym, cand.dir)
-        if not entry_hour:
+        lane = s.id.startswith(cl.PREFIX)
+        mult, level = (volume, 0) if entry_hour else (1.0, 0) if lane else self.block().multiplier(s, sym, cand.dir)
+        if not entry_hour and not lane:
             mult *= self._lane_volume.get((sym, s.id), 1)
         with self._size_lock:
             self.sizing_hour = bool(entry_hour)  # the hourly rule may use the reserved margin
@@ -805,6 +809,31 @@ class CoreLive:
         self.block()  # build the shared relation tapes once, before the workers
         self._each("open", self.open_lot, todo)
 
+    def enter_lane(self, allow: bool) -> None:
+        """Lane book entries; their lots trail on the lane runner's candles."""
+        due = self.lane.tick(_now_ms())
+        if due is None:
+            return
+        mine = [l for l in list(self.lots.values()) if l.set_id.startswith(cl.PREFIX)]
+        for l in mine:
+            if l.symbol in self.lane.bars:
+                self.bars[l.symbol] = self.lane.bars[l.symbol]
+        if mine:
+            self.manage()
+        paused = self.lane.paused(self.live_closes, _now_ms())
+        self.lane.stats["paused"] = paused
+        if not (allow and due) or paused:
+            return
+        held = {(l.symbol, l.set_id) for l in mine}
+        todo = [c for c in due if (c.symbol, c.set.id) not in held and time.time() >= self.cool.get(c.symbol, 0)
+                and (c.symbol, "LONG" if c.dir > 0 else "SHORT") not in self.foreign]
+        for c in todo:
+            if c.symbol in self.lane.bars:
+                self.bars[c.symbol] = self.lane.bars[c.symbol]
+        todo = todo[: self.room()]
+        self.log(f"LANE entries: {len(todo)} due ({len(mine)} open)")
+        self._each("open", self.open_lot, todo)
+
     def enter_hour(self, allow: bool) -> None:
         if self.hour.enabled or any(l.entry_hour for l in list(self.lots.values())):
             self.hour.refresh_prices(max_age=5.0)
@@ -829,7 +858,10 @@ class CoreLive:
         if time.time() - self._last_positions >= 20:
             self._last_positions = time.time()
             self.scan_foreign()
-        minute_work = self.minute_on or any(not l.entry_hour for l in list(self.lots.values()))
+        # lane lots trail on the lane runner's candles, not on the minute Sets'
+        minute_work = self.minute_on or any(not l.entry_hour and not l.set_id.startswith(cl.PREFIX)
+                                            for l in list(self.lots.values()))
+        self.enter_lane(allow_entries)
         if time.time() - self._last_hour_check >= 5:
             self._last_hour_check = time.time()
             self.enter_hour(allow_entries)
@@ -875,6 +907,7 @@ class CoreLive:
             "eval": ce.summary(self.result) if self.result and self.minute_on else None,
             "minuteSets": self.minute_on,
             "hourSets": self.hour.snapshot(),
+            "laneBook": {"enabled": self.lane.enabled, **self.lane.stats},
         }
         closes = self.live_closes
         nets = [x[4] for x in closes]

@@ -699,6 +699,9 @@ function SettingsPage() {
                     />
                   ))}
                   <Num label="Trend check · up to TP step" value={overlay.coreConfirmStepMax} min={0} max={70} step={1} hint="1m–15m lanes" onChange={(v) => patch("coreConfirmStepMax", v)} />
+                  <EnableSlider label="Lane book · 5m trailing entries, TP steps 10 and 12" on={overlay.laneBook.enabled} onChange={(v) => patch("laneBook", { ...overlay.laneBook, enabled: v })} />
+                  <Num label="Lane book · guard sample" value={overlay.laneBook.guardN} min={0} max={500} step={5} hint="Live closes of 24 h · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardN: v })} />
+                  <Num label="Lane book · guard min PF" value={overlay.laneBook.guardPf} min={0} max={3} step={0.05} hint="Under it, no new lane entries" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardPf: v })} />
                   <Num label="Widest stop" value={overlay.coreMaxSlPct} min={0.3} max={30} step={0.1} unit="%" onChange={(v) => patch("coreMaxSlPct", v)} />
                   <Num label="Max open notional" value={overlay.coreMaxNotional} min={0} max={1000000} step={50} hint="0 = margin only" onChange={(v) => patch("coreMaxNotional", v)} />
                 </Grid>

@@ -348,6 +348,18 @@ def lane_book_parity() -> None:
           and all(full[key(r)]["net"] == r["net"] for r in cut if r["net"] is not None))
 
 
+def lane_entries() -> None:
+    import core_lane as cl
+    c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 10, "t": 1}, 0.001)
+    check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.0165) < 1e-9
+          and c.set.arm > c.set.give > 0 and c.set.id.startswith("lane|"))
+    r = cl.LaneRunner(lambda *a: {}, lambda m: None)
+    now = 10 ** 12
+    lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
+    check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
+          and not r.paused(lost[:29], now))
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -488,6 +500,7 @@ if __name__ == "__main__":
     core_ownership()
     margin_slot_sizing()
     lane_book_parity()
+    lane_entries()
     timeframe_confirmation()
     micro_base_floor()
     micro_coordination()
