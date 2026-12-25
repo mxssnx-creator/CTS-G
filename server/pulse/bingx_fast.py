@@ -293,14 +293,16 @@ def _batch_numbers(order: Dict[str, Any]) -> Dict[str, Any]:
 
 class FastBingX:
     commission_scope = 'account'
-    def __init__(self, key: str, secret: str, err: ErrorLog, base: str = BASE, ws_url: Optional[str] = None) -> None:
+    def __init__(self, key: str, secret: str, err: ErrorLog, base: str = "", ws_url: Optional[str] = None) -> None:
         from conn_guard import resolve_bingx_price_stream
         # Resolve before constructing HTTP clients or starting background threads.
-        selected_ws = resolve_bingx_price_stream(base or BASE, ws_url)
+        if not base or not hasattr(err, "write"):
+            raise ValueError("name the venue: base is mainnet or demo, never assumed")      # it fell back to mainnet, where the same key reads the real account
+        selected_ws = resolve_bingx_price_stream(base, ws_url)
         self.key = key
         self.secret = secret
         self.err = err
-        self.base = (base or BASE).rstrip("/")
+        self.base = base.rstrip("/")
         self.buckets = {k: TokenBucket(*v) for k, v in LIMITS.items()}
         # These account reads have separate 5/s UID limits. Pace archives
         # below that because a VST account can also have another reader.

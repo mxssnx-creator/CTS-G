@@ -9,6 +9,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import time
 import types
 
 from common import ROOT
@@ -610,7 +611,84 @@ def a_moved_stop_survives_a_crash():
     return got == (True, True, "NEW", 106.0, True), f"moved, saved number, its order, saved level, every field kept: {got}"
 
 
+def a_part_that_left_gets_no_new_stop():
+    """Two parts on one side. The first one's stop fills on the venue; the trail then moves it, before or while the fill happens: no new stop may work for it, the second part's quantity
+    stays whole. And a part whose quantity another order did take holds, after a minute, what the venue holds, so its stop can move again."""
+    def run(late):
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour), SYM, 1, x, 240, hour, ("a",)) for x in (2.0, 4.0)]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        first, second = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        old, whole = first.sl_oid, second.qty
+        if late:                                                           # it fills after the new stop is accepted, before the old one is cancelled
+            real = venue.delete
+            def delete(path, extra=None):
+                if str(extra["orderId"]) == old and venue.orders[old]["status"] == "NEW":
+                    venue.trigger(old, 98.0)
+                return real(path, extra)
+            venue.delete = delete
+        else:
+            venue.trigger(old, 98.0)
+        p.px[SYM] = venue.px = 110.0
+        p._trail_control_next = first.ctrl_sync_after = 0
+        sent = len(venue.posts)
+        moved = p.replace_sl(first, 106.0)
+        sent = len(venue.posts) - sent
+        stops = [o for o in venue.working() if o["type"].startswith("STOP") and abs(float(o["quantity"]) - first.qty) < 1e-9 and o["orderId"] != second.sl_oid]
+        booked = p.close_from_venue(first, "partial-reconcile") and (p.closed[-1].reason, p.closed[-1].exit)
+        held = round(venue.net[SYM, "LONG"] / whole, 6)
+        venue.net[SYM, "LONG"] = round(whole * 0.75, 9)                      # another order took a quarter of the second part
+        p.reconcile_parts(SYM, "LONG", venue.net[SYM, "LONG"], 0.0, "")
+        soon = round(second.qty / whole, 6)
+        p.short_since = {k: v - 61 for k, v in p.short_since.items()}
+        p.reconcile_parts(SYM, "LONG", venue.net[SYM, "LONG"], 0.0, "")
+        return moved, sent, len(stops), booked, held, soon, round(second.qty / whole, 6), round(second.close_filled_qty / whole, 6), p.is_open(second)
+    got = [_isolated(lambda: run(late)) for late in (False, True)]
+    return got == [(False, n, 0, ("sl", 98.0), 1.0, 1.0, 0.75, 0.25, True) for n in (0, 1)], f"moved, orders sent, stops left for it, booked, second part held, after a second, after a minute, taken, open: {got}"
+
+
+def no_entry_on_the_wrong_account():
+    """Wallet and hedge mode are read again while the engine runs: a one-way account, a mainnet wallet behind the demo and an account never read open nothing; one missed answer changes nothing."""
+    def run():
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        answers, real, n = {"dual": "true", "asset": "VST"}, venue.get, [0]
+        def get(path, extra=None):
+            if answers.get("down"):
+                return {"code": -1, "error": True}
+            if path.endswith("/positionSide/dual"):
+                return {"code": 0, "data": {"dualSidePosition": answers["dual"]}}
+            if path.endswith("v2/user/balance"):
+                return {"code": 0, "data": {"balance": {"asset": answers["asset"]}}}
+            return real(path, extra)
+        venue.get = get
+        def tries(state, **now):
+            answers.clear()
+            answers.update({"dual": "true", "asset": "VST", **now})
+            p.account_state = (*state, time.time() - 1e6)
+            p.refresh_balance()
+            p.available = 1e6
+            n[0] += 1
+            b = hl.Bundle(hl.bundle_id(1, 2.0, 500000 + n[0]), SYM, 1, 2.0, 240, 500000 + n[0], ("a",))
+            p.hours.due = {(b.symbol, b.set_id): b}
+            before = len(p.open)
+            for conf, s, d, why, sid in p.hour_candidates((500001 + n[0]) * 3600 + 20).values():
+                p.place(s, d, why, conf, sid)
+            return len(p.open) - before
+        import conn_guard
+        good = (conn_guard.VST_DEMO, "", True)
+        return [tries(good), tries(good, dual="false"), tries(good, asset="USDT"), tries(good, down=True), tries((good[0], "", False), down=True), tries((good[0], "", False))]
+    got = _isolated(run)
+    return got == [1, 0, 0, 1, 0, 1], f"opened with hedge mode, one-way, mainnet wallet, one missed answer, never read, then read: {got}"
+
+
 CHECKS = [
+    ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
+    ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),

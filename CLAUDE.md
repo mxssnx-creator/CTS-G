@@ -2,6 +2,13 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (evening), owner: "Immer hedge modus .. stelle sicher das konten nicht verwechselt werden .. vst x02 ist demo und x01 ist mainnet".** x02 = VST demo (`open-api-vst.bingx.com`, wallet VST),
+  x01 = mainnet (`open-api.bingx.com`, wallet USDT). The host is pinned per connection (`conn_guard.PINNED`); new: `conn_guard.account_problem` reads wallet and position mode behind the key at the start
+  and every 5 minutes. A wrong wallet or one-way mode refuses the start and blocks every entry; open positions stay managed. The engine never switches the mode itself. `FastBingX` has no default address any more:
+  **the same API key works on both hosts, only the address decides which account is read**, so every script names it. State on 2026-12-25: x02 is in hedge mode; the mainnet account is in one-way mode and another system
+  trades on it, so x01 would refuse to start until the owner has switched it.
+  **Live defect fixed (parts on one side):** a trail that moved one second after its own stop had filled placed a second stop, which closed another part's quantity; no control is placed for a part that already left
+  (`Pulse.went_first`), and the last part of a side takes the venue's quantity after 60 s (`SHORT_PART_S`). Checks `hour-sets.a-part-that-left-gets-no-new-stop`, `hour-sets.no-entry-on-the-wrong-account`.
 - **2026-12-25 (later), owner: "niedrigste timeframes ... direkt mit 120 symbolen", "Pause und Next lanes ... zusätzlich parallel", "Axis ... auch an anderen stage positionen", "Block zusätzlich an
   anderen stages", "config scope ... use also here if better", "add everything to Settings".** Record: `docs/verification/hour-paths-20261225.md`. **Read this before quoting the volume-shock
   reference:** on 102 coins no study had read, the shipped lanes deliver PF **0.88** (the 80 reference coins 2.70, of which two crash days, 2025-10-10 and 2026-02-06, are 524 of 683 net units).

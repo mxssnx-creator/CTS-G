@@ -73,7 +73,10 @@ class HedgeVenue(T._StubExchange):
         return {"code": 0, "data": {"orders": [{**self._new(o), "code": 0} for o in orders]}}
 
     def delete(self, path, extra=None):
-        self.orders[str(extra["orderId"])]["status"] = "CANCELED"
+        row = self.orders[str(extra["orderId"])]
+        if row["status"] == "FILLED":
+            return {"code": 109421, "msg": "order not exist"}            # a filled order cannot be cancelled
+        row["status"] = "CANCELED"
         return {"code": 0}
 
     def get(self, path, extra=None):

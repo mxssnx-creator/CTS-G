@@ -73,6 +73,22 @@ def resolve_base(conn: str, redis_base: str = "", is_testnet: str = "", env_base
     return base, mode
 
 
+def account_problem(mode: str, dual: object, balance: object) -> Tuple[str, bool]:
+    """(what is wrong with the account behind the key, whether both answers were readable). The demo keeps VST, mainnet never does; both must be in hedge mode (owner, 2026-12-25):
+    in one-way mode a long and a short of ours, and another system's position, would net into one."""
+    data = dual.get("data") if isinstance(dual, dict) and dual.get("code") in (0, "0", None) else None
+    hedge = str((data or {}).get("dualSidePosition", "")).lower() if isinstance(data, dict) else ""
+    data = balance.get("data") if isinstance(balance, dict) and balance.get("code") in (0, "0", None) else None
+    data = data.get("balance", data) if isinstance(data, dict) else data
+    rows = [r for r in (data if isinstance(data, list) else [data]) if isinstance(r, dict)]
+    assets = {str(r.get("asset") or "").upper() for r in rows} - {""}
+    if assets and (mode == VST_DEMO) != ("VST" in assets):
+        return f"the account keeps {'/'.join(sorted(assets))}, but this connection is {mode}", True
+    if hedge == "false":
+        return "the account is in one-way mode; only hedge mode is traded", True
+    return "", bool(assets) and hedge == "true"
+
+
 def self_test():
     """Named checks for the regression suite: (name, passed, detail)."""
     out = []
@@ -98,6 +114,14 @@ def self_test():
     expect_raise("guard.unknown-conn-refused", lambda: resolve_base("bingx-x09"))
     expect_raise("guard.unknown-host-refused", lambda: mode_of("https://example.com"))
     out.append(("guard.mode-of-vst", mode_of("https://open-api-vst.bingx.com") == VST_DEMO, ""))
+    hedge, one_way = ({"code": 0, "data": {"dualSidePosition": x}} for x in ("true", "false"))
+    vst, usdt = {"code": 0, "data": {"balance": {"asset": "VST"}}}, {"code": 0, "data": [{"asset": "USDT"}, {"asset": "USDC"}]}
+    for name, args, want in (("demo-in-hedge-mode-accepted", (VST_DEMO, hedge, vst), ("", True)), ("mainnet-in-hedge-mode-accepted", (LIVE_MAINNET, hedge, usdt), ("", True)),
+                             ("demo-key-on-mainnet-money-refused", (VST_DEMO, hedge, usdt), None), ("mainnet-connection-on-vst-refused", (LIVE_MAINNET, hedge, vst), None),
+                             ("one-way-demo-refused", (VST_DEMO, one_way, vst), None), ("one-way-mainnet-refused", (LIVE_MAINNET, one_way, usdt), None),
+                             ("no-answer-is-unknown", (VST_DEMO, {"code": -1, "error": True}, vst), ("", False))):
+        got = account_problem(*args)
+        out.append((f"guard.{name}", got == want if want else bool(got[0]) and got[1], str(got)))
     base, mode = resolve_base("bybit-x01")
     out.append(("guard.bybit-x01-is-mainnet", mode == LIVE_MAINNET and base == "https://api.bybit.com", f"{mode} {base}"))
     base, mode = resolve_base("bybit-x02")

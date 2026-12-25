@@ -44,7 +44,7 @@ from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, Set
 from exit_engine import ExitBook, self_test as exit_self_test
 from dca_engine import DcaBook, self_test as dca_self_test
 from load_engine import LoadGovernor, BoundedSet, trim_map, cap_map, prune_ttl, cap_list
-from conn_guard import ConnGuardError, mode_of, resolve_base
+from conn_guard import ConnGuardError, account_problem, mode_of, resolve_base
 from redis_reads import read_output as _redis_read_output
 
 CONN_SHORT = os.environ.get("PULSE_CONN", "bingx-x02").replace("connection:", "")
@@ -301,6 +301,8 @@ CTRL_EXISTS_BUDGET = 10
 CTRL_EXISTS_WINDOW_S = 480.0
 CLOSE_MISS_N = 3                # reads of "order not exist" (spread over CLOSE_MISS_S seconds) before an unanswered close is sent again
 CLOSE_MISS_S = 60.0   # after an "already exists" refusal with nothing to adopt: BingX bans an order path after 20 such errors in 8 minutes   # a symbol whose book failed the pre-trade check rests this long before the next entry is tried
+ACCOUNT_CHECK_S = 300.0       # how often wallet and hedge mode are read again
+SHORT_PART_S = 60.0          # how long the last part of a side may be larger than the venue's position before it takes the venue's quantity
 CID_EXIT_TR = "99"         # the client id's trail field of an Exit Set (no trailing arm reaches 9.9 %)
 ENTRY_FRESH_S = 30.0      # a Set entry is taken within this many seconds of its signal minute's close (the replay enters at it)
 ENTRY_SIG_BUDGET = 30     # one full x01 universe competes; larger universes continue in later cycles
@@ -2064,7 +2066,24 @@ class Pulse:
             self.qa_fail += 1
             log(f"TEST FAIL {name} {detail}"[:240], every=20.0, key=f"fail:{name}")
 
+    def account_blocks(self) -> bool:
+        """The account behind the key is not the one this connection may trade (wrong wallet, one-way mode) or could not be read yet: no entries; open positions are managed as ever."""
+        state = self.__dict__.get("account_state")
+        if not state or not state[1] and state[2]:
+            return False
+        self.last_error = f"no entries: {state[1] or 'the account mode is not readable yet'}"
+        log(f"ACCOUNT {CONN_SHORT} {self.last_error}", every=300.0, key="account")
+        return True
+
+    def check_account(self) -> None:
+        state, now = self.__dict__.get("account_state"), time.time()
+        if state and now - state[3] >= (ACCOUNT_CHECK_S if state[2] else 20.0):
+            problem, known = read_account(self.api, state[0])
+            keep = not problem and not known and state[2]                 # one unanswered read says nothing about an account that was read before
+            self.account_state = (*state[:3], now) if keep else (state[0], problem, known, now)
+
     def refresh_balance(self) -> None:
+        self.check_account()
         r = self.api.get("/openApi/swap/v3/user/balance")
         if not self.ok(r):
             r = self.api.get("/openApi/swap/v2/user/balance")
@@ -3229,6 +3248,8 @@ class Pulse:
         if self.ctrl_exists_budget_spent():
             return real_oid(pos.sl_oid if is_sl else pos.tp_oid)
         have_this = real_oid(pos.sl_oid if is_sl else pos.tp_oid)
+        if have_this and self.went_first(pos, is_sl):
+            return have_this                      # it has left: the reconciler records the fill
         exists_key = f"{self.part_key(pos)}:{'sl' if is_sl else 'tp'}"
         if time.time() < self.__dict__.setdefault("ctrl_exists_until", {}).get(exists_key, 0):
             return have_this                  # the venue said this control already exists: no repeat inside the back-off
@@ -3778,10 +3799,13 @@ class Pulse:
             if not oid or oid in old_ids:
                 pos.sl, pos.sec_sl = old_price, old_sec
                 return False
-            for old in old_ids:
-                # Keep the previously recorded IDs in the book until their
-                # exact-ID cancellation has been dispatched.
-                self.cancel_order(pos.symbol, old)
+            gone = [self.cancel_order(pos.symbol, old) for old in old_ids]       # the recorded IDs stay in the book until their exact-ID cancellation has been dispatched
+            if not all(gone) and self.went_first(pos):
+                pos.sl_oid = pos.sec_sl_oid = oid                   # the old stop filled while the new one was on its way: the new one must not close another part
+                self.cancel_order(pos.symbol, oid)
+                pos.sl_oid = pos.sec_sl_oid = next(iter(old_ids))
+                pos.sl, pos.sec_sl = old_price, old_sec
+                return False
             pos.sl_oid = pos.sec_sl_oid = oid
             pos.sl = pos.sec_sl = pos.sec_sl or new_sl
         want_tp = self.desired_sl_tp(pos)[1]
@@ -4265,7 +4289,7 @@ class Pulse:
 
     def place(self, sym: str, direction: int, reason: str, conf: float, exec_set: str = "") -> None:
         """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
-        if self.entries_blocked():
+        if self.entries_blocked() or self.account_blocks():
             return
         if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
             return
@@ -5027,6 +5051,21 @@ class Pulse:
         self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         self.close_pos(pos, hit[1], hit[0], exchange=False)
         return True
+
+    def went_first(self, pos: Position, is_sl: bool = True) -> bool:
+        """The venue already filled this part's own stop (or target) while other parts are open on the same side. A new control for it would close their quantity: found live on
+        x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
+        if len(self.parts(pos.symbol, pos.side)) < 2:
+            return False                         # alone on its side the venue refuses such an order itself
+        for oid in {real_oid(x) for x in ((pos.sl_oid, pos.sec_sl_oid) if is_sl else (pos.tp_oid, pos.sec_tp_oid))} - {""}:
+            try:
+                data = self.api.get("/openApi/swap/v2/trade/order", {"symbol": pos.symbol, "orderId": oid}).get("data") or {}
+                order = data.get("order") if isinstance(data.get("order"), dict) else data
+                if str(order.get("symbol") or pos.symbol) == pos.symbol and (str(order.get("status") or "").upper() in ("FILLED", "FINISHED", "FILLED_FULLY") or float(order.get("executedQty") or 0) > 0):
+                    return True
+            except Exception:
+                continue
+        return False
 
     def leave_orders(self, pos: Position, used: str) -> None:
         """A position the venue closed leaves its other order working for the seconds until it is cancelled. Filled in between, it closes the quantity of another part of ours."""
@@ -7723,6 +7762,22 @@ class Pulse:
             for part in parts:
                 part.controls_ok = part.ctrl_verified = False
             self.last_error = f"unattributed position reduction: {sym} {side}; waiting for own fills"
+            waits = self.__dict__.setdefault("short_since", {})
+            since = waits.setdefault(f"{sym}:{side}", time.time())
+            if len(parts) == 1 and time.time() - since >= SHORT_PART_S:
+                # the last part of the side: what the venue holds is what it has. Without this its stop could never move again ("order size must be less than the available amount")
+                part, less = parts[0], held - venue_qty
+                hit = self.sibling_exit(part)
+                price = hit[1] if hit else self.px.get(sym) or part.entry
+                part.exit_price_estimated = part.exit_price_estimated or not hit
+                part.close_filled_qty += less
+                part.close_filled_value += less * price
+                part.qty = venue_qty
+                waits.pop(f"{sym}:{side}", None)
+                self.save_open_book()
+                log(f"PART {sym} {side} holds {venue_qty:g} of {held:g}: another order closed {less:g}")
+        else:
+            self.__dict__.get("short_since", {}).pop(f"{sym}:{side}", None)
         return bool(parts) and held < venue_qty - tol
 
     def sync_own_fills(self) -> None:
@@ -9054,6 +9109,14 @@ class Pulse:
                 self._stats_force = True
 
 
+def read_account(api: Any, mode: str) -> Tuple[str, bool]:
+    """What is wrong with the account behind the key (conn_guard.account_problem), read from the venue."""
+    try:
+        return account_problem(mode, api.get("/openApi/swap/v1/positionSide/dual"), api.get("/openApi/swap/v2/user/balance"))
+    except Exception:
+        return "", False
+
+
 def make_api(conn: str, key: str, secret: str, base: str):
     """The venue client of a connection: bybit-* talks to Bybit V5 (bybit_fast), everything else to BingX."""
     base, _mode = resolve_base(conn, env_base=base)
@@ -9136,6 +9199,19 @@ def main() -> None:
     except ConnGuardError as exc:
         raise SystemExit(f"refusing to start: {exc}")
     api = make_api(CONN_SHORT, key, secret, BASE)
+    if CONN_SHORT.startswith("bingx-"):
+        for wait in (1.0, 3.0, 8.0, 15.0, 0.0):
+            problem, known = read_account(api, _mode)
+            if known or problem:
+                break
+            time.sleep(wait)
+        if problem:
+            raise SystemExit(f"refusing to start {CONN_SHORT}: {problem}")
+        log(f"ACCOUNT {CONN_SHORT} {_mode}: " + ("hedge mode, wallet matches" if known else "not readable yet; no entries until it is"))
+        pulse = Pulse(api, load_contracts())
+        pulse.account_state = (_mode, problem, known, time.time())
+        pulse.run()
+        return
     Pulse(api, load_contracts()).run()
 
 
