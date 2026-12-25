@@ -49,7 +49,7 @@ def fig(rows):
     n = sum(r[4] for r in rows)
     hours = collections.Counter()
     for r in rows:
-        hours[r[1] // 60] += r[3] * r[4]
+        hours[(r[1] - 1) // 60] += r[3] * r[4]
     s = top = dd = 0.0
     for h in sorted(hours):
         s += hours[h]
@@ -123,7 +123,7 @@ def main():
     for r in sorted(now, key=lambda r: r[1]):
         s += r[3] * r[4]
         line.append((r[1] * 60, s))
-    parts.append("<h2>Ergebnisse alle 4 Stunden</h2>" + bar_chart([(stamp(x), sum(r[3] * r[4] for r in part)) for x, part, _ in rows4], title="Netto % je 4 Stunden")
+    parts.append("<h2>Ergebnisse alle 4 Stunden</h2>" + bar_chart([(stamp(x)[7:], sum(r[3] * r[4] for r in part)) for x, part, _ in rows4], title="Netto % je 4 Stunden")
                  + "<h3>Netto, aufsummiert</h3>" + line_chart([("alle Bücher, Netto %", "var(--c1)", line)], title="Netto aufsummiert"))
     names = list(books)
     body, total = [], 0.0
