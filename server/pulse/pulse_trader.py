@@ -1181,6 +1181,7 @@ class Pulse:
             self.last_error = f"balance {r.get('msg')}"
             return
         self.equity = float(row.get("equity") or row.get("balance") or 0)
+        self.balance = float(row.get("balance") or 0)
         self.available = float(row.get("availableMargin") or row.get("available") or row.get("availableBalance") or 0)
         self.used = float(row.get("usedMargin") or row.get("used") or 0)
         self.upnl = float(row.get("unrealizedProfit") or row.get("unrealized") or 0)
@@ -3489,11 +3490,21 @@ class Pulse:
             c = self.contracts.get(sym)
         return c
 
+    def _core_notional(self) -> float:
+        """One position's notional. With `coreBalanceShare` it is that share of
+        the balance (or of equity when open losses put it lower), so size grows
+        and shrinks with the account; otherwise target notional x vol factor."""
+        share = float(self.overlay.get("coreBalanceShare") or 0)
+        if share > 0:
+            known = [float(v) for v in (getattr(self, "balance", 0), getattr(self, "equity", 0)) if v and float(v) > 0]
+            return min(known) * min(share, 1.0) if known else 0.0
+        return TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0)
+
     def _core_size(self, sym: str, px: float, mult: float) -> float:
         c = self._core_contract(sym)
         if not c or px <= 0:
             return 0.0
-        notional = TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0)
+        notional = self._core_notional()
         # the unit is the intended amount, never under the exchange minimum; Block
         # and lane volumes scale that unit, so they also count at a tiny vol factor
         least = self.min_order_qty(c, px)

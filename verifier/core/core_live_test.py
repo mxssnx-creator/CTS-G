@@ -9,6 +9,7 @@ import tempfile
 import threading
 
 import numpy as np
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
 import core_engine as ce
@@ -281,6 +282,14 @@ def evaluation_is_causal() -> None:
     check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
 
 
+def balance_sizing() -> None:
+    from pulse_trader import Pulse
+    t = SimpleNamespace(overlay={"coreBalanceShare": 0.06}, balance=200.0, equity=180.0)
+    low = Pulse._core_notional(t)
+    t.balance, t.equity = 400.0, 420.0
+    check("position size follows the balance", abs(low - 10.8) < 1e-9 and abs(Pulse._core_notional(t) - 24.0) < 1e-9)
+
+
 def core_ownership() -> None:
     core = cl.CoreLive.__new__(cl.CoreLive)
     core.lots, core.opening = {}, {("A-USDT", "LONG")}
@@ -294,6 +303,9 @@ def hourly_positions() -> None:
     check("position gates read PF and drawdown time", ch.position_ok(hist, 20, {"minSetPf": 1.27, "setPfN": 20, "maxDdtHours": 18, "axis": False})
           and not ch.position_ok([(h, -x) for h, x in hist], 20, {"minSetPf": 1.27, "setPfN": 20, "axis": False})
           and not ch.position_ok(hist + [(20, -1.0)], 60, {"minSetPf": 0, "setPfN": 20, "maxDdtHours": 18, "axis": False}))
+    mk = lambda d, n: (SimpleNamespace(dir=d, set=SimpleNamespace(score=n)), 1.0, 0)
+    check("new positions per hour and side are capped, most agreed first",
+          [(x[0].dir, x[0].set.score) for x in ch.per_hour([mk(1, 90), mk(1, 120), mk(-1, 95), mk(1, 100)], 2)] == [(1, 120), (1, 100), (-1, 95)])
     cfg = ch.settings({"enabled": True, "agree": 0, "minSetPf": 1.15})  # the older volume rule
     check("overlay keys replace single settings", ch.settings({"minVolume": 4})["minVolume"] == 4 and ch.settings({"minVolume": 4})["paths"] == cfg["paths"])
     book = ch.hb.HourBook(cfg, cost=0.001)
@@ -401,6 +413,7 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    balance_sizing()
     core_ownership()
     hourly_positions()
     exec_end_lanes()

@@ -2879,7 +2879,8 @@
  "volumeMax": 1,
  "maxPositions": 100000,
  "minSetPf": 1.27,
- "setPfN": 20,
+ "setPfN": 8,
  "maxDdtHours": 18,
- "axis": true
+ "axis": false,
+ "maxPerHour": 3
 }

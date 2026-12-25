@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -112,17 +112,20 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
     if getattr(book, "agree", 0):  # the book itself says which positions opened
         allow = set(cfg.get("symbols") or ())
         out = []
-        past: Dict[int, List[Tuple[int, float]]] = {}
+        past: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
+        most_new, new = int(cfg.get("maxPerHour") or 0), Counter()
         done = list(book.agreed_rows)  # closing order
         k = 0
         for r in sorted(done, key=lambda r: r.entry_hour):
             while k < len(done) and done[k].exit_hour < r.entry_hour:
-                past.setdefault(book.sets[done[k].set_i].side, []).append((done[k].exit_hour, done[k].net))
+                past.setdefault((done[k].symbol, book.sets[done[k].set_i].side), []).append((done[k].exit_hour, done[k].net))
                 k += 1
             if allow and r.symbol not in allow:
                 continue
-            if not position_ok(past.get(book.sets[r.set_i].side, ()), r.entry_hour, cfg):
+            side = book.sets[r.set_i].side
+            if not position_ok(past.get((r.symbol, side), ()), r.entry_hour, cfg) or most_new and new[r.entry_hour, side] >= most_new:
                 continue
+            new[r.entry_hour, side] += 1
             row = {"symbol": r.symbol, "entry_hour": r.entry_hour, "exit_hour": r.exit_hour, "net": r.net, "volume": 1,
                    "agree": book.agree, "set": book.sets[r.set_i].id, "reason": r.reason, "add": False}
             out.append(row)
@@ -178,9 +181,9 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
 
 def position_ok(past: Sequence[Tuple[int, float]], hour: int, cfg: Dict[str, Any]) -> bool:
     """The gates on top of agreement, read on the positions this side closed
-    before (exit hour, net); per coin they were weaker in the two-year replay: minimum PF and longest drawdown over the
+    before (exit hour, net); a coin locked on one side stays open on the other and on other coins: minimum PF and longest drawdown over the
     last setPfN, then Axis. Too few closes give no verdict."""
-    n, floor, ddt = int(cfg.get("setPfN") or 20), float(cfg.get("minSetPf") or 0), float(cfg.get("maxDdtHours") or 0)
+    n, floor, ddt = int(cfg.get("setPfN") or 8), float(cfg.get("minSetPf") or 0), float(cfg.get("maxDdtHours") or 0)
     tail = list(past)[-n:]
     if len(tail) >= n:
         nets = [x for _, x in tail]
@@ -203,10 +206,23 @@ def position_ok(past: Sequence[Tuple[int, float]], hour: int, cfg: Dict[str, Any
     return True
 
 
-def position_history(book: Any) -> Dict[int, List[Tuple[int, float]]]:
-    out: Dict[int, List[Tuple[int, float]]] = {}
+def position_history(book: Any) -> Dict[Tuple[str, int], List[Tuple[int, float]]]:
+    out: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
     for r in book.agreed_rows:  # already in closing order
-        out.setdefault(book.sets[r.set_i].side, []).append((r.exit_hour, r.net))
+        out.setdefault((r.symbol, book.sets[r.set_i].side), []).append((r.exit_hour, r.net))
+    return out
+
+
+def per_hour(rows: Sequence[Any], most: int) -> List[Any]:
+    """At most `most` new positions per side in one hour, most agreed first."""
+    if most <= 0:
+        return list(rows)
+    new: Counter = Counter()
+    out = []
+    for x in sorted(rows, key=lambda x: -x[0].set.score):
+        new[x[0].dir] += 1
+        if new[x[0].dir] <= most:
+            out.append(x)
     return out
 
 
@@ -381,7 +397,8 @@ class HourRunner:
             out += self.bundles(book, adds, last, least, most, add=True)
         if getattr(book, "agree", 0):
             past = position_history(book)
-            out = [x for x in out if position_ok(past.get(x[0].dir, ()), last, self.cfg)]
+            out = [x for x in out if position_ok(past.get((x[0].symbol, x[0].dir), ()), last, self.cfg)]
+            out = per_hour(out, int(self.cfg.get("maxPerHour") or 0))
         allow = set(self.cfg.get("symbols") or ())
         # the book runs on the whole universe; only the listed coins are traded
         return [x for x in out if not allow or x[0].symbol in allow]
@@ -412,7 +429,7 @@ class HourRunner:
                 key = (symbol, side, s.stop, s.target, opened)
                 if agree < need or (book.agree_lanes and not book.agreed.get(key)):
                     continue
-                agree, most = 1, 1
+                count, agree, most = agree, 1, 1
             elif agree < least:
                 continue
             s = book.sets[rows[0].set_i]
@@ -422,7 +439,7 @@ class HourRunner:
                 id=f"hour|{s.id}{more}|{opened}{'|add' if add else ''}", ind=s.pack, lane=60,
                 mode="fade" if s.fade else "follow", spec="",
                 step=step, tp=0.0 if math.isinf(target) else target, sl=stop / 100, arm=0.0,
-                give=0.0 if step else stop / 100, hold_min=max(1, s.hold - (hour - opened)) * 60, score=float(agree),
+                give=0.0 if step else stop / 100, hold_min=max(1, s.hold - (hour - opened)) * 60, score=float(count if need else agree),
                 n=0, pf_long=0.0, avg_long=0.0,
             )
             # an add keeps the hour of the order it follows: trail and time exit are that order's
