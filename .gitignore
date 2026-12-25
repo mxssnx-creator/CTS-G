@@ -27,3 +27,6 @@ preview.log
 
 # compiled strategy kernel
 server/pulse/kernel.so
+
+# Redis snapshots hold the exchange API keys
+*.rdb
