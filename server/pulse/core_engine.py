@@ -48,6 +48,7 @@ class CoreConfig:
     long_pf: float = 1.15
     sub_share: float = 0.75
     top_per_lane: int = 6
+    max_sl: float = 0.04  # widest stop a lot may carry
     block_enabled: bool = True
     block_window: int = 10
     block_ratio: float = 0.25
@@ -94,6 +95,7 @@ class CoreConfig:
         c.long_pf = num("coreLongPf", c.long_pf, 0.5, 5.0)
         c.sub_share = num("coreSubShare", c.sub_share, 0.0, 1.0)
         c.top_per_lane = num("coreTopPerLane", c.top_per_lane, 1, 50, int)
+        c.max_sl = num("coreMaxSlPct", c.max_sl * 100, 0.3, 30.0) / 100.0
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)
@@ -102,7 +104,8 @@ class CoreConfig:
         return c
 
     def grid(self, lane: int) -> List[sc.ExitSpec]:
-        return sc.exit_grid(lane, self.steps, self.sl_ratios, self.trails, self.min_step)
+        specs = sc.exit_grid(lane, self.steps, self.sl_ratios, self.trails, self.min_step)
+        return [s for s in specs if s.fracs(self.cost)[1] <= self.max_sl + 1e-9]
 
 
 @dataclass

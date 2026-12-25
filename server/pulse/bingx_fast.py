@@ -354,7 +354,10 @@ class FastBingX:
             self.path_cd[path] = time.time() + wait
         else:
             self.path_cd[path] = time.time() + 8.0
-        self.cooldown_until = max(self.cooldown_until, time.time() + min(wait, 12.0))
+        # a limited leverage/account endpoint must not stop orders: the shared
+        # order cooldown follows order endpoints only
+        if self._lane(path, "POST") == "order":
+            self.cooldown_until = max(self.cooldown_until, time.time() + min(wait, 12.0))
         self.err.write("rate-limit", path=path, code=code, msg=msg[:180], wait=round(wait, 2))
 
     def _req(self, method: str, path: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

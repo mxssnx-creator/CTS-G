@@ -133,6 +133,12 @@ class CoreLive:
         self._size_lock = threading.Lock()
         self._last_eval = 0.0
         self._last_sync = 0.0
+        self._last_positions = 0.0
+        self._last_repair = 0.0
+        # (symbol, side) holding quantity no lot accounts for: another bot or
+        # desk. Its close-the-position stops would take our lots with them, so
+        # no new lots there while it lasts (re-read every 20s).
+        self.foreign: set = set()
         self._last_minute = 0
         self._block: Optional[ce.BlockOverall] = None
         self.load_state()
@@ -345,8 +351,45 @@ class CoreLive:
         self.save_state()
         return lot
 
+    def _release(self, lot: Lot, kind: str) -> Tuple[str, float]:
+        """Take one resting order of this lot off the book.
+
+        ("free", 0) cancelled or never there, ("filled", price) it already
+        closed the lot, ("unknown", 0) cannot tell yet: try again later.
+        """
+        oid = getattr(lot, f"{kind}_oid")
+        if not oid:
+            return "free", 0.0
+        if self._cancel(lot.symbol, oid):
+            setattr(lot, f"{kind}_oid", "")
+            return "free", 0.0
+        q = self.api.get(ORDER, {"symbol": lot.symbol, "orderId": oid})
+        o = (q.get("data") or {}).get("order") or q.get("data") or {}
+        status = str(o.get("status") or "").upper()
+        if status == "FILLED":
+            return "filled", float(o.get("avgPrice") or o.get("stopPrice") or 0) or self.price(lot.symbol)
+        if status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED"):
+            setattr(lot, f"{kind}_oid", "")
+            return "free", 0.0
+        return "unknown", 0.0
+
+    def _filled_reason(self, lot: Lot, kind: str) -> str:
+        return "tp" if kind == "tp" else ("trail" if lot.stop != lot.initial_stop else "sl")
+
     def close_lot(self, lot: Lot, reason: str) -> bool:
-        """Market close of exactly this lot's quantity, then cancel its own orders."""
+        """Close exactly this lot's quantity.
+
+        Its own orders come off first: a market close sent while the stop had
+        already filled would sell the quantity of another lot on the same side.
+        """
+        for kind in ("sl", "tp"):
+            state, px = self._release(lot, kind)
+            if state == "filled":
+                self._settle(lot, px, self._filled_reason(lot, kind), filled_oid=getattr(lot, f"{kind}_oid"))
+                return True
+            if state == "unknown":
+                lot.closing = reason
+                return False
         r = self._order({
             "symbol": lot.symbol, "type": "MARKET", "side": "SELL" if lot.side == "LONG" else "BUY",
             "positionSide": lot.side, "quantity": self.fmt_qty(lot.symbol, lot.qty), "clientOrderID": self._cid("c"),
@@ -407,12 +450,20 @@ class CoreLive:
 
     def repair(self) -> None:
         """Every pass: retry pending closes and restore any missing stop."""
+        now = time.time()
+        if now - self._last_repair < 2:
+            return
+        self._last_repair = now
         todo = [l for l in list(self.lots.values()) if l.closing or not l.sl_oid]
         self._each("repair", self._repair_lot, todo)
 
     def _repair_lot(self, lot: Lot) -> None:
         if lot.closing:
-            self.close_lot(lot, lot.closing)
+            if self.close_lot(lot, lot.closing) or lot.sl_oid:
+                return
+            # still open and its stop already released: protect it until the
+            # next attempt
+            lot.sl_oid = self._place_protect(lot, True, lot.stop)
             return
         lot.sl_oid = self._place_protect(lot, True, lot.stop)
         if not lot.sl_oid:
@@ -463,8 +514,15 @@ class CoreLive:
         new = self._place_protect(lot, True, stop)
         if not new:
             return  # the old stop stays in place
+        state, fill = self._release(lot, "sl")  # the old stop
+        if state == "filled":
+            lot.sl_oid = new  # the lot is gone: _settle removes the new stop
+            self._settle(lot, fill, self._filled_reason(lot, "sl"), filled_oid=old)
+            return
+        if state == "unknown":
+            self._cancel(lot.symbol, new)  # keep the old one, move later
+            return
         lot.sl_oid, lot.stop = new, stop
-        self._cancel(lot.symbol, old)
         self.save_state()
 
     def sync(self) -> None:
@@ -502,6 +560,25 @@ class CoreLive:
         if lot.id in self.lots and lot.tp > 0 and not lot.tp_oid:
             lot.tp_oid = self._place_protect(lot, False, lot.tp)
 
+    def scan_foreign(self) -> None:
+        r = self.api.get(POSITIONS)
+        if not self.ok(r) or not isinstance(r.get("data"), list):
+            return
+        mine: Dict[Tuple[str, str], float] = {}
+        for lot in list(self.lots.values()):
+            mine[(lot.symbol, lot.side)] = mine.get((lot.symbol, lot.side), 0.0) + lot.qty
+        found = set()
+        for p in r["data"]:
+            try:
+                key = (str(p.get("symbol")), str(p.get("positionSide") or "").upper())
+                amt = abs(float(p.get("positionAmt") or 0))
+            except Exception:
+                continue
+            if amt > mine.get(key, 0.0) * 1.001 + 1e-9:
+                found.add(key)
+        self.foreign = found
+        self.stats["foreign"] = len(found)
+
     # ------------------------------------------------------------ entries
     def enter(self) -> None:
         if not self.result or not self.result.valid:
@@ -517,6 +594,8 @@ class CoreLive:
             self.last_signal_bar[key] = c.bar_ms
             if time.time() < self.cool.get(c.symbol, 0):
                 continue
+            if (c.symbol, "LONG" if c.dir > 0 else "SHORT") in self.foreign:
+                continue
             held.add(key)
             todo.append(c)
         self.block()  # build the shared relation tapes once, before the workers
@@ -527,6 +606,9 @@ class CoreLive:
         """One pass; call it about every second from a single thread."""
         now = _now_ms()
         minute = now // MINUTE
+        if time.time() - self._last_positions >= 20:
+            self._last_positions = time.time()
+            self.scan_foreign()
         if minute != self._last_minute and now % MINUTE >= 1500:
             self._last_minute = minute
             self.refresh_bars()

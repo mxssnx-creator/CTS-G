@@ -150,7 +150,9 @@ STAGGER_S = 0.6
 DD_HALT = 0.18
 EQ_MIN = 0.20
 RECV = 5000
-TAG = "G" + (
+# Order id watermark. PULSE_TAG gives a second instance on the same account its
+# own namespace, so neither one adopts or cancels the other's orders.
+TAG = os.environ.get("PULSE_TAG", "") or "G" + (
     CONN_SHORT.split("-")[-1]
     if CONN_SHORT.split("-")[-1].startswith("x")
     else "x01"
@@ -647,8 +649,8 @@ class Pulse:
         self.load = LoadGovernor()
         self.core: Optional[CoreLive] = None
         self.core_on = False
-        self.core_leverage = 20
-        self._core_lev_set: set = set()
+        self._core_syms: List[str] = []
+        self._core_syms_ts = 0.0
         self._scan_keep: List[str] = []
         self.ignore_syms: Dict[str, float] = {}
         self.last_px: Dict[str, float] = {}
@@ -3453,10 +3455,11 @@ class Pulse:
         if not c or px <= 0:
             return 0.0
         notional = TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0) * max(0.0, mult)
-        qty = max(self.round_qty(c, notional / px), self.min_order_qty(c, px))
+        # nearest lot step to the intended amount, never under the exchange minimum
+        qty = max(self.round_qty(c, notional / px + c.step / 2), self.min_order_qty(c, px))
         if qty <= 0:
             return 0.0
-        lev = min(self.core_leverage, max(1, self.leverage_for(c)))
+        lev = max(1, int(self.lev_map.get(sym) or self.leverage_for(c)))
         margin = qty * px / lev
         if margin > float(self.available or 0) * 0.95:
             return 0.0
@@ -3466,14 +3469,19 @@ class Pulse:
         self.available = max(0.0, self.available - margin)
         return qty
 
+    def _core_symbols(self) -> List[str]:
+        """Scan list for the core, held for an hour: the live ranking reshuffles
+        every few seconds and each new name costs a full candle backfill."""
+        now = time.time()
+        held = self._core_syms
+        if not held or now - self._core_syms_ts > 3600 or abs(len(held) - len(SYMBOLS)) > 5:
+            self._core_syms, self._core_syms_ts = list(SYMBOLS), now
+        return list(self._core_syms)
+
     def _core_leverage(self, sym: str) -> None:
-        if sym in self._core_lev_set:
-            return
-        c = self.contracts.get(sym)
-        lev = min(self.core_leverage, max(1, self.leverage_for(c))) if c else self.core_leverage
-        for side in ("LONG", "SHORT"):
-            self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": sym, "side": side, "leverage": lev})
-        self._core_lev_set.add(sym)
+        """Pair maximum on both sides with CROSSED margin, so a stop is reached
+        before the liquidation price at high leverage."""
+        self.ensure_max_leverage(sym)
 
     def _core_fmt_px(self, sym: str, px: float) -> str:
         c = self.contracts.get(sym)
@@ -3519,11 +3527,10 @@ class Pulse:
 
     def _core_setup(self) -> None:
         self.core_on = bool(self.overlay.get("coreEnabled", True))
-        self.core_leverage = max(1, min(125, int(self.overlay.get("coreLeverage") or 20)))
         if self.core_on and self.core is None:
             self.core = CoreLive(
                 self.api, os.path.join(DIR, f"core-lots-{CONN_SHORT}.json"), TAG,
-                symbols=lambda: list(SYMBOLS), size=self._core_size, fmt_px=self._core_fmt_px,
+                symbols=self._core_symbols, size=self._core_size, fmt_px=self._core_fmt_px,
                 fmt_qty=self._core_fmt_qty, price=lambda s: float(self.px.get(s) or self.last_px.get(s) or 0),
                 log=log, on_close=self._core_closed, leverage=self._core_leverage,
             )

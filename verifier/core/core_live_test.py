@@ -92,6 +92,7 @@ class FakeExchange:
         self.lock = threading.Lock()
         self.fail = None  # fn(body) -> bool
         self.px = 100.0
+        self.positions: list = []
 
     def public(self, path, extra=None):
         return {"code": 0, "data": []}
@@ -110,6 +111,8 @@ class FakeExchange:
         return {"code": 0, "data": {"order": {"orderId": oid}}}
 
     def get(self, path, extra=None):
+        if path == cl.POSITIONS:
+            return {"code": 0, "data": self.positions}
         if path == cl.OPEN_ORDERS:
             return {"code": 0, "data": {"orders": [o for o in self.orders.values() if o["status"] == "NEW"]}}
         return {"code": 0, "data": {"order": self.orders.get((extra or {}).get("orderId"), {})}}
@@ -175,6 +178,7 @@ def independence() -> None:
         core.manage()
         check("a stuck close blocks nothing else", f is not None and e.id in core.lots and len(core.lots) == 3)
         ex.fail = None
+        core._last_repair = 0.0
         core.repair()
         check("the stuck close completes on the next pass", c.id not in core.lots and len(core.lots) == 2)
 
@@ -182,6 +186,28 @@ def independence() -> None:
         g = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("bb"), 3))
         check("a lot that cannot be protected is closed at once", g is None and len(core.lots) == 2)
         ex.fail = None
+
+        ex.positions = [{"symbol": "AAA-USDT", "positionSide": "LONG", "positionAmt": "500"},
+                        {"symbol": "BBB-USDT", "positionSide": "LONG", "positionAmt": str(sum(
+                            x.qty for x in core.lots.values() if x.symbol == "BBB-USDT" and x.side == "LONG"))}]
+        core.scan_foreign()
+        check("a foreign position is detected, our own quantity is not",
+              core.foreign == {("AAA-USDT", "LONG")}, str(core.foreign))
+
+        x = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("macd", 3), 4))
+        y = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("sar", 3), 4))
+        ex.orders[x.sl_oid].update(status="FILLED", avgPrice=99.4)
+        sells = sum(1 for o in ex.orders.values() if o["type"] == "MARKET" and o["side"] == "SELL")
+        core.close_lot(x, "sl")
+        check("a lot whose stop already filled sends no second close",
+              sells == sum(1 for o in ex.orders.values() if o["type"] == "MARKET" and o["side"] == "SELL")
+              and x.id not in core.lots and y.id in core.lots)
+        check("it settles at the exchange fill price", closed[-1]["exit"] == 99.4 and x.tp_oid not in ex.resting())
+        ex.orders[y.sl_oid].update(status="FILLED", avgPrice=99.5)
+        before = ex.resting()
+        core._move_stop(y, y.entry * 0.999)
+        check("moving an already filled stop settles the lot and leaves no order behind",
+              y.id not in core.lots and not (ex.resting() - before))
 
         core.save_state()
         again = make(ex, os.path.join(d, "lots.json"), closed)

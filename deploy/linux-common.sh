@@ -129,6 +129,7 @@ ensure_base_packages() {
   redis="redis-server"
   [[ "$kind" != apt ]] && redis="redis"
   pkg_install_missing ca-certificates curl git rsync python3 "$redis" python3-numpy gcc
+  [[ "$kind" == apt ]] && { pkg_install_missing python3-websocket || true; }
   if [[ "$kind" == apt ]]; then
     pkg_install_missing gnupg redis-tools python3-venv || true
   fi
