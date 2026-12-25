@@ -322,7 +322,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreAutoHours: 24,
   coreAutoMinPf: 1.05,
   coreMicroStepMax: 3,
-  coreMicroBasePf: 0.8,
+  coreMicroBasePf: 1.27,
   coreConfirmTfs: [5, 15, 60],
   coreConfirmStepMax: 8,
   coreWindows: [

@@ -311,8 +311,8 @@ def micro_base_floor() -> None:
     now = 2_000 * ce.HOUR_MS
     ex = np.arange(now - 60 * 60_000, now, 60_000, dtype=np.int64)
     net = np.where(np.arange(len(ex)) % 2, 0.0009, -0.001)  # PF 0.9
-    check("Micro passes Base at PF 0.9 but no later stage", ce.judge(ex, net, cfg, now, 1.27, cfg.micro_base_pf)[0] != "net"
-          and ce.judge(ex, net, cfg, now, 1.27, cfg.micro_base_pf)[0] is not None and ce.judge(ex, net, cfg, now, 1.27)[0] == "net")
+    check("a Base floor under 1 lets PF 0.9 pass Base but no later stage", ce.judge(ex, net, cfg, now, 1.27, 0.8)[0] != "net"
+          and ce.judge(ex, net, cfg, now, 1.27, 0.8)[0] is not None and ce.judge(ex, net, cfg, now, 1.27)[0] == "net")
 
 
 def timeframe_confirmation() -> None:

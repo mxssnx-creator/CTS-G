@@ -90,8 +90,9 @@ class CoreConfig:
     # short TP steps lose after costs except for these (scripts/sim/research_steps.py)
     # Micro: thin RSI / PSAR / ADX settings, traded only on TP steps up to this
     micro_step_max: int = 3  # 0 = off
-    # Micro may enter Base losing a little; Main and Real still have to pass it
-    micro_base_pf: float = 0.8
+    # Micro's own Base floor; with the trend check 1.27 read best on the worst
+    # of three periods (below 1 only helped without the check)
+    micro_base_pf: float = 1.27
     # small TP steps on short lanes only trade with the trend of these timeframes
     confirm_tfs: Tuple[int, ...] = (5, 15, 60)  # () = off
     confirm_step_max: int = 8
