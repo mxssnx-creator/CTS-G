@@ -2,6 +2,12 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-24 (night), owner: "Thats a correct good result .. note it as stable and for later relevance to keep success."** The stable reference is the volume-shock family on hourly candles
+  (`server/pulse/hour_book.py`, 416 Sets, stages Base last 30 -> Main last 15 -> Real last 15, each asking for a WEAK window, PF under 1): delivered PF Base 1.415 / 141,802 orders ->
+  Main 1.614 / 65,842 -> Real 1.823 / 35,048 -> **Exec 2.269 / 18,533**, positive hours 49.6 %, 80 symbols, two years; per entry 1.84. Never change its signals, stops or lanes without
+  `scripts/hour_sim.py --check docs/verification/volume-shock-reference.json` as the "before" and all three figures at least as good on every period. Read its limits with it
+  (`docs/verification/volume-shock-20261224.md`): the lanes were chosen on this period, the newest 3.5 months are at 1.01, one crash week carries about half of the net. Replay only so far:
+  no live engine opens these Sets yet.
 - **2026-12-24 (night), owner: "always keep functional and successful states, improve, never make them worse again: high PF, high order count, hourly success percentage."**
   General rule for every setting, indication, gate and stage: before a change ships, the state it replaces is measured on the same data, and the change ships only when
   (1) the PF, (2) the order count and (3) the **share of positive hours** are each at least as good, on every period read; all three stand next to each other in every report.
