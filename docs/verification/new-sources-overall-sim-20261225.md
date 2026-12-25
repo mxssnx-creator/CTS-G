@@ -53,7 +53,9 @@ New: step + side last 3000 >= 1.4 -> side last 1500 >= 1.2; the same gate -> all
 - Order-path bans ("over 20 error code 109421 / 101205 in 8 minutes") are account-wide. **The 109421 ones were ours:** BingX does not find a working stop or
   target by its id ("order not exist"), and the engine read those of ten parts on every pass; each ban held entries and closes for up to 8 minutes. Our error log wrote equal answers at most every 8 s, which hid the
   number (it counts them now, `unwritten`). They are read from the symbol's order list instead: no error, one request for all parts, and a fired order carries our id as `triggerOrderId` (`Pulse.control_row`).
-  The positions had their stops and targets at the venue all the time. 101205 is not in our log; it comes from the account's other user.
+  The positions had their stops and targets at the venue all the time.
+  The second source was a circle: an entry our own client held back during a ban stayed "unknown" although nothing had been sent; 22 of them were asked for on every pass, renewed the ban and kept their symbol and side
+  taken. A held-back order is a refused one now, and a lost answer is settled by the order list (there with its fill, or not there after 60 s: it never was). 101205 is not in our log; it comes from the account's other user.
 
 ## 5. No count limits
 

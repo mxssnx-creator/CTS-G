@@ -1129,6 +1129,12 @@ def lift_report(agg: Dict[str, float]) -> Dict[str, Any]:
             "basis": "settled Set parents; returns on the original base notional; per-order PF, not USDT"}
 
 
+def never_sent(reply: Dict[str, Any]) -> bool:
+    """A refused order that is certainly not at the venue: it said no, or our own client held it back while the order path cools (`cooled`). Kept as unknown, such orders were asked for on
+    every pass, and the "order not exist" answers renewed the ban that had held them back (x02 2026-12-25: 22 of them)."""
+    return reply.get("code") != 0 and (bool(reply.get("cooled")) or (not reply.get("error") and reply.get("code") != -1))
+
+
 class Pulse:
     def __init__(self, api: FastBingX, contracts: Dict[str, Contract]) -> None:
         self.api = api
@@ -4721,7 +4727,7 @@ class Pulse:
                     intents.pop(order_cid, None)
                     return {"code": -2, "msg": "Exec intent could not be persisted"}
             response = self.api.post("/openApi/swap/v2/trade/order", _entry_body(order_qty, order_cid))
-            if exec_lane_id and not self.ok(response) and not response.get("error") and response.get("code") != -1:
+            if exec_lane_id and never_sent(response):
                 self.clear_exec_intent(order_cid)
             return response
 
@@ -4735,7 +4741,7 @@ class Pulse:
                 r = submit_entry(qty, cid)
                 self.did_io = True
         if not self.ok(r):
-            if relate_receipt and not r.get("error") and r.get("code") != -1:
+            if relate_receipt and never_sent(r):
                 relate.release(cid)   # definite refusal; an unknown transport outcome stays reserved
             msg = str(r.get("msg") or "")
             m = re.search(r"maximum leverage[^\d]*(\d+)", msg, re.I)
@@ -4794,7 +4800,7 @@ class Pulse:
                         self.did_io = True
                         msg = str(r.get("msg") or "")
             if not self.ok(r):
-                if relate_receipt and not r.get("error") and r.get("code") != -1:
+                if relate_receipt and never_sent(r):
                     relate.release(cid)
                 msg = str(r.get("msg") or "")
                 short = short_api_msg(msg)
@@ -4806,7 +4812,7 @@ class Pulse:
                 if "order size" in low or "available amount" in low:
                     self.cooldown[sym] = time.time() + 60.0
                     self.cooldown["__book__"] = time.time() + 20.0
-                if r.get("error") or r.get("code") == -1:
+                if not never_sent(r):
                     # transport failure: the order may have filled. Adopt the position if it shows up.
                     if not hasattr(self, "unknown_entry"):
                         self.unknown_entry = {}
@@ -4964,24 +4970,40 @@ class Pulse:
             return False
         return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
 
+    def listed_orders(self, symbol: str) -> Optional[List[Dict[str, Any]]]:
+        """The symbol's newest orders at BingX (filled, fired, cancelled; at most 500 of seven days), one request for everything asked within a second. None: unread, or another venue."""
+        if not getattr(self.__dict__.get("api"), "LISTS_FIRED_ORDERS", False):
+            return None
+        now, lists = time.monotonic(), self.__dict__.setdefault("_fired", {})
+        if symbol not in lists or now - lists[symbol][0] > 1.0:
+            reply = self.api.get("/openApi/swap/v2/trade/allOrders", {"symbol": symbol, "limit": 500})
+            data = reply.get("data") if isinstance(reply, dict) and self.ok(reply) else None
+            rows = data.get("orders") if isinstance(data, dict) else None
+            lists[symbol] = (now, [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None)
+        return lists[symbol][1]
+
+    def sent_order(self, symbol: str, cid: str, at: float) -> Dict[str, Any]:
+        """What became of an entry whose answer is unknown. Asked by its client id an order that never arrived answers "order not exist", which counts towards the ban of the order path; the
+        order list tells it without an error: there with its fill, or not there a minute later, and then it never was."""
+        rows = self.listed_orders(symbol)
+        if rows is None:
+            return self.confirmed_order({}, symbol, cid)
+        row = next((r for r in rows if str(r.get("clientOrderId") or r.get("clientOrderID") or "").lower() == cid.lower()), None)
+        if row is not None:
+            return self.confirmed_order(row, symbol, cid)
+        return {"executedQty": "0", "avgPrice": "0", "notExist": True} if len(rows) < 500 and time.time() - at > 60.0 else {"executedQty": None, "avgPrice": None, "fillUnconfirmed": True}
+
     def control_row(self, symbol: str, oid: str) -> Dict[str, Any]:
         """The venue's answer for one of our stop / target orders. BingX does not find a WORKING one by its id: it answers "order not exist" (109421), and 20 of those in 8 minutes ban the whole
         order path, closes included (x02 2026-12-25: ten parts read on every pass held every order for 8 minutes at a time). Its order list answers without an error and holds a fired order
         under a new id with ours as triggerOrderId; an order in neither form is still working. Without the list one id is asked for at most every 30 s."""
         now, unknown = time.monotonic(), {"code": 109421, "msg": "order not exist", "error": True}
-        if getattr(self.__dict__.get("api"), "LISTS_FIRED_ORDERS", False):
-            lists = self.__dict__.setdefault("_fired", {})
-            if symbol not in lists or now - lists[symbol][0] > 1.0:
-                reply = self.api.get("/openApi/swap/v2/trade/allOrders", {"symbol": symbol, "limit": 500})
-                data = reply.get("data") if isinstance(reply, dict) and self.ok(reply) else None
-                rows = data.get("orders") if isinstance(data, dict) else None
-                lists[symbol] = (now, rows if isinstance(rows, list) else None)
-            rows = lists[symbol][1]
-            for row in rows or ():
-                if isinstance(row, dict) and oid in (real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId"))):
-                    return {"code": 0, "data": {"order": {**row, "orderId": oid}}}
-            if rows is not None and len(rows) < 500:
-                return unknown
+        rows = self.listed_orders(symbol)
+        for row in rows or ():
+            if oid in (real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId"))):
+                return {"code": 0, "data": {"order": {**row, "orderId": oid}}}
+        if rows is not None and len(rows) < 500:
+            return unknown
         waits = self.__dict__.setdefault("_unknown_orders", {})
         if now < waits.get(oid, 0.0):
             return unknown
@@ -6883,7 +6905,7 @@ class Pulse:
             self.did_io = True
             self.block_last_emit = now
             if not self.ok(r):
-                if not r.get("error") and r.get("code") != -1:
+                if never_sent(r):
                     pos.block_pending = {}   # definite venue rejection, no fill
                     self.save_open_book()
                 return
@@ -7654,7 +7676,7 @@ class Pulse:
                 continue
             if time.time() - intent["at"] < 2.0:
                 continue
-            row = self.confirmed_order({}, intent["symbol"], cid)
+            row = self.sent_order(intent["symbol"], cid, float(intent["at"]))
             if executed_qty(row) == 0:
                 self.clear_exec_intent(cid)
         if not live_rows and self.open:
@@ -7708,7 +7730,7 @@ class Pulse:
                 for client_id, intent in list(pending.items()):
                     if intent["symbol"] != sym or intent["side"] != side:
                         continue
-                    reply = self.confirmed_order({}, sym, client_id)
+                    reply = self.sent_order(sym, client_id, float(intent["at"]))
                     filled = executed_qty(reply) or 0.0
                     if filled > 0 and abs(filled - qty) <= max(1e-12, qty * 1e-8):
                         recovered_exec = (client_id, intent, reply)
@@ -7732,7 +7754,7 @@ class Pulse:
                 ours = None                 # the venue holds more than the parts: the rest is an entry whose answer was lost
                 qty = qty - sum(p.qty for p in self.parts(sym, side))
                 recovered_exec = next(((cid_, intent_, row_) for cid_, intent_ in list(pending.items()) if intent_["symbol"] == sym and intent_["side"] == side
-                                       for row_ in (self.confirmed_order({}, sym, cid_),)
+                                       for row_ in (self.sent_order(sym, cid_, float(intent_["at"])),)
                                        if abs((executed_qty(row_) or 0.0) - qty) <= max(1e-12, qty * 1e-8)), None)
                 if recovered_exec is None:
                     self.last_error = f"unattributed position increase ignored: {sym} {side}; waiting for exact own fills"

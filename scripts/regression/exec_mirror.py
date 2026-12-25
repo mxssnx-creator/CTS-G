@@ -197,6 +197,76 @@ def sums():
     return ok, f"half fills {partial}; restart keeps every part {same}; one target filled -> {got}; foreign quantity stays outside the book: {n} part, book {book}, venue {held}"
 
 
+class ListVenue(HedgeVenue):
+    """BingX: a working stop or an order that never arrived is "not exist" by id, the order list names every finished one; `cool` = our own client holds the order path back."""
+    LISTS_FIRED_ORDERS = True
+
+    def __init__(self):
+        super().__init__()
+        self.cool, self.vanish, self.unknown, self.lists = False, False, 0, 0
+
+    def post(self, path, body):
+        if path.endswith("/trade/order") and self.cool:
+            return {"code": 101209, "msg": "cooling", "error": True, "cooled": True}
+        if path.endswith("/trade/order") and self.vanish:
+            return {"code": -1, "error": True, "msg": "timeout"}
+        return super().post(path, body)
+
+    def get(self, path, extra=None):
+        if path.endswith("/trade/allOrders"):
+            self.lists += 1
+            return {"code": 0, "data": {"orders": [dict(o) for o in self.orders.values() if o["status"] != "NEW"]}}
+        reply = super().get(path, extra)
+        if path.endswith("/trade/order") and (reply.get("code") or reply["data"]["order"]["status"] == "NEW"):
+            self.unknown += 1
+            return {"code": 109421, "msg": "order not exist"}
+        return reply
+
+
+@check("an-order-held-back-or-lost-never-floods-the-venue-with-unknown-ids")
+def held_back():
+    """Found live on x02 (2026-12-25): entries our own client held back during a ban stayed "unknown" (22 of them), were asked for on every pass and renewed the ban; their slots stayed taken."""
+    def held():
+        venue = ListVenue()
+        venue.cool = True
+        p, sets = _pulse(venue, (1, 1))
+        _enter(p)
+        kept = len(p.exec_intents), len(p.__dict__.get("unknown_entry") or {})
+        venue.cool = False
+        p.cooldown.clear()
+        _enter(p)
+        return kept, len(p.open), venue.unknown
+
+    def lost():
+        venue = ListVenue()
+        venue.lose = {2}
+        p, sets = _pulse(venue, (1, 1))
+        _enter(p)
+        for i in p.exec_intents.values():
+            i["at"] -= 5
+        p.__dict__.pop("_fired", None)
+        p.adopt_exchange_positions()
+        return len(p.open), len(p.exec_intents), venue.unknown
+
+    def never():
+        venue = ListVenue()
+        venue.vanish = True
+        p, sets = _pulse(venue, (1, 1))
+        _enter(p)
+        out = []
+        for age in (5, 70):
+            for i in p.exec_intents.values():
+                i["at"] = time.time() - age
+            p.__dict__.pop("_fired", None)
+            before = len(p.exec_intents)
+            p.adopt_exchange_positions()
+            out.append((before, len(p.exec_intents)))
+        return out, venue.unknown, venue.lists
+    a, b, c = _isolated(held), _isolated(lost), _isolated(never)
+    ok = a == ((0, 0), 2, 0) and b == (2, 0, 0) and c[0][0][0] == c[0][0][1] > 0 and c[0][1][1] == 0 and c[1] == 0 and c[2] == 2
+    return ok, f"held back: open requests and unknown entries {a[0]}, then parts {a[1]}, unknown answers {a[2]}; lost answer: parts, open requests, unknown answers {b}; never arrived: requests before / after 5 s and 70 s {c[0]}, unknown answers {c[1]} with {c[2]} lists"
+
+
 @check("a-lost-entry-answer-becomes-its-own-part")
 def lost():
     def run():
