@@ -319,7 +319,7 @@ class HourLive:
             s = self.book.sets[row.set_i]
             groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour), []).extend([s.id] * (volume * row.volume))
         if self.book.agree:                                          # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
-            groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= self.book.agree * max(1, volume)}
+            groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= self.book.agree * max(1, volume) and (not self.book.agree_lanes or self.book.agreed.get(key))}
         own = lambda target: 0 if target else self.book.hold * self.tf // 60
         return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, own(target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf)
                 for (symbol, side, stop, target, hour), ids in sorted(groups.items())]

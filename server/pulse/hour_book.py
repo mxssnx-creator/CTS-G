@@ -28,7 +28,7 @@ Carrying on (`carry`, owner: "bei 0/0/0 alle direkt weiter plus die zusätzliche
 do so at Real and later, so these stages hold all Sets of the one before and those their windows made. Base and Main always judge.
 
 Agreement (`agree` N, for an account too small for every volume; absent = every volume). Live opens a position with ONE volume, and only when at least N orders of the parallel chains ask for it. The book
-itself, its windows and its figures stay the same. Measured with 140 chains: the more orders agree, the higher the PF of the position counted once.
+itself, its windows and its figures stay the same. `agreeLanes` are windows over those positions (last N per stop and direction, direction, coin, all), read like every lane; one open lane lets it open. Measured with 140 chains: the more orders agree, the higher the PF of the position counted once.
 
 Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
 passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
@@ -214,6 +214,22 @@ class _Round:
             self.sum, self.count = 0.0, 0
 
 
+PLACES = {"symbol": lambda k: k[0], "symbol+side": lambda k: k[:2], "symbol+stop+side": lambda k: k[:3], "stop+side": lambda k: k[1:3], "side": lambda k: k[1], "all": lambda k: 0}
+
+
+def agree_lanes_of(raw: Any) -> Tuple[Tuple[int, float, bool, str], ...]:
+    """`agreeLanes` [{"n": 50, "below": 1.0, "by": "stop+side"}, ...]: windows over the positions enough chains agreed on, as (length, bound, asks for a weak result, scope). One open lane is enough."""
+    out = []
+    for x in raw if isinstance(raw, (list, tuple)) else ():
+        if not isinstance(x, dict) or type(x.get("n")) is not int or not 1 <= x["n"] <= 500 or x.get("by", "side") not in PLACES:
+            continue
+        weak = "below" in x
+        bound = x.get("below") if weak else x.get("atLeast")
+        if isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
+            out.append((x["n"], float(bound), weak, x.get("by", "side")))
+    return tuple(out)
+
+
 def rounds_of(raw: Any) -> Tuple[Tuple[str, int, int, str], ...]:
     """[{"by": "stop+side", "n": 12, "levels": 3, "from": "main"}, ...] as (scope, block length, highest level, the stage whose results count); unreadable entries are left out."""
     out = []
@@ -337,7 +353,7 @@ class HourBook:
         self.target = {1: math.inf, -1: math.inf} if cfg.get("target") is False else dict(TARGET)
         self.volumes = _numbers(cfg.get("volumes"), VOLUMES, 1.0, 1000.0)
         wide = _numbers(cfg.get("stopVolumes"), self.volumes, 1.0, 1000.0)                                # the trailing Sets' own multiples
-        steps = [int(x) for x in _numbers(cfg.get("steps"), (), 1, 50)]
+        steps = [int(x) for x in _numbers(cfg.get("steps"), (), 1, 100)]
         stops = () if steps and cfg.get("stops") == [] else _numbers(cfg.get("stops"), tuple(STOPS), 0.3, 30.0)
         off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
         self.tf = cfg.get("tf") if cfg.get("tf") in FRAMES else 60
@@ -366,6 +382,10 @@ class HourBook:
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
         self.agree = cfg["agree"] if type(cfg.get("agree")) is int and 0 < cfg["agree"] <= 100000 else 0        # live: one volume for a position at least so many orders agree on, none under it
+        self.agree_lanes = agree_lanes_of(cfg.get("agreeLanes")) if self.agree else ()
+        self.agreed: Dict[Tuple[str, int, float, float, int], bool] = {}      # open positions enough orders agree on (symbol, side, stop, target, entry hour) -> a lane let it open
+        self._after: Dict[Any, deque] = {}                                    # (lane, scope) -> net of its newest positions, the ones that did not open too
+        self.agreements = [0, 0.0, 0.0]                                       # those that opened and closed, with their adds: positions, gains, losses
         self.trail = trail_of(cfg.get("trail"))
         self.pretest = pretest_of(cfg.get("pretest"))
         self._pretests = [pretest_of(x["pretest"]) if "pretest" in x else self.pretest for x in part_of.values()]
@@ -383,7 +403,8 @@ class HourBook:
         at = {key: n for n, key in enumerate(part_of)}
         part = lambda s: at.get((GROUPS[s.group], s.range), s.group)
         quiet = {str(p) for p in cfg.get("paperOnly") or () if isinstance(p, str)} if isinstance(cfg.get("paperOnly"), (list, tuple)) else set()
-        self.paper = [not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
+        trade = set(_numbers(cfg.get("tradeSteps"), (), 1, 100))           # the TP steps that may open orders; every other step is judged on paper all the same. Empty = all
+        self.paper = [s.step > 0 and bool(trade) and s.step not in trade or not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
         self.part = [part(s) for s in self.sets]                       # whose lanes, windows and pre-test: its group's or its range's
         self._bound: Dict[Tuple[int, int, bool], Tuple[int, float]] = {(s.signal, s.side, s.step > 0): self._pretests[k] for s, k in zip(self.sets, self.part) if self._pretests[k][0]}
         self.least = min((s.volume for s in self.sets), default=math.inf)
@@ -657,7 +678,39 @@ class HourBook:
             self.hours[0] += 1
             self.hours[1] += math.fsum(done) > 0
         self.hour = hour
+        if self.agree:
+            self._agree(opened, closed)
         return opened, closed
+
+    def _agree(self, opened: Sequence[Order], closed: Sequence[Closed]) -> None:
+        """The positions of a small account: every one enough orders agree on is followed to its end, and one opens when a lane reads the wanted result in the ones that closed before."""
+        at = lambda row: (row.symbol, self.sets[row.set_i].side, self.sets[row.set_i].stop, self.sets[row.set_i].target, row.entry_hour)
+        for row in closed:
+            took = self.agreed.pop(at(row), None) if row.volume else None         # its orders share entry, stop and target, so they close together
+            if took is None:
+                continue
+            for k, (n, _, _, by) in enumerate(self.agree_lanes):
+                self._after.setdefault((k, PLACES[by](at(row))), deque(maxlen=n)).append(row.net)
+            if took:
+                nets = [row.net] + ([row.add] * self.block[1] if row.add is not None else [])
+                self.agreements[0] += 1
+                self.agreements[1] += sum(x for x in nets if x > 0)
+                self.agreements[2] -= sum(x for x in nets if x < 0)
+        count: Dict[Tuple[str, int, float, float, int], int] = {}
+        for row in opened:
+            if row.volume:
+                count[at(row)] = count.get(at(row), 0) + row.volume
+        for key, n in count.items():
+            if n >= self.agree:
+                self.agreed[key] = not self.agree_lanes or any(self._reads(k, key) for k in range(len(self.agree_lanes)))
+
+    def _reads(self, k: int, key: Tuple[str, int, float, float, int]) -> bool:
+        _, bound, weak, by = self.agree_lanes[k]
+        nets = self._after.get((k, PLACES[by](key)), ())
+        if not nets:
+            return weak
+        gain, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0)
+        return gain < bound * loss if weak else gain >= bound * loss
 
     def _judge(self, hour: int) -> None:
         """The pre-test of a new day: gains against losses of every paper order that closed within the days before it, whatever the stages said. Without an order there is nothing to refuse."""
@@ -742,6 +795,7 @@ class HourBook:
         out["hours"], out["hoursPositive"] = self.hours
         if self.agree:
             out["agree"] = self.agree
+            out["agreement"] = {**figures([self.agreements]), "lanes": [f"last {n} {'under' if weak else 'at least'} {bound:g} {by}" for n, bound, weak, by in self.agree_lanes]}
         if self.block[1]:
             n, gain, loss = self.added
             out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}

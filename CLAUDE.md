@@ -2,6 +2,15 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (newest), owner: "start x01 with working configs", "Immer max leverage verwenden und min vol factor", "Axis, Block enabled", "Allgemeine, ordinary / general progressionen laufen lassen", "Order kennung ändern", "1 min buch nur für lower TP steps".**
+  Record: section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. **x01 runs on the mainnet since 18:58 UTC (1.62 USDT).** Every order is the venue's smallest, at the contract's highest leverage, volume factor 0.05.
+  **`hourSets.agree` 100 with `agreeLanes`** (last 40 - 100 of the same direction under PF 1, one open lane is enough): two years on its 22 coins PF 2.06 on 1,135 positions, 90 other coins 2.12, without the windows 1.54 / 1.82. **30-minute
+  book: only TP steps 50 / 75 / 100 trade (`tradeSteps`)**, over 1 in almost every month on both coin groups; steps up to 18 lose, all are judged. **`packsOnPaper`: general and indications** run through every stage on x01 and open nothing
+  (executed PF 0.58 on 9,065 orders in 48 hours). Thirty days from 1.6 USDT: median x 3.1, but 35 % reach the 80 % halt; the
+  account is far too small for the strategy. 22 coins only, the others ask 4 - 16 USDT for one order. **Do not pick coins by their past PF:** the ones under 1 did better the week after, over 14, 30, 60 and 120 days.
+  **Another program trades the same mainnet account and signs with `Gx01` too:** the engine adopted its position. x01 signs with **`Gh01`** now (`PULSE_ORDER_TAG`, set by `scripts/ensure_x01.sh`); do not take it away.
+  The live book reads up to 730 days of hourly candles (a separate replay gives the same figures). The repo overlay of x01 is not the live one: the live one has the 22 coins and other floors.
+  **1-minute book:** TP steps 1 - 10, its trailing shocks on paper. None of 84,744 combinations holds a PF over 1 in all four cells there. **Control orders:** a left-over stop or target explains every part it closed.
 - **2026-12-25 (newest), owner: "Für Signals nur performende configs ... Short, Medium, Long", "range last ... erhöhe auf 1-10 step 1", "0/0/0 erst ab stage Real", "immer alle sets und orders prozessieren, keine limits ... low latency ... batch ... rate limit respect".**
   Record: sections 10 and 11 of `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
   **Last 1 - 10:** each N asking for a weak result is a path of its own beside all others (Signals per Set, symbol + side, signal + side, side; indications per Set, symbol + side, all; shock per side 1 - 5 and all 1 - 6). Do not add

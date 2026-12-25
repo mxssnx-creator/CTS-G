@@ -3429,6 +3429,8 @@ class SetBook:
         self.exec_all_sets = bool(ov.get("execAllSets", False))
         # execEnd: the End last-N, Pause and Next lanes on each Set's Exec stream (exec_lanes); every open lane is an order of its own. Needs execAllSets.
         self.exec_end = exec_lanes.config_of(ov.get("execEnd")) if self.exec_all_sets else ()
+        quiet = ov.get("packsOnPaper")                             # packs that run and are judged through every stage and open no order (execAllSets)
+        self.packs_on_paper = frozenset(p for p in quiet if isinstance(p, str)) if isinstance(quiet, (list, tuple)) else frozenset()
         self.config_gate_n = int(_num("configGateN", 5, 1, 200))
         self.config_gate_pf = _num("configGatePf", 1.0, 0.5, 3.0)
         self.config_gate_hours = _num("configGateHours", 24.0, 1.0, 72.0)
@@ -6126,6 +6128,8 @@ class SetBook:
     def exec_orders(self, pack: str, side: int) -> List[SetState]:
         """execAllSets: every validated Exec Set a signal of this pack and direction opens (each its own order, best rank first); with execEnd only a Set
         whose End / Pause / Next lanes open one. This is the last decision before the exchange: live mirrors the list."""
+        if pack in getattr(self, "packs_on_paper", ()):
+            return []
         with self._lock:
             return sorted((st for kind in SET_KINDS for st in self._eligible_exec(pack, kind, side) if st.exec_ends or not self.exec_end),
                           key=self.lane_rank_key, reverse=True)

@@ -1130,7 +1130,7 @@
         "tf": 30,
         "days": 120,
         "stops": [],
-        "steps": [1, 2, 3, 4, 6, 8, 12, 18, 25, 35, 50],
+        "steps": [1, 2, 3, 4, 6, 8, 12, 18, 25, 35, 50, 75, 100],
         "slRatios": [1, 2],
         "volumes": [3, 5, 8, 15],
         "modes": ["follow", "fade"],
@@ -1150,7 +1150,8 @@
           [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 8, "below": 1, "by": "exit+side"}]],
           [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 9, "below": 1, "by": "exit+side"}]],
           [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 10, "below": 1, "by": "exit+side"}]]
-        ]
+        ],
+        "tradeSteps": [50, 75, 100]
       }
     ]
   }

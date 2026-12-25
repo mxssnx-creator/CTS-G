@@ -12,7 +12,7 @@ import tempfile
 import time
 import types
 
-from common import ROOT
+from common import ROOT, overlay
 import hour_book as hb
 import hour_live as hl
 import pulse_trader as pt
@@ -1168,6 +1168,61 @@ def a_small_account_opens_what_enough_chains_agree_on():
     return ok, f"every volume {plain[0]}, five must agree {five[0]}, adds {five[1]}"
 
 
+def a_pack_on_paper_is_judged_and_opens_nothing():
+    """`packsOnPaper`: the pack keeps its Sets and its valid ones, only the list live mirrors is empty; the other packs are untouched and a broken value changes nothing."""
+    from set_engine import SetBook
+    out = {}
+    for name, raw in (("none", None), ("general", ["general"]), ("bad", "general")):
+        b = SetBook()
+        b.load({**overlay(), "stageLastN": {"enabled": True}, "execAllSets": True, **({} if raw is None else {"packsOnPaper": raw})})
+        b.lane_rank_key = lambda st: st.id
+        b._eligible_exec = lambda pack, kind, side, b=b: [s for s in b.sets.values() if s.pack == pack and s.kind == kind and s.side in (0, side)]
+        out[name] = (len(b.sets), *(len(b.exec_orders(pack, 1)) for pack in ("general", "indications")))
+    ok = out["none"] == out["bad"] and min(out["none"]) > 0 and out["general"] == (out["none"][0], 0, out["none"][2])
+    return ok, f"Sets, orders of general, of indications: {out}"
+
+
+def agreed_positions_have_windows_of_their_own():
+    """`agreeLanes`: a position enough orders agree on opens when one of the windows over the earlier ones reads the wanted result. Against a plain reading of the whole list, on random orders;
+    the ones that did not open count in the windows too, a later close never moves an entry, and live opens exactly those. A TP step outside `tradeSteps` is judged and opens nothing."""
+    rng = random.Random(5)
+    spec = [{"n": 4, "below": 1.0, "by": "stop+side"}, {"n": 3, "atLeast": 1.5, "by": "symbol"}]
+    book = hb.HourBook({"enabled": True, "agree": 5, "agreeLanes": spec + [{"n": 0, "below": 1}, {"n": 5, "by": "side"}, {"n": 5, "below": 1, "by": "signal+side"}]})
+    sets = [i for i, s in enumerate(book.sets) if s.stop in (3.0, 5.0)][:24]
+    history, running, wrong, opened_n = [], [], 0, 0
+    live = hl.HourLive("", lambda b: [], tf=60)
+    live.book = book
+    pf = lambda nets: (sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0))
+    for hour in range(1, 400):
+        done = [x for x in running if x["end"] <= hour]
+        running = [x for x in running if x["end"] > hour]
+        closed = [hb.Closed(i, x["key"][0], x["key"][4], hour, x["net"], 3, "sl", None, -1, v) for x in done for i, v in x["orders"]]
+        history += done
+        taken, rows = {x["key"][:4] for x in running}, {}
+        for i in rng.sample(sets, 5):
+            s, symbol = book.sets[i], rng.choice("AB")
+            key = (symbol, s.side, s.stop, s.target, hour)
+            if key[:4] not in taken:
+                rows.setdefault(key, []).append((i, rng.choice((0, 2, 3, 6))))
+        fresh = [hb.Order(i, k[0], hour, 100.0, 0.03, 240, (3,), v) for k, v_ in rows.items() for i, v in v_]
+        book._agree(fresh, closed)
+        for key, orders in rows.items():
+            if sum(v for _, v in orders) < 5:
+                wrong += key in book.agreed
+                continue
+            a = [x["net"] for x in history if x["key"][1:3] == key[1:3]][-4:]
+            b = [x["net"] for x in history if x["key"][0] == key[0]][-3:]
+            want = not a or pf(a)[0] < pf(a)[1] or bool(b) and pf(b)[0] >= 1.5 * pf(b)[1]
+            wrong += book.agreed.get(key) is not want
+            opened_n += want
+            wrong += want is not (key[:3] in {(b.symbol, b.side, b.stop) for b in live.bundles(fresh)})
+            running.append({"key": key, "orders": [(i, v) for i, v in orders if v], "end": hour + rng.randint(1, 9), "net": rng.choice((-1.0, -0.5, 0.4, 1.3))})
+    steps = hb.HourBook({"enabled": True, "tf": 30, "stops": [], "steps": [3, 50, 100], "slRatios": [1], "tradeSteps": [50, 100]})
+    quiet = {s.step for s, paper in zip(steps.sets, steps.paper) if paper}
+    ok = not wrong and len(book.agree_lanes) == 2 and 50 < opened_n < len(history) + len(running) and quiet == {3} and {s.step for s in steps.sets} == {3, 50, 100}
+    return ok, f"{len(history) + len(running)} agreed, {opened_n} opened, {wrong} unlike the plain reading, in the book or live; steps on paper {quiet}"
+
+
 def the_new_sources_equal_their_plain_reading():
     """Supertrend, TEMA cross, wick rejection and narrow-range break, every candle of random series against loops written from their definitions; a later candle never moves an earlier state."""
     import signal_sources as ss
@@ -1274,6 +1329,8 @@ CHECKS = [
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
     ("hour-sets.an-engine-can-sign-with-a-tag-of-its-own", an_engine_can_sign_with_a_tag_of_its_own),
+    ("hour-sets.agreed-positions-have-windows-of-their-own", agreed_positions_have_windows_of_their_own),
+    ("hour-sets.a-pack-on-paper-is-judged-and-opens-nothing", a_pack_on_paper_is_judged_and_opens_nothing),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
     ("hour-sets.a-small-account-opens-what-enough-chains-agree-on", a_small_account_opens_what_enough_chains_agree_on),
     ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),

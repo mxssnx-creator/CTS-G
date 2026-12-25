@@ -215,7 +215,7 @@ They stay on, on paper.
 
 **x01, 1.62 USDT.** Every order is the venue's smallest one (about 2 USDT), at the contract's highest leverage. 22 of the 30 large coins are used; BTC, ETH, BNB, AAVE, AVAX, UNI, INJ and LTC ask 4 - 16 USDT for one order.
 The hourly book run on exactly these 22 for a year: N 100 PF 1.59 (748), 150 1.77 (417), **200 2.04 (268 orders; half years 1.42 and 2.38; long 2.88, short 1.18)**, 250 1.86 (177). Thirty days from 1.62 USDT, started
-every three days of the year: with N 200 66 % end in plus, median x 1.56, **16 % reach the 80 % halt**; with N 100 43 % do. N was chosen on this same year. On 5 USDT the halt was next to never reached.
+every three days of the year, hour alone and without the windows below: with N 200 66 % end in plus, median x 1.56, **16 % reach the 80 % halt**; with N 100 43 % do. N was chosen on this same year. On 5 USDT the halt was next to never reached.
 
 **1-minute book, only TP steps 1 - 10.** 84,744 combinations of shock size, pattern, step, stop and hold: none is over PF 1 in all four cells. The best chain (direction last 1000 at 1 -> own Set last 50 at 1.5 -> weak last 1) reads 0.79 / 0.97 /
 1.40 / 1.47 over four weeks of 30 coins, 0.93 together (21,001 orders); step 10 alone 1.12, step 1 0.57. So every step stays judged on paper behind the strict gate. The steps 12 - 18 left this book (the 30-minute one has them) and its
@@ -225,3 +225,27 @@ trailing shocks went on paper. A single print of hundreds of times the turnover 
 read as "closed by hand", which kept symbol and direction from opening for four hours, or left a part with a stop of a quantity it no longer had, refused for good. Now such a fill closes the parts it took at its price, one or several, or
 makes a part smaller and places its stop anew. The live test venue (`scripts/hour_live_sim.py`) audits every open position's stop and target after each candle: 0 faults in 43,900 controls, before 2 faults and 4 false closes.
 Check `hour-sets.a-left-over-order-explains-the-parts-it-closed`.
+
+**Windows over the agreed positions (`agreeLanes`).** Every position at least N orders agree on is followed to its end, opened or not; one opens when one of the windows over those that closed before it reads the wanted result. 1,200
+windows were read on 22 coins over two years and on 90 others over one, so the best ones carry selection. What speaks for them is the plateau: with N 100 and "the last n of the same direction under PF 1", n 40 - 150 all read
+2.05 - 2.94 and 1.74 - 2.51, against 1.54 and 1.82 without a window. Half years with n 50: 2.42 / 2.01 / 2.17 / 2.15 and 2.11 / 2.48. x01 runs n 40, 50, 60, 80 and 100 side by side: 1,135 positions at 2.06 (1.99 with the Block adds), the
+90 others 2.12. Engine and study agree (1,515 positions at 1.82 against 1,541 at 1.81 for the variant that was compared). Demanding a good last result instead of a weak one was worse everywhere.
+
+**30-minute book: only TP steps 50, 75, 100 trade (`tradeSteps`), all 13 go on being judged.** The earlier PF 6.03 on 202 orders (80 coins, 72 hours) was 199 orders of step 50. Over 130 days, by volume:
+
+| step | 30 coins | 90 coins | newest three 30-day blocks |
+|---|---|---|---|
+| 6 - 18 | 0.41 - 0.84 | 0.53 - 0.98 | |
+| 25 | 1.18 | 1.12 | 1.13 / 1.44 / 1.03, 1.19 / 1.26 / 0.59 |
+| 35 | 1.66 | 1.12 | 2.04 / 1.92 / 1.16, 1.11 / 1.05 / 1.34 |
+| **50** | 1.80 | 1.31 | 1.59 / 2.85 / 1.19, 1.25 / 1.22 / 1.39 |
+| **75** | 1.63 | 1.52 | 1.60 / 2.14 / 1.20, 1.54 / 1.41 / 1.85 |
+| **100** | 1.98 | 1.41 | 1.86 / 4.94 / 1.03, 1.50 / 1.48 / 1.74 |
+
+For x01 on its 22 coins: N 50 with the last 20 / 30 (all, direction) under 1: 602 positions in 130 days at 2.11; without the windows one month reads 0.72.
+
+**x01, thirty days from 1.6 USDT, starts inside the newest 125 days:** hour and 30 minutes together median x 3.1, 62 % end in plus, **35 % reach the 80 % halt**, about 159 orders; the hour alone (N 50) 71 % halt. From 20 USDT: no halt, 88 % in plus.
+One smallest order is larger than the whole account, so luck decides at this size; 20 USDT take that away.
+
+**General and indications (1-minute grid), 12 coins, 48 hours, x01 floors:** 9,065 orders, executed PF 0.58 (general 0.67, indications 0.53), net -978 % of one order: at two USDT an order twelve times the account. On x01 they run
+through every stage and open nothing (`packsOnPaper`); the switch is per pack.
