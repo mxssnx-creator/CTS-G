@@ -652,6 +652,63 @@ def a_part_that_left_gets_no_new_stop():
     return got == [(False, n, 0, ("sl", 98.0), 1.0, 1.0, 0.75, 0.25, True) for n in (0, 1)], f"moved, orders sent, stops left for it, booked, second part held, after a second, after a minute, taken, open: {got}"
 
 
+def trailing_stops_move_together():
+    """Eight parts on one side want a higher stop in the same pass. Two requests place the new stops and two take the old ones away, instead of sixteen; one part whose old stop fills on the
+    way, one the venue refuses and one whose answer is lost end exactly as they do one by one: no second stop for a part that left, the refused one alone, the lost one looked up."""
+    class Venue(HedgeVenue):
+        TRAIL_BATCH = 5
+        def __init__(self):
+            super().__init__()
+            self.cancels, self.late, self.refuse, self.lost = [], "", False, False
+        def batch_place(self, orders):
+            r = super().batch_place(orders)
+            if self.late:
+                self.trigger(self.late, 98.0)
+                self.late = ""
+            if self.refuse:
+                self.refuse = False
+                row = r["data"]["orders"][0]
+                self.orders[row["orderId"]]["status"] = "REJECTED"
+                r["data"]["orders"][0] = {"code": 101400, "msg": "stop price", "clientOrderID": row["clientOrderID"], "symbol": row["symbol"]}
+            return {"code": -1, "error": True, "msg": "timeout"} if self.lost else r
+        def batch_cancel(self, symbol, ids):
+            self.cancels.append(list(ids))
+            return {i for i in ids if self.delete("", {"orderId": i})["code"] == 0}
+    def run(case):
+        venue = Venue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour), SYM, 1, x, 240, hour, ("a",)) for x in (2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0)]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        parts = [next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles]
+        p.px[SYM] = venue.px = 110.0
+        old = {x.set_id: x.sl_oid for x in parts}
+        posts, first = len(venue.posts), max(parts, key=lambda x: 106.0 - x.sl)
+        venue.batches.clear()
+        venue.late = first.sl_oid if case == "late" else ""
+        venue.refuse, venue.lost = case == "refused", case == "lost"
+        for _ in range(4 if case == "refused" else 2):
+            p._trail_control_next = 0
+            for x in parts:
+                x.ctrl_sync_after = 0
+            for x in parts:
+                p.reconcile_control_requests(x)
+            p.flush_trails([(x, 106.0 - 0.1 * i) for i, x in enumerate(parts)])
+            venue.lost = False
+        level = {x.set_id: round(106.0 - 0.1 * i, 1) for i, x in enumerate(parts)}
+        stops = [o for o in venue.working() if o["type"].startswith("STOP")]
+        right = [x for x in parts if x.sl_oid != old[x.set_id] and venue.orders[x.sl_oid]["status"] == "NEW" and abs(float(venue.orders[x.sl_oid]["stopPrice"]) - level[x.set_id]) < 1e-9 and abs(x.sl - level[x.set_id]) < 1e-9]
+        named = {i for x in parts for i in (x.sl_oid, x.sec_sl_oid)}
+        unknown = [o for o in stops if o["orderId"] not in named]
+        return len(right), len(stops), len(unknown), [len(b) for b in venue.batches], len(venue.posts) - posts, len(venue.cancels), sum(bool(x.control_pending) for x in parts), first.sl_oid == old[first.set_id]
+    got = {case: _isolated(lambda: run(case)) for case in ("plain", "late", "refused", "lost")}
+    ok = (got["plain"] == (8, 8, 0, [5, 3], 0, 2, 0, False) and got["late"][:3] == (7, 7, 0) and got["late"][7] and got["refused"][:3] == (8, 8, 0) and got["refused"][4] == 1
+          and got["lost"][0] == 8 and got["lost"][6] == 0)
+    return ok, f"moved, stops working, unknown to the book, batches, single orders, cancel requests, pending, first part unmoved: {got}"
+
+
 def no_entry_on_the_wrong_account():
     """Wallet and hedge mode are read again while the engine runs: a one-way account, a mainnet wallet behind the demo and an account never read open nothing; one missed answer changes nothing."""
     def run():
@@ -925,7 +982,7 @@ def a_group_runs_its_paths_beside_the_books():
 
 def the_shipped_signals_are_judged_on_their_own_results():
     """Demo overlay: every path of the Signals starts with the configuration's own newest results (source x range x direction) at 1.2 or more, none is a path of the pooled book; each chain also runs
-    with three weak End windows beside it, and the group's volumes are the sum of its paths run alone."""
+    with three weak End windows beside it, the newest 1-10 results being weak is a path of its own per scope (owner 2026-12-25), and the group's volumes are the sum of its paths run alone."""
     with open(os.path.join(os.path.dirname(os.path.abspath(hb.__file__)), "overlay-bingx-x02.json"), encoding="utf-8") as f:
         cfg = {k: v for k, v in json.load(f)["hourSets"].items() if k != "frames"}
     book = hb.HourBook(cfg)
@@ -934,6 +991,8 @@ def the_shipped_signals_are_judged_on_their_own_results():
     first = [lane for p in mine for lane in p[0]]
     floors = all(lane[5] == "signal+side" and not lane[2] and lane[1] >= 1.2 and lane[0] >= 40 for lane in first)
     ends = [p for p in mine if len(p) == 3 and p[:2] in mine and p[2][0][2] and p[2][0][3] >= 1]
+    last = {(p[1][0][0], p[1][0][5] if len(p[1][0]) > 5 else "set") for p in mine if len(p) == 2 and p[1][0][1:5] in ((1.0, True), (1.0, True, 0, 1))}
+    every = all((n, by) in last for n in range(1, 11) for by in ("set", "symbol+side", "signal+side", "side"))
     history = _history(9, 1500, 8)
     small = {"enabled": True, "volumes": [3], "stops": [3], "block": False, "indications": {"rsi": True, "ema-trend": True, "ema-cross": True, "donchian": True, "obv-trend": True}}
     chain = [[{"n": 3, "atLeast": 0.7, "by": "signal+side"}], [{"n": 1, "below": 1}]]
@@ -941,7 +1000,7 @@ def the_shipped_signals_are_judged_on_their_own_results():
     row = lambda run: {(run[0].sets[r.set_i].id, r.symbol, r.entry_hour): r.volume for r in run[2] if run[0].sets[r.set_i].group == 2}
     all_, *one = (row(_runs({**small, "groups": {"signals": {"lanes": ps[0], "paths": ps[1:]}}}, history)) for ps in (paths, *([p] for p in paths)))
     adds = all(v == sum(o.get(k, 0) for o in one) for k, v in all_.items()) and set(all_) == {k for o in one for k, v in o.items()}
-    return (floors and not pooled & set(mine) and len(ends) == 33 and len(mine) == 44 and adds and all(sum(o.values()) for o in one),
+    return (floors and not pooled & set(mine) and len(ends) == 33 and len(mine) >= 80 and every and adds and all(sum(o.values()) for o in one),
             f"{len(mine)} paths, {len(ends)} with a weak End window; volumes {sum(all_.values())} = {[sum(o.values()) for o in one]}")
 
 
@@ -989,6 +1048,47 @@ def the_pretest_keeps_losing_indications_on_paper():
     off = [hb.pretest_of(x) for x in (None, 3, {"days": 0}, {"days": True}, {"days": 10, "atLeast": 0}, {"days": 10, "enabled": False})]
     ok = not bad and refused > 20 and kept > 20 and same and counted and set(off) == {(0, 0.0)} and "pretest" not in plain.report() and report["pretest"]["days"] == 10
     return ok, f"{len(opened)} orders, {bad} differ, {refused} refused, {kept} opened; paper orders the same {same}, counted {counted}, off today {len(report['pretest']['off'])} of {report['pretest']['configs']}"
+
+
+def ranges_paper_sets_and_carrying_on():
+    """(1) A group split into ranges: every range trades exactly as in a book that holds nothing but its own indications. (2) Distances and indications on paper open nothing; all other orders
+    and every paper order stay the same. (3) `carry` adds to a chain exactly the chains that let everything through from Real on, never at Base or Main."""
+    history = _history(8, 1700, 12)
+    lane = lambda n, by=None, **kw: [{"n": n, **kw, **({"by": by} if by else {})}]
+    a, b, c, d = lane(8, "side", atLeast=0.8), lane(5, "all", below=1.3), lane(4, below=1.2), lane(3, "side", below=1.5)
+    kinds, spans = ("move", "ema-trend"), ("short", "medium", "long")
+    def cfg(names, groups, **kw):
+        return {"enabled": True, "volumes": [2], "stops": [3, 5], "block": False, "lanes": [a, b], "indications": {k: list(names) for k in kinds}, "groups": groups, **kw}
+    key = lambda book, o: (book.sets[o.set_i].id, o.symbol, o.entry_hour)
+    def orders(conf):
+        book, opened, _ = _runs(conf, history)
+        return book, {key(book, o): o.volume for o in opened if book.sets[o.set_i].range}
+    test = {"days": 6, "atLeast": 0.9}
+    own = {"short": {"pretest": test}, "medium": {"lanes": [lane(6, "signal+side", below=1.4)]}, "long": {}}
+    book, split = orders(cfg(spans, {g: {"ranges": own} for g in ("indications", "signals")}))
+    _, whole = orders(cfg(spans, {}))
+    apart = {}
+    for name in spans:
+        apart.update(orders(cfg((name,), {}, **{k: v for k, v in own[name].items()}))[1])
+    wrong = sum(split[k] != v for k, v in apart.items()) + (set(split) != set(apart))
+    named = sorted(book.report()["groups"]["signals"]["ranges"])
+    base = cfg(spans, {}, paths=[[b, a]])
+    _, free = orders(base)
+    quiet, paper = orders({**base, "groups": {"indications": {"stops": [5]}}, "paperOnly": ["ema-cross", "ema-trend-short:L", 7]})
+    silent = lambda s: s.group == 1 and s.stop == 3 or s.pack == "ema-trend-short" and s.side > 0
+    ids = {s.id: silent(s) for s in quiet.sets}
+    held = sum(v > 0 for k, v in free.items() if ids[k[0]])
+    differ = sum(paper[k] != (0 if ids[k[0]] else v) for k, v in free.items()) + (set(free) != set(paper))
+    chain = lambda *stages: orders({**base, "lanes": list(stages), "paths": []})[1]
+    more, carried = orders({**base, "lanes": [a, b, c, d], "paths": [], "carry": True})
+    parts = [chain(a, b, c, d), chain(a, b, c), chain(a, b, d), chain(a, b)]
+    added = sum(v != sum(p[k] for p in parts) for k, v in carried.items())
+    early = sum(hb.CARRY in stage for path in more.paths for stage in path[:2])
+    zero = hb.lanes_of([a, [{"n": 0}]])[1]
+    ok = (not wrong and split != whole and named == ["long", "medium", "short"] and not differ and held > 20 and quiet.report()["paperOnly"] == sum(ids.values())
+          and not added and sum(carried.values()) > sum(parts[0].values()) and len(more.paths) == 4 and not early and zero == (hb.CARRY,))
+    return ok, (f"{len(split)} orders of {named}, {wrong} differ from each range alone, as one pool the same {split == whole}; {differ} differ with {sum(ids.values())} Sets on paper ({held} orders held back); "
+                f"carry: {len(more.paths)} chains, {added} differ, volume {sum(parts[0].values())} -> {sum(carried.values())}, at Base or Main {early}")
 
 
 def _bundles(book, history):
@@ -1101,6 +1201,8 @@ CHECKS = [
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
+    ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
+    ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),

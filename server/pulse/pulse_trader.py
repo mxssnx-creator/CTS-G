@@ -3243,7 +3243,24 @@ class Pulse:
                         continue
                     if not math.isfinite(actual) or actual <= 0:
                         continue
-                    for attr in (("sl_oid", "sec_sl_oid") if key == "sl" else ("tp_oid", "sec_tp_oid")):
+                    names = ("sl_oid", "sec_sl_oid") if key == "sl" else ("tp_oid", "sec_tp_oid")
+                    old = {real_oid(getattr(pos, attr, "")) for attr in names} - {"", oid}
+                    if old and not filled and self.quantity_controls_only():
+                        # the order whose answer was lost works: the one it replaces goes, or it would later close another part's quantity
+                        kept = []
+                        for x in sorted(old):
+                            setattr(pos, names[0], x)
+                            if not self.cancel_order(pos.symbol, x):
+                                kept.append(x)
+                        if kept and self.went_first(pos, key == "sl"):
+                            setattr(pos, names[0], oid)
+                            self.cancel_order(pos.symbol, oid)      # the old one had filled: the new one must not work for a part that left
+                            for attr in names:
+                                setattr(pos, attr, kept[0])
+                            pending.pop(key, None)
+                            changed = True
+                            continue
+                    for attr in names:
                         setattr(pos, attr, oid)
                     if key == "sl":pos.sl = pos.sec_sl = actual
                     else:pos.tp = pos.sec_tp = actual
@@ -4391,8 +4408,29 @@ class Pulse:
         if gap > limit:
             return False, f"{key_p} {best} is {gap * 100:.2f}% from {ref_px} (limit {limit * 100:.2f}%)"
         if math.isfinite(top_q) and top_q > 0 and top_q + 1e-12 < float(qty):
-            return False, f"top {key_q} {top_q} under the order {qty}"
+            deep, off = self.depth_price(sym, direction, float(qty), ref_px)
+            if not deep:
+                return False, f"top {key_q} {top_q} under the order {qty}, and the whole book does not hold it"
+            if off > limit:
+                return False, f"top {key_q} {top_q} under the order {qty}, the book fills it {off * 100:.2f}% away on average (limit {limit * 100:.2f}%)"
         return True, ""
+
+    def depth_price(self, sym: str, direction: int, qty: float, ref_px: float) -> Tuple[bool, float]:
+        """Whether the venue's book holds the whole order, and how far its average fill price would sit from the decision price. The best row alone refused 28 orders on one day of x02
+        (2026-12-25: an ETH order of 0.093 because the best row showed 0.01) that the rows right behind it fill at nearly the same price."""
+        try:
+            r = self.api.public("/openApi/swap/v2/quote/depth", {"symbol": sym, "limit": "100"})
+            data = r.get("data") if isinstance(r, dict) and str(r.get("code", 0)) == "0" else None
+            rows = [(float(x[0]), float(x[1])) for x in (data or {}).get("asks" if direction > 0 else "bids") or ()]
+        except Exception:
+            return False, 0.0
+        left, paid = qty, 0.0
+        for px, q in sorted((x for x in rows if x[0] > 0 and x[1] > 0 and math.isfinite(x[0] * x[1])), reverse=direction < 0):
+            paid += min(left, q) * px
+            left -= min(left, q)
+            if left <= qty * 1e-9:
+                return True, abs(paid / qty - ref_px) / ref_px
+        return False, 0.0
 
     def place(self, sym: str, direction: int, reason: str, conf: float, exec_set: str = "") -> None:
         """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
@@ -4695,7 +4733,7 @@ class Pulse:
             # the venue's book would fill this entry far from the decision price: send nothing, rest the symbol
             n_ = self.__dict__.setdefault("exec_n", {})
             n_["skippedThinBook"] = int(n_.get("skippedThinBook", 0)) + 1
-            self.cooldown[sym] = time.time() + THIN_BOOK_REST_S
+            self.cooldown[sym] = time.time() + (20.0 if hour_live.is_hour(exec_set) else THIN_BOOK_REST_S)      # an hour position is asked again while its entry window lasts, the book may fill up
             log(f"SKIP {sym} thin book: {book_why}", every=20.0, key=f"thin:{sym}")
             return
         # Entry is market-only. Nested SL/TP JSON on the same POST makes BingX
@@ -5719,9 +5757,152 @@ class Pulse:
         # The rule's stop holds here at once (the lane closes at it while the venue's order still sits farther out); the venue's orders follow at the pace it allows.
         pos.trail = held
         if side * (held - float(pos.sl or 0)) > 0 or not pos.sl_oid:
-            self.replace_sl(pos, held)
+            waiting = self.__dict__.get("_trails")
+            if waiting is None:
+                self.replace_sl(pos, held)
+            else:
+                waiting.append((pos, held))              # manage() moves the stops of this pass together
+
+    def flush_trails(self, waiting: List[Tuple[Position, float]]) -> int:
+        """Move the stops of one pass: up to TRAIL_BATCH new stops in one request, then the old ones cancelled symbol by symbol. One by one a stop took three round trips, about 2.3 s, and
+        150 positions more than five minutes after every hourly candle (x02 2026-12-25). The stop farthest behind goes first and takes the others of its symbol along. The rules are those
+        of replace_sl: the new stop works before the old one goes, an answer that is not certain stays pending, and a part whose stop filled meanwhile gets none."""
+        waiting = [(pos, level) for pos, level in waiting if self.is_open(pos)]
+        size = int(getattr(self.api, "TRAIL_BATCH", 0) or 0) if self.quantity_controls_only() else 0
+        now = time.time()
+        if not waiting:
+            return 0
+        if now < self.__dict__.get("_trail_control_next", 0) or now < self.ctrl_skip.get("__order_cap__", 0):
+            return 0
+        alone = self.__dict__.setdefault("_trail_alone", set())
+        ready = []
+        for pos, level in waiting:
+            c = self.contracts.get(pos.symbol)
+            if now < max(pos.ctrl_sync_after, self.ctrl_skip.get(f"sync:{self.control_slot(pos)}", 0)):
+                continue
+            goal = self.clamp_ctrl_price(pos, "sl", self.round_px(c, level) if c else level)
+            if not self.sl_legal(pos, goal):
+                goal = self.desired_sl_tp(pos)[0]
+            if pos.sl_oid and abs(float(pos.sl or 0) - goal) / max(pos.entry, 1e-9) < 0.00035 and self.sl_legal(pos, pos.sl):
+                continue
+            ready.append((abs(goal - float(pos.sl or 0)) / max(pos.entry, 1e-9), pos, goal, level))
+        if not ready:
+            return 0
+        ready.sort(key=lambda r: -r[0])
+        single = [r for r in ready if self.part_key(r[1]) in alone or r[1].control_pending or not real_oid(r[1].sl_oid)
+                  or now < self.ctrl_skip.get(self.control_slot(r[1]), 0) or now < self.__dict__.setdefault("ctrl_exists_until", {}).get(f"{self.part_key(r[1])}:sl", 0)]
+        taken = {id(r[1]) for r in single}
+        batch = [r for r in ready if id(r[1]) not in taken]
+        if size < 2 or len(batch) < 2 or self.ctrl_exists_budget_spent():
+            _, pos, _, level = ready[0]
+            alone.discard(self.part_key(pos))
+            return int(self.replace_sl(pos, level))
+        if single:                                        # what one request answered with a refusal goes alone, where every refusal has its rule
+            _, pos, _, level = single[0]
+            alone.discard(self.part_key(pos))
+            self.replace_sl(pos, level)
+        lead = batch[0][1].symbol
+        batch.sort(key=lambda r: r[1].symbol != lead)
+        sent = []
+        for _, pos, goal, _ in batch[:size]:
+            if self.went_first(pos):
+                pos.ctrl_sync_after = now + 12.0          # it has left: the reconciler records the fill
+                continue
+            c = self.contracts.get(pos.symbol)
+            body = ctrl_payload(pos.symbol, pos.side, "sl", self.fmt_px(c, goal), self.fmt_qty(c, pos.qty), self.cid("u", pos=pos), close_pos=False, with_qty=True)
+            if float(body.get("stopPrice") or 0) > 0:
+                sent.append((pos, goal, body))
+        if not sent:
+            return 0
+        before = [(pos, dict(pos.control_pending)) for pos, _, _ in sent]
+        for pos, _, body in sent:
+            pos.control_pending["sl"] = {"body": dict(body), "at": time.time(), "miss": 0}
+        if not self.save_open_book():
+            for pos, pending in before:
+                pos.control_pending = pending
+            self.last_error = "trailing stops: intent persistence failed"
+            return 0
+        self._trail_control_next = time.time() + TRAIL_CONTROL_INTERVAL_S
+        try:
+            r = self.api.batch_place([body for _, _, body in sent])
+        except Exception:
+            r = {"code": -1, "error": True, "msg": "batch stop response unavailable"}
+        self.did_io = True
+        if r.get("cooled"):
+            for pos, _, _ in sent:
+                pos.control_pending.pop("sl", None)
+            self.save_open_book()
+            return 0
+        unsure = bool(r.get("error") or r.get("code") == -1)
+        data = r.get("data") or {}
+        rows = data.get("orders") if isinstance(data, dict) else data
+        rows = [o for o in rows if isinstance(o, dict)] if isinstance(rows, list) else []
+        named = {str(o.get("clientOrderID") or o.get("clientOrderId") or "").lower(): o for o in rows}
+        moved: List[Tuple[Position, List[str], str, float, float, float]] = []
+        for i, (pos, goal, body) in enumerate(sent):
+            row = named.get(str(body["clientOrderID"]).lower())
+            if row is None and len(rows) == len(sent) and not (rows[i].get("clientOrderID") or rows[i].get("clientOrderId")) and rows[i].get("symbol") in (None, "", pos.symbol):
+                row = rows[i]                             # an answer without our ids comes in the order of the request
+            oid = real_oid((row or {}).get("orderId") or (row or {}).get("orderID"))
+            refused = (row is not None and row.get("code") not in (0, None, "0", "")) or (row is None and not unsure and not self.ok(r))
+            if refused:
+                pos.control_pending.pop("sl", None)
+                alone.add(self.part_key(pos))
+                pos.ctrl_sync_after = time.time() + TRAIL_CONTROL_INTERVAL_S
+                continue
+            old = [x for x in {real_oid(pos.sl_oid), real_oid(pos.sec_sl_oid)} if x]
+            if row is None or not oid or oid in old:      # not certain: the exact order is looked up before anything else is sent for this part
+                pos.controls_ok = pos.ctrl_verified = False
+                self.last_error = f"control {pos.symbol} response unconfirmed; awaiting exact order"
+                continue
+            pos.control_pending.pop("sl", None)
+            moved.append((pos, old, oid, goal, pos.sl, pos.sec_sl))
+            pos.sec_sl_oid = oid                          # both stops are in the saved book until the old one is gone: a crash here leaves no order nobody knows
+        self.save_open_book()
+        by_symbol: Dict[str, List[str]] = {}
+        for pos, old, *_ in moved:
+            by_symbol.setdefault(pos.symbol, []).extend(old)
+        gone: set = set()
+        for symbol, ids in by_symbol.items():             # every id stands in the position's own book: only our own stops are named
+            if len(ids) > 1 and hasattr(self.api, "batch_cancel"):
+                for k in range(0, len(ids), 10):
+                    gone |= self.api.batch_cancel(symbol, ids[k:k + 10])
+        done = 0
+        for pos, old, oid, goal, old_price, old_sec in moved:
+            left = [x for x in old if x not in gone]
+            kept = []
+            for x in left:
+                pos.sl_oid = x
+                if not self.cancel_order(pos.symbol, x):
+                    kept.append(x)
+            if kept and self.went_first(pos):
+                pos.sl_oid = pos.sec_sl_oid = oid
+                self.cancel_order(pos.symbol, oid)        # the old stop filled while the new one was on its way: the new one must not close another part
+                pos.sl_oid = pos.sec_sl_oid = kept[0]
+                pos.sl, pos.sec_sl = old_price, old_sec
+                continue
+            pos.sl_oid = pos.sec_sl_oid = oid
+            pos.sl = pos.sec_sl = goal
+            pos.close_position, pos.ctrl_qty = False, pos.qty
+            pos.controls_ok = bool(real_oid(pos.tp_oid) or not self.wants_tp(pos))
+            pos.ctrl_sync_after = time.time() + TRAIL_CONTROL_INTERVAL_S
+            self._oo_cache.pop(pos.symbol, None)
+            done += 1
+        self._oo_cache.pop("*", None)
+        self.save_open_book()                             # the new orders' numbers at once, as in replace_sl
+        if done:
+            log(f"TRAIL {done} stops moved in one request: {', '.join(sorted({p.symbol for p, *_ in moved}))}, {max(0, len(ready) - len(sent))} waiting")
+        return done
 
     def manage(self) -> None:
+        self._trails = []
+        try:
+            self.manage_positions()
+        finally:
+            waiting, self._trails = self._trails, None
+        self.flush_trails(waiting)
+
+    def manage_positions(self) -> None:
         now = time.time()
         self.ingest_ws_px()
         for pos in list(self.open.values()):

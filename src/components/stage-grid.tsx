@@ -270,7 +270,7 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
               <fieldset key={j} className="flex flex-wrap items-end gap-2">
                 <legend className="text-xs font-medium">{j === 3 ? "Exec → End" : STAGE_LABEL[HOUR_STAGES[j]]}</legend>
                 <PickField label="Results of" value={x.by ?? "set"} options={HOUR_SCOPES.map((k) => [k, HOUR_SCOPE_LABEL[k]] as const)} onChange={(by) => lane(i, j, { ...x, by: by === "set" ? undefined : by })} />
-                <NumberField label="Last N" value={x.n} min={1} max={20000} onChange={(n) => lane(i, j, { ...x, n })} />
+                <NumberField label="Last N" value={x.n} min={0} max={20000} onChange={(n) => lane(i, j, { ...x, n })} />
                 <PickField label="Window" value={x.below != null ? "below" : "atLeast"} options={[["below", "weak: PF under"], ["atLeast", "strong: PF at least"]]}
                   onChange={(kind) => lane(i, j, { ...x, below: undefined, atLeast: undefined, [kind]: x.below ?? x.atLeast ?? 1 })} />
                 <NumberField label="PF" value={x.below ?? x.atLeast ?? 1} min={0.1} max={10} step={0.05} onChange={(pf) => lane(i, j, { ...x, [x.below != null ? "below" : "atLeast"]: pf })} />
@@ -307,6 +307,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         {frame && <NumberField label="Longest hold of trailing stops, hours (0 = 240 candles)" value={Number(value.hold) || 0} min={0} max={720} onChange={(hold) => patch({ hold: hold > 0 ? Math.round(hold) : undefined })} />}
         <NumberField label="Pre-test, days (0 = off)" value={pretest.days} min={0} max={180} onChange={(days) => patch({ pretest: days > 0 ? { ...pretest, days: Math.round(days) } : undefined })} />
         {pretest.days > 0 && <NumberField label="Pre-test, lowest PF" value={pretest.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => patch({ pretest: { ...pretest, atLeast } })} />}
+        <PickField label="Every order goes on from Real (0/0/0)" value={value.carry === true ? "on" : "off"} options={[["off", "only through its windows"], ["on", "unjudged as well"]]}
+          onChange={(carry) => patch({ carry: carry === "on" ? true : undefined })} />
         <ListField label="Fixed TP steps (1-50)" value={list("steps", [])} lo={1} hi={50} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
         <ListField label="Stop per TP" value={list("slRatios", [1])} lo={0.25} hi={5} onChange={(slRatios) => patch({ slRatios: slRatios.length ? slRatios : undefined })} />
         {frame && (
@@ -351,21 +353,40 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </table>
       </details>
       <PathsEditor value={value} onChange={patch} />
-      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).slice(1).map((name) => {
+      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).map((name) => {
         const groups = (value.groups ?? {}) as Record<string, Record<string, unknown> | undefined>;
-        const set = (next?: Record<string, unknown>) => patch({ groups: Object.fromEntries(Object.entries({ ...groups, [name]: next }).filter(([, x]) => x)) });
+        const group = groups[name] ?? {};
+        const own = Array.isArray(group.lanes);
+        const set = (next: Record<string, unknown>) => {
+          const kept = Object.fromEntries(Object.entries(next).filter(([, x]) => x !== undefined));
+          const rest = Object.fromEntries(Object.entries(groups).filter(([key]) => key !== name));
+          const all = Object.keys(kept).length ? { ...rest, [name]: kept } : rest;
+          patch({ groups: Object.keys(all).length ? all : undefined });
+        };
+        const mine = "pretest" in group;
+        const test = hourPretest(mine ? group : value);
         return (
           <details key={name} className="rounded border border-border p-2">
-            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {groups[name] ? (groups[name]?.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}</summary>
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? ", short, medium and long apart" : ""}</summary>
             <div className="mt-2 space-y-2">
-              <button type="button" className={FIELD} onClick={() => set(groups[name] ? undefined : hourPathsPatch(hourPathsOf(value)))}>{groups[name] ? "Use the paths above" : "Give it paths of its own"}</button>
-              {groups[name] && (
+              <div className="flex flex-wrap items-end gap-2">
+                <PickField label="Pre-test" value={mine ? "own" : "book"} options={[["book", "as above"], ["own", "its own"]]} onChange={(pick) => set({ ...group, pretest: pick === "own" ? test : undefined })} />
+                {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
+                {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
+                {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
+                {name !== "steps" && name !== "shock" && (
+                  <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
+                    onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
+                )}
+              </div>
+              <button type="button" className={FIELD} onClick={() => set(own ? { ...group, lanes: undefined, paths: undefined, beside: undefined } : { ...group, ...hourPathsPatch(hourPathsOf(value)) })}>{own ? "Use the paths above" : "Give it paths of its own"}</button>
+              {own && (
                 <label className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={groups[name]?.beside === true} onChange={(e) => set({ ...groups[name], beside: e.target.checked || undefined })} />
+                  <input type="checkbox" checked={group.beside === true} onChange={(e) => set({ ...group, beside: e.target.checked || undefined })} />
                   Run them beside the paths above
                 </label>
               )}
-              {groups[name] && <PathsEditor value={groups[name]} onChange={(next) => set(next.lanes ? { ...groups[name], ...next } : undefined)} />}
+              {own && <PathsEditor value={group} onChange={(next) => set({ ...group, ...next })} />}
             </div>
           </details>
         );

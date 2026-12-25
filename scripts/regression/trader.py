@@ -2526,6 +2526,12 @@ def an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else():
     p._books = {k: (v[0] - 10, *v[1:]) for k, v in p._books.items()}
     p.book_allows("B", 1, 1.0, 100.0, 0.01)
     old = single == ["A", "B"]
+    depth = {"asks": [["100.4", "3"], ["100", "1"], ["100.2", "2"]], "bids": [["99", "1"], ["100", "1"], ["96", "9"]]}
+    p.api = types.SimpleNamespace(public=lambda q, e: {"code": 0, "data": depth} if q.endswith("/depth") else {"code": 0, "data": {"askPrice": "100", "askQty": "1", "bidPrice": "100", "bidQty": "1"}})
+    p._books = {}
+    far = p.depth_price("A", 1, 6.0, 100.0), p.depth_price("A", -1, 2.0, 100.0)
+    deep = [p.book_allows("A", d, q, 100.0, 0.01)[0] for d, q in ((1, 6.0), (1, 6.5), (-1, 2.0), (-1, 3.0))] == [True, False, True, False]
+    old = old and deep and far[0][0] and abs(far[0][1] - 1.6 / 600) < 1e-12 and abs(far[1][1] - 0.005) < 1e-12
     return lowered and alone and open_path and together and again and old, f"lowered {fits}, foreign {left}, order path stays open {open_path}, books together {together}, used up {again}, too old {old}"
 
 

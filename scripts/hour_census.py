@@ -24,7 +24,7 @@ def census(job):
     base, real = collections.Counter(c.symbol for c in closed), collections.Counter()
     for c in closed:
         real[c.symbol] += c.volume
-    sets = [t[book._uses[g][0]][0][0] for t, g in zip(book._totals, book.group)]                      # each on the first path of its group
+    sets = [t[book._uses[g][0]][0][0] for t, g in zip(book._totals, book.part)]                      # each on the first path of its group
     done = [sum(path[-1][0] for path in t) for t in book._totals]
     report = book.report()
     paths = [report["stages"], *report.get("paths", ())]

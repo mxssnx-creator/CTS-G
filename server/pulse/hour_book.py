@@ -20,6 +20,13 @@ Sets turnover multiples of their own (absent = `volumes`), `stopModes` their own
 Pre-test (`pretest`, owner 2026-12-25: "alle nicht performende indications löschen ... über 10 Tage vortesten"). An indication (with its range and direction) whose paper orders of the last
 `days` days are under `atLeast` opens nothing; the verdict is made anew every day, so one that recovers is back by itself. Its paper orders go on and every window still reads them.
 
+Ranges (owner 2026-12-25: "Short, Medium, Long coordinations in indications und strategies"). `groups.<name>.ranges` {"short": {...}, "medium": {...}, "long": {...}} gives the short, medium and long
+configurations of a group windows of their own, never pooled with another range, and, where set, their own `lanes` / `paths`, `stops` and `pretest`; what a range leaves out it takes from its group.
+Always on paper (owner: "immer alle config für ALLE bereits bestehenden lanes fortlaufend prozessieren"): `stops` of a group or range are the distances it trades and `paperOnly` names indications that open nothing;
+their orders still run and every window reads them. Taking such Sets out instead made the windows of the others worse.
+Carrying on (`carry`, owner: "bei 0/0/0 alle direkt weiter plus die zusätzlichen", "0/0/0 erst ab stage Real"): the lane {"n": 0} lets every order of a stage go on. `carry` adds to each chain the ones that
+do so at Real and later, so these stages hold all Sets of the one before and those their windows made. Base and Main always judge.
+
 Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
 passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
 its own (`Order.volume` counts them; they share entry, stop and exit).
@@ -71,6 +78,7 @@ BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many st
 SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side")      # exit: step, stop and fade of a Set
 REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
 GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
+CARRY = (0, 1.0, False)          # the lane 0/0/0: no window, every Set and order of the stage goes on
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
 
@@ -90,6 +98,14 @@ class HourSet(NamedTuple):
     def group(self) -> int:
         kind = ALL_SIGNALS[self.signal][0]
         return 4 if self.step else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
+
+    @property
+    def range(self) -> str:
+        """Short, medium or long: the candles its indication looks back ("" for the shock family and the TP steps)."""
+        kind, k, _ = ALL_SIGNALS[self.signal]
+        if self.step or self.signal < len(SIGNALS):
+            return ""
+        return signal_sources.RANGES[k] if kind in SOURCES else next((name for name, ks in RANGES.items() if k <= max(ks)), "long")
 
     @property
     def pack(self) -> str:
@@ -139,10 +155,12 @@ class _Lane:
     __slots__ = ("n", "bound", "below", "pause", "next", "rows", "gain", "loss", "open", "left", "up", "down")
 
     def __init__(self, n: int, bound: float, below: bool, pause: int = 0, next: int = 1) -> None:
-        self.n, self.bound, self.below, self.pause, self.next, self.rows, self.gain, self.loss, self.open, self.left = n, bound, below, pause, next, deque(), 0.0, 0.0, False, 0
+        self.n, self.bound, self.below, self.pause, self.next, self.rows, self.gain, self.loss, self.open, self.left = n, bound, below, pause, next, deque(), 0.0, 0.0, n == 0, 0
         self.up = self.down = 0
 
     def push(self, net: float) -> None:
+        if not self.n:                                                # 0/0/0: everything goes on
+            return
         x = int(net * SCALE)                                          # exact sums at any window length: the float of the whole number is the correctly rounded sum, as fsum gives it
         self.rows.append(x)
         if x > 0:
@@ -213,7 +231,9 @@ def lanes_of(raw: Any, default: Any = LANES) -> Tuple[Tuple[Tuple[Any, ...], ...
                 continue
             below = "below" in lane
             n, bound = lane.get("n"), lane.get("below") if below else lane.get("atLeast", 1.0)
-            if type(n) is int and 1 <= n <= 20000 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
+            if n == 0 and type(n) is int:
+                lanes.append(CARRY)
+            elif type(n) is int and 1 <= n <= 20000 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
                 pause, follow = lane.get("pause", 0), lane.get("next", 1)
                 extra = (pause if type(pause) is int and 0 <= pause <= 50 else 0, follow if type(follow) is int and 1 <= follow <= 50 else 1)
                 by = lane.get("by") if lane.get("by") in SCOPES[1:] else None
@@ -231,6 +251,15 @@ def paths_of(cfg: Dict[str, Any], default: Any = LANES) -> Tuple[Tuple[Tuple[Tup
         path = lanes_of(raw, None)
         if path and path not in out:
             out.append(path)
+    if cfg.get("carry") is True:                                      # from Real on every order also goes on unjudged, beside the windows of the stage; Base and Main always judge
+        for path in tuple(out):
+            for skip in range(1, 1 << max(0, len(path) - 2)):
+                more = tuple((CARRY,) if k > 1 and skip >> (k - 2) & 1 else stage for k, stage in enumerate(path))
+                bare = more
+                while bare[-1] == (CARRY,):
+                    bare = bare[:-1]
+                if more not in out and bare not in out:               # a chain that ends at Main already is the one that carries on
+                    out.append(more)
     return tuple(out)
 
 
@@ -315,18 +344,27 @@ class HourBook:
         self.paths = paths_of(cfg)
         self.lanes = self.paths[0]
         own = cfg["groups"] if isinstance(cfg.get("groups"), dict) else {}
-        self._uses: List[Tuple[int, ...]] = []                         # per group the paths its Sets go: the book's, or the group's own
+        part_of = {(name, ""): own[name] if isinstance(own.get(name), dict) else {} for name in GROUPS}       # a group, then each range of it with settings of its own
         for name in GROUPS:
-            mine = paths_of(own[name], None) if isinstance(own.get(name), dict) else ()
-            if mine and own[name].get("beside") is True:               # beside the book's paths instead of in their place
+            split = part_of[name, ""].get("ranges")
+            for span in RANGES if isinstance(split, dict) else ():
+                if isinstance(split.get(span), dict):
+                    part_of[name, span] = {**part_of[name, ""], **split[span]}
+        self._parts = tuple(part_of)
+        self._uses: List[Tuple[int, ...]] = []                         # per group the paths its Sets go: the book's, or the group's own
+        for mine_cfg in part_of.values():
+            mine = paths_of(mine_cfg, None)
+            if mine and mine_cfg.get("beside") is True:               # beside the book's paths instead of in their place
                 mine = tuple(dict.fromkeys(paths_of(cfg) + mine))
             self.paths += tuple(p for p in mine if p not in self.paths)
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
         self.trail = trail_of(cfg.get("trail"))
         self.pretest = pretest_of(cfg.get("pretest"))
-        self._paper: Dict[Tuple[int, int], deque] = {}                 # (indication, direction) -> (hour, net) of its paper orders inside the pre-test's days
-        self._off: Set[Tuple[int, int]] = set()                        # those that fail it today
+        self._pretests = [pretest_of(x["pretest"]) if "pretest" in x else self.pretest for x in part_of.values()]
+        only = [set(_numbers(x.get("stops"), (), 0.3, 30.0)) for x in part_of.values()]                        # the trailing distances a group or range trades, the others stay on paper; empty = all
+        self._paper: Dict[Tuple[int, int, bool], deque] = {}                 # (indication, direction, a TP step's) -> (hour, net) of its paper orders inside the pre-test's days
+        self._off: Set[Tuple[int, int, bool]] = set()                        # those that fail it today
         self._day = -1
         exits = [(x, 0, 0.0, 0.0) for x in stops]
         for n in steps:
@@ -335,6 +373,12 @@ class HourBook:
         self.sets: List[HourSet] = [s for i in (*range(len(SIGNALS)), *indications_of(cfg.get("indications"))) for v in sorted({*self.volumes, *wide}) for x, n, goal, r in exits if v in (self.volumes if n else wide)
                                     for side in (1, -1) for mode in (modes if n else stop_modes or modes) or ("follow",)
                                     for s in (HourSet(i, v, x, self.held(x, n), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        at = {key: n for n, key in enumerate(part_of)}
+        part = lambda s: at.get((GROUPS[s.group], s.range), s.group)
+        quiet = {str(p) for p in cfg.get("paperOnly") or () if isinstance(p, str)} if isinstance(cfg.get("paperOnly"), (list, tuple)) else set()
+        self.paper = [not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
+        self.part = [part(s) for s in self.sets]                       # whose lanes, windows and pre-test: its group's or its range's
+        self._bound: Dict[Tuple[int, int, bool], Tuple[int, float]] = {(s.signal, s.side, s.step > 0): self._pretests[k] for s, k in zip(self.sets, self.part) if self._pretests[k][0]}
         self.least = min((s.volume for s in self.sets), default=math.inf)
         self.group = [s.group for s in self.sets]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
@@ -458,7 +502,7 @@ class HourBook:
         """The windows this order is judged by at one stage of one path."""
         out = []
         for k, (scope, lane) in enumerate(zip(self._scoped[path][level], self.paths[path][level])):
-            key = (path, level, k, set_i if scope == "set" else (self.group[set_i], self._key(scope, set_i, symbol)))
+            key = (path, level, k, set_i if scope == "set" else (self.part[set_i], self._key(scope, set_i, symbol)))
             got = self._groups.get(key)
             if got is None:
                 got = self._groups[key] = _Lane(*lane[:5])
@@ -467,8 +511,8 @@ class HourBook:
 
     def passed(self, set_i: int, path: int = 0, symbol: str = "") -> int:
         """How many stages the Set passes now on one path, in order (each judged on that path's own tape of the stage)."""
-        if path not in self._uses[self.group[set_i]]:
-            return -1                                                  # not a path of its group
+        if path not in self._uses[self.part[set_i]]:
+            return -1                                                  # not a path of its group or range
         done = 0
         for level in range(len(self.paths[path])):
             if not any(lane.passes() for lane in self._windows(path, level, set_i, symbol)):
@@ -480,9 +524,9 @@ class HourBook:
         return 1 + sum(got.level for row in self.rounds for got in (self._rounds.get((row, self._key(row[0], set_i, symbol))),) if got is not None)
 
     def _book(self, row: Closed, levels: Tuple[int, ...]) -> None:
-        if self.pretest[0]:
-            s = self.sets[row.set_i]
-            self._paper.setdefault((s.signal, s.side), deque()).append((row.exit_hour, row.net))
+        s = self.sets[row.set_i]
+        if (s.signal, s.side, s.step > 0) in self._bound:
+            self._paper.setdefault((s.signal, s.side, s.step > 0), deque()).append((row.exit_hour, row.net))
         for path, passed in enumerate(levels):
             totals = self._totals[row.set_i][path]
             for level in range(passed + 1):
@@ -507,7 +551,7 @@ class HourBook:
         `enter` limits the entries (a symbol that left the universe only finishes the orders it has)."""
         if hour <= self.hour:
             return [], []
-        if self.pretest[0] and hour * self.tf // 1440 != self._day:
+        if hour * self.tf // 1440 != self._day:
             self._day = hour * self.tf // 1440
             self._judge(hour)
         closed: List[Closed] = []
@@ -579,17 +623,20 @@ class HourBook:
 
     def _judge(self, hour: int) -> None:
         """The pre-test of a new day: gains against losses of every paper order that closed within the days before it, whatever the stages said. Without an order there is nothing to refuse."""
-        since, self._off = hour - self.pretest[0] * 1440 // self.tf, set()
+        self._off = set()
         for key, rows in self._paper.items():
+            days, bound = self._bound[key]
+            since = hour - days * 1440 // self.tf
             while rows and rows[0][0] < since:
                 rows.popleft()
             gain, loss = math.fsum(x for _, x in rows if x > 0), -math.fsum(x for _, x in rows if x < 0)
-            if gain < self.pretest[1] * loss:
+            if gain < bound * loss:
                 self._off.add(key)
 
     def _now(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], int]:
         levels = tuple(self.passed(set_i, k, symbol) for k in range(len(self.paths)))
-        if self._off and (self.sets[set_i].signal, self.sets[set_i].side) in self._off:
+        s = self.sets[set_i]
+        if self.paper[set_i] or self._off and (s.signal, s.side, s.step > 0) in self._off:
             return tuple(min(done, len(path) - 1) for done, path in zip(levels, self.paths)), 0      # on paper only: every window still learns from it
         volume = sum(1 for done, path in zip(levels, self.paths) if done >= len(path))
         return levels, volume * self._multiple(set_i, symbol) if volume and self.rounds else volume
@@ -628,7 +675,7 @@ class HourBook:
                 row = {"stage": STAGE_NAMES[level] if level < len(path) else STAGE_NAMES[max(3, level)], **figures(t[k][level] for t in self._totals)}
                 if level < len(path):
                     row["passing"] = sum(1 for p in now if p > level) if now is not None else sum(1 for key, lane in list(self._groups.items()) if key[:2] == (k, level) and lane.open)
-                    row["lanes"] = [f"last {n} PF {'<' if below else '>='} {bound:g}" + (f", pause {more[0]}, next {more[1]}" if more and tuple(more[:2]) != (0, 1) else "") + (f", per {more[2]}" if len(more) > 2 else "") for n, bound, below, *more in path[level]]
+                    row["lanes"] = ["0/0/0: every order goes on" if not n else f"last {n} PF {'<' if below else '>='} {bound:g}" + (f", pause {more[0]}, next {more[1]}" if more and tuple(more[:2]) != (0, 1) else "") + (f", per {more[2]}" if len(more) > 2 else "") for n, bound, below, *more in path[level]]
                 rows.append(row)
             return rows
         out = {"sets": len(self.sets), "symbols": len(self.bars), "hour": self.hour, "tf": self.tf, "stages": stages(0)}
@@ -641,11 +688,15 @@ class HourBook:
         if len(set(self.group)) > 1:
             out["groups"] = {}
             for g, name in enumerate(GROUPS):
-                mine = [t for t, x in zip(self._totals, self.group) if x == g]
-                if mine:
-                    uses = self._uses[g]
-                    out["groups"][name] = {"paths": len(uses), "sets": len(mine), "base": figures(t[uses[0]][0] for t in mine), "main": figures(t[k][1] for t in mine for k in uses),
-                                           "exec": figures(t[k][-1] for t in mine for k in uses)}
+                spans = [(n, self._parts[n][1]) for n in sorted({p for p, x in zip(self.part, self.group) if x == g})]
+                of = lambda parts: [(t, self._uses[p]) for t, p in zip(self._totals, self.part) if p in parts]
+                def table(mine: List[Any]) -> Dict[str, Any]:
+                    return {"paths": max(len(uses) for _, uses in mine), "sets": len(mine), "base": figures(t[uses[0]][0] for t, uses in mine),
+                            "main": figures(t[k][1] for t, uses in mine for k in uses), "exec": figures(t[k][-1] for t, uses in mine for k in uses)}
+                if spans:
+                    out["groups"][name] = table(of({n for n, _ in spans}))
+                    if any(span for _, span in spans):
+                        out["groups"][name]["ranges"] = {span or "other": table(of({n})) for n, span in spans}
         packs: Dict[str, List[List[float]]] = {}
         for s, t in zip(self.sets, self._totals):
             packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).extend(p[-1] for p in t)
@@ -656,9 +707,14 @@ class HourBook:
             out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}
             out["block"]["adds"] = out["block"].pop("orders")
             out["block"].pop("sets")
-        if self.pretest[0]:
-            names = {(s.signal, s.side): f"{s.pack}:{'L' if s.side > 0 else 'S'}" for s in self.sets}
-            out["pretest"] = {"days": self.pretest[0], "atLeast": self.pretest[1], "configs": len(names), "off": sorted(names[k] for k in self._off if k in names)}
+        if self._bound:
+            names = {(s.signal, s.side, s.step > 0): f"{s.pack}:{'L' if s.side > 0 else 'S'}" + (":steps" if s.step else "") for s in self.sets}
+            out["pretest"] = {"days": self.pretest[0], "atLeast": self.pretest[1], "configs": len(self._bound), "off": sorted(names[k] for k in self._off)}
+            differ = {" ".join(filter(None, key)): {"days": x[0], "atLeast": x[1]} for n, (key, x) in enumerate(zip(self._parts, self._pretests)) if x != self.pretest and n in self.part}
+            if differ:
+                out["pretest"]["own"] = differ
+        if any(self.paper):
+            out["paperOnly"] = sum(self.paper)
         out["open"] = sum(len(b) for b in self._open.values())
         return out
 

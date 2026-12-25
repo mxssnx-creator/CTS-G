@@ -2427,8 +2427,8 @@ class SetLane:
 
 BASE_SHORT_N_DEFAULT = 25        # Base: the second last N (setGateShortN; 0 = off): best cell of the 24 h window grid (owner, 2026-10-29)
 MAIN_SHORT_MAX_RATIO = 0.5       # the Main short windows are at most this share of the Main long window (owner 2026-10-29, mainShortMaxRatio; was mainAutoMaxRatio)
-MAIN_MIN_N_MAX = 5               # the Main minimal window: the newest 1-3 results of the Main Set (mainMinN, 0 = off), all positive or all negative (mainMinMode)
-BASE_MIN_N_MAX = 5               # the Base minimal window: the newest 1-3 results (setGateMinN, 0 = off), all positive or all negative (setGateMinMode)
+MAIN_MIN_N_MAX = 10              # the Main minimal window: the newest 1-10 results of the Main Set (mainMinN, 0 = off), all positive or all negative (mainMinMode)
+BASE_MIN_N_MAX = 10              # the Base minimal window: the newest 1-10 results (setGateMinN, 0 = off), all positive or all negative (setGateMinMode)
 BASE_SHORT_MAX_RATIO = 0.5       # the short window is at most this share of the long window (owner 2026-10-29: long 40 -> short at most 20; setGateShortMaxRatio)
 MAIN_SHORT_WINDOWS = (5, 10, 15)  # owner, 2026-10-29: the Main short window, the candidates of each Set's own window (5-15 step 5; was "Auto")
 MAIN_SHORT_MIN_DEFAULT = 1       # orders a candidate needs on the Main Set: none (owner 2026-11-04; measured identical to 8 on window C)

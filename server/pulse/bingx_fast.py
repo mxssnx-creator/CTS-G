@@ -542,6 +542,16 @@ class FastBingX:
         chunk = [_batch_numbers(o) for o in orders[:5]]
         return self.post("/openApi/swap/v2/trade/batchOrders", {"batchOrders": dumps(chunk)})
 
+    TRAIL_BATCH = 5                 # stops one batchOrders request may move together
+    def batch_cancel(self, symbol: str, order_ids: List[str]) -> set:
+        """Cancel up to ten orders of one symbol in one request: the ids the venue confirms as cancelled. The others are for the caller to ask one by one."""
+        if not order_ids:
+            return set()
+        r = self._req("DELETE", "/openApi/swap/v2/trade/batchOrders", {"symbol": symbol, "orderIdList": "[" + ",".join(str(int(o)) for o in order_ids[:10]) + "]"})
+        data = r.get("data") if isinstance(r, dict) and str(r.get("code")) == "0" else None
+        rows = data.get("success") if isinstance(data, dict) else None
+        return {str(o.get("orderId") or o.get("orderID") or "") for o in rows if isinstance(o, dict)} & set(order_ids) if isinstance(rows, list) else set()
+
     cancel_replace_ok = True        # False once the venue answered that the endpoint does not exist (BingX mainnet, x01 2026-11-03: 76 refusals in 12 minutes)
 
     def cancel_replace(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

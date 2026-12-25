@@ -28,7 +28,8 @@ BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
-LAST = (1, 2, 3, 4, 5)
+LAST = tuple(range(1, 11))        # the newest results a window may ask for on their own (owner 2026-12-25: 1-10, was 1-5)
+LAST_DEFAULT = LAST[:5]           # without a list of its own: all ten would be sixteen times the paths of the 1-minute grid
 SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
@@ -121,7 +122,7 @@ class StageGrid:
             else:
                 shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
-            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
+            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST, LAST_DEFAULT),
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes))
         return cls(longs, tuple(stages))
 

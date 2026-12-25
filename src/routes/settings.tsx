@@ -1017,9 +1017,9 @@ function SettingsPage() {
                   label="Base · minimal window (newest results)"
                   value={overlay.setGateMinN}
                   min={0}
-                  max={5}
+                  max={10}
                   step={1}
-                  hint="0 = off · newest 1–5 Base results coordinate entry using the selected sign or average below; this does not change PF validation"
+                  hint="0 = off · newest 1–10 Base results coordinate entry using the selected sign or average below; this does not change PF validation"
                   onChange={(v) => patch("setGateMinN", v)}
                 />
                 <label className="rounded-lg border border-border bg-bg2 px-3 py-3">
@@ -1105,9 +1105,9 @@ function SettingsPage() {
                   label="Main · minimal window (newest results)"
                   value={overlay.mainMinN}
                   min={0}
-                  max={5}
+                  max={10}
                   step={1}
-                  hint="0 = off · newest 1–5 Main results coordinate entry using the selected sign or average below; this does not change PF validation"
+                  hint="0 = off · newest 1–10 Main results coordinate entry using the selected sign or average below; this does not change PF validation"
                   onChange={(v) => patch("mainMinN", v)}
                 />
                 <label className="rounded-lg border border-border bg-bg2 px-3 py-3">
@@ -2192,11 +2192,11 @@ function SettingsPage() {
                 />
                 <LiveAxis
                   name="Last"
-                  range="1–4"
+                  range="1–10"
                   enabled={overlay.axisLastEnabled}
                   window={overlay.axisLastMaxWindow}
                   min={1}
-                  max={4}
+                  max={10}
                   step={1}
                   onEn={(v) => patch("axisLastEnabled", v)}
                   onWin={(v) => patch("axisLastMaxWindow", v)}
