@@ -49,14 +49,15 @@ def measure(rows, weighted: bool = False) -> dict:
             "green": sum(1 for v in hours.values() if v > 0), "hours": len(hours)}
 
 
-def hourly_sets(data_dir: str, names, cost: float, t_from: int, t_to: int):
+def hourly_sets(data_dir: str, names, cost: float, t_from: int, t_to: int, raw: dict | None = None):
     """(closed rows inside the window, rows still open at its end, stage report)."""
     bars = data.load(data_dir, 0)
     # the rule's own universe: the most traded coins of the first 30 days
     names = set(sorted(bars, key=lambda s: -float((bars[s].c[:720] * bars[s].v[:720]).sum()))[:100])
+    names |= set((raw or {}).get("symbols") or ())
     hist = {s: [[int(b.t[i]) // H, float(b.o[i]), float(b.h[i]), float(b.l[i]), float(b.c[i]), float(b.v[i])]
                 for i in range(len(b))] for s, b in bars.items() if s in names}
-    cfg = ch.settings({"enabled": True})
+    cfg = ch.settings(raw or {"enabled": True})
     book = hb.HourBook(cfg, cost=cost)
     _, closed = hb.replay(book, hist, until=(t_to - 1) // H)
     rows = [{"entry": (r["entry_hour"] + 1) * H, "exit": (r["exit_hour"] + 1) * H, "sym": r["symbol"], "net": r["net"],
@@ -299,12 +300,15 @@ def main() -> None:
     ap.add_argument("--step-min", type=int, default=60)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--set", action="append", help="overlay key=json")
+    ap.add_argument("--overlay", help="a desk's overlay file: its Sets, floors, Block, Axis and hourly rule")
     ap.add_argument("--end-days-ago", type=float, default=0, help="end the window this long before the data ends")
     ap.add_argument("--cache")
     ap.add_argument("--out", default="report.html")
     a = ap.parse_args()
     pf_sim._BARS.update(data.load(a.data_1m, a.symbols))
-    cfg = replace(ce.CoreConfig.from_overlay(pf_sim.parse_overrides(a.set)), stage_forward=True)
+    ov = json.load(open(a.overlay)) if a.overlay else {}
+    ov.update(pf_sim.parse_overrides(a.set))
+    cfg = replace(ce.CoreConfig.from_overlay(ov), stage_forward=True)
     end = max(int(b.t[-1]) for b in pf_sim._BARS.values()) + 60_000 - int(a.end_days_ago * 24) * H
     end = end // BLOCK * BLOCK if a.end_days_ago else end
     start = end // BLOCK * BLOCK - int(a.days * 24) * H
@@ -323,7 +327,7 @@ def main() -> None:
                 ("Auto floors + pauses, re-selected 4x less often", pf_sim.run(cfg, slow, 4 * step)),
                 ("Fixed range floors + pauses", fixed_rows),
                 ("Auto floors with 16 Exec End / Pause / Next lanes", pf_sim.run(replace(cfg, exec_end=tuple((w, p, n) for w in (3, 5, 10, 20) for p in (0, 2) for n in (1, 3))), evals, step))]
-    hour = hourly_sets(a.data_1h, set(pf_sim._BARS), cfg.cost, start, end)
+    hour = hourly_sets(a.data_1h, set(pf_sim._BARS), cfg.cost, start, end, ov.get("hourSets"))
     with open(a.out, "w") as f:
         f.write(build(a, cfg, evals, auto_rows, fixed_rows, variants, hour, start, end))
     for name, rows in variants:
