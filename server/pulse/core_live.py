@@ -164,6 +164,7 @@ class CoreLive:
         # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
         self.rest: Dict[Tuple[str, str], int] = {}
         self._closed_since_eval = 0
+        self.opening: set = set()
         self._lane_volume: Dict[Tuple[str, str], int] = {}  # open Exec End lanes per entry
         # what the exchange last reported as held, and when (ms)
         self._held: Dict[Tuple[str, str], float] = {}
@@ -368,7 +369,21 @@ class CoreLive:
             avg, done = float(o.get("avgPrice") or 0) or avg, float(o.get("executedQty") or 0) or done
         return avg or px, done or qty
 
+    def holds(self, symbol: str, side: str) -> bool:
+        """This position belongs to the core: a lot of ours, or an entry under way."""
+        return (symbol, side) in self.opening or any(l.symbol == symbol and l.side == side for l in list(self.lots.values()))
+
     def open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
+        # marked from before the order to after the lot is booked, so no other
+        # part of the engine takes the fill for an unguarded position
+        mark = (cand.symbol, "LONG" if cand.dir > 0 else "SHORT")
+        self.opening.add(mark)
+        try:
+            return self._open_lot(cand, volume, entry_hour)
+        finally:
+            self.opening.discard(mark)
+
+    def _open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
         s, sym = cand.set, cand.symbol
         if self.order_blocked():
             return None  # a new lot could not be given its stop

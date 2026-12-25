@@ -2167,6 +2167,7 @@ class Pulse:
         """Overall SL/TP first. Returns how many positions are still unprotected."""
         if not getattr(self, "control_orders", True):
             return 0
+        self.release_core_positions()  # before any stop is placed for the old book
         miss = 0
         now = time.time()
         for pos in list(self.open.values()):
@@ -3451,7 +3452,21 @@ class Pulse:
     # -------------------------------------------------------- strategy core
     def core_holds(self, sym: str, side: str) -> bool:
         core = getattr(self, "core", None)
-        return bool(core) and any(l.symbol == sym and l.side == side for l in list(core.lots.values()))
+        return bool(core) and core.holds(sym, side)
+
+    def release_core_positions(self) -> None:
+        """The old book never guards a position the core owns: drop its entry
+        and take its own stop and target off the exchange."""
+        if not self.core_on:
+            return
+        for sym, pos in list(self.open.items()):
+            if not self.core_holds(sym, pos.side):
+                continue
+            for oid in (pos.sl_oid, pos.tp_oid, getattr(pos, "sec_sl_oid", ""), getattr(pos, "sec_tp_oid", "")):
+                if oid:
+                    self.cancel_order(sym, str(oid))
+            self.open.pop(sym, None)
+            log(f"LEGACY released {sym} {pos.side}: held by core")
 
     def _core_contract(self, sym: str) -> Optional[Contract]:
         """The hourly Sets trade coins outside the scan list: load on demand."""
@@ -4225,6 +4240,7 @@ class Pulse:
     def adopt_exchange_positions(self) -> None:
         """Refresh OUR book only. Ignore any exchange position/order without our tracking id."""
         self.did_io = True
+        self.release_core_positions()
         r = self.api.get("/openApi/swap/v2/user/positions")
         if not self.ok(r):
             self.recon_ok = False

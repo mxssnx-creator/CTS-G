@@ -281,6 +281,12 @@ def evaluation_is_causal() -> None:
     check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
 
 
+def core_ownership() -> None:
+    core = cl.CoreLive.__new__(cl.CoreLive)
+    core.lots, core.opening = {}, {("A-USDT", "LONG")}
+    check("an entry under way already belongs to the core", core.holds("A-USDT", "LONG") and not core.holds("A-USDT", "SHORT"))
+
+
 def hourly_positions() -> None:
     cfg = ch.settings({"enabled": True})
     check("the shipped hourly rule is the default", len(cfg["paths"]) > 1 and cfg["minVolume"] == 32 and 15 in cfg["volumes"])
@@ -390,6 +396,7 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    core_ownership()
     hourly_positions()
     exec_end_lanes()
     blocked_orders()
