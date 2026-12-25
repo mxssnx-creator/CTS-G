@@ -180,7 +180,7 @@ class _Klines:
         for path, extra in batch:
             self.asked += 1
             s = extra["symbol"]
-            if s in self.down or s == self.torn and int(extra["startTime"]) <= self.history[s][700][0] * 3600000 <= int(extra["endTime"]):
+            if s in self.down or s == self.torn and int(extra["startTime"]) <= self.history[s][200][0] * 3600000 <= int(extra["endTime"]):
                 out.append((path, extra, {"code": 100410, "msg": "rate"}))
                 continue
             a, b = int(extra["startTime"]), int(extra["endTime"])
