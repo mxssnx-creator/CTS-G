@@ -652,6 +652,10 @@ function SettingsPage() {
                   <EnableSlider label="Hourly volume-shock Sets" on={overlay.hourSets.enabled} onChange={(v) => patch("hourSets", { ...overlay.hourSets, enabled: v })} />
                   <Num label="Hourly Sets · coins" value={overlay.hourSets.symbolCount} min={0} max={300} step={10} hint="Most traded by 24h volume · 0 = scan list" onChange={(v) => patch("hourSets", { ...overlay.hourSets, symbolCount: v })} />
                   <Num label="Hourly Sets · history" value={overlay.hourSets.historyDays} min={60} max={730} step={5} unit="days" onChange={(v) => patch("hourSets", { ...overlay.hourSets, historyDays: v })} />
+                  <Num label="Hourly · paths that must agree" value={overlay.hourSets.minVolume} min={1} max={200} step={1} hint="Volumes of one position; higher = fewer, better" onChange={(v) => patch("hourSets", { ...overlay.hourSets, minVolume: v })} />
+                  <Num label="Hourly · volumes per position" value={overlay.hourSets.volumeMax} min={1} max={20} step={1} onChange={(v) => patch("hourSets", { ...overlay.hourSets, volumeMax: v })} />
+                  <Num label="Hourly · open positions" value={overlay.hourSets.maxPositions} min={1} max={500} step={10} onChange={(v) => patch("hourSets", { ...overlay.hourSets, maxPositions: v })} />
+                  <EnableSlider label="Axis gate" on={overlay.coreAxisEnabled} onChange={(v) => patch("coreAxisEnabled", v)} />
                   <EnableSlider label="1m–60m candle Sets" on={overlay.coreMinuteSets} onChange={(v) => patch("coreMinuteSets", v)} />
                   {[1, 5, 15, 60].map((m) => (
                     <Toggle

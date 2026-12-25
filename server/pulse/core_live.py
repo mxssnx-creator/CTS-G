@@ -416,6 +416,11 @@ class CoreLive:
         dirn = cand.dir
         stop = avg * (1 - dirn * s.sl)
         now = _now_ms()
+        if entry_hour and s.id.endswith("|add"):
+            # a Block add keeps the stop of the order it follows
+            shared = self.hour.stop_for(sym, dirn, avg, s.sl, entry_hour, now // ch.HOUR_MS - 1)
+            if shared is not None and (avg - shared) * dirn > 0:
+                stop = shared
         lot = Lot(
             id=_nonce(8), symbol=sym, side=side, set_id=s.id, ind=s.ind, lane=s.lane, step=s.step, qty=filled,
             entry=avg, tp=avg * (1 + dirn * s.tp) if s.tp > 0 else 0.0, stop=stop, initial_stop=stop, peak=avg,
@@ -621,7 +626,8 @@ class CoreLive:
             return
         if not lot.trail:
             return
-        stop = self.hour.stop_for(lot.symbol, d, lot.entry, lot.trail, lot.entry_hour)
+        filled = lot.opened_ms // ch.HOUR_MS - 1 if lot.set_id.endswith("|add") else -1
+        stop = self.hour.stop_for(lot.symbol, d, lot.entry, lot.trail, lot.entry_hour, filled)
         if stop is not None and (stop - lot.stop) * d > lot.entry * 0.0002:
             self._move_stop(lot, stop)
 
@@ -792,8 +798,11 @@ class CoreLive:
             return
         todo = [x for x in due if (x[0].symbol, "LONG" if x[0].dir > 0 else "SHORT") not in self.foreign
                 and time.time() >= self.cool.get(x[0].symbol, 0)]
-        self.log(f"HOUR entries: {len(todo)} lots")
-        self._each("open", lambda x: self.open_lot(*x), todo[: self.room()])
+        held = sum(1 for l in list(self.lots.values()) if l.entry_hour)
+        free = max(0, self.hour.limit("maxPositions", 100) - held)
+        todo = sorted(todo, key=lambda x: -x[0].set.score)[: min(self.room(), free)]  # most agreeing paths first
+        self.log(f"HOUR entries: {len(todo)} lots ({held} open)")
+        self._each("open", lambda x: self.open_lot(*x), todo)
 
     # --------------------------------------------------------------- loop
     def step(self, allow_entries: bool = True) -> None:

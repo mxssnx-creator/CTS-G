@@ -11,7 +11,8 @@ import threading
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
-import core_engine as ce  # noqa: E402
+import core_engine as ce
+import core_hour as ch  # noqa: E402
 import hour_book as hb  # noqa: E402
 import core_live as cl  # noqa: E402
 import strategy_core as sc  # noqa: E402
@@ -280,6 +281,25 @@ def evaluation_is_causal() -> None:
     check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
 
 
+def hourly_positions() -> None:
+    cfg = ch.settings({"enabled": True})
+    check("the shipped hourly rule is the default", len(cfg["paths"]) > 1 and cfg["minVolume"] == 32 and 15 in cfg["volumes"])
+    check("overlay keys replace single settings", ch.settings({"minVolume": 4})["minVolume"] == 4 and ch.settings({"minVolume": 4})["paths"] == cfg["paths"])
+    book = ch.hb.HourBook(cfg, cost=0.001)
+    check("parallel paths and indications build the grid", len(book.paths) > 1 and len(book.sets) > 1000)
+    k = next(i for i, s in enumerate(book.sets) if s.side > 0 and not s.step)
+
+    def closed(sym, hour, volume, add=None):
+        return ch.hb.Closed(k, sym, hour, hour + 5, 0.01, 1, "time", add, hour + 1, volume)
+
+    rows = [closed("A", 10, 20), closed("A", 10, 20, add=0.02), closed("B", 10, 4), closed("C", 11, 40)]
+    got = ch.positions(book, rows, {"minVolume": 32, "volumeMax": 2, "maxPositions": 100}, 0.001)
+    check("a position needs enough agreeing volumes and is capped", [(r["symbol"], r["volume"], r["add"]) for r in got]
+          == [("A", 2, False), ("A", 2, True), ("C", 2, False)])
+    one = ch.positions(book, rows, {"minVolume": 1, "maxPositions": 1}, 0.001)
+    check("the position cap keeps the most agreed first", [r["symbol"] for r in one] == ["A"])
+
+
 def exec_end_lanes() -> None:
     win, loss = 0.01, -0.01
     check("End: the newest results must reach the floor", ce.lane_open([win] * 5, 3, 0, 1, 1.0) and not ce.lane_open([loss] * 5, 3, 0, 1, 1.0))
@@ -366,6 +386,7 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    hourly_positions()
     exec_end_lanes()
     blocked_orders()
     pauses()

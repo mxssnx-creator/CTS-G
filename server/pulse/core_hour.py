@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import multiprocessing as mp
+import os
 import threading
 import time
 import urllib.parse
@@ -25,6 +26,17 @@ import hour_book as hb
 KLINES = "/openApi/swap/v3/quote/klines"
 TICKER = "/openApi/swap/v2/quote/ticker"
 HOUR_MS = 3_600_000
+# The shipped rule (lanes, parallel paths, indications, groups, trailing, the
+# hour-rule of branch Stable-02-01-03#). Overlay keys in hourSets replace it key
+# by key, so an overlay that only says {"enabled": true} trades the full rule.
+DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hour_default.json")
+
+
+def settings(raw: Any) -> Dict[str, Any]:
+    with open(DEFAULTS, encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg.update(raw if isinstance(raw, dict) else {})
+    return cfg
 # Signals are read from the real market whatever host the orders go to: the demo
 # venue's candles are not the market's. Public data, no key is ever sent here.
 MARKET = "https://open-api.bingx.com"
@@ -58,6 +70,43 @@ def rows_of(data: Any, now_ms: int) -> List[List[float]]:
         except Exception:
             continue
     return [out[h] for h in sorted(out)]
+
+
+def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float) -> List[Dict[str, Any]]:
+    """The replay's closed orders as the positions live would have held: one per
+    shared entry and exits, at least minVolume agreeing path volumes, at most
+    maxPositions at once (most agreeing first), at most volumeMax volumes; the
+    Block add of a held position is one more."""
+    least, most = max(1, int(cfg.get("minVolume", 1))), max(1, int(cfg.get("volumeMax", 1)))
+    room = max(1, int(cfg.get("maxPositions", 100)))
+    groups: Dict[Tuple[str, int, float, int, int], List[Any]] = {}
+    for r in closed:
+        if r.volume:
+            s = book.sets[r.set_i]
+            groups.setdefault((r.symbol, s.side, s.stop, s.step, r.entry_hour), []).append(r)
+    by_hour: Dict[int, List[Tuple[float, List[Any]]]] = {}
+    for rows in groups.values():
+        agree = sum(r.volume for r in rows)
+        if agree >= least:
+            by_hour.setdefault(rows[0].entry_hour, []).append((agree, rows))
+    held: List[int] = []  # exit hours of the open positions
+    out: List[Dict[str, Any]] = []
+    for hour in sorted(by_hour):
+        held = [x for x in held if x > hour]
+        for agree, rows in sorted(by_hour[hour], key=lambda x: -x[0]):
+            if len(held) >= room:
+                break
+            r = rows[0]
+            end = max(x.exit_hour for x in rows)
+            held.append(end)
+            row = {"symbol": r.symbol, "entry_hour": hour, "exit_hour": end, "net": r.net, "volume": min(agree, most),
+                   "agree": agree, "set": book.sets[r.set_i].id, "reason": r.reason, "add": False}
+            out.append(row)
+            added = next((x for x in rows if x.add is not None), None)
+            if added is not None and len(held) < room:
+                held.append(end)
+                out.append({**row, "entry_hour": added.add_hour, "net": added.add, "add": True})
+    return out
 
 
 def by_volume(data: Any, count: int) -> List[str]:
@@ -102,8 +151,7 @@ class HourRunner:
         self._io = ThreadPoolExecutor(max_workers=4, thread_name_prefix="core-hour")
 
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
-        raw = overlay.get("hourSets")
-        cfg = dict(raw) if isinstance(raw, dict) else {}
+        cfg = settings(overlay.get("hourSets"))
         days = int(max(60, min(730, float(cfg.get("historyDays") or 365))))
         if (cfg, cost, days) != (self.cfg, self.cost, self.days):
             self.cfg, self.cost, self.days, self.book = cfg, cost, days, None
@@ -212,42 +260,69 @@ class HourRunner:
         self.report = book.report()
         if now_ms - (last + 1) * HOUR_MS > ENTRY_WINDOW_MS:
             return []
-        return self.bundles(book, book.executable(opened), last)
+        least, most = self.limit("minVolume", 1), self.limit("volumeMax", 1)
+        out = self.bundles(book, book.executable(opened), last, least, most)
+        if book.block[1]:  # the Block adds at this close, positions of their own
+            out += self.bundles(book, book.adds, last, least, most, add=True)
+        return out
+
+    def limit(self, key: str, default: int) -> int:
+        try:
+            return max(1, int(self.cfg.get(key, default)))
+        except (TypeError, ValueError):
+            return default
 
     @staticmethod
-    def bundles(book: Any, orders: Sequence[Any], hour: int) -> List[Tuple[ce.Candidate, float, int]]:
-        groups: Dict[Tuple[str, int, float, int], List[Any]] = {}
+    def bundles(book: Any, orders: Sequence[Any], hour: int, least: int = 1, most: int = 10**9,
+                add: bool = False) -> List[Tuple[ce.Candidate, float, int]]:
+        """One position for the orders with the same entry and exits. It opens
+        when at least `least` path volumes agree and is at most `most` volumes."""
+        groups: Dict[Tuple[str, int, float, int, int], List[Any]] = {}
         for o in orders:
             s = book.sets[o.set_i]
-            groups.setdefault((o.symbol, s.side, s.stop, s.step), []).append(o)
+            groups.setdefault((o.symbol, s.side, s.stop, s.step, o.entry_hour), []).append(o)
         out = []
-        for (symbol, side, stop, step), rows in groups.items():
+        for (symbol, side, stop, step, opened), rows in groups.items():
+            agree = sum(o.volume for o in rows)
+            if agree < least:
+                continue
             s = book.sets[rows[0].set_i]
             target = s.target / 100 if s.target else book.target[side]
             more = f"+{len(rows) - 1}" if len(rows) > 1 else ""
             vs = ce.ValidSet(
-                id=f"hour|{s.id}{more}|{hour}", ind=s.pack, lane=60, mode="fade" if s.fade else "follow", spec="",
+                id=f"hour|{s.id}{more}|{opened}{'|add' if add else ''}", ind=s.pack, lane=60,
+                mode="fade" if s.fade else "follow", spec="",
                 step=step, tp=0.0 if math.isinf(target) else target, sl=stop / 100, arm=0.0,
-                give=0.0 if step else stop / 100, hold_min=s.hold * 60, score=float(sum(o.volume for o in rows)),
+                give=0.0 if step else stop / 100, hold_min=max(1, s.hold - (hour - opened)) * 60, score=float(agree),
                 n=0, pf_long=0.0, avg_long=0.0,
             )
-            out.append((ce.Candidate(symbol, side, vs, hour * HOUR_MS), float(sum(o.volume for o in rows)), hour))
+            # an add keeps the hour of the order it follows: trail and time exit are that order's
+            out.append((ce.Candidate(symbol, side, vs, hour * HOUR_MS), float(min(agree, most)), opened))
         out.sort(key=lambda x: -x[1])
         return out
 
-    def stop_for(self, symbol: str, side: int, entry: float, stop_frac: float, entry_hour: int) -> Optional[float]:
-        """The trailing stop after the hours completed since the entry candle."""
+    def stop_for(self, symbol: str, side: int, entry: float, stop_frac: float, entry_hour: int,
+                 filled_hour: int = -1) -> Optional[float]:
+        """The trailing stop after the hours completed since the entry candle.
+        `filled_hour`: the candle this lot was filled on when that is not the
+        entry candle (a Block add shares the stop of the order it follows)."""
         book = self.book
         if book is None or symbol not in book.bars:
             return None
         candles = book.last.get(symbol, -1) - entry_hour
         closes = book.bars[symbol][3]
-        if candles <= 0 or candles >= len(closes):
+        if candles < 0 or candles >= len(closes) or (candles == 0 and filled_hour < 0):
             return None
         # moves are measured on the market's candles from the signal close and
         # applied to the fill price, which on a demo venue can sit elsewhere
         ref = closes[-candles - 1]
-        return hb.stop_price(ref, side, stop_frac * 100, book.bars[symbol], candles) * (entry / ref)
+        level = hb.stop_price(ref, side, stop_frac * 100, book.bars[symbol], candles, book.trail)
+        if filled_hour >= 0:
+            back = book.last.get(symbol, -1) - filled_hour
+            if not 0 <= back < len(closes):
+                return None
+            return level * (entry / closes[-back - 1])
+        return level * (entry / ref)
 
     def snapshot(self) -> Dict[str, Any]:
         rep = self.report or {}

@@ -35,12 +35,20 @@ RELATIONS = ("config", "overall", "symbol", "direction", "indication", "type")
 HOUR_MS = 3_600_000
 
 
+# Below PF 1 both in the 10-day pretest (15 coins) and in the following month
+# (30 coins), 0.1% cost. Off by default; list them in coreIndications to re-run.
+DISABLED_INDICATIONS = frozenset((
+    "active", "apz", "bb", "direction", "direction-fast", "direction-slow", "ema-50-100", "ema-9-21", "frama",
+    "laguerre", "macd", "move-2", "pulse", "rsimom-14-20", "rsimom-14-25", "rsimom-21-25", "sar", "ultimate",
+))
+
+
 @dataclass
 class CoreConfig:
     enabled: bool = True
     cost: float = sc.COST_DEFAULT
     lanes: Tuple[int, ...] = sc.LANES
-    indications: Tuple[str, ...] = tuple(sc.INDICATIONS)
+    indications: Tuple[str, ...] = tuple(i for i in sc.INDICATIONS if i not in DISABLED_INDICATIONS)
     modes: Tuple[str, ...] = sc.MODES
     min_step: int = 1
     steps: Tuple[int, ...] = sc.STEPS_DEFAULT
@@ -48,10 +56,10 @@ class CoreConfig:
     trails: Tuple[str, ...] = ("a", "b")  # fixed TP/SL ("off") and trail-only lost in simulation
     history_min: int = 7200  # 5 days of 1m candles
     refresh_s: int = 600
-    windows: Tuple[Tuple[int, float], ...] = ((10, 1.05), (25, 1.05), (50, 1.02))
+    windows: Tuple[Tuple[int, float], ...] = ((10, 1.15), (25, 1.15), (50, 1.1))
     long_hours: int = 72
     # (name, first step, last step, long-window PF floor)
-    ranges: Tuple[Tuple[str, int, int, float], ...] = (("short", 1, 6, 1.10), ("medium", 8, 15, 1.12), ("long", 21, 70, 1.18))
+    ranges: Tuple[Tuple[str, int, int, float], ...] = (("short", 1, 6, 1.20), ("medium", 8, 15, 1.25), ("long", 21, 70, 1.30))
     sub_share: float = 0.5
     min_green: float = 0.5
     base_closes: int = 25

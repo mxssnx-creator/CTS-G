@@ -24,6 +24,7 @@ import numpy as np
 import data
 import portfolio as pf_sim
 import core_engine as ce
+import core_hour as ch
 import hour_book as hb
 
 H = 3_600_000
@@ -51,20 +52,25 @@ def measure(rows, weighted: bool = False) -> dict:
 def hourly_sets(data_dir: str, names, cost: float, t_from: int, t_to: int):
     """(closed rows inside the window, rows still open at its end, stage report)."""
     bars = data.load(data_dir, 0)
+    # the rule's own universe: the most traded coins of the first 30 days
+    names = set(sorted(bars, key=lambda s: -float((bars[s].c[:720] * bars[s].v[:720]).sum()))[:100])
     hist = {s: [[int(b.t[i]) // H, float(b.o[i]), float(b.h[i]), float(b.l[i]), float(b.c[i]), float(b.v[i])]
                 for i in range(len(b))] for s, b in bars.items() if s in names}
-    book = hb.HourBook({"enabled": True}, cost=cost)
+    cfg = ch.settings({"enabled": True})
+    book = hb.HourBook(cfg, cost=cost)
     _, closed = hb.replay(book, hist, until=(t_to - 1) // H)
-    rows = [{"entry": (r.entry_hour + 1) * H, "exit": (r.exit_hour + 1) * H, "sym": r.symbol, "net": r.net, "mult": r.volume,
-             "set": book.sets[r.set_i].id} for r in closed if r.volume and t_from <= (r.exit_hour + 1) * H < t_to]
-    open_rows = []
-    for sym, held in book._open.items():
-        last = book.bars[sym][3][-1]
-        for i, o in held.items():
+    rows = [{"entry": (r["entry_hour"] + 1) * H, "exit": (r["exit_hour"] + 1) * H, "sym": r["symbol"], "net": r["net"],
+             "mult": r["volume"], "set": r["set"]} for r in ch.positions(book, closed, cfg, cost)
+            if t_from <= (r["exit_hour"] + 1) * H < t_to]
+    held: dict = {}
+    for sym, orders in book._open.items():
+        for i, o in orders.items():
             if o.volume:
-                side = book.sets[i].side
-                open_rows.append({"sym": sym, "net": side * (last / o.entry - 1) - cost, "mult": o.volume,
-                                  "entry": (o.entry_hour + 1) * H})
+                s = book.sets[i]
+                held.setdefault((sym, s.side, s.stop, s.step, o.entry_hour), [o.entry, 0])[1] += o.volume
+    open_rows = [{"sym": k[0], "net": k[1] * (book.bars[k[0]][3][-1] / v[0] - 1) - cost,
+                  "mult": min(v[1], int(cfg.get("volumeMax", 1))), "entry": (k[4] + 1) * H}
+                 for k, v in held.items() if v[1] >= int(cfg.get("minVolume", 1))]
     return rows, open_rows, book.report(), len(hist)
 
 

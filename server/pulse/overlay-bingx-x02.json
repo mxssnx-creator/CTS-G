@@ -16,6 +16,7 @@
     "blockVolumeRatio": 1,
     "controlOrders": true,
     "cooldownS": 9,
+    "coreAxisEnabled": true,
     "coreBaseCloses": 25,
     "coreBlockEnabled": true,
     "coreBlockMaxMult": 2.5,
@@ -44,50 +45,18 @@
     "coreAutoHours": 24,
     "coreAutoMinPf": 1.05,
     "coreMinuteSets": false,
-    "hourSets": { "enabled": true, "historyDays": 365, "symbolCount": 100 },
+    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "volumeMax": 1, "maxPositions": 100},
     "coreModes": [
         "follow",
         "fade"
     ],
-    "coreRanges": [
-        [
-            "short",
-            1,
-            6,
-            1.1
-        ],
-        [
-            "medium",
-            8,
-            15,
-            1.12
-        ],
-        [
-            "long",
-            21,
-            70,
-            1.18
-        ]
-    ],
+    "coreRanges": [["short", 1, 6, 1.2], ["medium", 8, 15, 1.25], ["long", 21, 70, 1.3]],
     "coreRefreshS": 3600,
     "coreSubShare": 0.5,
     "coreTopPerRange": 8,
     "coreSlRatios": [1.5, 2.5],
     "coreTrails": ["a", "b"],
-    "coreWindows": [
-        [
-            10,
-            1.05
-        ],
-        [
-            25,
-            1.05
-        ],
-        [
-            50,
-            1.02
-        ]
-    ],
+    "coreWindows": [[10, 1.15], [25, 1.15], [50, 1.1]],
     "dcaAutoDeact": true,
     "dcaBreakevenProfitPct": 0.2,
     "dcaCooldownSeconds": 30,

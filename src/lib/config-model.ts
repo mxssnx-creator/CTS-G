@@ -122,7 +122,15 @@ export type PulseOverlay = {
   blockPauseCountRatio: number;
   coreEnabled: boolean;
   coreMinuteSets: boolean;
-  hourSets: { enabled: boolean; historyDays: number; symbolCount: number };
+  hourSets: {
+    enabled: boolean;
+    historyDays: number;
+    symbolCount: number;
+    minVolume: number;
+    volumeMax: number;
+    maxPositions: number;
+  };
+  coreAxisEnabled: boolean;
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -294,7 +302,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   blockPauseCountRatio: 1,
   coreEnabled: true,
   coreMinuteSets: false,
-  hourSets: { enabled: true, historyDays: 365, symbolCount: 100 },
+  hourSets: { enabled: true, historyDays: 365, symbolCount: 100, minVolume: 32, volumeMax: 1, maxPositions: 100 },
+  coreAxisEnabled: true,
   coreLanes: [1, 5, 15, 60],
   coreModes: ["follow", "fade"],
   coreTrails: ["a", "b"],
@@ -305,15 +314,15 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreAutoHours: 24,
   coreAutoMinPf: 1.05,
   coreWindows: [
-    [10, 1.05],
-    [25, 1.05],
-    [50, 1.02],
+    [10, 1.15],
+    [25, 1.15],
+    [50, 1.1],
   ],
   coreLongHours: 72,
   coreRanges: [
-    ["short", 1, 6, 1.1],
-    ["medium", 8, 15, 1.12],
-    ["long", 21, 70, 1.18],
+    ["short", 1, 6, 1.2],
+    ["medium", 8, 15, 1.25],
+    ["long", 21, 70, 1.3],
   ],
   coreMinGreen: 0.5,
   coreBaseCloses: 25,
