@@ -3486,9 +3486,12 @@ class Pulse:
         c = self._core_contract(sym)
         if not c or px <= 0:
             return 0.0
-        notional = TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0) * max(0.0, mult)
-        # nearest lot step to the intended amount, never under the exchange minimum
-        qty = max(self.round_qty(c, notional / px + c.step / 2), self.min_order_qty(c, px))
+        notional = TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0)
+        # the unit is the intended amount, never under the exchange minimum; Block
+        # and lane volumes scale that unit, so they also count at a tiny vol factor
+        least = self.min_order_qty(c, px)
+        unit = max(notional / px, least)
+        qty = max(self.round_qty(c, unit * max(0.0, mult) + c.step / 2), least)
         if qty <= 0:
             return 0.0
         lev = max(1, int(self.lev_map.get(sym) or self.leverage_for(c)))
