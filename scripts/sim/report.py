@@ -60,7 +60,7 @@ def hourly_sets(data_dir: str, names, cost: float, t_from: int, t_to: int):
     book = hb.HourBook(cfg, cost=cost)
     _, closed = hb.replay(book, hist, until=(t_to - 1) // H)
     rows = [{"entry": (r["entry_hour"] + 1) * H, "exit": (r["exit_hour"] + 1) * H, "sym": r["symbol"], "net": r["net"],
-             "mult": r["volume"], "set": r["set"]} for r in ch.positions(book, closed, cfg, cost)
+             "mult": r["volume"], "set": r["set"], "add": r["add"], "reason": r["reason"]} for r in ch.positions(book, closed, cfg, cost)
             if t_from <= (r["exit_hour"] + 1) * H < t_to]
     held: dict = {}
     for sym, orders in book._open.items():
@@ -271,6 +271,21 @@ def build(a, cfg, evals, auto_rows, fixed_rows, variants, hour, start, end):
     om = measure([{**r, "exit": end - 1} for r in hour_open], weighted=True)
     doc.append(table(["", "Positions", "Win %", "PF", "Net %", "Per trade %"], [["Open at the end"] + cells(om)[:5]]))
     doc.append(table(["Stage (past year)", "Sets", "Orders", "PF"], [[s["stage"], s["sets"], s["orders"], num(s["pf"])] for s in hour_rep["stages"]]))
+
+    def split(title, rows, key, label):
+        groups: dict = {}
+        for r in rows:
+            groups.setdefault(key(r), []).append(r)
+        ranked = sorted(groups.items(), key=lambda kv: -measure(kv[1])["net"])
+        doc.append(f"<details open><summary>{title} ({len(ranked)})</summary>" + table([label] + HEAD, [[k] + cells(measure(v)) for k, v in ranked]) + "</details>")
+
+    split("Hourly · positions and Block adds", hour_rows, lambda r: "Block add" if r["add"] else "position", "Kind")
+    split("Hourly · by signal", hour_rows, lambda r: r["set"].split(":")[0], "Signal")
+    split("Hourly · by exit", hour_rows, lambda r: r["reason"], "Exit")
+    split("Hourly · per coin, closed", hour_rows, lambda r: r["sym"], "Coin")
+    split("Hourly · per coin, still open", [{**r, "exit": end - 1} for r in hour_open], lambda r: r["sym"], "Coin")
+    split("Candle Sets (auto floors) · per coin", inside[0][2], lambda r: r["sym"], "Coin")
+    split("Candle Sets (auto floors) · coin and side", inside[0][2], lambda r: f'{r["sym"]} {"long" if r["side"] > 0 else "short"}', "Coin, side")
     doc.append("</div>")
     return "".join(doc)
 
