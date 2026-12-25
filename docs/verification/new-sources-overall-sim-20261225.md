@@ -189,3 +189,10 @@ A stop took three round trips one after the other, about 2.3 s, so 150 positions
 five new stops in one request, symbol by symbol, and cancels the old ones of a symbol together; the pace of requests is unchanged. **Defect fixed:** when the answer to a new stop was lost and the order was found later, the
 stop it replaced stayed at the venue and could have closed another part's quantity. **Thin book:** an entry was refused when the best row alone did not hold it (28 on 2026-12-25, one an ETH order of 0.093); now the whole book is
 read and its average fill price decides by the same limit, and an hour position is asked again after 20 s instead of 300.
+
+**30-minute TP steps.** Their Main stage admitted worse orders than it was given (0.69 against 0.83 on the newest 14 days of 20 coins). The strict Base window (step and direction, last 3000 at 1.4) followed by weak last 1 - 10
+results reads, over two halves of 60 days, 1.53 - 2.18 on 30 coins and 0.90 - 1.48 on the 90 others; the three shipped chains 1.13 - 1.79 and 0.97 - 1.41. Added beside them: per symbol and direction N 1 - 5, per exit and
+direction N 5 - 10 (the ones at about 1 or more in all four cells). Steps 1 - 6 stay under 1 behind every one of 31 chains (0.30 - 0.85 where there are orders to count); all their paper orders read 0.05 (step 1) to 0.56 (step 6).
+They stay on, on paper.
+
+**Speed.** Chains that begin alike share their windows (`HourBook._tree`): the hourly book with 140 chains takes half the time, orders and report bit for bit the same.

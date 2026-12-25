@@ -1137,7 +1137,18 @@
         "lanes": [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1500, "atLeast": 1.2, "by": "side"}]],
         "paths": [
           [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1000, "atLeast": 1.2, "by": "all"}]],
-          [[{"n": 3000, "atLeast": 1.4, "by": "exit+side"}], [{"n": 200, "below": 1, "by": "side"}]]
+          [[{"n": 3000, "atLeast": 1.4, "by": "exit+side"}], [{"n": 200, "below": 1, "by": "side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 2, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 3, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 4, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 5, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 6, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 7, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 8, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 9, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 10, "below": 1, "by": "exit+side"}]]
         ]
       }
     ]
