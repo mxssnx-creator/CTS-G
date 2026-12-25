@@ -297,7 +297,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   hourSets: { enabled: true, historyDays: 365, symbolCount: 100 },
   coreLanes: [1, 5, 15, 60],
   coreModes: ["follow", "fade"],
-  coreTrails: ["off", "a", "b", "only"],
+  coreTrails: ["a", "b"],
   coreMinStep: 1,
   coreTrailMinStep: 5,
   coreTopPerStep: 2,

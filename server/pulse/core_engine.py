@@ -44,8 +44,8 @@ class CoreConfig:
     modes: Tuple[str, ...] = sc.MODES
     min_step: int = 1
     steps: Tuple[int, ...] = sc.STEPS_DEFAULT
-    sl_ratios: Tuple[float, ...] = sc.SL_RATIOS_DEFAULT
-    trails: Tuple[str, ...] = tuple(sc.TRAILS)
+    sl_ratios: Tuple[float, ...] = (1.5, 2.5)  # 0.6 and 1.0 lost in simulation
+    trails: Tuple[str, ...] = ("a", "b")  # fixed TP/SL ("off") and trail-only lost in simulation
     history_min: int = 7200  # 5 days of 1m candles
     refresh_s: int = 600
     windows: Tuple[Tuple[int, float], ...] = ((10, 1.05), (25, 1.05), (50, 1.02))

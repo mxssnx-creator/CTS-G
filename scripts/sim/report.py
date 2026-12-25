@@ -244,12 +244,14 @@ def main() -> None:
     ap.add_argument("--step-min", type=int, default=60)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--set", action="append", help="overlay key=json")
+    ap.add_argument("--end-days-ago", type=float, default=0, help="end the window this long before the data ends")
     ap.add_argument("--cache")
     ap.add_argument("--out", default="report.html")
     a = ap.parse_args()
     pf_sim._BARS.update(data.load(a.data_1m, a.symbols))
     cfg = ce.CoreConfig.from_overlay(pf_sim.parse_overrides(a.set))
-    end = max(int(b.t[-1]) for b in pf_sim._BARS.values()) + 60_000
+    end = max(int(b.t[-1]) for b in pf_sim._BARS.values()) + 60_000 - int(a.end_days_ago * 24) * H
+    end = end // BLOCK * BLOCK if a.end_days_ago else end
     start = end // BLOCK * BLOCK - int(a.days * 24) * H
     step = a.step_min * 60_000
     t0 = time.time()

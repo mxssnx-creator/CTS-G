@@ -72,12 +72,8 @@
     "coreRefreshS": 3600,
     "coreSubShare": 0.5,
     "coreTopPerRange": 8,
-    "coreTrails": [
-        "off",
-        "a",
-        "b",
-        "only"
-    ],
+    "coreSlRatios": [1.5, 2.5],
+    "coreTrails": ["a", "b"],
     "coreWindows": [
         [
             10,
