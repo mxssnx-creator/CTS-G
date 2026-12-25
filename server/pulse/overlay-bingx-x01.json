@@ -61,7 +61,7 @@
         "maxDdtHours": 18,
         "axis": false,
         "historyDays": 730,
-        "symbolCount": 200,
+        "symbolCount": 100,
         "maxPerHour": 3
     },
     "coreModes": [
