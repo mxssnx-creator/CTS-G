@@ -14,6 +14,7 @@ import types
 from common import ROOT
 import hour_book as hb
 import hour_live as hl
+import pulse_trader as pt
 from exec_mirror import HedgeVenue, SYM, _isolated, _pulse, _quantities
 
 
@@ -365,7 +366,36 @@ def the_demo_reads_the_real_markets_candles():
     return good, f"demo asked {asked}, a live connection its own client {own} time(s)"
 
 
+def a_symbol_the_venue_does_not_list_is_never_asked_for():
+    """x02, 2026-12-25: ICP is not on the demo venue; each request for it was an error and five of them closed the candle path for 15 minutes."""
+    def run():
+        p, venue = _pulse(HedgeVenue(), (1,))
+        asked, names = [], pt.SYMBOLS[:]
+        pt.SYMBOLS[:] = [SYM, "GONE-USDT"]
+        try:
+            p.api = types.SimpleNamespace(path_cd={}, gather_public=lambda batch, *a, **k: asked.extend(x[1]["symbol"] for x in batch) or [])
+            p.ensure_max_leverage = lambda s, **k: asked.append(s)
+            p._load_lev_file = lambda: None
+            p.lev_map, p.lev_max = {SYM: 100}, {SYM: 100}
+            p.target_leverage = lambda *a: 100
+            for k in range(4):
+                p._lev_rot_ts, real = 0, pt.time.time
+                pt.time.time = lambda k=k, real=real: real() + 90 * k
+                try:
+                    p.set_leverage()
+                finally:
+                    pt.time.time = real
+            p.kline_ban, p.kline_ts_tf = 0, {tf: {} for tf in pt.TF_EVERY}
+            p.refresh_klines()
+        finally:
+            pt.SYMBOLS[:] = names
+        return asked
+    asked = _isolated(run)
+    return SYM in asked and "GONE-USDT" not in asked, f"{len(asked)} requests, symbols {sorted(set(asked))}"
+
+
 CHECKS = [
+    ("hour-sets.a-symbol-the-venue-does-not-list-is-never-asked-for", a_symbol_the_venue_does_not_list_is_never_asked_for),
     ("hour-sets.each-stage-judges-its-own-set-on-earlier-closes", each_stage_judges_its_own_set),
     ("hour-sets.exits-follow-the-rule-candle-by-candle", exits_follow_the_rule),
     ("hour-sets.block-adds-follow-the-rule-and-no-stage-reads-them", block_adds_follow_the_rule),

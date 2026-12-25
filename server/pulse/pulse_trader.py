@@ -2395,6 +2395,7 @@ class Pulse:
         names = [r.get("symbol") for r in (self.universe or []) if r.get("symbol")]
         if not names:
             names = list(SYMBOLS)
+        names = self.listed(names)
         stale = [
             s for s in names
             if now - float(self.vol1h_ts.get(s, 0) or 0) >= 90.0
@@ -2657,7 +2658,7 @@ class Pulse:
             every = TF_EVERY.get(tf, 2.0)
             if not self.tf_on.get(tf, True):
                 continue
-            due = [s for s in SYMBOLS if now - self.kline_ts_tf[tf].get(s, 0) >= every]
+            due = [s for s in self.listed(SYMBOLS) if now - self.kline_ts_tf[tf].get(s, 0) >= every]
             if not due:
                 continue
             due.sort(key=lambda s: self.kline_ts_tf[tf].get(s, 0))
@@ -7734,17 +7735,22 @@ class Pulse:
         if n:
             log(f"SYNC fills {n} ours", every=30.0, key="sync-fills", quiet=True)
 
+    def listed(self, names) -> List[str]:
+        """The symbols this venue trades. Asking for another one is an error each time, and five of them close the whole request path for 15 minutes (x02, 2026-12-25: ICP, all candles)."""
+        return [s for s in names if s in self.contracts or not self.contracts]
+
     def set_leverage(self) -> None:
         """Actively keep every desk symbol at its target leverage (exchange max, or the pulse leverage when max is off)."""
         self._load_lev_file()
         if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
             return
-        need = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
+        names = self.listed(SYMBOLS)
+        need = [s for s in names if (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
         if not need:
             now = time.time()
-            if now - getattr(self, "_lev_rot_ts", 0) > 90 and SYMBOLS:
+            if now - getattr(self, "_lev_rot_ts", 0) > 90 and names:
                 self._lev_rot_ts = now
-                rot = SYMBOLS[int(now / 90) % len(SYMBOLS)]
+                rot = names[int(now / 90) % len(names)]
                 self.ensure_max_leverage(rot, force=True)
             return
         for s in need[:12]:
