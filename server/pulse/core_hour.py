@@ -112,18 +112,10 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
     if getattr(book, "agree", 0):  # the book itself says which positions opened
         allow = set(cfg.get("symbols") or ())
         out = []
-        past: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
         most_new, new = int(cfg.get("maxPerHour") or 0), Counter()
-        done = list(book.agreed_rows)  # closing order
-        k = 0
-        for r in sorted(done, key=lambda r: r.entry_hour):
-            while k < len(done) and done[k].exit_hour < r.entry_hour:
-                past.setdefault((done[k].symbol, book.sets[done[k].set_i].side), []).append((done[k].exit_hour, done[k].net))
-                k += 1
-            if allow and r.symbol not in allow:
-                continue
+        for r, ok in walk_positions(book, cfg)[1]:
             side = book.sets[r.set_i].side
-            if not position_ok(past.get((r.symbol, side), ()), r.entry_hour, cfg) or most_new and new[r.entry_hour, side] >= most_new:
+            if not ok or allow and r.symbol not in allow or most_new and new[r.entry_hour, side] >= most_new:
                 continue
             new[r.entry_hour, side] += 1
             row = {"symbol": r.symbol, "entry_hour": r.entry_hour, "exit_hour": r.exit_hour, "net": r.net, "volume": 1,
@@ -206,11 +198,80 @@ def position_ok(past: Sequence[Tuple[int, float]], hour: int, cfg: Dict[str, Any
     return True
 
 
-def position_history(book: Any) -> Dict[Tuple[str, int], List[Tuple[int, float]]]:
-    out: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
-    for r in book.agreed_rows:  # already in closing order
-        out.setdefault((r.symbol, book.sets[r.set_i].side), []).append((r.exit_hour, r.net))
-    return out
+def _pf_of(nets: Sequence[float]) -> float:
+    gain, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0)
+    return gain / loss if loss else 99.0
+
+
+class PositionGate:
+    """The position gates fed by closed positions: the coin-and-side lock, and
+    with `autoFloors` a min PF that each config Set picks from its own record.
+    Every floor keeps what it would have admitted; the one that paid best sets
+    the floor for the Set's next position."""
+
+    def __init__(self, cfg: Dict[str, Any]) -> None:
+        self.cfg = cfg
+        self.floors = tuple(float(x) for x in cfg.get("autoFloors") or ())
+        self.n = int(cfg.get("setPfN") or 8)
+        self.past: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
+        self.shadow: Dict[Tuple[str, float], deque] = {}
+
+    def value(self, symbol: str, side: int) -> Optional[float]:
+        """The coin's PF over its last setPfN closes (None: too few to say)."""
+        rows = self.past.get((symbol, side), ())
+        return _pf_of([x for _, x in rows[-self.n:]]) if len(rows) >= self.n else None
+
+    def close(self, symbol: str, side: int, set_id: str, hour: int, net: float, value: Optional[float]) -> None:
+        """`value` is what value() said when this position opened."""
+        self.past.setdefault((symbol, side), []).append((hour, net))
+        for f in self.floors:
+            if value is None or value >= f:
+                self.shadow.setdefault((set_id, f), deque(maxlen=int(self.cfg.get("autoN") or 60))).append(net)
+
+    def floor(self, set_id: str) -> Tuple[float, float]:
+        """(floor, the PF its admitted positions made); (0, 0) without a record."""
+        best = (0.0, 0.0)
+        for f in self.floors:
+            rows = self.shadow.get((set_id, f), ())
+            if len(rows) >= 20:
+                got = _pf_of(rows)
+                if got > best[1]:
+                    best = (f, got)
+        return best
+
+    def ok(self, symbol: str, side: int, set_id: str, hour: int) -> bool:
+        if not position_ok(self.past.get((symbol, side), ()), hour, self.cfg):
+            return False
+        f, got = self.floor(set_id)
+        if not f:
+            return True
+        value = self.value(symbol, side)
+        return got >= 1.0 and (value is None or value >= f)
+
+
+def walk_positions(book: Any, cfg: Dict[str, Any]) -> Tuple[PositionGate, List[Tuple[Any, bool]]]:
+    """Every agreed position in entry order with its verdict from what had
+    closed before it, and the gate as it stands now."""
+    gate = PositionGate(cfg)
+    done = list(book.agreed_rows)  # closing order
+    seen: Dict[int, Optional[float]] = {}
+    out: List[Tuple[Any, bool]] = []
+    k = 0
+
+    def feed(row: Any) -> None:
+        s = book.sets[row.set_i]
+        gate.close(row.symbol, s.side, s.id, row.exit_hour, row.net, seen.get(id(row)))
+
+    for r in sorted(done, key=lambda r: r.entry_hour):
+        while k < len(done) and done[k].exit_hour < r.entry_hour:
+            feed(done[k])
+            k += 1
+        s = book.sets[r.set_i]
+        seen[id(r)] = gate.value(r.symbol, s.side)
+        out.append((r, gate.ok(r.symbol, s.side, s.id, r.entry_hour)))
+    for row in done[k:]:
+        feed(row)
+    return gate, out
 
 
 def per_hour(rows: Sequence[Any], most: int) -> List[Any]:
@@ -396,8 +457,8 @@ class HourRunner:
         if book.block[1] and adds_perform(book, self.cfg):  # the Block adds at this close
             out += self.bundles(book, adds, last, least, most, add=True)
         if getattr(book, "agree", 0):
-            past = position_history(book)
-            out = [x for x in out if position_ok(past.get((x[0].symbol, x[0].dir), ()), last, self.cfg)]
+            gate = walk_positions(book, self.cfg)[0]
+            out = [x for x in out if gate.ok(x[0].symbol, x[0].dir, x[0].set.id.split("|")[1].split("+")[0], last)]
             out = per_hour(out, int(self.cfg.get("maxPerHour") or 0))
         allow = set(self.cfg.get("symbols") or ())
         # the book runs on the whole universe; only the listed coins are traded

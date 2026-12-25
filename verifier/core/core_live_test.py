@@ -306,6 +306,12 @@ def hourly_positions() -> None:
     mk = lambda d, n: (SimpleNamespace(dir=d, set=SimpleNamespace(score=n)), 1.0, 0)
     check("new positions per hour and side are capped, most agreed first",
           [(x[0].dir, x[0].set.score) for x in ch.per_hour([mk(1, 90), mk(1, 120), mk(-1, 95), mk(1, 100)], 2)] == [(1, 120), (1, 100), (-1, 95)])
+    g = ch.PositionGate({"autoFloors": [1.27, 3.0], "autoN": 60, "setPfN": 2, "minSetPf": 0, "axis": False})
+    for i in range(30):  # positions from weak coins lose, those from strong coins win
+        g.close("W", 1, "S", i, -0.01, 1.5)
+        g.close("G", 1, "S", i, 0.02, 4.0)
+    check("a config Set raises its own floor when only strong coins paid", g.floor("S")[0] == 3.0
+          and g.ok("G", 1, "S", 40) and not g.ok("W", 1, "S", 40))
     cfg = ch.settings({"enabled": True, "agree": 0, "minSetPf": 1.15})  # the older volume rule
     check("overlay keys replace single settings", ch.settings({"minVolume": 4})["minVolume"] == 4 and ch.settings({"minVolume": 4})["paths"] == cfg["paths"])
     book = ch.hb.HourBook(cfg, cost=0.001)

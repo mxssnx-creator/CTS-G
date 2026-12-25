@@ -2882,5 +2882,12 @@
  "setPfN": 8,
  "maxDdtHours": 18,
  "axis": false,
- "maxPerHour": 3
+ "maxPerHour": 3,
+ "autoFloors": [
+  1.27,
+  1.5,
+  2.0,
+  3.0
+ ],
+ "autoN": 60
 }
