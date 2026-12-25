@@ -57,6 +57,7 @@ class CoreConfig:
     base_closes: int = 25
     top_per_range: int = 8  # best streams per (lane, range)
     max_sl: float = 0.04  # widest stop a lot may carry
+    max_lots: int = 0  # 0 = as many as the account can protect
     block_enabled: bool = True
     block_window: int = 10
     block_ratio: float = 0.25
@@ -108,6 +109,7 @@ class CoreConfig:
         c.sub_share = num("coreSubShare", c.sub_share, 0.0, 1.0)
         c.top_per_range = num("coreTopPerRange", c.top_per_range, 1, 200, int)
         c.max_sl = num("coreMaxSlPct", c.max_sl * 100, 0.3, 30.0) / 100.0
+        c.max_lots = num("coreMaxLots", c.max_lots, 0, 10000, int)
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)

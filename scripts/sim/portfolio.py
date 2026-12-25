@@ -103,7 +103,9 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
         mult, level = book.multiplier(s, sym, d)
         open_until[key] = exit_ms + cooldown_min * 60_000
         trades.append({"entry": entry_ms, "exit": exit_ms, "sym": sym, "dir": d, "set": s.id,
-                       "lane": s.lane, "step": s.step, "range": s.range, "net": net, "mult": mult, "level": level})
+                       "lane": s.lane, "step": s.step, "range": s.range, "net": net,
+                       "ind": s.ind, "mode": s.mode, "pf_long": s.pf_long, "green": s.green,
+                       "lastn": min(s.windows.values(), default=0.0), "score": s.score, "mult": mult, "level": level})
     return trades
 
 

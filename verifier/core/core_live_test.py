@@ -232,6 +232,16 @@ def independence() -> None:
         check("an order below the exchange minimum is resent at the minimum", m is not None and m.qty >= 50)
         ex.fail = None
 
+        ex.fail = lambda body: body["type"] == "STOP_MARKET"
+        ex.fail_msg = "The number of your TP/SL orders has exceeded the limit."
+        n = len(core.lots)
+        m = core.open_lot(ce.Candidate("BBB-USDT", -1, valid_set("ema", 5), 11))
+        held = core.open_lot(ce.Candidate("BBB-USDT", -1, valid_set("bb", 5), 11))
+        sent = sum(1 for o in ex.orders.values() if o["type"] == "MARKET")
+        check("a full stop-order book stops new entries instead of churning",
+              m is None and held is None and core.room() == 0 and len(core.lots) == n)
+        ex.fail = None
+
         core.save_state()
         again = make(ex, os.path.join(d, "lots.json"), closed)
         check("lots survive a restart", sorted(again.lots) == sorted(core.lots))

@@ -136,6 +136,8 @@ class CoreLive:
         self._candles = ThreadPoolExecutor(max_workers=1, thread_name_prefix="core-candles")
         self._refresh = None
         self._short: Dict[Tuple[str, str], int] = {}
+        self.capacity = 0
+        self.capacity_until = 0.0
         self._size_lock = threading.Lock()
         self._last_eval = 0.0
         self._last_sync = 0.0
@@ -272,25 +274,47 @@ class CoreLive:
         return f"{self.tag}k{kind}{_nonce()}"
 
     def _protect_body(self, lot: Lot, is_sl: bool, price: float) -> Dict[str, Any]:
-        return {
+        body = {
             "symbol": lot.symbol,
-            "type": "STOP_MARKET" if is_sl else "TAKE_PROFIT_MARKET",
             "side": "SELL" if lot.side == "LONG" else "BUY",
             "positionSide": lot.side,
             "quantity": self.fmt_qty(lot.symbol, lot.qty),
-            "stopPrice": self.fmt_px(lot.symbol, price),
-            "workingType": "MARK_PRICE",
             "clientOrderID": self._cid("s" if is_sl else "t"),
         }
+        if is_sl:
+            body.update(type="STOP_MARKET", stopPrice=self.fmt_px(lot.symbol, price), workingType="MARK_PRICE")
+        else:
+            # a resting limit: the exchange caps stop/target trigger orders per
+            # account, so only the stop uses one of those slots
+            body.update(type="LIMIT", price=self.fmt_px(lot.symbol, price), timeInForce="GTC")
+        return body
 
     def _place_protect(self, lot: Lot, is_sl: bool, price: float) -> str:
         r = self._order(self._protect_body(lot, is_sl, price), tries=10)
         if not self.ok(r):
+            if "exceeded the limit" in str(r.get("msg") or "").lower():
+                self._stop_slots_full()
             self._err(f"{'sl' if is_sl else 'tp'} {lot.symbol}", r.get("msg"))
             return ""
         d = r.get("data") or {}
         d = d.get("order") or d
         return str(d.get("orderId") or d.get("orderID") or "")
+
+    def _stop_slots_full(self) -> None:
+        """The account has no stop-order slot left: hold the lot count where it
+        is, and probe for more room again after ten minutes."""
+        self.capacity = sum(1 for l in list(self.lots.values()) if l.sl_oid)
+        self.capacity_until = time.time() + 600
+
+    def room(self) -> int:
+        """How many more lots can be given a stop."""
+        if time.time() >= self.capacity_until:
+            self.capacity = 0
+        limit = self.cfg.max_lots or 10_000
+        if self.capacity_until > time.time():
+            limit = min(limit, self.capacity)
+        self.stats["capacity"] = limit
+        return max(0, limit - len(self.lots))
 
     def _cancel(self, symbol: str, oid: str) -> bool:
         if not oid:
@@ -313,6 +337,8 @@ class CoreLive:
 
     def open_lot(self, cand: ce.Candidate) -> Optional[Lot]:
         s, sym = cand.set, cand.symbol
+        if self.capacity_until > time.time() and len(self.lots) >= self.capacity:
+            return None
         px = self.price(sym) or float(self.bars[sym].c[-1])
         if px <= 0:
             return None
@@ -657,6 +683,7 @@ class CoreLive:
                 continue
             held.add(key)
             todo.append(c)
+        todo = todo[: self.room()]  # best score first, only what can be protected
         self.block()  # build the shared relation tapes once, before the workers
         self._each("open", self.open_lot, todo)
 
