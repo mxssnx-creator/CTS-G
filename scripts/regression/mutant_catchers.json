@@ -217,6 +217,7 @@
  "hour sets: a window forgets no result": "hour-sets.each-stage-judges-its-own-set-on-earlier-closes",
  "hour sets: a wrong account still opens": "hour-sets.no-entry-on-the-wrong-account",
  "hour sets: against the shock is with it": "hour-sets.steps-and-frames-follow-the-rule",
+ "hour sets: an account size level flips back at once": "hour-sets.a-larger-account-opens-more-by-itself",
  "hour sets: an add before the order is ahead": "hour-sets.block-adds-follow-the-rule-and-no-stage-reads-them",
  "hour sets: an add beyond its own stop": "hour-sets.block-adds-follow-the-rule-and-no-stage-reads-them",
  "hour sets: an add hangs on its own entry": "hour-sets.live-opens-one-position-per-bundle-and-trails-it",

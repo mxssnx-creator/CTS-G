@@ -268,3 +268,7 @@ With 1.6 USDT asking for less agreement does not bring more orders: the account 
 under 80 % of it (`hour_live.for_account`, check `hour-sets.a-larger-account-opens-more-by-itself`). PF of what opens then, 22 coins | 90 other coins: hour N 50 with the windows of direction and of stop + direction 1.64 on 2,457 | 1.72 on 3,746
 (half years 1.72 / 1.53 / 1.65 / 1.82); 30 minutes N 30 1.87 on 1,117 | 1.39, N 20 1.95 on 1,527 | 1.43, N 5 1.59 on 2,773 | 1.45. Limits: the levels were chosen on these 92 days, starts overlap, fills are the replay's, and the third newest
 30-day block of the 30-minute book is under 1 for N 5 - 30 (0.90 - 0.97).
+
+**Switching off the hour indications under PF 1 (owner: "run only suceeding indications"), tested and not done.** The 33 of them (indication x direction, 264 of 1,344 Sets) under PF 1 on 90 coins in one year were taken out of the 22 coins of x01.
+In the year they were chosen in it looked better (N 75: 582 positions at 2.61 against 400 at 2.04 for N 100); over the two years of the live candles it is not: N 100 903 at 1.88 against 1,143 at 2.04, N 75 1,271 at 1.82, the third
+half year 1.25 against 1.98. What does select is recent and automatic: the 10-day pre-test, `paperOnly` and the windows of every lane.
