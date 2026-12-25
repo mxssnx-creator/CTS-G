@@ -217,6 +217,10 @@ def last_states(closes, source, range_name, highs=None, lows=None, volumes=None,
         n = len(closes)
         start = max(0, n - count)
         return [_cci_at(typical, i, period) for i in range(start, n)]
+    if source in REVERSAL_SOURCES and not any(col is None or len(col) != len(closes) for col in (opens, highs, lows, volumes)):
+        rows = list(zip(opens, highs, lows, closes, volumes))
+        period, tactic = signal_period(range_name), source.removeprefix("trend-reversal-")
+        return [reversal_at(rows, i, period, tactic) for i in range(max(0, len(rows) - count), len(rows))]
     series = states(closes, source, range_name, highs, lows, volumes, opens, times)
     return series[-count:]
 

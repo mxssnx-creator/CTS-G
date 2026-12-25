@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourPathsOf, hourPathsPatch, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockOn, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_MAX_PATHS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -172,6 +172,24 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
             </table>
           </div>
           {report.exec && <p className="text-xs">All paths together · {count.format(report.exec.orders)} Exec orders, PF {report.exec.pf.toFixed(2)}</p>}
+          {report.groups && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-muted">
+                  <tr>{["Group", "Sets", "Sets in Main", "Base PF", "Main PF", "Exec orders", "Exec PF"].map((label, i) => <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>)}</tr>
+                </thead>
+                <tbody className="font-mono">
+                  {Object.entries(report.groups).map(([name, g]) => (
+                    <tr key={name} className="border-t border-border">
+                      <th scope="row" className="py-2 font-sans font-medium">{HOUR_GROUPS[name as keyof typeof HOUR_GROUPS] ?? name}</th>
+                      {[count.format(g.sets), count.format(g.main.sets), g.base.pf.toFixed(2), g.main.orders ? g.main.pf.toFixed(2) : "—", count.format(g.exec.orders), g.exec.orders ? g.exec.pf.toFixed(2) : "—"]
+                        .map((text, i) => <td key={i} className="px-2 text-right">{text}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {report.block && (
             <p className="text-xs">
               Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
@@ -231,8 +249,8 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-medium">Paths side by side ({paths.length} of 8)</span>
-        <button type="button" className={FIELD} disabled={paths.length >= 8} onClick={() => set([...paths, paths[paths.length - 1].map((lanes) => lanes.map((x) => ({ ...x, n: x.n + 5 })))])}>Add path</button>
+        <span className="font-medium">Paths side by side ({paths.length} of {HOUR_MAX_PATHS})</span>
+        <button type="button" className={FIELD} disabled={paths.length >= HOUR_MAX_PATHS} onClick={() => set([...paths, paths[paths.length - 1].map((lanes) => lanes.map((x) => ({ ...x, n: x.n + 5 })))])}>Add path</button>
         <button type="button" className={FIELD} onClick={() => set(HOUR_BROAD_PATHS)}>Eight paths for many coins</button>
         <button type="button" className={FIELD} onClick={() => onChange({ lanes: undefined, paths: undefined })}>Original lanes</button>
       </div>
@@ -246,7 +264,7 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
               <fieldset key={j} className="flex flex-wrap items-end gap-2">
                 <legend className="text-xs font-medium">{j === 3 ? "Exec → End" : STAGE_LABEL[HOUR_STAGES[j]]}</legend>
                 <PickField label="Results of" value={x.by ?? "set"} options={HOUR_SCOPES.map((k) => [k, HOUR_SCOPE_LABEL[k]] as const)} onChange={(by) => lane(i, j, { ...x, by: by === "set" ? undefined : by })} />
-                <NumberField label="Last N" value={x.n} min={1} max={5000} onChange={(n) => lane(i, j, { ...x, n })} />
+                <NumberField label="Last N" value={x.n} min={1} max={20000} onChange={(n) => lane(i, j, { ...x, n })} />
                 <PickField label="Window" value={x.below != null ? "below" : "atLeast"} options={[["below", "weak: PF under"], ["atLeast", "strong: PF at least"]]}
                   onChange={(kind) => lane(i, j, { ...x, below: undefined, atLeast: undefined, [kind]: x.below ?? x.atLeast ?? 1 })} />
                 <NumberField label="PF" value={x.below ?? x.atLeast ?? 1} min={0.1} max={10} step={0.05} onChange={(pf) => lane(i, j, { ...x, [x.below != null ? "below" : "atLeast"]: pf })} />
@@ -271,6 +289,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const list = (key: string, fallback: number[]) => (Array.isArray(value[key]) ? value[key] as number[] : fallback);
   const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
   const blockOn = hourBlockOn(value as HourSetsConfig);
+  const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
   const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
   return (
     <div className="space-y-3">
@@ -292,7 +311,48 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         {blockOn && <NumberField label="Stops in favour" value={block.at ?? 1.5} min={0.25} max={10} step={0.25} onChange={(at) => patch({ block: { ...block, at } })} />}
         {blockOn && <NumberField label="Volumes" value={block.volume ?? 1} min={1} max={3} onChange={(volume) => patch({ block: { ...block, volume } })} />}
       </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <NumberField label="Trail starts, stops ahead" value={trail.from ?? 0} min={0} max={5} step={0.25} onChange={(from) => patch({ trail: { ...trail, from } })} />
+        <NumberField label="Closer from, stops ahead" value={trail.tightFrom ?? 0} min={0} max={20} step={0.5} onChange={(tightFrom) => patch({ trail: { ...trail, tightFrom: tightFrom >= 1 ? tightFrom : undefined } })} />
+        <NumberField label="Closer distance, stops" value={trail.tight ?? 1} min={0.1} max={1} step={0.05} onChange={(tight) => patch({ trail: { ...trail, tight } })} />
+        {frame && <NumberField label="History, days" value={typeof value.days === "number" ? value.days : 0} min={0} max={365} onChange={(days) => patch({ days: days >= 7 ? days : undefined })} />}
+      </div>
+      <details className="rounded border border-border p-2">
+        <summary className="cursor-pointer text-xs font-medium">Indications and Signal sources ({HOUR_KINDS.filter((kind) => hourRangesOf(value.indications, kind).length).length} of {HOUR_KINDS.length})</summary>
+        <div className="mt-2 flex gap-2 text-xs">
+          <button type="button" className={FIELD} onClick={() => patch({ indications: true })}>All</button>
+          <button type="button" className={FIELD} onClick={() => patch({ indications: undefined })}>None</button>
+        </div>
+        <table className="mt-2 text-xs">
+          <thead className="text-muted"><tr><th scope="col" className="pr-4 text-left font-medium">Source</th>{HOUR_RANGES.map((range) => <th key={range} scope="col" className="px-3 font-medium capitalize">{range}</th>)}</tr></thead>
+          <tbody>
+            {HOUR_KINDS.map((kind) => (
+              <tr key={kind} className="border-t border-border">
+                <th scope="row" className="py-1 pr-4 text-left font-normal">{kind}</th>
+                {HOUR_RANGES.map((range) => (
+                  <td key={range} className="px-3 text-center">
+                    <input type="checkbox" aria-label={`${kind} ${range}`} checked={hourRangesOf(value.indications, kind).includes(range)} onChange={() => patch({ indications: hourRangeToggled(value.indications, kind, range) })} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       <PathsEditor value={value} onChange={patch} />
+      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).slice(1).map((name) => {
+        const groups = (value.groups ?? {}) as Record<string, Record<string, unknown> | undefined>;
+        const set = (next?: Record<string, unknown>) => patch({ groups: Object.fromEntries(Object.entries({ ...groups, [name]: next }).filter(([, x]) => x)) });
+        return (
+          <details key={name} className="rounded border border-border p-2">
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {groups[name] ? "own paths" : "the paths above, judged among themselves"}</summary>
+            <div className="mt-2 space-y-2">
+              <button type="button" className={FIELD} onClick={() => set(groups[name] ? undefined : hourPathsPatch(hourPathsOf(value)))}>{groups[name] ? "Use the paths above" : "Give it paths of its own"}</button>
+              {groups[name] && <PathsEditor value={groups[name]} onChange={(next) => set(next.lanes ? { ...groups[name], ...next } : undefined)} />}
+            </div>
+          </details>
+        );
+      })}
       <div className="space-y-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-medium">Block rounds ({rounds.length} of 6)</span>

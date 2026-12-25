@@ -75,7 +75,8 @@ PATHS = {**CONFIG, "volumes": [3, 5], "lanes": [[{"n": 5, "atLeast": 1.0, "by": 
 
 
 def _scope(by, s, r):
-    return {"set": r.set_i, "side": s.side, "all": 0, "symbol": r.symbol, "signal+side": (s.signal, s.side), "symbol+stop+side": (r.symbol, s.stop, s.side), "stop+side": (s.stop, s.side)}[by]
+    return {"set": r.set_i, "side": s.side, "all": 0, "symbol": r.symbol, "signal+side": (s.signal, s.side), "symbol+stop+side": (r.symbol, s.stop, s.side), "stop+side": (s.stop, s.side),
+            "step+side": (s.step, s.fade, s.side), "exit+side": (s.step, s.stop, s.fade, s.side)}[by]
 
 
 def _open_now(nets, lane):
@@ -706,7 +707,174 @@ def a_refused_size_is_asked_once():
     return size == (1, 0, True) and price[0] > 1 and price[2], f"size refused: sent, again at once, old stop still working {size}; price refused {price}"
 
 
+def a_trail_that_starts_later_follows_the_rule():
+    """The stop stands still until the order is `from` stop distances ahead, follows at one distance and from `tightFrom` on at `tight` of it: every order walked again, and the
+    live stop of a position is the replay's at every candle."""
+    history = _history(3)
+    trail = {"from": 1, "tightFrom": 2, "tight": 0.5}
+    book, _, closed = _runs({**CONFIG, "trail": trail}, history)
+    at, wrong, reasons, moved = {s: {r[0]: r for r in rows} for s, rows in history.items()}, 0, {}, 0
+    for r in closed:
+        s, e = book.sets[r.set_i], at[r.symbol][r.entry_hour][4]
+        d, best, got = s.stop / 100, 0.0, None
+        for hour in range(r.entry_hour + 1, r.exit_hour + 1):
+            level = -d if best < d else best - d if best < 2 * d else best - d / 2
+            bars = [[at[r.symbol][h][k] for h in range(r.entry_hour + 1, hour)] for k in range(1, 5)]
+            live = hb.stop_price(e, s.side, s.stop, bars, len(bars[0]), book.trail)
+            wrong += abs(live - e * (1 + s.side * level)) > 1e-9
+            _, o, h, l, c, _ = at[r.symbol][hour]
+            low, high = (l / e - 1, h / e - 1) if s.side > 0 else (1 - h / e, 1 - l / e)
+            if low <= level:
+                got = min(level, s.side * (o / e - 1)), "sl"
+            elif high >= (1.0 if s.side > 0 else 0.5):
+                got = 1.0 if s.side > 0 else 0.5, "tp"
+            elif hour - r.entry_hour >= s.hold:
+                got = s.side * (c / e - 1), "time"
+            if got:
+                break
+            best = max(best, high)
+        moved += best >= 2 * d
+        reasons[r.reason] = reasons.get(r.reason, 0) + 1
+        wrong += got is None or hour != r.exit_hour or got[1] != r.reason or abs(got[0] - 0.0012 - r.net) > 1e-12
+    venue, live = _Klines(history), None                                   # and the engine's own answer: the stop of every open Order, from the trail of its settings
+    live = hl.HourLive(tempfile.mkdtemp(), venue, history_h=5000, pause=lambda s: None)
+    live.configure({**CONFIG, "trail": trail}, 0.0012)
+    venue.now, asked = (history["S0"][-1][0] + 1) * 3600 + 10, 0
+    live.tick(sorted(history), venue.now)
+    for symbol, orders in live.book._open.items():
+        for i, o in orders.items():
+            s = live.book.sets[i]
+            got = live.stop(symbol, hl.bundle_id(s.side, s.stop, o.entry_hour), o.entry)
+            asked += o.level > -s.stop / 100
+            wrong += got is None or abs(got[1] - o.entry * (1 + s.side * o.level)) > 1e-9
+    settings = [hb.trail_of(x) for x in (None, True, trail, {"from": -1, "tight": 0.5}, {"from": 2, "tightFrom": 99})]
+    same = [tuple(r) for r in _runs({**CONFIG, "trail": {"from": 0}}, history)[2]] == [tuple(r) for r in _runs(CONFIG, history)[2]]
+    good = wrong == 0 and len(closed) > 300 and moved > 20 and asked > 0 and same and settings == [(0, 0, 1), (0, 0, 1), (1, 2, 0.5), (0, 0, 1), (2, 0, 1)]
+    return good, f"{len(closed)} orders {reasons}, {moved} on the close trail, {asked} open ones moved live, {wrong} differ; from 0 = the earlier rule {same}, settings {settings}"
+
+
+def _plain_state(kind, k, q, closes, i):
+    """One of the owner's indications at candle i, read from its description."""
+    c = closes[i]
+    if kind == "turn":
+        return 1 if c > closes[i - k] >= closes[i - 1] else -1 if c < closes[i - k] <= closes[i - 1] else 0
+    if kind == "rsi":
+        d = [closes[j] - closes[j - 1] for j in range(i - k + 1, i + 1)]
+        up, down = sum(x for x in d if x > 0), -sum(x for x in d if x < 0)
+        rsi = 100 * up / (up + down)
+        return 1 if rsi > q else -1 if rsi < 100 - q else 0
+    r = [math.log(closes[j] / closes[j - 1]) for j in range(i - 719, i + 1)]
+    sd = math.sqrt(sum((x - sum(r) / 720) ** 2 for x in r) / 720)
+    now, before = math.log(c / closes[i - k]), math.log(closes[i - k] / closes[i - 2 * k])
+    side = 1 if now > 0 else -1
+    if kind == "move":
+        return side if abs(now) > q * sd * math.sqrt(k) else 0
+    least = max(0.001 if kind == "direction" else 0.005, q * sd * math.sqrt(k))
+    if abs(now) < least:
+        return 0
+    if kind == "direction":
+        return side if side * before <= -least else 0
+    old, new = closes[i - 2 * k:i - k + 1], closes[i - k:i + 1]
+    path = [sum(abs(b - a) for a, b in zip(w, w[1:])) for w in (old, new)]
+    edge = max(closes[i - 2 * k:i]) * 1.0005 if side > 0 else min(closes[i - 2 * k:i]) * 0.9995
+    tail = closes[i - (k + 1) // 2:i + 1]
+    votes = sum((b > a) - (b < a) for a, b in zip(tail, tail[1:]))
+    return side if path[1] >= path[0] and side * (c - edge) > 0 and votes * side >= 0 else 0
+
+
+def indications_run_every_range_as_sets_of_their_own():
+    """Direction, Move, Active, RSI and Turn in Short, Medium and Long and the Signal sources: every entry of a run from the plain reading of its indication, none without a Set."""
+    import signal_sources as ss
+    history = _history(8, 1500, 4)
+    book, opened, _ = _runs({**CONFIG, "volumes": [3], "indications": True, "stops": [3]}, history)
+    first = {}
+    for o in opened:
+        s = book.sets[o.set_i]
+        first.setdefault((s.signal, o.symbol), {})[o.entry_hour] = s.side
+    wrong = missing = checked = 0
+    fired = set()
+    for i in range(len(hb.SIGNALS), len(hb.ALL_SIGNALS)):
+        kind, k, q = hb.ALL_SIGNALS[i]
+        for symbol, rows in history.items():
+            closes = [r[4] for r in rows]
+            for hour, side in first.get((i, symbol), {}).items():
+                at = hour - 1000
+                if kind in hb.SOURCES:
+                    name = ss.RANGES[k]
+                    a = max(0, at + 1 - 6 * ss.warmup_bars(kind, name) - 2)
+                    o, h, l, c, v = (([r[j] for r in rows[a:at + 1]]) for j in (1, 2, 3, 4, 5))
+                    before, now = ss.states(c, kind, name, h, l, v, o)[-2:]
+                elif kind == "channel":
+                    before, now = (1 if closes[j] > max(r[2] for r in rows[j - k:j]) else -1 if closes[j] < min(r[3] for r in rows[j - k:j]) else 0 for j in (at - 1, at))
+                else:
+                    before, now = _plain_state(kind, k, q, closes, at - 1), _plain_state(kind, k, q, closes, at)
+                wrong += now != side or before == now
+                checked += 1
+                fired.add((kind, k))
+    # and the other way round: an onset with enough turnover that opened nothing although no order of that Set was open
+    if checked:
+        for i in range(len(hb.SIGNALS), len(hb.ALL_SIGNALS)):
+            kind, k, q = hb.ALL_SIGNALS[i]
+            if kind in hb.SOURCES or kind == "channel":
+                continue
+            for symbol, rows in history.items():
+                closes = [r[4] for r in rows]
+                got = first.get((i, symbol), {})
+                for at in range(760, len(rows)):
+                    if rows[at][5] < 500 or any(1000 + at - 241 <= h <= 1000 + at for h in got):
+                        continue
+                    now = _plain_state(kind, k, q, closes, at)
+                    missing += bool(now) and now != _plain_state(kind, k, q, closes, at - 1)
+    ranges = [len(hb.indications_of(x)) for x in (None, True, {"rsi": ["long"]}, {"ema-trend": ["short", "medium"], "none": True}, {"active": True})]
+    want = [0, len(hb.ALL_SIGNALS) - len(hb.SIGNALS), 2, 2, 6]
+    return wrong == 0 and missing == 0 and checked > 500 and len(fired) > 60 and ranges == want, f"{checked} entries of {len(fired)} indications and ranges, {wrong} differ, {missing} missing; switches {ranges}"
+
+
+def groups_are_judged_on_their_own():
+    """Every order's stages from nothing with four groups in one book, the reversal sources on paths of their own and scopes over the exit: a pooled window reads its own group only,
+    and the volume-shock Sets trade exactly as without the others."""
+    history = _history(9, 1500, 8)
+    lane = lambda n, by=None, **kw: [{"n": n, **kw, **({"by": by} if by else {})}]
+    chains = [[lane(8, "side", atLeast=0.9), lane(5, "exit+side", below=1.4)], [lane(6, "step+side", below=1.3), lane(4, "all", atLeast=0.8)]]
+    mine = [[lane(3, "side", atLeast=0.3), lane(2, "side", below=6.0)]]
+    cfg = {"enabled": True, "volumes": [3], "stops": [3], "steps": [25], "block": False, "lanes": chains[0], "paths": chains[1:],
+           "indications": {"move": True, "rsi": True, "ema-trend": True, "rsi-reversal": True}, "groups": {"reversal": {"lanes": mine[0]}}}
+    book, opened, closed = _runs(cfg, history)
+    name = lambda s: "steps" if s.step else "shock" if s.signal < len(hb.SIGNALS) else {"ema-trend": "signals", "rsi-reversal": "reversal"}.get(hb.ALL_SIGNALS[s.signal][0], "indications")
+    level_of, wrong, per = {}, 0, {}
+    orders = {(o.symbol, o.set_i, o.entry_hour): o for o in opened}
+    everything = chains + mine
+    for r in sorted(closed, key=lambda x: x.entry_hour):
+        s, got = book.sets[r.set_i], []
+        for k, chain in enumerate(everything):
+            if (name(s) == "reversal") != (k == 2):
+                got.append(-1)
+                continue
+            done = 0
+            for level, (rule,) in enumerate(chain):
+                by = rule.get("by", "set")
+                nets = [x.net for x in closed if x.exit_hour < r.entry_hour and name(book.sets[x.set_i]) == name(s) and level_of[x.symbol, x.set_i, x.entry_hour][k] >= level
+                        and _scope(by, book.sets[x.set_i], x) == _scope(by, s, r)]
+                if not _open_now(nets, rule):
+                    break
+                done += 1
+            got.append(done)
+        level_of[r.symbol, r.set_i, r.entry_hour] = got
+        wrong += tuple(got) != orders[r.symbol, r.set_i, r.entry_hour].levels or r.volume != got.count(2)
+        per.setdefault(name(s), [0, 0])[0] += 1
+        per[name(s)][1] += r.volume
+    alone = _runs({**cfg, "indications": None, "steps": None, "groups": None}, history)
+    key = lambda b, rows: [(b.sets[r.set_i].id, *r[1:5], r.volume) for r in rows if name(b.sets[r.set_i]) == "shock"]
+    apart = key(book, closed) == key(alone[0], alone[2]) and "groups" not in alone[0].report()
+    figures = {k: (g["base"]["orders"], g["exec"]["orders"]) for k, g in book.report()["groups"].items()} == {k: tuple(v) for k, v in per.items()}
+    many = hb.paths_of({"lanes": chains[0], "paths": [[lane(n, below=1.0)] for n in range(1, 40)]})
+    return wrong == 0 and apart and figures and len(per) == 5 and all(v[1] for v in per.values()) and len(many) == 24, f"{len(closed)} orders, {wrong} differ, orders and volumes {per}; shock Sets as alone {apart}, figures {figures}, {len(many)} paths"
+
+
 CHECKS = [
+    ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
+    ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
+    ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),

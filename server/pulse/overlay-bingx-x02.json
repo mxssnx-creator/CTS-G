@@ -921,19 +921,47 @@
       [[{"n": 30, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "side"}], [{"n": 30, "below": 1}]],
       [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}]],
       [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 60, "atLeast": 1, "by": "stop+side"}]],
-      [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]]
+      [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all", "pause": 50, "next": 12}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 12, "next": 2}]],
+      [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 50, "next": 12}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 5, "next": 2}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1, "pause": 50, "next": 1}]]
     ],
-    "frames": [
-      {
-        "tf": 5,
-        "stops": [2, 3, 5, 8],
-        "volumes": [3, 5, 8, 15],
-        "lanes": [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "side"}]],
-        "paths": [
-          [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 800, "below": 1, "by": "side"}]],
-          [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "all", "pause": 50, "next": 50}]]
-        ]
-      }
-    ]
+    "frames": [{
+      "tf": 1,
+      "stops": [],
+      "steps": [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18],
+      "slRatios": [1, 2, 4],
+      "volumes": [8, 15],
+      "modes": ["follow", "fade"],
+      "block": false,
+      "lanes": [[{"n": 6000, "atLeast": 1.2, "by": "exit+side"}], [{"n": 1000, "atLeast": 1, "by": "side"}], [{"n": 1000, "atLeast": 1.1, "by": "exit+side"}]],
+      "days": 14
+    }, {
+      "tf": 5,
+      "stops": [2, 3, 5, 8],
+      "volumes": [3, 5, 8, 15],
+      "lanes": [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "side"}]],
+      "paths": [
+        [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 800, "below": 1, "by": "side"}]],
+        [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "all", "pause": 50, "next": 50}]]
+      ]
+    }, {
+      "tf": 30,
+      "days": 120,
+      "stops": [],
+      "steps": [1, 2, 3, 4, 6, 8, 12, 18, 25, 35, 50],
+      "slRatios": [1, 2],
+      "volumes": [3, 5, 8, 15],
+      "modes": ["follow", "fade"],
+      "block": false,
+      "lanes": [[{"n": 12000, "atLeast": 1.1, "by": "exit+side"}], [{"n": 1500, "atLeast": 1, "by": "side"}], [{"n": 50, "atLeast": 1, "by": "symbol"}]],
+      "paths": [
+        [[{"n": 12000, "atLeast": 1, "by": "exit+side"}], [{"n": 300, "atLeast": 1, "by": "side"}], [{"n": 300, "atLeast": 1, "by": "exit+side"}]]
+      ]
+    }],
+    "indications": {"direction": ["medium"], "move": true, "active": true, "channel": true, "rsi": true, "turn": true, "ema-cross": true, "macd-cross": ["medium", "long"], "ema-trend": true, "rsi-momentum": true, "donchian": true, "obv-trend": true, "act-breakout": true, "conf-breakout": true, "trend-eff": true},
+    "trail": {"from": 1, "tightFrom": 3, "tight": 0.5}
   }
 }

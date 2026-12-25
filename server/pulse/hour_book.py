@@ -34,6 +34,8 @@ import math
 from collections import deque
 from typing import Any, Deque, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
 
+import signal_sources
+
 PREFIX = "hour-"
 WARMUP = 721                     # candles a symbol needs before its first signal
 KEEP = 900                       # candles kept per symbol
@@ -44,13 +46,28 @@ SIGNALS: Tuple[Tuple[str, int, float], ...] = (
     *(("boll", k, q) for k in (20, 50, 100, 200) for q in (2.5, 3.0)),
     *(("move", k, q) for k in (1, 3, 6, 24) for q in (2.0, 3.0, 5.0)),
 )
+RANGES = {"short": (5, 10), "medium": (16, 24), "long": (48, 96)}                  # candles; each indication runs each range as Sets of its own
+INDICATIONS: Tuple[Tuple[str, int, float], ...] = (                                # owner 2026-12-25: Direction, Move, Active and the common ones, each range on its own; off unless listed
+    *(("direction", k, 1.0) for ks in RANGES.values() for k in ks),
+    *(("move", k, 1.5) for ks in RANGES.values() for k in ks),
+    *(("active", k, 1.0) for ks in RANGES.values() for k in ks),
+    *(("channel", k, 0.0) for k in (5, 10, 16)),
+    *(("rsi", k, 70.0) for ks in RANGES.values() for k in ks),
+    *(("turn", k, 0.0) for ks in RANGES.values() for k in ks),
+)
+SOURCES = tuple(x for x in signal_sources.SOURCES if not x.startswith("qh-"))      # the Signal sources (qh-: only on quarter hours of shorter candles)
+ALL_SIGNALS = SIGNALS + INDICATIONS + tuple((x, k, 0.0) for x in SOURCES for k in range(3))        # k: short, medium, long
+KINDS = ("direction", "move", "active", "channel", "rsi", "turn") + SOURCES
 STOPS: Dict[float, int] = {3.0: 240, 5.0: 480, 8.0: 720, 12.0: 720}      # trailing stop distance in percent: hours it may be held
 TARGET = {1: 1.0, -1: 0.5}       # the outer exit, far beyond the trail: live needs a target order on the venue, so the rule has the same one
 VOLUMES = (5.0, 8.0)
 LANES: Tuple[Tuple[Tuple[Any, ...], ...], ...] = (((30, 1.0, True),), ((15, 1.0, True),), ((15, 1.0, True),))       # n, bound, below[, pause, next]
 FRAME_HOLD = 240                 # candles a Set of a shorter frame may be held
 BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many stop distances in its favour, in volumes of the order
-SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all")
+SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side")      # exit: step, stop and fade of a Set
+REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal"))
+GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own
+MAX_PATHS = 24
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
 
@@ -67,8 +84,15 @@ class HourSet(NamedTuple):
     ratio: float = 0.0
 
     @property
+    def group(self) -> int:
+        kind = ALL_SIGNALS[self.signal][0]
+        return 4 if self.step else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
+
+    @property
     def pack(self) -> str:
-        kind, k, q = SIGNALS[self.signal]
+        kind, k, q = ALL_SIGNALS[self.signal]
+        if kind in SOURCES:
+            kind, k = kind + "-", signal_sources.RANGES[k]
         return (PREFIX if self.tf == 60 else f"m{self.tf}-") + f"{kind}{k}" + (f"x{q:g}" if q else "") + ("-fade" if self.fade else "")
 
     @property
@@ -85,7 +109,7 @@ class Order:
 
     def __init__(self, set_i: int, symbol: str, hour: int, price: float, stop: float, hold: int, levels: Tuple[int, ...], volume: int) -> None:
         self.set_i, self.symbol, self.entry_hour, self.entry, self.best, self.level, self.end = set_i, symbol, hour, price, 0.0, -stop, hour + hold
-        self.stage, self.levels, self.volume = levels[0], levels, volume   # stages passed on the first path, on every path, and the volumes: one per path that passed, times the rounds
+        self.stage, self.levels, self.volume = max(0, levels[0]), levels, volume   # stages passed on the first path, on every path, and the volumes: one per path that passed, times the rounds
         self.add_hour = -1
         self.add = 0.0                                                # the price of its Block add, 0 = none yet
 
@@ -186,7 +210,7 @@ def lanes_of(raw: Any, default: Any = LANES) -> Tuple[Tuple[Tuple[Any, ...], ...
                 continue
             below = "below" in lane
             n, bound = lane.get("n"), lane.get("below") if below else lane.get("atLeast", 1.0)
-            if type(n) is int and 1 <= n <= 5000 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
+            if type(n) is int and 1 <= n <= 20000 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
                 pause, follow = lane.get("pause", 0), lane.get("next", 1)
                 extra = (pause if type(pause) is int and 0 <= pause <= 50 else 0, follow if type(follow) is int and 1 <= follow <= 50 else 1)
                 by = lane.get("by") if lane.get("by") in SCOPES[1:] else None
@@ -197,14 +221,14 @@ def lanes_of(raw: Any, default: Any = LANES) -> Tuple[Tuple[Tuple[Any, ...], ...
     return tuple(out) or default
 
 
-def paths_of(cfg: Dict[str, Any]) -> Tuple[Tuple[Tuple[Tuple[Any, ...], ...], ...], ...]:
+def paths_of(cfg: Dict[str, Any], default: Any = LANES) -> Tuple[Tuple[Tuple[Tuple[Any, ...], ...], ...], ...]:
     """The first chain (`lanes`) and the parallel ones (`paths`), each once; a path that cannot be read is left out, never a silent copy of the default."""
-    out = [lanes_of(cfg.get("lanes"))]
+    out = [path for path in (lanes_of(cfg.get("lanes"), default),) if path]
     for raw in cfg.get("paths") if isinstance(cfg.get("paths"), (list, tuple)) else ():
         path = lanes_of(raw, None)
         if path and path not in out:
             out.append(path)
-    return tuple(out[:8])
+    return tuple(out[:MAX_PATHS])
 
 
 def hold_of(stop: float, tf: int = 60) -> int:
@@ -220,6 +244,35 @@ def block_of(raw: Any) -> Tuple[float, int]:
     cfg = raw if isinstance(raw, dict) else {}
     at, volume = cfg.get("at"), cfg.get("volume")
     return (float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0.25 <= at <= 10 else BLOCK[0]), (volume if type(volume) is int and 1 <= volume <= 3 else BLOCK[1])
+
+
+def indications_of(raw: Any) -> Tuple[int, ...]:
+    """{"direction": ["short", "medium"], "rsi": true, ...} or true (everything) as indexes into ALL_SIGNALS; absent = none."""
+    rows = {k: True for k in KINDS} if raw is True else raw if isinstance(raw, dict) else {}
+    out = []
+    for i in range(len(SIGNALS), len(ALL_SIGNALS)):
+        kind, k, _ = ALL_SIGNALS[i]
+        want = rows.get(kind)
+        names = tuple(RANGES) if want is True else want if isinstance(want, (list, tuple)) else ()
+        if signal_sources.RANGES[k] in names if kind in SOURCES else any(k in RANGES[n] for n in names if n in RANGES):
+            out.append(i)
+    return tuple(out)
+
+
+def trail_of(raw: Any) -> Tuple[float, float, float]:
+    """{"from": 1, "tightFrom": 3, "tight": 0.5} in stop distances: the stop stands still until the order is `from` ahead, then follows at one distance, from `tightFrom` on at `tight`; absent = follows at once."""
+    raw = raw if isinstance(raw, dict) else {}
+    start, far, tight = (float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and lo <= x <= hi else d
+                         for x, lo, hi, d in ((raw.get("from"), 0, 5, 0.0), (raw.get("tightFrom"), 1, 20, 0.0), (raw.get("tight"), 0.1, 1, 1.0)))
+    return start, far, tight if far else 1.0
+
+
+def trail_level(best: float, stop: float, trail: Tuple[float, float, float]) -> float:
+    """Where the stop of an order stands that was `best` ahead at most (fractions of the entry price); it never moves back, because `best` never does."""
+    start, far, tight = trail
+    if best < start * stop:
+        return -stop
+    return best - stop * (tight if far and best >= far * stop else 1.0)
 
 
 def _numbers(raw: Any, default: Sequence[float], lo: float, hi: float) -> Tuple[float, ...]:
@@ -245,13 +298,21 @@ class HourBook:
         modes = [m for m in ("follow", "fade") if m in cfg["modes"]] if isinstance(cfg.get("modes"), (list, tuple)) else []
         self.paths = paths_of(cfg)
         self.lanes = self.paths[0]
+        own = cfg["groups"] if isinstance(cfg.get("groups"), dict) else {}
+        self._uses: List[Tuple[int, ...]] = []                         # per group the paths its Sets go: the book's, or the group's own
+        for name in GROUPS:
+            mine = paths_of(own[name], None) if isinstance(own.get(name), dict) else ()
+            self.paths += tuple(p for p in mine if p not in self.paths)
+            self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
+        self.trail = trail_of(cfg.get("trail"))
         exits = [(x, 0, 0.0, 0.0) for x in stops]
         for n in steps:
             goal = round(n * 0.1 + self.cost * 100, 4)                 # the cost is on top: step 1 delivers 0.1 % net
             exits += [(round(max(goal * r, 200 * self.cost), 4), n, goal, r) for r in _numbers(cfg.get("slRatios"), (1.0,), 0.25, 5.0)]
-        self.sets: List[HourSet] = [s for i in range(len(SIGNALS)) for v in self.volumes for x, n, goal, r in exits for side in (1, -1) for mode in modes or ("follow",)
+        self.sets: List[HourSet] = [s for i in (*range(len(SIGNALS)), *indications_of(cfg.get("indications"))) for v in self.volumes for x, n, goal, r in exits for side in (1, -1) for mode in modes or ("follow",)
                                     for s in (HourSet(i, v, x, hold_of(x, self.tf), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        self.group = [s.group for s in self.sets]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
         self._of: Dict[Tuple[int, int], List[int]] = {}
         for i, s in enumerate(self.sets):
@@ -277,7 +338,7 @@ class HourBook:
     @staticmethod
     def _direction(signal: int, bars: Tuple[List[float], ...], at: int, sd: Dict[int, float]) -> int:
         """The state of one signal at candle `at` (an index into the kept candles)."""
-        kind, k, q = SIGNALS[signal]
+        kind, k, q = ALL_SIGNALS[signal]
         _, high, low, close, _ = bars
         c = close[at]
         if kind == "channel":
@@ -286,14 +347,45 @@ class HourBook:
             w = close[at - k + 1:at + 1]
             mean = math.fsum(w) / k
             z = (c - mean) / math.sqrt(max(math.fsum((x - mean) ** 2 for x in w) / k, 1e-18))
+        elif kind == "rsi":
+            w = close[at - k:at + 1]
+            up, down = math.fsum(max(b - a, 0.0) for a, b in zip(w, w[1:])), math.fsum(max(a - b, 0.0) for a, b in zip(w, w[1:]))
+            return (1 if up * (100 - q) > down * q else -1 if down * (100 - q) > up * q else 0) if up + down > 0 else 0
+        elif kind == "turn":                                           # the momentum over k candles crosses zero
+            last, then = close[at - 1], close[at - k]
+            return 1 if c > then >= last else -1 if c < then <= last else 0
         else:
             if at not in sd:
                 w = close[at - 720:at + 1]
                 r = [math.log(b / a) for a, b in zip(w, w[1:])]
                 mean = math.fsum(r) / 720
                 sd[at] = math.sqrt(max(math.fsum((x - mean) ** 2 for x in r) / 720, 1e-18))
+            if kind in ("direction", "active"):
+                least = max(0.001 if kind == "direction" else 0.005, q * sd[at] * math.sqrt(k))
+                now, before = math.log(c / close[at - k]), math.log(close[at - k] / close[at - 2 * k])
+                side = 1 if now > 0 else -1
+                if abs(now) < least:
+                    return 0
+                if kind == "direction":                                # two equal windows in a row, against each other
+                    return side if abs(before) >= least and now * before < 0 else 0
+                w = close[at - 2 * k:at + 1]                           # active: more movement than the window before, a new extreme, and its newer half agrees
+                steps = [b - a for a, b in zip(w, w[1:])]
+                tail = steps[-((k + 1) // 2):]
+                edge = max(w[:-1]) * 1.0005 if side > 0 else min(w[:-1]) * 0.9995
+                lively = math.fsum(map(abs, steps[k:])) >= math.fsum(map(abs, steps[:k]))
+                return side if lively and side * (c - edge) > 0 and sum((x > 0) - (x < 0) for x in tail) * side >= 0 else 0
             z = math.log(c / close[at - k]) / (sd[at] * math.sqrt(k))
         return 1 if z > q else -1 if z < -q else 0
+
+    @staticmethod
+    def _source(signal: int, bars: Tuple[List[float], ...]) -> int:
+        """The direction a Signal source starts on the newest candle, read from six of its warm-ups; 0 = it does not start one."""
+        kind, k, _ = ALL_SIGNALS[signal]
+        name = signal_sources.RANGES[k]
+        n = min(len(bars[3]), 6 * signal_sources.warmup_bars(kind, name) + 2)
+        o, h, l, c, t = (x[-n:] for x in bars)
+        before, now = signal_sources.last_states(c, kind, name, h, l, [x / p for x, p in zip(t, c)], o)
+        return now if now != before else 0
 
     def _turnover(self, symbol: str, turn: List[float]) -> float:
         """The turnover of the mean_n candles before the newest one, carried from candle to candle in whole numbers: the same bits as adding them all up again."""
@@ -318,8 +410,12 @@ class HourBook:
             return []
         at, sd, out = len(turn) - 1, {}, []
         for signal in self._signals:
-            d = self._direction(signal, bars, at, sd)
-            if d and d != self._direction(signal, bars, at - 1, sd):
+            if ALL_SIGNALS[signal][0] in SOURCES:
+                d = self._source(signal, bars)
+            else:
+                d = self._direction(signal, bars, at, sd)
+                d = d if d and d != self._direction(signal, bars, at - 1, sd) else 0
+            if d:
                 out += [i for i in self._of.get((signal, d), ()) if ratio > self.sets[i].volume]
         return out
 
@@ -327,13 +423,14 @@ class HourBook:
     def _key(self, scope: str, set_i: int, symbol: str) -> Any:
         s = self.sets[set_i]
         return {"set": set_i, "symbol": symbol, "symbol+side": (symbol, s.side), "symbol+stop+side": (symbol, s.stop, s.side), "stop+side": (s.stop, s.side),
-                "signal+side": (s.signal, s.side), "side": s.side, "all": 0}[scope] if scope != "set" else set_i
+                "signal+side": (s.signal, s.side), "side": s.side, "all": 0,
+                "step+side": (s.step, s.fade, s.side), "exit+side": (s.step, s.stop, s.fade, s.side)}[scope] if scope != "set" else set_i
 
     def _windows(self, path: int, level: int, set_i: int, symbol: str) -> List[_Lane]:
         """The windows this order is judged by at one stage of one path."""
         out = []
         for k, (scope, lane) in enumerate(zip(self._scoped[path][level], self.paths[path][level])):
-            key = (path, level, k, set_i if scope == "set" else self._key(scope, set_i, symbol))
+            key = (path, level, k, set_i if scope == "set" else (self.group[set_i], self._key(scope, set_i, symbol)))
             got = self._groups.get(key)
             if got is None:
                 got = self._groups[key] = _Lane(*lane[:5])
@@ -342,6 +439,8 @@ class HourBook:
 
     def passed(self, set_i: int, path: int = 0, symbol: str = "") -> int:
         """How many stages the Set passes now on one path, in order (each judged on that path's own tape of the stage)."""
+        if path not in self._uses[self.group[set_i]]:
+            return -1                                                  # not a path of its group
         done = 0
         for level in range(len(self.paths[path])):
             if not any(lane.passes() for lane in self._windows(path, level, set_i, symbol)):
@@ -408,7 +507,7 @@ class HourBook:
                     if best > row.best:
                         row.best = best
                         if not s.step:
-                            row.level = max(row.level, best - s.stop / 100)
+                            row.level = max(row.level, trail_level(best, s.stop / 100, self.trail))
                     ahead = s.side * (c / e - 1)
                     if (not row.add and self.block[1] and row.volume and ahead >= self.block[0] * s.stop / 100 and ahead > row.level
                             and (enter is None or symbol in enter)):
@@ -493,6 +592,14 @@ class HourBook:
         if self.rounds:
             out["rounds"] = [{"by": by, "n": n, "levels": top, "from": stage, "raised": sum(1 for (rule, _), got in list(self._rounds.items()) if rule == (by, n, top, stage) and got.level)}
                              for by, n, top, stage in self.rounds]
+        if len(set(self.group)) > 1:
+            out["groups"] = {}
+            for g, name in enumerate(GROUPS):
+                mine = [t for t, x in zip(self._totals, self.group) if x == g]
+                if mine:
+                    uses = self._uses[g]
+                    out["groups"][name] = {"paths": len(uses), "sets": len(mine), "base": figures(t[uses[0]][0] for t in mine), "main": figures(t[k][1] for t in mine for k in uses),
+                                           "exec": figures(t[k][-1] for t in mine for k in uses)}
         packs: Dict[str, List[List[float]]] = {}
         for s, t in zip(self.sets, self._totals):
             packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).extend(p[-1] for p in t)
@@ -521,12 +628,12 @@ def hourly(rows: Sequence[Sequence[float]], tf: int = 60) -> List[List[float]]:
     return out
 
 
-def stop_price(entry: float, side: int, stop_pct: float, bars: Tuple[List[float], ...], candles: int) -> float:
+def stop_price(entry: float, side: int, stop_pct: float, bars: Tuple[List[float], ...], candles: int, trail: Tuple[float, float, float] = (0.0, 0.0, 1.0)) -> float:
     """Where the rule's stop stands after the newest `candles` completed hours since the entry (the live position's own entry price)."""
     best = 0.0
     if candles > 0 and entry > 0:
         best = max(0.0, max(bars[1][-candles:]) / entry - 1 if side > 0 else 1 - min(bars[2][-candles:]) / entry)
-    return entry * (1 + side * (best - stop_pct / 100))
+    return entry * (1 + side * trail_level(best, stop_pct / 100, trail))
 
 
 def replay(book: HourBook, history: Dict[str, Sequence[Sequence[float]]], until: Optional[int] = None) -> Tuple[List[Order], List[Closed]]:

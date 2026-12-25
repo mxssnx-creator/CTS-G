@@ -139,6 +139,8 @@ class HourLive:
                 if tf not in self.frames:
                     self.frames = {**self.frames, tf: HourLive(self.folder, self.fetch, self.log, FRAME_HISTORY[tf] * 1440 // tf, self.pause, tf)}
             for tf, frame in self.frames.items():                          # one that is switched off keeps answering for the positions it opened
+                days = want[tf].get("days") if tf in want else None        # shorter than what the venue has: a grid of many Sets starts in minutes
+                frame.history_h = (min(days, FRAME_HISTORY[tf]) if type(days) is int and days >= 7 else FRAME_HISTORY[tf]) * 1440 // tf
                 frame.configure(want.get(tf), cost) if tf in want or not frame.book.enabled else frame.retire()
             raw = {k: v for k, v in raw.items() if k != "frames"} if isinstance(raw, dict) else raw
         key = repr((raw if isinstance(raw, dict) else None, round(float(cost), 8)))
@@ -352,7 +354,7 @@ class HourLive:
                     return None
             if got.target:
                 return book.hour, entry * (1 - side * stop / 100)
-            return book.hour, hb.stop_price(entry, side, stop, bars, min(book.hour - hour, len(bars[0])))
+            return book.hour, hb.stop_price(entry, side, stop, bars, min(book.hour - hour, len(bars[0])), book.trail)
 
     def _parent(self, bars: Tuple[List[float], ...], hour: int) -> float:
         ago = self.book.hour - hour

@@ -524,5 +524,11 @@
  "windows: the hold auto sample floor may be below 8": "processing.validation-windows-follow-overall-n-floor-8-gates-only",
  "windows: the orders behind the PF are all of the population's": "stages.window-figures-pool-exactly-the-orders-each-window-reads",
  "windows: the secondary windows ignore the link to the overall N": "processing.validation-windows-follow-overall-n-floor-8-gates-only",
- "windows: the share is taken against every Set, not the stage's population": "stages.the-statistics-relations-hold"
+ "windows: the share is taken against every Set, not the stage's population": "stages.the-statistics-relations-hold",
+ "hour sets: the trail starts at once": "hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed",
+ "hour sets: the trail never closes up": "hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed",
+ "hour sets: live trails by the earlier rule": "hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed",
+ "hour sets: groups share a pooled window": "hour-sets.groups-are-judged-on-their-own",
+ "hour sets: a group goes every path": "hour-sets.groups-are-judged-on-their-own",
+ "hour sets: an indication fires on its state, not its start": "hour-sets.indications-run-every-range-as-sets-of-their-own"
 }

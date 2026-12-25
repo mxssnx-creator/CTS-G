@@ -2,6 +2,17 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (night), owner: "niemals TP steps komplett deaktivieren .. immer progress und evals", "Trailing verbessern", "Deaktiviere nicht performende Signal Sources", "Pause und Next .. die besten configs
+  multiple als defaults .. alle parallel und zusätzlich".** Record: `docs/verification/groups-trail-steps-20261225.md`. Demo x02 only, x01 not changed.
+  **Steps:** a TP step is never switched off: every step is always evaluated on paper and opens only when its own windows pass. x02 runs steps 1 - 18 on 1-minute and 1 - 50 on 30-minute candles (`frames`).
+  No setting gives steps 1 - 18 on 1-minute candles a PF above 1 (about 75 stage chains, 34 Pause / Next settings, 6 indications x 3 ranges x turnover x with / against x stop: best 0.91; step 1 needs 78 - 95 % wins
+  after costs and gets 47 - 85 %, under 1 even at no cost). So the 1-minute gate is strict (exit + side last 6000 at 1.2) and opened nothing in 40 days. Do not loosen it to get orders.
+  **Groups** (`hour_book.GROUPS`): shock, indications, signals, reversal and steps are judged among themselves (`groups` gives one paths of its own); adding one never changes another's orders.
+  **Indications / Signal sources** (`indications`, ranges short 5 / 10, medium 16 / 24, long 48 / 96 candles): on are move, active, channel, rsi, turn and the nine trend sources; off because they did not hold
+  (15 random universes, two years apart, crash days out): **every reversal source** (group 0.98), direction short / long, macd-cross short.
+  **Trail** (`trail`): the stop stands still until an order is 1 stop distance ahead, from 3 on it follows at half the distance. More orders (+14 - 20 %) and positive hours 36 -> 45 % (24 of 24 universes), but the PF is higher in
+  only 6 - 10 of 24 and falls 2.24 -> 1.86 on the 120 demo coins. **The owner accepted the lower PF for this.** The hour only; on 5-minute candles it lowered the PF without a gain. `{"tightFrom": 3, "tight": 0.5}` is the PF-neutral setting.
+  **Pause / Next:** five more paths beside the eight (End window of the direction's last 30 with Pause 5 / 12 / 50, Next 2 / 12): alone better than the eight in PF without crash days in 43 of 54 universes, positive hours 53 of 54.
 - **2026-12-25 (evening), owner: "Immer hedge modus .. stelle sicher das konten nicht verwechselt werden .. vst x02 ist demo und x01 ist mainnet".** x02 = VST demo (`open-api-vst.bingx.com`, wallet VST),
   x01 = mainnet (`open-api.bingx.com`, wallet USDT). The host is pinned per connection (`conn_guard.PINNED`); new: `conn_guard.account_problem` reads wallet and position mode behind the key at the start
   and every 5 minutes. A wrong wallet or one-way mode refuses the start and blocks every entry; open positions stay managed. The engine never switches the mode itself. `FastBingX` has no default address any more:

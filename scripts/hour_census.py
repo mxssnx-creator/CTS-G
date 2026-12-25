@@ -22,7 +22,7 @@ def census(job):
     base, real = collections.Counter(c.symbol for c in closed), collections.Counter()
     for c in closed:
         real[c.symbol] += c.volume
-    sets = [t[0][0][0] for t in book._totals]
+    sets = [t[book._uses[g][0]][0][0] for t, g in zip(book._totals, book.group)]                      # each on the first path of its group
     done = [sum(path[-1][0] for path in t) for t in book._totals]
     report = book.report()
     paths = [report["stages"], *report.get("paths", ())]
@@ -37,6 +37,8 @@ def census(job):
     out.append(f"  symbols: Base orders {min(base[s] for s in history)} - {max(base.values())} each; {sum(real[s] > 0 for s in history)} of {len(history)} with executed volume; "
                f"none executed yet: {[s for s in history if not real[s]][:12]}")
     out.append(f"  Sets: {sum(n > 0 for n in sets)} of {len(sets)} with Base orders, {sum(n > 0 for n in done)} reached execution on at least one path")
+    for name, g in (report.get("groups") or {}).items():
+        out.append(f"  group {name}: {g['sets']} Sets on {g['paths']} paths, " + ", ".join(f"{x} {g[x]['orders']} orders PF {g[x]['pf']}" for x in ("base", "main", "exec")))
     for k, stages in enumerate(paths):
         out.append(f"  path {k + 1}: " + "  ->  ".join(f"{x['stage']} {x['orders']} orders, {x['sets']} Sets, PF {x['pf']}" for x in stages))
         bad += [f"{hb.label(tf)} path {k + 1} {x['stage']}: no order" for x in stages if not x["orders"]]

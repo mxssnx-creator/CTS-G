@@ -1,4 +1,4 @@
-import { HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -69,4 +69,12 @@ test("the paths of the hourly Sets read as the engine reads them and come back u
   assert.deepEqual(odd.slice(1), [[[{ n: 5, atLeast: 1.2 }]], HOUR_BROAD_PATHS[0]]);
   const cleared = hourPathsPatch([[[{ n: 9, below: undefined, atLeast: 1, by: undefined }]]]);
   assert.deepEqual(cleared.lanes, [[{ n: 9, atLeast: 1 }]]);
+});
+
+test("indication ranges read as the engine reads them and toggle one at a time", () => {
+  assert.deepEqual(hourRangesOf(undefined, "rsi"), []);
+  assert.deepEqual(hourRangesOf({ rsi: ["long", "huge"], move: true }, "rsi"), ["long"]);
+  const without = hourRangeToggled(true, "active", "medium");
+  assert.deepEqual([Object.keys(without).length, without.active, without.rsi], [HOUR_KINDS.length, ["short", "long"], ["short", "medium", "long"]]);
+  assert.deepEqual(hourRangeToggled({ rsi: ["short"] }, "rsi", "short"), {});
 });

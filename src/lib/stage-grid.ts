@@ -90,10 +90,11 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
   return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
 }
 
-export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all"] as const;
+export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side"] as const;
 export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
   "stop+side": "stop + direction", "signal+side": "signal + direction", side: "direction", all: "all Sets",
+  "step+side": "TP step + direction", "exit+side": "TP step, stop + direction",
 };
 export const HOUR_FRAMES = [1, 3, 5, 15, 30] as const;
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
@@ -120,7 +121,7 @@ function hourLaneOf(raw: unknown): HourLane | null {
   const row = raw as Record<string, unknown>;
   const weak = "below" in row;
   const bound = weak ? row.below : row.atLeast ?? 1;
-  if (typeof bound !== "number" || !(bound > 0 && bound <= 10) || whole(row.n, 1, 5000, 0) === 0) return null;
+  if (typeof bound !== "number" || !(bound > 0 && bound <= 10) || whole(row.n, 1, 20000, 0) === 0) return null;
   const lane: HourLane = { n: row.n as number, [weak ? "below" : "atLeast"]: bound };
   if (whole(row.pause, 1, 50, 0)) lane.pause = row.pause as number;
   if (whole(row.next, 2, 50, 0)) lane.next = row.next as number;
@@ -135,14 +136,36 @@ function hourPathOf(raw: unknown): HourPath | null {
 }
 
 /** The chains the engine runs for this configuration: `lanes` first, then the parallel `paths` (hour_book.paths_of). */
+export const HOUR_MAX_PATHS = 24;
+
+/** The indications and Signal sources beside the volume-shock signals (hour_book.KINDS), each range as Sets of its own. */
+export const HOUR_RANGES = ["short", "medium", "long"] as const;
+export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
+  "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
+  "act-breakout", "conf-breakout", "trend-eff"] as const;
+/** Sets that are judged only among themselves; a group may have paths of its own. */
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps" } as const;
+
+/** Which ranges of an indication run, as hour_book.indications_of reads them. */
+export function hourRangesOf(raw: unknown, kind: string): string[] {
+  const want = raw === true ? true : raw && typeof raw === "object" ? (raw as Record<string, unknown>)[kind] : undefined;
+  return want === true ? [...HOUR_RANGES] : Array.isArray(want) ? HOUR_RANGES.filter((name) => want.includes(name)) : [];
+}
+
+export function hourRangeToggled(raw: unknown, kind: string, range: string): Record<string, string[]> {
+  const now = Object.fromEntries(HOUR_KINDS.map((name) => [name, hourRangesOf(raw, name)]));
+  now[kind] = HOUR_RANGES.filter((name) => (name === range) !== now[kind].includes(name));
+  return Object.fromEntries(Object.entries(now).filter(([, names]) => names.length));
+}
+
 export function hourPathsOf(config: Record<string, unknown>): HourPath[] {
   const paths = [hourPathOf(config.lanes) ?? HOUR_DEFAULT_PATH, ...(Array.isArray(config.paths) ? config.paths : []).map(hourPathOf).filter((path): path is HourPath => path !== null)];
-  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i).slice(0, 8);
+  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i).slice(0, HOUR_MAX_PATHS);
 }
 
 export function hourPathsPatch(paths: HourPath[]): { lanes: HourPath; paths: HourPath[] } {
   const clean = JSON.parse(JSON.stringify(paths)) as HourPath[];      // a cleared key is absent, as the engine reads it
-  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1, 8) };
+  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1, HOUR_MAX_PATHS) };
 }
 
 export type HourSetsReport = {
@@ -151,6 +174,7 @@ export type HourSetsReport = {
   paths?: NonNullable<HourSetsReport["stages"]>[];
   exec?: { sets: number; orders: number; pf: number };
   rounds?: { by: string; n: number; levels: number; from: string; raised: number }[];
+  groups?: Partial<Record<keyof typeof HOUR_GROUPS, { paths: number; sets: number } & Record<"base" | "main" | "exec", { sets: number; orders: number; pf: number }>>>;
   frames?: HourSetsReport[];
   enabled: boolean;
   phase: string;
