@@ -37,20 +37,22 @@ def run(paths, config, periods=6):
     book = hb.HourBook({**config, "enabled": True})
     _, closed = hb.replay(book, history)
     first, last = min(r[0][0] for r in history.values()), max(r[-1][0] for r in history.values())
-    rows = [r for r in closed if r.stage >= len(book.lanes)]
+    rows = [r for r in closed if r.volume]
     out = {"symbols": sorted(history), "data": digest.hexdigest(), "firstHour": first, "lastHour": last, "config": config, "sets": len(book.sets), "stages": book.report()["stages"]}
     start, width = first + hb.WARMUP, (last + 1 - first - hb.WARMUP) / periods
-    cut = [[r.net for r in rows if start + k * width <= r.entry_hour < start + (k + 1) * width] for k in range(periods)]
+    cut = [[r.net * r.volume for r in rows if start + k * width <= r.entry_hour < start + (k + 1) * width] for k in range(periods)]
     out["periods"] = [{"pf": pf(c), "orders": len(c)} for c in cut]
     entries = {}
     for r in rows:
         entries.setdefault((r.symbol, r.entry_hour, book.sets[r.set_i].side), []).append(r.net)
     out["perEntry"] = {"pf": pf([sum(v) / len(v) for v in entries.values()]), "entries": len(entries)}
-    parts = [(r.symbol, book.sets[r.set_i].side, r.entry_hour, r.exit_hour, r.net, 1) for r in rows]
+    parts = [(r.symbol, book.sets[r.set_i].side, r.entry_hour, r.exit_hour, r.net, r.volume) for r in rows]
     out["exec"] = stack(parts, history, first, last)
+    if any(r.volume > 1 for r in rows):
+        out["exec"]["volumes"] = sum(r.volume for r in rows)
     if book.block[1]:
-        adds = [(r.symbol, book.sets[r.set_i].side, r.add_hour, r.exit_hour, r.add, book.block[1]) for r in rows if r.add is not None]
-        whole = [[r.net for r in rows if a <= r.entry_hour < b] + [r.add * book.block[1] for r in rows if r.add is not None and a <= r.entry_hour < b] for a, b in ((start + k * width, start + (k + 1) * width) for k in range(periods))]
+        adds = [(r.symbol, book.sets[r.set_i].side, r.add_hour, r.exit_hour, r.add, book.block[1] * r.volume) for r in rows if r.add is not None]
+        whole = [[r.net * r.volume for r in rows if a <= r.entry_hour < b] + [r.add * book.block[1] * r.volume for r in rows if r.add is not None and a <= r.entry_hour < b] for a, b in ((start + k * width, start + (k + 1) * width) for k in range(periods))]
         out["withBlock"] = {**stack(parts + adds, history, first, last), "orders": len(rows), "adds": len(adds), "addPf": pf([x[4] for x in adds]), "periods": [pf(c) for c in whole]}
     return out
 

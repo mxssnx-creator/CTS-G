@@ -2,6 +2,16 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (later), owner: "niedrigste timeframes ... direkt mit 120 symbolen", "Pause und Next lanes ... zusätzlich parallel", "Axis ... auch an anderen stage positionen", "Block zusätzlich an
+  anderen stages", "config scope ... use also here if better", "add everything to Settings".** Record: `docs/verification/hour-paths-20261225.md`. **Read this before quoting the volume-shock
+  reference:** on 102 coins no study had read, the shipped lanes deliver PF **0.88** (the 80 reference coins 2.70, of which two crash days, 2025-10-10 and 2026-02-06, are 524 of 683 net units).
+  New in `hour_book.py`, absent = the earlier behaviour (the reference still comes out to the order): `paths` (up to eight whole chains beside `lanes`, each its own Sets, each that passes opens its own
+  order: `Order.volume`), per lane `by` (scope: set, symbol, symbol+side, symbol+stop+side, stop+side, signal+side, side, all), `pause`, `next`, a fourth lane = End window on Exec, `rounds`
+  (Block rounds per group with the results of any stage), `steps` x `slRatios` (fixed targets), `modes` fade, and `frames` (books on 1 / 3 / 5 / 15 / 30-minute candles, each its own thread, candles and ids).
+  **x02 runs 120 coins** with eight paths on the hour (direction strong -> pooled weak -> Set weak or symbol strong; median over 40 random universes of 120 coins: PF 1.68 / 31,843 orders / net per
+  drawdown 7.3 against 1.52 / 22,821 / 3.3) and three paths on 5-minute candles (about 1.15 - 1.21 over 140 days, **two of the seven 20-day periods under 1**). Off because they did not help on random
+  universes: Block rounds at any stage and with Auto counts, Pause / Next on the hour, Exec Axis on the hour. No edge at all: distances under 2 %, TP steps 1 - 12, on every frame, even at no cost for steps 1 - 3.
+  A choice on these Sets is judged on random coin universes and older months, never on the 80 coins alone. x01 is not changed.
 - **2026-12-25, owner: "Block nachkauf als default aktiviert lassen."** The Block add of the volume-shock Sets (`hourSets.block`, `at` 1.5 stop distances in favour, `volume` 1, out with its order) is on by
   default in the engine, the replay and the desk. Exec with adds PF 2.33 against 2.27 when every add counts as its own order (2.54 netted with its order), net +24 %, drawdown +32 %. Do not switch it off
   without the owner.

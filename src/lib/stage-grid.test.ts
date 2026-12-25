@@ -1,4 +1,4 @@
-import { hourBlockOn, hourSetsOf } from "./stage-grid.ts";
+import { HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -60,4 +60,13 @@ test("the Block add of the hourly Sets is on unless switched off", () => {
   const on = [undefined, true, {}, { at: 2 }, { enabled: true }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
   const off = [false, { enabled: false }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
   assert.deepEqual([on, off], [[true, true, true, true, true], [false, false]]);
+});
+
+test("the paths of the hourly Sets read as the engine reads them and come back unchanged", () => {
+  assert.equal(hourPathsOf({}).length, 1);
+  assert.deepEqual(hourPathsOf(hourPathsPatch(HOUR_BROAD_PATHS)), HOUR_BROAD_PATHS);
+  const odd = hourPathsOf({ lanes: "x", paths: [[[{ n: 0, below: 1 }]], [[{ n: 5, atLeast: 1.2, by: "moon", pause: 99 }]], [[{ n: 5, atLeast: 1.2 }]], HOUR_BROAD_PATHS[0]] });
+  assert.deepEqual(odd.slice(1), [[[{ n: 5, atLeast: 1.2 }]], HOUR_BROAD_PATHS[0]]);
+  const cleared = hourPathsPatch([[[{ n: 9, below: undefined, atLeast: 1, by: undefined }]]]);
+  assert.deepEqual(cleared.lanes, [[{ n: 9, atLeast: 1 }]]);
 });

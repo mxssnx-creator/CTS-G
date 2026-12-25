@@ -112,8 +112,9 @@ def overlay_test() -> None:
     rec("x01-block-cap", int(x01.get("blockMaxStack") or 0) == 6, str(x01.get("blockMaxStack")))
     rec("x01-dca-unlim", int(x01.get("dcaMaxSteps") or 0) == 0, str(x01.get("dcaMaxSteps")))
     rec("x01-set-unlim", "setMaxActive" not in x01, "the set count is never limited (setMaxActive removed)")
-    rec("x02-hour-sets", x02.get("symbolsAll") is False and x02.get("symbolCap") == len(set(x02.get("symbols") or ())) == 80 and x02.get("execAllSets") is True
+    rec("x02-hour-sets", x02.get("symbolsAll") is False and x02.get("symbolCap") == len(set(x02.get("symbols") or ())) == 120 and x02.get("execAllSets") is True
         and (x02.get("hourSets") or {}).get("enabled") is True and (x02["hourSets"].get("block") is not False)
+        and len(x02["hourSets"].get("paths") or ()) == 7 and [f.get("tf") for f in x02["hourSets"].get("frames") or ()] == [5]
         and not any(x02.get(k) for k in ("stratGeneral", "stratShortRange", "stratTrend", "stratBreakout", "stratReversion", "stratFlow", "stratMulti", "stratSignals")),
         f"cap={x02.get('symbolCap')} hourSets={x02.get('hourSets')}")
     rec("x02-step-defaults", x02.get("setMinStep") == x02.get("tpStepMin") == 5

@@ -17,10 +17,10 @@ def pf(nets):
     return round(gain / loss, 3) if loss else None
 
 
-def expected(history, config, since, cost=0.0012):
+def expected(history, config, since, cost=0.0012, tf=60):
     """(symbol, bundle id) -> [entry price, volume, gross or None while open, reason, hour it opens] of every position live should hold or have held."""
-    live = hl.HourLive("", lambda b: [])
-    live.book = book = hb.HourBook({**config, "enabled": True}, cost)
+    live = hl.HourLive("", lambda b: [], tf=tf)
+    live.book = book = hb.HourBook({**config, "enabled": True, "tf": tf}, cost)
     at = {s: {r[0]: r[1:] for r in rows} for s, rows in history.items() if rows}
     out, first, last = {}, min(min(v) for v in at.values()), max(max(v) for v in at.values())
     for hour in range(first, last + 1):
@@ -33,8 +33,8 @@ def expected(history, config, since, cost=0.0012):
         for r in closed:
             s = book.sets[r.set_i]
             for add, net in ((False, r.net), (True, r.add)):
-                row = out.get((r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, add)))
-                if row is not None and net is not None and r.stage >= len(book.lanes):
+                row = out.get((r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, add, tf, s.target)))
+                if row is not None and net is not None and r.volume:
                     row[2:4] = net + cost, r.reason
     return out, last
 
@@ -46,16 +46,23 @@ def main():
     ap.add_argument("--since", required=True)
     ap.add_argument("--rows", type=int, default=40)
     a = ap.parse_args()
-    since = calendar.timegm(time.strptime(a.since, "%Y-%m-%dT%H")) // 3600
+    start = calendar.timegm(time.strptime(a.since, "%Y-%m-%dT%H"))
     overlay = json.load(open(f"{a.dir}/overlay-{a.conn}.json"))
-    store = hl.HourLive(f"{a.dir}/hours-{a.conn}", lambda b: [])
-    history = {s: store._load(s) for s in overlay["symbols"]}
-    want, last = expected(history, overlay.get("hourSets") or {}, since)
+    raw = overlay.get("hourSets") or {}
+    for tf, config in [(60, {k: v for k, v in raw.items() if k != "frames"})] + [(f["tf"], f) for f in raw.get("frames") or () if f.get("enabled") is not False]:
+        since = start // (tf * 60)
+        store = hl.HourLive(f"{a.dir}/hours-{a.conn}", lambda b: [], tf=tf)
+        history = {s: rows for s in overlay["symbols"] for rows in (store._load(s),) if rows}
+        if history:
+            compare(a, tf, *expected(history, config, since, tf=tf), since)
+
+
+def compare(a, tf, want, last, since):
     held, done = {}, {}
     if os.path.exists(f"{a.dir}/open-{a.conn}.json"):
-        held = {(p["symbol"], p["set_id"]): p for p in json.load(open(f"{a.dir}/open-{a.conn}.json")).values() if hl.is_hour(p.get("set_id"))}
+        held = {(p["symbol"], p["set_id"]): p for p in json.load(open(f"{a.dir}/open-{a.conn}.json")).values() if hl.is_hour(p.get("set_id")) and hl.parse(p["set_id"]).tf == tf}
     if os.path.exists(f"{a.dir}/trades-{a.conn}.jsonl"):
-        done = {(p["symbol"], p["set_id"]): p for p in map(json.loads, open(f"{a.dir}/trades-{a.conn}.jsonl")) if hl.is_hour(p.get("set_id")) and hl.parse(p["set_id"])[3] >= since - 720}
+        done = {(p["symbol"], p["set_id"]): p for p in map(json.loads, open(f"{a.dir}/trades-{a.conn}.jsonl")) if hl.is_hour(p.get("set_id")) and hl.parse(p["set_id"]).tf == tf and hl.parse(p["set_id"]).hour >= since - 720}
     both, slip, pairs, lines = 0, [], [], []
     for key, (price, volume, gross, reason, hour) in sorted(want.items(), key=lambda x: (x[1][4], x[0])):
         p, side = done.get(key) or held.get(key), hl.parse(key[1])[0]
@@ -74,7 +81,7 @@ def main():
     print("\n".join(lines[-a.rows:]))
     for k in extra:
         print("only live  ", *k)
-    print(json.dumps({"lastHour": time.strftime("%Y-%m-%dT%H", time.gmtime(last * 3600)), "due": len(want), "taken": both, "notOpened": len(want) - both, "onlyLive": len(extra), "openLive": len(held),
+    print(json.dumps({"candle": hb.label(tf), "newest": time.strftime("%Y-%m-%dT%H:%M", time.gmtime(last * tf * 60)), "due": len(want), "taken": both, "notOpened": len(want) - both, "onlyLive": len(extra), "openLive": len(held),
                       "entrySlipPct": round(sum(slip) / len(slip), 4) if slip else None, "worstEntryPct": round(min(slip), 3) if slip else None, "closedBoth": len(pairs),
                       "pfLive": pf([x * v for x, _, v in pairs]), "pfReplay": pf([y * v for _, y, v in pairs]),
                       "netGapPct": round(sum(x - y for x, y, _ in pairs) / len(pairs) * 100, 4) if pairs else None}, indent=1))

@@ -5019,11 +5019,35 @@ class Pulse:
         if not hit:
             return False
         log(f"VENUE {hit[0]} {pos.symbol} {pos.side} @{hit[1]} ({why})")
+        self.leave_orders(pos, hit[0])
         if why == "restart":
             self.note_restore("closed-by-venue", pos.symbol, pos.side, f"{hit[0]} @{hit[1]} while the engine was down")
         self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         self.close_pos(pos, hit[1], hit[0], exchange=False)
         return True
+
+    def leave_orders(self, pos: Position, used: str) -> None:
+        """A position the venue closed leaves its other order working for the seconds until it is cancelled. Filled in between, it closes the quantity of another part of ours."""
+        now = time.time()
+        left = [x for x in self.__dict__.get("left_orders", ()) if now - x[0] < 900]
+        self.left_orders = left + [(now, pos.symbol, pos.side, kind, str(oid)) for kind, oid in (("sl", pos.sl_oid), ("tp", pos.tp_oid)) if kind != used and real_oid(oid)]
+
+    def sibling_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
+        """The fill of such an order that took this position's quantity: ours, not a close by hand."""
+        for row in list(self.__dict__.get("left_orders", ())):
+            _, symbol, side, kind, oid = row
+            if (symbol, side) != (pos.symbol, pos.side):
+                continue
+            try:
+                data = self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid}).get("data") or {}
+                order = data.get("order") if isinstance(data.get("order"), dict) else data
+                price, filled = float(order.get("avgPrice") or 0), float(order.get("executedQty") or 0)
+            except Exception:
+                continue
+            if str(order.get("symbol") or symbol) == symbol and str(order.get("status") or "").upper() == "FILLED" and math.isfinite(price) and price > 0 and filled > 0:
+                self.left_orders.remove(row)
+                return kind, price
+        return None
 
     def note_manual_close(self, pos: Position, why: str) -> None:
         """A position left the venue with no stop or target fill of ours: it was closed by hand (or by something outside the engine). Trading goes on for every other
@@ -5108,6 +5132,12 @@ class Pulse:
             log(f"GHOST skip still-live {pos.symbol} {pos.side} {why}", every=20.0, key=f"ghost:{pos.symbol}")
             return
         if self.close_from_venue(pos, why):
+            return
+        taken = self.sibling_exit(pos)
+        if taken:
+            log(f"VENUE {taken[0]} {pos.symbol} {pos.side} @{taken[1]} (an order of another part of ours took it)")
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
+            self.close_pos(pos, taken[1], taken[0], exchange=False)
             return
         settlement=self.verified_position_settlement(pos)
         if settlement:
@@ -5461,10 +5491,11 @@ class Pulse:
 
     def manage_hour_position(self, pos: Position, px: float, entry: float, age: float) -> None:
         """A volume-shock position after its stop and target: the stop moves once per completed hourly candle, the time exit comes with the candle that ends the hold."""
-        side, _, hold, hour = hour_live.parse(pos.set_id)
+        got = hour_live.parse(pos.set_id)
+        side, hold, hour = got.side, got.hold, got.hour
         now = self.hours.stop(pos.symbol, pos.set_id, entry)
         if now is None:
-            if age >= (hold + 1) * 3600.0:                  # no candles (the history still loads, or the symbol is gone): the clock alone, one hour later
+            if age >= (hold + 1) * got.tf * 60.0:           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
                 self.close_pos(pos, px, "time")
             return
         at, level = now
@@ -7093,7 +7124,7 @@ class Pulse:
         for b in hours.candidates(now) if hours is not None and self.sets.enabled else ():
             side = "LONG" if b.side > 0 else "SHORT"
             if b.symbol in SYMBOLS and not self.occupying(b.symbol, side, "hour", b.set_id) and not self.entry_slot_rests(b.symbol, side, now, b.set_id):
-                out[self.position_key(b.symbol, side, b.set_id)] = (1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{len(b.sets)} Sets", b.set_id)
+                out[self.position_key(b.symbol, side, b.set_id)] = (1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{hour_live.hb.label(b.tf)} {len(b.sets)} volumes", b.set_id)
         return out
 
     def _hour_fetch(self, batch):
@@ -7101,12 +7132,32 @@ class Pulse:
             return hour_live.market_fetch(batch)
         return self.api.gather_public(batch, timeout=6.0) if hasattr(self.api, "gather_public") else [(p, e, self.api.public(p, e)) for p, e in batch]
 
+    def _hour_symbols(self) -> List[str]:
+        return list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in list(self.open.values()) if hour_live.is_hour(p.set_id)]))
+
+    def _frame_loop(self, frame: Any) -> None:
+        while not self._hist_stop:
+            try:
+                frame.tick(self._hour_symbols())
+            except Exception:
+                frame.phase = "error"
+                self.last_error = traceback.format_exc()[-300:]
+                if hasattr(self.api, "err"):
+                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[:200]}")
+                time.sleep(20.0)
+            time.sleep(1.0)
+
     def _hour_loop(self) -> None:
+        threads: Dict[int, threading.Thread] = {}
         while not self._hist_stop:
             try:
                 self.hours.configure((getattr(self, "overlay", None) or {}).get("hourSets"), cost_as_frac(self.position_cost_pct))
                 if self.hours.book.enabled:
-                    self.hours.tick(list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in self.open.values() if hour_live.is_hour(p.set_id)])))
+                    self.hours.tick(self._hour_symbols())
+                for tf, frame in self.hours.frames.items():
+                    if frame.book.enabled and not (tf in threads and threads[tf].is_alive()):       # each frame on its own thread: a long history of one never holds another's candle
+                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{tf}m", daemon=True)
+                        threads[tf].start()
             except Exception:
                 self.hours.phase = "error"
                 self.last_error = traceback.format_exc()[-300:]

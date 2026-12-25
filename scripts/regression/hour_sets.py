@@ -68,6 +68,112 @@ def each_stage_judges_its_own_set():
     return wrong == 0 and totals == want and per_stage[3] > 20, f"{len(closed)} orders, {wrong} differ; per stage {totals} against {want}"
 
 
+PATHS = {**CONFIG, "volumes": [3, 5], "lanes": [[{"n": 5, "atLeast": 1.0, "by": "side"}], [{"n": 4, "below": 1.0, "by": "all"}], [{"n": 3, "below": 1.0}]],
+         "paths": [[[{"n": 6, "below": 1.5, "pause": 2, "next": 3}], [{"n": 8, "atLeast": 0.7, "by": "symbol"}]],
+                   [[{"n": 7, "below": 2.0, "by": "signal+side"}], [{"n": 3, "below": 2.0, "by": "symbol+stop+side", "next": 2}], [{"n": 4, "atLeast": 0.5, "by": "stop+side"}], [{"n": 2, "below": 9.0, "by": "all"}]]]}
+
+
+def _scope(by, s, r):
+    return {"set": r.set_i, "side": s.side, "all": 0, "symbol": r.symbol, "signal+side": (s.signal, s.side), "symbol+stop+side": (r.symbol, s.stop, s.side), "stop+side": (s.stop, s.side)}[by]
+
+
+def _open_now(nets, lane):
+    """The verdict of a window after these results, judged one by one: a failed one skips `pause` results, a passed one holds for `next`."""
+    n, bound, below, wait, state, i = lane["n"], lane.get("below", lane.get("atLeast")), "below" in lane, 0, False, 0
+    for i in range(1, len(nets) + 1):
+        if wait:
+            wait -= 1
+        elif i >= n:
+            seen = nets[i - n:i]
+            gain, loss = math.fsum(x for x in seen if x > 0), -math.fsum(x for x in seen if x < 0)
+            state = gain < bound * loss if below else gain >= bound * loss and gain > 0
+            wait = lane.get("next", 1) - 1 if state else lane.get("pause", 0)
+    return state
+
+
+def parallel_paths_and_scopes_follow_the_rule():
+    """Three whole chains side by side, their windows per side, over all, per symbol, per signal, per stop and per Set, with Pause and Next: every order's stages on every path from
+    nothing, its volume = the paths it passed; a path alone gives the same Sets as beside the others."""
+    history = _history(5, 1300)
+    book, opened, closed = _runs(PATHS, history)
+    chains = [PATHS["lanes"], *PATHS["paths"]]
+    level_of, wrong, volumes = {}, 0, [0] * 5
+    orders = {(o.symbol, o.set_i, o.entry_hour): o for o in opened}
+    for r in sorted(closed, key=lambda x: x.entry_hour):
+        s, got = book.sets[r.set_i], []
+        for k, chain in enumerate(chains):
+            done = 0
+            for level, (lane,) in enumerate(chain):
+                me = _scope(lane.get("by", "set"), s, r)
+                nets = [x.net for x in closed if x.exit_hour < r.entry_hour and level_of[x.symbol, x.set_i, x.entry_hour][k] >= level and _scope(lane.get("by", "set"), book.sets[x.set_i], x) == me]
+                if not _open_now(nets, lane):
+                    break
+                done += 1
+            got.append(done)
+        level_of[r.symbol, r.set_i, r.entry_hour] = got
+        volume = sum(d == len(c) for d, c in zip(got, chains))
+        volumes[volume] += 1
+        wrong += tuple(got) != orders[r.symbol, r.set_i, r.entry_hour].levels or volume != r.volume
+    alone = [_runs({**PATHS, "lanes": c, "paths": []}, history)[2] for c in chains]
+    apart = all([x.stage for x in rows] == [level_of[x.symbol, x.set_i, x.entry_hour][k] for x in rows] for k, rows in enumerate(alone))
+    report = book.report()
+    figures = report["exec"]["orders"] == sum(r.volume for r in closed) and len(report["paths"]) == 2
+    return wrong == 0 and apart and figures and min(volumes[:3]) > 5, f"{len(closed)} orders, {wrong} differ, by volume {volumes}; each path alone the same {apart}, figures {figures}"
+
+
+def block_rounds_follow_the_rule():
+    """The volume of every Exec order again from the results before it: blocks of n of its group, one level more per losing block, one volume again once the group is back at zero;
+    the evidence is the stage that was asked for, and no order enters or leaves by it."""
+    history, wrong, seen = _history(5, 1300), 0, set()
+    base = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
+    plain = _runs(base, history)[2]
+    for stage, need in (("base", 0), ("main", 1), ("exec", 1)):
+        rule = {"by": "stop+side", "n": 4, "levels": 3, **({"from": stage} if stage != "exec" else {})}
+        book, _, closed = _runs({**base, "rounds": [rule]}, history)
+        same = [(r.symbol, r.set_i, r.entry_hour, r.net) for r in closed] == [(r.symbol, r.set_i, r.entry_hour, r.net) for r in plain]
+        for r in closed:
+            me = _scope("stop+side", book.sets[r.set_i], r)
+            level, count, total, since = 0, 0, 0.0, 0.0
+            for x in closed:
+                if x.exit_hour < r.entry_hour and x.stage >= need and _scope("stop+side", book.sets[x.set_i], x) == me:
+                    total, count, since = total + x.net, count + 1, since + x.net if level else 0.0
+                    if level and since >= 0:
+                        level, count, total = 0, 0, 0.0
+                    elif count == 4:
+                        if total < 0:
+                            since, level = since if level else total, min(3, level + 1)
+                        count, total = 0, 0.0
+            wrong += r.volume != (1 + level if r.stage else 0)
+            seen.add(r.volume)
+        wrong += not same
+    odd = hb.rounds_of([{"by": "x", "n": 3}, {"by": "all", "n": 0}, {"by": "all", "n": 5, "levels": 9}, {"by": "side", "n": 2, "enabled": False}])
+    return wrong == 0 and seen == {0, 1, 2, 3, 4} and odd == (("all", 5, 1, "exec"),), f"{wrong} differ, volumes {sorted(seen)}, unreadable entries {odd}"
+
+
+def steps_and_frames_follow_the_rule():
+    """Fixed targets: TP step x 0.1 % plus the cost, a stop that stands still, on candles of five minutes; against the shock is the same entry the other way round."""
+    cost, history = 0.0012, _history(6, 2600, 4)
+    cfg = {"enabled": True, "tf": 5, "volumes": [3], "stops": [], "steps": [1, 8, 35], "slRatios": [1, 2], "modes": ["follow", "fade"], "lanes": CONFIG["lanes"], "block": False}
+    book, _, closed = _runs(cfg, history)
+    at, wrong, reasons = {s: {r[0]: r for r in rows} for s, rows in history.items()}, 0, {}
+    for r in closed:
+        s, e = book.sets[r.set_i], at[r.symbol][r.entry_hour][4]
+        goal = s.step / 1000 + cost
+        stop, got = max(goal * s.ratio, 2 * cost), None
+        for hour in range(r.entry_hour + 1, r.entry_hour + 241):
+            _, o, h, l, c, _ = at[r.symbol][hour]
+            low, high = (l / e - 1, h / e - 1) if s.side > 0 else (1 - h / e, 1 - l / e)
+            got = (min(-stop, s.side * (o / e - 1)), "sl") if low <= -stop else (goal, "tp") if high >= goal else (s.side * (c / e - 1), "time") if hour - r.entry_hour >= 240 else None
+            if got:
+                break
+        reasons[r.reason] = reasons.get(r.reason, 0) + 1
+        wrong += got is None or hour != r.exit_hour or got[1] != r.reason or abs(got[0] - cost - r.net) > 2e-6
+    follow, fade = ({(r.symbol, r.entry_hour, book.sets[r.set_i].signal, d * book.sets[r.set_i].side) for r in closed if book.sets[r.set_i].fade == f} for f, d in ((False, 1), (True, -1)))
+    names = {s.id.split(":", 2)[2] for s in book.sets}
+    apart = len({s.id for s in book.sets}) == len(book.sets) and names == {f"5m:v3:st{n}r{r}" for n in (1, 8, 35) for r in (1, 2)}
+    return wrong == 0 and reasons.get("tp", 0) > 100 and reasons.get("sl", 0) > 100 and len(follow & fade) > 50 and apart, f"{len(closed)} orders {reasons}, {wrong} differ; {len(follow & fade)} entries taken both ways, ids {apart}"
+
+
 def exits_follow_the_rule():
     """Every order walked again on its candles: the stop as it stood before the candle first (a gap fills at the open), then target, then time, then the stop trails."""
     history = _history(2)
@@ -175,18 +281,21 @@ class _Klines:
 
     def __init__(self, history):
         self.history, self.now, self.asked, self.down, self.torn = history, 0, 0, set(), None
+        self.kinds = []
 
     def __call__(self, batch):
         out = []
         for path, extra in batch:
             self.asked += 1
-            s = extra["symbol"]
-            if s in self.down or s == self.torn and int(extra["startTime"]) <= self.history[s][200][0] * 3600000 <= int(extra["endTime"]):
+            s, step = extra["symbol"], 60 if extra["interval"] == "1h" else int(extra["interval"][:-1])
+            self.kinds.append((extra["interval"], s))
+            step *= 60000
+            if s in self.down or s == self.torn and int(extra["startTime"]) <= self.history[s][200][0] * step <= int(extra["endTime"]):
                 out.append((path, extra, {"code": 100410, "msg": "rate"}))
                 continue
             a, b = int(extra["startTime"]), int(extra["endTime"])
-            rows = [{"time": r[0] * 3600000, "open": str(r[1]), "high": str(r[2]), "low": str(r[3]), "close": str(r[4]), "volume": str(r[5])}
-                    for r in self.history[s] if a <= r[0] * 3600000 <= b and r[0] * 3600 < self.now]
+            rows = [{"time": r[0] * step, "open": str(r[1]), "high": str(r[2]), "low": str(r[3]), "close": str(r[4]), "volume": str(r[5])}
+                    for r in self.history[s] if a <= r[0] * step <= b and r[0] * step < self.now * 1000]
             out.append((path, extra, {"code": 0, "data": rows[::-1][:int(extra["limit"])]}))
         return out
 
@@ -394,7 +503,88 @@ def a_symbol_the_venue_does_not_list_is_never_asked_for():
     return SYM in asked and "GONE-USDT" not in asked, f"{len(asked)} requests, symbols {sorted(set(asked))}"
 
 
+def frames_run_beside_the_hour():
+    """The hour and a five-minute frame in one engine: each asks for its own candles and opens what its own replay opens, with one volume per path that passed; stops, targets and
+    taken orders go to the frame the id names; a frame switched off opens nothing and still trails what is open; an unknown frame never answers from another one's candles."""
+    history = _history(5, 2900, 4)
+    end = history["S0"][-1][0] + 1
+    frame = {"tf": 5, "volumes": [3, 5], "stops": [3], "steps": [12], "slRatios": [2], "lanes": [[{"n": 6, "below": 1.0}]], "paths": [[[{"n": 8, "below": 1.0, "by": "stop+side"}]]]}
+    cfg = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]], "frames": [frame, {"tf": 15, "enabled": False}, {"tf": 7}]}
+    want, opened, _ = _runs({**frame, "enabled": True}, history)
+    due = {}
+    for o in want.executable(opened):
+        due.setdefault(o.entry_hour, []).extend([(o.symbol, want.sets[o.set_i].id, False)] * o.volume)
+        if o.add:
+            due.setdefault(o.add_hour, []).extend([(o.symbol, want.sets[o.set_i].id, True)] * o.volume)
+    venue = _Klines(history)
+    live = hl.HourLive(tempfile.mkdtemp(), venue, history_h=5000, pause=lambda s: None)
+    live.configure(cfg, 0.0012)
+    names, bad, seen, held, routed = sorted(history), 0, 0, None, 0
+    five = live.frames[5]
+    for candle in range(end - 300, end + 1):
+        venue.now = candle * 300 + 10
+        five.tick(names, venue.now)
+        now = live.candidates(venue.now)
+        bad += sorted((b.symbol, i, hl.is_add(b.set_id)) for b in now for i in b.sets) != sorted(due.get(candle - 1, [])) or any(b.tf != 5 for b in now)
+        seen += sum(len(b.sets) for b in now)
+        for b in now:
+            got = hl.parse(b.set_id)
+            entry = history[b.symbol][b.hour - 1000][4]
+            at = live.stop(b.symbol, b.set_id, entry)
+            fixed = got.target > 0
+            routed += at is not None and at[0] == candle - 1 and live.sets_of(b.symbol, b.set_id) == b.sets and (not fixed or abs(at[1] / entry - 1 + b.side * b.stop / 100) < 1e-9)
+            routed -= hl.state_of(b.set_id, pt.SetState).hold_bars != 1200
+            held = held or (b if not b.at >= 0 else None)
+            live.take(b.symbol, b.set_id)
+        bad += len(live.candidates(venue.now))
+        bad += held is not None and live.stop(held.symbol, held.set_id.replace(":5m:", ":15m:"), 100.0) is not None
+    asked = {i for i, _ in venue.kinds}
+    live.configure({**cfg, "frames": []}, 0.0012)
+    five.tick(names, venue.now)
+    off = not live.candidates(venue.now) and five.closing and live.stop(held.symbol, held.set_id, 100.0) is not None
+    live.configure(cfg, 0.0012)
+    again = not five.closing and five.phase == "history"
+    count = sum(len(v) for k, v in due.items() if k >= end - 301)
+    return bad == 0 and seen == count > 20 and routed > 10 and asked == {"5m"} and list(live.frames) == [5] and off and again, \
+        f"{seen} volumes of {count} due, {bad} candles differ, {routed} routed to their frame, asked for {asked}, off keeps its stops {off}, on again {again}"
+
+
+def an_order_left_working_is_no_close_by_hand():
+    """Two parts on one side: the stop of the first fills and, before it is cancelled, its target takes the second part's quantity. The second closes at that fill, scored, and the
+    symbol keeps trading; a part that leaves with no order of ours filled is still a close by hand."""
+    def run(ours):
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        p.__dict__.pop("manual_rest", None)
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour, target=1.92), SYM, 1, x, 240, hour, ("a",)) for x in (2.0, 4.0)]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        first, second = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        venue.trigger(first.sl_oid, 98.0)
+        if ours:
+            venue.trigger(first.tp_oid, 101.92)
+        else:
+            venue.net[SYM, "LONG"] = 0.0
+        p.close_from_venue(first, "stale")
+        p.drop_ghost(second, "stale")
+        last = p.closed[-1] if p.closed else None
+        return len(p.open), last and (last.set_id == second.set_id, last.reason, round(last.exit, 2)), bool(p.__dict__.get("manual_rest"))
+    try:
+        ours, hand = _isolated(lambda: run(True)), _isolated(lambda: run(False))
+    finally:
+        if os.path.exists(pt.MANUAL_REST_PATH):
+            os.remove(pt.MANUAL_REST_PATH)                                 # the rest it asked for would hold the next check's entries
+    return ours == (0, (True, "tp", 101.92), False) and hand[0] == 0 and hand[2], f"our own order took it {ours}; by hand {hand}"
+
+
 CHECKS = [
+    ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
+    ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),
+    ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),
+    ("hour-sets.steps-and-frames-follow-the-rule", steps_and_frames_follow_the_rule),
+    ("hour-sets.frames-run-beside-the-hour-and-answer-for-their-own", frames_run_beside_the_hour),
     ("hour-sets.a-symbol-the-venue-does-not-list-is-never-asked-for", a_symbol_the_venue_does_not_list_is_never_asked_for),
     ("hour-sets.each-stage-judges-its-own-set-on-earlier-closes", each_stage_judges_its_own_set),
     ("hour-sets.exits-follow-the-rule-candle-by-candle", exits_follow_the_rule),

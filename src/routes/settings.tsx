@@ -1,6 +1,5 @@
 import { REVERSAL_TACTICS } from "../../shared/cts-reversal/reversal.ts";
-import { ExecEndSettings, HourSetsPanel, StageGridPanel, StageGridSettings } from "@/components/stage-grid";
-import { hourBlockOn } from "@/lib/stage-grid";
+import { ExecEndSettings, HourSetsPanel, HourSetsSettings, StageGridPanel, StageGridSettings } from "@/components/stage-grid";
 import execIndicationProfiles from "../../presets/exec-indication-profiles.json" with { type: "json" };
 import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
@@ -1327,14 +1326,11 @@ function SettingsPage() {
               {overlay.stageLastN.enabled && overlay.execAllSets && (
                 <label className="mt-3 flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" checked={overlay.hourSets.enabled} onChange={(e) => patch("hourSets", { ...overlay.hourSets, enabled: e.target.checked })} />
-                  Volume-shock Sets on hourly candles
+                  Volume-shock Sets (hourly and shorter candles)
                 </label>
               )}
               {overlay.stageLastN.enabled && overlay.execAllSets && overlay.hourSets.enabled && (
-                <label className="mt-2 flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={hourBlockOn(overlay.hourSets)} onChange={(e) => patch("hourSets", { ...overlay.hourSets, block: { ...(typeof overlay.hourSets.block === "object" ? overlay.hourSets.block : {}), enabled: e.target.checked } })} />
-                  Block add: one more volume 1.5 stops in favour
-                </label>
+                <HourSetsSettings value={overlay.hourSets} onChange={(value) => patch("hourSets", value)} />
               )}
               <div className="mt-3 space-y-3"><StageGridPanel live={stats} /><HourSetsPanel report={stats?.hourSets} /></div>
             </Card>

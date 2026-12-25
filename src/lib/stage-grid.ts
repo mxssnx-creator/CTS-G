@@ -90,7 +90,68 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
   return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
 }
 
+export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all"] as const;
+export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
+  set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
+  "stop+side": "stop + direction", "signal+side": "signal + direction", side: "direction", all: "all Sets",
+};
+export const HOUR_FRAMES = [1, 3, 5, 15, 30] as const;
+export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
+/** One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
+export type HourLane = { n: number; below?: number; atLeast?: number; pause?: number; next?: number; by?: string };
+export type HourPath = HourLane[][];
+export type HourRound = { by: string; n: number; levels?: number; from?: string };
+
+const HOUR_DEFAULT_PATH: HourPath = [[{ n: 30, below: 1 }], [{ n: 15, below: 1 }], [{ n: 15, below: 1 }]];
+/** Eight chains side by side, chosen on random universes of 120 coins (docs/verification/hour-paths-20261225.md). */
+export const HOUR_BROAD_PATHS: HourPath[] = [[[{n: 10, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 30, below: 1}]],
+  [[{n: 10, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 60, atLeast: 1, by: "symbol"}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "all"}], [{n: 30, below: 1}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "all"}], [{n: 60, atLeast: 1, by: "symbol"}]],
+  [[{n: 30, atLeast: 1, by: "side"}], [{n: 20, below: 1, by: "side"}], [{n: 30, below: 1}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 20, below: 1, by: "signal+side"}], [{n: 30, below: 1}]],
+  [[{n: 10, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "signal+side"}], [{n: 60, atLeast: 1, by: "stop+side"}]],
+  [[{n: 15, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 30, below: 1}]]];
+
+const whole = (value: unknown, lo: number, hi: number, fallback: number) => (typeof value === "number" && Number.isInteger(value) && value >= lo && value <= hi ? value : fallback);
+
+function hourLaneOf(raw: unknown): HourLane | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const weak = "below" in row;
+  const bound = weak ? row.below : row.atLeast ?? 1;
+  if (typeof bound !== "number" || !(bound > 0 && bound <= 10) || whole(row.n, 1, 5000, 0) === 0) return null;
+  const lane: HourLane = { n: row.n as number, [weak ? "below" : "atLeast"]: bound };
+  if (whole(row.pause, 1, 50, 0)) lane.pause = row.pause as number;
+  if (whole(row.next, 2, 50, 0)) lane.next = row.next as number;
+  if (HOUR_SCOPES.includes(row.by as never) && row.by !== "set") lane.by = row.by as string;
+  return lane;
+}
+
+function hourPathOf(raw: unknown): HourPath | null {
+  if (!Array.isArray(raw)) return null;
+  const path = raw.slice(0, 4).map((stage) => (Array.isArray(stage) ? stage : [stage]).map(hourLaneOf).filter((lane): lane is HourLane => lane !== null));
+  return path.length && path.every((stage) => stage.length) ? path : null;
+}
+
+/** The chains the engine runs for this configuration: `lanes` first, then the parallel `paths` (hour_book.paths_of). */
+export function hourPathsOf(config: Record<string, unknown>): HourPath[] {
+  const paths = [hourPathOf(config.lanes) ?? HOUR_DEFAULT_PATH, ...(Array.isArray(config.paths) ? config.paths : []).map(hourPathOf).filter((path): path is HourPath => path !== null)];
+  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i).slice(0, 8);
+}
+
+export function hourPathsPatch(paths: HourPath[]): { lanes: HourPath; paths: HourPath[] } {
+  const clean = JSON.parse(JSON.stringify(paths)) as HourPath[];      // a cleared key is absent, as the engine reads it
+  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1, 8) };
+}
+
 export type HourSetsReport = {
+  tf?: number;
+  /** The parallel paths beside `stages`, and the Exec orders of all of them. */
+  paths?: NonNullable<HourSetsReport["stages"]>[];
+  exec?: { sets: number; orders: number; pf: number };
+  rounds?: { by: string; n: number; levels: number; from: string; raised: number }[];
+  frames?: HourSetsReport[];
   enabled: boolean;
   phase: string;
   sets?: number;
