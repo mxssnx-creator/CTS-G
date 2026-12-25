@@ -6907,7 +6907,7 @@
              self.coord.gate(rows_g, consec_g, intern=intern_m)
          except Exception:
              pass
-@@ -4783,84 +8552,229 @@
+@@ -4783,84 +8552,232 @@
          fam = cov.get("families") or {}
          self.record_test(
              "qa-set-cover",
@@ -7129,6 +7129,9 @@
 +        # universe keeps no bars, so its old trades leave every Set's tape and its memory is freed
 +        hist_universe = list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in self.open.values()]))
 +        self.sets.trim_bars(hist_universe)
++        if not self.sets.sets and self.hours_alone({}):
++            self.sets.progress.detail = "no one-minute Sets"            # 80 symbols x 9,150 minutes and a refresh every two minutes for nothing
++            return
 +        for s in hist_universe:
 +            # The exchange history (REST) is the Set history and the fetch below keeps it current. The 1m rows built from
 +            # live ticks (zero volume, sampled highs and lows) are only a bootstrap for a symbol that has no history yet,
@@ -7200,7 +7203,7 @@
              except Exception:
                  self.hist_busy = False
                  self.sets.progress.phase = "error"
-@@ -4876,6 +8790,7 @@
+@@ -4876,6 +8793,7 @@
          while not self._warm_stop:
              t0 = time.time()
              try:
@@ -7208,7 +7211,7 @@
                  if time.time() - self.last_bal > BALANCE_EVERY:
                      self.refresh_balance()
                  self.refresh_klines()
-@@ -4888,11 +8803,26 @@
+@@ -4888,11 +8806,26 @@
                  if hasattr(self.api, "err"):
                      self.api.err.write("warm", msg=self.last_error[:220])
              self.warm_ms = (time.time() - t0) * 1000
@@ -7236,7 +7239,7 @@
      def _one_cycle(self) -> None:
          sd_notify("WATCHDOG=1")
          paused = os.path.exists(PAUSE_PATH)
-@@ -4902,9 +8832,13 @@
+@@ -4902,9 +8835,13 @@
                  self._pre_pause_halt = self.halt_reason
              self.halted = True
              self.halt_reason = "stopped"
@@ -7252,7 +7255,7 @@
              return
          if paused:
              self.halted = True
-@@ -4915,19 +8849,25 @@
+@@ -4915,19 +8852,25 @@
              self.seed_px_bars()
              self.priority_controls()
              self.manage()
@@ -7281,7 +7284,7 @@
                  self.halted = True
                  self.halt_reason = "drawdown halt"
              else:
-@@ -4965,12 +8905,14 @@
+@@ -4965,12 +8908,14 @@
  
      def run(self) -> None:
          log(f"pulse start {CONN_SHORT} {BASE}")
@@ -7296,7 +7299,7 @@
          sd_notify("WATCHDOG=1")
          self.refresh_tickers()
          sd_notify("WATCHDOG=1")
-@@ -4984,6 +8926,14 @@
+@@ -4984,6 +8929,14 @@
          except Exception:
              pass
          sd_notify("WATCHDOG=1")
@@ -7311,7 +7314,7 @@
          self.adopt_exchange_positions()
          sd_notify("WATCHDOG=1")
          try:
-@@ -5001,6 +8951,9 @@
+@@ -5001,6 +8954,9 @@
          warm.start()
          hist = threading.Thread(target=self._hist_loop, name="hist-1m", daemon=True)
          hist.start()
@@ -7321,7 +7324,7 @@
          self.cycle_busy = False
          self.cycle_wait_ms = 0.0
          self.cycle_overrun = False
-@@ -5029,17 +8982,30 @@
+@@ -5029,17 +8985,30 @@
                  pass
              sd_notify("WATCHDOG=1")
              wall = time.perf_counter() - t0
@@ -7357,7 +7360,7 @@
      url = BASE + "/openApi/swap/v2/quote/contracts"
      with urllib.request.urlopen(url, timeout=15) as r:
          data = json.loads(r.read().decode()).get("data") or []
-@@ -5070,6 +9036,7 @@
+@@ -5070,6 +9039,7 @@
              int(c.get("pricePrecision") or 4),
              float(c.get("tradeMinUSDT") or 2),
              int(c.get("maxLongLeverage") or c.get("maxLeverage") or c.get("maxleverage") or 150),
@@ -7365,7 +7368,7 @@
          )
      return out
  
-@@ -5086,20 +9053,27 @@
+@@ -5086,20 +9056,27 @@
              pass
  
  

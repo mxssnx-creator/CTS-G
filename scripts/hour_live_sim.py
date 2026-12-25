@@ -146,14 +146,16 @@ def main():
         slow = max(slow, n / 2)
         todo = p.hour_candidates(clock[0])
         due += len(todo)
+        for _ in range(200):                                             # through the trader's own entry pass, a few orders a cycle as live
+            if not p.hour_candidates(clock[0]):
+                break
+            p.maybe_entries()
+            clock[0] += 0.5
         for conf, s, d, why, sid in todo.values():
-            p.place(s, d, why, conf, sid)
+            x = p.open.get(p.position_key(s, "LONG" if d > 0 else "SHORT", sid))
             if a.verbose:
-                x = p.open.get(p.position_key(s, 'LONG' if d > 0 else 'SHORT', sid))
                 print(hour, sid, why, x and (x.entry, x.base_entry, x.sl_pct, x.sl, x.trail, p.opt_fracs(x)))
-            if p.position_key(s, "LONG" if d > 0 else "SHORT", sid) in p.open:
-                p.hours.take(s, sid)
-            else:
+            if x is None:
                 errors["not opened: " + str(getattr(p, "last_error", "") or "refused")[-80:]] += 1
         most = max(most, len(p.open))
         live.update({(x.symbol, x.set_id): x for x in p.closed if x.set_id})

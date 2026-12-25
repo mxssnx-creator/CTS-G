@@ -8737,6 +8737,9 @@ class Pulse:
         # universe keeps no bars, so its old trades leave every Set's tape and its memory is freed
         hist_universe = list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in self.open.values()]))
         self.sets.trim_bars(hist_universe)
+        if not self.sets.sets and self.hours_alone({}):
+            self.sets.progress.detail = "no one-minute Sets"            # 80 symbols x 9,150 minutes and a refresh every two minutes for nothing
+            return
         for s in hist_universe:
             # The exchange history (REST) is the Set history and the fetch below keeps it current. The 1m rows built from
             # live ticks (zero volume, sampled highs and lows) are only a bootstrap for a symbol that has no history yet,
