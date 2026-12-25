@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Offline checks of the strategy core: exit parity, no look-ahead, and the
+independence of live lots against a fake exchange."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import threading
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
+import core_engine as ce  # noqa: E402
+import core_live as cl  # noqa: E402
+import strategy_core as sc  # noqa: E402
+
+FAILS = 0
+
+
+def check(name: str, cond: bool, info: str = "") -> None:
+    global FAILS
+    FAILS += 0 if cond else 1
+    print(("PASS " if cond else "FAIL ") + name + (f"  {info}" if info and not cond else ""))
+
+
+def synth(n: int = 6000, seed: int = 1, t0: int = 1_700_000_040_000) -> sc.Bars:
+    rng = np.random.default_rng(seed)
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.0012, n)))
+    o = np.concatenate([[100.0], c[:-1]])
+    h = np.maximum(o, c) * (1 + np.abs(rng.normal(0, 0.0008, n)))
+    l = np.minimum(o, c) * (1 - np.abs(rng.normal(0, 0.0008, n)))
+    t = t0 // 60_000 * 60_000 + np.arange(n) * 60_000
+    return sc.Bars(t, o, h, l, c, rng.uniform(1, 9, n))
+
+
+def exit_parity() -> None:
+    b = synth()
+    specs = [sc.ExitSpec(s, r, t, 120) for s in (1, 4, 11) for r in (0.6, 1.5) for t in sc.TRAILS]
+    idx = np.arange(300, 5800, 41)
+    dirs = np.where(np.arange(len(idx)) % 2 == 0, 1, -1).astype(np.int8)
+    tr = sc.simulate(b, idx, dirs, specs, cost=0.0015)
+    bad = checked = 0
+    for row in tr[::7]:
+        spec = specs[int(row["cfg"])]
+        tp, sl, arm, give = spec.fracs(0.0015)
+        d, i = int(row["dir"]), int(row["entry_i"])
+        entry = float(b.o[i])
+        stop = entry * (1 - d * sl)
+        target = entry * (1 + d * tp) if tp > 0 else 0.0
+        peak, out, px = entry, -1, 0.0
+        for k in range(i, len(b)):
+            why, stop, peak = sc.exit_step(d, entry, stop, target, arm, give, peak, float(b.h[k]), float(b.l[k]))
+            if why:
+                out = k
+                level = stop if why == "sl" else target
+                px = float(b.o[k]) if (float(b.o[k]) - level) * d * (1 if why == "sl" else -1) < 0 and k > i else level
+                break
+            if k - i + 1 >= spec.hold_min:
+                out, px = k, float(b.c[k])
+                break
+        checked += 1
+        ret = (px - entry) / entry * d
+        if out != int(row["exit_i"]) or abs(ret - float(row["ret"])) > 3e-4:
+            bad += 1
+    check("live exit rule equals the simulation kernel", checked > 100 and bad == 0, f"{bad}/{checked}")
+
+
+def no_lookahead() -> None:
+    b = synth(4000, 3)
+    cut = 3000
+    pre = sc.Bars(b.t[:cut], b.o[:cut], b.h[:cut], b.l[:cut], b.c[:cut], b.v[:cut])
+    full, part = sc.LaneSet(b, sc.LANES), sc.LaneSet(pre, sc.LANES)
+    bad = []
+    for ind in sc.INDICATIONS:
+        for lane in sc.LANES:
+            for mode in sc.MODES:
+                s = sc.Stream(ind, lane, mode)
+                i1, d1 = full.signals(s)
+                i2, d2 = part.signals(s)
+                keep = i1 < cut - 1
+                keep2 = i2 < cut - 1
+                if not (np.array_equal(i1[keep], i2[keep2]) and np.array_equal(d1[keep], d2[keep2])):
+                    bad.append(s.id)
+    check("signals never use future candles", not bad, ",".join(bad[:6]))
+
+
+class FakeExchange:
+    def __init__(self) -> None:
+        self.orders: dict = {}
+        self.n = 0
+        self.lock = threading.Lock()
+        self.fail = None  # fn(body) -> bool
+        self.px = 100.0
+
+    def public(self, path, extra=None):
+        return {"code": 0, "data": []}
+
+    def post(self, path, body):
+        if "leverage" in path:
+            return {"code": 0}
+        with self.lock:
+            if self.fail and self.fail(body):
+                return {"code": 1, "msg": "forced failure"}
+            self.n += 1
+            oid = str(self.n)
+            market = body["type"] == "MARKET"
+            self.orders[oid] = dict(body, orderId=oid, status="FILLED" if market else "NEW",
+                                    avgPrice=self.px if market else 0, executedQty=body["quantity"] if market else 0)
+        return {"code": 0, "data": {"order": {"orderId": oid}}}
+
+    def get(self, path, extra=None):
+        if path == cl.OPEN_ORDERS:
+            return {"code": 0, "data": {"orders": [o for o in self.orders.values() if o["status"] == "NEW"]}}
+        return {"code": 0, "data": {"order": self.orders.get((extra or {}).get("orderId"), {})}}
+
+    def delete(self, path, extra=None):
+        o = self.orders.get(extra["orderId"])
+        if o and o["status"] == "NEW":
+            o["status"] = "CANCELLED"
+            return {"code": 0}
+        return {"code": 1, "msg": "order not exist"}
+
+    def resting(self):
+        return {k for k, o in self.orders.items() if o["status"] == "NEW"}
+
+
+def make(ex, path, closed):
+    core = cl.CoreLive(
+        ex, path, "T", symbols=lambda: ["AAA-USDT", "BBB-USDT"], size=lambda s, p, m: round(1.0 * m, 4),
+        fmt_px=lambda s, p: f"{p:.6f}", fmt_qty=lambda s, q: f"{q:.4f}", price=lambda s: ex.px,
+        log=lambda m: None, on_close=closed.append,
+    )
+    core.bars = {"AAA-USDT": synth(600, 5), "BBB-USDT": synth(600, 6)}
+    return core
+
+
+def valid_set(name: str, step: int = 2, tp: float = 0.0045, sl: float = 0.0045) -> ce.ValidSet:
+    return ce.ValidSet(id=f"{name}@1m:follow|s{step}", ind=name, lane=1, mode="follow", spec=f"s{step}",
+                       step=step, tp=tp, sl=sl, arm=0.0, give=0.0, hold_min=60, score=2.0, n=60,
+                       pf_long=2.0, avg_long=0.001)
+
+
+def independence() -> None:
+    ex, closed = FakeExchange(), []
+    with tempfile.TemporaryDirectory() as d:
+        core = make(ex, os.path.join(d, "lots.json"), closed)
+        a = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("macd"), 1))
+        b = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("sar", 4), 1))
+        c = core.open_lot(ce.Candidate("AAA-USDT", -1, valid_set("bb"), 1))
+        e = core.open_lot(ce.Candidate("BBB-USDT", 1, valid_set("macd"), 1))
+        check("several sets and both sides open on one symbol", all((a, b, c, e)) and len(core.lots) == 4)
+        check("each lot has its own stop and target", len(ex.resting()) == 8)
+        check("protective orders are per quantity, never close-the-position",
+              all("closePosition" not in o for o in ex.orders.values()))
+
+        others = {x.id: (x.sl_oid, x.tp_oid, x.stop, x.qty) for x in (b, c, e)}
+        core.close_lot(a, "time")
+        check("closing one lot leaves every other lot untouched",
+              {k: (v.sl_oid, v.tp_oid, v.stop, v.qty) for k, v in core.lots.items()} == others)
+        check("its own orders are cancelled, the others keep resting",
+              a.sl_oid not in ex.resting() and a.tp_oid not in ex.resting() and len(ex.resting()) == 6)
+
+        ex.orders[b.tp_oid].update(status="FILLED", avgPrice=100.45)
+        core.sync()
+        check("a filled target settles only its lot", b.id not in core.lots and len(core.lots) == 2
+              and closed[-1]["reason"] == "tp" and b.sl_oid not in ex.resting())
+        check("result is net of the round trip cost",
+              abs(closed[-1]["pnl"] - (0.0045 - core.cfg.cost) * b.qty * b.entry) < 1e-9, str(closed[-1]["pnl"]))
+
+        ex.fail = lambda body: body["type"] == "MARKET" and body["positionSide"] == "SHORT"
+        ok = core.close_lot(c, "time")
+        check("a rejected close keeps the lot for retry", not ok and c.id in core.lots and c.closing == "time")
+        f = core.open_lot(ce.Candidate("BBB-USDT", 1, valid_set("sar"), 2))
+        core.manage()
+        check("a stuck close blocks nothing else", f is not None and e.id in core.lots and len(core.lots) == 3)
+        ex.fail = None
+        core.repair()
+        check("the stuck close completes on the next pass", c.id not in core.lots and len(core.lots) == 2)
+
+        ex.fail = lambda body: body["type"] == "STOP_MARKET" and body["symbol"] == "AAA-USDT"
+        g = core.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("bb"), 3))
+        check("a lot that cannot be protected is closed at once", g is None and len(core.lots) == 2)
+        ex.fail = None
+
+        core.save_state()
+        again = make(ex, os.path.join(d, "lots.json"), closed)
+        check("lots survive a restart", sorted(again.lots) == sorted(core.lots))
+        core.close()
+        again.close()
+
+
+def block_levels() -> None:
+    cfg = ce.CoreConfig()
+    s = valid_set("macd")
+    s.tape = [(i, "AAA-USDT", 1, 0.002) for i in range(20)]
+    blk = ce.BlockOverall(cfg, [s])
+    check("block stacks one level per winning relation", blk.multiplier(s, "AAA-USDT", 1) == (2.5, 6))
+    check("relations without history add nothing", blk.level(s, "BBB-USDT", -1)[0] == 4)
+    s.tape = [(i, "AAA-USDT", 1, -0.002) for i in range(20)]
+    check("losing relations never raise volume", ce.BlockOverall(cfg, [s]).multiplier(s, "AAA-USDT", 1) == (1.0, 0))
+
+
+if __name__ == "__main__":
+    exit_parity()
+    no_lookahead()
+    independence()
+    block_levels()
+    print("OK" if not FAILS else f"{FAILS} failed")
+    sys.exit(1 if FAILS else 0)

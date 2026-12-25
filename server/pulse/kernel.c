@@ -1,0 +1,125 @@
+/* Hot loops of strategy_core.py. Built on demand: cc -O3 -shared -fPIC.
+ * One exit rule for replay AND live (strategy_core.exit_step mirrors it):
+ *   - decision at the close of bar i, entry at the open of bar i+1
+ *   - inside a bar the stop is checked before the target (pessimistic)
+ *   - the trailing stop only uses the peak of bars BEFORE the current one
+ *   - a gap through the stop fills at the open (never better than the stop)
+ *   - after `hold` bars the position leaves at the close
+ */
+#include <stdint.h>
+#include <math.h>
+
+typedef struct {
+    double tp;    /* fraction, 0 = no target */
+    double sl;    /* fraction */
+    double arm;   /* trailing arm fraction, 0 = no trailing */
+    double give;  /* trailing give-back fraction */
+    int32_t hold; /* bars */
+    int32_t pad;
+} ExitCfg;
+
+typedef struct {
+    int32_t cfg;
+    int32_t entry_i;
+    int32_t exit_i;
+    int32_t dir;
+    float ret; /* gross price move, signed by direction (cost not deducted) */
+    int32_t why; /* 0 sl, 1 tp, 2 trail, 3 time */
+} Trade;
+
+/* idx[k] = bar index of a signal (ascending), dir[k] = +1/-1.
+ * Returns the number of trades written, or -1 when `cap` is too small. */
+int64_t simulate(int32_t n, const float *o, const float *h, const float *l, const float *c,
+                 int32_t ns, const int32_t *idx, const int8_t *dir,
+                 int32_t ncfg, const ExitCfg *cfg, int32_t cooldown,
+                 Trade *out, int64_t cap)
+{
+    int64_t w = 0;
+    for (int32_t g = 0; g < ncfg; g++) {
+        const ExitCfg x = cfg[g];
+        int32_t free_at = 0;
+        for (int32_t k = 0; k < ns; k++) {
+            int32_t i = idx[k];
+            if (i < free_at || i + 1 >= n) continue;
+            const int d = dir[k];
+            const int32_t e = i + 1;
+            const double entry = o[e];
+            if (!(entry > 0)) continue;
+            double stop = entry * (1.0 - d * x.sl);
+            const double target = x.tp > 0 ? entry * (1.0 + d * x.tp) : 0.0;
+            double peak = entry;
+            int trailed = 0;
+            int32_t j = e;
+            double px = 0.0;
+            int why = -1;
+            for (; j < n; j++) {
+                const double hi = h[j], lo = l[j], op = o[j];
+                if (d > 0) {
+                    if (lo <= stop) { px = (j > e && op < stop) ? op : stop; why = trailed ? 2 : 0; break; }
+                    if (target > 0 && hi >= target) { px = target; why = 1; break; }
+                    if (hi > peak) peak = hi;
+                } else {
+                    if (hi >= stop) { px = (j > e && op > stop) ? op : stop; why = trailed ? 2 : 0; break; }
+                    if (target > 0 && lo <= target) { px = target; why = 1; break; }
+                    if (lo < peak) peak = lo;
+                }
+                if (x.arm > 0 && (peak - entry) * d >= x.arm * entry) {
+                    const double ts = peak - d * x.give * entry;
+                    if ((ts - stop) * d > 0) { stop = ts; trailed = 1; }
+                }
+                if (j - e + 1 >= x.hold) { px = c[j]; why = 3; break; }
+            }
+            if (why < 0) break; /* still open at the end of the data: not a result */
+            if (w >= cap) return -1;
+            out[w].cfg = g;
+            out[w].entry_i = e;
+            out[w].exit_i = j;
+            out[w].dir = d;
+            out[w].ret = (float)((px - entry) / entry * d);
+            out[w].why = why;
+            w++;
+            free_at = j + 1 + cooldown;
+        }
+    }
+    return w;
+}
+
+void ema(int32_t n, const double *x, int32_t period, double *out)
+{
+    const double k = 2.0 / (period + 1.0);
+    double e = n > 0 ? x[0] : 0.0;
+    for (int32_t i = 0; i < n; i++) { e = x[i] * k + e * (1.0 - k); out[i] = e; }
+}
+
+/* Wilder smoothing (RSI, ATR, ADX) */
+void wilder(int32_t n, const double *x, int32_t period, double *out)
+{
+    double e = 0.0, s = 0.0;
+    for (int32_t i = 0; i < n; i++) {
+        if (i < period) { s += x[i]; e = s / (i + 1); }
+        else e += (x[i] - e) / period;
+        out[i] = e;
+    }
+}
+
+/* Parabolic SAR: out[i] = +1 long trend, -1 short trend */
+void psar(int32_t n, const double *h, const double *l, double step, double maxaf, int8_t *out)
+{
+    if (n <= 0) return;
+    int up = 1;
+    double sar = l[0], ep = h[0], af = step;
+    out[0] = 1;
+    for (int32_t i = 1; i < n; i++) {
+        sar = sar + af * (ep - sar);
+        if (up) {
+            if (i > 1) { if (l[i-1] < sar) sar = l[i-1]; if (l[i-2] < sar) sar = l[i-2]; }
+            if (l[i] < sar) { up = 0; sar = ep; ep = l[i]; af = step; }
+            else if (h[i] > ep) { ep = h[i]; af = fmin(af + step, maxaf); }
+        } else {
+            if (i > 1) { if (h[i-1] > sar) sar = h[i-1]; if (h[i-2] > sar) sar = h[i-2]; }
+            if (h[i] > sar) { up = 1; sar = ep; ep = h[i]; af = step; }
+            else if (l[i] < ep) { ep = l[i]; af = fmin(af + step, maxaf); }
+        }
+        out[i] = up ? 1 : -1;
+    }
+}

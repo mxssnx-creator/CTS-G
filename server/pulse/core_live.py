@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Live runner for the shared strategy core.
+
+Every validated Set trades its own *lot*: own entry order, own stop and target
+orders (quantity based, never closePosition), own trailing and time exit. Lots
+of different Sets, symbols and sides are fully independent: closing, trailing
+or failing one of them never touches, delays or blocks another. There is no
+loss-streak pause and no book-wide block; only the operator STOP/PAUSE and the
+equity halt stop NEW entries, and open lots keep being managed then.
+
+The host (Pulse, or a test harness) provides the exchange client and a few
+callbacks; nothing here depends on the legacy position book.
+"""
+from __future__ import annotations
+
+import json
+import multiprocessing as mp
+import os
+import random
+import string
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+import core_engine as ce
+import strategy_core as sc
+
+KLINES = "/openApi/swap/v3/quote/klines"
+ORDER = "/openApi/swap/v2/trade/order"
+OPEN_ORDERS = "/openApi/swap/v2/trade/openOrders"
+POSITIONS = "/openApi/swap/v2/user/positions"
+MINUTE = 60_000
+
+
+@dataclass
+class Lot:
+    id: str
+    symbol: str
+    side: str  # LONG / SHORT
+    set_id: str
+    ind: str
+    lane: int
+    step: int
+    qty: float
+    entry: float
+    tp: float  # price, 0 = trailing only
+    stop: float  # current stop price
+    initial_stop: float
+    peak: float
+    arm: float
+    give: float
+    opened_ms: int
+    expires_ms: int
+    last_bar_ms: int  # last 1m bar already applied to the exit rule
+    sl_oid: str = ""
+    tp_oid: str = ""
+    cid: str = ""
+    mult: float = 1.0
+    level: int = 0
+    closing: str = ""
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _nonce(n: int = 10) -> str:
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+def parse_bars(data: Any, now_ms: int) -> List[Tuple[float, ...]]:
+    """BingX klines payload -> closed (t, o, h, l, c, v) rows, oldest first."""
+    rows = []
+    for k in data or []:
+        try:
+            t = int(k["time"])
+            if t + MINUTE > now_ms:
+                continue  # still forming
+            rows.append((t, float(k["open"]), float(k["high"]), float(k["low"]), float(k["close"]), float(k["volume"])))
+        except Exception:
+            continue
+    rows.sort()
+    return rows
+
+
+class CoreLive:
+    def __init__(
+        self,
+        api: Any,
+        state_path: str,
+        tag: str,
+        *,
+        symbols: Callable[[], Sequence[str]],
+        size: Callable[[str, float, float], float],
+        fmt_px: Callable[[str, float], str],
+        fmt_qty: Callable[[str, float], str],
+        price: Callable[[str], float],
+        log: Callable[[str], None],
+        on_close: Callable[[Dict[str, Any]], None],
+        leverage: Callable[[str], None] = lambda s: None,
+    ) -> None:
+        self.api = api
+        self.state_path = state_path
+        self.tag = tag
+        self.symbols_fn = symbols
+        self.size = size
+        self.fmt_px = fmt_px
+        self.fmt_qty = fmt_qty
+        self.price = price
+        self.log = log
+        self.on_close = on_close
+        self.leverage = leverage
+        self.cfg = ce.CoreConfig()
+        self.bars: Dict[str, sc.Bars] = {}
+        self.lots: Dict[str, Lot] = {}
+        self.live_closes: List[Tuple[int, str, str, int, float]] = []
+        self.result: Optional[ce.Result] = None
+        self.lock = threading.RLock()
+        self.stats = {"entries": 0, "exits": 0, "rejected": 0, "errors": 0, "evals": 0, "evalErrors": 0,
+                      "protectFail": 0, "lastError": "", "warm": 0.0, "candidates": 0}
+        self.cool: Dict[str, float] = {}  # per symbol, after an exchange rejection only
+        self.last_signal_bar: Dict[Tuple[str, str], int] = {}
+        self._pool: Optional[ProcessPoolExecutor] = None
+        self._future = None
+        self._io = ThreadPoolExecutor(max_workers=6, thread_name_prefix="core-io")
+        # orders run on their own workers: a slow or failing lot never delays another
+        self._orders = ThreadPoolExecutor(max_workers=8, thread_name_prefix="core-ord")
+        self._save_lock = threading.Lock()
+        self._size_lock = threading.Lock()
+        self._last_eval = 0.0
+        self._last_sync = 0.0
+        self._last_minute = 0
+        self._block: Optional[ce.BlockOverall] = None
+        self.load_state()
+
+    # ------------------------------------------------------------- state
+    def load(self, overlay: Dict[str, Any]) -> None:
+        self.cfg = ce.CoreConfig.from_overlay(overlay)
+
+    def load_state(self) -> None:
+        try:
+            with open(self.state_path) as f:
+                raw = json.load(f)
+        except Exception:
+            return
+        for row in raw.get("lots") or []:
+            try:
+                lot = Lot(**row)
+                self.lots[lot.id] = lot
+            except TypeError:
+                continue
+        self.live_closes = [tuple(x) for x in raw.get("closes") or []][-2000:]
+
+    def save_state(self) -> None:
+        tmp = f"{self.state_path}.tmp"
+        with self._save_lock:
+            with self.lock:
+                body = {"lots": [asdict(l) for l in self.lots.values()], "closes": list(self.live_closes[-2000:])}
+            with open(tmp, "w") as f:
+                json.dump(body, f)
+            os.replace(tmp, self.state_path)
+
+    @staticmethod
+    def ok(r: Dict[str, Any]) -> bool:
+        return isinstance(r, dict) and r.get("code") in (0, "0")
+
+    def _err(self, what: str, msg: Any) -> None:
+        self.stats["errors"] += 1
+        self.stats["lastError"] = f"{what}: {str(msg)[:180]}"
+        self.log(f"CORE ERR {self.stats['lastError']}")
+
+    # ------------------------------------------------------------ candles
+    def _fetch(self, symbol: str) -> None:
+        now = _now_ms()
+        have = self.bars.get(symbol)
+        want = self.cfg.history_min
+        try:
+            if have is None or len(have) == 0 or now - int(have.t[-1]) > 900 * MINUTE:
+                rows: Dict[int, Tuple[float, ...]] = {}
+                end = now
+                while len(rows) < want:
+                    r = self.api.public(KLINES, {"symbol": symbol, "interval": "1m", "limit": 1440, "endTime": end})
+                    got = parse_bars(r.get("data"), now)
+                    if not got:
+                        break
+                    rows.update({x[0]: x for x in got})
+                    if got[0][0] >= end:
+                        break
+                    end = got[0][0] - MINUTE
+                if rows:
+                    a = [rows[k] for k in sorted(rows)][-want:]
+                    self.bars[symbol] = sc.Bars(*(np.array(col) for col in zip(*a)))
+            else:
+                gap = int((now - int(have.t[-1])) // MINUTE) + 2
+                r = self.api.public(KLINES, {"symbol": symbol, "interval": "1m", "limit": max(3, min(1440, gap))})
+                got = parse_bars(r.get("data"), now)
+                if got:
+                    self.bars[symbol] = have.append(got, want)
+        except Exception as exc:
+            self._err(f"klines {symbol}", exc)
+
+    def refresh_bars(self) -> None:
+        """Once a minute, right after the close, for every symbol (and lot symbol)."""
+        names = list(dict.fromkeys(list(self.symbols_fn()) + [l.symbol for l in self.lots.values()]))
+        list(self._io.map(self._fetch, names))
+        for s in list(self.bars):
+            if s not in names:
+                self.bars.pop(s, None)
+        ready = sum(1 for s in names if len(self.bars.get(s) or ()) >= 240)
+        self.stats["warm"] = round(ready / max(1, len(names)), 3)
+
+    # --------------------------------------------------------- evaluation
+    def evaluate_tick(self) -> None:
+        now = time.time()
+        if self._future is not None:
+            if not self._future.done():
+                return
+            try:
+                self.result = self._future.result()
+                self.stats["evals"] += 1
+                self._block = None
+                self.log(f"CORE eval #{self.stats['evals']} symbols={self.result.symbols} passed={self.result.passed} "
+                         f"valid={len(self.result.valid)} took={self.result.took_ms / 1000:.1f}s")
+            except Exception as exc:
+                self.stats["evalErrors"] += 1
+                self._err("eval", exc)
+                self._pool = None
+            self._future = None
+        if now - self._last_eval < self.cfg.refresh_s or self.stats["warm"] < 0.9 or not self.bars:
+            return
+        self._last_eval = now
+        if self._pool is None:
+            self._pool = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
+        self._future = self._pool.submit(ce.evaluate, dict(self.bars), self.cfg, _now_ms())
+
+    def block(self) -> ce.BlockOverall:
+        if self._block is None:
+            valid = self.result.valid if self.result else []
+            self._block = ce.BlockOverall(self.cfg, valid, self.live_closes[-500:])
+        return self._block
+
+    # ------------------------------------------------------------ orders
+    def _order(self, body: Dict[str, Any], tries: int = 1) -> Dict[str, Any]:
+        """A locally cooled (never sent) request is safe to send again."""
+        r = self.api.post(ORDER, body)
+        for _ in range(tries - 1):
+            if not r.get("cooled"):
+                break
+            time.sleep(1.0)
+            r = self.api.post(ORDER, body)
+        return r
+
+    def _cid(self, kind: str) -> str:
+        return f"{self.tag}k{kind}{_nonce()}"
+
+    def _protect_body(self, lot: Lot, is_sl: bool, price: float) -> Dict[str, Any]:
+        return {
+            "symbol": lot.symbol,
+            "type": "STOP_MARKET" if is_sl else "TAKE_PROFIT_MARKET",
+            "side": "SELL" if lot.side == "LONG" else "BUY",
+            "positionSide": lot.side,
+            "quantity": self.fmt_qty(lot.symbol, lot.qty),
+            "stopPrice": self.fmt_px(lot.symbol, price),
+            "workingType": "MARK_PRICE",
+            "clientOrderID": self._cid("s" if is_sl else "t"),
+        }
+
+    def _place_protect(self, lot: Lot, is_sl: bool, price: float) -> str:
+        r = self._order(self._protect_body(lot, is_sl, price), tries=10)
+        if not self.ok(r):
+            self._err(f"{'sl' if is_sl else 'tp'} {lot.symbol}", r.get("msg"))
+            return ""
+        d = r.get("data") or {}
+        d = d.get("order") or d
+        return str(d.get("orderId") or d.get("orderID") or "")
+
+    def _cancel(self, symbol: str, oid: str) -> bool:
+        if not oid:
+            return True
+        r = self.api.delete(ORDER, {"symbol": symbol, "orderId": oid})
+        return self.ok(r)
+
+    def _fill(self, r: Dict[str, Any], symbol: str, px: float, qty: float) -> Tuple[float, float]:
+        """(average fill price, filled quantity) of a market order. The place
+        response often carries no fill yet, then the order itself is read."""
+        d = r.get("data") or {}
+        d = d.get("order") or d
+        avg, done = float(d.get("avgPrice") or 0), float(d.get("executedQty") or 0)
+        oid = d.get("orderId") or d.get("orderID")
+        if (avg <= 0 or done <= 0) and oid:
+            q = self.api.get(ORDER, {"symbol": symbol, "orderId": str(oid)})
+            o = (q.get("data") or {}).get("order") or q.get("data") or {}
+            avg, done = float(o.get("avgPrice") or 0) or avg, float(o.get("executedQty") or 0) or done
+        return avg or px, done or qty
+
+    def open_lot(self, cand: ce.Candidate) -> Optional[Lot]:
+        s, sym = cand.set, cand.symbol
+        px = self.price(sym) or float(self.bars[sym].c[-1])
+        if px <= 0:
+            return None
+        mult, level = self.block().multiplier(s, sym, cand.dir)
+        with self._size_lock:
+            qty = self.size(sym, px, mult)
+        if qty <= 0:
+            return None
+        self.leverage(sym)
+        side = "LONG" if cand.dir > 0 else "SHORT"
+        cid = self._cid("o")
+        r = self._order({
+            "symbol": sym, "type": "MARKET", "side": "BUY" if cand.dir > 0 else "SELL",
+            "positionSide": side, "quantity": self.fmt_qty(sym, qty), "clientOrderID": cid,
+        })
+        if not self.ok(r):
+            self.stats["rejected"] += 1
+            self.cool[sym] = time.time() + 30
+            self._err(f"entry {sym} {side}", r.get("msg"))
+            return None
+        avg, filled = self._fill(r, sym, px, qty)
+        dirn = cand.dir
+        stop = avg * (1 - dirn * s.sl)
+        now = _now_ms()
+        lot = Lot(
+            id=_nonce(8), symbol=sym, side=side, set_id=s.id, ind=s.ind, lane=s.lane, step=s.step, qty=filled,
+            entry=avg, tp=avg * (1 + dirn * s.tp) if s.tp > 0 else 0.0, stop=stop, initial_stop=stop, peak=avg,
+            arm=s.arm, give=s.give, opened_ms=now, expires_ms=now + s.hold_min * MINUTE,
+            # the bar that contains the fill is partly before it: start with the next one
+            last_bar_ms=now // MINUTE * MINUTE, cid=cid, mult=round(mult, 3), level=level,
+        )
+        with self.lock:
+            self.lots[lot.id] = lot
+        lot.sl_oid = self._place_protect(lot, True, lot.stop)
+        if not lot.sl_oid:
+            # never hold an unprotected lot
+            self.stats["protectFail"] += 1
+            self.close_lot(lot, "no-stop")
+            return None
+        if lot.tp > 0:
+            lot.tp_oid = self._place_protect(lot, False, lot.tp)
+        self.stats["entries"] += 1
+        self.log(f"CORE OPEN {sym} {side} q={filled} px={avg} sl={lot.stop:.8g} tp={lot.tp:.8g} x{lot.mult} {s.id}")
+        self.save_state()
+        return lot
+
+    def close_lot(self, lot: Lot, reason: str) -> bool:
+        """Market close of exactly this lot's quantity, then cancel its own orders."""
+        r = self._order({
+            "symbol": lot.symbol, "type": "MARKET", "side": "SELL" if lot.side == "LONG" else "BUY",
+            "positionSide": lot.side, "quantity": self.fmt_qty(lot.symbol, lot.qty), "clientOrderID": self._cid("c"),
+        }, tries=10)
+        if not self.ok(r):
+            msg = str(r.get("msg") or "")
+            if "position not exist" in msg.lower() or "no position" in msg.lower():
+                self._settle(lot, self.price(lot.symbol) or lot.entry, f"{reason}-gone")
+                return True
+            lot.closing = reason  # retried on the next pass
+            self._err(f"close {lot.symbol}", msg)
+            return False
+        px, _ = self._fill(r, lot.symbol, self.price(lot.symbol) or lot.entry, lot.qty)
+        self._settle(lot, px, reason)
+        return True
+
+    def _settle(self, lot: Lot, exit_px: float, reason: str, filled_oid: str = "") -> None:
+        now = _now_ms()
+        d = 1 if lot.side == "LONG" else -1
+        gross = (exit_px - lot.entry) / lot.entry * d
+        net = gross - self.cfg.cost
+        with self.lock:
+            if self.lots.pop(lot.id, None) is None:
+                return
+            self.live_closes.append((now, lot.set_id, lot.symbol, d, net))
+            del self.live_closes[:-2000]
+            self._block = None
+            self.stats["exits"] += 1
+        for oid in (lot.sl_oid, lot.tp_oid):
+            if oid and oid != filled_oid:
+                self._cancel(lot.symbol, oid)
+        self.on_close({
+            "t": now / 1000, "symbol": lot.symbol, "side": lot.side, "qty": lot.qty, "entry": lot.entry,
+            "exit": exit_px, "pnl": net * lot.qty * lot.entry, "pnl_pct": gross, "reason": reason,
+            "hold_s": (now - lot.opened_ms) / 1000, "set_id": lot.set_id, "client_id": lot.cid,
+            "sl_pct": abs(lot.entry - lot.initial_stop) / lot.entry,
+            "tp_pct": abs(lot.tp - lot.entry) / lot.entry if lot.tp else 0.0,
+            "pack": "core", "ours": True,
+        })
+        self.log(f"CORE CLOSE {lot.symbol} {lot.side} {reason} {gross * 100:+.3f}% {lot.set_id}")
+        self.save_state()
+
+    # --------------------------------------------------------- management
+    def manage(self) -> None:
+        """Exit rule on every newly closed candle + time exit. Per lot."""
+        now = _now_ms()
+        self._each("manage", lambda lot: self._manage_lot(lot, now), list(self.lots.values()))
+
+    def _each(self, what: str, fn: Callable[[Any], Any], items: List[Any]) -> None:
+        """Run fn on every item in parallel; one failure never affects the rest."""
+        def safe(item: Any) -> None:
+            try:
+                fn(item)
+            except Exception as exc:
+                self._err(f"{what} {getattr(item, 'symbol', '')}", exc)
+
+        list(self._orders.map(safe, items))
+
+    def repair(self) -> None:
+        """Every pass: retry pending closes and restore any missing stop."""
+        todo = [l for l in list(self.lots.values()) if l.closing or not l.sl_oid]
+        self._each("repair", self._repair_lot, todo)
+
+    def _repair_lot(self, lot: Lot) -> None:
+        if lot.closing:
+            self.close_lot(lot, lot.closing)
+            return
+        lot.sl_oid = self._place_protect(lot, True, lot.stop)
+        if not lot.sl_oid:
+            self.close_lot(lot, "no-stop")
+        else:
+            self.save_state()
+
+    def _manage_lot(self, lot: Lot, now: int) -> None:
+        if lot.closing:
+            self.close_lot(lot, lot.closing)
+            return
+        if now >= lot.expires_ms:
+            self.close_lot(lot, "time")
+            return
+        b = self.bars.get(lot.symbol)
+        if b is None:
+            return
+        d = 1 if lot.side == "LONG" else -1
+        start = int(np.searchsorted(b.t, lot.last_bar_ms, side="right"))
+        stop, peak = lot.stop, lot.peak
+        for i in range(start, len(b)):
+            why, stop, peak = sc.exit_step(d, lot.entry, stop, lot.tp, lot.arm, lot.give, peak,
+                                           float(b.h[i]), float(b.l[i]))
+            lot.last_bar_ms = int(b.t[i])
+            if why:
+                # The resting order normally filled already (sync() settles it).
+                # If the price gapped past it or it is missing, close now.
+                px = self.price(lot.symbol)
+                crossed = px > 0 and ((why == "sl" and (px - stop) * d <= 0) or (why == "tp" and (px - lot.tp) * d >= 0))
+                if crossed:
+                    self.close_lot(lot, why)
+                    return
+        lot.peak = peak
+        px = self.price(lot.symbol)
+        if px > 0 and (px - lot.stop) * d <= 0 and not lot.sl_oid:
+            self.close_lot(lot, "sl")
+            return
+        if (stop - lot.stop) * d > lot.entry * 0.0002:
+            self._move_stop(lot, stop)
+
+    def _move_stop(self, lot: Lot, stop: float) -> None:
+        d = 1 if lot.side == "LONG" else -1
+        px = self.price(lot.symbol)
+        if px > 0 and (px - stop) * d <= 0:
+            self.close_lot(lot, "trail")
+            return
+        old = lot.sl_oid
+        new = self._place_protect(lot, True, stop)
+        if not new:
+            return  # the old stop stays in place
+        lot.sl_oid, lot.stop = new, stop
+        self._cancel(lot.symbol, old)
+        self.save_state()
+
+    def sync(self) -> None:
+        """Detect filled stop/target orders and repair missing protection."""
+        if not self.lots:
+            return
+        r = self.api.get(OPEN_ORDERS)
+        if not self.ok(r):
+            return
+        data = r.get("data") or {}
+        rows = data.get("orders") if isinstance(data, dict) else data
+        live = {str(o.get("orderId") or o.get("orderID")) for o in rows or []}
+        self._each("sync", lambda lot: self._sync_lot(lot, live), list(self.lots.values()))
+        self.save_state()
+
+    def _sync_lot(self, lot: Lot, live: set) -> None:
+        gone = [(k, oid) for k, oid in (("sl", lot.sl_oid), ("tp", lot.tp_oid)) if oid and oid not in live]
+        settled = False
+        for kind, oid in gone:
+            q = self.api.get(ORDER, {"symbol": lot.symbol, "orderId": oid})
+            o = (q.get("data") or {}).get("order") or q.get("data") or {}
+            status = str(o.get("status") or "").upper()
+            if status == "FILLED":
+                px = float(o.get("avgPrice") or o.get("stopPrice") or 0) or self.price(lot.symbol)
+                reason = "tp" if kind == "tp" else ("trail" if lot.stop != lot.initial_stop else "sl")
+                self._settle(lot, px, reason, filled_oid=oid)
+                settled = True
+                break
+            if status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED"):
+                setattr(lot, f"{kind}_oid", "")
+        if settled or lot.closing or lot.id not in self.lots:
+            return
+        if not lot.sl_oid:
+            self._repair_lot(lot)
+        if lot.id in self.lots and lot.tp > 0 and not lot.tp_oid:
+            lot.tp_oid = self._place_protect(lot, False, lot.tp)
+
+    # ------------------------------------------------------------ entries
+    def enter(self) -> None:
+        if not self.result or not self.result.valid:
+            return
+        cands = ce.candidates(self.bars, self.result.valid, self.cfg, _now_ms())
+        self.stats["candidates"] = len(cands)
+        held = {(l.symbol, l.set_id) for l in list(self.lots.values())}
+        todo = []
+        for c in cands:  # best score first
+            key = (c.symbol, c.set.id)
+            if key in held or self.last_signal_bar.get(key) == c.bar_ms:
+                continue
+            self.last_signal_bar[key] = c.bar_ms
+            if time.time() < self.cool.get(c.symbol, 0):
+                continue
+            held.add(key)
+            todo.append(c)
+        self.block()  # build the shared relation tapes once, before the workers
+        self._each("open", self.open_lot, todo)
+
+    # --------------------------------------------------------------- loop
+    def step(self, allow_entries: bool = True) -> None:
+        """One pass; call it about every second from a single thread."""
+        now = _now_ms()
+        minute = now // MINUTE
+        if minute != self._last_minute and now % MINUTE >= 1500:
+            self._last_minute = minute
+            self.refresh_bars()
+            self.manage()
+            if allow_entries:
+                self.enter()
+            if len(self.last_signal_bar) > 4000:
+                self.last_signal_bar = {k: v for k, v in self.last_signal_bar.items() if v > now - 120 * MINUTE}
+        self.evaluate_tick()
+        self.repair()
+        if time.time() - self._last_sync >= 5:
+            self._last_sync = time.time()
+            self.sync()
+
+    def close(self) -> None:
+        if self._pool:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+        self._io.shutdown(wait=False)
+        self._orders.shutdown(wait=True)
+
+    def snapshot(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {
+            "enabled": self.cfg.enabled, "stats": dict(self.stats), "lots": [asdict(l) for l in list(self.lots.values())[:200]],
+            "openLots": len(self.lots), "symbols": len(self.bars),
+            "config": {"lanes": list(self.cfg.lanes), "windows": [list(w) for w in self.cfg.windows],
+                       "longHours": self.cfg.long_hours, "longPf": self.cfg.long_pf, "subShare": self.cfg.sub_share,
+                       "minStep": self.cfg.min_step, "topPerLane": self.cfg.top_per_lane,
+                       "refreshS": self.cfg.refresh_s, "historyMin": self.cfg.history_min,
+                       "blockRatio": self.cfg.block_ratio, "blockMinLevel": self.cfg.block_min_level},
+            "eval": ce.summary(self.result) if self.result else None,
+        }
+        closes = self.live_closes
+        nets = [x[4] for x in closes]
+        gp = sum(x for x in nets if x > 0)
+        gl = -sum(x for x in nets if x < 0)
+        out["live"] = {"n": len(nets), "netPct": round(sum(nets) * 100, 4),
+                       "pf": round(gp / gl, 3) if gl > 0 else (99.0 if gp > 0 else 0.0),
+                       "wr": round(sum(1 for x in nets if x > 0) / len(nets) * 100, 1) if nets else 0.0}
+        return out

@@ -24,3 +24,6 @@ public/live-stats.json
 /tmp/
 .preview.pid
 preview.log
+
+# compiled strategy kernel
+server/pulse/kernel.so

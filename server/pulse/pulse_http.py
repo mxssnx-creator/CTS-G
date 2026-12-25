@@ -12,7 +12,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from position_cost import POSITION_COST_PCT_DEFAULT, last_n_cost_pf
 
-DIR = "/opt/grok-x01-pulse"
+DIR = os.environ.get("PULSE_DIR", "") or "/opt/grok-x01-pulse"
 STOP_ALL_PATH = os.path.join(DIR, "STOP")
 
 # Display type → redis connection id. Independent processes write stats-{id}.json.

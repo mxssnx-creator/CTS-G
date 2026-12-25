@@ -374,6 +374,8 @@ class SetBook:
         self.auto_deact = True
         self.use_historic_gate = True
         self.min_samples = 12
+        self.strict_gate = True
+        self.ind_live: Dict[str, List[Dict[str, Any]]] = {}
         self.reactivate = True
         self.max_active = 0
         self.cost_pct = POSITION_COST_PCT_DEFAULT
@@ -417,6 +419,7 @@ class SetBook:
         self.use_historic_gate = bool(ov.get("setUseHistoricGate", True))
         self.min_samples = max(5, min(40, int(ov.get("setMinSamples") or 12)))
         self.reactivate = bool(ov.get("setReactivate", True))
+        self.strict_gate = bool(ov.get("setStrictGate", True))
         try:
             raw_active = int(ov.get("setMaxActive") if ov.get("setMaxActive") is not None else 0)
         except Exception:
@@ -623,6 +626,12 @@ class SetBook:
         return n
 
     def on_live_close(self, rec: Any) -> None:
+        get = rec.get if isinstance(rec, dict) else (lambda k, d=None: getattr(rec, k, d))
+        ind_kind = str(get("ind_kind", "") or "")
+        if ind_kind and get("ours", True) is not False:
+            rows = self.ind_live.setdefault(ind_kind, [])
+            rows.append({"t": finite(get("t", 0)), "pnl": finite(get("pnl", 0)), "pnl_pct": finite(get("pnl_pct", 0))})
+            del rows[:-60]
         if isinstance(rec, dict):
             if rec.get("ours") is False:
                 return
@@ -1040,6 +1049,16 @@ class SetBook:
             "slCover": all(any(abs(st.sl_ratio - sl) < 1e-9 for st in base_sets) for sl in self.sl_ratios),
         }
 
+    def indication_ok(self, kind: str) -> bool:
+        """Strict gate per indication kind: a kind with enough live closes must
+        be profitable; an unproven kind rides a validated indications pack."""
+        if not self.strict_gate:
+            return True
+        rows = self.ind_live.get(kind or "") or []
+        if len(rows) >= max(self.min_samples, 8):
+            return float(last_n_cost_pf(rows, self.pf_n, self.cost_pct)["ratio"]) + 1e-9 >= 1.0
+        return self.pick_any("indications") is not None
+
     def pick(self, pack: str, kind: str = "base") -> Optional[SetState]:
         gated = bool(self.progress.ready and self.use_historic_gate)
         rows = [s for s in self.by_idx if s.pack == pack and s.kind == kind and s.active]
@@ -1062,7 +1081,7 @@ class SetBook:
                 s for s in rows
                 if s.last15_n >= need and s.last15_ratio + 1e-9 >= 1.0
             ]
-        if not passing:
+        if not passing and not (self.strict_gate and gated):
             # Discovery tier: unproven sets only. Proven-negative sets are
             # never validated and never processed while the gate is ready.
             passing = [s for s in rows if not proven_neg(s)]
@@ -1089,6 +1108,8 @@ class SetBook:
     def pack_open(self, pack: str) -> bool:
         if not self.enabled or not self.use_historic_gate:
             return True
+        if self.strict_gate:
+            return self.pick_any(pack) is not None
         fills = sum(s.n for s in self.sets.values())
         if fills < 8 or not self.progress.ready:
             return True
