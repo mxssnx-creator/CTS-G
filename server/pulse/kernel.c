@@ -5,6 +5,9 @@
  *   - the trailing stop only uses the peak of bars BEFORE the current one
  *   - a gap through the stop fills at the open (never better than the stop)
  *   - after `hold` bars the position leaves at the close
+ * wait > 0 models a post-only entry: a limit at the signal bar's close, filled
+ * only if a later bar (within `wait`) trades THROUGH it; the target is a limit
+ * too (traded through, not in the fill bar), the stop can hit in the fill bar.
  */
 #include <stdint.h>
 #include <math.h>
@@ -34,7 +37,7 @@ typedef struct {
  * Returns the number of trades written, or -1 when `cap` is too small. */
 int64_t simulate(int32_t n, const float *o, const float *h, const float *l, const float *c,
                  int32_t ns, const int32_t *idx, const int8_t *dir,
-                 int32_t ncfg, const ExitCfg *cfg, int32_t cooldown,
+                 int32_t ncfg, const ExitCfg *cfg, int32_t cooldown, int32_t wait,
                  Trade *out, int64_t cap)
 {
     int64_t w = 0;
@@ -45,8 +48,15 @@ int64_t simulate(int32_t n, const float *o, const float *h, const float *l, cons
             int32_t i = idx[k];
             if (i < free_at || i + 1 >= n) continue;
             const int d = dir[k];
-            const int32_t e = i + 1;
-            const double entry = o[e];
+            int32_t e = i + 1;
+            double entry = o[e];
+            if (wait > 0) {
+                entry = c[i];
+                e = -1;
+                for (int32_t m = i + 1; m < n && m <= i + wait; m++)
+                    if (d > 0 ? l[m] < entry : h[m] > entry) { e = m; break; }
+                if (e < 0) continue;
+            }
             if (!(entry > 0)) continue;
             double stop = entry * (1.0 - d * x.sl);
             const double target = x.tp > 0 ? entry * (1.0 + d * x.tp) : 0.0;
@@ -59,12 +69,12 @@ int64_t simulate(int32_t n, const float *o, const float *h, const float *l, cons
                 const double hi = h[j], lo = l[j], op = o[j];
                 if (d > 0) {
                     if (lo <= stop) { px = (j > e && op < stop) ? op : stop; why = trailed ? 2 : 0; break; }
-                    if (target > 0 && hi >= target) { px = target; why = 1; break; }
-                    if (hi > peak) peak = hi;
+                    if (target > 0 && (wait > 0 ? (j > e && hi > target) : hi >= target)) { px = target; why = 1; break; }
+                    if (hi > peak && !(wait > 0 && j == e)) peak = hi;
                 } else {
                     if (hi >= stop) { px = (j > e && op > stop) ? op : stop; why = trailed ? 2 : 0; break; }
-                    if (target > 0 && lo <= target) { px = target; why = 1; break; }
-                    if (lo < peak) peak = lo;
+                    if (target > 0 && (wait > 0 ? (j > e && lo < target) : lo <= target)) { px = target; why = 1; break; }
+                    if (lo < peak && !(wait > 0 && j == e)) peak = lo;
                 }
                 if (x.arm > 0 && (peak - entry) * d >= x.arm * entry) {
                     const double ts = peak - d * x.give * entry;

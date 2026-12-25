@@ -224,6 +224,15 @@ def build(a, cfg, evals, auto_rows, fixed_rows, variants, hour, start, end):
         body.append(row)
     doc.append(table(["Range", "Base · Sets/PF", "Main", "Real", "Exec"], body))
 
+    doc.append("<h2>What each stage earned afterwards</h2><p>Sets staged on the history up to 24 hours before each selection, "
+               "then measured on the 24 hours that followed. This is the forward test of the stage gates themselves.</p>")
+    body = []
+    for stage in ("all", "base", "main", "real", "exec"):
+        got = np.sum([r.forward.get(stage, [0, 0, 0, 0]) for r in evals.values()], axis=0)
+        body.append([{"all": "Every Set"}.get(stage, stage.title()), f"{got[0] / max(1, len(evals)):.0f}", f"{got[1] / max(1, len(evals)):.0f}",
+                     (num(got[2] / got[3] if got[3] else None), tone(got[2] / got[3] if got[3] else None, 1.0))])
+    doc.append(table(["Stage", "Sets per selection", "Closes in the next 24 h", "PF"], body))
+
     doc.append("<h2>Block volume</h2><p>Same trades with Block Overall volume applied.</p>")
     doc.append(table(["Strategy"] + HEAD, [[n] + cells(measure(rows, weighted=True)) for n, _, rows in inside[:2]]))
 
@@ -249,7 +258,7 @@ def main() -> None:
     ap.add_argument("--out", default="report.html")
     a = ap.parse_args()
     pf_sim._BARS.update(data.load(a.data_1m, a.symbols))
-    cfg = ce.CoreConfig.from_overlay(pf_sim.parse_overrides(a.set))
+    cfg = replace(ce.CoreConfig.from_overlay(pf_sim.parse_overrides(a.set)), stage_forward=True)
     end = max(int(b.t[-1]) for b in pf_sim._BARS.values()) + 60_000 - int(a.end_days_ago * 24) * H
     end = end // BLOCK * BLOCK if a.end_days_ago else end
     start = end // BLOCK * BLOCK - int(a.days * 24) * H
@@ -261,7 +270,9 @@ def main() -> None:
     fixed_rows = pf_sim.run(cfg, {t: replace(r, valid=r.fixed) for t, r in evals.items()}, step)
     plain = {t: replace(r, valid=[replace(s, pause_lost=0, pause_won=0) for s in r.valid]) for t, r in evals.items()}
     slow = {t: r for t, r in evals.items() if t % (4 * step) == 0}
+    no_axis = pf_sim.run(replace(cfg, axis_enabled=False), evals, step)
     variants = [("Auto floors + pauses, re-selected every step", auto_rows),
+                ("Same without Axis", no_axis),
                 ("Same without pauses", pf_sim.run(cfg, plain, step)),
                 ("Auto floors + pauses, re-selected 4x less often", pf_sim.run(cfg, slow, 4 * step)),
                 ("Fixed range floors + pauses", fixed_rows)]

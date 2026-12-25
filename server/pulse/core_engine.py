@@ -78,6 +78,7 @@ class CoreConfig:
     short_step_max: int = 6  # 0 = no restriction
     short_lanes: Tuple[int, ...] = (60,)
     short_indications: Tuple[str, ...] = ("ema-50-100", "rsimom-10-25", "rsimom-14-25", "rsimom-21-25", "break-20")
+    stage_forward: bool = False  # reports only: what each stage earned afterwards
     block_min_gate: int = 0  # entries need at least this many Block levels (0 = volume only)
     block_enabled: bool = True
     block_window: int = 10
@@ -219,6 +220,8 @@ class Result:
     auto: Dict[int, Dict[str, float]] = field(default_factory=dict)
     # what would trade on the fixed range floors alone (for comparison)
     fixed: List[ValidSet] = field(default_factory=list)
+    # stage -> (sets, closes, gp, gl) over the last auto_hours, staged before them
+    forward: Dict[str, List[float]] = field(default_factory=dict)
 
 
 def _pf(gp: float, gl: float) -> float:
@@ -291,6 +294,31 @@ STAGE_ORDER = {"base": 1, "main": 2, "real": 3}
 def passes_auto(pfn: Dict[int, float], rule: Dict[str, float]) -> bool:
     got = pfn.get(int(rule["samples"]))
     return got is not None and got >= rule["floor"]
+
+
+def _stage_forward(acc: Dict[str, List[float]], cfg: CoreConfig, ex: np.ndarray, net: np.ndarray,
+                   now_ms: int, floor_pf: float) -> None:
+    """Stage a Set as it stood `auto_hours` ago, then add up what it did since."""
+    cut = now_ms - cfg.auto_hours * HOUR_MS
+    z = int(np.searchsorted(ex, cut, side="right"))
+    if z == 0 or z >= len(ex):
+        return
+    bad, st = judge(ex[:z], net[:z], cfg, cut, floor_pf)
+    fwd = net[z:]
+    up, down = float(fwd[fwd > 0].sum()), float(-fwd[fwd < 0].sum())
+    reached = 4 if bad is None else st["reached"]
+    for i, stage in enumerate(("base", "main", "real", "exec")):
+        if reached > i:
+            row = acc.setdefault(stage, [0.0, 0.0, 0.0, 0.0])
+            row[0] += 1
+            row[1] += len(fwd)
+            row[2] += up
+            row[3] += down
+    row = acc.setdefault("all", [0.0, 0.0, 0.0, 0.0])
+    row[0] += 1
+    row[1] += len(fwd)
+    row[2] += up
+    row[3] += down
 
 
 def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_pf: float) -> Tuple[Optional[str], Dict[str, Any]]:
@@ -439,6 +467,8 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                             exs, nets = ex[a:z], net[a:z]
                         res.sets_traded += 1
                         rng, range_pf = cfg.range_of(spec.step)
+                        if cfg.stage_forward:
+                            _stage_forward(res.forward, cfg, exs, nets, now_ms, range_pf)
                         if cfg.auto_pf:
                             _auto_add(auto_acc, cfg, spec.step, exs, nets, now_ms)
                             range_pf = 1.0  # the step's own floor is applied below

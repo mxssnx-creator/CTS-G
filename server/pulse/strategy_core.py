@@ -78,7 +78,7 @@ def lib():
         k.simulate.restype = ctypes.c_int64
         k.simulate.argtypes = [
             ctypes.c_int32, f32, f32, f32, f32, ctypes.c_int32, i32, i8,
-            ctypes.c_int32, ctypes.POINTER(_ExitCfg), ctypes.c_int32,
+            ctypes.c_int32, ctypes.POINTER(_ExitCfg), ctypes.c_int32, ctypes.c_int32,
             np.ctypeslib.ndpointer(TRADE_DTYPE, flags="C_CONTIGUOUS"), ctypes.c_int64,
         ]
         k.ema.argtypes = [ctypes.c_int32, f64, ctypes.c_int32, f64]
@@ -533,7 +533,7 @@ def _cfg_array(specs: Sequence[ExitSpec], cost: float):
 
 
 def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[ExitSpec],
-             cost: float = COST_DEFAULT, cooldown: int = 2) -> np.ndarray:
+             cost: float = COST_DEFAULT, cooldown: int = 2, wait: int = 0) -> np.ndarray:
     """Independent tape per exit config, one open position per config."""
     if len(idx) == 0 or len(specs) == 0 or len(bars) < 2:
         return np.zeros(0, dtype=TRADE_DTYPE)
@@ -543,7 +543,7 @@ def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[Exit
     cap = max(1024, len(idx) * len(specs))
     out = np.empty(cap, dtype=TRADE_DTYPE)
     got = lib().simulate(len(bars), bars.o, bars.h, bars.l, bars.c, len(idx), idx, dirs,
-                         len(specs), cfg, cooldown, out, cap)
+                         len(specs), cfg, cooldown, wait, out, cap)
     if got < 0:
         raise RuntimeError("trade buffer overflow")
     return out[:got].copy()
