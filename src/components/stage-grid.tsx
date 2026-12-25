@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -296,6 +296,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
   const blockOn = hourBlockOn(value as HourSetsConfig);
   const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
+  const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
   const pretest = hourPretest(value);
   const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
   return (
@@ -310,8 +311,14 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         <PickField label="Every order goes on from Real (0/0/0)" value={value.carry === true ? "on" : "off"} options={[["off", "only through its windows"], ["on", "unjudged as well"]]}
           onChange={(carry) => patch({ carry: carry === "on" ? true : undefined })} />
         <NumberField label="Small account: one volume when so many orders agree (0 = every volume)" value={Number(value.agree) || 0} min={0} max={1000} onChange={(agree) => patch({ agree: agree > 0 ? Math.round(agree) : undefined })} />
-        <ListField label="Fixed TP steps (1-50)" value={list("steps", [])} lo={1} hi={50} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
+        <ListField label="Fixed TP steps (1-100)" value={list("steps", [])} lo={1} hi={100} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
         <ListField label="Stop per TP" value={list("slRatios", [1])} lo={0.25} hi={5} onChange={(slRatios) => patch({ slRatios: slRatios.length ? slRatios : undefined })} />
+        <label className="text-xs text-muted">Largest stop per TP, up to step (6:4, 12:2, 100:1)
+          <input key={hourCapsText(value.slMaxByStep)} className={`mt-1 block w-44 ${FIELD}`} defaultValue={hourCapsText(value.slMaxByStep)}
+            onBlur={(e) => { const caps = hourCapsOf(e.target.value); patch({ slMaxByStep: caps.length ? caps : undefined }); }} />
+        </label>
+        <ListField label="Trades only TP steps (empty = all)" value={list("tradeSteps", [])} lo={1} hi={100} onChange={(tradeSteps) => patch({ tradeSteps: tradeSteps.length ? tradeSteps.map(Math.round) : undefined })} />
+        {frame && <ListField label="Micro patterns: trailing stops, % (empty = off)" value={micro.enabled === false ? [] : micro.stops ?? []} lo={0.3} hi={5} onChange={(stops) => patch({ micro: stops.length ? { ...micro, enabled: undefined, stops } : undefined })} />}
         {frame && (
           <PickField label="Direction" value={Array.isArray(value.modes) && value.modes.length ? (value.modes as string[]).join("+") : "follow"} options={[["follow", "with the shock"], ["fade", "against it"], ["follow+fade", "both"]]}
             onChange={(modes) => patch({ modes: modes.split("+") })} />
@@ -375,7 +382,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
-                {name !== "steps" && name !== "shock" && (
+                {name !== "steps" && name !== "shock" && name !== "micro" && (
                   <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
                     onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
                 )}

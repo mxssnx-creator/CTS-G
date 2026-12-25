@@ -10,6 +10,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 
@@ -447,21 +448,11 @@ def the_trader_equals_the_replay():
 
 
 def the_demo_reads_the_real_markets_candles():
-    import urllib.request
-    asked, saved = [], urllib.request.urlopen
+    """The demo asks the real market, a live connection its own client; over a real local server one connection serves many requests, a closed one is opened again,
+    a refused answer is an error, and the newest candles of 100 coins are asked in one go while pages of history stay paced."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    asked, saved = [], hl._get
 
-    class Answer:
-        def __init__(self, url, **_):
-            asked.append(url)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def read(self):
-            return b'{"code": 0, "data": []}'
     def run():
         p, _ = _pulse(HedgeVenue(), (1,))
         calls = []
@@ -470,13 +461,50 @@ def the_demo_reads_the_real_markets_candles():
         p.api.base = "https://open-api.bingx.com"
         p._hour_fetch([(hl.PATH, {"symbol": SYM, "limit": "1"})])
         return demo, len(calls)
-    urllib.request.urlopen = Answer
+    hl._get = lambda url: asked.append(url) or {"code": 0, "data": []}
     try:
         demo, own = _isolated(run)
     finally:
-        urllib.request.urlopen = saved
-    good = asked == [f"https://open-api.bingx.com{hl.PATH}?symbol={SYM}&limit=1"] and demo[0][2] == {"code": 0, "data": []} and own == 1
-    return good, f"demo asked {asked}, a live connection its own client {own} time(s)"
+        hl._get = saved
+    lines, served = set(), []
+
+    class Venue(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            lines.add(self.client_address)
+            served.append(self.path)
+            body = b'{"code": 0}'
+            self.send_response(429 if "busy" in self.path else 200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            self.close_connection = "last" in self.path
+
+        def log_message(self, *_):
+            pass
+    server = HTTPServer(("127.0.0.1", 0), Venue)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    at = f"http://127.0.0.1:{server.server_port}/x?n="
+    good = all(hl._get(f"{at}{n}") == {"code": 0} for n in (1, 2, 3)) and len(lines) == 1
+    good = good and hl._get(f"{at}last") == {"code": 0} and hl._get(f"{at}5") == {"code": 0} and len(lines) == 2 and len(served) == 5
+    try:
+        hl._get(f"{at}busy")
+        good = False
+    except ValueError:
+        pass
+    hl._LINE.line = None
+    server.shutdown()
+    server.server_close()
+    sizes, naps = [], []
+    book = hl.HourLive("", lambda batch: sizes.append(len(batch)) or [], pause=naps.append, tf=1)
+    book._ask({f"S{i}": (9, 9) for i in range(100)})
+    newest = (list(sizes), len(naps))
+    book._ask({"S1": (0, hl.PAGE * 13 - 1)})
+    paced = (sizes[1:], len(naps))
+    good = good and newest == ([100], 0) and paced == ([6, 6, 1], 3)
+    good = good and asked == [f"https://open-api.bingx.com{hl.PATH}?symbol={SYM}&limit=1"] and demo[0][2] == {"code": 0, "data": []} and own == 1
+    return good, f"demo asked {asked}, a live connection its own client {own} time(s); {len(served)} requests over {len(lines)} connections; newest candles {newest}, history {paced}"
 
 
 def a_symbol_the_venue_does_not_list_is_never_asked_for():
@@ -968,6 +996,93 @@ def _plain_state(kind, k, q, closes, i):
     return side if path[1] >= path[0] and side * (c - edge) > 0 and votes * side >= 0 else 0
 
 
+def micro_sets_and_the_stop_ceiling_per_step():
+    """The micro patterns from a plain reading of the candles, their orders walked again with their own trail and holding time, live ids and stops beside the frame's own distances;
+    the other Sets as without them; and per TP step only the stop ratios its ceiling allows."""
+    def reading(rows, at, kind, k, q):
+        o, h, l, c = ([r[j] for r in rows[at - 60:at + 1]] for j in (1, 2, 3, 4))
+        turn = [r[4] * r[5] for r in rows[at - 239:at + 1]]
+        mean, now, body, before = sum(turn) / 240, turn[-1], c[-1] - o[-1], c[-2] - o[-2]
+        if sum(math.log(a / b) for a, b in zip(h[-15:], l[-15:])) / 15 <= 0.002 or mean <= 2000:
+            return 0
+        if kind in ("rsi", "psar", "adx"):
+            H, L, C = ([r[j] for r in rows[at - 239:at + 1]] for j in (2, 3, 4))
+            smooth = lambda xs: [sum(x / k * (1 - 1 / k) ** (len(xs) - 1 - i) for i, x in enumerate(xs[:e])) / (1 - 1 / k) ** (len(xs) - e) for e in (len(xs) - 1, len(xs))]
+            if kind == "rsi":
+                g, f = smooth([max(b - a, 0) for a, b in zip(C, C[1:])]), smooth([max(a - b, 0) for a, b in zip(C, C[1:])])
+                was, is_ = (100 - 100 / (1 + a / b) for a, b in zip(g, f))
+                return 1 if was < q <= is_ else -1 if was > 100 - q >= is_ else 0
+            if kind == "adx":
+                dx, state, p, m = 0.0, [0, 0], 0.0, 0.0
+                for i in range(1, 240):
+                    u, d = H[i] - H[i - 1], L[i - 1] - L[i]
+                    p, m = p * (k - 1) / k + (u / k if u > max(d, 0) else 0), m * (k - 1) / k + (d / k if d > max(u, 0) else 0)
+                    dx = dx * (k - 1) / k + (100 * abs(p - m) / (p + m) / k if p + m else 0)
+                    state = [state[1], (1 if p > m else -1) if dx > q else 0]
+                return state[1] if state[1] != state[0] else 0
+            way, stop, far, a = 1, L[0], H[0], k / 100
+            for i in range(1, 240):
+                stop, turned = stop + a * (far - stop), 0
+                near = [(L if way > 0 else H)[j] for j in (i - 1, max(i - 2, 0))]
+                stop = min([stop] + near) if way > 0 else max([stop] + near)
+                against, ahead = (L[i], H[i]) if way > 0 else (H[i], L[i])
+                if way * (against - stop) < 0:
+                    way, stop, far, a, turned = -way, far, against, k / 100, -way
+                elif way * (ahead - far) > 0:
+                    far, a = ahead, min(q / 100, a + k / 100)
+            return turned
+        size = h[-1] - l[-1]
+        up, down = (h[-1] - max(o[-1], c[-1])) / size, (min(o[-1], c[-1]) - l[-1]) / size
+        top, low = max(h[-k - 1:-1]), min(l[-k - 1:-1])
+        side = 1 if body > 0 else -1
+        if kind == "engulf":
+            return side if now > 2 * mean and body * before < 0 and abs(body) > 1.5 * abs(before) and side * (c[-1] - o[-2]) > 0 and side * (o[-1] - c[-2]) <= 0 else 0
+        if kind == "inside":
+            return 0 if h[-2] >= h[-3] or l[-2] <= l[-3] else (c[-1] > h[-3]) - (c[-1] < l[-3])
+        if kind == "run":
+            moves = {(b > a) - (b < a) for a, b in zip(c[-k - 1:], c[-k:])}
+            return moves.pop() if len(moves) == 1 else 0
+        if kind == "pin":
+            return 1 if down > 0.6 and l[-1] == min(l[-k:]) else -1 if up > 0.6 and h[-1] == max(h[-k:]) else 0
+        if kind == "burst":
+            return ((c[-1] > top) - (c[-1] < low)) * (now > q * mean)
+        return -1 if h[-1] > top > c[-1] and up > 0.5 else 1 if l[-1] < low < c[-1] and down > 0.5 else 0
+    history = _history(11, 2600, 4)
+    cfg = {"enabled": True, "tf": 5, "volumes": [3], "stops": [3], "hold": 48, "lanes": CONFIG["lanes"], "block": False}
+    plain_book, plain, _ = _runs(cfg, history)
+    book, opened, closed = _runs({**cfg, "micro": {"stops": [1, 2]}, "groups": {"micro": {"lanes": [[{"n": 5, "atLeast": 0.5, "by": "symbol"}]]}}}, history)
+    row = lambda b, o: (o.symbol, b.sets[o.set_i].id, o.entry_hour, o.volume)
+    alone = [row(book, o) for o in opened if book.sets[o.set_i].group != 5] == [row(plain_book, o) for o in plain]
+    wrong, kinds, reasons, held = 0, set(), {}, set()
+    for r in closed:
+        s, rows = book.sets[r.set_i], history[r.symbol]
+        if s.group != 5:
+            continue
+        at, e = r.entry_hour - 1000, rows[r.entry_hour - 1000][4]
+        kind, k, q = hb.ALL_SIGNALS[s.signal]
+        wrong += reading(rows, at, kind, k, q) != (-s.side if s.fade else s.side)
+        kinds.add((kind, k, q))
+        stop, level, best, got = s.stop / 100, -s.stop / 100, 0.0, None
+        for j in range(at + 1, at + 241):
+            low, high = sorted((s.side * (rows[j][2] / e - 1), s.side * (rows[j][3] / e - 1)))
+            got = (j, min(level, s.side * (rows[j][1] / e - 1)), "sl") if low <= level else (j, s.side * (rows[j][4] / e - 1), "time") if j - at == 240 else None
+            if got:
+                break
+            best = max(best, high)
+            level = max(level, best - stop * (0.5 if best >= 3 * stop else 1)) if best >= stop else level
+        reasons[r.reason] = reasons.get(r.reason, 0) + 1
+        wrong += got is None or got[0] + 1000 != r.exit_hour or got[2] != r.reason or abs(got[1] - 0.0012 - r.net) > 1e-9
+    missing = sum(1 for i in range(hb.MICRO_FROM, len(hb.ALL_SIGNALS)) for symbol, rows in history.items() for at in range(2100, 2300)
+                  if reading(rows, at, *hb.ALL_SIGNALS[i]) and not any(r.symbol == symbol and book.sets[r.set_i].signal == i and r.entry_hour <= at + 1000 <= r.exit_hour for r in closed))
+    for s in book.sets:
+        held.add((s.group == 5, hl.parse(hl.bundle_id(s.side, s.stop, 5000, False, 5, 0, book.own_hours(s.stop))).hold == s.hold, s.hold))
+    apart = held == {(True, True, 240), (False, True, 576)} and book.trails(1.0) == (1.0, 3.0, 0.5) and book.trails(3.0) == book.trail
+    steps = hb.HourBook({"enabled": True, "tf": 30, "stops": [], "steps": [1, 6, 7, 12, 13, 100], "slRatios": [2, 3], "slMaxByStep": [[6, 3], [12, 2], [100, 1]]})
+    ratios = {n: sorted({s.ratio for s in steps.sets if s.step == n}) for n in (1, 6, 7, 12, 13, 100)}
+    ceiling = ratios == {1: [2, 3], 6: [2, 3], 7: [2], 12: [2], 13: [1], 100: [1]}
+    return wrong == 0 and missing == 0 and alone and len(kinds) == len(hb.MICRO) and sum(reasons.values()) > 300 and apart and ceiling, f"{sum(reasons.values())} orders of {len(kinds)} patterns {reasons}, {wrong} differ, {missing} missing; the others as without {alone}, live ids and trails {apart}; ratios per step {ratios}"
+
+
 def indications_run_every_range_as_sets_of_their_own():
     """Direction, Move, Active, RSI and Turn in Short, Medium and Long and the Signal sources: every entry of a run from the plain reading of its indication, none without a Set."""
     import signal_sources as ss
@@ -979,7 +1094,7 @@ def indications_run_every_range_as_sets_of_their_own():
         first.setdefault((s.signal, o.symbol), {})[o.entry_hour] = s.side
     wrong = missing = checked = 0
     fired = set()
-    for i in range(len(hb.SIGNALS), len(hb.ALL_SIGNALS)):
+    for i in range(len(hb.SIGNALS), hb.MICRO_FROM):
         kind, k, q = hb.ALL_SIGNALS[i]
         for symbol, rows in history.items():
             closes = [r[4] for r in rows]
@@ -999,7 +1114,7 @@ def indications_run_every_range_as_sets_of_their_own():
                 fired.add((kind, k))
     # and the other way round: an onset with enough turnover that opened nothing although no order of that Set was open
     if checked:
-        for i in range(len(hb.SIGNALS), len(hb.ALL_SIGNALS)):
+        for i in range(len(hb.SIGNALS), hb.MICRO_FROM):
             kind, k, q = hb.ALL_SIGNALS[i]
             if kind in hb.SOURCES or kind == "channel":
                 continue
@@ -1012,7 +1127,7 @@ def indications_run_every_range_as_sets_of_their_own():
                     now = _plain_state(kind, k, q, closes, at)
                     missing += bool(now) and now != _plain_state(kind, k, q, closes, at - 1)
     ranges = [len(hb.indications_of(x)) for x in (None, True, {"rsi": ["long"]}, {"ema-trend": ["short", "medium"], "none": True}, {"active": True})]
-    want = [0, len(hb.ALL_SIGNALS) - len(hb.SIGNALS), 2, 2, 6]
+    want = [0, hb.MICRO_FROM - len(hb.SIGNALS), 2, 2, 6]
     return wrong == 0 and missing == 0 and checked > 500 and len(fired) > 60 and ranges == want, f"{checked} entries of {len(fired)} indications and ranges, {wrong} differ, {missing} missing; switches {ranges}"
 
 
@@ -1388,6 +1503,7 @@ CHECKS = [
     ("hour-sets.a-frame-holds-its-trailing-sets-as-long-as-it-says", a_frame_holds_its_trailing_sets_as_long_as_it_says),
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
+    ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),

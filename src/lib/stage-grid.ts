@@ -149,7 +149,12 @@ export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "tur
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
   "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break"] as const;
 /** Sets that are judged only among themselves; a group may have paths of its own. */
-export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps" } as const;
+/** "6:4, 12:2, 100:1" (up to step : largest stop per TP) and back; what cannot be read is left out. */
+export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => `${x[0]}:${x[1]}`).join(", ");
+export const hourCapsOf = (text: string): [number, number][] =>
+  text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
+    .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns" } as const;
 
 /** Which ranges of an indication run, as hour_book.indications_of reads them. */
 export function hourRangesOf(raw: unknown, kind: string): string[] {

@@ -213,11 +213,11 @@ def main():
     for r in closed:
         if r.volume and max(r.entry_hour, r.add_hour) >= start - 1:
             s = book.sets[r.set_i]
-            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, 0 if s.step else book.hold * TF // 60)
+            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step))
             if r.entry_hour >= start - 1:
                 sim[k] = r
             if r.add is not None and r.add_hour >= start - 1:
-                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, 0 if s.step else book.hold * TF // 60)
+                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step))
                 sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
                 volume[b] = volume.get(b, 0) + book.block[1] * r.volume
             volume[k] = volume.get(k, 0) + r.volume

@@ -33,7 +33,7 @@ def expected(history, config, since, cost=0.0012, tf=60):
         for r in closed:
             s = book.sets[r.set_i]
             for add, net in ((False, r.net), (True, r.add)):
-                row = out.get((r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, add, tf, s.target, 0 if s.step else book.hold * tf // 60)))
+                row = out.get((r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, add, tf, s.target, book.own_hours(s.stop, s.step))))
                 if row is not None and net is not None and r.volume:
                     row[2:4] = net + cost, r.reason
     return out, last

@@ -7,6 +7,7 @@ share symbol, direction, entry hour and stop distance have the same entry, stop,
 Candles are kept on disk per symbol (six doubles a row), so a restart asks the venue only for the hours it lacks. Own thread; the trading loop only reads `due` and `bars`."""
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -25,7 +26,7 @@ PAGE = 1000
 HISTORY_H = 730 * 24
 FRAME_HISTORY = {1: 14, 3: 30, 5: 35, 15: 88, 30: 365}      # days: what the venue still gives of each length
 FRESH_S = 600.0                  # an entry may still open this long after its hour closed: a position with its stop and target takes the venue 3 s, the fullest hour of two years had 152
-SETTLE_S = 4.0                   # the venue finishes the candle
+SETTLE_S = 2.0                   # the venue finishes the candle
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
 ID = re.compile(r"^hour:([LS]):(1h|\d+m):d([0-9.]+)(?:t([0-9.]+))?(?:h(\d+))?(b?):@(\d+)$")      # h: hours it may be held when the frame sets them, d: stop, t: a fixed target (none = the stop trails), b: the Block add of the orders that opened at that hour
 
@@ -88,17 +89,50 @@ def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) 
 MARKET = "https://open-api.bingx.com"
 
 
+_POOL = ThreadPoolExecutor(max_workers=16, thread_name_prefix="candles")      # one for every book: at most 16 requests at a time (the venue takes 500 in 10 s)
+_LINE = threading.local()
+
+
+def _get(url: str, timeout: float = 8.0) -> Any:
+    """GET over the thread's own open connection (through the proxy of the environment, if any); a connection the venue closed meanwhile is opened again once."""
+    at = urllib.parse.urlsplit(url)
+    for fresh in (False, True):
+        line = getattr(_LINE, "line", None)
+        if line is None or fresh or getattr(_LINE, "host", "") != at.netloc:
+            if line is not None:
+                line.close()
+            proxy = "" if urllib.request.proxy_bypass(at.hostname or "") else urllib.request.getproxies().get(at.scheme, "")
+            kind = http.client.HTTPSConnection if at.scheme == "https" else http.client.HTTPConnection
+            if proxy and at.scheme == "https":
+                via = urllib.parse.urlsplit(proxy if "//" in proxy else "//" + proxy)
+                line = kind(via.hostname, via.port or 80, timeout=timeout)
+                line.set_tunnel(at.hostname, at.port or 443)
+            else:
+                line = kind(at.netloc, timeout=timeout)
+            _LINE.line, _LINE.host, fresh = line, at.netloc, True
+        try:
+            line.request("GET", f"{at.path}?{at.query}")
+            answer = line.getresponse()
+            body = answer.read()
+            if answer.status != 200:
+                raise ValueError(f"HTTP {answer.status}")
+            return json.loads(body.decode())
+        except Exception:
+            line.close()
+            _LINE.line = None
+            if fresh:
+                raise
+
+
 def market_fetch(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
     """The real market's public candles, no key sent. The demo venue has its own candles (0 of 199 hours equal on four symbols, turnover 0.2x to 3.5x), and these Sets read the turnover."""
     def one(item):
         path, extra = item
         try:
-            with urllib.request.urlopen(f"{MARKET}{path}?{urllib.parse.urlencode(extra)}", timeout=15) as answer:
-                return path, extra, json.loads(answer.read().decode())
+            return path, extra, _get(f"{MARKET}{path}?{urllib.parse.urlencode(extra)}")
         except Exception as exc:
             return path, extra, {"error": True, "msg": str(exc)[:120]}
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        return list(pool.map(one, batch))
+    return list(_POOL.map(one, batch))
 
 
 def rows_of(data: Any, tf: int = 60) -> Dict[int, List[float]]:
@@ -227,14 +261,15 @@ class HourLive:
                 requests.append((PATH, {"symbol": symbol, "interval": hb.label(self.tf), "limit": str(b - a + 1), "startTime": str(a * self.sec * 1000), "endTime": str((b + 1) * self.sec * 1000 - 1)}))
         got: Dict[str, Dict[int, List[float]]] = {s: {} for s in wants}
         answered: Dict[str, int] = {}
-        for i in range(0, len(requests), 6):
-            for _, extra, body in self.fetch(requests[i:i + 6]):
+        size = 100 if len(requests) == len(wants) and len(requests) <= 200 else 6      # the newest candles all at once: an entry waits for them; pages of history stay paced
+        for i in range(0, len(requests), size):
+            for _, extra, body in self.fetch(requests[i:i + size]):
                 if isinstance(body, dict) and not body.get("error") and body.get("code") in (None, 0, "0") and isinstance(body.get("data"), list):
                     s = str(extra["symbol"])
                     first, last = wants[s]
                     got[s].update({h: r for h, r in rows_of(body["data"], self.tf).items() if first <= h <= last})
                     answered[s] = answered.get(s, 0) + 1
-            if len(requests) > 6:
+            if len(requests) > size:
                 self.pause(0.5)
         return {s: got[s] for s, (a, b) in wants.items() if answered.get(s, 0) == len(range(a, b + 1, PAGE))}
 
@@ -344,8 +379,7 @@ class HourLive:
             groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour), []).extend([s.id] * (volume * row.volume))
         if self.book.agree:                                          # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= self.book.agree * max(1, volume) and (not self.book.agree_lanes or self.book.agreed.get(key))}
-        own = lambda target: 0 if target else self.book.hold * self.tf // 60
-        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, own(target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf)
+        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf)
                 for (symbol, side, stop, target, hour), ids in sorted(groups.items())]
 
     def add_bundles(self) -> List[Bundle]:
@@ -381,7 +415,7 @@ class HourLive:
                     return None
             if got.target:
                 return book.hour, entry * (1 - side * stop / 100)
-            return book.hour, hb.stop_price(entry, side, stop, bars, min(book.hour - hour, len(bars[0])), book.trail)
+            return book.hour, hb.stop_price(entry, side, stop, bars, min(book.hour - hour, len(bars[0])), book.trails(stop))
 
     def _parent(self, bars: Tuple[List[float], ...], hour: int) -> float:
         ago = self.book.hour - hour

@@ -1,4 +1,4 @@
-import { hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourCapsOf, hourCapsText, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -83,4 +83,10 @@ test("the pre-test is read as the engine reads it", () => {
   assert.deepEqual(hourPretest({ pretest: { days: 20 } }), { days: 20, atLeast: 1 });
   assert.deepEqual(hourPretest({ pretest: { days: 10, atLeast: 1.2 } }), { days: 10, atLeast: 1.2 });
   for (const pretest of [undefined, null, 5, { days: 0 }, { days: 1.5 }, { days: 181 }, { days: 10, enabled: false }, { days: 10, atLeast: 0 }]) assert.equal(hourPretest({ pretest }).days, 0);
+});
+
+test("the stop ceiling per TP step reads back what was typed and drops what the engine would not take", () => {
+  assert.deepEqual(hourCapsOf("100:1, 6:4 12:2; 0:2, 7:9, x, 5"), [[6, 4], [12, 2], [100, 1]]);
+  assert.equal(hourCapsText(hourCapsOf("6:4, 12:2, 100:1")), "6:4, 12:2, 100:1");
+  assert.deepEqual([hourCapsOf(""), hourCapsText(undefined)], [[], ""]);
 });

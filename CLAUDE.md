@@ -2,6 +2,12 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (newest), owner: "Micro ... thin rsi, psar, adx", "as higher the TP steps, as lower the max SL ratio", "TP steps 1-3 from Base under PF 1", "limit orders, low latency", "timeframe combinations", "long replays only for Signals, ordinary progress at most 1 month".**
+  Record: `docs/verification/micro-thin-timeframes-20261225.md`. Demo x02 only; x01 stays stopped. **Rule for tests:** long replays only for Signals; ordinary / general progress runs on 1-minute candles from the lowest TP steps, at most one month a run (several separate months are fine).
+  **`slMaxByStep` [[6, 4], [12, 2], [100, 1]]** is the default on x02 (30-minute book: PF per volume 1.12 -> 1.28, a third of the positions). **`micro`** of a frame: 17 one-minute patterns with own trail and hold, a group of its own; its chains read 0.77 / 1.51 / 1.58 and 1.39
+  on four months, behind the gate "all micro orders, last 1,000, PF >= 1" nothing opens in the bad month. A few coins carry it: demo only until live orders agree. Best single pattern against random: RSI against its direction, short, 3 % trail.
+  **Do not build again:** limit entries (0 of 4,016 cells over 1), targets under 0.8 % or trails under 1 % (equal random entries), Base floors of 0.6 - 1 for steps 1-3 (each stage adds 0.03 - 0.05, the end is 0.6), a fixed higher-timeframe filter
+  (15 with + 240 against: 1.10 in one quarter, 0.81 in the one before). **Latency:** the newest candles are asked all at once over open connections (15.7 s -> 1.9 s for 100 coins); do not go back to batches of six there.
 - **2026-12-25 (newest), owner: "Decrease vol factor to minimum, make long,short both process and independent".** End of section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. The volume factor of x01 was already the
   minimum (0.05: every order is the venue's smallest). On x01 no window reads both directions any more (`side` / `symbol+side` instead of `all` / `symbol`), agreement 90 / 45 instead of 100 / 50 so the order count holds; PF and positive
   hours unchanged within the noise. x01 was stopped by the owner at about 20:35 UTC (marker `x01-stopped-by-owner`), not started without a word from them. Keep it on x01: check `hour-sets.long-and-short-never-read-each-other`. x02 was stopped by the owner the same evening and is not started without a word from them.
