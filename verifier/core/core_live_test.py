@@ -299,6 +299,7 @@ def hourly_positions() -> None:
     got = ch.positions(book, rows, {"minVolume": 32, "volumeMax": 2, "maxPositions": 100}, 0.001)
     check("a position needs enough agreeing volumes and is capped", [(r["symbol"], r["volume"], r["add"]) for r in got]
           == [("A", 2, False), ("A", 2, True), ("C", 2, False)])
+    check("a blocked signal opens nothing", ch.positions(book, rows, {"minVolume": 1, "signalsBlocked": [book.sets[k].pack]}, 0.001) == [])
     one = ch.positions(book, rows, {"minVolume": 1, "maxPositions": 1}, 0.001)
     check("the position cap keeps the most agreed first", [r["symbol"] for r in one] == ["A"])
 

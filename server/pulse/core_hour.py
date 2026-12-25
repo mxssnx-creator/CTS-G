@@ -98,7 +98,8 @@ def remember(book: Any, closed: Sequence[Any]) -> None:
 
 def gated(book: Any, orders: Sequence[Any], cfg: Dict[str, Any]) -> List[Any]:
     record = getattr(book, "record", {})
-    return [o for o in orders if set_ok(record.get(o.set_i), cfg)]
+    off = set(cfg.get("signalsBlocked") or ())  # no entries; the paper record stays
+    return [o for o in orders if set_ok(record.get(o.set_i), cfg) and not (off and book.sets[o.set_i].pack in off)]
 
 
 def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float) -> List[Dict[str, Any]]:
@@ -121,7 +122,10 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
             k += 1
         if set_ok(record.get(r.set_i), cfg):
             passed.append(r)
+    off = set(cfg.get("signalsBlocked") or ())
     for r in passed:
+        if off and book.sets[r.set_i].pack in off:
+            continue
         if r.volume and (not allow or r.symbol in allow):
             s = book.sets[r.set_i]
             groups.setdefault((r.symbol, s.side, s.stop, s.step, r.entry_hour), []).append(r)
