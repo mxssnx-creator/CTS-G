@@ -672,6 +672,7 @@ class NativeSessionTests(unittest.TestCase):
         sys_path=str(session.ROOT/'server/pulse')
         import sys
         if sys_path not in sys.path:sys.path.insert(0,sys_path)
+        import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
         import pulse_trader as pt
         dispatched=[];closes=[];counter=iter(range(1,100))
         def request(method,path,body):

@@ -46,6 +46,9 @@ The same rule on 1 / 3 / 5 / 15 / 30 minutes, exits walked on one-minute candles
   above 1 in 12 of 12 cells (three coin groups x four periods).
 - With the choice frozen, over all 140 days: three paths side by side 1.21 / 1.15 / 1.17 per coin group; the seven 20-day periods, oldest first, group by group:
   0.59 1.74 0.76 1.26 1.32 1.02 1.55 / 0.82 1.21 0.84 1.43 1.07 1.21 1.25 / 0.64 1.22 0.71 1.79 1.37 1.17 1.27. Two of the three older periods are **below 1**. A small edge with losing months, not a stable high PF.
+- **Older months, read after the choice was frozen** (200 days, ten 20-day periods, the three paths together; coin groups 1 / 2 / 3): 1.15 / 1.08 / 1.08 on 125,920 / 169,702 / 173,110 orders; periods oldest first
+  1.04 0.96 0.96 0.91 1.84 0.75 1.25 1.33 0.98 1.54 / 1.02 1.23 1.24 0.62 1.21 0.83 1.47 1.08 1.22 1.25 / 0.85 0.98 1.49 0.60 1.16 0.71 1.74 1.33 1.20 1.25. 11 of 30 cells are below 1. Longer data lowers the figure
+  (1.18 -> 1.10): for the demo, not evidence for real money.
 - What it bears in costs (60 of the coins, 100 days): round trip 0.08 / 0.12 / 0.20 / 0.30 % reads PF 1.30 / 1.25 / 1.15 / 1.02. The live entry slippage decides whether anything is left.
 
 ## 4. Pause / Next, Axis at the end, Block at other stages
@@ -61,3 +64,8 @@ The same rule on 1 / 3 / 5 / 15 / 30 minutes, exits walked on one-minute candles
 
 `hour_live_sim.py --tf 5`: the real trader over a stub venue on recorded candles. Two defects came out and are fixed: a position whose other order filled before it was cancelled took the quantity of a second
 part, which was then read as a close by hand and rested the symbol for four hours; and the simulator counted a bundle's orders without their volumes.
+
+A third defect came out with 40 coins: `replace_sl` did not save the number of the new stop order. A process that stopped right after a trailing stop moved came back with the old number, read the fill of the new order as a close
+by hand and rested the coin (37 of 358 positions missing on 4 coins). It saves at once now; check `hour-sets.a-moved-stop-survives-a-crash`. After the fixes, 4 coins x 400 candles, a restart in the middle: 356 of 358
+replay positions, none too many; the 2 missing are closed on the last candle; 13 fills differ, by at most 0.11 % of the price (the venue stop is kept a little away from the price, the engine closes itself). The run with 40 coins and pooled windows was made before this
+fix (357 compared, 14 only live, 2 only in the replay, PF 0.290 against 0.291 on 33 hours, a losing stretch).

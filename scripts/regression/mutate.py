@@ -1177,7 +1177,7 @@ def _mutant(item, use_cache: bool = True):
             fails = [l.split()[1] for l in out.stdout.splitlines() if l.startswith("FAIL ")]
             if out.returncode != 0 and fails:
                 return name, "caught", f"{len(fails)} failing check(s), e.g. {fails[:2]} (known catcher)"
-        out = run_once(copy, fail_fast=True, only="trader" if name.startswith("trader:") else "bybit." if name.startswith("bybit:") else "", skip=skip)
+        out = run_once(copy, fail_fast=True, only="trader" if name.startswith("trader:") else "bybit." if name.startswith("bybit:") else "hour-sets" if name.startswith("hour sets:") else "", skip=skip)
     fails = [l.split()[1] for l in out.stdout.splitlines() if l.startswith("FAIL ")]
     if out.returncode == 0:
         return name, "survived", ""

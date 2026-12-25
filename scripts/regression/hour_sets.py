@@ -386,6 +386,7 @@ def live_opens_one_position_per_bundle():
             p.place(s, d, why, conf, sid)
             p.hours.take(s, sid)
         three, one = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        hangs = p.hours.stop(SYM, hl.bundle_id(1, 3.0, hour, True), 106.0)               # a Block add filled at 106 stops where the order it follows stops (entry 100)
         named = p.parse_track(p.cid("o", pos=one))["set_id"] == one.set_id
         opened = (len(found), round(three.qty / one.qty, 3), round(three.sl_pct, 4), round(one.sl_pct, 4), round(three.tp_pct, 4), _quantities(p, venue), three.sl, one.sl)
         again = len(p.hour_candidates(now + 30))
@@ -418,11 +419,11 @@ def live_opens_one_position_per_bundle():
         book.hour = book.last[SYM] = hour + hb.hold_of(3.0)
         p.manage_set_lane(three, e * 1.09, now, 0.0, 0.09)
         left = [x.set_id for x in p.open.values()]
-        return opened, again, moved, kept, left == [], _quantities(p, venue), named, after_fall, gone
-    opened, again, moved, kept, left, q, named, after_fall, gone = _isolated(run)
+        return opened, again, moved, kept, left == [], _quantities(p, venue), named, after_fall, gone, hangs
+    opened, again, moved, kept, left, q, named, after_fall, gone, hangs = _isolated(run)
     good = (opened[0] == 2 and opened[1] == 3.0 and opened[2:5] == (0.03, 0.05, 1.0) and opened[5][0] == opened[5][1] and opened[6:] == (97.0, 95.0) and again == 0 and moved == 1.07 == kept and left
-            and q[0] == q[1] and named and after_fall == 103.0 and gone == (True, "sl", 1.09, (1.07, True)))
-    return good, f"opened {opened}, again {again}, stop {moved} then {kept}, both closed {left} {q}, order id names its bundle {named}; a short's stop after a fall {after_fall}; a candle closing beyond its stop {gone}"
+            and q[0] == q[1] and named and after_fall == 103.0 and gone == (True, "sl", 1.09, (1.07, True)) and hangs == (500000, 97.0))
+    return good, f"opened {opened}, again {again}, stop {moved} then {kept}, both closed {left} {q}, order id names its bundle {named}; a short's stop after a fall {after_fall}; a candle closing beyond its stop {gone}; an add's stop {hangs}"
 
 
 def the_trader_equals_the_replay():
@@ -521,7 +522,7 @@ def frames_run_beside_the_hour():
     live.configure(cfg, 0.0012)
     names, bad, seen, held, routed = sorted(history), 0, 0, None, 0
     five = live.frames[5]
-    for candle in range(end - 300, end + 1):
+    for candle in range(end - 300, end - 99):
         venue.now = candle * 300 + 10
         five.tick(names, venue.now)
         now = live.candidates(venue.now)
@@ -539,12 +540,23 @@ def frames_run_beside_the_hour():
         bad += len(live.candidates(venue.now))
         bad += held is not None and live.stop(held.symbol, held.set_id.replace(":5m:", ":15m:"), 100.0) is not None
     asked = {i for i, _ in venue.kinds}
+    fresh = hl.Bundle(hl.bundle_id(1, 3.0, five.book.hour, False, 5), names[0], 1, 3.0, 240, five.book.hour, ("x",))
+    five.due = {(fresh.symbol, fresh.set_id): fresh}
+    waiting = len(live.candidates(venue.now)) == 1                        # an order is due at the moment the frame is switched off
+    keep, live.book, live.ready = (live.book, live.ready), five.book, True
+    alien = live.stop(held.symbol, held.set_id.replace(":5m:", ":15m:"), 100.0) is None      # the hour's own book is ready, and still does not answer for a frame that does not run
+    live.book, live.ready = keep
     live.configure({**cfg, "frames": []}, 0.0012)
     five.tick(names, venue.now)
-    off = not live.candidates(venue.now) and five.closing and live.stop(held.symbol, held.set_id, 100.0) is not None
+    silent = not live.candidates(venue.now) and sum(len(v) for k, v in due.items() if end - 101 < k < end) > 5
+    for candle in range(end - 99, end + 1):                               # it goes on reading candles, and orders its Sets would open stay unopened
+        venue.now = candle * 300 + 10
+        five.tick(names, venue.now)
+        silent = silent and not live.candidates(venue.now)
+    off = waiting and alien and silent and five.closing and live.stop(held.symbol, held.set_id, 100.0) is not None
     live.configure(cfg, 0.0012)
     again = not five.closing and five.phase == "history"
-    count = sum(len(v) for k, v in due.items() if k >= end - 301)
+    count = sum(len(v) for k, v in due.items() if end - 301 <= k <= end - 101)
     return bad == 0 and seen == count > 20 and routed > 10 and asked == {"5m"} and list(live.frames) == [5] and off and again, \
         f"{seen} volumes of {count} due, {bad} candles differ, {routed} routed to their frame, asked for {asked}, off keeps its stops {off}, on again {again}"
 
