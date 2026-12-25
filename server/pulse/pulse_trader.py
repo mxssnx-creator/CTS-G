@@ -3361,6 +3361,12 @@ class Pulse:
                     return have_this
                 if kind_err == "qty_close":
                     continue
+                if kind_err == "qty":
+                    # The size is refused, whatever the price or form: one
+                    # request, not six. BingX closes the order path after 20
+                    # of these in 480 s (x02, 2026-12-25).
+                    flat_refusal = True
+                    break
                 if kind_err == "flat":
                     # Another price or control form cannot protect a position
                     # the venue says is gone. Reconcile below without sending

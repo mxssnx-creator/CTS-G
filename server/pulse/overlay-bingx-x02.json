@@ -531,7 +531,7 @@
   "slippageAllowancePct": 0.02,
   "makerFeeRate": 0.0002,
   "takerFeeRate": 0.0005,
-  "slippageFeeRatio": 0.1,
+  "slippageFeeRatio": 0.2,
   "minSlDistancePct": 0.3,
   "minPfByRange": {
     "micro": 1.01

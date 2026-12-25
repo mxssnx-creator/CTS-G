@@ -202,6 +202,7 @@
  "hour sets: a moved stop is not saved": "hour-sets.a-moved-stop-survives-a-crash",
  "hour sets: a pause judges at once": "hour-sets.parallel-paths-and-scopes-judge-their-own-sets",
  "hour sets: a refused page counts as an empty one": "hour-sets.missing-answers-never-shift-a-symbols-candles",
+ "hour sets: a refused size is sent six times": "hour-sets.a-refused-size-is-asked-once",
  "hour sets: a round never recovers": "hour-sets.block-rounds-raise-by-the-results-before-an-order",
  "hour sets: a round reads every stage": "hour-sets.block-rounds-raise-by-the-results-before-an-order",
  "hour sets: a scope is the Set": "hour-sets.parallel-paths-and-scopes-judge-their-own-sets",

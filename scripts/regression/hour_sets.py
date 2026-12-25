@@ -686,7 +686,28 @@ def no_entry_on_the_wrong_account():
     return got == [1, 0, 0, 1, 0, 1], f"opened with hedge mode, one-way, mainnet wallet, one missed answer, never read, then read: {got}"
 
 
+def a_refused_size_is_asked_once():
+    """A stop refused for its size is sent once and rests; a refusal for the price still tries further prices. Twenty size refusals in eight minutes close the venue's order path for every coin."""
+    def run(msg):
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        b = hl.Bundle(hl.bundle_id(1, 3.0, 500000), SYM, 1, 3.0, 240, 500000, ("a",))
+        p.hours.due = {(b.symbol, b.set_id): b}
+        for conf, s, d, why, sid in p.hour_candidates(500001 * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        pos = next(x for x in p.open.values() if x.set_id == b.set_id)
+        had, sent = pos.sl_oid, []
+        venue.post = lambda path, body: sent.append(body) or {"code": 110424, "msg": msg}
+        p.place_ctrl(pos, "sec-sl", 98.0)
+        first = len(sent)
+        p.place_ctrl(pos, "sec-sl", 98.0)
+        return first, len(sent) - first, pos.sl_oid == had and venue.orders[had]["status"] == "NEW"
+    size, price = (_isolated(lambda: run(m)) for m in ("The order size must be less than the available amount of 5 BTC", "Stop Loss price should be greater than the current price"))
+    return size == (1, 0, True) and price[0] > 1 and price[2], f"size refused: sent, again at once, old stop still working {size}; price refused {price}"
+
+
 CHECKS = [
+    ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),

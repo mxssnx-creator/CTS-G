@@ -77,6 +77,7 @@ MUTATIONS = [
     ('hour sets: a short part stays too large', 'pulse_trader.py', 'part.qty = venue_qty\n', 'pass\n'),
     ('hour sets: a wrong account still opens', 'pulse_trader.py', 'if self.entries_blocked() or self.account_blocks():', 'if self.entries_blocked():'),
     ('hour sets: the account is read once', 'pulse_trader.py', '        self.check_account()\n', '        pass\n'),
+    ('hour sets: a refused size is sent six times', 'pulse_trader.py', 'if kind_err == "qty":\n                    # The size', 'if kind_err == "never":\n                    # The size'),
     ('hour sets: our own order reads as a close by hand', 'pulse_trader.py', '        taken = self.sibling_exit(pos)\n', '        taken = None\n'),
     ("hour sets: a close beyond the new stop only moves it", "pulse_trader.py", "        if side * (px - held) <= 0:", "        if False:"),
     ('mirror: open lanes do not add their volume', 'pulse_trader.py', '                exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0 ', '                exec_axis_vol = 1.0 '),
