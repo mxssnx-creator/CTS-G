@@ -296,7 +296,8 @@ sync_pulse_tree() {
   [[ -s "$PULSE_DIR/pulse_trader.py" ]] || die "engine missing: $PULSE_DIR/pulse_trader.py"
   python3 -m py_compile "$PULSE_DIR"/pulse_trader.py "$PULSE_DIR"/pulse_http.py \
     "$PULSE_DIR"/block_engine.py "$PULSE_DIR"/dca_engine.py "$PULSE_DIR"/set_engine.py \
-    "$PULSE_DIR"/strategy_core.py "$PULSE_DIR"/core_engine.py "$PULSE_DIR"/core_live.py
+    "$PULSE_DIR"/strategy_core.py "$PULSE_DIR"/core_engine.py "$PULSE_DIR"/core_live.py \
+    "$PULSE_DIR"/hour_book.py "$PULSE_DIR"/core_hour.py
   # compile the exit-rule kernel now, so the first evaluation does not have to
   (cd "$PULSE_DIR" && python3 -c "import strategy_core as s; s.lib()") || die "strategy kernel build failed (gcc / numpy)"
   ok "pulse tree $PULSE_DIR"

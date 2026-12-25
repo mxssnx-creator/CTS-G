@@ -55,6 +55,17 @@ export type CoreSnapshot = {
   symbols?: number;
   stats?: { entries: number; exits: number; rejected: number; errors: number; evals: number; warm: number; candidates: number; foreign?: number; lastError: string };
   live?: { n: number; netPct: number; pf: number; wr: number };
+  minuteSets?: boolean;
+  hourSets?: {
+    enabled: boolean;
+    ready: boolean;
+    error: string;
+    symbols: number;
+    sets: number;
+    hours: number;
+    hoursPositive: number;
+    stages: { stage: string; sets: number; orders: number; pf: number; passing?: number }[];
+  };
   eval?: {
     at: number;
     tookMs: number;

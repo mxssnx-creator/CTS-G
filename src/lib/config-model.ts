@@ -121,6 +121,8 @@ export type PulseOverlay = {
   blockProfitFactorRatio: number;
   blockPauseCountRatio: number;
   coreEnabled: boolean;
+  coreMinuteSets: boolean;
+  hourSets: { enabled: boolean; historyDays: number; symbolCount: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -283,6 +285,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   blockProfitFactorRatio: 0.8,
   blockPauseCountRatio: 1,
   coreEnabled: true,
+  coreMinuteSets: false,
+  hourSets: { enabled: true, historyDays: 365, symbolCount: 100 },
   coreLanes: [1, 5, 15, 60],
   coreModes: ["follow", "fade"],
   coreTrails: ["off", "a", "b", "only"],
@@ -334,7 +338,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   axisPauseEnabled: true,
   axisPauseMaxWindow: 8,
   minPf: 1.1,
-  positionCostPct: 0.15,
+  positionCostPct: 0.1,
   pfWindow: 15,
   slMinPct: 0.2,
   slMaxPct: 1.2,
@@ -649,7 +653,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     axisPauseEnabled: bool(cts.axisPauseEnabled ?? nestedAxis(coord, "pause", "enabled"), true),
     axisPauseMaxWindow: num(cts.axisPauseMaxWindow ?? nestedAxis(coord, "pause", "maxWindow"), 8),
     minPf: num((cts.strategies as { main?: { real?: { min_profit_factor?: number } } } | undefined)?.main?.real?.min_profit_factor ?? cts.realProfitFactor, 1.1),
-    positionCostPct: num(cts.exchangePositionCost ?? cts.positionCost, 0.15),
+    positionCostPct: num(cts.exchangePositionCost ?? cts.positionCost, 0.1),
     pfWindow: num(cts.pfWindow, 15),
     slMinPct: num(cts.slMinPct, 0.2),
     slMaxPct: num(cts.slMaxPct, 1.2),

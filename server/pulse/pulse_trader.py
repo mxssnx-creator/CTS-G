@@ -24,6 +24,7 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 from block_engine import BlockBook, BLOCK_COUNT_PREVIEW, calculate_block_volume_increment_ratio, calculate_block_minimum_profit_factor
 from coord_engine import Coordinator
 from core_live import CoreLive
+from core_hour import market_get
 from bingx_fast import FastBingX, ErrorLog
 from modules import resolve as resolve_modules
 from position_cost import last_n_cost_pf, resolve_sl_tp, POSITION_COST_PCT_DEFAULT, cost_as_frac, net_pnl_pct, net_pnl_usdt
@@ -562,6 +563,7 @@ class Closed:
 class Pulse:
     core_on = False
     core: Optional["CoreLive"] = None
+    _core_contracts_ts = 0.0
 
     def __init__(self, api: FastBingX, contracts: Dict[str, Contract]) -> None:
         self.api = api
@@ -3131,7 +3133,7 @@ class Pulse:
             COOLDOWN_S = float(ov["cooldownS"])
         if ov.get("staggerS"):
             STAGGER_S = float(ov["staggerS"])
-        self.position_cost_pct = float(ov.get("positionCostPct") or 0.15)
+        self.position_cost_pct = float(ov.get("positionCostPct") or 0.1)
         self.pf_window = int(ov.get("pfWindow") or 15)
         self.sl_min = float(ov.get("slMinPct") or 0.20) / 100.0
         self.sl_max = float(ov.get("slMaxPct") or 1.20) / 100.0
@@ -3450,8 +3452,22 @@ class Pulse:
         core = getattr(self, "core", None)
         return bool(core) and any(l.symbol == sym and l.side == side for l in list(core.lots.values()))
 
-    def _core_size(self, sym: str, px: float, mult: float) -> float:
+    def _core_contract(self, sym: str) -> Optional[Contract]:
+        """The hourly Sets trade coins outside the scan list: load on demand."""
         c = self.contracts.get(sym)
+        if c is None and time.time() - self._core_contracts_ts > 30:
+            self._core_contracts_ts = time.time()
+            try:
+                want = set(SYMBOLS) | {sym} | set(self.core.hour.universe(SYMBOLS) if self.core else [])
+                self.contracts.update(load_contracts(want))
+                self.seed_lev_from_contracts()
+            except Exception as exc:
+                log(f"CORE contracts {str(exc)[:120]}", every=30.0, key="core-contracts")
+            c = self.contracts.get(sym)
+        return c
+
+    def _core_size(self, sym: str, px: float, mult: float) -> float:
+        c = self._core_contract(sym)
         if not c or px <= 0:
             return 0.0
         notional = TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0) * max(0.0, mult)
@@ -3502,12 +3518,12 @@ class Pulse:
         return True
 
     def _core_fmt_px(self, sym: str, px: float) -> str:
-        c = self.contracts.get(sym)
+        c = self._core_contract(sym)
         return self.fmt_px(c, self.round_px(c, px)) if c else f"{px:.8g}"
 
     def _core_fmt_qty(self, sym: str, qty: float) -> str:
-        c = self.contracts.get(sym)
-        return self.fmt_qty(c, self.round_qty_up(c, qty)) if c else self.fmt_qty(c, qty)
+        c = self._core_contract(sym)
+        return self.fmt_qty(c, self.round_qty_up(c, qty)) if c else f"{qty:.8f}".rstrip("0").rstrip(".")
 
     def _core_closed(self, row: Dict[str, Any]) -> None:
         rec = Closed(
@@ -3537,7 +3553,7 @@ class Pulse:
                 "uPnlPct": round((px - l.entry) / l.entry * d * 100, 3),
                 "ageS": round(time.time() - l.opened_ms / 1000, 1), "reason": f"core {l.set_id}",
                 "sl": l.stop, "tp": l.tp, "slOid": l.sl_oid, "tpOid": l.tp_oid,
-                "controls": bool(l.sl_oid and (l.tp_oid or not l.tp)), "closePosition": False,
+                "controls": bool(l.sl_oid and (l.tp_oid or not l.tp or l.entry_hour)), "closePosition": False,
                 "ctrlQty": l.qty, "setId": l.set_id, "pack": "core", "indKind": l.ind,
                 "clientId": l.cid, "ours": True, "lane": l.lane, "step": l.step, "volMult": l.mult,
                 "blockLevel": l.level,
@@ -3552,7 +3568,7 @@ class Pulse:
                 symbols=self._core_symbols, size=self._core_size, fmt_px=self._core_fmt_px,
                 fmt_qty=self._core_fmt_qty, price=lambda s: float(self.px.get(s) or self.last_px.get(s) or 0),
                 log=log, on_close=self._core_closed, leverage=self._core_leverage,
-                lower_leverage=self._core_lower_leverage,
+                lower_leverage=self._core_lower_leverage, market=market_get,
             )
         if self.core is not None:
             self.core.load(self.overlay)

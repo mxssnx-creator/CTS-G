@@ -35,6 +35,8 @@
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
+    "coreMinuteSets": false,
+    "hourSets": { "enabled": true, "historyDays": 365, "symbolCount": 100 },
     "coreModes": [
         "follow",
         "fade"
@@ -171,7 +173,7 @@
     "noise": 0.05,
     "pfWindow": 15,
     "posCountsVolumeRatio": 0.05,
-    "positionCostPct": 0.15,
+    "positionCostPct": 0.1,
     "rearrange": true,
     "rearrangeGap": 0.22,
     "scanS": 0.2,

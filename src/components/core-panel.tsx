@@ -6,10 +6,12 @@ export function CorePanel({ stats }: { stats: LiveStats | null }) {
   if (!core?.enabled) return null;
   const ev = core.eval;
   const live = core.live;
+  const hour = core.hourSets;
   const facts: [string, string][] = [
     ["Open lots", String(core.openLots ?? 0)],
     ["Symbols", `${core.symbols ?? 0} · ${Math.round((core.stats?.warm ?? 0) * 100)}% warm`],
-    ["Validated Sets", ev ? `${ev.valid} used · ${ev.passed}/${ev.setsTotal} passed` : "first evaluation running"],
+    ["1m–60m Sets", core.minuteSets === false ? "off" : ev ? `${ev.valid} used · ${ev.passed}/${ev.setsTotal} passed` : "first evaluation running"],
+    ["Hourly Sets", !hour?.enabled ? "off" : hour.ready ? `${hour.sets} on ${hour.symbols} coins` : hour.error || "loading history"],
     ["Closed", live ? `${live.n} · win ${live.wr}%` : "0"],
     ["Profit / loss", live?.n ? live.pf.toFixed(2) : "—"],
     ["Net, after costs", live?.n ? `${live.netPct.toFixed(2)}%` : "—"],
@@ -30,6 +32,31 @@ export function CorePanel({ stats }: { stats: LiveStats | null }) {
           </div>
         ))}
       </div>
+      {hour?.enabled && hour.stages.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="font-mono text-xs text-muted">
+              <tr>
+                {["Hourly stage", "Sets", "Orders", "PF", "Passing now"].map((h) => (
+                  <th key={h} className="pb-2 font-medium">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {hour.stages.map((s) => (
+                <tr key={s.stage} className="border-t border-border font-mono">
+                  <td className="py-1.5 pr-3 capitalize">{s.stage}</td>
+                  <td className="py-1.5 pr-3">{s.sets}</td>
+                  <td className="py-1.5 pr-3">{s.orders}</td>
+                  <td className="py-1.5 pr-3">{s.pf.toFixed(2)}</td>
+                  <td className="py-1.5">{s.passing ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-muted">Replayed on past hourly candles, not traded results. Forward results are the closed figures above.</p>
+        </div>
+      ) : null}
       {ev?.stages ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

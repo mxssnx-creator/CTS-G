@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 import core_engine as ce
+import core_hour as ch
 import strategy_core as sc
 
 KLINES = "/openApi/swap/v3/quote/klines"
@@ -63,6 +64,8 @@ class Lot:
     mult: float = 1.0
     level: int = 0
     closing: str = ""
+    entry_hour: int = 0  # hourly Sets only: trail by completed hours, software target
+    trail: float = 0.0  # hourly Sets: trailing distance as a fraction, 0 = fixed stop
 
 
 def _now_ms() -> int:
@@ -104,15 +107,18 @@ class CoreLive:
         on_close: Callable[[Dict[str, Any]], None],
         leverage: Callable[[str], None] = lambda s: None,
         lower_leverage: Callable[[str], bool] = lambda s: False,
+        market: Optional[Callable[..., Dict[str, Any]]] = None,
     ) -> None:
         self.api = api
+        self.market = market or api.public  # candles; orders always go through api
         self.state_path = state_path
         self.tag = tag
         self.symbols_fn = symbols
         self.size = size
         self.fmt_px = fmt_px
         self.fmt_qty = fmt_qty
-        self.price = price
+        # coins outside the host's scan list are priced by the hourly runner
+        self.price = lambda s: price(s) or self.hour.prices.get(s, 0.0)
         self.log = log
         self.on_close = on_close
         self.leverage = leverage
@@ -149,11 +155,18 @@ class CoreLive:
         self.foreign: set = set()
         self._last_minute = 0
         self._block: Optional[ce.BlockOverall] = None
+        self.hour = ch.HourRunner(api, log)
+        self.minute_on = True
+        self._last_hour_check = 0.0
+        # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
+        self.rest: Dict[Tuple[str, str], int] = {}
         self.load_state()
 
     # ------------------------------------------------------------- state
     def load(self, overlay: Dict[str, Any]) -> None:
         self.cfg = ce.CoreConfig.from_overlay(overlay)
+        self.minute_on = bool(overlay.get("coreMinuteSets", True))
+        self.hour.load(overlay, self.cfg.cost)
 
     def load_state(self) -> None:
         try:
@@ -197,7 +210,7 @@ class CoreLive:
                 rows: Dict[int, Tuple[float, ...]] = {}
                 end = now
                 while len(rows) < want:
-                    r = self.api.public(KLINES, {"symbol": symbol, "interval": "1m", "limit": 1440, "endTime": end})
+                    r = self.market(KLINES, {"symbol": symbol, "interval": "1m", "limit": 1440, "endTime": end})
                     got = parse_bars(r.get("data"), now)
                     if not got:
                         break
@@ -210,7 +223,7 @@ class CoreLive:
                     self.bars[symbol] = sc.Bars(*(np.array(col) for col in zip(*a)))
             else:
                 gap = int((now - int(have.t[-1])) // MINUTE) + 2
-                r = self.api.public(KLINES, {"symbol": symbol, "interval": "1m", "limit": max(3, min(1440, gap))})
+                r = self.market(KLINES, {"symbol": symbol, "interval": "1m", "limit": max(3, min(1440, gap))})
                 got = parse_bars(r.get("data"), now)
                 if got:
                     self.bars[symbol] = have.append(got, want)
@@ -256,7 +269,9 @@ class CoreLive:
     def block(self) -> ce.BlockOverall:
         if self._block is None:
             valid = self.result.valid if self.result else []
-            self._block = ce.BlockOverall(self.cfg, valid, self.live_closes[-500:])
+            # hourly lots are their own book: they never feed the 1m Sets' relations
+            closes = [c for c in self.live_closes[-500:] if not c[1].startswith("hour|")]
+            self._block = ce.BlockOverall(self.cfg, valid, closes)
         return self._block
 
     # ------------------------------------------------------------ orders
@@ -308,8 +323,11 @@ class CoreLive:
 
     def room(self) -> int:
         """How many more lots can be given a stop."""
-        if time.time() >= self.capacity_until:
-            self.capacity = 0
+        if self.capacity and time.time() >= self.capacity_until:
+            # probe for more room a few lots at a time: opening a whole batch into
+            # a full account would churn every one of them at a loss
+            self.capacity += 2
+            self.capacity_until = time.time() + 120
         limit = self.cfg.max_lots or 10_000
         if self.capacity_until > time.time():
             limit = min(limit, self.capacity)
@@ -335,14 +353,14 @@ class CoreLive:
             avg, done = float(o.get("avgPrice") or 0) or avg, float(o.get("executedQty") or 0) or done
         return avg or px, done or qty
 
-    def open_lot(self, cand: ce.Candidate) -> Optional[Lot]:
+    def open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
         s, sym = cand.set, cand.symbol
         if self.capacity_until > time.time() and len(self.lots) >= self.capacity:
             return None
-        px = self.price(sym) or float(self.bars[sym].c[-1])
+        px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
         if px <= 0:
             return None
-        mult, level = self.block().multiplier(s, sym, cand.dir)
+        mult, level = (volume, 0) if entry_hour else self.block().multiplier(s, sym, cand.dir)
         with self._size_lock:
             qty = self.size(sym, px, mult)
         if qty <= 0:
@@ -385,7 +403,10 @@ class CoreLive:
             arm=s.arm, give=s.give, opened_ms=now, expires_ms=now + s.hold_min * MINUTE,
             # the bar that contains the fill is partly before it: start with the next one
             last_bar_ms=now // MINUTE * MINUTE, cid=cid, mult=round(mult, 3), level=level,
+            entry_hour=entry_hour, trail=s.give if entry_hour else 0.0,
         )
+        if entry_hour:
+            lot.give = 0.0
         with self.lock:
             self.lots[lot.id] = lot
         lot.sl_oid = self._place_protect(lot, True, lot.stop)
@@ -394,7 +415,7 @@ class CoreLive:
             self.stats["protectFail"] += 1
             self.close_lot(lot, "no-stop")
             return None
-        if lot.tp > 0:
+        if lot.tp > 0 and not entry_hour:
             lot.tp_oid = self._place_protect(lot, False, lot.tp)
         self.stats["entries"] += 1
         self.log(f"CORE OPEN {sym} {side} q={filled} px={avg} sl={lot.stop:.8g} tp={lot.tp:.8g} x{lot.mult} {s.id}")
@@ -465,6 +486,7 @@ class CoreLive:
             if self.lots.pop(lot.id, None) is None:
                 return
             self.live_closes.append((now, lot.set_id, lot.symbol, d, net))
+            self.rest[(lot.symbol, lot.set_id)] = now + 2 * MINUTE
             del self.live_closes[:-2000]
             self._block = None
             self.stats["exits"] += 1
@@ -528,6 +550,9 @@ class CoreLive:
         if now >= lot.expires_ms:
             self.close_lot(lot, "time")
             return
+        if lot.entry_hour:
+            self._manage_hour(lot)
+            return
         b = self.bars.get(lot.symbol)
         if b is None:
             return
@@ -552,6 +577,18 @@ class CoreLive:
             self.close_lot(lot, "sl")
             return
         if (stop - lot.stop) * d > lot.entry * 0.0002:
+            self._move_stop(lot, stop)
+
+    def _manage_hour(self, lot: Lot) -> None:
+        d = 1 if lot.side == "LONG" else -1
+        px = self.price(lot.symbol)
+        if px > 0 and lot.tp > 0 and (px - lot.tp) * d >= 0:
+            self.close_lot(lot, "tp")
+            return
+        if not lot.trail:
+            return
+        stop = self.hour.stop_for(lot.symbol, d, lot.entry, lot.trail, lot.entry_hour)
+        if stop is not None and (stop - lot.stop) * d > lot.entry * 0.0002:
             self._move_stop(lot, stop)
 
     def _move_stop(self, lot: Lot, stop: float) -> None:
@@ -607,7 +644,7 @@ class CoreLive:
             return
         if not lot.sl_oid:
             self._repair_lot(lot)
-        if lot.id in self.lots and lot.tp > 0 and not lot.tp_oid:
+        if lot.id in self.lots and lot.tp > 0 and not lot.tp_oid and not lot.entry_hour:
             lot.tp_oid = self._place_protect(lot, False, lot.tp)
 
     def scan_foreign(self) -> None:
@@ -674,7 +711,7 @@ class CoreLive:
         todo = []
         for c in cands:  # best score first
             key = (c.symbol, c.set.id)
-            if key in held or self.last_signal_bar.get(key) == c.bar_ms:
+            if key in held or self.last_signal_bar.get(key) == c.bar_ms or _now_ms() < self.rest.get(key, 0):
                 continue
             self.last_signal_bar[key] = c.bar_ms
             if time.time() < self.cool.get(c.symbol, 0):
@@ -687,6 +724,19 @@ class CoreLive:
         self.block()  # build the shared relation tapes once, before the workers
         self._each("open", self.open_lot, todo)
 
+    def enter_hour(self, allow: bool) -> None:
+        if self.hour.enabled or any(l.entry_hour for l in list(self.lots.values())):
+            self.hour.refresh_prices(max_age=5.0)
+        due = self.hour.tick(list(self.symbols_fn()), _now_ms())
+        if self.hour.book is not None:
+            self._each("manage", self._manage_hour, [l for l in list(self.lots.values()) if l.entry_hour])
+        if not (allow and due):
+            return
+        todo = [x for x in due if (x[0].symbol, "LONG" if x[0].dir > 0 else "SHORT") not in self.foreign
+                and time.time() >= self.cool.get(x[0].symbol, 0)]
+        self.log(f"HOUR entries: {len(todo)} lots")
+        self._each("open", lambda x: self.open_lot(*x), todo[: self.room()])
+
     # --------------------------------------------------------------- loop
     def step(self, allow_entries: bool = True) -> None:
         """One pass; call it about every second from a single thread."""
@@ -695,7 +745,13 @@ class CoreLive:
         if time.time() - self._last_positions >= 20:
             self._last_positions = time.time()
             self.scan_foreign()
-        if minute != self._last_minute and now % MINUTE >= 1500 and self._refresh is None:
+        minute_work = self.minute_on or any(not l.entry_hour for l in list(self.lots.values()))
+        if time.time() - self._last_hour_check >= 5:
+            self._last_hour_check = time.time()
+            self.enter_hour(allow_entries)
+        if not minute_work:
+            self.manage()  # time exits of the hourly lots
+        if minute_work and minute != self._last_minute and now % MINUTE >= 1500 and self._refresh is None:
             self._last_minute = minute
             self._refresh = self._candles.submit(self.refresh_bars)
         if self._refresh is not None and self._refresh.done():
@@ -703,11 +759,12 @@ class CoreLive:
             if done.exception() is not None:
                 self._err("candles", done.exception())
             self.manage()
-            if allow_entries:
+            if allow_entries and self.minute_on:
                 self.enter()
             if len(self.last_signal_bar) > 4000:
                 self.last_signal_bar = {k: v for k, v in self.last_signal_bar.items() if v > now - 120 * MINUTE}
-        self.evaluate_tick()
+        if self.minute_on:
+            self.evaluate_tick()
         self.repair()
         if time.time() - self._last_sync >= 5:
             self._last_sync = time.time()
@@ -731,7 +788,9 @@ class CoreLive:
                        "topPerRange": self.cfg.top_per_range,
                        "refreshS": self.cfg.refresh_s, "historyMin": self.cfg.history_min,
                        "blockRatio": self.cfg.block_ratio, "blockMinLevel": self.cfg.block_min_level},
-            "eval": ce.summary(self.result) if self.result else None,
+            "eval": ce.summary(self.result) if self.result and self.minute_on else None,
+            "minuteSets": self.minute_on,
+            "hourSets": self.hour.snapshot(),
         }
         closes = self.live_closes
         nets = [x[4] for x in closes]

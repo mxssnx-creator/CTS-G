@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Live side of the hourly volume-shock Sets (hour_book.py, ported from branch
+Stable-02-01-03#).
+
+The book is the single source of the rule: warmed on the exchange's hourly
+history, then stepped once per completed hour. Orders it marks executable open
+as core lots. Orders of one symbol, side and stop opening on the same hour have
+identical exits, so they open as one lot with their volumes added.
+"""
+from __future__ import annotations
+
+import json
+import math
+import multiprocessing as mp
+import threading
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+import core_engine as ce
+import hour_book as hb
+
+KLINES = "/openApi/swap/v3/quote/klines"
+TICKER = "/openApi/swap/v2/quote/ticker"
+HOUR_MS = 3_600_000
+# Signals are read from the real market whatever host the orders go to: the demo
+# venue's candles are not the market's. Public data, no key is ever sent here.
+MARKET = "https://open-api.bingx.com"
+
+
+def market_get(path: str, params: Dict[str, Any], tries: int = 4) -> Dict[str, Any]:
+    url = f"{MARKET}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                body = json.load(r)
+            if body.get("code") == 0:
+                return body
+        except Exception:
+            pass
+        time.sleep(1.0 + i)
+    return {}
+ENTRY_WINDOW_MS = 10 * 60_000  # an hour's signal is only traded this long after its close
+
+
+def rows_of(data: Any, now_ms: int) -> List[List[float]]:
+    """Klines payload -> closed [hour, open, high, low, close, volume], sorted."""
+    out = {}
+    for k in data or []:
+        try:
+            t = int(k["time"])
+            if t + HOUR_MS > now_ms:
+                continue
+            out[t // HOUR_MS] = [t // HOUR_MS, float(k["open"]), float(k["high"]), float(k["low"]),
+                                 float(k["close"]), float(k["volume"])]
+        except Exception:
+            continue
+    return [out[h] for h in sorted(out)]
+
+
+def by_volume(data: Any, count: int) -> List[str]:
+    """Ticker payload -> the crypto USDT perpetuals with the most turnover."""
+    rows = []
+    for t in data or []:
+        try:
+            s = str(t["symbol"])
+            # NC... are tokenised stocks, FX and metals: they trade sessions
+            if s.endswith("-USDT") and not s.startswith("NC") and s != "USDC-USDT":
+                rows.append((float(t.get("quoteVolume") or 0), s))
+        except Exception:
+            continue
+    return [s for _, s in sorted(rows, reverse=True)[:count]]
+
+
+def warm_book(cfg: Dict[str, Any], cost: float, history: Dict[str, List[List[float]]]) -> Tuple[Any, Dict[str, Any]]:
+    """Runs in its own process: replay the history into a fresh book."""
+    book = hb.HourBook(cfg, cost=cost)
+    hb.replay(book, history)
+    return book, book.report()
+
+
+class HourRunner:
+    def __init__(self, api: Any, log: Callable[[str], None], market: Callable[..., Dict[str, Any]] = market_get) -> None:
+        self.api = api  # the trading host: prices of open positions
+        self.market = market
+        self.log = log
+        self.cfg: Dict[str, Any] = {}
+        self.cost = 0.001
+        self.days = 365
+        self.book: Optional[hb.HourBook] = None
+        self.report: Dict[str, Any] = {}
+        self.error = ""
+        self._warming: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
+        self._retry_at = 0.0
+        self.prices: Dict[str, float] = {}
+        self._prices_at = 0.0
+        self._universe: List[str] = []
+        self._universe_at = 0.0
+        self._io = ThreadPoolExecutor(max_workers=4, thread_name_prefix="core-hour")
+
+    def load(self, overlay: Dict[str, Any], cost: float) -> None:
+        raw = overlay.get("hourSets")
+        cfg = dict(raw) if isinstance(raw, dict) else {}
+        days = int(max(60, min(730, float(cfg.get("historyDays") or 365))))
+        if (cfg, cost, days) != (self.cfg, self.cost, self.days):
+            self.cfg, self.cost, self.days, self.book = cfg, cost, days, None
+
+    @property
+    def enabled(self) -> bool:
+        return self.cfg.get("enabled") is True
+
+    def universe(self, fallback: Sequence[str]) -> List[str]:
+        """The rule was measured on the high-turnover coins; on a volatility
+        ranked list the same year reads below 1. So it picks its own, daily."""
+        count = int(self.cfg.get("symbolCount") or 0)
+        if count <= 0:
+            return list(fallback)
+        if time.time() - self._universe_at > (86_400 if self._universe else 60):
+            self._universe_at = time.time()
+            got = by_volume(self.market(TICKER, {}).get("data"), count)
+            if got:
+                self._universe = got
+        return self._universe
+
+    def refresh_prices(self, max_age: float = 0.0) -> None:
+        """One ticker call prices every coin the scan list does not stream."""
+        if max_age and time.time() - self._prices_at < max_age:
+            return
+        self._prices_at = time.time()
+        data = self.api.public(TICKER, {}).get("data") or []
+        for t in data:
+            try:
+                self.prices[str(t["symbol"])] = float(t.get("lastPrice") or 0)
+            except Exception:
+                continue
+
+    # ------------------------------------------------------------ history
+    def fetch(self, symbol: str, hours: int, now_ms: int) -> List[List[float]]:
+        rows: Dict[int, List[float]] = {}
+        end = now_ms
+        while len(rows) < hours:
+            r = self.market(KLINES, {"symbol": symbol, "interval": "1h", "limit": min(1440, hours + 2), "endTime": end})
+            got = rows_of(r.get("data"), now_ms)
+            if not got or all(x[0] in rows for x in got):
+                break
+            rows.update({x[0]: x for x in got})
+            end = got[0][0] * HOUR_MS - 1
+        out = [rows[h] for h in sorted(rows)][-hours:]
+        # a missing hour is flat at the close before it, as in the replay
+        return hb.hourly([[r[0] * HOUR_MS, *r[1:]] for r in out]) if out else []
+
+    def _warm(self, symbols: Sequence[str]) -> None:
+        try:
+            now = int(time.time() * 1000)
+            got = dict(zip(symbols, self._io.map(lambda s: self.fetch(s, self.days * 24, now), symbols)))
+            history = {s: rows for s, rows in got.items() if rows}
+            if len(history) < max(1, len(symbols) // 2):
+                raise RuntimeError(f"history for only {len(history)}/{len(symbols)} symbols")
+            cfg, cost = dict(self.cfg), self.cost
+            with ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as pool:
+                book, report = pool.submit(warm_book, cfg, cost, history).result(timeout=900)
+            with self._lock:
+                self.book, self.report, self.error = book, report, ""
+            self.log(f"HOUR warm: {len(history)} symbols, {self.days}d, {len(book.sets)} sets")
+        except Exception as exc:
+            self.error = f"warm: {str(exc)[:180]}"
+            self._retry_at = time.time() + 300
+            self.log(f"HOUR {self.error}")
+
+    # --------------------------------------------------------------- step
+    def due(self, now_ms: int) -> bool:
+        return self.book is not None and self.book.hour < now_ms // HOUR_MS - 1 and now_ms % HOUR_MS >= 20_000
+
+    def tick(self, symbols: Sequence[str], now_ms: int) -> List[Tuple[ce.Candidate, float, int]]:
+        """Warm up in the background; after each completed hour return the
+        (candidate, volume, entry hour) entries due now."""
+        if not self.enabled:
+            return []
+        symbols = self.universe(symbols)
+        if not symbols:
+            return []
+        if self.book is None:
+            if (self._warming is None or not self._warming.is_alive()) and time.time() >= self._retry_at:
+                self._warming = threading.Thread(target=self._warm, args=(list(symbols),), daemon=True)
+                self._warming.start()
+            return []
+        if not self.due(now_ms):
+            return []
+        book, last = self.book, now_ms // HOUR_MS - 1
+        names = list(dict.fromkeys(list(symbols) + [s for s in list(book.bars) if book.holds(s)]))
+
+        def recent(symbol: str) -> Tuple[str, List[List[float]]]:
+            have = book.last.get(symbol, -1)
+            need = self.days * 24 if have < 0 else last - have + 2
+            return symbol, self.fetch(symbol, max(3, min(need, self.days * 24)), now_ms)
+
+        got = dict(self._io.map(recent, names))
+        for symbol, rows in got.items():
+            if rows and book.last.get(symbol, -1) < book.hour:  # new or back after a gap
+                book.seed(symbol, [r for r in rows if r[0] <= book.hour])
+        opened: List[Any] = []
+        for hour in range(book.hour + 1, last + 1):
+            candles = {s: r[1:] for s, rows in got.items() for r in rows if r[0] == hour}
+            if not candles:
+                break
+            fresh, _ = book.step(hour, candles, enter=set(symbols))
+            if hour == last:
+                opened = fresh
+        self.report = book.report()
+        if now_ms - (last + 1) * HOUR_MS > ENTRY_WINDOW_MS:
+            return []
+        return self.bundles(book, book.executable(opened), last)
+
+    @staticmethod
+    def bundles(book: Any, orders: Sequence[Any], hour: int) -> List[Tuple[ce.Candidate, float, int]]:
+        groups: Dict[Tuple[str, int, float, int], List[Any]] = {}
+        for o in orders:
+            s = book.sets[o.set_i]
+            groups.setdefault((o.symbol, s.side, s.stop, s.step), []).append(o)
+        out = []
+        for (symbol, side, stop, step), rows in groups.items():
+            s = book.sets[rows[0].set_i]
+            target = s.target / 100 if s.target else book.target[side]
+            more = f"+{len(rows) - 1}" if len(rows) > 1 else ""
+            vs = ce.ValidSet(
+                id=f"hour|{s.id}{more}|{hour}", ind=s.pack, lane=60, mode="fade" if s.fade else "follow", spec="",
+                step=step, tp=0.0 if math.isinf(target) else target, sl=stop / 100, arm=0.0,
+                give=0.0 if step else stop / 100, hold_min=s.hold * 60, score=float(sum(o.volume for o in rows)),
+                n=0, pf_long=0.0, avg_long=0.0,
+            )
+            out.append((ce.Candidate(symbol, side, vs, hour * HOUR_MS), float(sum(o.volume for o in rows)), hour))
+        out.sort(key=lambda x: -x[1])
+        return out
+
+    def stop_for(self, symbol: str, side: int, entry: float, stop_frac: float, entry_hour: int) -> Optional[float]:
+        """The trailing stop after the hours completed since the entry candle."""
+        book = self.book
+        if book is None or symbol not in book.bars:
+            return None
+        candles = book.last.get(symbol, -1) - entry_hour
+        closes = book.bars[symbol][3]
+        if candles <= 0 or candles >= len(closes):
+            return None
+        # moves are measured on the market's candles from the signal close and
+        # applied to the fill price, which on a demo venue can sit elsewhere
+        ref = closes[-candles - 1]
+        return hb.stop_price(ref, side, stop_frac * 100, book.bars[symbol], candles) * (entry / ref)
+
+    def snapshot(self) -> Dict[str, Any]:
+        rep = self.report or {}
+        return {"enabled": self.enabled, "ready": self.book is not None, "error": self.error,
+                "symbols": rep.get("symbols", 0), "sets": rep.get("sets", 0), "hour": rep.get("hour", 0),
+                "stages": rep.get("stages", []), "openPaper": rep.get("open", 0),
+                "hours": rep.get("hours", 0), "hoursPositive": rep.get("hoursPositive", 0)}

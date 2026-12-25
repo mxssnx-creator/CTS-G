@@ -255,7 +255,7 @@ function SettingsPage() {
                   max={1}
                   step={0.01}
                   unit="%"
-                  hint="Default 0.15%. Deducted once from the gross move before R."
+                  hint="Default 0.1%. Deducted once from the gross move before R."
                   onChange={(v) => patch("positionCostPct", v)}
                 />
                 <Slider
@@ -649,6 +649,10 @@ function SettingsPage() {
               >
                 <Grid>
                   <EnableSlider label="Core enabled" on={overlay.coreEnabled} onChange={(v) => patch("coreEnabled", v)} />
+                  <EnableSlider label="Hourly volume-shock Sets" on={overlay.hourSets.enabled} onChange={(v) => patch("hourSets", { ...overlay.hourSets, enabled: v })} />
+                  <Num label="Hourly Sets · coins" value={overlay.hourSets.symbolCount} min={0} max={300} step={10} hint="Most traded by 24h volume · 0 = scan list" onChange={(v) => patch("hourSets", { ...overlay.hourSets, symbolCount: v })} />
+                  <Num label="Hourly Sets · history" value={overlay.hourSets.historyDays} min={60} max={730} step={5} unit="days" onChange={(v) => patch("hourSets", { ...overlay.hourSets, historyDays: v })} />
+                  <EnableSlider label="1m–60m candle Sets" on={overlay.coreMinuteSets} onChange={(v) => patch("coreMinuteSets", v)} />
                   {[1, 5, 15, 60].map((m) => (
                     <Toggle
                       key={m}

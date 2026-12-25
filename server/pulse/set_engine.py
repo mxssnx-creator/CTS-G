@@ -1509,7 +1509,7 @@ def self_test() -> List[Tuple[str, bool, str]]:
             "histEnabled": True, "setPfWindow": 15, "setDeactN": 25, "setMinPf": 1.0,
             "setMinSamples": 5, "setAutoDeact": False, "setMinStep": 3, "setStepMax": 3,
             "stratIndications": False, "stratGeneral": True, "slToTpRatios": [0.6],
-            "trailArmMin": 0.3, "trailArmMax": 0.3,
+            "trailArmMin": 0.3, "trailArmMax": 0.3, "positionCostPct": 0.15,  # the hand-computed figures below
         }
     )
     wst = next(x for x in w.sets.values() if x.kind == "base")
@@ -1533,7 +1533,7 @@ def self_test() -> List[Tuple[str, bool, str]]:
     g2 = SetBook()
     g2.load(
         {
-            "histEnabled": True, "setPfWindow": 15, "setDeactN": 25, "setMinPf": 1.20,
+            "histEnabled": True, "setPfWindow": 15, "setDeactN": 25, "setMinPf": 1.20, "positionCostPct": 0.15,
             "setMinSamples": 8, "setAutoDeact": True, "setMinStep": 3, "setStepMax": 3,
             "stratIndications": False, "stratGeneral": True, "slToTpRatios": [0.6, 0.9],
             "trailArmMin": 0.3, "trailArmMax": 0.3,

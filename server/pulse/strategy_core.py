@@ -12,7 +12,7 @@ rule (TP step, SL ratio, trail, hold). A *Set* is stream x config and keeps its
 own independent tape.
 
 TP step s means the target clears the round trip cost and then s cost units:
-    TP = cost * (1 + s)          (cost 0.15%: step 1 = 0.30%, step 6 = 1.05%)
+    TP = cost * (1 + s)          (cost 0.1%: step 1 = 0.20%, step 6 = 0.70%)
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-COST_DEFAULT = 0.0015  # fraction, round trip incl. slippage allowance
+COST_DEFAULT = 0.001  # fraction, round trip incl. slippage allowance
 MIN_SL = 0.002
 
 # --------------------------------------------------------------------- kernel

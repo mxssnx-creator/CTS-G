@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
 import core_engine as ce  # noqa: E402
+import hour_book as hb  # noqa: E402
 import core_live as cl  # noqa: E402
 import strategy_core as sc  # noqa: E402
 
@@ -260,8 +261,35 @@ def block_levels() -> None:
     check("losing relations never raise volume", ce.BlockOverall(cfg, [s]).multiplier(s, "AAA-USDT", 1) == (1.0, 0))
 
 
+def hourly_lot() -> None:
+    """A lot of the hourly Sets: no resting target, stop trails by completed
+    hours in percentage moves from the fill (a demo venue's price can differ)."""
+    with tempfile.TemporaryDirectory() as d:
+        ex, closed = FakeExchange(), []
+        core = make(ex, os.path.join(d, "lots.json"), closed)
+        book = hb.HourBook({"enabled": True})
+        book.seed("AAA-USDT", [[h, 50.0, 50.0, 50.0, 50.0, 1.0] for h in range(10)])
+        core.hour.book = book
+        vs = ce.ValidSet(id="hour|x|9", ind="hour-x", lane=60, mode="follow", spec="", step=0, tp=1.0, sl=0.05, arm=0.0,
+                         give=0.05, hold_min=600, score=2.0, n=0, pf_long=0.0, avg_long=0.0)
+        lot = core.open_lot(ce.Candidate("AAA-USDT", 1, vs, 9), 2.0, 9)
+        types = [o["type"] for o in ex.orders.values()]
+        check("an hourly lot gets a stop and no resting target", lot is not None and lot.qty == 2.0
+              and types.count("STOP_MARKET") == 1 and "LIMIT" not in types and abs(lot.stop - 95.0) < 1e-6)
+        book.step(10, {"AAA-USDT": [50.0, 55.0, 50.0, 54.0, 1.0]})  # +10 % on the market
+        ex.px = 108.0
+        core._manage_hour(lot)
+        check("its stop trails the market move applied to the fill", abs(lot.stop - 105.0) < 1e-6, f"{lot.stop}")
+        ex.px = 201.0
+        core._manage_hour(lot)
+        check("the outer target closes it", not core.lots and closed and closed[-1]["reason"] == "tp")
+        check("hourly closes stay out of the candle Sets' relations", not core.block().tapes)
+        core.close()
+
+
 if __name__ == "__main__":
     exit_parity()
+    hourly_lot()
     no_lookahead()
     independence()
     block_levels()

@@ -82,7 +82,7 @@ class CoreConfig:
             return got or default
 
         c.enabled = bool(ov.get("coreEnabled", True))
-        cost = num("positionCostPct", 0.15, 0.0, 2.0)
+        cost = num("positionCostPct", 0.1, 0.0, 2.0)
         c.cost = max(0.0002, cost / 100.0 if cost > 0.01 else cost)
         c.lanes = pick("coreLanes", c.lanes, sc.LANES)
         c.indications = pick("coreIndications", c.indications, sc.INDICATIONS)

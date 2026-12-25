@@ -1,0 +1,544 @@
+"""Volume-shock Sets on hourly candles (owner 2026-12-24: "new sources ... high PF", "each stage its own Sets", "all lanes independent").
+
+The signal: an hourly candle whose turnover is a multiple of its own 7-day mean closes out of a channel, out of a Bollinger band, or after a move of several standard
+deviations. The trade follows it. Each Set is one signal x turnover multiple x stop distance x direction. Its stop trails from the entry on, once per completed
+hourly candle; an outer target (+100 % long, 50 % short) and a time exit close what is left.
+
+Stages. A Set's orders over all symbols form its Base tape. An order opened while the Base lane passes also enters the Main Set, one opened while the Main lane passes too
+enters the Real Set, and so on: every stage judges the closed orders of its own Set only. A lane is a last-N window; on these signals the delivered PF rises when the window
+was WEAK (`below`: PF under the bound) and falls when it was strong (measured on 80 symbols and two years, docs/verification/volume-shock-20261224.md), so the shipped lanes
+ask for a weak window. `atLeast` lanes are the usual rule. A window that is not full gives no verdict, like the stage grid.
+
+Block add (owner 2026-12-25: on by default). The first candle that closes `block.at` (1.5) stop distances in favour of an open Exec order adds `block.volume` (1) order's volume at
+that close; the add has the order's stop, target and time exit. No stage reads it: the lanes judge the orders themselves.
+
+Frames (owner 2026-12-25: "niedrigste timeframes ... high frequency"). The same rule on candles of `tf` minutes, each frame its own book with its own Sets, distances and holding
+time (in candles); `modes` "fade" trades against the shock, a Set of its own. Every "hour" below is a candle's index (its open time over its length).
+`steps` (TP steps of 0.1 %, the cost on top) x `slRatios` add Sets with a fixed target and a fixed stop beside the trailing distances (`stops`).
+
+Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
+passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
+its own (`Order.volume` counts them; they share entry, stop and exit).
+
+Scope (`by` of a lane). A window reads the results of its own Set; `by` lets a stage of a path judge by another configuration scope instead: the symbol, the symbol and direction,
+the stop distance and direction ... always only orders of this path's own tape of that stage.
+
+Block rounds (`rounds`). The Exec results of a group (or those of an earlier stage, `from`) form blocks of `n`; a losing block raises the volume of the group's next Exec orders by one more volume, up to `levels`, until
+the group's results since then are back at zero. Counted on paper results of one volume, so a raise never feeds itself. Each entry of `rounds` is its own procedure.
+
+One streaming path for the history, the simulator and the engine: `HourBook.step(hour, candles)` first closes and trails the open paper orders on that candle, then decides the
+new ones at its close from orders that had closed on EARLIER candles. Pure Python, no clock, no I/O."""
+from __future__ import annotations
+
+import math
+from collections import deque
+from typing import Any, Deque, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
+
+PREFIX = "hour-"
+WARMUP = 721                     # candles a symbol needs before its first signal
+KEEP = 900                       # candles kept per symbol
+MEAN_N = 168                     # the turnover mean: the 7 days before the candle
+FRAMES = (1, 3, 5, 15, 30, 60)   # minutes a candle
+SIGNALS: Tuple[Tuple[str, int, float], ...] = (
+    *(("channel", k, 0.0) for k in (24, 48, 96, 168, 336, 720)),
+    *(("boll", k, q) for k in (20, 50, 100, 200) for q in (2.5, 3.0)),
+    *(("move", k, q) for k in (1, 3, 6, 24) for q in (2.0, 3.0, 5.0)),
+)
+STOPS: Dict[float, int] = {3.0: 240, 5.0: 480, 8.0: 720, 12.0: 720}      # trailing stop distance in percent: hours it may be held
+TARGET = {1: 1.0, -1: 0.5}       # the outer exit, far beyond the trail: live needs a target order on the venue, so the rule has the same one
+VOLUMES = (5.0, 8.0)
+LANES: Tuple[Tuple[Tuple[Any, ...], ...], ...] = (((30, 1.0, True),), ((15, 1.0, True),), ((15, 1.0, True),))       # n, bound, below[, pause, next]
+FRAME_HOLD = 240                 # candles a Set of a shorter frame may be held
+BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many stop distances in its favour, in volumes of the order
+SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all")
+STAGE_NAMES = ("base", "main", "real", "exec", "end")
+
+
+class HourSet(NamedTuple):
+    signal: int
+    volume: float
+    stop: float                  # percent
+    hold: int                    # hours
+    side: int
+    fade: bool = False           # against the shock
+    tf: int = 60
+    step: int = 0                # a TP step: its target and stop stand still; 0 = the stop trails
+    target: float = 0.0          # percent
+    ratio: float = 0.0
+
+    @property
+    def pack(self) -> str:
+        kind, k, q = SIGNALS[self.signal]
+        return (PREFIX if self.tf == 60 else f"m{self.tf}-") + f"{kind}{k}" + (f"x{q:g}" if q else "") + ("-fade" if self.fade else "")
+
+    @property
+    def id(self) -> str:
+        return f"{self.pack}:{'L' if self.side > 0 else 'S'}:{label(self.tf)}:v{self.volume:g}:" + (f"st{self.step}r{self.ratio:g}" if self.step else f"tr{self.stop:g}")
+
+
+def label(tf: int) -> str:
+    return "1h" if tf == 60 else f"{tf}m"
+
+
+class Order:
+    __slots__ = ("set_i", "symbol", "entry_hour", "entry", "best", "level", "end", "stage", "add", "add_hour", "levels", "volume")
+
+    def __init__(self, set_i: int, symbol: str, hour: int, price: float, stop: float, hold: int, levels: Tuple[int, ...], volume: int) -> None:
+        self.set_i, self.symbol, self.entry_hour, self.entry, self.best, self.level, self.end = set_i, symbol, hour, price, 0.0, -stop, hour + hold
+        self.stage, self.levels, self.volume = levels[0], levels, volume   # stages passed on the first path, on every path, and the volumes: one per path that passed, times the rounds
+        self.add_hour = -1
+        self.add = 0.0                                                # the price of its Block add, 0 = none yet
+
+
+class Closed(NamedTuple):
+    set_i: int
+    symbol: str
+    entry_hour: int
+    exit_hour: int
+    net: float
+    stage: int                   # how many stages had passed at the entry: 0 = a Base order only, 3 = also in the Exec tape
+    reason: str
+    add: Optional[float] = None  # the net result of its Block add per unit, None = none was made
+    add_hour: int = -1
+    volume: int = 0              # the Exec orders it stands for: one per path that passed at the entry
+
+
+SCALE_I = 1 << 110
+SCALE = float(SCALE_I)
+
+
+class _Lane:
+    """One last-N window of one stage's Set: running sums over its newest n closed orders. After a failed window `pause` results are not judged; a passed one holds for `next`."""
+    __slots__ = ("n", "bound", "below", "pause", "next", "rows", "gain", "loss", "open", "left", "up", "down")
+
+    def __init__(self, n: int, bound: float, below: bool, pause: int = 0, next: int = 1) -> None:
+        self.n, self.bound, self.below, self.pause, self.next, self.rows, self.gain, self.loss, self.open, self.left = n, bound, below, pause, next, deque(), 0.0, 0.0, False, 0
+        self.up = self.down = 0
+
+    def push(self, net: float) -> None:
+        x = int(net * SCALE)                                          # exact sums at any window length: the float of the whole number is the correctly rounded sum, as fsum gives it
+        self.rows.append(x)
+        if x > 0:
+            self.up += x
+        else:
+            self.down -= x
+        if len(self.rows) > self.n:
+            x = self.rows.popleft()
+            if x > 0:
+                self.up -= x
+            else:
+                self.down += x
+        self.gain, self.loss = self.up / SCALE_I, self.down / SCALE_I
+        if self.left:
+            self.left -= 1
+        elif len(self.rows) >= self.n:
+            weak = self.gain < self.bound * self.loss
+            self.open = weak if self.below else not weak and self.gain > 0
+            self.left = self.next - 1 if self.open else self.pause
+
+    def passes(self) -> bool:
+        return self.open
+
+
+class _Round:
+    """One Block procedure of one group: blocks of n closed Exec results in a row."""
+    __slots__ = ("n", "top", "count", "sum", "net", "level")
+
+    def __init__(self, n: int, top: int) -> None:
+        self.n, self.top, self.count, self.sum, self.net, self.level = n, top, 0, 0.0, 0.0, 0
+
+    def push(self, net: float) -> None:
+        self.sum += net
+        self.count += 1
+        if self.level:
+            self.net += net
+            if self.net >= 0:                                         # recovered: the volume of one, and a new block
+                self.level, self.net, self.sum, self.count = 0, 0.0, 0.0, 0
+                return
+        if self.count == self.n:
+            if self.sum < 0:
+                if not self.level:
+                    self.net = self.sum
+                self.level = min(self.top, self.level + 1)
+            self.sum, self.count = 0.0, 0
+
+
+def rounds_of(raw: Any) -> Tuple[Tuple[str, int, int, str], ...]:
+    """[{"by": "stop+side", "n": 12, "levels": 3, "from": "main"}, ...] as (scope, block length, highest level, the stage whose results count); unreadable entries are left out."""
+    out = []
+    for row in raw if isinstance(raw, (list, tuple)) else (raw,):
+        if isinstance(row, dict) and row.get("enabled") is not False and row.get("by") in SCOPES and type(row.get("n")) is int and 1 <= row["n"] <= 100:
+            top = row.get("levels")
+            out.append((row["by"], row["n"], top if type(top) is int and 1 <= top <= 5 else 1, row.get("from") if row.get("from") in STAGE_NAMES[:4] else "exec"))
+    return tuple(dict.fromkeys(out))[:6]
+
+
+def lanes_of(raw: Any, default: Any = LANES) -> Tuple[Tuple[Tuple[Any, ...], ...], ...]:
+    """[[{"n": 30, "below": 1.0}], [{"n": 15, "below": 1.0, "pause": 2, "next": 4}, {"n": 20, "atLeast": 1.2}], ...]: the lanes of Base, Main, Real (a stage passes when any does). A fourth
+    entry is the End window on the Exec Set's own results: only what passes it too is traded."""
+    if not isinstance(raw, (list, tuple)):
+        return default
+    out = []
+    for stage in raw[:4]:
+        lanes = []
+        for lane in stage if isinstance(stage, (list, tuple)) else (stage,):
+            if not isinstance(lane, dict):
+                continue
+            below = "below" in lane
+            n, bound = lane.get("n"), lane.get("below") if below else lane.get("atLeast", 1.0)
+            if type(n) is int and 1 <= n <= 5000 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10:
+                pause, follow = lane.get("pause", 0), lane.get("next", 1)
+                extra = (pause if type(pause) is int and 0 <= pause <= 50 else 0, follow if type(follow) is int and 1 <= follow <= 50 else 1)
+                by = lane.get("by") if lane.get("by") in SCOPES[1:] else None
+                lanes.append((n, float(bound), below) + (extra if extra != (0, 1) or by else ()) + ((by,) if by else ()))
+        if not lanes:
+            return default
+        out.append(tuple(dict.fromkeys(lanes)))
+    return tuple(out) or default
+
+
+def paths_of(cfg: Dict[str, Any]) -> Tuple[Tuple[Tuple[Tuple[Any, ...], ...], ...], ...]:
+    """The first chain (`lanes`) and the parallel ones (`paths`), each once; a path that cannot be read is left out, never a silent copy of the default."""
+    out = [lanes_of(cfg.get("lanes"))]
+    for raw in cfg.get("paths") if isinstance(cfg.get("paths"), (list, tuple)) else ():
+        path = lanes_of(raw, None)
+        if path and path not in out:
+            out.append(path)
+    return tuple(out[:8])
+
+
+def hold_of(stop: float, tf: int = 60) -> int:
+    if tf != 60:
+        return FRAME_HOLD
+    return STOPS.get(stop) or min(720, int(round(96 * stop)))
+
+
+def block_of(raw: Any) -> Tuple[float, int]:
+    """(stop distances, volumes) of the Block add; absent = the default, false = (0, 0)."""
+    if raw is False or isinstance(raw, dict) and raw.get("enabled") is False:
+        return 0.0, 0
+    cfg = raw if isinstance(raw, dict) else {}
+    at, volume = cfg.get("at"), cfg.get("volume")
+    return (float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0.25 <= at <= 10 else BLOCK[0]), (volume if type(volume) is int and 1 <= volume <= 3 else BLOCK[1])
+
+
+def _numbers(raw: Any, default: Sequence[float], lo: float, hi: float) -> Tuple[float, ...]:
+    if not isinstance(raw, (list, tuple)):
+        return tuple(default)
+    kept = sorted({float(v) for v in raw if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi})
+    return tuple(kept) or tuple(default)
+
+
+class HourBook:
+    def __init__(self, raw: Any = None, cost: float = 0.0012) -> None:
+        cfg = raw if isinstance(raw, dict) else {}
+        self.enabled = cfg.get("enabled") is True
+        self.cost = float(cost)
+        self.target = {1: math.inf, -1: math.inf} if cfg.get("target") is False else dict(TARGET)
+        self.volumes = _numbers(cfg.get("volumes"), VOLUMES, 1.0, 100.0)
+        steps = [int(x) for x in _numbers(cfg.get("steps"), (), 1, 50)]
+        stops = () if steps and cfg.get("stops") == [] else _numbers(cfg.get("stops"), tuple(STOPS), 0.3, 30.0)
+        off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
+        self.tf = cfg.get("tf") if cfg.get("tf") in FRAMES else 60
+        self.mean_n = max(MEAN_N, 10080 // self.tf)                    # seven days
+        self.keep, self.warmup = max(KEEP, self.mean_n + 30), max(WARMUP, self.mean_n + 1)
+        modes = [m for m in ("follow", "fade") if m in cfg["modes"]] if isinstance(cfg.get("modes"), (list, tuple)) else []
+        self.paths = paths_of(cfg)
+        self.lanes = self.paths[0]
+        self.block = block_of(cfg.get("block"))
+        exits = [(x, 0, 0.0, 0.0) for x in stops]
+        for n in steps:
+            goal = round(n * 0.1 + self.cost * 100, 4)                 # the cost is on top: step 1 delivers 0.1 % net
+            exits += [(round(max(goal * r, 200 * self.cost), 4), n, goal, r) for r in _numbers(cfg.get("slRatios"), (1.0,), 0.25, 5.0)]
+        self.sets: List[HourSet] = [s for i in range(len(SIGNALS)) for v in self.volumes for x, n, goal, r in exits for side in (1, -1) for mode in modes or ("follow",)
+                                    for s in (HourSet(i, v, x, hold_of(x, self.tf), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        self.by_id = {s.id: i for i, s in enumerate(self.sets)}
+        self._of: Dict[Tuple[int, int], List[int]] = {}
+        for i, s in enumerate(self.sets):
+            self._of.setdefault((s.signal, -s.side if s.fade else s.side), []).append(i)
+        self._signals = sorted({s.signal for s in self.sets})
+        self.hour = -1
+        self.bars: Dict[str, Tuple[List[float], ...]] = {}            # symbol -> open, high, low, close, turnover (newest KEEP candles)
+        self.count: Dict[str, int] = {}
+        self.last: Dict[str, int] = {}                                 # the newest candle's hour per symbol
+        self._turn: Dict[str, Tuple[int, int]] = {}                    # symbol -> candle count, the turnover sum before that candle
+        self._open: Dict[str, Dict[int, Order]] = {}
+        self.rounds = rounds_of(cfg.get("rounds"))
+        self._groups: Dict[Any, List[_Lane]] = {}                      # (path, stage, scope key per lane) -> its windows
+        self._rounds: Dict[Any, _Round] = {}
+        self._scoped = [[tuple(lane[5] if len(lane) > 5 else "set" for lane in stage) for stage in path] for path in self.paths]
+        self._totals: List[List[List[List[float]]]] = [[[[0, 0.0, 0.0] for _ in range(len(path) + 1)] for path in self.paths] for _ in self.sets]     # per tape: orders, gains, losses
+        self.totals: List[List[List[float]]] = [t[0] for t in self._totals]
+        self.adds: List[Order] = []                                   # the orders whose Block add opens at the newest candle's close
+        self.added = [0, 0.0, 0.0]                                    # closed adds, their gains and losses (in volumes of an order)
+        self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
+
+    # ---- signals ----------------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _direction(signal: int, bars: Tuple[List[float], ...], at: int, sd: Dict[int, float]) -> int:
+        """The state of one signal at candle `at` (an index into the kept candles)."""
+        kind, k, q = SIGNALS[signal]
+        _, high, low, close, _ = bars
+        c = close[at]
+        if kind == "channel":
+            return 1 if c > max(high[at - k:at]) else -1 if c < min(low[at - k:at]) else 0
+        if kind == "boll":
+            w = close[at - k + 1:at + 1]
+            mean = math.fsum(w) / k
+            z = (c - mean) / math.sqrt(max(math.fsum((x - mean) ** 2 for x in w) / k, 1e-18))
+        else:
+            if at not in sd:
+                w = close[at - 720:at + 1]
+                r = [math.log(b / a) for a, b in zip(w, w[1:])]
+                mean = math.fsum(r) / 720
+                sd[at] = math.sqrt(max(math.fsum((x - mean) ** 2 for x in r) / 720, 1e-18))
+            z = math.log(c / close[at - k]) / (sd[at] * math.sqrt(k))
+        return 1 if z > q else -1 if z < -q else 0
+
+    def _turnover(self, symbol: str, turn: List[float]) -> float:
+        """The turnover of the mean_n candles before the newest one, carried from candle to candle in whole numbers: the same bits as adding them all up again."""
+        n, count = self.mean_n, self.count[symbol]
+        at, total = self._turn.get(symbol, (-1, 0))
+        if at == count - 1 and len(turn) >= n + 2:
+            total += int(turn[-2] * SCALE) - int(turn[-n - 2] * SCALE)
+        else:
+            total = sum(int(x * SCALE) for x in turn[-n - 1:-1])
+        self._turn[symbol] = (count, total)
+        return total / SCALE_I
+
+    def _entries(self, symbol: str) -> List[int]:
+        """The Sets whose signal starts on the symbol's newest candle."""
+        bars, n = self.bars[symbol], self.count[symbol]
+        if n <= self.warmup:
+            return []
+        turn = bars[4]
+        mean = self._turnover(symbol, turn) / self.mean_n
+        ratio = turn[-1] / mean if mean > 1e-9 else 0.0
+        if ratio <= self.volumes[0]:
+            return []
+        at, sd, out = len(turn) - 1, {}, []
+        for signal in self._signals:
+            d = self._direction(signal, bars, at, sd)
+            if d and d != self._direction(signal, bars, at - 1, sd):
+                out += [i for i in self._of.get((signal, d), ()) if ratio > self.sets[i].volume]
+        return out
+
+    # ---- stages -----------------------------------------------------------------------------------------------------------------
+    def _key(self, scope: str, set_i: int, symbol: str) -> Any:
+        s = self.sets[set_i]
+        return {"set": set_i, "symbol": symbol, "symbol+side": (symbol, s.side), "symbol+stop+side": (symbol, s.stop, s.side), "stop+side": (s.stop, s.side),
+                "signal+side": (s.signal, s.side), "side": s.side, "all": 0}[scope] if scope != "set" else set_i
+
+    def _windows(self, path: int, level: int, set_i: int, symbol: str) -> List[_Lane]:
+        """The windows this order is judged by at one stage of one path."""
+        out = []
+        for k, (scope, lane) in enumerate(zip(self._scoped[path][level], self.paths[path][level])):
+            key = (path, level, k, set_i if scope == "set" else self._key(scope, set_i, symbol))
+            got = self._groups.get(key)
+            if got is None:
+                got = self._groups[key] = _Lane(*lane[:5])
+            out.append(got)
+        return out
+
+    def passed(self, set_i: int, path: int = 0, symbol: str = "") -> int:
+        """How many stages the Set passes now on one path, in order (each judged on that path's own tape of the stage)."""
+        done = 0
+        for level in range(len(self.paths[path])):
+            if not any(lane.passes() for lane in self._windows(path, level, set_i, symbol)):
+                break
+            done += 1
+        return done
+
+    def _multiple(self, set_i: int, symbol: str) -> int:
+        return 1 + sum(got.level for row in self.rounds for got in (self._rounds.get((row, self._key(row[0], set_i, symbol))),) if got is not None)
+
+    def _book(self, row: Closed, levels: Tuple[int, ...]) -> None:
+        for path, passed in enumerate(levels):
+            totals = self._totals[row.set_i][path]
+            for level in range(passed + 1):
+                if level < len(self.paths[path]):
+                    for lane in self._windows(path, level, row.set_i, row.symbol):
+                        lane.push(row.net)
+                t = totals[level]
+                t[0] += 1
+                t[1 if row.net > 0 else 2] += abs(row.net)
+        reached = 3 if row.volume else min(2, max(levels))            # "exec" counts what was traded
+        for rule in self.rounds:
+            if reached >= STAGE_NAMES.index(rule[3]):
+                key = (rule, self._key(rule[0], row.set_i, row.symbol))
+                got = self._rounds.get(key)
+                if got is None:
+                    got = self._rounds[key] = _Round(rule[1], rule[2])
+                got.push(row.net)
+
+    # ---- one hour ---------------------------------------------------------------------------------------------------------------
+    def step(self, hour: int, candles: Dict[str, Sequence[float]], enter: Optional[Set[str]] = None) -> Tuple[List[Order], List[Closed]]:
+        """One completed hourly candle of every symbol, [open, high, low, close, volume]. Returns the orders that open at its close and those that closed inside it.
+        `enter` limits the entries (a symbol that left the universe only finishes the orders it has)."""
+        if hour <= self.hour:
+            return [], []
+        closed: List[Closed] = []
+        levels: List[Tuple[int, ...]] = []
+        adds: List[Order] = []
+        names = sorted(candles)
+        for symbol in names:
+            o, h, l, c, v = (float(x) for x in candles[symbol][:5])
+            held = self.bars.setdefault(symbol, ([], [], [], [], []))
+            for column, x in zip(held, (o, h, l, c, c * v)):
+                column.append(x)
+                if len(column) > self.keep + 200:
+                    del column[:-self.keep]
+            self.count[symbol] = self.count.get(symbol, 0) + 1
+            book = self._open.get(symbol)
+            if not book:
+                continue
+            up, down, first = h, l, o
+            for i in list(book):
+                row = book[i]
+                s = self.sets[i]
+                e = row.entry
+                worst, best = (down / e - 1, up / e - 1) if s.side > 0 else (1 - up / e, 1 - down / e)
+                if worst <= row.level:
+                    gross, reason = min(row.level, s.side * (first / e - 1)), "sl"
+                elif best >= (reach := s.target / 100 or self.target[s.side]):
+                    gross, reason = reach, "tp"
+                elif hour >= row.end:
+                    gross, reason = s.side * (c / e - 1), "time"
+                else:
+                    if best > row.best:
+                        row.best = best
+                        if not s.step:
+                            row.level = max(row.level, best - s.stop / 100)
+                    ahead = s.side * (c / e - 1)
+                    if (not row.add and self.block[1] and row.volume and ahead >= self.block[0] * s.stop / 100 and ahead > row.level
+                            and (enter is None or symbol in enter)):
+                        row.add, row.add_hour = c, hour
+                        adds.append(row)
+                    continue
+                del book[i]
+                add = s.side * (e * (1 + s.side * gross) / row.add - 1) - self.cost if row.add else None
+                closed.append(Closed(i, symbol, row.entry_hour, hour, gross - self.cost, row.stage, reason, add, row.add_hour, row.volume))
+                levels.append(row.levels)
+        busy = {(row.symbol, row.set_i) for row in closed}
+        opened: List[Order] = []
+        for symbol in names:
+            self.last[symbol] = hour
+            for i in self._entries(symbol) if enter is None or symbol in enter else ():
+                book = self._open.setdefault(symbol, {})
+                if i in book or (symbol, i) in busy:                  # one position per Set and symbol; the candle that closed one opens none
+                    continue
+                s = self.sets[i]
+                row = book[i] = Order(i, symbol, hour, self.bars[symbol][3][-1], s.stop / 100, s.hold, *self._now(i, symbol))
+                opened.append(row)
+        for row, passed in zip(closed, levels):                       # booked after the entries: a verdict reads only what closed on an earlier candle
+            self._book(row, passed)
+        self.adds = adds
+        more = [self.block[1] * row.add for row in closed if row.add is not None for _ in range(row.volume)]
+        self.added[0] += len(more)
+        self.added[1] += math.fsum(x for x in more if x > 0)
+        self.added[2] -= math.fsum(x for x in more if x < 0)
+        done = [row.net for row in closed for _ in range(row.volume)] + more
+        if done:
+            self.hours[0] += 1
+            self.hours[1] += math.fsum(done) > 0
+        self.hour = hour
+        return opened, closed
+
+    def _now(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], int]:
+        levels = tuple(self.passed(set_i, k, symbol) for k in range(len(self.paths)))
+        volume = sum(1 for done, path in zip(levels, self.paths) if done >= len(path))
+        return levels, volume * self._multiple(set_i, symbol) if volume and self.rounds else volume
+
+    def executable(self, opened: Iterable[Order]) -> List[Order]:
+        """The orders live mirrors: opened while every stage of at least one path passed, with one volume for each of them."""
+        return [row for row in opened if row.volume]
+
+    def seed(self, symbol: str, rows: Sequence[Sequence[float]]) -> None:
+        """The candles before the next step, [hour, open, high, low, close, volume], of a symbol that joins late or missed hours. Its open orders stay."""
+        rows = rows[-self.keep:]
+        self.bars[symbol] = tuple([float(r[k]) for r in rows] for k in (1, 2, 3, 4)) + ([float(r[4]) * float(r[5]) for r in rows],)
+        self.count[symbol] = len(rows)
+        self._turn.pop(symbol, None)
+        self.last[symbol] = int(rows[-1][0]) if rows else -1
+
+    def holds(self, symbol: str) -> bool:
+        return bool(self._open.get(symbol))
+
+    def forget(self, symbol: str) -> None:
+        """A symbol left the universe: its open paper orders end without a result and its candles go."""
+        for table in (self.bars, self.count, self.last, self._open, self._turn):
+            table.pop(symbol, None)
+
+    # ---- figures ----------------------------------------------------------------------------------------------------------------
+    def report(self) -> Dict[str, Any]:
+        """Per stage: the Sets that hold orders, those passing now, the orders and the PF they delivered (all orders of the stage's Sets, gains over losses)."""
+        def figures(rows: Iterable[Sequence[float]]) -> Dict[str, Any]:
+            rows = [r for r in rows if r[0]]
+            gain, loss = math.fsum(r[1] for r in rows), math.fsum(r[2] for r in rows)
+            return {"sets": len(rows), "orders": int(sum(r[0] for r in rows)), "pf": round(gain / loss, 3) if loss > 0 else (99.0 if gain > 0 else 0.0)}
+        def stages(k: int) -> List[Dict[str, Any]]:
+            path, rows = self.paths[k], []
+            now = [self.passed(i, k) for i in range(len(self.sets))] if all(x == "set" for level in self._scoped[k] for x in level) else None
+            for level in range(len(path) + 1):
+                row = {"stage": STAGE_NAMES[level] if level < len(path) else STAGE_NAMES[max(3, level)], **figures(t[k][level] for t in self._totals)}
+                if level < len(path):
+                    row["passing"] = sum(1 for p in now if p > level) if now is not None else sum(1 for key, lane in list(self._groups.items()) if key[:2] == (k, level) and lane.open)
+                    row["lanes"] = [f"last {n} PF {'<' if below else '>='} {bound:g}" + (f", pause {more[0]}, next {more[1]}" if more and tuple(more[:2]) != (0, 1) else "") + (f", per {more[2]}" if len(more) > 2 else "") for n, bound, below, *more in path[level]]
+                rows.append(row)
+            return rows
+        out = {"sets": len(self.sets), "symbols": len(self.bars), "hour": self.hour, "tf": self.tf, "stages": stages(0)}
+        if len(self.paths) > 1:
+            out["paths"] = [stages(k) for k in range(1, len(self.paths))]
+            out["exec"] = figures(t[k][-1] for t in self._totals for k in range(len(self.paths)))
+        if self.rounds:
+            out["rounds"] = [{"by": by, "n": n, "levels": top, "from": stage, "raised": sum(1 for (rule, _), got in list(self._rounds.items()) if rule == (by, n, top, stage) and got.level)}
+                             for by, n, top, stage in self.rounds]
+        packs: Dict[str, List[List[float]]] = {}
+        for s, t in zip(self.sets, self._totals):
+            packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).extend(p[-1] for p in t)
+        out["packs"] = {k: figures(v) for k, v in packs.items()}
+        out["hours"], out["hoursPositive"] = self.hours
+        if self.block[1]:
+            n, gain, loss = self.added
+            out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}
+            out["block"]["adds"] = out["block"].pop("orders")
+            out["block"].pop("sets")
+        out["open"] = sum(len(b) for b in self._open.values())
+        return out
+
+
+def hourly(rows: Sequence[Sequence[float]], tf: int = 60) -> List[List[float]]:
+    """Venue rows [ms, open, high, low, close, volume] as [hour, open, high, low, close, volume], sorted, one per hour; a missing hour is flat at the close before it."""
+    by = {int(r[0]) // (60000 * tf): r for r in rows if len(r) >= 6 and float(r[4]) > 0}
+    out: List[List[float]] = []
+    for hour in range(min(by), max(by) + 1) if by else ():
+        r = by.get(hour)
+        if r is not None:
+            out.append([hour, *(float(x) for x in r[1:6])])
+        else:
+            c = out[-1][4]
+            out.append([hour, c, c, c, c, 0.0])
+    return out
+
+
+def stop_price(entry: float, side: int, stop_pct: float, bars: Tuple[List[float], ...], candles: int) -> float:
+    """Where the rule's stop stands after the newest `candles` completed hours since the entry (the live position's own entry price)."""
+    best = 0.0
+    if candles > 0 and entry > 0:
+        best = max(0.0, max(bars[1][-candles:]) / entry - 1 if side > 0 else 1 - min(bars[2][-candles:]) / entry)
+    return entry * (1 + side * (best - stop_pct / 100))
+
+
+def replay(book: HourBook, history: Dict[str, Sequence[Sequence[float]]], until: Optional[int] = None) -> Tuple[List[Order], List[Closed]]:
+    """Feeds complete hourly histories hour by hour, all symbols together."""
+    at = {s: {int(r[0]): r[1:6] for r in rows} for s, rows in history.items() if rows}
+    if not at:
+        return [], []
+    first, last = min(min(v) for v in at.values()), max(max(v) for v in at.values())
+    opened: List[Order] = []
+    closed: List[Closed] = []
+    for hour in range(max(first, book.hour + 1), min(last, until if until is not None else last) + 1):
+        o, c = book.step(hour, {s: v[hour] for s, v in at.items() if hour in v})
+        opened += o
+        closed += c
+    return opened, closed
