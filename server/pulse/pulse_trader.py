@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import hashlib
+import fcntl
 import json
 import math
 import os
@@ -5480,9 +5481,21 @@ def seed_overlay() -> None:
             pass
 
 
+def single_instance() -> Any:
+    """One engine per connection and state folder: two would both order the same
+    entries. The lock is held for the life of the process."""
+    f = open(os.path.join(DIR, f"engine-{CONN_SHORT}.lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        raise SystemExit(f"an engine for {CONN_SHORT} is already running in {DIR}")
+    return f
+
+
 def main() -> None:
-    global BASE
+    global BASE, _LOCK
     os.makedirs(DIR, exist_ok=True)
+    _LOCK = single_instance()
     seed_overlay()
     key = redis_hget("api_key")
     secret = redis_hget("api_secret")

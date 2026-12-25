@@ -44,7 +44,9 @@
     "coreRefreshCloses": 25,
     "coreAutoHours": 24,
     "coreAutoMinPf": 1.05,
-    "coreMinuteSets": false,
+    "coreMinuteSets": true,
+    "coreIndications": ["active-strong", "rsimom-10-25", "active-fast", "move-15", "confluence-break"],
+    "coreShortIndications": ["rsimom-10-25"],
     "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "minSetPf": 1.15, "setPfN": 20, "volumeMax": 1, "maxPositions": 5, "signalsBlocked": ["hour-active48x1", "hour-boll100x3", "hour-boll20x3", "hour-boll50x3", "hour-channel336", "hour-channel720", "hour-direction16x1", "hour-direction24x1", "hour-ema-cross-long", "hour-ema-cross-medium", "hour-ema-cross-short", "hour-ema-trend-medium", "hour-move10x1.5", "hour-move16x1.5", "hour-move1x2", "hour-move24x1.5", "hour-move24x5", "hour-move3x2", "hour-move48x1.5", "hour-move5x1.5", "hour-move6x2", "hour-move6x5", "hour-move96x1.5", "hour-obv-trend-short", "hour-rsi-momentum-medium", "hour-rsi10x70", "hour-rsi48x70", "hour-rsi96x70", "hour-trend-eff-long", "hour-turn24", "hour-wick-reject-long", "hour-wick-reject-medium", "hour-wick-reject-short"], "symbols": ["1000BONK-USDT", "1000PEPE-USDT", "4-USDT", "ATOM-USDT", "AUCTION-USDT", "BANANA-USDT", "BNB-USDT", "BOME-USDT", "CFX-USDT", "CRV-USDT", "DOT-USDT", "DYM-USDT", "ENS-USDT", "FIL-USDT", "IMX-USDT", "INJ-USDT", "JUP-USDT", "LTC-USDT", "NEAR-USDT", "NOT-USDT", "ORDI-USDT", "PENDLE-USDT", "PEOPLE-USDT", "RUNE-USDT", "SEI-USDT", "STX-USDT", "TAO-USDT", "UNI-USDT", "XRP-USDT"]},
     "coreModes": [
         "follow",
