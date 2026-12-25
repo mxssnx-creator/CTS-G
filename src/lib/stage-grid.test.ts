@@ -1,4 +1,4 @@
-import { hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -77,4 +77,10 @@ test("indication ranges read as the engine reads them and toggle one at a time",
   const without = hourRangeToggled(true, "active", "medium");
   assert.deepEqual([Object.keys(without).length, without.active, without.rsi], [HOUR_KINDS.length, ["short", "long"], ["short", "medium", "long"]]);
   assert.deepEqual(hourRangeToggled({ rsi: ["short"] }, "rsi", "short"), {});
+});
+
+test("the pre-test is read as the engine reads it", () => {
+  assert.deepEqual(hourPretest({ pretest: { days: 20 } }), { days: 20, atLeast: 1 });
+  assert.deepEqual(hourPretest({ pretest: { days: 10, atLeast: 1.2 } }), { days: 10, atLeast: 1.2 });
+  for (const pretest of [undefined, null, 5, { days: 0 }, { days: 1.5 }, { days: 181 }, { days: 10, enabled: false }, { days: 10, atLeast: 0 }]) assert.equal(hourPretest({ pretest }).days, 0);
 });

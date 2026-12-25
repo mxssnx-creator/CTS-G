@@ -23,16 +23,22 @@ B4 = 240
 def book_orders(raw):
     """(book, exit minute, entry minute, net %, volumes, group, signal, step, side, stop, symbol, reason) per traded order, its Block add as an order of its own."""
     tf, sets, out, papers = raw["tf"], raw["sets"], [], []
+    configs = collections.defaultdict(lambda: [0, 0.0, 0.0, 0, 0.0, 0.0])      # (indication or step, direction) -> paper orders, gains, losses, then the traded ones
     name = "Stunde" if tf == 60 else f"{tf} Minuten"
     for i, symbol, entry, close, net, stage, reason, add, volume in raw["rows"]:
         sid, pack, group, side, stop, step = sets[i][:6]
         row = (name, close + tf, entry + tf, net * 100, max(1, volume), GROUPS[group], pack.split("-", 1)[1], step, "Long" if side > 0 else "Short", f"{stop:g} %", symbol, reason)
         papers.append((close + tf, net * 100, stage, volume))
+        c = configs[(f"TP-Step {step:02d}" if step else pack.split("-", 1)[1], row[8])]
+        c[0] += 1
+        c[1 if net > 0 else 2] += abs(net) * 100
+        c[3] += volume
+        c[4 if net > 0 else 5] += abs(net) * 100 * volume
         if volume:
             out.append(row)
             if add is not None:
                 out.append((*row[:3], add * 100, volume, "Block-Nachkauf", *row[6:]))
-    return name, out, papers
+    return name, out, papers, configs
 
 
 def sim_orders(raw):
@@ -96,10 +102,10 @@ def main():
     ap.add_argument("--note", default="")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    books, papers, everything = {}, {}, []
+    books, papers, configs, everything = {}, {}, {}, []
     for path in a.hour:
-        name, rows, paper = book_orders(json.load(open(path)))
-        books[name], papers[name] = rows, paper
+        name, rows, paper, config = book_orders(json.load(open(path)))
+        books[name], papers[name], configs[name] = rows, paper, config
         everything += rows
     grid = json.load(open(a.trades)) if a.trades else None
     end = int(grid["end_utc"] // 60) if grid else max(p[0] for v in papers.values() for p in v)
@@ -169,6 +175,11 @@ def main():
     parts.append("<h2>Aufschlüsselung</h2>")
     parts += [by(now, lambda r: (r[0], r[5]), "Buch und Gruppe"), by(now, lambda r: (r[0], r[8]), "Buch und Richtung"), by([r for r in now if r[7]], lambda r: (r[0], r[7]), "TP-Step"),
               by(now, lambda r: (r[0], r[6]), "Signal"), by(now, lambda r: (r[0], r[9]), "Stop"), by(now, lambda r: (r[0], r[11]), "Schließgrund"), by(now, lambda r: r[10], "Symbol")]
+    for k, found in configs.items():
+        body = [[f"{name} · {side}", n, (fpf(pf(up, down)), pf_cls(pf(up, down))), done, (fpf(pf(gain, loss)), pf_cls(pf(gain, loss))), fnum(gain - loss, 1)]
+                for (name, side), (n, up, down, done, gain, loss) in sorted(found.items())]
+        parts.append(f"<details><summary>{E(k)}: jede Config und Richtung, Papier gegen ausgeführt ({len(body)})</summary><p class=muted>Alle Orders der Datei. Papier: jede Order des Signals vor jeder Auswahl. "
+                     "Configs ohne ausgeführte Order laufen auf Papier weiter.</p>" + table(["Config", "Papier-Orders", "PF", "Ausgeführt", "PF", "Netto %"], body) + "</details>")
     first = min((r[1] for r in everything), default=start) // 1440 * 1440
     if first < start:
         body = []

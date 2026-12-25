@@ -90,6 +90,14 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
   return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
 }
 
+/** The pre-test: an indication and direction whose paper orders of the last `days` days are under `atLeast` opens nothing that day. days 0 = off; unreadable = off, as the engine reads it. */
+export function hourPretest(config: Record<string, unknown>): { days: number; atLeast: number } {
+  const raw = config.pretest as { enabled?: unknown; days?: unknown; atLeast?: unknown } | null | undefined;
+  const days = raw && typeof raw === "object" && raw.enabled !== false && Number.isInteger(raw.days) ? raw.days as number : 0;
+  const atLeast = raw?.atLeast === undefined ? 1 : Number(raw.atLeast);
+  return days >= 1 && days <= 180 && atLeast > 0 && atLeast <= 10 ? { days, atLeast } : { days: 0, atLeast: 1 };
+}
+
 export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side"] as const;
 export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
@@ -174,6 +182,8 @@ export type HourSetsReport = {
   rounds?: { by: string; n: number; levels: number; from: string; raised: number }[];
   groups?: Partial<Record<keyof typeof HOUR_GROUPS, { paths: number; sets: number } & Record<"base" | "main" | "exec", { sets: number; orders: number; pf: number }>>>;
   frames?: HourSetsReport[];
+  /** The pre-test: how many indications x directions are read, and those kept on paper today. */
+  pretest?: { days: number; atLeast: number; configs: number; off: string[] };
   enabled: boolean;
   phase: string;
   sets?: number;

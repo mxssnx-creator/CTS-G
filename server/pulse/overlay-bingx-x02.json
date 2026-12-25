@@ -930,23 +930,26 @@
     ],
     "frames": [{
       "tf": 1,
-      "stops": [],
+      "stops": [5, 8, 12],
       "steps": [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18],
       "slRatios": [1, 2, 4],
       "volumes": [8, 15],
       "modes": ["follow", "fade"],
       "block": false,
-      "lanes": [[{"n": 6000, "atLeast": 1.2, "by": "exit+side"}], [{"n": 1000, "atLeast": 1, "by": "side"}], [{"n": 1000, "atLeast": 1.1, "by": "exit+side"}]],
-      "days": 14
+      "lanes": [[{"n": 10, "atLeast": 1.2, "by": "signal+side"}]],
+      "days": 14,
+      "stopVolumes": [250, 500],
+      "stopModes": ["follow"],
+      "hold": 48,
+      "paths": [[[{"n": 50, "atLeast": 1.5, "by": "stop+side"}]], [[{"n": 50, "atLeast": 1.2, "by": "stop+side", "pause": 12, "next": 2}]]],
+      "groups": {"steps": {"lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]}}
     }, {
       "tf": 5,
-      "stops": [2, 3, 5, 8],
-      "volumes": [3, 5, 8, 15],
-      "lanes": [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "side"}]],
-      "paths": [
-        [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 800, "below": 1, "by": "side"}]],
-        [[{"n": 30, "below": 1}], [{"n": 15, "below": 1}], [{"n": 15, "below": 1}], [{"n": 200, "below": 1, "by": "all", "pause": 50, "next": 50}]]
-      ]
+      "stops": [5, 8, 12],
+      "volumes": [60, 120, 240],
+      "hold": 96,
+      "lanes": [[{"n": 10, "below": 1, "by": "symbol"}]],
+      "paths": [[[{"n": 10, "atLeast": 1.5, "by": "side"}]], [[{"n": 200, "below": 1, "by": "all"}]]]
     }, {
       "tf": 30,
       "days": 120,
@@ -962,6 +965,7 @@
         [[{"n": 3000, "atLeast": 1.4, "by": "exit+side"}], [{"n": 200, "below": 1, "by": "side"}]]
       ]
     }],
+    "pretest": {"days": 10, "atLeast": 1.0},
     "indications": {"direction": ["medium"], "move": true, "active": true, "channel": true, "rsi": true, "turn": true, "ema-cross": true, "macd-cross": ["medium", "long"], "ema-trend": true, "rsi-momentum": true, "donchian": true, "obv-trend": true, "wick-reject": true, "act-breakout": true, "conf-breakout": true, "trend-eff": true},
     "signalsOff": ["hour-wick-reject-short:L", "hour-wick-reject-medium:L", "hour-wick-reject-long:L"],
     "groups": {"signals": {

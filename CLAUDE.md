@@ -2,6 +2,13 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (newest), owner: "Alle nicht performende indications löschen .. mit weniger symbolen und über 10 tage vortesten", "5 min buch ... Weniger Orders dafür hoher PF", "1 min Buch instand setzen".** Record: sections 6 - 9 of
+  `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Pre-test** (`hourSets.pretest` {"days": 10, "atLeast": 1.0}, `HourBook._judge`): an indication x range x direction whose paper orders of the last 10 days are under PF 1 opens nothing that day; asked anew every day, paper goes on.
+  30 coins 1.31 -> 1.39, 90 other coins 1.52 -> 1.88, drawdown halved, 37 % fewer orders. **Do not delete an indication for good after one pre-test: over nine starts the deleted ones read 1.32, the kept ones 1.26.**
+  **5-minute book:** turnover 60 / 120 / 240, trailing 5 / 8 / 12 %, 96 h (`hold`): PF 1.51 in 360 days (30 coins 2.64, 90 others 1.33), but 0.60 on the 30 large coins in the newest 30 days. **1-minute book:** `stopVolumes` 250 / 500, 48 h: not proven
+  (one 30-day block 0.30, the next 2.31). TP steps 1 - 18 stay on paper behind the strict gate.
+  **Overall, 30 coins x 30 days, all candle books:** PF 1.16 on 50,058 orders, 261 of 499 hours positive; without the best coin 1.04, and the drawdown is larger than the net. The classic Set grid with 80 symbols needs more than 11 GB in its verdict pass and was killed: run at most 30 symbols here.
 - **2026-12-25 (newest), owner: "For Signals .. use only Performing configs, adjust min PF calcs for better and consistent resulting .. multiple last N lanes independent, parallely .. Pause, Next".** Record: section 2 of
   `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only. The Signals group no longer uses the 13 pooled paths: 11 chains ask the last 40 / 80 / 160 results of the configuration itself (`signal+side`) for a PF of
   1.2 - 1.5, each also with three weak End windows (Pause / Next): 44 paths. PF without crash days 0.86 / 1.31 -> 0.97 / 1.40 on random universes, worst quarter on the 80 coins 0.91 -> 1.02, same orders; the good quarters give a little

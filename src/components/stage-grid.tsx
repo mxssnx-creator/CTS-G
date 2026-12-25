@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockOn, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -190,6 +190,12 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
               </table>
             </div>
           )}
+          {report.pretest && (
+            <p className="text-xs">
+              Pre-test over {report.pretest.days} days, PF at least {report.pretest.atLeast} · {count.format(report.pretest.off.length)} of {count.format(report.pretest.configs)} indications by direction on paper only today
+              {report.pretest.off.length > 0 && <span className="text-muted"> · {report.pretest.off.map((x) => x.replace(/^hour-/, "")).join(", ")}</span>}
+            </p>
+          )}
           {report.block && (
             <p className="text-xs">
               Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
@@ -290,12 +296,17 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
   const blockOn = hourBlockOn(value as HourSetsConfig);
   const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
+  const pretest = hourPretest(value);
   const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <ListField label="Trailing stops, %" value={list("stops", [3, 5, 8, 12])} lo={0.3} hi={30} onChange={(stops) => patch({ stops })} />
-        <ListField label="Turnover, times the mean" value={list("volumes", [5, 8])} lo={1} hi={100} onChange={(volumes) => patch({ volumes: volumes.length ? volumes : undefined })} />
+        <ListField label="Turnover, times the mean" value={list("volumes", [5, 8])} lo={1} hi={1000} onChange={(volumes) => patch({ volumes: volumes.length ? volumes : undefined })} />
+        <ListField label="Turnover for trailing stops (empty = the same)" value={list("stopVolumes", [])} lo={1} hi={1000} onChange={(stopVolumes) => patch({ stopVolumes: stopVolumes.length ? stopVolumes : undefined })} />
+        {frame && <NumberField label="Longest hold of trailing stops, hours (0 = 240 candles)" value={Number(value.hold) || 0} min={0} max={720} onChange={(hold) => patch({ hold: hold > 0 ? Math.round(hold) : undefined })} />}
+        <NumberField label="Pre-test, days (0 = off)" value={pretest.days} min={0} max={180} onChange={(days) => patch({ pretest: days > 0 ? { ...pretest, days: Math.round(days) } : undefined })} />
+        {pretest.days > 0 && <NumberField label="Pre-test, lowest PF" value={pretest.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => patch({ pretest: { ...pretest, atLeast } })} />}
         <ListField label="Fixed TP steps (1-50)" value={list("steps", [])} lo={1} hi={50} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
         <ListField label="Stop per TP" value={list("slRatios", [1])} lo={0.25} hi={5} onChange={(slRatios) => patch({ slRatios: slRatios.length ? slRatios : undefined })} />
         {frame && (

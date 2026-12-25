@@ -94,6 +94,60 @@ New: step + side last 3000 >= 1.4 -> side last 1500 >= 1.2; the same gate -> all
 The number of parallel paths (24) and of Block rounds (6) is no longer capped in engine and desk. What still bounds orders is the venue (margin, order count, position value, minimum lot) and the protections
 (drawdown halt, minimum equity).
 
-## 6. Overall sim, 80 symbols, 72 hours
+## 6. Overall sim
 
-The run is not finished; the report is added when it is.
+The run of the classic 1-minute Set grid with 80 symbols and 72 hours was ended by the system for lack of memory (step 20 of 72 of the verdict pass, 11.6 GB): **there is no result of it.** The candle books
+on 30 symbols and 30 days are in section 9; the grid itself is switched off on x02.
+
+## 7. New 5-minute and 1-minute books (owner: "weniger Orders, dafür hoher PF")
+
+New keys of a frame: `stopVolumes` / `stopModes` (turnover multiples and directions of the trailing Sets alone; the TP steps keep `volumes` / `modes`) and `hold` (hours a trailing Set may be held; part of the
+position's id, so a restart or a changed setting never moves an open position's time exit). Turnover multiples go up to 1000. Absent = the earlier behaviour.
+
+- **5 minutes:** turnover 60 / 120 / 240 times the mean, trailing 5 / 8 / 12 %, held up to 96 h; three parallel paths: symbol last 10 weak, direction last 10 >= 1.5, all last 200 weak.
+- **1 minute:** turnover 250 / 500, trailing 5 / 8 / 12 %, up to 48 h; paths signal + side last 10 >= 1.2, stop + side last 50 >= 1.5, the same >= 1.2 with Pause 12 / Next 2. TP steps 1 - 18 stay evaluated on paper behind a strict gate
+  (exit + side last 6000 at 1.5) and opened nothing.
+
+Real book, Exec PF (paths without the Block add):
+
+| | 120 coins | 30 large coins | 90 others |
+|---|---|---|---|
+| 5 minutes, 360 days | **1.51** on 23,654 orders; sixths 2.19 1.40 2.61 1.76 1.53 1.15 | 2.64 | 1.33 |
+| 5 minutes, newest 30 days | | 0.85 | 1.36 |
+| 1 minute, 60 days | 1.53 on 4,142 orders, but the sixths with orders read 0.82 0.93 0.83 and only the newest 3.76 | 0.27 | 1.75 |
+
+The earlier 5-minute book read 0.89 on 16,404 orders in 72 hours. The chains were chosen on this year, so these figures are partly selection. **The 1-minute book is not proven**: one 30-day block 0.30, the next 2.31. Demo only.
+
+## 8. The pre-test (owner: "alle nicht performende indications löschen ... mit weniger symbolen über 10 Tage vortesten")
+
+One pre-test and then deleting for good does not work: chosen on 10 days and read on the following 30, over nine starts in a year on 30 coins, deleting whole indications gives PF 1.26 against 1.29 with all of them, and the deleted
+ones read 1.32. By direction and **asked anew every day** it does. `pretest: {"days": 10, "atLeast": 1.0}`: an indication x range x direction whose paper orders of the last 10 days are under PF 1 opens nothing that day; its paper orders
+go on, so it comes back by itself. All 30 indications on (Exec PF, about 300 days):
+
+| | 30 coins | 90 other coins |
+|---|---|---|
+| none refused | 1.31, 31,695 orders, drawdown 511 | 1.52, 108,923, 902 |
+| 5 days | 1.39 | 1.85 |
+| **10 days** | **1.39, 20,286, 351** | **1.88, 68,504, 398** |
+| 20 days | 1.65 | 1.75 |
+| 30 days | 1.51 | 1.69 |
+
+Every length helps on both groups; 10 days is the owner's figure, not the best cell. About 37 % fewer orders at nearly the same net, half the drawdown. With the shipped configuration in the real book on the 30 coins
+(with Block adds): 1.33 -> 1.41, drawdown 407 -> 250, net 1,173 -> 957, orders 23,873 -> 15,316, newest 30 days 0.99 -> 1.18. Fewer orders and a lower net are the price.
+
+Off for good, because they lose in at least three of four half-year x coin-group cells even with the pre-test: bb-bounce, cci-reversal and the trend-reversal sources impulse, psar, rsi. They were already out of the shipped configuration, as
+every reversal source; their code stays, the classic engine and the checks use it.
+
+## 9. Candle books, 30 coins, 30 days (`reports/overall_30sym_30d_20261225.html`)
+
+The 30 coins with the highest turnover in the 20 days before the pre-test, configuration of x02 with sections 7 and 8, until 2026-12-25 00:00 UTC. Orders count every path that opened, with Block adds.
+
+| book | orders | PF | hours in plus |
+|---|---|---|---|
+| hour | 15,767 | 1.18 | 93 of 226 |
+| 30 minutes (TP steps) | 32,729 | 1.19 | 227 of 438 |
+| 5 minutes | 1,034 | **0.60** | 27 of 90 |
+| 1 minute | 528 | **0.45** | 12 of 46 |
+| together | 50,058 | **1.16** | 261 of 499 |
+
+The gain rests on few hours: without XRP the PF is **1.04** on 47,744 orders, one four-hour block brought +13,659 of the +16,376 net points, and the drawdown (17,206) is larger than the net.

@@ -17,6 +17,9 @@ time (in candles); `modes` "fade" trades against the shock, a Set of its own. Ev
 `steps` (TP steps of 0.1 %, the cost on top) x `slRatios` add Sets with a fixed target and a fixed stop beside the trailing distances (`stops`). On a frame `stopVolumes` gives the trailing
 Sets turnover multiples of their own (absent = `volumes`), `stopModes` their own directions (absent = `modes`) and `hold` the hours they may be held (absent = FRAME_HOLD candles).
 
+Pre-test (`pretest`, owner 2026-12-25: "alle nicht performende indications löschen ... über 10 Tage vortesten"). An indication (with its range and direction) whose paper orders of the last
+`days` days are under `atLeast` opens nothing; the verdict is made anew every day, so one that recovers is back by itself. Its paper orders go on and every window still reads them.
+
 Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
 passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
 its own (`Order.volume` counts them; they share entry, stop and exit).
@@ -259,6 +262,15 @@ def indications_of(raw: Any) -> Tuple[int, ...]:
     return tuple(out)
 
 
+def pretest_of(raw: Any) -> Tuple[int, float]:
+    """{"days": 20, "atLeast": 1.0}: an indication (its range and direction) opens orders only while all its paper orders of the last `days` days reach that PF; asked anew every day. (0, 0.0) = off."""
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return 0, 0.0
+    days, bound = raw.get("days"), raw.get("atLeast", 1.0)
+    good = type(days) is int and 1 <= days <= 180 and isinstance(bound, (int, float)) and not isinstance(bound, bool) and 0 < bound <= 10
+    return (days, float(bound)) if good else (0, 0.0)
+
+
 def trail_of(raw: Any) -> Tuple[float, float, float]:
     """{"from": 1, "tightFrom": 3, "tight": 0.5} in stop distances: the stop stands still until the order is `from` ahead, then follows at one distance, from `tightFrom` on at `tight`; absent = follows at once."""
     raw = raw if isinstance(raw, dict) else {}
@@ -312,6 +324,10 @@ class HourBook:
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
         self.trail = trail_of(cfg.get("trail"))
+        self.pretest = pretest_of(cfg.get("pretest"))
+        self._paper: Dict[Tuple[int, int], deque] = {}                 # (indication, direction) -> (hour, net) of its paper orders inside the pre-test's days
+        self._off: Set[Tuple[int, int]] = set()                        # those that fail it today
+        self._day = -1
         exits = [(x, 0, 0.0, 0.0) for x in stops]
         for n in steps:
             goal = round(n * 0.1 + self.cost * 100, 4)                 # the cost is on top: step 1 delivers 0.1 % net
@@ -464,6 +480,9 @@ class HourBook:
         return 1 + sum(got.level for row in self.rounds for got in (self._rounds.get((row, self._key(row[0], set_i, symbol))),) if got is not None)
 
     def _book(self, row: Closed, levels: Tuple[int, ...]) -> None:
+        if self.pretest[0]:
+            s = self.sets[row.set_i]
+            self._paper.setdefault((s.signal, s.side), deque()).append((row.exit_hour, row.net))
         for path, passed in enumerate(levels):
             totals = self._totals[row.set_i][path]
             for level in range(passed + 1):
@@ -488,6 +507,9 @@ class HourBook:
         `enter` limits the entries (a symbol that left the universe only finishes the orders it has)."""
         if hour <= self.hour:
             return [], []
+        if self.pretest[0] and hour * self.tf // 1440 != self._day:
+            self._day = hour * self.tf // 1440
+            self._judge(hour)
         closed: List[Closed] = []
         levels: List[Tuple[int, ...]] = []
         adds: List[Order] = []
@@ -555,8 +577,20 @@ class HourBook:
         self.hour = hour
         return opened, closed
 
+    def _judge(self, hour: int) -> None:
+        """The pre-test of a new day: gains against losses of every paper order that closed within the days before it, whatever the stages said. Without an order there is nothing to refuse."""
+        since, self._off = hour - self.pretest[0] * 1440 // self.tf, set()
+        for key, rows in self._paper.items():
+            while rows and rows[0][0] < since:
+                rows.popleft()
+            gain, loss = math.fsum(x for _, x in rows if x > 0), -math.fsum(x for _, x in rows if x < 0)
+            if gain < self.pretest[1] * loss:
+                self._off.add(key)
+
     def _now(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], int]:
         levels = tuple(self.passed(set_i, k, symbol) for k in range(len(self.paths)))
+        if self._off and (self.sets[set_i].signal, self.sets[set_i].side) in self._off:
+            return tuple(min(done, len(path) - 1) for done, path in zip(levels, self.paths)), 0      # on paper only: every window still learns from it
         volume = sum(1 for done, path in zip(levels, self.paths) if done >= len(path))
         return levels, volume * self._multiple(set_i, symbol) if volume and self.rounds else volume
 
@@ -622,6 +656,9 @@ class HourBook:
             out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}
             out["block"]["adds"] = out["block"].pop("orders")
             out["block"].pop("sets")
+        if self.pretest[0]:
+            names = {(s.signal, s.side): f"{s.pack}:{'L' if s.side > 0 else 'S'}" for s in self.sets}
+            out["pretest"] = {"days": self.pretest[0], "atLeast": self.pretest[1], "configs": len(names), "off": sorted(names[k] for k in self._off if k in names)}
         out["open"] = sum(len(b) for b in self._open.values())
         return out
 

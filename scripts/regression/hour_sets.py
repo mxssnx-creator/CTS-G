@@ -966,6 +966,31 @@ def a_frame_holds_its_trailing_sets_as_long_as_it_says():
     return kinds == want and timed and ids == {(120, 120, False), (hb.FRAME_HOLD, hb.FRAME_HOLD, True)} and same and plain, f"{len(late)} orders left by time after 120 candles; Sets {len(book.sets)}; holds in ids {sorted(ids)}"
 
 
+def the_pretest_keeps_losing_indications_on_paper():
+    """An indication and direction opens orders only on days before which its paper orders of the last days reached the PF, recomputed here from the plain list of closed orders. The paper orders,
+    the windows and the orders of all others stay the same, and a setting that cannot be read is off."""
+    history = _history(6, 2600, 9)
+    base = {"enabled": True, "volumes": [3], "stops": [2, 4], "lanes": [[{"n": 5, "below": 1.0, "by": "side"}]], "paths": [[[{"n": 8, "atLeast": 0.6, "by": "signal+side"}]]]}
+    plain, opened0, closed0 = _runs(base, history)
+    book, opened, closed = _runs({**base, "pretest": {"days": 10, "atLeast": 0.9}}, history)
+    day, bad, refused, kept = lambda h: h // 24, 0, 0, 0
+    before = {(o.set_i, o.symbol, o.entry_hour): o.volume for o in opened0}
+    for o in opened:
+        s, first = book.sets[o.set_i], day(o.entry_hour) * 24
+        nets = [r.net for r in closed0 if (book.sets[r.set_i].signal, book.sets[r.set_i].side) == (s.signal, s.side) and first - 240 <= r.exit_hour < first]
+        fails = sum(x for x in nets if x > 0) < 0.9 * -sum(x for x in nets if x < 0)
+        was = before[o.set_i, o.symbol, o.entry_hour]
+        bad += o.volume != (0 if fails else was)
+        refused += fails and was > 0
+        kept += o.volume > 0
+    same = [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed] == [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed0]
+    report = book.report()
+    counted = sum(t[k][-1][0] for t in book._totals for k in range(2)) == sum(r.volume for r in closed)
+    off = [hb.pretest_of(x) for x in (None, 3, {"days": 0}, {"days": True}, {"days": 10, "atLeast": 0}, {"days": 10, "enabled": False})]
+    ok = not bad and refused > 20 and kept > 20 and same and counted and set(off) == {(0, 0.0)} and "pretest" not in plain.report() and report["pretest"]["days"] == 10
+    return ok, f"{len(opened)} orders, {bad} differ, {refused} refused, {kept} opened; paper orders the same {same}, counted {counted}, off today {len(report['pretest']['off'])} of {report['pretest']['configs']}"
+
+
 def _bundles(book, history):
     live = hl.HourLive("", lambda b: [], tf=book.tf)
     live.book = book
@@ -1067,6 +1092,7 @@ CHECKS = [
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
     ("hour-sets.the-shipped-signals-are-judged-on-their-own-results-with-end-windows-beside", the_shipped_signals_are_judged_on_their_own_results),
+    ("hour-sets.the-pretest-keeps-losing-indications-on-paper", the_pretest_keeps_losing_indications_on_paper),
     ("hour-sets.a-frame-holds-its-trailing-sets-as-long-as-it-says", a_frame_holds_its_trailing_sets_as_long_as_it_says),
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
