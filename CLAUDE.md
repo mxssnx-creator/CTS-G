@@ -2,6 +2,10 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (newest), owner: "For Signals .. use only Performing configs, adjust min PF calcs for better and consistent resulting .. multiple last N lanes independent, parallely .. Pause, Next".** Record: section 2 of
+  `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only. The Signals group no longer uses the 13 pooled paths: 11 chains ask the last 40 / 80 / 160 results of the configuration itself (`signal+side`) for a PF of
+  1.2 - 1.5, each also with three weak End windows (Pause / Next): 44 paths. PF without crash days 0.86 / 1.31 -> 0.97 / 1.40 on random universes, worst quarter on the 80 coins 0.91 -> 1.02, same orders; the good quarters give a little
+  back and the volume is 2.5 x. **Do not switch a source x range x direction off for good because of last year's PF, and do not pick an End window by last year's PF: neither held on the other year.** Its own newest results decide.
 - **2026-12-25 (latest), owner: "Research new working signals sources ... from TP step 8", "Make the Signals do eval with higher min PF", "immer alle orders prozessieren", "Keine limits,caps,ceilings für sets und orders und lanes", "overall trade sim ... 80 symbols ... every 4 hours".**
   Record: `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
   **Sources:** only `wick-reject` short held in the unread year and above random entries (own group, on); supertrend, tema-cross, narrow-range-break are implemented and off. **Signals floors:** three `signal+side` last-80 paths at 1.2 / 1.35 / 1.5 run beside

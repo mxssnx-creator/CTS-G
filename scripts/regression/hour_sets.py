@@ -923,6 +923,28 @@ def a_group_runs_its_paths_beside_the_books():
     return adds and others and own and 0 < sum(a.values()) < sum(b.values()) and sum(c.values()) > 0, f"{len(a)} signal orders, volumes {sum(a.values())} + {sum(c.values())} = {sum(b.values())}; other groups the same {others}; wick-reject in its own group {own}"
 
 
+def the_shipped_signals_are_judged_on_their_own_results():
+    """Demo overlay: every path of the Signals starts with the configuration's own newest results (source x range x direction) at 1.2 or more, none is a path of the pooled book; each chain also runs
+    with three weak End windows beside it, and the group's volumes are the sum of its paths run alone."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(hb.__file__)), "overlay-bingx-x02.json"), encoding="utf-8") as f:
+        cfg = {k: v for k, v in json.load(f)["hourSets"].items() if k != "frames"}
+    book = hb.HourBook(cfg)
+    mine = [book.paths[k] for k in book._uses[hb.GROUPS.index("signals")]]
+    pooled = {book.paths[k] for name in ("shock", "indications") for k in book._uses[hb.GROUPS.index(name)]}
+    first = [lane for p in mine for lane in p[0]]
+    floors = all(lane[5] == "signal+side" and not lane[2] and lane[1] >= 1.2 and lane[0] >= 40 for lane in first)
+    ends = [p for p in mine if len(p) == 3 and p[:2] in mine and p[2][0][2] and p[2][0][3] >= 1]
+    history = _history(9, 1500, 8)
+    small = {"enabled": True, "volumes": [3], "stops": [3], "block": False, "indications": {"rsi": True, "ema-trend": True, "ema-cross": True, "donchian": True, "obv-trend": True}}
+    chain = [[{"n": 3, "atLeast": 0.7, "by": "signal+side"}], [{"n": 1, "below": 1}]]
+    paths = [chain, *([*chain, [end]] for end in ({"n": 2, "below": 1, "by": "symbol+side", "pause": 5, "next": 3}, {"n": 2, "below": 1, "by": "signal+side", "pause": 5, "next": 3}, {"n": 1, "below": 1, "pause": 2, "next": 2}))]
+    row = lambda run: {(run[0].sets[r.set_i].id, r.symbol, r.entry_hour): r.volume for r in run[2] if run[0].sets[r.set_i].group == 2}
+    all_, *one = (row(_runs({**small, "groups": {"signals": {"lanes": ps[0], "paths": ps[1:]}}}, history)) for ps in (paths, *([p] for p in paths)))
+    adds = all(v == sum(o.get(k, 0) for o in one) for k, v in all_.items()) and set(all_) == {k for o in one for k, v in o.items()}
+    return (floors and not pooled & set(mine) and len(ends) == 33 and len(mine) == 44 and adds and all(sum(o.values()) for o in one),
+            f"{len(mine)} paths, {len(ends)} with a weak End window; volumes {sum(all_.values())} = {[sum(o.values()) for o in one]}")
+
+
 def the_new_sources_equal_their_plain_reading():
     """Supertrend, TEMA cross, wick rejection and narrow-range break, every candle of random series against loops written from their definitions; a later candle never moves an earlier state."""
     import signal_sources as ss
@@ -1017,6 +1039,7 @@ def groups_are_judged_on_their_own():
 CHECKS = [
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
+    ("hour-sets.the-shipped-signals-are-judged-on-their-own-results-with-end-windows-beside", the_shipped_signals_are_judged_on_their_own_results),
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),

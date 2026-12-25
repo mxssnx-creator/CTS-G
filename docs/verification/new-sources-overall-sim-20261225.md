@@ -30,6 +30,38 @@ Raising the floor inside the multi-stage chains lowers the PF. One form helps: t
 
 Better without crash days in 14 of 16 and 11 of 16 random universes. It is a trade: more orders and a better ordinary day, a slightly lower total PF. For the indications and the volume shock the same paths are worse; unchanged.
 
+### Later the same day: Signals judged only on their own results, with End / Pause / Next lanes
+
+Owner: "For Signals .. use only Performing configs, adjust min PF calcs for better and consistent resulting .. last N and Exec End evals to avoid loosing pos .. multiple last N lanes independent, parallely .. Pause, Next".
+Candidates were chosen on one year and one half of the coins and read on the other year and the other coins (8 splits):
+
+- **Switching configurations off for good does not hold.** Keeping only source x range x direction that made money the year before: PF without crash days 1.37 -> 1.28 and 0.95 -> 0.96, orders -61 % / -7 %. Not done. A
+  configuration is switched by its own newest results instead (below).
+- **An End window picked for its PF the year before does not hold** (1.37 -> 1.36, 0.95 -> 0.88, half the orders or less).
+- **What holds is the strict floor on the configuration's own results, in several windows at once**, instead of the 13 paths pooled over all Signals: last 40 / 80 / 160 of one source x range x direction at 1.2 - 1.5, then a weak
+  short window of the Set, the symbol or the configuration, two of them with Pause / Next: 11 chains. Each also runs with three weak End windows (symbol + side last 10 and signal + side last 10 with Pause 50 / Next 12, Set last 5 with
+  Pause 12 / Next 2): 44 paths, each with its own Sets and orders.
+
+| Signals, 8 random universes of 120 coins | before (13 + 3) | now (44) | better in |
+|---|---|---|---|
+| PF without crash days, year 1 / year 2 | 0.86 / 1.31 | **0.97 / 1.40** | 8 of 8 / 6 of 8 |
+| PF with crash days | 1.47 / 1.34 | 1.30 / 1.43 | 4 / 6 |
+| worst half year | 0.57 / 1.27 | 0.70 / 1.24 | 8 / 5 |
+| different orders | 30,620 / 55,354 | 32,218 / 55,848 | |
+| positive hours % | 43.4 / 45.9 | 44.4 / 46.2 | 8 / 6 |
+| positive days % | 36.2 / 43.5 | 40.1 / 46.6 | 8 / 7 |
+
+The real hour book on the 80 sim coins, eleven months without a crash day (Signals only):
+
+| | year | Q1 | Q2 | Q3 | Q4 | orders | positive hours | positive days |
+|---|---|---|---|---|---|---|---|---|
+| before | 1.44 | 1.76 | **0.91** | 1.62 | 1.50 | 36,693 | 48.1 % | 49.8 % |
+| now | 1.40 | 1.55 | **1.02** | 1.58 | 1.45 | 36,479 | 47.9 % | 51.0 % |
+
+More even, not higher: the worst quarter gains, the good ones give some back. **The volume is 2.5 x and the drawdown in money 2.0 x**, because more paths pass per order (net per drawdown 4.7 -> 5.2). The strict paths are part of a
+selection on these two years (BingX keeps no older hourly candles), so the live demo has to confirm it. The three End windows alone, on orders they were not chosen on, moved the PF of the indications by -0.03 / +0.03 and of the volume
+shock by -0.02 / +0.02: they are used for the Signals only.
+
 ## 3. The 30-minute steps book
 
 The shipped chain (exit + side last 12000 >= 1.1 -> side last 1500 -> symbol last 50, and one more) was close to dead or losing on the demo coins. Chosen on stored Base orders of 120 coins in three separate
