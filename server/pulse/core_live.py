@@ -164,6 +164,7 @@ class CoreLive:
         # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
         self.rest: Dict[Tuple[str, str], int] = {}
         self._closed_since_eval = 0
+        self._lane_volume: Dict[Tuple[str, str], int] = {}  # open Exec End lanes per entry
         # what the exchange last reported as held, and when (ms)
         self._held: Dict[Tuple[str, str], float] = {}
         self._held_at = 0
@@ -377,6 +378,8 @@ class CoreLive:
         if px <= 0:
             return None
         mult, level = (volume, 0) if entry_hour else self.block().multiplier(s, sym, cand.dir)
+        if not entry_hour:
+            mult *= self._lane_volume.get((sym, s.id), 1)
         with self._size_lock:
             qty = self.size(sym, px, mult)
         if qty <= 0:
@@ -760,6 +763,12 @@ class CoreLive:
             last = tape[-1][0] if tape else 0
             nets = [x[3] for x in tape] + [net for t, net in since.get(c.set.id, []) if t > last]
             why = ce.axis_block(self.cfg, nets, open_n[c.set.id])
+            if not why:
+                lanes_open = ce.exec_open(self.cfg, nets)
+                if not lanes_open:
+                    why = "exec-end"
+                else:
+                    self._lane_volume[(c.symbol, c.set.id)] = min(lanes_open, self.cfg.exec_volume_max)
             if not why and self.cfg.block_min_gate and self.block().level(c.set, c.symbol, c.dir)[0] < self.cfg.block_min_gate:
                 why = "block"
             if why:

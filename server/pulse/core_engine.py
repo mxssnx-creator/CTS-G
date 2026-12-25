@@ -78,6 +78,11 @@ class CoreConfig:
     short_step_max: int = 6  # 0 = no restriction
     short_lanes: Tuple[int, ...] = (60,)
     short_indications: Tuple[str, ...] = ("ema-50-100", "rsimom-10-25", "rsimom-14-25", "rsimom-21-25", "break-20")
+    # Exec End: lanes (window, pause, next) on each Set's own results, every one
+    # parallel (branch Stable-02-01-03#). Empty = the Exec stage alone decides.
+    exec_end: Tuple[Tuple[int, int, int], ...] = ()
+    exec_min_pf: float = 1.0
+    exec_volume_max: int = 1  # volume per open lane, up to this many
     stage_forward: bool = False  # reports only: what each stage earned afterwards
     block_min_gate: int = 0  # entries need at least this many Block levels (0 = volume only)
     block_enabled: bool = True
@@ -151,6 +156,15 @@ class CoreConfig:
         c.short_step_max = num("coreShortStepMax", c.short_step_max, 0, 20, int)
         c.short_lanes = pick("coreShortLanes", c.short_lanes, sc.LANES)
         c.short_indications = pick("coreShortIndications", c.short_indications, sc.INDICATIONS)
+        raw_end = ov.get("coreExecEnd")
+        if isinstance(raw_end, dict) and raw_end.get("enabled") is True:
+            def ints(key: str, lo: int, hi: int, default: int) -> List[int]:
+                raw = raw_end.get(key)
+                got = sorted({int(x) for x in raw if lo <= int(x) <= hi}) if isinstance(raw, (list, tuple)) else []
+                return got or [default]
+            c.exec_end = tuple((w, p, n) for w in ints("windows", 1, 50, 20) for p in ints("pause", 0, 8, 0) for n in ints("next", 1, 8, 1))
+        c.exec_min_pf = num("coreExecMinPf", c.exec_min_pf, 0.8, 3.0)
+        c.exec_volume_max = num("coreExecVolumeMax", c.exec_volume_max, 1, 20, int)
         c.block_min_gate = num("coreBlockMinGate", c.block_min_gate, 0, 6, int)
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
@@ -599,6 +613,45 @@ def axis_block(cfg: CoreConfig, nets: Sequence[float], open_n: int) -> str:
     if cfg.axis_cont and open_n >= (max(2, cfg.axis_cont // 2) if weak else cfg.axis_cont):
         return "cont"
     return ""
+
+
+def _holds(nets: Sequence[float], floor: float) -> bool:
+    """Classic PF of these results reaches the floor."""
+    gain = loss = 0.0
+    for x in nets:
+        if x > 0:
+            gain += x
+        else:
+            loss -= x
+    return gain + 1e-12 >= floor * loss if loss > 0 else gain > 0
+
+
+def lane_open(nets: Sequence[float], window: int, pause: int, nxt: int, floor: float) -> bool:
+    """One Exec End lane after these completed results (time order).
+
+    End: the newest `window` results must reach the floor. Next: a pass keeps
+    the lane open for `nxt` completions before it is judged again. Pause: a fail
+    keeps it shut and the next `pause` completions are not judged. A shut lane
+    keeps reading results, so it recovers by itself. An open lane must also hold
+    the floor on its own newest `window` results (those completed while open)."""
+    is_open, left, own = False, 0, []
+    for done in range(1, len(nets) + 1):
+        if is_open:
+            own.append(nets[done - 1])
+        if left:
+            left -= 1
+        else:
+            is_open = _holds(nets[max(0, done - window):done], floor)
+            left = nxt - 1 if is_open else pause
+    return is_open and (not own or _holds(own[-window:], floor))
+
+
+def exec_open(cfg: CoreConfig, nets: Sequence[float]) -> int:
+    """How many Exec End lanes are open for this Set (1 when none are set)."""
+    if not cfg.exec_end:
+        return 1
+    tail = nets[-120:]
+    return sum(lane_open(tail, w, p, n, cfg.exec_min_pf) for w, p, n in cfg.exec_end)
 
 
 @dataclass

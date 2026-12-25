@@ -114,8 +114,11 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
         take = open_until.get(key, 0) <= entry_ms
         if take and max_open and sum(1 for u in open_until.values() if u > entry_ms) >= max_open:
             take = False
-        if take and ce.axis_block(cfg, [x[3] for x in tape] + [n for t, n in since.get(s.id, ()) if t > last], len(running)):
+        nets = [x[3] for x in tape] + [n for t, n in since.get(s.id, ()) if t > last]
+        if take and ce.axis_block(cfg, nets, len(running)):
             take = False
+        lanes_open = ce.exec_open(cfg, nets) if take else 0
+        take = take and lanes_open > 0
         book = books.get(t_eval)
         if book is None:
             book = books[t_eval] = ce.BlockOverall(cfg, evals[t_eval].valid)
@@ -123,6 +126,7 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
                 if row[0] > t_eval:
                     book._add(*row)
         mult, level = book.multiplier(s, sym, d)
+        mult *= max(1, min(lanes_open, cfg.exec_volume_max))
         if take and cfg.block_min_gate and level < cfg.block_min_gate:
             take = False
         if fresh or take:

@@ -280,6 +280,17 @@ def evaluation_is_causal() -> None:
     check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
 
 
+def exec_end_lanes() -> None:
+    win, loss = 0.01, -0.01
+    check("End: the newest results must reach the floor", ce.lane_open([win] * 5, 3, 0, 1, 1.0) and not ce.lane_open([loss] * 5, 3, 0, 1, 1.0))
+    check("Next keeps a passed lane open", ce.lane_open([win, win, loss], 1, 0, 3, 1.0) is False
+          and ce.lane_open([win, loss], 1, 0, 3, 1.0) is False and ce.lane_open([win, win], 1, 0, 3, 1.0))
+    check("Pause keeps a failed lane shut", not ce.lane_open([loss, win], 1, 2, 1, 1.0) and ce.lane_open([loss, win, win, win], 1, 2, 1, 1.0))
+    cfg = ce.CoreConfig.from_overlay({"coreExecEnd": {"enabled": True, "windows": [3, 5], "pause": [0, 1], "next": [1, 2]}})
+    check("every combination is its own lane", len(cfg.exec_end) == 8 and ce.exec_open(cfg, [win] * 8) == 8 and ce.exec_open(cfg, [loss] * 8) == 0)
+    check("off means one volume", ce.exec_open(ce.CoreConfig(), [loss] * 8) == 1)
+
+
 def blocked_orders() -> None:
     """No new lot while the venue has the order endpoint locked, and no close
     order for a position it no longer holds."""
@@ -355,6 +366,7 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    exec_end_lanes()
     blocked_orders()
     pauses()
     evaluation_is_causal()
