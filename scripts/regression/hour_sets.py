@@ -1337,7 +1337,50 @@ def groups_are_judged_on_their_own():
     return wrong == 0 and apart and figures and len(per) == 5 and all(v[1] for v in per.values()) and len(many) == 40, f"{len(closed)} orders, {wrong} differ, orders and volumes {per}; shock Sets as alone {apart}, figures {figures}, {len(many)} paths"
 
 
+def long_and_short_never_read_each_other():
+    """Owner 2026-12-25: long and short are processed and judged apart. With the shipped x01 settings no window reads both directions, and taking every Set of one direction out of the book leaves the
+    other's orders, their volumes and what a small account opens of them exactly as they were."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(hb.__file__)), "overlay-bingx-x01.json"), encoding="utf-8") as f:
+        cfg = json.load(f)["hourSets"]
+    mixed = []
+
+    def look(o, at=""):
+        if isinstance(o, dict):
+            if "n" in o and ("atLeast" in o or "below" in o) and o.get("by") in ("all", "symbol"):
+                mixed.append(at)
+            for k, v in o.items():
+                look(v, f"{at}/{k}")
+        elif isinstance(o, list):
+            for k, v in enumerate(o):
+                look(v, f"{at}/{k}")
+
+    look(cfg)
+    few = {**{k: v for k, v in cfg.items() if k not in ("frames", "byEquity")}, "paths": cfg["paths"][:16], "agree": 2}
+    few["groups"] = {**few["groups"], "signals": {**few["groups"]["signals"], "paths": few["groups"]["signals"]["paths"][:4]}, "indications": {**few["groups"]["indications"], "paths": few["groups"]["indications"]["paths"][:16]}}
+    history = _history(3, 1500, 6)
+
+    def run(sides):
+        book = hb.HourBook(few)
+        book._of = {k: [i for i in v if book.sets[i].side in sides] for k, v in book._of.items()}
+        rows, let = [], set()
+        for k in range(1500):
+            _, closed = book.step(1000 + k, {s: c[k][1:6] for s, c in history.items()})
+            rows += [(book.sets[r.set_i].id, r.symbol, r.entry_hour, r.exit_hour, r.net, r.volume) for r in closed]
+            let |= set(book.agreed.items())
+        return rows, let
+
+    both, let = run((1, -1))
+    same, counts = True, []
+    for side in (1, -1):
+        rows, own = run((side,))
+        ids = {s.id for s in hb.HourBook(few).sets if s.side == side}
+        same = same and rows == [r for r in both if r[0] in ids] and own == {x for x in let if x[0][1] == side}
+        counts.append((len(rows), sum(r[5] for r in rows), len(own)))
+    return not mixed and same and all(min(c) > 0 for c in counts), f"windows over both directions {mixed[:3]}; long / short orders, volumes, agreed positions {counts}, unchanged without the other {same}"
+
+
 CHECKS = [
+    ("hour-sets.long-and-short-never-read-each-other", long_and_short_never_read_each_other),
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
     ("hour-sets.the-shipped-signals-are-judged-on-their-own-results-with-end-windows-beside", the_shipped_signals_are_judged_on_their_own_results),

@@ -272,3 +272,18 @@ under 80 % of it (`hour_live.for_account`, check `hour-sets.a-larger-account-ope
 **Switching off the hour indications under PF 1 (owner: "run only suceeding indications"), tested and not done.** The 33 of them (indication x direction, 264 of 1,344 Sets) under PF 1 on 90 coins in one year were taken out of the 22 coins of x01.
 In the year they were chosen in it looked better (N 75: 582 positions at 2.61 against 400 at 2.04 for N 100); over the two years of the live candles it is not: N 100 903 at 1.88 against 1,143 at 2.04, N 75 1,271 at 1.82, the third
 half year 1.25 against 1.98. What does select is recent and automatic: the 10-day pre-test, `paperOnly` and the windows of every lane.
+
+### Long and short judged apart on x01 (2026-12-25, 20:30 UTC)
+
+The Sets were always one per direction, but 14 of the 24 hour chains, some indication chains and two agreement windows of the 30-minute book read `all` or `symbol`, so the results of one direction could open or
+close the other. On x01 these windows read `side` / `symbol+side` now, chains that became equal run once (140 -> 135 paths), and the agreement was lowered by the same share so the order count holds: hour 100 -> 90
+(from 3 USDT 50 -> 45), 30 minutes 50 -> 45 (30 / 20 / 5 -> 27 / 18 / 4 by account size). Positions, PF with Block adds, share of positive hours (a, b = the 22 coins of x01 over two years / 120 days, 90 other coins over 360 / 160 days):
+
+| Book | a before | a now | b before | b now |
+|---|---|---|---|---|
+| Hour, base level | 1,143 / 1.97 / 51.2 % | 1,206 / 1.91 / 50.4 % | 1,398 / 2.05 / 52.8 % | 1,367 / 2.12 / 52.4 % |
+| Hour, from 3 USDT | 2,457 / 1.57 / 46.2 % | 2,553 / 1.52 / 46.5 % | 3,742 / 1.67 / 47.2 % | 3,682 / 1.67 / 47.2 % |
+| 30 minutes, base level | 470 / 2.51 / 66.9 % | 495 / 2.43 / 64.6 % | 1,952 / 1.40 / 55.5 % | 1,998 / 1.43 / 55.6 % |
+
+Neither better nor worse beyond the noise: done because the owner asked for it, not as a finding. The agreement counts were chosen on the same data. Weak spots that were there before: 30-minute longs on the 22 coins 0.89, the oldest
+30-day block of the 30-minute book under 1. Check `hour-sets.long-and-short-never-read-each-other` (removing one direction leaves the other's orders identical; fails on the earlier settings).
