@@ -246,7 +246,9 @@ class CoreLive:
             return
         self._last_eval = now
         if self._pool is None:
-            self._pool = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
+            # one evaluation per worker: its few hundred MB go back to the
+            # system between runs instead of staying resident
+            self._pool = ProcessPoolExecutor(max_workers=1, max_tasks_per_child=1, mp_context=mp.get_context("spawn"))
         self._future = self._pool.submit(ce.evaluate, dict(self.bars), self.cfg, _now_ms())
 
     def block(self) -> ce.BlockOverall:
