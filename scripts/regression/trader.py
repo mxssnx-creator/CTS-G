@@ -1168,17 +1168,18 @@ class _LostAnswerVenue(_StubExchange):
 
 
 def _isolated(fn):
-    saved = (pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.dump_cts_settings)
+    saved = (pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.MANUAL_REST_PATH, pt.dump_cts_settings)
     with tempfile.TemporaryDirectory() as td:
         pt.BLOCK_PATH = os.path.join(td, "block.json")
         pt.LEV_PATH = os.path.join(td, "lev.json")
         pt.OPEN_PATH = os.path.join(td, "open.json")
         pt.TRADES_PATH = os.path.join(td, "trades.jsonl")      # no closes carried over from another check
+        pt.MANUAL_REST_PATH = os.path.join(td, "manual-rest.json")   # parallel workers share the runtime directory: another check's rest held this one's entries
         pt.dump_cts_settings = lambda: {}
         try:
             return fn()
         finally:
-            pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.dump_cts_settings = saved
+            pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.MANUAL_REST_PATH, pt.dump_cts_settings = saved
 
 
 def failed_close_keeps_the_position_protected():
