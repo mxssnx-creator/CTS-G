@@ -133,7 +133,7 @@ def line_chart(series, starts, t_to):
     for v in np.linspace(lo, hi, 5):
         out.append(f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--line)"/><text x="{L - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{v:,.0f}%</text>')
     out.append(f'<line x1="{L}" x2="{W - R}" y1="{y(0):.1f}" y2="{y(0):.1f}" stroke="var(--ink2)"/>')
-    for i in range(0, hours, 24):
+    for i in range(0, hours, 24 * max(1, hours // 24 // 8)):
         out.append(f'<text x="{x(i):.1f}" y="{Ht - 8}">{stamp(t0 + i * H)}</text>')
     for name, color, c in curves:
         pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(c))
@@ -164,11 +164,36 @@ def build(a, cfg, evals, auto_rows, fixed_rows, variants, hour, start, end):
     doc.append("<p>" + " &nbsp; ".join(f'<span class="key" style="background:var({c})"></span>{n}' for n, c, _ in inside) + "</p>")
     doc.append(line_chart(inside, starts, end))
 
-    doc.append("<h2>Every 4 hours</h2>")
+    doc.append("<h2>Every day</h2>")
+    days = list(range(start // (24 * H) * 24 * H, end, 24 * H))
+    for name, color, rows in inside:
+        body = [[stamp(t)[:6]] + cells(measure([r for r in rows if t <= r["exit"] < t + 24 * H])) for t in days]
+        doc.append(f'<p><span class="key" style="background:var({color})"></span>{name}</p>' + table(["Day"] + HEAD, body))
+
+    doc.append("<h2>Every indication and config · disable candidates</h2><p>Candle Sets on auto floors. “off” marks a group whose PF is below 1 with at least 100 trades.</p>")
+    for title, key in (("Indication", lambda r: r["ind"]), ("Indication and lane", lambda r: f'{r["ind"]} · {r["lane"]}m'),
+                       ("Exit: TP step · SL ratio · trailing", lambda r: " · ".join(r["set"].split("|")[1].split(":")[:3]))):
+        groups: dict = {}
+        for r in inside[0][2]:
+            groups.setdefault(key(r), []).append(r)
+        ranked = sorted(groups.items(), key=lambda kv: -measure(kv[1])["net"])
+        body = []
+        for k, v in ranked:
+            m = measure(v)
+            body.append([k] + cells(m) + [("off", "b") if m["n"] >= 100 and (m["pf"] or 99) < 1 else ("keep" if m["n"] >= 100 else "too few", "")])
+        doc.append(f"<details><summary>{title} ({len(body)})</summary>" + table([title] + HEAD + ["Verdict"], body) + "</details>")
+    groups = {}
+    for r in inside[2][2]:
+        groups.setdefault(":".join(r["set"].split(":")[:1]), []).append(r)
+    doc.append("<details><summary>Hourly Sets by rule</summary>" + table(["Rule"] + HEAD, [[k] + cells(measure(v)) for k, v in sorted(groups.items(), key=lambda kv: -measure(kv[1])["net"])]) + "</details>")
+
+    doc.append("<h2>Every 4 hours</h2><details><summary>Show every 4-hour block</summary>")
     for name, color, rows in inside:
         body = [[stamp(t) + "–" + stamp(min(t + BLOCK, end), False)] + cells(measure([r for r in rows if t <= r["exit"] < t + BLOCK])) for t in starts]
         body.append(["<b>All</b>"] + cells(measure(rows)))
         doc.append(f'<p><span class="key" style="background:var({color})"></span>{name}</p>' + table(["4 hours"] + HEAD, body))
+
+    doc.append("</details>")
 
     doc.append("<h2>Every hour · candle Sets with auto floors</h2><details><summary>Show each hour</summary>")
     doc.append(table(["Hour"] + HEAD[:5], [[stamp(t)] + cells(measure([r for r in inside[0][2] if t <= r["exit"] < t + H]))[:5] for t in range(start, end, H)]))
@@ -275,7 +300,8 @@ def main() -> None:
                 ("Same without Axis", no_axis),
                 ("Same without pauses", pf_sim.run(cfg, plain, step)),
                 ("Auto floors + pauses, re-selected 4x less often", pf_sim.run(cfg, slow, 4 * step)),
-                ("Fixed range floors + pauses", fixed_rows)]
+                ("Fixed range floors + pauses", fixed_rows),
+                ("Auto floors with 16 Exec End / Pause / Next lanes", pf_sim.run(replace(cfg, exec_end=tuple((w, p, n) for w in (3, 5, 10, 20) for p in (0, 2) for n in (1, 3))), evals, step))]
     hour = hourly_sets(a.data_1h, set(pf_sim._BARS), cfg.cost, start, end)
     with open(a.out, "w") as f:
         f.write(build(a, cfg, evals, auto_rows, fixed_rows, variants, hour, start, end))

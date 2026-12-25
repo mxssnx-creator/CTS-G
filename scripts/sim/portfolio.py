@@ -89,25 +89,22 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
                     cands.append((int(v.t[r["entry_i"]]), -s.score, sym, int(r["dir"]), s,
                                   int(v.t[r["exit_i"]]) + 60_000, float(r["ret"]) - cfg.cost, t))
     cands.sort(key=lambda c: (c[0], c[1], c[2]))
-    open_until: dict = {}  # positions actually taken
-    shadow_until: dict = {}  # every signal, taken or not: what Axis learns from
-    pending: list = []  # (exit_ms, i, set, sym, dir, net, taken) not yet known
-    since: dict = {}  # set id -> [(exit_ms, net)] of shadow results
+    open_until: dict = {}
+    pending: list = []  # (exit_ms, i, set, ind, mode, sym, dir, net) not yet known
+    since: dict = {}  # set id -> [(exit_ms, net)] of taken trades, as live knows them
     books: dict = {}
     closed: list = []  # taken closes, as the live Block relations see them
     exits: dict = {}  # set id -> exit times of open taken positions
     trades = []
     for i, (entry_ms, _, sym, d, s, exit_ms, net, t_eval) in enumerate(cands):
         while pending and pending[0][0] <= entry_ms:
-            x_ms, _, sid, ind, mode, x_sym, x_dir, x_net, taken = heapq.heappop(pending)
+            x_ms, _, sid, ind, mode, x_sym, x_dir, x_net = heapq.heappop(pending)
             since.setdefault(sid, []).append((x_ms, x_net))
-            if taken:
-                closed.append((x_ms, sid, ind, mode, x_sym, x_dir, x_net))
-                for book in books.values():
-                    book._add(x_ms, sid, ind, mode, x_sym, x_dir, x_net)
+            closed.append((x_ms, sid, ind, mode, x_sym, x_dir, x_net))
+            for book in books.values():
+                book._add(x_ms, sid, ind, mode, x_sym, x_dir, x_net)
         key = sym if per_symbol else (sym, s.id)
         wait = lambda won: (cooldown_min + (s.pause_won if won else s.pause_lost)) * 60_000
-        fresh = shadow_until.get(key, 0) <= entry_ms
         tape = s.tape
         last = tape[-1][0] if tape else 0
         running = exits[s.id] = [x for x in exits.get(s.id, ()) if x > entry_ms]
@@ -129,11 +126,9 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
         mult *= max(1, min(lanes_open, cfg.exec_volume_max))
         if take and cfg.block_min_gate and level < cfg.block_min_gate:
             take = False
-        if fresh or take:
-            shadow_until[key] = exit_ms + wait(net > 0)
-            heapq.heappush(pending, (exit_ms, i, s.id, s.ind, s.mode, sym, d, net, take))
         if not take:
             continue
+        heapq.heappush(pending, (exit_ms, i, s.id, s.ind, s.mode, sym, d, net))
         open_until[key] = exit_ms + wait(net > 0)
         running.append(exit_ms)
         trades.append({"entry": entry_ms, "exit": exit_ms, "sym": sym, "dir": d, "set": s.id,
