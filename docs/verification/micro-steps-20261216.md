@@ -21,8 +21,8 @@ Owner requests (2026-12-16): web research for new Micro / Minimal indications an
 | 12 | Defect: a port reused the name `rsimom` and shadowed the existing trend family | fixed before commit | renamed `crsimom`; golden unchanged |
 | 14 | **Defect: `basePfLowSteps` did not reach the stage grid** (the shipped path; only the older stage chain read it) | fixed | the Base (root / decision) tape asks the low-step floor for pf / risk / positive windows; a full-membership child gets its own view; test `test_base_low_steps_floor_reaches_the_stage_grid_base_only` |
 | 15 | Execution walk speed: hourly diagnostic ranking optional (`--no-listing`), per-signal ranking only of the signal's direction | done | check `processing.the-walk-ranks-only-what-entries-need-and-opens-the-same-positions` (identical positions) |
-| 16 | Session restarts killed every multi-hour sim (detached processes too) | open | runs must finish inside about an hour, or be resumable |
-| 13 | 10-day, 15-symbol trade sim (owner request, above the 3-day rule by instruction) | see "Trade sims" | data: 15 x 14,400 bars, 12-06 .. 12-16 |
+| 16 | Session restarts killed every multi-hour sim (detached processes too) | done | resumable replay, verdict chunks and walk (`--checkpoint`) |
+| 13 | 10-day, 15-symbol trade sim (owner request, above the 3-day rule by instruction) | done | see "10-day run"; data: 15 x 14,400 bars, 12-06 .. 12-16 |
 
 ## Research
 
@@ -91,3 +91,48 @@ all side -1; no long entry differs). Net: 4 more orders, PF 0.891 against
 (equal on development, a little lower PF and net on sealed at 4 more orders, a better weaker half); a difference of 4 - 9 orders out of 71 - 75 is
 inside the noise. It stays shipped because the owner asked for it, not as a finding; revert = `basePfLowSteps` {"enabled": false}.
 Peak RSS 638 MB per arm; walk 18 min per arm once the verdicts were built (2 workers each).
+
+## 10-day run (2026-12-25)
+
+15 symbols, 10 days of 1m history: 3 days of pre-history, then **7 days simulated** (12-09 20:00 .. 12-16 20:00 UTC), x01 overlay, 6,668 independent Sets, 1-minute entry gating,
+Axis / Block / DCA not applied (parents only). Full listing per day, side, range, pack, SL ratio and exact Set: `reports/trade_sim_15sym_10d_20261224.txt`. This window contains the
+earlier development and sealed windows, so it is one descriptive read, not a new sealed test. "First / second" = the two halves of the week, split by time.
+
+| | executed PF | orders | net % |
+|---|---:|---:|---:|
+| all | **0.558** | 763 | -170.68 |
+| first 84 h | 0.442 | 364 | -105.03 |
+| second 84 h | 0.668 | 399 | -65.65 |
+| long / short | 0.464 / 0.621 | 360 / 403 | -83.24 / -87.44 |
+| TP steps 1-4 (base Sets) | 0.308 | 76 | -18.42 |
+
+Each of the 8 calendar days and each of the 15 symbols is under PF 1. 28 of the 89 hours with entries are net positive. Exits: 411 stops, 284 targets, 68 by time.
+
+**Per exact Set** (each judged on its own tape and lane): 105 of the 6,668 Sets executed. 37 of them ended net positive (273 orders). **No Set is above PF 1 in both halves:** 33 traded only in the
+first half, 63 only in the second, 9 in both, and of those 9 none was profitable twice. Largest Sets, and the best with 12 or more orders:
+
+| exact Set | PF | orders | net % | half with orders |
+|---|---:|---:|---:|---|
+| shortrange:L:sl1.25:st4 | 0.333 | 51 | -12.21 | first 50, second 1 |
+| reversion:L:sl0.75:st9 | 0.654 | 48 | -7.57 | first |
+| reversion:L:sl0.50:st8 | 1.442 | 48 | +5.29 | second |
+| reversion:L:sl1.25:st5 | 0.039 | 30 | -19.32 | first 3 (1.061), second 27 (0.0) |
+| reversion:S:sl1.25:st17 | 3.172 | 20 | +9.35 | first |
+| reversion:S:sl1.00:st9 | 4.693 | 14 | +7.46 | second |
+| general:S:sl1.00:st7 | no loss | 12 | +6.95 | second |
+| flow:L:sl1.00:st7 | 2.477 | 22 | +5.98 | first |
+| reversion:S:sl0.75:st7 | 2.787 | 12 | +3.40 | second |
+| flow:S:sl1.00:st6 | 1.972 | 19 | +3.38 | second |
+| sig-bb-bounce-short-t1:L:sl1.00:st7 | 2.003 | 15 | +3.25 | first |
+
+Neighbours of the good Sets lose in the same days (`flow:L:sl1.00:st8` 0.052 on 16 next to `st7` 2.477 on 22; `reversion:S:sl0.50:st7` 0.142 on 18 next to `sl0.75:st7` 2.787 on 12), and orders come in
+bursts (763 orders in 512 distinct Set-minutes, up to 15 symbols at once), so a Set with 12-50 orders is often a few market moves. Picking the winners from this table would be selection
+in hindsight. By pack only `sig-bb-bounce-short-t1` is above 1 in both halves (2.003 on 15, then 2 wins of 2): 17 orders, two of them in the second half, not evidence. **Nothing meets the ship rule; no default changed.**
+
+**Correctness of the run.** Self-check 60/60 gate and rank equal to the engine. The run used `--fixed-history-start`; every executed order's verdict was asked again with the engine's exact sliding
+history start: **763 of 763 equal in validity, lane and rank** (424 of them with a start that had really moved; the PF tallies differ by at most 2e-13, rounding). Sets that never executed were covered by the earlier
+sample only (104 Sets, no difference).
+
+**Cost.** Wall about 4.6 h for the verdicts (4 workers, one stop in between), 16 min for the walk; peak resident 4.3 GB (parent), 2.3 GB per worker; replay cache 225 MB. One chunk of 16 neighbouring Sets
+(`reversion:S`, SL 1.25) took 2 h 17 min on one worker while the other three were idle for the last 47 min: chunks are now at most 4 Sets, which the walk's per-Set work makes free (same verdicts, merged by Set).
+Raising the simulator's child cache from 4,096 to 65,536 entries was measured on one of these Sets: 69 -> 64 s, not taken for the memory it would cost.

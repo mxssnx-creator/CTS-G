@@ -1072,7 +1072,9 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     order = sorted(eligible_sets, key=lambda st: (-load[st.idx], st.idx))
     # Dynamic claiming: the cost of a Set's walk is not known ahead (it follows how many of its paths qualify), so workers claim small chunks,
     # heaviest estimate first, from one shared counter until none is left; a fixed split left one worker with most of the work.
-    size = max(1, min(16, len(order) // (max(1, workers) * 8) or 1))
+    # At most 4 Sets a chunk: Sets are walked one by one, so a small chunk costs nothing, while neighbours are often heavy together (a chunk of 16
+    # ran 2 h 20 min on one worker with the other three idle for the last 47 min) and a stopped run loses less.
+    size = max(1, min(4, len(order) // (max(1, workers) * 8) or 1))
     chunks = [order[k:k + size] for k in range(0, len(order), size)]
     import multiprocessing as _mp
     counter = _mp.Value("i", 0)
