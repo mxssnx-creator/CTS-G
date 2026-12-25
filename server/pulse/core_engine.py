@@ -30,6 +30,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 
 import strategy_core as sc
+import ind_ported  # after strategy_core, which loads it at its end
 
 RELATIONS = ("config", "overall", "symbol", "direction", "indication", "type")
 HOUR_MS = 3_600_000
@@ -61,7 +62,7 @@ class CoreConfig:
     windows: Tuple[Tuple[int, float], ...] = ((10, 1.15), (25, 1.15), (50, 1.1))
     long_hours: int = 72
     # (name, first step, last step, long-window PF floor)
-    ranges: Tuple[Tuple[str, int, int, float], ...] = (("short", 1, 6, 1.20), ("medium", 8, 15, 1.25), ("long", 21, 70, 1.30))
+    ranges: Tuple[Tuple[str, int, int, float], ...] = (("micro", 1, 3, 1.27), ("short", 4, 6, 1.20), ("medium", 8, 15, 1.25), ("long", 21, 70, 1.30))
     sub_share: float = 0.5
     min_green: float = 0.5
     base_closes: int = 25
@@ -87,6 +88,10 @@ class CoreConfig:
     axis_pause: int = 8  # this many losses in a row stop it until fresh results
     axis_min_pf: float = 1.0
     # short TP steps lose after costs except for these (scripts/sim/research_steps.py)
+    # Micro: thin RSI / PSAR / ADX settings, traded only on TP steps up to this
+    micro_step_max: int = 3  # 0 = off
+    micro_lanes: Tuple[int, ...] = (1, 5)
+    micro_indications: Tuple[str, ...] = tuple(ind_ported.MICRO)
     short_step_max: int = 6  # 0 = no restriction
     short_lanes: Tuple[int, ...] = (60,)
     short_indications: Tuple[str, ...] = ("ema-50-100", "rsimom-10-25", "rsimom-14-25", "rsimom-21-25", "break-20")
@@ -190,6 +195,12 @@ class CoreConfig:
         c.block_max_mult = num("coreBlockMaxMult", c.block_max_mult, 1.0, 5.0)
         return c
 
+    def trades(self, ind: str, lane: int, step: int) -> bool:
+        """Which indication may trade which TP step on which lane."""
+        if ind in self.micro_indications:
+            return step <= self.micro_step_max and lane in self.micro_lanes
+        return step > self.short_step_max or lane in self.short_lanes and ind in self.short_indications
+
     def ratios_for(self, step: int) -> Tuple[float, ...]:
         """The SL:TP ratios this TP step trades."""
         if not self.sl_caps:
@@ -206,7 +217,8 @@ class CoreConfig:
 
     def grid(self, lane: int) -> List[sc.ExitSpec]:
         trails = tuple(self.trails)
-        if self.short_step_max and lane in self.short_lanes and "off" not in trails:
+        micro = self.micro_step_max and lane in self.micro_lanes
+        if (micro or self.short_step_max and lane in self.short_lanes) and "off" not in trails:
             trails += ("off",)  # the proven short-TP configs also use fixed TP/SL
         specs = sc.exit_grid(lane, self.steps, self.sl_ratios, trails, self.min_step)
         allowed = {step: self.ratios_for(step) for step in self.steps}
@@ -514,7 +526,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                 edges = np.searchsorted(c_all, np.arange(ncfg + 1))
                 for ci, spec in enumerate(specs):
                     a, z = int(edges[ci]), int(edges[ci + 1])
-                    if a == z or (spec.step <= cfg.short_step_max and (lane not in cfg.short_lanes or ind not in cfg.short_indications)):
+                    if a == z or not cfg.trades(ind, lane, spec.step):
                         continue
                     for side in sides:
                         if side:

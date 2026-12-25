@@ -195,8 +195,45 @@ def compression(x: sc.Lane, n: int = 20) -> np.ndarray:
         return _starts(tight & (x.c > mid + 2 * sd), tight & (x.c < mid - 2 * sd), 130)
 
 
+# Micro: thin (very short, sensitive) settings for the TP steps 1..3
+def rsi_thin(x: sc.Lane, p: int, low: float) -> np.ndarray:
+    """RSI(p) back inside after an extreme."""
+    r = x.rsi(p)
+    pr = _prev(r)
+    return _starts((pr < low) & (r >= low), (pr > 100 - low) & (r <= 100 - low), p * 3 + 2)
+
+
+def psar_thin(x: sc.Lane, step: float, cap: float) -> np.ndarray:
+    """A fast Parabolic SAR flips."""
+    trend = np.zeros(len(x), dtype=np.int8)
+    sc.lib().psar(len(x), np.ascontiguousarray(x.h), np.ascontiguousarray(x.l), step, cap, trend)
+    prev = np.concatenate([trend[:1], trend[:-1]])
+    out = np.where(trend != prev, np.sign(trend), 0).astype(np.int8)
+    out[:20] = 0
+    return out
+
+
+def adx_thin(x: sc.Lane, p: int, low: float) -> np.ndarray:
+    """The directional lines cross while a short ADX shows movement."""
+    strength, spread = adx(x, p)
+    ps = _prev(spread)
+    return _starts((ps <= 0) & (spread > 0) & (strength >= low), (ps >= 0) & (spread < 0) & (strength >= low), p * 3 + 2)
+
+
+MICRO = {
+    "micro-rsi2": lambda x: rsi_thin(x, 2, 10.0),
+    "micro-rsi3": lambda x: rsi_thin(x, 3, 20.0),
+    "micro-psar-fast": lambda x: psar_thin(x, 0.05, 0.4),
+    "micro-psar-mid": lambda x: psar_thin(x, 0.03, 0.3),
+    "micro-adx5": lambda x: adx_thin(x, 5, 20.0),
+    "micro-adx7": lambda x: adx_thin(x, 7, 15.0),
+}
+
 FAMILIES: Dict[str, Callable[[sc.Lane], np.ndarray]] = {
     "laguerre": laguerre, "ultimate": ultimate, "klinger": klinger, "rvi": rvi, "frama": frama, "apz": apz,
     "supertrend-pb": stpb, "confluence-trend": cfltrend, "confluence-break": cflbrk, "htf-pullback": htfpb,
     "vol-regime": volregime, "compression": compression,
 }
+
+
+FAMILIES.update(MICRO)

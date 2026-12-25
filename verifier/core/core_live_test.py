@@ -298,6 +298,13 @@ def sl_caps() -> None:
     check("the grid keeps only the allowed ratios", all(x.sl_ratio in cfg.ratios_for(x.step) for lane in cfg.lanes for x in cfg.grid(lane)))
 
 
+def micro_coordination() -> None:
+    cfg = ce.CoreConfig()
+    check("Micro indications trade only TP steps 1 to 3 on the short lanes", cfg.trades("micro-rsi2", 1, 3)
+          and not cfg.trades("micro-rsi2", 1, 4) and not cfg.trades("micro-psar-mid", 60, 2) and not cfg.trades("axis", 1, 2))
+    check("Micro has fixed exits on steps 1 to 3", {s.step for s in cfg.grid(1) if s.step <= 3 and s.trail == "off"} == {s for s in cfg.steps if s <= 3})
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -437,6 +444,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    micro_coordination()
     sl_caps()
     hourly_positions()
     exec_end_lanes()

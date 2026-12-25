@@ -456,13 +456,17 @@ class HourRunner:
         out = self.bundles(book, opened, last, least, most)
         if book.block[1] and adds_perform(book, self.cfg):  # the Block adds at this close
             out += self.bundles(book, adds, last, least, most, add=True)
+        agreed = len(out)
         if getattr(book, "agree", 0):
             gate = walk_positions(book, self.cfg)[0]
             out = [x for x in out if gate.ok(x[0].symbol, x[0].dir, x[0].set.id.split("|")[1].split("+")[0], last)]
             out = per_hour(out, int(self.cfg.get("maxPerHour") or 0))
         allow = set(self.cfg.get("symbols") or ())
         # the book runs on the whole universe; only the listed coins are traded
-        return [x for x in out if not allow or x[0].symbol in allow]
+        out = [x for x in out if not allow or x[0].symbol in allow]
+        # says why an hour opened nothing
+        self.log(f"HOUR step: {len(opened)} set orders, {agreed} agreed positions, {len(out)} pass PF/DDT and the hourly limit")
+        return out
 
     def limit(self, key: str, default: int) -> int:
         try:
