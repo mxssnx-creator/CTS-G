@@ -254,7 +254,7 @@ export type Execution = {
   /** execAllSets: the Exec Sets due that live opened, and those the venue, the margin or a safety rule did not let through. */
   mirror?: { mirrored: number; notMirrored: number };
   /** Entries never sent: thin venue book, or a Real scope blocked. */
-  entriesSkipped?: { thinBook: number; scopeBlocked: number };
+  entriesSkipped?: { thinBook: number; scopeBlocked: number; venueOrderLimit?: number };
   /** Block rounds procedures (block_rounds snapshot). */
   blockRounds?: unknown;
 };

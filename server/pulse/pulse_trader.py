@@ -293,6 +293,8 @@ def stop_leverage_cap(sl_frac: float) -> int:
 
 LEV_MAX_REFRESH_S = 1800.0      # the venue's leverage maximum per symbol is read again this often (one contract-list request)
 THIN_BOOK_REST_S = 300.0
+ENTRY_CAP_REST_S = 300.0         # no entry for this long after the venue refused a TP / SL order for the account's limit
+ENTRY_CAP_KNOWN_S = 6 * 3600.0   # the number of orders at that refusal counts as the limit this long, then it is tried again
 CTRL_EXISTS_BACKOFF_S = 300.0
 # BingX bans the order path for ~7 minutes after 20 "already exists" refusals (110406) within 480 s, closes included. Found live on x02 (2026-11-03): the
 # sync pass re-posted a moved stop every ~9 s and a trailing Set's close waited 90 s for the ban (BATON stop 1.26 % -> closed at -3.71 %). From
@@ -3376,6 +3378,7 @@ class Pulse:
                 if kind_err == "cap":
                     self.ctrl_skip[self.control_slot(pos)] = time.time() + 90
                     self.ctrl_skip["__order_cap__"] = time.time() + 60
+                    self.note_ctrl_cap()
                     log(f"CTRL cap {pos.symbol} cooldown 60s", every=20.0, key="ordercap")
                     return ""
                 if "110206" in msg or ("over 20" in msg.lower() and "error code" in msg.lower()):
@@ -3431,13 +3434,28 @@ class Pulse:
         except (TypeError, ValueError):
             return False
 
+    def wants_tp(self, pos: Position) -> bool:
+        """A trailing hour position has no target: its take-profit sat 50 - 100 % away and only used up the account's limit of TP / SL orders (x02, 2026-12-25:
+        110206 refused stops, entries were opened and closed at once). One that is already at the venue stays with its position."""
+        if real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")) or "tp" in pos.control_pending:
+            return True
+        got = hour_live.parse(pos.set_id)
+        return got is None or got.target > 0
+
+    def note_ctrl_cap(self) -> None:
+        """The venue takes no further TP / SL order: no entry for a while (an entry without a stop is closed at once, at a cost). Stops are still asked for."""
+        self.ctrl_skip["__entry_cap__"] = time.time() + ENTRY_CAP_REST_S
+        self.list_orders()
+        self.ctrl_cap = (int(self._order_est), time.time())        # working orders of the whole account, foreign ones too, when it refused
+        self._exec_inc("ctrlCap", 1)
+
     def missing_controls(self, pos: Position) -> bool:
         if not getattr(self, "control_orders", True):
             return False
         if pos.control_pending:
             return True
         has_sl = bool(real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", "")))
-        has_tp = bool(real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")))
+        has_tp = bool(real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))) or not self.wants_tp(pos)
         if self.quantity_controls_only():
             wrong_qty = abs(float(pos.ctrl_qty or 0) - pos.qty) > max(1e-12, pos.qty * 1e-10)
             return not (has_sl and has_tp) or pos.ctrl_undercovered or pos.close_position or wrong_qty
@@ -3445,8 +3463,11 @@ class Pulse:
         return not (has_sl and has_tp) or bool(getattr(pos, "ctrl_undercovered", False)) or grown
 
     def entries_blocked(self) -> bool:
-        if time.time() < self.ctrl_skip.get("__order_cap__", 0):
+        if time.time() < max(self.ctrl_skip.get("__order_cap__", 0), self.ctrl_skip.get("__entry_cap__", 0)):
             return True
+        full, at = self.__dict__.get("ctrl_cap", (0, 0.0))
+        if full > 0 and time.time() - at < ENTRY_CAP_KNOWN_S and self._order_est >= full and (self.list_orders() is None or self._order_est >= full):
+            return True                                   # still as many as at the refusal: another entry would only pay its fees twice
         if time.time() - float(getattr(self, "boot_ts", 0) or 0) < 25.0:
             return True
         if getattr(self, "control_orders", True) and any(self.missing_controls(p) for p in self.open.values()):
@@ -3527,7 +3548,8 @@ class Pulse:
             return
         if time.time() < self.ctrl_skip.get("__order_cap__", 0):
             return
-        if time.time() < self.ctrl_skip.get(self.control_slot(pos), 0) and pos.sl_oid and pos.tp_oid:
+        with_tp = self.wants_tp(pos)
+        if time.time() < self.ctrl_skip.get(self.control_slot(pos), 0) and pos.sl_oid and (pos.tp_oid or not with_tp):
             return
         _, _, want_sl, want_tp = self.desired_sl_tp(pos)
         pos.sec_sl, pos.sec_tp = want_sl, want_tp
@@ -3537,10 +3559,11 @@ class Pulse:
             if not self.quantity_controls_only():
                 b["closePosition"] = "true"
             b["clientOrderID"] = self.cid(ch, pos=pos)
-        if not self.begin_control_requests(pos, {"sl": sl_b, "tp": tp_b}):
+        bodies = {"sl": sl_b, "tp": tp_b} if with_tp else {"sl": sl_b}
+        if not self.begin_control_requests(pos, bodies):
             return
         try:
-            r = self.api.batch_place([sl_b, tp_b])
+            r = self.api.batch_place(list(bodies.values()))
         except Exception:
             r = {"code": -1, "error": True, "msg": "batch control response unavailable"}
         self.did_io = True
@@ -3606,12 +3629,12 @@ class Pulse:
             if pos.sl_oid:
                 pos.sl = pos.sec_sl or want_sl
                 sl_full = pos.close_position
-        if not real_oid(pos.tp_oid):
+        if with_tp and not real_oid(pos.tp_oid):
             pos.tp_oid = pos.sec_tp_oid = self.place_ctrl(pos, "sec-tp", want_tp)
             if pos.tp_oid:
                 pos.tp = pos.sec_tp or want_tp
                 tp_full = pos.close_position
-        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
+        pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not with_tp))
         if pos.controls_ok:
             pos.ctrl_undercovered = False
         pos.overall = pos.controls_ok
@@ -3630,7 +3653,7 @@ class Pulse:
             pos.ctrl_undercovered = True
         if now < self.ctrl_skip.get("__order_cap__", 0):
             return
-        have_both = bool((real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", ""))) and (real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))))
+        have_both = bool((real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", ""))) and (not self.wants_tp(pos) or real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))))
         if have_both and not pos.ctrl_undercovered and now < self.ctrl_skip.get(self.control_slot(pos), 0) and getattr(pos, "ctrl_verified", False):
             return
         if self.api.path_cd.get("/openApi/swap/v2/trade/order", 0) > time.time() and have_both:
@@ -3639,7 +3662,7 @@ class Pulse:
         want_sl, want_tp = sec_sl, sec_tp
         if not real_oid(pos.sl_oid) and not real_oid(pos.tp_oid):
             self.place_ctrl_pair(pos)
-            if real_oid(pos.sl_oid) and real_oid(pos.tp_oid):
+            if real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos)):
                 return
         banned = self.api.path_cd.get("/openApi/swap/v2/trade/openOrders", 0) > time.time()
         all_rows = [] if banned else self.list_orders(pos.symbol)
@@ -3651,12 +3674,12 @@ class Pulse:
                 if oid:
                     pos.sl_oid = pos.sec_sl_oid = oid
                     pos.sl = want_sl
-            if not real_oid(pos.tp_oid):
+            if self.wants_tp(pos) and not real_oid(pos.tp_oid):
                 oid = self.place_ctrl(pos, "sec-tp", want_tp)
                 if oid:
                     pos.tp_oid = pos.sec_tp_oid = oid
                     pos.tp = want_tp
-            pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid)) and not pos.ctrl_undercovered
+            pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos))) and not pos.ctrl_undercovered
             pos.overall = pos.controls_ok
             # Do not turn a cached quantity order into close-all evidence while
             # openOrders is unavailable. Keep previous coverage/provenance.
@@ -3723,13 +3746,13 @@ class Pulse:
             return old, price, covered, verified, full
 
         sl = refresh(True, sls, want_sl)
-        tp = refresh(False, tps, want_tp)
+        tp = refresh(False, tps, want_tp) if self.wants_tp(pos) else ("", want_tp, True, True, sl[4])
         pos.sl_oid = pos.sec_sl_oid = sl[0]
         pos.tp_oid = pos.sec_tp_oid = tp[0]
         pos.sl = pos.sec_sl = sl[1]
         pos.tp = pos.sec_tp = tp[1]
         pos.ctrl_undercovered = not (sl[2] and tp[2])
-        pos.controls_ok = bool(sl[0] and tp[0]) and not pos.ctrl_undercovered and not pos.control_pending
+        pos.controls_ok = bool(sl[0] and (tp[0] or not self.wants_tp(pos))) and not pos.ctrl_undercovered and not pos.control_pending
         pos.ctrl_verified = sl[3] and tp[3]
         pos.ctrl_qty = pos.qty if pos.controls_ok else 0.0
         pos.overall = pos.controls_ok
@@ -3815,10 +3838,10 @@ class Pulse:
             pos.sl_oid = pos.sec_sl_oid = oid
             pos.sl = pos.sec_sl = pos.sec_sl or new_sl
         want_tp = self.desired_sl_tp(pos)[1]
-        if not real_oid(pos.tp_oid):
+        if self.wants_tp(pos) and not real_oid(pos.tp_oid):
             pos.tp_oid = pos.sec_tp_oid = real_oid(self.place_ctrl(pos, "sec-tp", want_tp))
             pos.tp = want_tp
-        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
+        pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos)))
         pos.ctrl_sync_after = now + TRAIL_CONTROL_INTERVAL_S
         self.save_open_book()                             # the new order's number at once: a restart that only knew the old one read its fill as a close by hand
         return bool(real_oid(pos.sl_oid))
@@ -4829,8 +4852,7 @@ class Pulse:
         if getattr(self, "control_orders", True):
             pos.ctrl_verified = False
             self.place_ctrl_pair(pos)
-            if real_oid(pos.sl_oid) and real_oid(pos.tp_oid):
-                self._order_est = int(getattr(self, "_order_est", 0) or 0) + 2
+            self._order_est = int(getattr(self, "_order_est", 0) or 0) + bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
             if self.missing_controls(pos):
                 self.ensure_controls(pos)
             if self.missing_controls(pos):
@@ -5201,6 +5223,8 @@ class Pulse:
         if not self.is_open(pos):
             return  # an already-settled parent cannot close a later position
         quality_issue = any(k in str(reason or "").lower() for k in ("oversized", "ctrl-no-position", "no-ctrl", "bad-fill"))
+        if "no-ctrl" in str(reason or "").lower() and time.time() < self.ctrl_skip.get("__entry_cap__", 0):
+            quality_issue = False       # the account's limit refused the stop, not this symbol: it keeps trading
         skip_eval = False   # verified emergency closes are real cash outcomes, including their losses
         if (exchange and not pos.close_pending and len(self.parts(pos.symbol, pos.side)) > 1
                 and self.close_from_venue(pos, reason)):
@@ -5221,8 +5245,9 @@ class Pulse:
                     self.ignore_syms[pos.symbol] = time.time() + 1800.0
                 log(f"CLOSE FAIL {pos.symbol} {pos.side} {reason}: {self.last_error}", every=30.0, key=f"close-fail:{pos.symbol}")
                 return
+            working = bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
             self.cancel_controls(pos.symbol, side=pos.side, part=pos)
-            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - 2)
+            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - working)
             pos.qty = q_full
         else:
             if not math.isfinite(px) or px <= 0:
@@ -5896,7 +5921,7 @@ class Pulse:
                        "setsThatTraded": len(self.__dict__.get("exec_sets", {}))},
             # entries never sent: the venue's book was too far from the decision price or too thin (book_allows), or a Real scope blocked
             **({"mirror": {"mirrored": int(n.get("mirrored", 0)), "notMirrored": int(n.get("notMirrored", 0))}} if self.mirrors_exec() else {}),
-            "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0))},
+            "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0)), "venueOrderLimit": int(n.get("ctrlCap", 0))},
             # what the stack types made on the settled Set parents, next to the same parents without them
             "blockRounds": (self.rounds.snapshot() if getattr(self, "rounds", None) is not None else None),
             "exec": {**exec_scope,
@@ -7266,6 +7291,8 @@ class Pulse:
         axis_rows = paper or rows
         allow, reasons, metrics = self.coord.gate(axis_rows, self.coord.net_streak(axis_rows), intern=intern_metrics)
         if self.entries_blocked():
+            if self.mirrors_exec():
+                self.mirror_note(due=self.hour_candidates())      # due while no entry is allowed: counted, never dropped silently
             self.priority_controls()
             return
         # Set Axis capacity is per Set/lane in _scope_pick, never a cross-Set cap.
@@ -8267,7 +8294,7 @@ class Pulse:
                 "open": len(self.open),
                 "ok": sum(1 for p in self.open.values() if p.controls_ok and not self.missing_controls(p)),
                 "missing": sum(1 for p in self.open.values() if self.missing_controls(p)),
-                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and p.sec_tp_oid and not self.missing_controls(p)),
+                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and not self.missing_controls(p)),
                 "undercovered": sum(1 for p in self.open.values() if p.ctrl_undercovered),
             },
             "recon": {"ok": self.recon_ok, "detail": self.recon_detail},

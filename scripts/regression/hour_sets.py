@@ -707,6 +707,73 @@ def a_refused_size_is_asked_once():
     return size == (1, 0, True) and price[0] > 1 and price[2], f"size refused: sent, again at once, old stop still working {size}; price refused {price}"
 
 
+def a_trailing_order_needs_no_target_at_the_venue():
+    """The account's number of TP / SL orders is limited: a trailing position keeps one order there (its stop), a fixed target both, a target that already works stays; after a refusal
+    for the limit nothing opens for five minutes (counted), then again, and stops of open positions are asked for meanwhile."""
+    def run():
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        n = [500000]
+        def enter(stop=3.0, target=0.0):
+            n[0] += 1
+            b = hl.Bundle(hl.bundle_id(1, stop, n[0], False, 60, target), SYM, 1, stop, 240, n[0], ("a",))
+            p.hours.due = {(b.symbol, b.set_id): b}
+            if p.entries_blocked():
+                p.maybe_entries()
+                return None
+            for conf, s, d, why, sid in p.hour_candidates((n[0] + 1) * 3600 + 20).values():
+                p.place(s, d, why, conf, sid)
+            return next((x for x in p.open.values() if x.set_id == b.set_id), None)
+        kinds = lambda pos: sorted(o["type"] for o in venue.working() if o["orderId"] in (pos.sl_oid, pos.tp_oid))
+        trails, fixed = enter(), enter(2.0, 4.0)
+        opened = kinds(trails), kinds(fixed), [p.missing_controls(x) for x in (trails, fixed)], [x.controls_ok for x in (trails, fixed)]
+        p.ensure_controls(trails)
+        p.priority_controls()
+        checked = kinds(trails), len(venue.working()), trails.controls_ok, trails.ctrl_verified
+        old = p.api._new({"symbol": SYM, "side": "SELL", "positionSide": "LONG", "type": "TAKE_PROFIT_MARKET", "quantity": trails.qty, "stopPrice": trails.tp, "clientOrderID": p.cid("v", pos=trails)})
+        trails.tp_oid = trails.sec_tp_oid = old["orderId"]
+        p.ctrl_skip.clear()
+        p.ensure_controls(trails)
+        stays = trails.tp_oid == old["orderId"] and old["status"] == "NEW"
+        post, batch, refusal, asked = venue.post, venue.batch_place, {"code": 110206, "msg": "The number of your TP/SL orders has exceeded the limit."}, []
+        venue.batch_place = lambda orders: refusal
+        venue.post = lambda path, body: post(path, body) if body.get("type") == "MARKET" else asked.append(body) or refusal
+        book = len(p.open)
+        refused = enter() is None and len(p.open) == book and p.entries_blocked()
+        markets = len(venue.markets())
+        waits = enter() is None and len(venue.markets()) == markets
+        p.ctrl_skip["__order_cap__"] = 0                                            # the short pause of all control orders is over: a bare position asks again, an entry does not
+        venue.orders[trails.sl_oid]["status"] = "CANCELED"
+        trails.sl_oid = trails.sec_sl_oid = ""
+        p.ctrl_skip.pop(p.control_slot(trails), None)
+        p._oo_cache.clear()
+        before = len(asked)
+        p.ensure_controls(trails)
+        still = len(asked) > before and p.entries_blocked()
+        p._mirror_due = (0, p._mirror_due[1])
+        p.mirror_note()
+        told = p.exec_n.get("notMirrored"), p.execution_snapshot()["entriesSkipped"]["venueOrderLimit"] >= 1
+        venue.post, venue.batch_place = post, batch
+        rest = p.ctrl_skip["__entry_cap__"] - time.time()
+        p.ctrl_skip.clear()
+        p.ensure_controls(trails)
+        p.ctrl_cap = (len(venue.working()), time.time())
+        p._oo_cache.clear()
+        p.list_orders()
+        full = p.entries_blocked()
+        next(o for o in venue.working() if o["orderId"] == fixed.tp_oid)["status"] = "CANCELED"          # one order fewer than at the refusal
+        p._oo_cache.clear()
+        full = full, p.entries_blocked()
+        fixed.tp_oid = fixed.sec_tp_oid = ""
+        p.ctrl_cap = (0, 0.0)
+        p.ensure_controls(fixed)
+        return full, opened, checked, stays, refused, waits, still, told, 200 < rest <= 300, enter() is not None
+    full, *got = _isolated(run)
+    got = tuple(got)
+    want = ((["STOP_MARKET"], ["STOP_MARKET", "TAKE_PROFIT_MARKET"], [False, False], [True, True]), (["STOP_MARKET"], 3, True, True), True, True, True, True, (1, True), True, True)
+    return got == want and full == (True, False), f"blocked with as many orders as at the refusal, with one fewer {full}; venue orders of a trailing and a fixed position, missing, ok {got[0]}; after a check {got[1]}; an old target stays {got[2]}; at the limit: closed again {got[3]}, no entry {got[4]}, stops asked for {got[5]}, not mirrored and told {got[6]}, five minutes {got[7]}, then opens {got[8]}"
+
+
 def a_trail_that_starts_later_follows_the_rule():
     """The stop stands still until the order is `from` stop distances ahead, follows at one distance and from `tightFrom` on at `tight` of it: every order walked again, and the
     live stop of a position is the replay's at every candle."""
@@ -872,6 +939,7 @@ def groups_are_judged_on_their_own():
 
 
 CHECKS = [
+    ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),

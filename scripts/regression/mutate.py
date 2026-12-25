@@ -60,6 +60,15 @@ MUTATIONS = [
     ('hour sets: a refused page counts as an empty one', 'hour_live.py', 'if isinstance(body, dict) and not body.get("error") and body.get("code") in (None, 0, "0") and isinstance(body.get("data"), list):', 'if isinstance(body, dict):\n                    body = {"data": body.get("data") or []}'),
     ('hour sets: Sets of two stops share a bundle', 'hour_live.py', '(row.symbol, s.side, s.stop, s.target, row.entry_hour)', '(row.symbol, s.side, 3.0, s.target, row.entry_hour)'),
     ('hour sets: a lower candle lowers the live stop', 'pulse_trader.py', 'held = level if pos.trail is None else max(level, pos.trail)', 'held = level - 1.0 if pos.trail is None else level - 1.0'),
+    ("hour sets: a trailing position asks for a target order", "pulse_trader.py", "        return got is None or got.target > 0", "        return True"),
+    ("hour sets: a fixed target is not placed at the venue", "pulse_trader.py", "        return got is None or got.target > 0", "        return got is None"),
+    ("hour sets: a target that works is forgotten", "pulse_trader.py", """"sec_tp_oid", "")) or "tp" in pos.control_pending:
+            return True""", """"sec_tp_oid", "")) or "tp" in pos.control_pending:
+            return False"""),
+    ("hour sets: a full venue still gets entries", "pulse_trader.py", """time.time() + ENTRY_CAP_REST_S""", """0.0"""),
+    ("hour sets: entries at a full venue are not counted", "pulse_trader.py", "                self.mirror_note(due=self.hour_candidates())      # due", "                pass      # due"),
+    ("hour sets: a full venue is asked again although nothing left", "pulse_trader.py", "        if full > 0 and time.time() - at", "        if False and time.time() - at"),
+    ("hour sets: a full venue bans the symbol", "pulse_trader.py", "            quality_issue = False       # the account", "            pass       # the account"),
     ("hour sets: the venue stop is not the rule's", 'pulse_trader.py', '        if hour_live.is_hour(pos.set_id):\n            # its stop', '        if False:\n            # its stop'),
     ('hour sets: the hold never ends live', 'pulse_trader.py', '        if at >= hour + hold:', '        if False:'),
     ("hour sets: a short stop hangs on the highest price", "pulse_trader.py", "                self.last_px[s] = float(px) ", "                self.last_px[s] = max(float(self.last_px.get(s) or 0), float(px)) "),
