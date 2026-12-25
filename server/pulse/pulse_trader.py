@@ -7079,6 +7079,11 @@ class Pulse:
                     out[key] = (float(conf), s, int(d), f"set:{pack}:{why}")
         return out
 
+    def hours_alone(self, cov: Dict[str, Any]) -> bool:
+        """Every one-minute pack is off and the volume-shock Sets trade: an empty one-minute grid is what was asked for."""
+        raw = (getattr(self, "overlay", None) or {}).get("hourSets")
+        return not int(cov.get("product") or 0) and isinstance(raw, dict) and raw.get("enabled") is True
+
     def hour_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str, str]]:
         """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets."""
         now = time.time() if now is None else now
@@ -7734,7 +7739,7 @@ class Pulse:
         self._load_lev_file()
         if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
             return
-        need = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max]
+        need = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
         if not need:
             now = time.time()
             if now - getattr(self, "_lev_rot_ts", 0) > 90 and SYMBOLS:
@@ -7834,7 +7839,7 @@ class Pulse:
         fam = cov.get("families") or {}
         self.record_test(
             "qa-set-grid",
-            bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
+            self.hours_alone(cov) or bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
             f"n={cov.get('product')} fam={fam} trails={cov.get('trails')}",
         )
         for name, ok, detail in exit_self_test():
@@ -8461,7 +8466,7 @@ class Pulse:
                 self.available = held_avail
         else:
             self.record_test("qa-size-min", True, "no btc px")
-        miss = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) <= 0]
+        miss = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and int(self.lev_map.get(s) or 0) <= 0]
         self.record_test("qa-lev-each", not miss or self.cycle < max(400, len(SYMBOLS)), f"missing={len(miss)} map={len(self.lev_map)}")
 
         occ = {}
@@ -8547,7 +8552,7 @@ class Pulse:
         fam = cov.get("families") or {}
         self.record_test(
             "qa-set-cover",
-            bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
+            self.hours_alone(cov) or bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
             f"n={cov.get('product')} fam={fam} sl={cov.get('slCover')} tr={cov.get('trailCover')}",
         )
         real_g = next((x for x in getattr(self.sets, "sets", {}).values() if x.pack == "general" and x.kind == "base" and x.step == 8 and abs(float(x.sl_ratio) - 1.0) < 1e-9), None)
