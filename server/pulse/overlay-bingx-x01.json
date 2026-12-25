@@ -19,7 +19,7 @@
     "coreAxisEnabled": true,
     "coreBaseCloses": 25,
     "coreBlockEnabled": true,
-    "coreBlockMaxMult": 2.5,
+    "coreBlockMaxMult": 1.0,
     "coreBlockMinLevel": 3,
     "coreBlockRatio": 0.25,
     "coreBlockWindow": 10,
@@ -212,5 +212,5 @@
     "trailingMinStep": 6,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 0.1
+    "volumeFactor": 0.05
 }

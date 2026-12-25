@@ -3504,6 +3504,15 @@ class Pulse:
         if keep > 0 and not getattr(self.core, "sizing_hour", False) and self.core.hour.enabled:
             if float(self.available or 0) - margin < float(self.equity or 0) * min(keep, 0.95):
                 return 0.0
+        # long and short each have their own half of the margin, so one side
+        # filling up never stops the other
+        side = getattr(self.core, "sizing_side", "")
+        if keep > 0 and side:
+            hour = getattr(self.core, "sizing_hour", False)
+            used = sum(l.qty * l.entry / max(1, int(self.lev_map.get(l.symbol) or lev))
+                       for l in list(self.core.lots.values()) if l.side == side)
+            if used + margin > float(self.equity or 0) * (0.5 if hour else (1.0 - min(keep, 0.95)) / 2):
+                return 0.0
         cap = float(self.overlay.get("coreMaxNotional") or 0)
         if cap > 0 and sum(l.qty * l.entry for l in list(self.core.lots.values())) + qty * px > cap:
             return 0.0

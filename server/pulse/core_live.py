@@ -397,6 +397,7 @@ class CoreLive:
             mult *= self._lane_volume.get((sym, s.id), 1)
         with self._size_lock:
             self.sizing_hour = bool(entry_hour)  # the hourly rule may use the reserved margin
+            self.sizing_side = "LONG" if cand.dir > 0 else "SHORT"
             qty = self.size(sym, px, mult)
         if qty <= 0:
             return None
