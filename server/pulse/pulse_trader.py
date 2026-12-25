@@ -3498,6 +3498,12 @@ class Pulse:
         margin = qty * px / lev
         if margin > float(self.available or 0) * 0.95:
             return 0.0
+        # margin kept back for the hourly volume-shock entries, so the minute
+        # Sets cannot use it all up between two hours
+        keep = float(self.overlay.get("coreHourMarginShare") or 0)
+        if keep > 0 and not getattr(self.core, "sizing_hour", False) and self.core.hour.enabled:
+            if float(self.available or 0) - margin < float(self.equity or 0) * min(keep, 0.95):
+                return 0.0
         cap = float(self.overlay.get("coreMaxNotional") or 0)
         if cap > 0 and sum(l.qty * l.entry for l in list(self.core.lots.values())) + qty * px > cap:
             return 0.0
