@@ -1,8 +1,8 @@
 {
-  "targetNotional": 200.0,
+  "targetNotional": 1000.0,
   "volumeFactor": 0.05,
   "sizePctOfBalance": 0,
-  "sizeMaxNotional": 25.0,
+  "sizeMaxNotional": 100.0,
   "maxEntrySlipPct": 0.75,
   "ddHaltPct": 80,
   "leverage": 150,

@@ -64,3 +64,27 @@ at the close for 1 h PF 2.15 / 18,558; 0.25 % away for 2 h 2.04 / 15,900; 0.5 % 
 - Stage lanes: 90 Base lanes (last 3 / 5 / 8 / 10 / 12 / 15 / 20 / 25 / 30 / 50, asking for at least 1.0-3.0, for less than 1.0 / 0.5, or relative to the Set's own PF) x 30 Main lanes, on every
   signal and step, market and limit entry. The best pair per step delivers 0.37-0.90 (market) and 0.54-0.94 (limit) on the period it was chosen on and 0.36-0.76 / 0.53-0.88 on the last ten days.
   No short or long window makes steps 1-18 profitable on these candles: the signals' gross move is under the cost, and a window can only choose among losing orders.
+
+## Axis, Pause / Next, Relate, Block and DCA on the Exec orders (2026-12-25)
+
+The 18,533 Exec orders of the reference, each arm against the same orders without it. Every window reads only orders closed before the entry. "Better" = PF at least as good in total and in each of the
+six periods. All arms were read on the period they are ranked on: a best arm among hundreds is a selection, not a proof. Hours are hours with closes unless marked hourly.
+
+| Family | Settings | Better in all periods | Best of these: PF / orders / net / drawdown | Without |
+| --- | --- | --- | --- | --- |
+| Axis / End: open only while the newest N closed orders of a group are weak or strong (6 groups, 13 N) | 234 | 1 | all orders, last 50 weak: 2.88 / 12,456 / 474 / 35 | 2.27 / 18,533 / 508 / 38 |
+| Pause 1 - 8 after a loss or a win, per Set | 16 | 0 | (pause 8 after a loss 3.07 / 8,452, newest period 0.93) | |
+| Relate: volume x2 while a group's window is weak | 234 | 5 | all orders, last 50: 2.51 / 18,533 / 982 / 72 | |
+| Block rounds: volume steps after losing blocks | 96 | 17 | stop + side, blocks of 5, ratio 0.5, 3 levels: 2.41 / 18,533 / 1,288 / 93 | |
+| DCA (add against the position at .25 - 3 stops, fills inside the candle) | 14 | 8 | none above 2.29 / 18,533 / 542 / 39: no difference that counts | |
+| Block add (add with the trend, exit with the parent), hourly closes, each hour marked | 14 | 8 | one volume at 1.5 stops: **2.54** / 18,533 + 4,538 adds / 626 / 86; hours 49.7 % | 2.27 / 508 / 65; 49.6 % |
+
+- No order-dropping gate meets the owner's rule (it loses a third of the orders). Pause after a loss lifts the total and makes the newest period worse.
+- Relate and Block rounds raise the volume; net and drawdown grow together (drawdown x1.9 to x2.5 for PF +6 % to +11 %).
+- The trend add is a plateau, not a single cell: 0.5, 1, 1.5 stops and the pyramids read 2.50 - 2.65 and lift every period. Its drawdown is x1.3 at net x1.23; days in profit 45.1 % -> 42.9 %.
+  Not wired live yet.
+
+## The newest 2,700 hours (112 days)
+
+5,256 Exec orders at PF **1.01**; as positions of equal size (1,842, one per symbol, side, hour and stop) **0.84**. In blocks of 450 hours, per order: 0.29, 0.50, 1.25, 2.33, 0.50, 1.65. The two-year figure
+(2.27) rests on earlier periods; the recent state is break-even at best. This is the figure to weigh before real money.
