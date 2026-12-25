@@ -275,5 +275,5 @@
     "volumeFactor": 0.05,
     "coreMaxDdtHours": 18,
     "coreBlockPerforming": 1.27,
-    "coreBalanceShare": 0.05
+    "coreMarginSlots": 58
 }

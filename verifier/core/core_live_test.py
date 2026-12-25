@@ -290,6 +290,13 @@ def balance_sizing() -> None:
     check("position size follows the balance", abs(low - 10.8) < 1e-9 and abs(Pulse._core_notional(t) - 24.0) < 1e-9)
 
 
+def margin_slot_sizing() -> None:
+    from pulse_trader import Pulse
+    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
+    check("a position is one margin slot at the pair's leverage", abs(Pulse._core_notional(t, 75) - 270.0) < 1e-9
+          and abs(Pulse._core_notional(t, 20) - 72.0) < 1e-9)
+
+
 def core_ownership() -> None:
     core = cl.CoreLive.__new__(cl.CoreLive)
     core.lots, core.opening = {}, {("A-USDT", "LONG")}
@@ -421,6 +428,7 @@ if __name__ == "__main__":
     exit_parity()
     balance_sizing()
     core_ownership()
+    margin_slot_sizing()
     hourly_positions()
     exec_end_lanes()
     blocked_orders()

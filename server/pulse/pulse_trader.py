@@ -3490,13 +3490,17 @@ class Pulse:
             c = self.contracts.get(sym)
         return c
 
-    def _core_notional(self) -> float:
-        """One position's notional. With `coreBalanceShare` it is that share of
+    def _core_notional(self, lev: int = 0) -> float:
+        """One position's notional. With `coreMarginSlots` it is one slot of the
+        account's margin at the pair's leverage; with `coreBalanceShare` that share of
         the balance (or of equity when open losses put it lower), so size grows
         and shrinks with the account; otherwise target notional x vol factor."""
+        slots = int(self.overlay.get("coreMarginSlots") or 0)
         share = float(self.overlay.get("coreBalanceShare") or 0)
+        known = [float(v) for v in (getattr(self, "balance", 0), getattr(self, "equity", 0)) if v and float(v) > 0]
+        if slots > 0 and lev > 0:
+            return min(known) / slots * lev if known else 0.0
         if share > 0:
-            known = [float(v) for v in (getattr(self, "balance", 0), getattr(self, "equity", 0)) if v and float(v) > 0]
             return min(known) * min(share, 1.0) if known else 0.0
         return TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0)
 
@@ -3504,7 +3508,8 @@ class Pulse:
         c = self._core_contract(sym)
         if not c or px <= 0:
             return 0.0
-        notional = self._core_notional()
+        lev = max(1, int(self.lev_map.get(sym) or self.leverage_for(c)))
+        notional = self._core_notional(lev)
         # the unit is the intended amount, never under the exchange minimum; Block
         # and lane volumes scale that unit, so they also count at a tiny vol factor
         least = self.min_order_qty(c, px)
@@ -3512,7 +3517,6 @@ class Pulse:
         qty = max(self.round_qty(c, unit * max(0.0, mult) + c.step / 2), least)
         if qty <= 0:
             return 0.0
-        lev = max(1, int(self.lev_map.get(sym) or self.leverage_for(c)))
         margin = qty * px / lev
         if margin > float(self.available or 0) * 0.95:
             return 0.0
