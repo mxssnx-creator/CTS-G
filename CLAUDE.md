@@ -8,7 +8,8 @@
   the 13 book paths (`groups.<name>.beside`): +47 % orders, better without crash days, total PF 1.57 -> 1.50, positive hours 45.4 -> 45.0 %. A higher floor inside the multi-stage chains lowers the PF; do not raise it there.
   **30-minute steps:** new chains (gate `step+side` / `exit+side` last 3000 at 1.4); on the 80 sim coins 0.97 / 0.94 / 1.22 in three 120-day windows against 0.56 / none / none before: more orders, still no edge.
   **Live:** 101209 is a matter of one symbol (the leverage steps down, never beside a foreign position), not a stop of the order path; no cap on the number of paths and Block rounds. 20 equal errors in 8 minutes ban the order path of
-  the whole account: never ask for an order the venue does not know on every pass (`Pulse.control_row`; our own lost stops had caused it). A "close all" from outside closed every position at 13:04:13 UTC.
+  the whole account: BingX answers "order not exist" for a WORKING stop asked by its id,
+  so our own reads had caused it; stops are read from the order list (`Pulse.control_row`, fired ones carry our id as triggerOrderId). A "close all" from outside closed every position at 13:04:13 UTC.
   **Overall sim report:** `scripts/overall_report.py` (every candle book and the 1-minute Set grid, results every 4 hours, German).
 - **2026-12-25 (night, later), owner: "new indications configs ... from lowest tp steps ... optimal pauses and max hold times for each TP config, long, short".** Record: `docs/verification/low-steps-new-information-20261225.md`.
   Market-relative, BTC-lead, breadth, turnover and clock information, 3,960 hold x pause x stop settings per step and side, and limit orders: steps 1 - 12 stay under PF 1 on new days (step 1 0.00, 4 0.60, 8 0.81, 12 0.86; limit orders at most

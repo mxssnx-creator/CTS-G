@@ -50,9 +50,10 @@ New: step + side last 3000 >= 1.4 -> side last 1500 >= 1.2; the same gate -> all
   never on a symbol with anything foreign on it.
 - Order books of the next entries are read together (at most 2 s old, less our own quantity taken).
 - At 13:04:13 UTC every position and order of the shared demo account, foreign ones included, was closed by market orders without a client id: a "close all" from the app or the other system, not this engine.
-- Order-path bans ("over 20 error code 109421 / 101205 in 8 minutes") are account-wide. **The 109421 ones were ours:** after orders had disappeared at the venue the engine read the lost stop and target orders of its
-  parts on every pass, and each ban held entries and closes for up to 8 minutes. Our error log wrote equal answers at most every 8 s, which hid the number. An unknown order is now asked for twice, 30 s apart, then never
-  again (`Pulse.control_row`), and the log counts what it did not write (`unwritten`). 101205 is not in our log; it comes from the account's other user.
+- Order-path bans ("over 20 error code 109421 / 101205 in 8 minutes") are account-wide. **The 109421 ones were ours:** BingX does not find a working stop or
+  target by its id ("order not exist"), and the engine read those of ten parts on every pass; each ban held entries and closes for up to 8 minutes. Our error log wrote equal answers at most every 8 s, which hid the
+  number (it counts them now, `unwritten`). They are read from the symbol's order list instead: no error, one request for all parts, and a fired order carries our id as `triggerOrderId` (`Pulse.control_row`).
+  The positions had their stops and targets at the venue all the time. 101205 is not in our log; it comes from the account's other user.
 
 ## 5. No count limits
 

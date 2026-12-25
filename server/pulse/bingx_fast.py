@@ -296,6 +296,7 @@ def _batch_numbers(order: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class FastBingX:
+    LISTS_FIRED_ORDERS = True      # /trade/allOrders names a fired stop or target with the id it was placed under (triggerOrderId)
     commission_scope = 'account'
     def __init__(self, key: str, secret: str, err: ErrorLog, base: str = "", ws_url: Optional[str] = None) -> None:
         from conn_guard import resolve_bingx_price_stream

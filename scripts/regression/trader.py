@@ -2429,24 +2429,41 @@ class _ValueStepVenue(_StubExchange):
         return super().post(path, body)
 
 
-def a_control_the_venue_does_not_know_is_not_asked_for_good():
-    """Found live on x02 (2026-12-25): the lost stop and target orders of a few parts were read on every pass; 20 "order not exist" in 8 minutes ban the whole order path, closes included."""
-    from bingx_fast import ErrorLog
-    p, asked, now = pt.Pulse.__new__(pt.Pulse), [], [1000.0]
+def a_working_stop_is_read_from_the_order_list_and_never_floods():
+    """Found live on x02 (2026-12-25): BingX answers "order not exist" for a WORKING stop; ten parts read on every pass made 20 of those in seconds, which bans the whole order path. The
+    list names a fired order with our id as triggerOrderId; one that fires later is still found, and without the list an id is asked for at most every 30 s."""
+    from bingx_fast import ErrorLog, FastBingX
+    now, listed, single, listing = [1000.0], [], [], {"rows": [{"symbol": "A", "orderId": 77, "triggerOrderId": 1, "status": "FILLED", "avgPrice": "9", "executedQty": "2", "positionSide": "LONG"},
+                                                               {"symbol": "A", "orderId": 3, "triggerOrderId": 0, "status": "CANCELLED", "avgPrice": "0", "executedQty": "0"}], "ok": True}
     def get(path, e):
-        asked.append(e["orderId"])
-        return {"code": 0, "data": {"order": {"symbol": "A", "status": "FILLED", "avgPrice": "9", "executedQty": "1"}}} if e["orderId"] == "2" else {"code": 109421, "msg": "order not exist"}
-    p.api = types.SimpleNamespace(get=get)
-    real = pt.time.time
-    pt.time.time = lambda: now[0]
+        if path.endswith("allOrders"):
+            listed.append(e["symbol"])
+            return {"code": 0, "data": {"orders": list(listing["rows"])}} if listing["ok"] else {"code": -1, "error": True}
+        single.append(e["orderId"])
+        return {"code": 109421, "msg": "order not exist"}
+    def trader(lists):
+        p = pt.Pulse.__new__(pt.Pulse)
+        p.api = types.SimpleNamespace(get=get, LISTS_FIRED_ORDERS=lists)
+        return p
+    clocks = pt.time.monotonic, pt.time.time
+    pt.time.monotonic = pt.time.time = lambda: now[0]
     try:
-        gone = lambda r: r.get("code") == 109421
-        first = [gone(p.control_row("A", "1")) for _ in range(5)] == [True] * 5 and asked == ["1"]
+        p = trader(FastBingX.LISTS_FIRED_ORDERS)
+        got = [p.control_row("A", oid) for oid in ("1", "3", "2", "4", "5")]
+        states = [((r.get("data") or {}).get("order") or {}).get("status") for r in got] == ["FILLED", "CANCELLED", None, None, None]
+        own = got[0]["data"]["order"]["orderId"] == "1" and [r["code"] for r in got[2:]] == [109421] * 3
+        once = listed == ["A"] and not single
+        now[0] += 2
+        listing["rows"].append({"symbol": "A", "orderId": 78, "triggerOrderId": 2, "status": "FILLED", "avgPrice": "8", "executedQty": "2"})
+        later = p.control_row("A", "2")["code"] == 0 and listed == ["A", "A"] and not single
+        listing["ok"] = False
+        now[0] += 2
+        [p.control_row("A", "4") for _ in range(9)]
         now[0] += 31
-        second = [gone(p.control_row("A", "1")) for _ in range(5)] == [True] * 5 and asked == ["1", "1"]
-        now[0] += 1e6
-        never = gone(p.control_row("A", "1")) and asked == ["1", "1"]
-        known = all(p.control_row("A", "2")["code"] == 0 for _ in range(3)) and asked[2:] == ["2"] * 3
+        [p.control_row("A", "4") for _ in range(9)]
+        q = trader(False)
+        [q.control_row("A", "5") for _ in range(9)]
+        slow = single == ["4", "4", "5"]
         with tempfile.TemporaryDirectory() as d:
             log = ErrorLog(os.path.join(d, "e.jsonl"))
             for _ in range(5):
@@ -2455,11 +2472,11 @@ def a_control_the_venue_does_not_know_is_not_asked_for_good():
             log.write("api", code=1, msg="x")
             rows = [json.loads(x) for x in open(log.path)]
     finally:
-        pt.time.time = real
+        pt.time.monotonic, pt.time.time = clocks
     counted = [r.get("unwritten") for r in rows] == [None, 4]
-    source = open(pt.__file__).read()
-    one = source.count('self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})') == 1 and source.count("self.control_row(") == 3
-    return first and second and never and known and counted and one, f"asked {asked}, once {first}, again after 30 s {second}, never again {never}, known orders read each time {known}, unwritten counted {counted}, one reader {one}"
+    one = open(pt.__file__).read().count("self.control_row(") == 3
+    return states and own and once and later and slow and counted and one, (f"fired, cancelled and working told apart {states}, under our id {own}, one list for all parts {once}, a later fill is found {later}, "
+                                                                            f"without the list {single}, unwritten counted {counted}, every reader {one}")
 
 
 def an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else():
@@ -4006,7 +4023,7 @@ CHECKS = [
     ("trader.fifty-short-histories-bound-refresh", fifty_short_histories_refresh_without_full_repaging),
     ("trader.history-chunks-rotate-fairly", history_chunks_rotate_even_when_many_positions_are_open),
     ("trader.load-governor-keeps-the-set-replay-running-at-the-books-footprint", load_governor_keeps_the_set_replay_running_at_the_books_footprint),
-    ("trader.a-control-the-venue-does-not-know-is-not-asked-for-good", a_control_the_venue_does_not_know_is_not_asked_for_good),
+    ("trader.a-working-stop-is-read-from-the-order-list-and-never-floods", a_working_stop_is_read_from_the_order_list_and_never_floods),
     ("trader.an-order-over-the-leverages-value-step-lowers-it-and-stops-nothing-else", an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else),
     ("trader.thin-book-entry-is-never-sent", thin_book_entry_is_never_sent),
     ("trader.leverage-keeps-liquidation-beyond-the-stop", leverage_keeps_liquidation_beyond_the_stop),

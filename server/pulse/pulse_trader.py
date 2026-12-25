@@ -4965,17 +4965,31 @@ class Pulse:
         return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
 
     def control_row(self, symbol: str, oid: str) -> Dict[str, Any]:
-        """The venue's answer for one of our stop / target orders. An order it does not know (109421) is asked once more after 30 s and then never again: 20 such answers in 8 minutes ban the
-        whole order path, closes included (x02 2026-12-25: the lost controls of a few parts were read on every pass and held every order for 8 minutes at a time)."""
-        gone = self.__dict__.setdefault("gone_controls", {})
-        asked, after = gone.get(oid, (0, 0.0))
-        if asked and time.time() < after:
-            return {"code": 109421, "msg": "order not exist", "error": True}
+        """The venue's answer for one of our stop / target orders. BingX does not find a WORKING one by its id: it answers "order not exist" (109421), and 20 of those in 8 minutes ban the whole
+        order path, closes included (x02 2026-12-25: ten parts read on every pass held every order for 8 minutes at a time). Its order list answers without an error and holds a fired order
+        under a new id with ours as triggerOrderId; an order in neither form is still working. Without the list one id is asked for at most every 30 s."""
+        now, unknown = time.monotonic(), {"code": 109421, "msg": "order not exist", "error": True}
+        if getattr(self.__dict__.get("api"), "LISTS_FIRED_ORDERS", False):
+            lists = self.__dict__.setdefault("_fired", {})
+            if symbol not in lists or now - lists[symbol][0] > 1.0:
+                reply = self.api.get("/openApi/swap/v2/trade/allOrders", {"symbol": symbol, "limit": 500})
+                data = reply.get("data") if isinstance(reply, dict) and self.ok(reply) else None
+                rows = data.get("orders") if isinstance(data, dict) else None
+                lists[symbol] = (now, rows if isinstance(rows, list) else None)
+            rows = lists[symbol][1]
+            for row in rows or ():
+                if isinstance(row, dict) and oid in (real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId"))):
+                    return {"code": 0, "data": {"order": {**row, "orderId": oid}}}
+            if rows is not None and len(rows) < 500:
+                return unknown
+        waits = self.__dict__.setdefault("_unknown_orders", {})
+        if now < waits.get(oid, 0.0):
+            return unknown
         reply = self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})
         if isinstance(reply, dict) and (str(reply.get("code")) == "109421" or "order not exist" in str(reply.get("msg") or "").lower()):
-            if len(gone) > 4096:
-                gone.clear()
-            gone[oid] = (asked + 1, time.time() + 30.0 if not asked else math.inf)
+            if len(waits) > 4096:
+                waits.clear()
+            waits[oid] = now + 30.0
         return reply
 
     def venue_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
