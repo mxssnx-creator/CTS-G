@@ -289,7 +289,12 @@ def core_ownership() -> None:
 
 def hourly_positions() -> None:
     cfg = ch.settings({"enabled": True})
-    check("the shipped hourly rule is the default", len(cfg["paths"]) > 1 and cfg["minVolume"] == 32 and 15 in cfg["volumes"])
+    check("the shipped hourly rule is the default", len(cfg["paths"]) > 1 and cfg["agree"] == 90 and cfg["maxDdtHours"] == 18)
+    hist = [(h, 0.02 if h % 2 else -0.01) for h in range(20)]
+    check("position gates read PF and drawdown time", ch.position_ok(hist, 20, {"minSetPf": 1.27, "setPfN": 20, "maxDdtHours": 18, "axis": False})
+          and not ch.position_ok([(h, -x) for h, x in hist], 20, {"minSetPf": 1.27, "setPfN": 20, "axis": False})
+          and not ch.position_ok(hist + [(20, -1.0)], 60, {"minSetPf": 0, "setPfN": 20, "maxDdtHours": 18, "axis": False}))
+    cfg = ch.settings({"enabled": True, "agree": 0, "minSetPf": 1.15})  # the older volume rule
     check("overlay keys replace single settings", ch.settings({"minVolume": 4})["minVolume"] == 4 and ch.settings({"minVolume": 4})["paths"] == cfg["paths"])
     book = ch.hb.HourBook(cfg, cost=0.001)
     check("parallel paths and indications build the grid", len(book.paths) > 1 and len(book.sets) > 1000)

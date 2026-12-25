@@ -97,6 +97,8 @@ def remember(book: Any, closed: Sequence[Any]) -> None:
 
 
 def gated(book: Any, orders: Sequence[Any], cfg: Dict[str, Any]) -> List[Any]:
+    if getattr(book, "agree", 0):
+        return list(orders)  # the count of agreeing orders is the rule; gates judge the positions
     record = getattr(book, "record", {})
     off = set(cfg.get("signalsBlocked") or ())  # no entries; the paper record stays
     return [o for o in orders if set_ok(record.get(o.set_i), cfg) and not (off and book.sets[o.set_i].pack in off)]
@@ -107,6 +109,26 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
     shared entry and exits, at least minVolume agreeing path volumes, at most
     maxPositions at once (most agreeing first), at most volumeMax volumes; the
     Block add of a held position is one more."""
+    if getattr(book, "agree", 0):  # the book itself says which positions opened
+        allow = set(cfg.get("symbols") or ())
+        out = []
+        past: Dict[int, List[Tuple[int, float]]] = {}
+        done = list(book.agreed_rows)  # closing order
+        k = 0
+        for r in sorted(done, key=lambda r: r.entry_hour):
+            while k < len(done) and done[k].exit_hour < r.entry_hour:
+                past.setdefault(book.sets[done[k].set_i].side, []).append((done[k].exit_hour, done[k].net))
+                k += 1
+            if allow and r.symbol not in allow:
+                continue
+            if not position_ok(past.get(book.sets[r.set_i].side, ()), r.entry_hour, cfg):
+                continue
+            row = {"symbol": r.symbol, "entry_hour": r.entry_hour, "exit_hour": r.exit_hour, "net": r.net, "volume": 1,
+                   "agree": book.agree, "set": book.sets[r.set_i].id, "reason": r.reason, "add": False}
+            out.append(row)
+            if r.add is not None and adds_perform(book, cfg):
+                out.append({**row, "entry_hour": r.add_hour, "net": r.add, "add": True})
+        return out
     least, most = max(1, int(cfg.get("minVolume", 1))), max(1, int(cfg.get("volumeMax", 1)))
     room = max(1, int(cfg.get("maxPositions", 100)))
     groups: Dict[Tuple[str, int, float, int, int], List[Any]] = {}
@@ -152,6 +174,49 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
                 held.append(end)
                 out.append({**row, "entry_hour": added.add_hour, "net": added.add, "add": True})
     return out
+
+
+def position_ok(past: Sequence[Tuple[int, float]], hour: int, cfg: Dict[str, Any]) -> bool:
+    """The gates on top of agreement, read on the positions this side closed
+    before (exit hour, net); per coin they were weaker in the two-year replay: minimum PF and longest drawdown over the
+    last setPfN, then Axis. Too few closes give no verdict."""
+    n, floor, ddt = int(cfg.get("setPfN") or 20), float(cfg.get("minSetPf") or 0), float(cfg.get("maxDdtHours") or 0)
+    tail = list(past)[-n:]
+    if len(tail) >= n:
+        nets = [x for _, x in tail]
+        gain, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0)
+        if floor > 0 and gain < floor * loss:
+            return False
+        if ddt > 0:
+            total = peak = worst = 0.0
+            since = None
+            for t, x in tail:
+                total += x
+                if total >= peak - 1e-12:
+                    worst, peak, since = max(worst, t - since if since is not None else 0), total, None
+                elif since is None:
+                    since = t
+            if max(worst, hour - since if since is not None else 0) > ddt:
+                return False
+    if cfg.get("axis", True):
+        return not ce.axis_block(ce.CoreConfig(axis_enabled=True), [x for _, x in list(past)[-60:]], 0)
+    return True
+
+
+def position_history(book: Any) -> Dict[int, List[Tuple[int, float]]]:
+    out: Dict[int, List[Tuple[int, float]]] = {}
+    for r in book.agreed_rows:  # already in closing order
+        out.setdefault(book.sets[r.set_i].side, []).append((r.exit_hour, r.net))
+    return out
+
+
+def adds_perform(book: Any, cfg: Dict[str, Any]) -> bool:
+    """Block adds go live only while the adds the book has made pay."""
+    floor = float(cfg.get("minSetPf") or 0)
+    n, gain, loss = (list(book.added) + [0, 0.0, 0.0])[:3] if getattr(book, "added", None) else (0, 0.0, 0.0)
+    if floor <= 0:
+        return True
+    return n >= int(cfg.get("setPfN") or 20) and gain >= floor * loss
 
 
 def by_volume(data: Any, count: int) -> List[str]:
@@ -255,7 +320,7 @@ class HourRunner:
                 raise RuntimeError(f"history for only {len(history)}/{len(symbols)} symbols")
             cfg, cost = dict(self.cfg), self.cost
             with ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as pool:
-                book, report = pool.submit(warm_book, cfg, cost, history).result(timeout=900)
+                book, report = pool.submit(warm_book, cfg, cost, history).result(timeout=2400)
             with self._lock:
                 self.book, self.report, self.error = book, report, ""
             self.log(f"HOUR warm: {len(history)} symbols, {self.days}d, {len(book.sets)} sets")
@@ -312,8 +377,11 @@ class HourRunner:
             return []
         least, most = self.limit("minVolume", 1), self.limit("volumeMax", 1)
         out = self.bundles(book, opened, last, least, most)
-        if book.block[1]:  # the Block adds at this close, positions of their own
+        if book.block[1] and adds_perform(book, self.cfg):  # the Block adds at this close
             out += self.bundles(book, adds, last, least, most, add=True)
+        if getattr(book, "agree", 0):
+            past = position_history(book)
+            out = [x for x in out if position_ok(past.get(x[0].dir, ()), last, self.cfg)]
         allow = set(self.cfg.get("symbols") or ())
         # the book runs on the whole universe; only the listed coins are traded
         return [x for x in out if not allow or x[0].symbol in allow]
@@ -332,11 +400,20 @@ class HourRunner:
         groups: Dict[Tuple[str, int, float, int, int], List[Any]] = {}
         for o in orders:
             s = book.sets[o.set_i]
-            groups.setdefault((o.symbol, s.side, s.stop, s.step, o.entry_hour), []).append(o)
+            exits = s.target if getattr(book, "agree", 0) else s.step  # the source joins orders by stop and target
+            groups.setdefault((o.symbol, s.side, s.stop, exits, o.entry_hour), []).append(o)
         out = []
-        for (symbol, side, stop, step, opened), rows in groups.items():
+        need = getattr(book, "agree", 0)
+        for (symbol, side, stop, _, opened), rows in groups.items():
+            step = book.sets[rows[0].set_i].step
             agree = sum(o.volume for o in rows)
-            if agree < least:
+            if need:  # one volume of what enough chains agree on, and a lane let it open
+                s = book.sets[rows[0].set_i]
+                key = (symbol, side, s.stop, s.target, opened)
+                if agree < need or (book.agree_lanes and not book.agreed.get(key)):
+                    continue
+                agree, most = 1, 1
+            elif agree < least:
                 continue
             s = book.sets[rows[0].set_i]
             target = s.target / 100 if s.target else book.target[side]

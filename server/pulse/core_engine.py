@@ -71,6 +71,8 @@ class CoreConfig:
     auto_pf: bool = True  # each TP step picks its own PF floor from forward results
     auto_hours: int = 24  # the newest hours used as that forward sample
     auto_min_pf: float = 1.05  # a step with no floor reaching this forward PF is off
+    max_ddt_h: float = 0.0  # longest time a Set's tape may stay under its peak (0 = any)
+    block_performing: float = 0.0  # Block levels add volume only while their results reach this PF (0 = all)
     auto_min_trades: int = 40
     split_sides: bool = True  # long and short of a config are separate Sets
     pauses: bool = True  # each selected Set picks a pause after lost / won trades
@@ -150,6 +152,8 @@ class CoreConfig:
         c.auto_pf = bool(ov.get("coreAutoPf", True))
         c.auto_hours = num("coreAutoHours", c.auto_hours, 4, 96, int)
         c.auto_min_pf = num("coreAutoMinPf", c.auto_min_pf, 0.8, 3.0)
+        c.max_ddt_h = num("coreMaxDdtHours", c.max_ddt_h, 0.0, 720.0)
+        c.block_performing = num("coreBlockPerforming", c.block_performing, 0.0, 3.0)
         c.auto_min_trades = num("coreAutoMinTrades", c.auto_min_trades, 10, 5000, int)
         c.split_sides = bool(ov.get("coreSplitSides", True))
         c.pauses = bool(ov.get("corePauses", True))
@@ -343,6 +347,23 @@ def _stage_forward(acc: Dict[str, List[float]], cfg: CoreConfig, ex: np.ndarray,
     row[3] += down
 
 
+def drawdown_hours(ex: np.ndarray, net: np.ndarray, now_ms: int) -> float:
+    """Longest time the running result stayed under an earlier peak."""
+    total = peak = worst = 0.0
+    since = None
+    for t, x in zip(ex.tolist(), net.tolist()):
+        total += x
+        if total >= peak - 1e-12:
+            if since is not None:
+                worst = max(worst, t - since)
+            peak, since = total, None
+        elif since is None:
+            since = t
+    if since is not None:
+        worst = max(worst, now_ms - since)
+    return worst / HOUR_MS
+
+
 def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_pf: float) -> Tuple[Optional[str], Dict[str, Any]]:
     """One tape (closes sorted by exit) against every gate: (failed gate, figures)."""
     long_ms = cfg.long_hours * HOUR_MS
@@ -364,6 +385,8 @@ def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_p
     st["reached"] = 2
     if st["pf"] < floor_pf:
         return "long", st
+    if cfg.max_ddt_h > 0 and drawdown_hours(ex[lo:], w, now_ms) > cfg.max_ddt_h:
+        return "ddt", st
     cuts = np.searchsorted(ex, now_ms - long_ms + np.arange(5) * long_ms // 4, side="right")
     if sum(1 for q in range(4) if float(net[cuts[q]:cuts[q + 1]].sum()) > 0) < cfg.sub_share * 4 - 1e-9:
         return "sub", st
@@ -438,7 +461,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
     res = Result(at_ms=now_ms, symbols=len(views))
     syms = [s for s, _, _ in views]
     fails = {f"last{n}": 0 for n, _ in cfg.windows}
-    fails.update(few=0, net=0, long=0, sub=0, green=0)
+    fails.update(few=0, net=0, long=0, ddt=0, sub=0, green=0)
     long_ms = cfg.long_hours * HOUR_MS
     keep_tape = max(cfg.block_window * 4, 40)
     sides = (1, -1) if cfg.split_sides else (0,)
@@ -572,6 +595,33 @@ class BlockOverall:
             self._add(t, sid, ind, mode, sym, d, net)
         for rows in self.tapes.values():
             rows.sort()
+        self.by_level = self._levels() if cfg.block_performing > 0 else {}
+
+    def _levels(self) -> Dict[int, List[float]]:
+        """Every result under the level its entry would have had from the
+        results closed before it."""
+        rels = ("config", "overall", "symbol", "direction", "indication", "type")
+        events: Dict[Tuple[int, str, float], Dict[str, str]] = {}
+        for (rel, key), rows in self.tapes.items():
+            for t, net in rows:
+                events.setdefault((t, "", net), {}).setdefault(rel, key)
+        seen: Dict[Tuple[str, str], List[float]] = {}
+        out: Dict[int, List[float]] = {}
+        n = self.cfg.block_window
+        for (t, _, net), keys in sorted(events.items(), key=lambda x: x[0]):
+            level = sum(1 for rel in rels if rel in keys and len(seen.get((rel, keys[rel]), ())) >= n
+                        and sum(seen[(rel, keys[rel])][-n:]) > 0)
+            out.setdefault(level, []).append(net)
+            for rel, key in keys.items():
+                seen.setdefault((rel, key), []).append(net)
+        return out
+
+    def performs(self, level: int) -> bool:
+        floor = self.cfg.block_performing
+        if floor <= 0:
+            return True
+        rows = self.by_level.get(level, [])[-200:]
+        return len(rows) >= 30 and _holds(rows, floor)
 
     def _add(self, t: int, sid: str, ind: str, mode: str, sym: str, d: int, net: float) -> None:
         for rel, key in (("config", sid), ("overall", "*"), ("symbol", sym), ("direction", str(d)),
@@ -593,7 +643,7 @@ class BlockOverall:
         if not self.cfg.block_enabled:
             return 1.0, 0
         lv, _ = self.level(s, symbol, d)
-        if lv < self.cfg.block_min_level:
+        if lv < self.cfg.block_min_level or not self.performs(lv):
             return 1.0, lv
         return min(self.cfg.block_max_mult, 1.0 + self.cfg.block_ratio * lv), lv
 
