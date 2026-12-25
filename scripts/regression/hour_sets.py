@@ -705,7 +705,7 @@ def trailing_stops_move_together():
         return len(right), len(stops), len(unknown), [len(b) for b in venue.batches], len(venue.posts) - posts, len(venue.cancels), sum(bool(x.control_pending) for x in parts), first.sl_oid == old[first.set_id]
     got = {case: _isolated(lambda: run(case)) for case in ("plain", "late", "refused", "lost")}
     ok = (got["plain"] == (8, 8, 0, [5, 3], 0, 2, 0, False) and got["late"][:3] == (7, 7, 0) and got["late"][7] and got["refused"][:3] == (8, 8, 0) and got["refused"][4] == 1
-          and got["lost"][0] == 8 and got["lost"][6] == 0)
+          and got["lost"][:3] == (8, 8, 0) and got["lost"][6] == 0)
     return ok, f"moved, stops working, unknown to the book, batches, single orders, cancel requests, pending, first part unmoved: {got}"
 
 
