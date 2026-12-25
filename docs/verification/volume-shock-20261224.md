@@ -118,3 +118,12 @@ wide candles, stochastic; relative strength across the symbols, market breadth, 
 - Breadth next to the reference Sets, Exec: 2.27 / 18,533 -> 2.21 / 20,386 (net 508 -> 532, drawdown 65 -> 71, newest period 1.01 -> 0.99); with the filter at 5 x 2.25 / 19,262. More orders and net, lower PF, more
   drawdown, a newest period at 0.61 on its own: under the owner's rule it does not ship. It is the first candidate to read again on later data.
 - Short after BTC fell three standard deviations in 4 h read Exec 2.49 / 2,065 on the two years, all half-years over 1, and 0.69 on 2022-24: a feature of one falling market.
+
+## The demo account (x02), 2026-12-25
+
+- Before the first signal the order path was run on the demo venue itself with four bundles of 1, 10, 12 and 25 Sets: opened at the decision price, stop and target on the venue within seconds, the stop moved,
+  the process restarted with the positions open, closed by the rule; no error, nothing left behind.
+- Found there: `targetNotional` is bounded at 500 and `volumeFactor` 0.05 stands for a hundredth, so 1000 gave 5 USDT a Set, mostly the venue's minimum order. x02 sizes by `sizePctOfBalance` 1.06 now: 50 USDT
+  a Set, and a bundle has the volume of its Sets.
+- An order with its stop and target takes the venue about 3 s. The fullest of 2,206 entry hours had 152 positions (four over 90): entries may open for 10 minutes after the hour instead of 5, the largest first.
+- `scripts/hour_live_diff.py` holds every position of the running connection against the replay of the candles it kept.

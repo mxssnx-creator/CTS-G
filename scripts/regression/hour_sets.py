@@ -104,6 +104,11 @@ def block_adds_follow_the_rule():
     """The Block add of every Exec order again from its candles: the first close 1.5 stops ahead that is not beyond the new stop, out with the order; only Exec orders have one, the
     lanes never read one, `block: false` changes nothing else."""
     history = _history(2)
+    rnd = random.Random(9)
+    for rows in history.values():                                         # wicks: a candle that ran far and closed beyond the stop it had just moved gets no add
+        for r in rows:
+            k = rnd.choice((0, 0, 0, 0, 0, 0, 0, 1, 2))
+            r[2], r[3] = r[2] * (1.05 if k == 1 else 1), r[3] * (0.95 if k == 2 else 1)
     one = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
     book, _, closed = _runs(one, history)
     off, _, plain = _runs({**one, "block": False}, history)
@@ -217,7 +222,7 @@ def live_steps_equal_the_replay():
         bad += any(want_stop[i] != b.stop for b in live.candidates(venue.now) for i in b.sets)
         bad += set(got) != exec_orders.get(hour - 1, set()) or len(got) != len(set(got))
         seen += len(got)
-        bad += any(live.candidates(venue.now + 400))
+        bad += any(live.candidates(venue.now + hl.FRESH_S))
         for b in live.candidates(venue.now):
             live.take(b.symbol, b.set_id)
         bad += len(live.candidates(venue.now))                            # taken: not again in its hour

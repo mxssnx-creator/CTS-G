@@ -23,7 +23,7 @@ import hour_book as hb
 PATH = "/openApi/swap/v2/quote/klines"
 PAGE = 1000
 HISTORY_H = 730 * 24
-FRESH_S = 300.0                  # an entry may still open this long after its hour closed: the first requests of 80 symbols take part of it
+FRESH_S = 600.0                  # an entry may still open this long after its hour closed: a position with its stop and target takes the venue 3 s, the fullest hour of two years had 152
 SETTLE_S = 4.0                   # the venue finishes the candle
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
 ID = re.compile(r"^hour:([LS]):1h:d([0-9.]+)(b?):@(\d+)$")      # b: the Block add of the orders that opened at that hour

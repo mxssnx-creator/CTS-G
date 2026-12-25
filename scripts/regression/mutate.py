@@ -42,7 +42,7 @@ MUTATIONS = [
     ("hour sets: a gap fills at the stop", "hour_book.py", "gross, reason = min(row.level, s.side * (first / e - 1)), \"sl\"", "gross, reason = row.level, \"sl\""),
     ("hour sets: the lanes ask for a strong window", "hour_book.py", "return weak if self.below else", "return weak if not self.below else"),
     ("hour sets: a symbol outside the universe still opens", "hour_book.py", "if enter is None or symbol in enter else ():", "if True else ():"),
-    ('hour sets: a late hour still opens', 'hour_live.py', 'if key not in self.taken and now - (b.hour + 1) * 3600 <= FRESH_S]', 'if key not in self.taken]'),
+    ('hour sets: a late hour still opens', 'hour_live.py', 'if key not in self.taken and now - (max(b.hour, b.at) + 1) * 3600 <= FRESH_S]', 'if key not in self.taken]'),
     ('hour sets: a bundle opens again in its hour', 'hour_live.py', 'if key not in self.taken and now', 'if now'),
     ('hour sets: a due bundle is lost', 'hour_live.py', 'self.due = {(b.symbol, b.set_id): b for b in self.bundles(opened)} if', 'self.due = {(b.symbol, b.set_id): b for b in self.bundles(opened)[1:]} if'),
     ('hour sets: an add before the order is ahead', 'hour_book.py', 'ahead >= self.block[0] * s.stop / 100 and', ''),

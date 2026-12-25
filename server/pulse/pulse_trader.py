@@ -7085,14 +7085,14 @@ class Pulse:
         return not int(cov.get("product") or 0) and isinstance(raw, dict) and raw.get("enabled") is True
 
     def hour_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str, str]]:
-        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets."""
+        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets, the largest first."""
         now = time.time() if now is None else now
         hours = getattr(self, "hours", None)
         out = {}
         for b in hours.candidates(now) if hours is not None and self.sets.enabled else ():
             side = "LONG" if b.side > 0 else "SHORT"
             if b.symbol in SYMBOLS and not self.occupying(b.symbol, side, "hour", b.set_id) and not self.entry_slot_rests(b.symbol, side, now, b.set_id):
-                out[self.position_key(b.symbol, side, b.set_id)] = (1.0, b.symbol, b.side, f"set:hour:{len(b.sets)} Sets", b.set_id)
+                out[self.position_key(b.symbol, side, b.set_id)] = (1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{len(b.sets)} Sets", b.set_id)
         return out
 
     def _hour_fetch(self, batch):
