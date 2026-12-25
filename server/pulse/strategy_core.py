@@ -465,9 +465,29 @@ class LaneSet:
     def __init__(self, bars: Bars, lanes: Sequence[int] = LANES) -> None:
         self.bars = bars
         self.lanes = {m: Lane(bars, m) for m in lanes}
+        self._trend: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
 
-    def signals(self, stream: Stream) -> Tuple[np.ndarray, np.ndarray]:
-        return signals(self.lanes[stream.lane], stream)
+    def trend(self, minutes: int) -> Tuple[np.ndarray, np.ndarray]:
+        """(1m index each bar closed at, sign of EMA8 - EMA21) of a timeframe."""
+        got = self._trend.get(minutes)
+        if got is None:
+            x = self.lanes.get(minutes) or Lane(self.bars, minutes)
+            spread = x.ema(8) - x.ema(21) if len(x) else np.zeros(0)
+            got = self._trend[minutes] = (x.close_i, np.sign(spread).astype(np.int8))
+        return got
+
+    def signals(self, stream: Stream, confirm: Sequence[int] = ()) -> Tuple[np.ndarray, np.ndarray]:
+        """The stream's signals; with `confirm`, only those every listed
+        timeframe trends with, read from bars closed before the signal bar."""
+        idx, d = signals(self.lanes[stream.lane], stream)
+        for m in confirm:
+            end, side = self.trend(m)
+            if not len(idx) or len(end) <= 25:
+                return idx[:0], d[:0]
+            j = np.searchsorted(end, idx, side="left") - 1
+            keep = (j >= 25) & (side[np.maximum(j, 0)] == d)
+            idx, d = idx[keep], d[keep]
+        return idx, d
 
 
 # --------------------------------------------------------------------- exits

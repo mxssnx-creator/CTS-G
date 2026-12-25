@@ -92,6 +92,10 @@ class CoreConfig:
     micro_step_max: int = 3  # 0 = off
     # Micro may enter Base losing a little; Main and Real still have to pass it
     micro_base_pf: float = 0.8
+    # small TP steps on short lanes only trade with the trend of these timeframes
+    confirm_tfs: Tuple[int, ...] = (5, 15, 60)  # () = off
+    confirm_step_max: int = 8
+    confirm_lane_max: int = 15
     micro_lanes: Tuple[int, ...] = (1, 5)
     micro_indications: Tuple[str, ...] = tuple(ind_ported.MICRO)
     short_step_max: int = 6  # 0 = no restriction
@@ -137,6 +141,10 @@ class CoreConfig:
         raw_steps = ov.get("coreSteps")
         if isinstance(raw_steps, list) and raw_steps:
             c.steps = tuple(sorted({max(1, min(70, int(x))) for x in raw_steps}))
+        tfs = ov.get("coreConfirmTfs")
+        if isinstance(tfs, list):  # [] = no confirmation
+            c.confirm_tfs = tuple(sorted(int(x) for x in tfs if int(x) in (5, 15, 30, 60, 240)))
+        c.confirm_step_max = num("coreConfirmStepMax", c.confirm_step_max, 0, 70, int)
         caps = ov.get("coreSlCaps")
         if isinstance(caps, list):  # [] = no cap
             c.sl_caps = tuple(sorted((int(a), float(b)) for a, b in caps))
@@ -202,6 +210,10 @@ class CoreConfig:
         if ind in self.micro_indications:
             return step <= self.micro_step_max and lane in self.micro_lanes
         return step > self.short_step_max or lane in self.short_lanes and ind in self.short_indications
+
+    def confirm(self, lane: int, step: int) -> Tuple[int, ...]:
+        """The timeframes that have to agree with a signal of this lane and TP step."""
+        return self.confirm_tfs if step <= self.confirm_step_max and lane <= self.confirm_lane_max else ()
 
     def ratios_for(self, step: int) -> Tuple[float, ...]:
         """The SL:TP ratios this TP step trades."""
@@ -448,7 +460,7 @@ def tune_sets(sets: List[ValidSet], views: Sequence[Tuple[str, sc.Bars, sc.LaneS
                     if (h, l, w) != (base.hold_min, 0, 0)]
         parts: List[Tuple[np.ndarray, ...]] = []
         for si, (sym, b, ls) in enumerate(views):
-            idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode))
+            idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode), cfg.confirm(s.lane, s.step))
             if s.side:
                 keep = d == s.side
                 idx, d = idx[keep], d[keep]
@@ -473,6 +485,22 @@ def tune_sets(sets: List[ValidSet], views: Sequence[Tuple[str, sc.Bars, sc.LaneS
             s.spec, s.hold_min = spec.id, spec.hold_min  # id stays: it names the Set
             s.pause_lost, s.pause_won = spec.pause_lost, spec.pause_won
             s.tape = [(int(ex[k]), views[int(sym_i[k])][0], int(dirs[k]), float(net[k])) for k in sel[-max(cfg.block_window * 4, 40):]]
+
+
+def _simulate_confirmed(ls: sc.LaneSet, b: sc.Bars, stream: sc.Stream, specs: Sequence[sc.ExitSpec], cfg: CoreConfig) -> np.ndarray:
+    """Simulate a stream, each exit on the signals its TP step is allowed to take."""
+    groups: Dict[Tuple[int, ...], List[int]] = {}
+    for i, spec in enumerate(specs):
+        groups.setdefault(cfg.confirm(stream.lane, spec.step), []).append(i)
+    out = []
+    for tfs, which in groups.items():
+        idx, d = ls.signals(stream, tfs)
+        tr = sc.simulate(b, idx, d, [specs[i] for i in which], cost=cfg.cost)
+        if len(tr):
+            tr = tr.copy()
+            tr["cfg"] = np.asarray(which, dtype=np.int32)[tr["cfg"]]
+            out.append(tr)
+    return np.concatenate(out) if out else np.zeros(0, dtype=sc.TRADE_DTYPE)
 
 
 def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = None) -> Result:
@@ -515,8 +543,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                 res.sets_total += ncfg * len(sides)
                 parts: List[Tuple[np.ndarray, ...]] = []
                 for si, (sym, b, ls) in enumerate(views):
-                    idx, d = ls.signals(stream)
-                    tr = sc.simulate(b, idx, d, specs, cost=cfg.cost)
+                    tr = _simulate_confirmed(ls, b, stream, specs, cfg)
                     if len(tr):
                         parts.append((tr["cfg"], b.t[tr["exit_i"]] + 60_000, (tr["ret"] - cfg.cost).astype(np.float32),
                                       np.full(len(tr), si, np.int16), tr["dir"].astype(np.int8)))
@@ -768,7 +795,7 @@ def candidates(bars: Dict[str, sc.Bars], valid: Sequence[ValidSet], cfg: CoreCon
         v = sc.Bars(b.t[lo:cut], b.o[lo:cut], b.h[lo:cut], b.l[lo:cut], b.c[lo:cut], b.v[lo:cut])
         ls = sc.LaneSet(v, lanes)
         for s in valid:
-            idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode))
+            idx, d = ls.signals(sc.Stream(s.ind, s.lane, s.mode), cfg.confirm(s.lane, s.step))
             if len(idx) and int(idx[-1]) == len(v) - 1 and (not s.side or int(d[-1]) == s.side):
                 out.append(Candidate(sym, int(d[-1]), s, last_ms))
     out.sort(key=lambda c: c.set.score, reverse=True)

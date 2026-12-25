@@ -314,6 +314,22 @@ def micro_base_floor() -> None:
           and ce.judge(ex, net, cfg, now, 1.27, cfg.micro_base_pf)[0] is not None and ce.judge(ex, net, cfg, now, 1.27)[0] == "net")
 
 
+def timeframe_confirmation() -> None:
+    n = 6000
+    close = 100 + np.cumsum(np.random.default_rng(3).normal(0, 0.05, n))
+    t = np.arange(n, dtype=np.int64) * 60_000
+    bars = sc.Bars(t, close, close + 0.03, close - 0.03, close, np.ones(n))
+    stream = sc.Stream("micro-rsi3", 5, "follow")
+    full = sc.LaneSet(bars, (5,))
+    idx, d = full.signals(stream, (5, 15, 60))
+    cut = sc.Bars(bars.t[:4000], bars.o[:4000], bars.h[:4000], bars.l[:4000], bars.c[:4000], bars.v[:4000])
+    i2, d2 = sc.LaneSet(cut, (5,)).signals(stream, (5, 15, 60))
+    check("confirmation keeps a subset of the signals", 0 < len(idx) < len(full.signals(stream)[0]))
+    check("confirmation never reads later candles", np.array_equal(idx[idx < 3995], i2[i2 < 3995]) and np.array_equal(d[idx < 3995], d2[i2 < 3995]))
+    cfg = ce.CoreConfig()
+    check("only small steps on short lanes need it", cfg.confirm(5, 8) == (5, 15, 60) and cfg.confirm(5, 12) == () and cfg.confirm(60, 3) == ())
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -453,6 +469,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    timeframe_confirmation()
     micro_base_floor()
     micro_coordination()
     sl_caps()
