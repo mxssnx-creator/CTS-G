@@ -219,6 +219,8 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--no-listing", action="store_true",
+                    help="skip the hourly validation listing (valid %%, effective PF, next-N); the executed positions are the same")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
     args_refresh = max(60, min(3600, int(a.eval_every)))
@@ -448,8 +450,9 @@ def main() -> int:
         return evals, stage_evals
 
     evals, stage_evals = [], []
-    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(slots)))
-    if workers > 1 and hasattr(os, "fork"):
+    listed = [] if a.no_listing else slots
+    workers = max(1, min(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1), len(listed)))
+    if listed and workers > 1 and hasattr(os, "fork"):
         # hours are independent (Auto floors are learned from the orders closed before each hour), so they run in forked children that inherit the
         # frozen replay. Later hours cost far more (the Main / Real / Exec lanes have filled), so whole hours are dealt round-robin (performance
         # 2026-12-17: contiguous blocks left the last worker with ten times the work); each child walks its hours in time order, the rows are put
@@ -519,8 +522,10 @@ def main() -> int:
                     elif field != "sets":
                         g[field] += value
         sg.AutoFloors(book, tapes).apply(book, slots[-1])      # leave the book in the state the last hour's pass leaves it in
+    elif listed:
+        evals, stage_evals = evaluate_slots(listed, groups)
     else:
-        evals, stage_evals = evaluate_slots(slots, groups)
+        sg.AutoFloors(book, tapes).apply(book, slots[-1])
     print(f"gate pass done [{time.time() - t0:.0f}s]", flush=True)
 
     coordinator = None
