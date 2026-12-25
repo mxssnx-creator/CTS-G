@@ -2,6 +2,13 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (newest), owner: "Für Signals nur performende configs ... Short, Medium, Long", "range last ... erhöhe auf 1-10 step 1", "0/0/0 erst ab stage Real", "immer alle sets und orders prozessieren, keine limits ... low latency ... batch ... rate limit respect".**
+  Record: sections 10 and 11 of `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Last 1 - 10:** each N asking for a weak result is a path of its own beside all others (Signals per Set, symbol + side, signal + side, side; indications per Set, symbol + side, all; shock per side 1 - 5 and all 1 - 6). Do not add
+  the indications' window per side (0.87). **Ranges** (`groups.<name>.ranges`): short, medium, long with windows of their own. **`carry`:** from Real on every order also goes on unjudged; Base and Main always judge.
+  **Weak configs go on paper** (`paperOnly`, `groups.<name>.stops`), they are not taken out: removing them made the windows of the others worse. The pre-test is per group: Signals 5 days at 1.5, indications 5 at 1.0, shock none.
+  All groups, 30 coins PF 1.47 -> 1.87, 90 others 1.86 -> 1.91, 31 - 59 % more orders, about five times the volume and four times the drawdown.
+  **Live:** venue stops move in batches of five (`Pulse.flush_trails`); an entry is refused by the whole book, not by its best row (`depth_price`).
 - **2026-12-25 (newest), owner: "Alle nicht performende indications löschen .. mit weniger symbolen und über 10 tage vortesten", "5 min buch ... Weniger Orders dafür hoher PF", "1 min Buch instand setzen".** Record: sections 6 - 9 of
   `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
   **Pre-test** (`hourSets.pretest` {"days": 10, "atLeast": 1.0}, `HourBook._judge`): an indication x range x direction whose paper orders of the last 10 days are under PF 1 opens nothing that day; asked anew every day, paper goes on.

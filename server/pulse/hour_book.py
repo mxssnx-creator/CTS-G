@@ -76,6 +76,9 @@ LANES: Tuple[Tuple[Tuple[Any, ...], ...], ...] = (((30, 1.0, True),), ((15, 1.0,
 FRAME_HOLD = 240                 # candles a Set of a shorter frame may be held
 BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many stop distances in its favour, in volumes of the order
 SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side")      # exit: step, stop and fade of a Set
+SCOPE_KEYS = {"symbol": lambda s, symbol: symbol, "symbol+side": lambda s, symbol: (symbol, s.side), "symbol+stop+side": lambda s, symbol: (symbol, s.stop, s.side),
+              "stop+side": lambda s, symbol: (s.stop, s.side), "signal+side": lambda s, symbol: (s.signal, s.side), "side": lambda s, symbol: s.side, "all": lambda s, symbol: 0,
+              "step+side": lambda s, symbol: (s.step, s.fade, s.side), "exit+side": lambda s, symbol: (s.step, s.stop, s.fade, s.side)}
 REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
 GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
 CARRY = (0, 1.0, False)          # the lane 0/0/0: no window, every Set and order of the stage goes on
@@ -396,6 +399,11 @@ class HourBook:
         self._groups: Dict[Any, List[_Lane]] = {}                      # (path, stage, scope key per lane) -> its windows
         self._rounds: Dict[Any, _Round] = {}
         self._scoped = [[tuple(lane[5] if len(lane) > 5 else "set" for lane in stage) for stage in path] for path in self.paths]
+        # Paths that begin with the same stages read the same windows there: the first such path keeps them for all, and an order walks each beginning once (140 paths, 1,344 Sets: the same results in half the time).
+        first: Dict[Any, int] = {}
+        self._same = [[first.setdefault(path[:level + 1], k) for level in range(len(path))] for k, path in enumerate(self.paths)]
+        self._trees = [self._tree(uses, 0) for uses in self._uses]
+        self._none = (-1,) * len(self.paths)
         self._totals: List[List[List[List[float]]]] = [[[[0, 0.0, 0.0] for _ in range(len(path) + 1)] for path in self.paths] for _ in self.sets]     # per tape: orders, gains, losses
         self.totals: List[List[List[float]]] = [t[0] for t in self._totals]
         self.adds: List[Order] = []                                   # the orders whose Block add opens at the newest candle's close
@@ -493,14 +501,11 @@ class HourBook:
 
     # ---- stages -----------------------------------------------------------------------------------------------------------------
     def _key(self, scope: str, set_i: int, symbol: str) -> Any:
-        s = self.sets[set_i]
-        return {"set": set_i, "symbol": symbol, "symbol+side": (symbol, s.side), "symbol+stop+side": (symbol, s.stop, s.side), "stop+side": (s.stop, s.side),
-                "signal+side": (s.signal, s.side), "side": s.side, "all": 0,
-                "step+side": (s.step, s.fade, s.side), "exit+side": (s.step, s.stop, s.fade, s.side)}[scope] if scope != "set" else set_i
+        return SCOPE_KEYS[scope](self.sets[set_i], symbol) if scope != "set" else set_i
 
     def _windows(self, path: int, level: int, set_i: int, symbol: str) -> List[_Lane]:
         """The windows this order is judged by at one stage of one path."""
-        out = []
+        out, path = [], self._same[path][level]
         for k, (scope, lane) in enumerate(zip(self._scoped[path][level], self.paths[path][level])):
             key = (path, level, k, set_i if scope == "set" else (self.part[set_i], self._key(scope, set_i, symbol)))
             got = self._groups.get(key)
@@ -508,6 +513,31 @@ class HourBook:
                 got = self._groups[key] = _Lane(*lane[:5])
             out.append(got)
         return out
+
+    def _tree(self, paths: Sequence[int], level: int) -> List[Tuple[int, int, Tuple[int, ...], Any]]:
+        """The beginnings these paths share, stage by stage: (path that keeps the windows, stage, the paths going through it, what follows)."""
+        nodes: Dict[int, List[int]] = {}
+        for k in paths:
+            if level < len(self.paths[k]):
+                nodes.setdefault(self._same[k][level], []).append(k)
+        return [(keep, level, tuple(ks), self._tree(ks, level + 1)) for keep, ks in nodes.items()]
+
+    def _levels(self, set_i: int, symbol: str) -> Tuple[int, ...]:
+        """`passed` of every path at once."""
+        part = self.part[set_i]
+        out = list(self._none)
+        for k in self._uses[part]:
+            out[k] = 0
+        todo = list(self._trees[part])
+        while todo:
+            keep, level, ks, more = todo.pop()
+            for lane in self._windows(keep, level, set_i, symbol):
+                if lane.open:
+                    for k in ks:
+                        out[k] = level + 1
+                    todo += more
+                    break
+        return tuple(out)
 
     def passed(self, set_i: int, path: int = 0, symbol: str = "") -> int:
         """How many stages the Set passes now on one path, in order (each judged on that path's own tape of the stage)."""
@@ -527,15 +557,19 @@ class HourBook:
         s = self.sets[row.set_i]
         if (s.signal, s.side, s.step > 0) in self._bound:
             self._paper.setdefault((s.signal, s.side, s.step > 0), deque()).append((row.exit_hour, row.net))
-        for path, passed in enumerate(levels):
-            totals = self._totals[row.set_i][path]
-            for level in range(passed + 1):
-                if level < len(self.paths[path]):
-                    for lane in self._windows(path, level, row.set_i, row.symbol):
-                        lane.push(row.net)
-                t = totals[level]
+        part, net = self.part[row.set_i], row.net
+        todo = list(self._trees[part])
+        while todo:
+            keep, level, ks, more = todo.pop()
+            if levels[ks[0]] >= level:                                # the order was one of this stage's: every path through it says the same
+                for lane in self._windows(keep, level, row.set_i, row.symbol):
+                    lane.push(net)
+                todo += more
+        at, size, mine = 1 if net > 0 else 2, abs(net), self._totals[row.set_i]
+        for path in self._uses[part]:
+            for t in mine[path][:levels[path] + 1]:
                 t[0] += 1
-                t[1 if row.net > 0 else 2] += abs(row.net)
+                t[at] += size
         reached = 3 if row.volume else min(2, max(levels))            # "exec" counts what was traded
         for rule in self.rounds:
             if reached >= STAGE_NAMES.index(rule[3]):
@@ -634,7 +668,7 @@ class HourBook:
                 self._off.add(key)
 
     def _now(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], int]:
-        levels = tuple(self.passed(set_i, k, symbol) for k in range(len(self.paths)))
+        levels = self._levels(set_i, symbol)
         s = self.sets[set_i]
         if self.paper[set_i] or self._off and (s.signal, s.side, s.step > 0) in self._off:
             return tuple(min(done, len(path) - 1) for done, path in zip(levels, self.paths)), 0      # on paper only: every window still learns from it
@@ -674,7 +708,7 @@ class HourBook:
             for level in range(len(path) + 1):
                 row = {"stage": STAGE_NAMES[level] if level < len(path) else STAGE_NAMES[max(3, level)], **figures(t[k][level] for t in self._totals)}
                 if level < len(path):
-                    row["passing"] = sum(1 for p in now if p > level) if now is not None else sum(1 for key, lane in list(self._groups.items()) if key[:2] == (k, level) and lane.open)
+                    row["passing"] = sum(1 for p in now if p > level) if now is not None else sum(1 for key, lane in list(self._groups.items()) if key[:2] == (self._same[k][level], level) and lane.open and k in self._uses[self.part[key[3]] if type(key[3]) is int else key[3][0]])
                     row["lanes"] = ["0/0/0: every order goes on" if not n else f"last {n} PF {'<' if below else '>='} {bound:g}" + (f", pause {more[0]}, next {more[1]}" if more and tuple(more[:2]) != (0, 1) else "") + (f", per {more[2]}" if len(more) > 2 else "") for n, bound, below, *more in path[level]]
                 rows.append(row)
             return rows

@@ -151,3 +151,41 @@ The 30 coins with the highest turnover in the 20 days before the pre-test, confi
 | together | 50,058 | **1.16** | 261 of 499 |
 
 The gain rests on few hours: without XRP the PF is **1.04** on 47,744 orders, one four-hour block brought +13,659 of the +16,376 net points, and the drawdown (17,206) is larger than the net.
+
+## 10. Short, medium and long apart, last 1 - 10 as lanes of their own, 0/0/0 from Real on
+
+Owner: "Für Signals nur performende configs ... Short, Medium, Long ... min PF evals erhöhen", "0/0/0 erst ab stage Real", "range last ... erhöhe auf 1-10 step 1", all of it additional and parallel.
+Hourly candles, 360 days, read on 30 coins and on 90 other coins, each in two halves of time. PF counts each order once; net and drawdown count every path.
+
+**Pre-test of the Signals** (days x lowest PF): 5 days at 1.5 instead of 10 days at 1.0: 1.47 / 1.51 / 1.69 / 2.60 against 1.41 / 1.45 / 1.26 / 2.21. Indications 5 days at 1.0. **Volume shock: no pre-test**; with one
+it lost most of its net (30 coins 114 -> 42, 90 coins 474 -> 234).
+**On paper, not removed:** the 3 % stop of the Signals (weakest distance in every range), ema-cross short / medium, ema-trend medium / long, wick-reject. Taking the 3 % Sets out lowered the PF of the others (1.43 -> 1.37),
+because the windows per indication and direction lost results.
+
+**Last 1 - 10, each N a lane asking for a weak result (PF under 1), after one strong Base window.** Lowest PF of the four cells over N = 1 - 10:
+
+| group | own Set | symbol + direction | indication + direction | direction | all |
+|---|---|---|---|---|---|
+| Signals | 1.57 - 1.67 | 1.16 - 1.46 | 1.10 - 1.68 | 1.10 - 1.53 | |
+| indications | 1.27 - 1.45 | 1.39 - 1.66 | | **0.87 - 1.18, not used** | 1.33 - 1.63 |
+| volume shock | 0.72 - 1.06, not used | 0.88 - 1.09, not used | | 0.93 - 1.28, N 1 - 5 used | 0.92 - 1.22, N 1 - 6 used |
+
+The used ones run beside every earlier path (81 paths for the Signals, 43 plus the carried ones for the indications).
+
+| all groups | PF before -> now | orders | net per drawdown | hours in plus |
+|---|---|---|---|---|
+| 30 coins | 1.47 -> **1.87** | 15,316 -> 24,339 | 3.8 -> 8.6 | 49 -> 48 % |
+| 90 other coins | 1.86 -> **1.91** | 50,499 -> 66,094 | 17 -> 19 | 48 -> 48 % |
+| 30 coins, newest 30 days | 1.33 -> 1.58 | | | 45 -> 46 % |
+
+By cell: 1.41 / 1.50 / 1.27 / 2.17 -> 1.64 / 2.04 / 1.52 / 2.18. Read with it: the volume is about five times as large, so the drawdown in money grows about fourfold; the lanes were chosen on these very cells; indications on the 90
+coins fell from 1.84 to 1.77 for eleven times the net. Windows per range against one per group: Signals 1.57 / 2.36 against 1.55 / 2.39, no measurable difference; the owner asked for them apart. `carry` alone gave the
+indications seven times the net at PF 2.09 instead of 2.25.
+"Last" goes to 10 in the classic stage grid, the minimal windows and the Axis too. The 1-minute grid still takes 1 - 5 when no list is set: ten would be sixteen times its paths.
+
+## 11. Live: stops in batches, the whole book
+
+A stop took three round trips one after the other, about 2.3 s, so 150 positions needed more than five minutes after each candle (the lane's own stop held meanwhile, the venue's followed). `Pulse.flush_trails` now sends up to
+five new stops in one request, symbol by symbol, and cancels the old ones of a symbol together; the pace of requests is unchanged. **Defect fixed:** when the answer to a new stop was lost and the order was found later, the
+stop it replaced stayed at the venue and could have closed another part's quantity. **Thin book:** an entry was refused when the best row alone did not hold it (28 on 2026-12-25, one an ETH order of 0.093); now the whole book is
+read and its average fill price decides by the same limit, and an hour position is asked again after 20 s instead of 300.
