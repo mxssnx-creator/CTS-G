@@ -4,7 +4,7 @@
 
 - **2026-12-25 (newest), owner: "Decrease vol factor to minimum, make long,short both process and independent".** End of section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. The volume factor of x01 was already the
   minimum (0.05: every order is the venue's smallest). On x01 no window reads both directions any more (`side` / `symbol+side` instead of `all` / `symbol`), agreement 90 / 45 instead of 100 / 50 so the order count holds; PF and positive
-  hours unchanged within the noise. Keep it on x01: check `hour-sets.long-and-short-never-read-each-other`. x02 was stopped by the owner the same evening and is not started without a word from them.
+  hours unchanged within the noise. x01 was stopped by the owner at about 20:35 UTC (marker `x01-stopped-by-owner`), not started without a word from them. Keep it on x01: check `hour-sets.long-and-short-never-read-each-other`. x02 was stopped by the owner the same evening and is not started without a word from them.
 - **2026-12-25 (newest), owner: "start x01 with working configs", "Immer max leverage verwenden und min vol factor", "Axis, Block enabled", "Allgemeine, ordinary / general progressionen laufen lassen", "Order kennung ändern", "1 min buch nur für lower TP steps".**
   Record: section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. **x01 runs on the mainnet since 18:58 UTC (1.62 USDT).** Every order is the venue's smallest, at the contract's highest leverage, volume factor 0.05.
   **`hourSets.agree` 100 with `agreeLanes`** (last 40 - 100 of the same direction under PF 1, one open lane is enough): two years on its 22 coins PF 2.06 on 1,135 positions, 90 other coins 2.12, without the windows 1.54 / 1.82. **30-minute
