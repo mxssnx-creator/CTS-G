@@ -194,6 +194,38 @@ def tp_range_name(st):
     return tp_range_of(st.step)
 
 
+def confirm_bars(shadow, names, packs, entry_conf, window):
+    """{(symbol, direction): bytearray per bar}: 1 where one of `packs` signalled that direction on this bar or the window-1 bars before it."""
+    out = {}
+    for s in names:
+        _, dirs, confs, _ = shadow[s]
+        missing = [p for p in packs if p not in dirs]
+        if missing:
+            raise SystemExit(f"confirm packs not in the confirm cache: {missing}")
+        for d in (1, -1):
+            n = len(dirs[packs[0]])
+            flags, left = bytearray(n), 0
+            for i in range(n):
+                if any(dirs[p][i] == d and confs[p][i] >= entry_conf for p in packs):
+                    left = max(1, int(window))
+                if left:
+                    flags[i] = 1
+                    left -= 1
+            out[s, d] = flags
+    return out
+
+
+def entry_filter(times, confirm, only):
+    """A `candidate_filter` for stage_eval.execute: the entry bar is the one that closed at entry_t."""
+    index = {s: {t: i for i, t in enumerate(ts)} for s, ts in times.items()} if confirm is not None else {}
+
+    def keep(st, symbol, direction, entry_t, ranked_t):
+        if only and not st.pack.startswith(only):
+            return False
+        return confirm is None or bool(confirm[symbol, direction][index[symbol][int(entry_t) - 60]])
+    return keep
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
@@ -219,6 +251,11 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--confirm-cache", default="",
+                    help="signal confirmation (opt-in study): a trusted replay cache whose signals confirm each entry (see --confirm-packs)")
+    ap.add_argument("--confirm-packs", default="indications,general", help="comma list of packs in --confirm-cache that may confirm")
+    ap.add_argument("--confirm-window", type=int, default=5, help="minutes, the entry bar included, in which a confirming signal must have fired")
+    ap.add_argument("--only-packs", default="", help="comma list of pack name prefixes; only their Sets may open (verdicts are unchanged)")
     ap.add_argument("--no-listing", action="store_true",
                     help="skip the hourly validation listing (valid %%, effective PF, next-N); the executed positions are the same")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
@@ -548,8 +585,19 @@ def main() -> int:
                 _cache[key] = (v["allow"], v["vol"], v["setting"])
             return _cache[key][0], _cache[key][1]
         coordinator = None
+    keep = None
+    if a.confirm_cache or a.only_packs:
+        if coordinator is not None and sg.exec_axis_coord(book, coordinator) is not None:
+            raise SystemExit("--confirm-cache / --only-packs do not reach the Axis-on-Exec pick")
+        confirm = None
+        if a.confirm_cache:
+            with open(a.confirm_cache, "rb") as stream:        # trusted: a cache this simulator wrote
+                other = pickle.load(stream)
+            confirm = confirm_bars(other, names, [p for p in a.confirm_packs.split(",") if p], sg.lane_cfg(book)["entry_conf"], a.confirm_window)
+            del other
+        keep = entry_filter(times, confirm, tuple(p for p in a.only_packs.split(",") if p))
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      candidate_filter=keep, axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
