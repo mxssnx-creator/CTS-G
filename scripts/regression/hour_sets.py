@@ -945,6 +945,33 @@ def the_shipped_signals_are_judged_on_their_own_results():
             f"{len(mine)} paths, {len(ends)} with a weak End window; volumes {sum(all_.values())} = {[sum(o.values()) for o in one]}")
 
 
+def a_frame_holds_its_trailing_sets_as_long_as_it_says():
+    """A frame's `stopVolumes`, `stopModes` and `hold` are the trailing Sets' own: the TP steps keep `volumes`, `modes` and FRAME_HOLD; orders leave by time exactly then, and a position's id
+    carries the hours, so a changed setting or a restart never moves an open position's time exit. Absent = the Sets and ids of before."""
+    history = _history(5, 2900, 4)
+    base = {"enabled": True, "tf": 5, "volumes": [3], "modes": ["follow", "fade"], "stops": [8], "steps": [50], "slRatios": [2], "block": False, "lanes": [[{"n": 1, "below": 10}]]}
+    book, opened, closed = _runs({**base, "stopVolumes": [4, 200], "stopModes": ["follow"], "hold": 10}, history)
+    kinds = {(bool(s.step), s.volume, s.fade, s.hold) for s in book.sets}
+    want = {(True, 3.0, False, hb.FRAME_HOLD), (True, 3.0, True, hb.FRAME_HOLD), (False, 4.0, False, 120), (False, 200.0, False, 120)}
+    late = [r for r in closed if r.reason == "time" and not book.sets[r.set_i].step]
+    timed = bool(late) and all(r.exit_hour - r.entry_hour == 120 for r in late)
+    live = hl.HourLive("", lambda b: [], tf=5)
+    live.book = book
+    rows = live.bundles(opened)
+    ids = {(hl.parse(b.set_id).hold, b.hold, bool(hl.parse(b.set_id).target)) for b in rows}
+    kept = hl.parse("hour:L:5m:d8h10:@1"), hl.parse("hour:L:5m:d8h10b:@1"), hl.parse("hour:L:5m:d8:@1"), hl.parse("hour:S:1h:d3:@7")
+    same = [k.hold for k in kept] == [120, 120, hb.FRAME_HOLD, hb.hold_of(3.0)] and kept[1].add and hl.state_of("hour:L:5m:d8h10:@1", pt.SetState).hold_bars == 600
+    old = hb.HourBook(base)
+    plain = {(s.volume, s.hold) for s in old.sets} == {(3.0, hb.FRAME_HOLD)} and all("h" not in b.set_id.split(":")[3] for b in _bundles(old, history))
+    return kinds == want and timed and ids == {(120, 120, False), (hb.FRAME_HOLD, hb.FRAME_HOLD, True)} and same and plain, f"{len(late)} orders left by time after 120 candles; Sets {len(book.sets)}; holds in ids {sorted(ids)}"
+
+
+def _bundles(book, history):
+    live = hl.HourLive("", lambda b: [], tf=book.tf)
+    live.book = book
+    return live.bundles(hb.replay(book, history)[0])
+
+
 def the_new_sources_equal_their_plain_reading():
     """Supertrend, TEMA cross, wick rejection and narrow-range break, every candle of random series against loops written from their definitions; a later candle never moves an earlier state."""
     import signal_sources as ss
@@ -1040,6 +1067,7 @@ CHECKS = [
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
     ("hour-sets.the-shipped-signals-are-judged-on-their-own-results-with-end-windows-beside", the_shipped_signals_are_judged_on_their_own_results),
+    ("hour-sets.a-frame-holds-its-trailing-sets-as-long-as-it-says", a_frame_holds_its_trailing_sets_as_long_as_it_says),
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),

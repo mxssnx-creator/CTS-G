@@ -14,7 +14,8 @@ that close; the add has the order's stop, target and time exit. No stage reads i
 
 Frames (owner 2026-12-25: "niedrigste timeframes ... high frequency"). The same rule on candles of `tf` minutes, each frame its own book with its own Sets, distances and holding
 time (in candles); `modes` "fade" trades against the shock, a Set of its own. Every "hour" below is a candle's index (its open time over its length).
-`steps` (TP steps of 0.1 %, the cost on top) x `slRatios` add Sets with a fixed target and a fixed stop beside the trailing distances (`stops`).
+`steps` (TP steps of 0.1 %, the cost on top) x `slRatios` add Sets with a fixed target and a fixed stop beside the trailing distances (`stops`). On a frame `stopVolumes` gives the trailing
+Sets turnover multiples of their own (absent = `volumes`), `stopModes` their own directions (absent = `modes`) and `hold` the hours they may be held (absent = FRAME_HOLD candles).
 
 Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
 passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
@@ -287,7 +288,8 @@ class HourBook:
         self.enabled = cfg.get("enabled") is True
         self.cost = float(cost)
         self.target = {1: math.inf, -1: math.inf} if cfg.get("target") is False else dict(TARGET)
-        self.volumes = _numbers(cfg.get("volumes"), VOLUMES, 1.0, 100.0)
+        self.volumes = _numbers(cfg.get("volumes"), VOLUMES, 1.0, 1000.0)
+        wide = _numbers(cfg.get("stopVolumes"), self.volumes, 1.0, 1000.0)                                # the trailing Sets' own multiples
         steps = [int(x) for x in _numbers(cfg.get("steps"), (), 1, 50)]
         stops = () if steps and cfg.get("stops") == [] else _numbers(cfg.get("stops"), tuple(STOPS), 0.3, 30.0)
         off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
@@ -295,6 +297,9 @@ class HourBook:
         self.mean_n = max(MEAN_N, 10080 // self.tf)                    # seven days
         self.keep, self.warmup = max(KEEP, self.mean_n + 30), max(WARMUP, self.mean_n + 1)
         modes = [m for m in ("follow", "fade") if m in cfg["modes"]] if isinstance(cfg.get("modes"), (list, tuple)) else []
+        stop_modes = [m for m in ("follow", "fade") if m in cfg["stopModes"]] if isinstance(cfg.get("stopModes"), (list, tuple)) else []
+        hours = cfg.get("hold")
+        self.hold = hours * 60 // self.tf if self.tf != 60 and type(hours) is int and 1 <= hours <= 720 else 0       # candles a trailing Set of a frame may be held; 0 = hold_of
         self.paths = paths_of(cfg)
         self.lanes = self.paths[0]
         own = cfg["groups"] if isinstance(cfg.get("groups"), dict) else {}
@@ -311,8 +316,10 @@ class HourBook:
         for n in steps:
             goal = round(n * 0.1 + self.cost * 100, 4)                 # the cost is on top: step 1 delivers 0.1 % net
             exits += [(round(max(goal * r, 200 * self.cost), 4), n, goal, r) for r in _numbers(cfg.get("slRatios"), (1.0,), 0.25, 5.0)]
-        self.sets: List[HourSet] = [s for i in (*range(len(SIGNALS)), *indications_of(cfg.get("indications"))) for v in self.volumes for x, n, goal, r in exits for side in (1, -1) for mode in modes or ("follow",)
-                                    for s in (HourSet(i, v, x, hold_of(x, self.tf), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        self.sets: List[HourSet] = [s for i in (*range(len(SIGNALS)), *indications_of(cfg.get("indications"))) for v in sorted({*self.volumes, *wide}) for x, n, goal, r in exits if v in (self.volumes if n else wide)
+                                    for side in (1, -1) for mode in (modes if n else stop_modes or modes) or ("follow",)
+                                    for s in (HourSet(i, v, x, self.held(x, n), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        self.least = min((s.volume for s in self.sets), default=math.inf)
         self.group = [s.group for s in self.sets]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
         self._of: Dict[Tuple[int, int], List[int]] = {}
@@ -336,6 +343,10 @@ class HourBook:
         self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
 
     # ---- signals ----------------------------------------------------------------------------------------------------------------
+    def held(self, stop: float, fixed: Any = 0) -> int:
+        """Candles a Set may be held; `fixed`: it has a target of its own."""
+        return self.hold if self.hold and not fixed else hold_of(stop, self.tf)
+
     @staticmethod
     def _direction(signal: int, bars: Tuple[List[float], ...], at: int, sd: Dict[int, float]) -> int:
         """The state of one signal at candle `at` (an index into the kept candles)."""
@@ -407,7 +418,7 @@ class HourBook:
         turn = bars[4]
         mean = self._turnover(symbol, turn) / self.mean_n
         ratio = turn[-1] / mean if mean > 1e-9 else 0.0
-        if ratio <= self.volumes[0]:
+        if ratio <= self.least:
             return []
         at, sd, out = len(turn) - 1, {}, []
         for signal in self._signals:

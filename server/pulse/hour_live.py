@@ -27,7 +27,7 @@ FRAME_HISTORY = {1: 14, 3: 30, 5: 35, 15: 88, 30: 365}      # days: what the ven
 FRESH_S = 600.0                  # an entry may still open this long after its hour closed: a position with its stop and target takes the venue 3 s, the fullest hour of two years had 152
 SETTLE_S = 4.0                   # the venue finishes the candle
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
-ID = re.compile(r"^hour:([LS]):(1h|\d+m):d([0-9.]+)(?:t([0-9.]+))?(b?):@(\d+)$")      # d: stop, t: a fixed target (none = the stop trails), b: the Block add of the orders that opened at that hour
+ID = re.compile(r"^hour:([LS]):(1h|\d+m):d([0-9.]+)(?:t([0-9.]+))?(?:h(\d+))?(b?):@(\d+)$")      # h: hours it may be held when the frame sets them, d: stop, t: a fixed target (none = the stop trails), b: the Block add of the orders that opened at that hour
 
 
 class Bundle(NamedTuple):
@@ -52,8 +52,8 @@ class Id(NamedTuple):
     add: bool
 
 
-def bundle_id(side: int, stop: float, hour: int, add: bool = False, tf: int = 60, target: float = 0.0) -> str:
-    return f"hour:{'L' if side > 0 else 'S'}:{hb.label(tf)}:d{stop:g}{f't{target:g}' if target else ''}{'b' if add else ''}:@{hour}"
+def bundle_id(side: int, stop: float, hour: int, add: bool = False, tf: int = 60, target: float = 0.0, hours: int = 0) -> str:
+    return f"hour:{'L' if side > 0 else 'S'}:{hb.label(tf)}:d{stop:g}{f't{target:g}' if target else ''}{f'h{hours}' if hours else ''}{'b' if add else ''}:@{hour}"
 
 
 def is_add(set_id: Any) -> bool:
@@ -70,7 +70,7 @@ def parse(set_id: Any) -> Optional[Id]:
     if not m:
         return None
     stop, tf = float(m.group(3)), 60 if m.group(2) == "1h" else int(m.group(2)[:-1])
-    return Id(1 if m.group(1) == "L" else -1, stop, hb.hold_of(stop, tf), int(m.group(6)), tf, float(m.group(4) or 0), bool(m.group(5)))
+    return Id(1 if m.group(1) == "L" else -1, stop, int(m.group(5)) * 60 // tf if m.group(5) else hb.hold_of(stop, tf), int(m.group(7)), tf, float(m.group(4) or 0), bool(m.group(6)))
 
 
 def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) -> Any:
@@ -318,7 +318,8 @@ class HourLive:
         for row in rows:
             s = self.book.sets[row.set_i]
             groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour), []).extend([s.id] * (volume * row.volume))
-        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target), symbol, side, stop, hb.hold_of(stop, self.tf), hour, tuple(ids), self.book.hour if add else -1, self.tf)
+        own = lambda target: 0 if target else self.book.hold * self.tf // 60
+        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, own(target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf)
                 for (symbol, side, stop, target, hour), ids in sorted(groups.items())]
 
     def add_bundles(self) -> List[Bundle]:
