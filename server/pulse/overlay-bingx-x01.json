@@ -16,6 +16,51 @@
     "blockVolumeRatio": 1,
     "controlOrders": true,
     "cooldownS": 9,
+    "coreBlockEnabled": true,
+    "coreBlockMaxMult": 2.5,
+    "coreBlockMinLevel": 3,
+    "coreBlockRatio": 0.25,
+    "coreBlockWindow": 10,
+    "coreEnabled": true,
+    "coreHistoryMin": 7200,
+    "coreLanes": [
+        1,
+        5,
+        15,
+        60
+    ],
+    "coreLongHours": 72,
+    "coreLongPf": 1.15,
+    "coreMaxNotional": 0,
+    "coreMaxSlPct": 4,
+    "coreMinStep": 1,
+    "coreModes": [
+        "follow",
+        "fade"
+    ],
+    "coreRefreshS": 600,
+    "coreSubShare": 0.75,
+    "coreTopPerLane": 6,
+    "coreTrails": [
+        "off",
+        "a",
+        "b",
+        "only"
+    ],
+    "coreWindows": [
+        [
+            10,
+            1.05
+        ],
+        [
+            25,
+            1.05
+        ],
+        [
+            50,
+            1.02
+        ]
+    ],
     "dcaAutoDeact": true,
     "dcaBreakevenProfitPct": 0.2,
     "dcaCooldownSeconds": 30,

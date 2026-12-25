@@ -92,6 +92,7 @@ class FakeExchange:
         self.lock = threading.Lock()
         self.fail = None  # fn(body) -> bool
         self.px = 100.0
+        self.fail_msg = "forced failure"
         self.positions: list = []
 
     def public(self, path, extra=None):
@@ -102,7 +103,7 @@ class FakeExchange:
             return {"code": 0}
         with self.lock:
             if self.fail and self.fail(body):
-                return {"code": 1, "msg": "forced failure"}
+                return {"code": 1, "msg": self.fail_msg}
             self.n += 1
             oid = str(self.n)
             market = body["type"] == "MARKET"
@@ -208,6 +209,28 @@ def independence() -> None:
         core._move_stop(y, y.entry * 0.999)
         check("moving an already filled stop settles the lot and leaves no order behind",
               y.id not in core.lots and not (ex.resting() - before))
+
+        ex.positions = []
+        n = len(core.lots)
+        core.scan_foreign()
+        check("one short read drops nothing", len(core.lots) == n)
+        for lot in core.lots.values():
+            lot.opened_ms -= 60_000
+        ex.positions = [{"symbol": l.symbol, "positionSide": l.side, "positionAmt": str(l.qty)}
+                        for l in list(core.lots.values())[1:]]
+        first = list(core.lots.values())[0]
+        core.scan_foreign()
+        core.scan_foreign()
+        left = sum(l.qty for l in core.lots.values() if (l.symbol, l.side) == (first.symbol, first.side))
+        have = sum(float(p["positionAmt"]) for p in ex.positions
+                   if (p["symbol"], p["positionSide"]) == (first.symbol, first.side))
+        check("quantity missing on the exchange is settled after two reads", left <= have * 1.001 and len(core.lots) < n)
+
+        ex.fail = lambda body: body["type"] == "MARKET" and float(body["quantity"]) < 50
+        ex.fail_msg = "The minimum order amount is 50 AAA."
+        m = core.open_lot(ce.Candidate("AAA-USDT", -1, valid_set("ema", 3), 9))
+        check("an order below the exchange minimum is resent at the minimum", m is not None and m.qty >= 50)
+        ex.fail = None
 
         core.save_state()
         again = make(ex, os.path.join(d, "lots.json"), closed)

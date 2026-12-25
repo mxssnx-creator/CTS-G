@@ -3483,12 +3483,31 @@ class Pulse:
         before the liquidation price at high leverage."""
         self.ensure_max_leverage(sym)
 
+    def _core_lower_leverage(self, sym: str) -> bool:
+        """The exchange refused an order at this leverage: use half of it here."""
+        cur = int(self.lev_map.get(sym) or 0)
+        new = cur // 2
+        if new < 5:
+            return False
+        for side in ("LONG", "SHORT"):
+            r = self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": sym, "side": side, "leverage": new})
+            if not self.ok(r):
+                return False
+        self.lev_map[sym] = self.lev_max[sym] = new
+        c = self.contracts.get(sym)
+        if c is not None:
+            c.max_lev = new
+        self._persist_lev()
+        log(f"CORE LEV {sym} reduced to x{new}: exchange refused x{cur}")
+        return True
+
     def _core_fmt_px(self, sym: str, px: float) -> str:
         c = self.contracts.get(sym)
         return self.fmt_px(c, self.round_px(c, px)) if c else f"{px:.8g}"
 
     def _core_fmt_qty(self, sym: str, qty: float) -> str:
-        return self.fmt_qty(self.contracts.get(sym), qty)
+        c = self.contracts.get(sym)
+        return self.fmt_qty(c, self.round_qty_up(c, qty)) if c else self.fmt_qty(c, qty)
 
     def _core_closed(self, row: Dict[str, Any]) -> None:
         rec = Closed(
@@ -3533,6 +3552,7 @@ class Pulse:
                 symbols=self._core_symbols, size=self._core_size, fmt_px=self._core_fmt_px,
                 fmt_qty=self._core_fmt_qty, price=lambda s: float(self.px.get(s) or self.last_px.get(s) or 0),
                 log=log, on_close=self._core_closed, leverage=self._core_leverage,
+                lower_leverage=self._core_lower_leverage,
             )
         if self.core is not None:
             self.core.load(self.overlay)

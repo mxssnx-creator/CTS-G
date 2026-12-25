@@ -49,7 +49,27 @@ export type LiveClosed = {
   trail_key?: string;
 };
 
+export type CoreSnapshot = {
+  enabled: boolean;
+  openLots?: number;
+  symbols?: number;
+  stats?: { entries: number; exits: number; rejected: number; errors: number; evals: number; warm: number; candidates: number; foreign?: number; lastError: string };
+  live?: { n: number; netPct: number; pf: number; wr: number };
+  eval?: {
+    at: number;
+    tookMs: number;
+    symbols: number;
+    setsTotal: number;
+    passed: number;
+    valid: number;
+    lanes: Record<string, { sets: number; passed: number; used: number; pf: number }>;
+    fails: Record<string, number>;
+    rows: { id: string; lane: number; step: number; score: number; n: number; pf_long: number; windows: Record<string, number> }[];
+  } | null;
+};
+
 export type LiveStats = {
+  core?: CoreSnapshot;
   running: boolean;
   mode: string;
   connection: string;

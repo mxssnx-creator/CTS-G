@@ -17,6 +17,7 @@ import json
 import multiprocessing as mp
 import os
 import random
+import re
 import string
 import threading
 import time
@@ -102,6 +103,7 @@ class CoreLive:
         log: Callable[[str], None],
         on_close: Callable[[Dict[str, Any]], None],
         leverage: Callable[[str], None] = lambda s: None,
+        lower_leverage: Callable[[str], bool] = lambda s: False,
     ) -> None:
         self.api = api
         self.state_path = state_path
@@ -114,6 +116,7 @@ class CoreLive:
         self.log = log
         self.on_close = on_close
         self.leverage = leverage
+        self.lower_leverage = lower_leverage
         self.cfg = ce.CoreConfig()
         self.bars: Dict[str, sc.Bars] = {}
         self.lots: Dict[str, Lot] = {}
@@ -130,6 +133,9 @@ class CoreLive:
         # orders run on their own workers: a slow or failing lot never delays another
         self._orders = ThreadPoolExecutor(max_workers=8, thread_name_prefix="core-ord")
         self._save_lock = threading.Lock()
+        self._candles = ThreadPoolExecutor(max_workers=1, thread_name_prefix="core-candles")
+        self._refresh = None
+        self._short: Dict[Tuple[str, str], int] = {}
         self._size_lock = threading.Lock()
         self._last_eval = 0.0
         self._last_sync = 0.0
@@ -316,10 +322,26 @@ class CoreLive:
         self.leverage(sym)
         side = "LONG" if cand.dir > 0 else "SHORT"
         cid = self._cid("o")
-        r = self._order({
+        body = {
             "symbol": sym, "type": "MARKET", "side": "BUY" if cand.dir > 0 else "SELL",
             "positionSide": side, "quantity": self.fmt_qty(sym, qty), "clientOrderID": cid,
-        })
+        }
+        r = self._order(body)
+        for _ in range(6):
+            if self.ok(r):
+                break
+            # the exchange states what it will accept: follow it
+            low = re.search(r"minimum order amount is ([0-9.]+)", str(r.get("msg") or ""))
+            if str(r.get("code")) == "101222" and self.lower_leverage(sym):  # leverage too high
+                pass
+            elif low and float(low.group(1)) > float(body["quantity"]):
+                # the minimum follows the price, so add 1% headroom
+                body["quantity"] = self.fmt_qty(sym, float(low.group(1)) * 1.01)
+                qty = float(body["quantity"])
+            else:
+                break
+            cid = body["clientOrderID"] = self._cid("o")
+            r = self._order(body)
         if not self.ok(r):
             self.stats["rejected"] += 1
             self.cool[sym] = time.time() + 30
@@ -578,6 +600,41 @@ class CoreLive:
                 found.add(key)
         self.foreign = found
         self.stats["foreign"] = len(found)
+        held = {(str(p.get("symbol")), str(p.get("positionSide") or "").upper()): abs(float(p.get("positionAmt") or 0))
+                for p in r["data"]}
+        self._drop_missing(mine, held)
+
+    def _drop_missing(self, mine: Dict[Tuple[str, str], float], held: Dict[Tuple[str, str], float]) -> None:
+        """Lots whose quantity is gone from the exchange (closed by hand,
+        liquidated) are settled after two reads in a row, newest first."""
+        now = _now_ms()
+        short = {}
+        for key, qty in mine.items():
+            have = held.get(key, 0.0)
+            if have >= qty * 0.999:
+                continue
+            short[key] = self._short.get(key, 0) + 1
+            if short[key] < 2:
+                continue
+            rows = sorted((l for l in list(self.lots.values()) if (l.symbol, l.side) == key), key=lambda l: -l.opened_ms)
+            for lot in rows:
+                if qty <= have * 1.001:
+                    break
+                if now - lot.opened_ms < 15_000:
+                    continue
+                state, px = "free", 0.0
+                for kind in ("sl", "tp"):
+                    state, px = self._release(lot, kind)
+                    if state == "filled":
+                        self._settle(lot, px, self._filled_reason(lot, kind), filled_oid=getattr(lot, f"{kind}_oid"))
+                        break
+                    if state == "unknown":
+                        break
+                if state == "free":
+                    self._settle(lot, self.price(lot.symbol) or lot.entry, "gone")
+                if lot.id not in self.lots:
+                    qty -= lot.qty
+        self._short = short
 
     # ------------------------------------------------------------ entries
     def enter(self) -> None:
@@ -609,9 +666,13 @@ class CoreLive:
         if time.time() - self._last_positions >= 20:
             self._last_positions = time.time()
             self.scan_foreign()
-        if minute != self._last_minute and now % MINUTE >= 1500:
+        if minute != self._last_minute and now % MINUTE >= 1500 and self._refresh is None:
             self._last_minute = minute
-            self.refresh_bars()
+            self._refresh = self._candles.submit(self.refresh_bars)
+        if self._refresh is not None and self._refresh.done():
+            done, self._refresh = self._refresh, None
+            if done.exception() is not None:
+                self._err("candles", done.exception())
             self.manage()
             if allow_entries:
                 self.enter()
@@ -628,6 +689,7 @@ class CoreLive:
             self._pool.shutdown(wait=False, cancel_futures=True)
         self._io.shutdown(wait=False)
         self._orders.shutdown(wait=True)
+        self._candles.shutdown(wait=False, cancel_futures=True)
 
     def snapshot(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {

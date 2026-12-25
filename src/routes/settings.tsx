@@ -21,6 +21,7 @@ import { formatDuration } from "@/lib/analytics";
 import { DeskShell } from "@/components/desk-shell";
 import { useConnection } from "@/components/connection-provider";
 import { SymbolPicker } from "@/components/symbol-picker";
+import { CorePanel } from "@/components/core-panel";
 import { CoveragePanel } from "@/components/coverage-overview";
 import { MAX_SYMBOLS } from "@/lib/config-model";
 
@@ -37,6 +38,7 @@ const SECTIONS = [
   "sets",
   "exits",
   "stages",
+  "core",
   "block",
   "dca",
   "axes",
@@ -183,7 +185,9 @@ function SettingsPage() {
                                     ? "Overview"
                                     : id === "controls"
                                       ? "Control orders"
-                                      : id}
+                                      : id === "core"
+                                        ? "Strategy core"
+                                        : id}
               </button>
             ))}
           </nav>
@@ -635,6 +639,78 @@ function SettingsPage() {
                 <KV k="Trailing min step" v={String(num(cts?.trailingMinStep, 5))} />
               </Grid>
             </Card>
+          )}
+
+          {section === "core" && (
+            <>
+              <Card
+                title="Strategy core"
+                hint="Each validated Set trades its own lot with its own stop and target. Legacy packs take no entries while this is on."
+              >
+                <Grid>
+                  <EnableSlider label="Core enabled" on={overlay.coreEnabled} onChange={(v) => patch("coreEnabled", v)} />
+                  {[1, 5, 15, 60].map((m) => (
+                    <Toggle
+                      key={m}
+                      label={`${m}m lane`}
+                      on={overlay.coreLanes.includes(m)}
+                      onChange={(v) => patch("coreLanes", toggled(overlay.coreLanes, m, v))}
+                    />
+                  ))}
+                  {["follow", "fade"].map((m) => (
+                    <Toggle
+                      key={m}
+                      label={`${m} signals`}
+                      on={overlay.coreModes.includes(m)}
+                      onChange={(v) => patch("coreModes", toggled(overlay.coreModes, m, v))}
+                    />
+                  ))}
+                  {[["off", "Fixed target"], ["a", "Trailing early"], ["b", "Trailing wide"], ["only", "Trailing only"]].map(([id, label]) => (
+                    <Toggle
+                      key={id}
+                      label={label}
+                      on={overlay.coreTrails.includes(id)}
+                      onChange={(v) => patch("coreTrails", toggled(overlay.coreTrails, id, v))}
+                    />
+                  ))}
+                  <Num label="Min TP step" value={overlay.coreMinStep} min={1} max={60} step={1} hint="target = cost × (1 + step)" onChange={(v) => patch("coreMinStep", v)} />
+                  <Num label="Widest stop" value={overlay.coreMaxSlPct} min={0.3} max={30} step={0.1} unit="%" onChange={(v) => patch("coreMaxSlPct", v)} />
+                  <Num label="Max open notional" value={overlay.coreMaxNotional} min={0} max={1000000} step={50} hint="0 = margin only" onChange={(v) => patch("coreMaxNotional", v)} />
+                </Grid>
+              </Card>
+              <Card title="Set validation" hint="Every gate must pass; Sets are re-judged from candles at each evaluation, so none stays blocked">
+                <Grid>
+                  {overlay.coreWindows.map(([n, pf], i) => (
+                    <Num
+                      key={n}
+                      label={`Last ${n} closes · min PF`}
+                      value={pf}
+                      min={0.5}
+                      max={3}
+                      step={0.01}
+                      hint="1.00 = break even"
+                      onChange={(v) => patch("coreWindows", overlay.coreWindows.map((w, j) => (j === i ? [w[0], v] : w)))}
+                    />
+                  ))}
+                  <Num label="Long window" value={overlay.coreLongHours} min={6} max={336} step={6} unit="h" onChange={(v) => patch("coreLongHours", v)} />
+                  <Num label="Long window min PF" value={overlay.coreLongPf} min={0.5} max={5} step={0.05} hint="gross profit ÷ loss" onChange={(v) => patch("coreLongPf", v)} />
+                  <Num label="Positive quarters" value={overlay.coreSubShare} min={0} max={1} step={0.25} onChange={(v) => patch("coreSubShare", v)} />
+                  <Num label="Best streams per lane" value={overlay.coreTopPerLane} min={1} max={50} step={1} onChange={(v) => patch("coreTopPerLane", v)} />
+                  <Num label="Re-evaluate every" value={overlay.coreRefreshS} min={60} max={3600} step={60} unit="s" onChange={(v) => patch("coreRefreshS", v)} />
+                  <Num label="Candle history" value={overlay.coreHistoryMin} min={720} max={20160} step={720} unit="min" onChange={(v) => patch("coreHistoryMin", v)} />
+                </Grid>
+              </Card>
+              <Card title="Block Overall" hint="Config, overall, symbol, direction, indication and type are judged separately; each winning one adds a volume step">
+                <Grid>
+                  <EnableSlider label="Block Overall" on={overlay.coreBlockEnabled} onChange={(v) => patch("coreBlockEnabled", v)} />
+                  <Num label="Relation window" value={overlay.coreBlockWindow} min={3} max={100} step={1} onChange={(v) => patch("coreBlockWindow", v)} />
+                  <Num label="Volume per level" value={overlay.coreBlockRatio} min={0} max={2} step={0.05} onChange={(v) => patch("coreBlockRatio", v)} />
+                  <Num label="Levels needed" value={overlay.coreBlockMinLevel} min={1} max={6} step={1} onChange={(v) => patch("coreBlockMinLevel", v)} />
+                  <Num label="Max multiplier" value={overlay.coreBlockMaxMult} min={1} max={5} step={0.25} onChange={(v) => patch("coreBlockMaxMult", v)} />
+                </Grid>
+              </Card>
+              <CorePanel stats={stats} />
+            </>
           )}
 
           {section === "block" && (
@@ -1261,6 +1337,11 @@ function SettingsPage() {
       </div>
     </DeskShell>
   );
+}
+
+function toggled<T>(list: T[], item: T, on: boolean): T[] {
+  const next = on ? [...new Set([...list, item])] : list.filter((x) => x !== item);
+  return next.length ? next : list;
 }
 
 function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {

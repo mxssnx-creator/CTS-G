@@ -120,6 +120,25 @@ export type PulseOverlay = {
   blockVolumeRatio: number;
   blockProfitFactorRatio: number;
   blockPauseCountRatio: number;
+  coreEnabled: boolean;
+  coreLanes: number[];
+  coreModes: string[];
+  coreTrails: string[];
+  coreMinStep: number;
+  coreWindows: number[][];
+  coreLongHours: number;
+  coreLongPf: number;
+  coreSubShare: number;
+  coreTopPerLane: number;
+  coreRefreshS: number;
+  coreHistoryMin: number;
+  coreMaxSlPct: number;
+  coreMaxNotional: number;
+  coreBlockEnabled: boolean;
+  coreBlockWindow: number;
+  coreBlockRatio: number;
+  coreBlockMinLevel: number;
+  coreBlockMaxMult: number;
   blockActiveLive: boolean;
   blockActiveReal: boolean;
   dcaEnabled: boolean;
@@ -261,6 +280,29 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   blockVolumeRatio: 1,
   blockProfitFactorRatio: 0.8,
   blockPauseCountRatio: 1,
+  coreEnabled: true,
+  coreLanes: [1, 5, 15, 60],
+  coreModes: ["follow", "fade"],
+  coreTrails: ["off", "a", "b", "only"],
+  coreMinStep: 1,
+  coreWindows: [
+    [10, 1.05],
+    [25, 1.05],
+    [50, 1.02],
+  ],
+  coreLongHours: 72,
+  coreLongPf: 1.15,
+  coreSubShare: 0.75,
+  coreTopPerLane: 6,
+  coreRefreshS: 600,
+  coreHistoryMin: 7200,
+  coreMaxSlPct: 4,
+  coreMaxNotional: 0,
+  coreBlockEnabled: true,
+  coreBlockWindow: 10,
+  coreBlockRatio: 0.25,
+  coreBlockMinLevel: 3,
+  coreBlockMaxMult: 2.5,
   blockActiveLive: true,
   blockActiveReal: true,
   dcaEnabled: true,
