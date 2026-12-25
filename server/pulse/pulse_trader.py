@@ -5268,14 +5268,16 @@ class Pulse:
     def leave_orders(self, pos: Position, used: str) -> None:
         """A position the venue closed leaves its other order working for the seconds until it is cancelled. Filled in between, it closes the quantity of another part of ours."""
         now = time.time()
-        left = [x for x in self.__dict__.get("left_orders", ()) if now - x[0] < 900]
+        left = [x for x in self.__dict__.get("left_orders", ()) if now - x[0] < 900 or any(float(p.opened_at or 0) <= x[0] for p in self.parts(x[1], x[2]))]       # as long as a part is open whose quantity it may have taken
         self.left_orders = left + [(now, pos.symbol, pos.side, kind, str(oid)) for kind, oid in (("sl", pos.sl_oid), ("tp", pos.tp_oid)) if kind != used and real_oid(oid)]
 
-    def sibling_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
-        """The fill of such an order that took this position's quantity: ours, not a close by hand."""
+    def sibling_exit(self, pos: Position, among: Sequence[Position] = ()) -> Optional[Tuple[str, float, Position]]:
+        """The fill of such an order that took this position's quantity, or that of the best matching one `among` several (kind, price, position): ours, not a close by hand.
+        One fill may have closed several smaller parts, so its order stays listed until its quantity is used up."""
         for row in list(self.__dict__.get("left_orders", ())):
-            _, symbol, side, kind, oid = row
-            if (symbol, side) != (pos.symbol, pos.side):
+            at, symbol, side, kind, oid, *used = row
+            mine = [p for p in among or (pos,) if float(p.opened_at or 0) <= at]        # it was cancelled when its part closed: a part opened later never lost quantity to it
+            if (symbol, side) != (pos.symbol, pos.side) or not mine:
                 continue
             try:
                 data = self.control_row(symbol, oid).get("data") or {}
@@ -5284,8 +5286,13 @@ class Pulse:
             except Exception:
                 continue
             if str(order.get("symbol") or symbol) == symbol and str(order.get("status") or "").upper() == "FILLED" and math.isfinite(price) and price > 0 and filled > 0:
+                left = filled - (used[0] if used else 0.0)            # what this fill closed and nobody was charged with yet
+                level = lambda p: (p.sl if kind == "sl" else p.tp) or 0.0
+                part = min(mine, key=lambda p: (p.qty > left * (1 + 1e-6), abs(p.qty - left), abs(level(p) - price)))
                 self.left_orders.remove(row)
-                return kind, price
+                if left - part.qty > filled * 1e-6:
+                    self.left_orders.append((*row[:5], filled - left + part.qty))
+                return kind, price, part
         return None
 
     def note_manual_close(self, pos: Position, why: str) -> None:
@@ -5372,6 +5379,9 @@ class Pulse:
             return
         if self.close_from_venue(pos, why):
             return
+        for other in self.parts(pos.symbol, pos.side):                # nothing is left on this side: first the parts whose own order filled, their left-over orders explain the others
+            if other is not pos and not other.close_pending:
+                self.close_from_venue(other, why)
         taken = self.sibling_exit(pos)
         if taken:
             log(f"VENUE {taken[0]} {pos.symbol} {pos.side} @{taken[1]} (an order of another part of ours took it)")
@@ -8084,6 +8094,38 @@ class Pulse:
         )[:160]
         self.save_open_book()
 
+    def shrink_part(self, part: Position, less: float, price: Optional[float]) -> None:
+        """Another order closed `less` of this part (at `price`, None = not known): the book holds what is left, and its stop and target are placed anew for that quantity."""
+        part.exit_price_estimated = part.exit_price_estimated or price is None
+        part.close_filled_qty += less
+        part.close_filled_value += less * (price or self.px.get(part.symbol) or part.entry)
+        part.qty -= less
+        self.save_open_book()
+        log(f"PART {part.symbol} {part.side} keeps {part.qty:g}: another order closed {less:g}")
+
+    def settle_sibling_fills(self, sym: str, side: str, venue_qty: float, tol: float) -> None:
+        """Several parts are open and the venue holds less: the left-over stop or target of a part that closed took another part's quantity. That part is out at that fill, so the
+        others' orders fit what the venue holds again; without this none of them could be moved, and the last one read as closed by hand."""
+        asked = self.__dict__.setdefault("sibling_asked", {})
+        while True:
+            parts = self.parts(sym, side)
+            short = sum(p.qty for p in parts) - venue_qty
+            if len(parts) < 2 or short <= tol or any(p.close_pending for p in parts) or time.time() - asked.get((sym, side), 0.0) < 10.0:
+                return
+            fits = [p for p in parts if p.qty <= short + tol] or [min(parts, key=lambda p: p.qty)]
+            hit = self.sibling_exit(fits[0], fits)
+            if not hit:
+                asked[sym, side] = time.time()            # its orders are read again in ten seconds, not every cycle
+                return
+            kind, price, part = hit
+            if part.qty > short + tol:                           # it lost only some of its quantity
+                self.shrink_part(part, short, price)
+                return
+            log(f"VENUE {kind} {sym} {side} @{price} (an order of another part of ours took it)")
+            self.leave_orders(part, "")
+            self.cancel_controls(sym, side=side, part=part)
+            self.close_pos(part, price, kind, exchange=False)
+
     def reconcile_parts(self, sym: str, side: str, venue_qty: float, liq: float, position_id: str) -> bool:
         """execAllSets: the venue holds one position per symbol and side, the book its parts. True when the venue holds more than the parts. A smaller venue
         quantity is explained by the parts' own stop and target fills only, never spread over them."""
@@ -8101,6 +8143,7 @@ class Pulse:
                 break
             if not part.close_pending:
                 self.close_from_venue(part, "partial-reconcile")
+        self.settle_sibling_fills(sym, side, venue_qty, tol)
         parts = self.parts(sym, side)
         held = sum(p.qty for p in parts)
         if held > venue_qty + tol:
@@ -8113,16 +8156,9 @@ class Pulse:
             since = waits.setdefault(f"{sym}:{side}", time.time())
             if len(parts) == 1 and time.time() - since >= SHORT_PART_S:
                 # the last part of the side: what the venue holds is what it has. Without this its stop could never move again ("order size must be less than the available amount")
-                part, less = parts[0], held - venue_qty
-                hit = self.sibling_exit(part)
-                price = hit[1] if hit else self.px.get(sym) or part.entry
-                part.exit_price_estimated = part.exit_price_estimated or not hit
-                part.close_filled_qty += less
-                part.close_filled_value += less * price
-                part.qty = venue_qty
+                hit = self.sibling_exit(parts[0])
+                self.shrink_part(parts[0], held - venue_qty, hit[1] if hit else None)
                 waits.pop(f"{sym}:{side}", None)
-                self.save_open_book()
-                log(f"PART {sym} {side} holds {venue_qty:g} of {held:g}: another order closed {less:g}")
         else:
             self.__dict__.get("short_since", {}).pop(f"{sym}:{side}", None)
         return bool(parts) and held < venue_qty - tol

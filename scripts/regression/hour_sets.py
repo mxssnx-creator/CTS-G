@@ -652,6 +652,49 @@ def a_part_that_left_gets_no_new_stop():
     return got == [(False, n, 0, ("sl", 98.0), 1.0, 1.0, 0.75, 0.25, True) for n in (0, 1)], f"moved, orders sent, stops left for it, booked, second part held, after a second, after a minute, taken, open: {got}"
 
 
+def a_left_over_order_explains_the_parts_it_closed():
+    """The stop of one part fills and so does its target before it is cancelled: the target took other parts' quantity. The parts it took are out at that price at once, the others keep a
+    whole quantity and nothing reads as closed by hand (which held symbol and direction for four hours). It may close several smaller parts or a piece of one, also when nothing is left
+    on the side; a part opened after it was cancelled never lost anything to it."""
+    def run(case):
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, stop, hour, False, 60, target, 0), SYM, 1, stop, 240, hour, ids) for stop, target, ids in
+                   ((2.0, 1.0, ("a", "b") if case in ("small", "piece") else ("a",)), (4.0, 0.0, ("a",)), (6.0, 0.0, ("a",)))]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        first, second, third = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        q = third.qty
+        if case == "piece":
+            for x in (second, third):
+                venue.net[SYM, "LONG"] += x.qty * 2
+                x.qty *= 3
+        venue.trigger(first.sl_oid, 98.0)
+        if case != "later":
+            venue.trigger(first.tp_oid, 101.0)
+        else:                                                              # nothing was left over: the shortage is another's, the order's own fill is older than the parts
+            venue.orders[first.tp_oid].update(status="FILLED", avgPrice="101", executedQty=str(q))
+            venue.net[SYM, "LONG"] = round(venue.net[SYM, "LONG"] - q, 9)
+            for x in (second, third):
+                x.opened_at = time.time() + 60
+        if case == "flat":
+            venue.trigger(venue._new({"symbol": SYM, "positionSide": "LONG", "side": "SELL", "type": "MARKET", "quantity": venue.net[SYM, "LONG"]})["orderId"], 101.0)
+            venue.orders[first.tp_oid]["executedQty"] = str(2 * q)
+        if case in ("flat", "small"):
+            for x in (third, second, first):                              # the book's order is not the order of the fills
+                p.drop_ghost(x, "stale")
+        else:
+            p.reconcile_parts(SYM, "LONG", venue.net[SYM, "LONG"], 0.0, "")
+        left = sum(x.qty for x in p.parts(SYM, "LONG"))
+        return [(x.reason, x.exit) for x in p.closed], round(left / q, 6), round(venue.net[SYM, "LONG"] / q, 6), sorted(getattr(p, "manual_rest", {}))
+    got = {case: _isolated(lambda: run(case)) for case in ("one", "flat", "small", "piece", "later")}
+    sl, tp = ("sl", 98.0), ("tp", 101.0)
+    want = {"one": ([sl, tp], 1.0, 1.0, []), "flat": ([sl, tp, tp], 0.0, 0.0, []), "small": ([sl, tp, tp], 0.0, 0.0, []), "piece": ([sl], 4.0, 4.0, []), "later": ([sl], 2.0, 1.0, [])}
+    return got == want, "; ".join(f"{k}: {v}" + ("" if v == want[k] else f" WANTED {want[k]}") for k, v in got.items())
+
+
 def trailing_stops_move_together():
     """Eight parts on one side want a higher stop in the same pass. Two requests place the new stops and two take the old ones away, instead of sixteen; one part whose old stop fills on the
     way, one the venue refuses and one whose answer is lost end exactly as they do one by one: no second stop for a part that left, the refused one alone, the lost one looked up."""
@@ -1221,6 +1264,7 @@ CHECKS = [
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
+    ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
     ("hour-sets.a-small-account-opens-what-enough-chains-agree-on", a_small_account_opens_what_enough_chains_agree_on),
     ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),

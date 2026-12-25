@@ -127,6 +127,31 @@ def main():
 
     p = boot()
     live, began, worst, slow, due, most, errors = {}, real_time(), 0.0, 0.0, 0, 0, collections.Counter()
+    def audit(when):
+        """Every open position has its own working stop at the venue: its side and direction, its quantity, its level; every working control order belongs to one open position."""
+        used = set()
+        for x in p.open.values():
+            for oid, kind, level in ((x.sl_oid, "STOP", x.sl), (x.tp_oid, "TAKE", x.tp)):
+                o = venue.orders.get(str(oid or "")) or {}
+                if kind == "TAKE" and not oid:
+                    if p.wants_tp(x):
+                        faults[f"{when}: no target"] += 1
+                    continue
+                used.add(str(oid))
+                audited[0] += 1
+                for what, bad in (("not working", o.get("status") != "NEW"), ("type", not str(o.get("type")).startswith(kind)), ("symbol or direction", (o.get("symbol"), o.get("positionSide")) != (x.symbol, x.side)),
+                                  ("order side", o.get("side") != ("SELL" if x.side == "LONG" else "BUY")), ("quantity", abs(float(o.get("quantity") or o.get("origQty") or 0) - x.qty) > 2e-6),
+                                  ("level", abs(float(o.get("stopPrice") or 0) / level - 1) > 2e-3 if level else True)):
+                    if bad:
+                        faults[f"{when}: {kind} {what}"] += 1
+                        if len(shown) < 8:
+                            shown.append((hour, when, kind, what, x.symbol, x.set_id, x.qty, level, dict(o)))
+                        break
+        for oid, o in venue.orders.items():
+            if o["status"] == "NEW" and str(o["type"]).startswith(("STOP", "TAKE")) and oid not in used:
+                faults[f"{when}: a control order without a position"] += 1
+
+    faults, audited, shown = collections.Counter(), [0], []
     for hour in range(start - 1, end + 1):
         t0 = real_time()
         clock[0] = (hour + 1) * TF * 60.0 + 10
@@ -153,6 +178,7 @@ def main():
                 break
             clock[0] += 0.5
         slow = max(slow, n / 2)
+        audit("after the stops")
         todo = p.hour_candidates(clock[0])
         due += len(todo)
         for _ in range(200):                                             # through the trader's own entry pass, a few orders a cycle as live
@@ -166,6 +192,12 @@ def main():
                 print(hour, sid, why, x and (x.entry, x.base_entry, x.sl_pct, x.sl, x.trail, p.opt_fracs(x)))
             if x is None:
                 errors["not opened: " + str(getattr(p, "last_error", "") or "refused")[-80:]] += 1
+        for _ in range(40):                                              # the stop of a new position follows its fill
+            p.manage()
+            clock[0] += 0.5
+            if not any(x.close_pending or not x.sl_oid for x in p.open.values()):
+                break
+        audit("after the entries")
         most = max(most, len(p.open))
         live.update({(x.symbol, x.set_id): x for x in p.closed if x.set_id})
         worst = max(worst, real_time() - t0)
@@ -200,8 +232,10 @@ def main():
     pf = lambda v: round(sum(x for x in v if x > 0) / max(-sum(x for x in v if x <= 0), 1e-12), 3)
     print(json.dumps({"symbols": len(names), "minutes": TF, "candles": a.hours, "positionsDue": due, "closedLive": len(live), "closedReplay": len(sim), "compared": len(both), "differ": len(wrong), "largestGrossGap": round(far, 6),
                       "onlyLive": len(set(live) - set(sim)), "onlyReplay": len(set(sim) - set(live)), "pfLive": pf([float(live[k].pnl_pct or 0) - book.cost for k in both]),
-                      "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors),
+                      "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors), "controlsAudited": audited[0], "controlFaults": dict(faults),
                       "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow}, indent=1))
+    for row in shown:
+        print("control", row)
     for w in wrong[:10]:
         print("differs", w)
     for k in sorted(set(sim) - set(live))[:5]:
