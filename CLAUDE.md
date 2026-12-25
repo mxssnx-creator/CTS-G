@@ -2,6 +2,11 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-25 (night, later), owner: "new indications configs ... from lowest tp steps ... optimal pauses and max hold times for each TP config, long, short".** Record: `docs/verification/low-steps-new-information-20261225.md`.
+  Market-relative, BTC-lead, breadth, turnover and clock information, 3,960 hold x pause x stop settings per step and side, and limit orders: steps 1 - 12 stay under PF 1 on new days (step 1 0.00, 4 0.60, 8 0.81, 12 0.86; limit orders at most
+  0.58 for steps 1 - 4), the same ranking in both periods. Nothing added. **Rule: compare every new indication with random entries of the same coin, side, stop and hold.** A burst rule with PF 1.27 / 1.28 in both half years was only the
+  coin list of today (random longs 1.22 / 1.28). The hourly shock and indication Sets are better than random in 7 of 8 side x year cells.
+  **Live:** a trailing hour position has no target order at the venue (`Pulse.wants_tp`); after 110206 (the account's limit of TP / SL orders, foreign ones count too) nothing opens until fewer orders work (`note_ctrl_cap`). The new `hourSets` run on x02.
 - **2026-12-25 (night), owner: "niemals TP steps komplett deaktivieren .. immer progress und evals", "Trailing verbessern", "Deaktiviere nicht performende Signal Sources", "Pause und Next .. die besten configs
   multiple als defaults .. alle parallel und zusätzlich".** Record: `docs/verification/groups-trail-steps-20261225.md`. Demo x02 only, x01 not changed.
   **Steps:** a TP step is never switched off: every step is always evaluated on paper and opens only when its own windows pass. x02 runs steps 1 - 18 on 1-minute and 1 - 50 on 30-minute candles (`frames`).

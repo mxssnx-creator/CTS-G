@@ -15,6 +15,8 @@ def census(job):
     tf, config, symbols, folder, live = job
     store = hl.HourLive(folder, lambda b: [], tf=tf)
     history = {s: rows for s in symbols for rows in (store._load(s),) if rows}
+    if not history:
+        return [f"{hb.label(tf)}: no candles yet (engine: {live.get('phase')})"], [f"{hb.label(tf)} no candles for any of {len(symbols)} symbols"]
     until = min(live["hour"], max(r[-1][0] for r in history.values())) if live.get("hour") else None      # the engine may have stepped on since
     behind = [s for s in history if history[s][-1][0] < (until or max(r[-1][0] for r in history.values()))]
     book = hb.HourBook({**config, "enabled": True, "tf": tf}, float(live.get("costPct") or 0.12) / 100)
