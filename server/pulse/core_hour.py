@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from collections import deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -72,6 +73,34 @@ def rows_of(data: Any, now_ms: int) -> List[List[float]]:
     return [out[h] for h in sorted(out)]
 
 
+# A Set trades only while its own newest closed orders hold this PF (0 = no gate).
+def set_ok(nets: Optional[Sequence[float]], cfg: Dict[str, Any]) -> bool:
+    floor = float(cfg.get("minSetPf") or 0)
+    if floor <= 0:
+        return True
+    n = max(1, int(cfg.get("setPfN") or 20))
+    if nets is None or len(nets) < n:
+        return False
+    tail = list(nets)[-n:]
+    up = sum(x for x in tail if x > 0)
+    down = up - sum(tail)
+    return up >= floor * down if down > 0 else up > 0
+
+
+def remember(book: Any, closed: Sequence[Any]) -> None:
+    """Keep each Set's newest closed results on the book."""
+    record = getattr(book, "record", None)
+    if record is None:
+        record = book.record = {}
+    for r in closed:
+        record.setdefault(r.set_i, deque(maxlen=200)).append(r.net)
+
+
+def gated(book: Any, orders: Sequence[Any], cfg: Dict[str, Any]) -> List[Any]:
+    record = getattr(book, "record", {})
+    return [o for o in orders if set_ok(record.get(o.set_i), cfg)]
+
+
 def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float) -> List[Dict[str, Any]]:
     """The replay's closed orders as the positions live would have held: one per
     shared entry and exits, at least minVolume agreeing path volumes, at most
@@ -80,8 +109,20 @@ def positions(book: Any, closed: Sequence[Any], cfg: Dict[str, Any], cost: float
     least, most = max(1, int(cfg.get("minVolume", 1))), max(1, int(cfg.get("volumeMax", 1)))
     room = max(1, int(cfg.get("maxPositions", 100)))
     groups: Dict[Tuple[str, int, float, int, int], List[Any]] = {}
-    for r in closed:
-        if r.volume:
+    allow = set(cfg.get("symbols") or ())
+    # each order is judged on its Set's closes from before its entry
+    done = sorted(closed, key=lambda r: r.exit_hour)
+    record: Dict[int, deque] = {}
+    k = 0
+    passed = []
+    for r in sorted(closed, key=lambda r: r.entry_hour):
+        while k < len(done) and done[k].exit_hour < r.entry_hour:
+            record.setdefault(done[k].set_i, deque(maxlen=200)).append(done[k].net)
+            k += 1
+        if set_ok(record.get(r.set_i), cfg):
+            passed.append(r)
+    for r in passed:
+        if r.volume and (not allow or r.symbol in allow):
             s = book.sets[r.set_i]
             groups.setdefault((r.symbol, s.side, s.stop, s.step, r.entry_hour), []).append(r)
     by_hour: Dict[int, List[Tuple[float, List[Any]]]] = {}
@@ -126,7 +167,8 @@ def by_volume(data: Any, count: int) -> List[str]:
 def warm_book(cfg: Dict[str, Any], cost: float, history: Dict[str, List[List[float]]]) -> Tuple[Any, Dict[str, Any]]:
     """Runs in its own process: replay the history into a fresh book."""
     book = hb.HourBook(cfg, cost=cost)
-    hb.replay(book, history)
+    _, closed = hb.replay(book, history)
+    remember(book, closed)
     return book, book.report()
 
 
@@ -165,12 +207,12 @@ class HourRunner:
         ranked list the same year reads below 1. So it picks its own, daily."""
         count = int(self.cfg.get("symbolCount") or 0)
         if count <= 0:
-            return list(fallback)
+            return list(dict.fromkeys(list(fallback) + list(self.cfg.get("symbols") or ())))
         if time.time() - self._universe_at > (86_400 if self._universe else 60):
             self._universe_at = time.time()
             got = by_volume(self.market(TICKER, {}).get("data"), count)
             if got:
-                self._universe = got
+                self._universe = list(dict.fromkeys(got + list(self.cfg.get("symbols") or ())))
         return self._universe
 
     def refresh_prices(self, max_age: float = 0.0) -> None:
@@ -250,21 +292,27 @@ class HourRunner:
             if rows and book.last.get(symbol, -1) < book.hour:  # new or back after a gap
                 book.seed(symbol, [r for r in rows if r[0] <= book.hour])
         opened: List[Any] = []
+        adds: List[Any] = []
         for hour in range(book.hour + 1, last + 1):
             candles = {s: r[1:] for s, rows in got.items() for r in rows if r[0] == hour}
             if not candles:
                 break
-            fresh, _ = book.step(hour, candles, enter=set(symbols))
+            fresh, closed = book.step(hour, candles, enter=set(symbols))
             if hour == last:
-                opened = fresh
+                # judged before this hour's closes are known to the record
+                opened = gated(book, book.executable(fresh), self.cfg)
+                adds = gated(book, book.adds, self.cfg)
+            remember(book, closed)
         self.report = book.report()
         if now_ms - (last + 1) * HOUR_MS > ENTRY_WINDOW_MS:
             return []
         least, most = self.limit("minVolume", 1), self.limit("volumeMax", 1)
-        out = self.bundles(book, book.executable(opened), last, least, most)
+        out = self.bundles(book, opened, last, least, most)
         if book.block[1]:  # the Block adds at this close, positions of their own
-            out += self.bundles(book, book.adds, last, least, most, add=True)
-        return out
+            out += self.bundles(book, adds, last, least, most, add=True)
+        allow = set(self.cfg.get("symbols") or ())
+        # the book runs on the whole universe; only the listed coins are traded
+        return [x for x in out if not allow or x[0].symbol in allow]
 
     def limit(self, key: str, default: int) -> int:
         try:

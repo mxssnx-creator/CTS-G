@@ -293,6 +293,9 @@ def hourly_positions() -> None:
         return ch.hb.Closed(k, sym, hour, hour + 5, 0.01, 1, "time", add, hour + 1, volume)
 
     rows = [closed("A", 10, 20), closed("A", 10, 20, add=0.02), closed("B", 10, 4), closed("C", 11, 40)]
+    gate = {"minSetPf": 1.15, "setPfN": 2}
+    check("a Set needs its own PF over its newest closes", ch.set_ok([0.02, -0.01], gate) and not ch.set_ok([0.01, -0.01], gate)
+          and not ch.set_ok([0.02], gate) and ch.set_ok(None, {"minSetPf": 0}))
     got = ch.positions(book, rows, {"minVolume": 32, "volumeMax": 2, "maxPositions": 100}, 0.001)
     check("a position needs enough agreeing volumes and is capped", [(r["symbol"], r["volume"], r["add"]) for r in got]
           == [("A", 2, False), ("A", 2, True), ("C", 2, False)])

@@ -32,7 +32,7 @@
         60
     ],
     "coreLongHours": 72,
-    "coreMaxNotional": 0,
+    "coreMaxNotional": 12,
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
@@ -45,7 +45,7 @@
     "coreAutoHours": 24,
     "coreAutoMinPf": 1.05,
     "coreMinuteSets": false,
-    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "volumeMax": 1, "maxPositions": 100},
+    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "minSetPf": 1.15, "setPfN": 20, "volumeMax": 1, "maxPositions": 5, "symbols": ["1000BONK-USDT", "1000PEPE-USDT", "4-USDT", "ATOM-USDT", "AUCTION-USDT", "BANANA-USDT", "BNB-USDT", "BOME-USDT", "CFX-USDT", "CRV-USDT", "DOT-USDT", "DYM-USDT", "ENS-USDT", "FIL-USDT", "IMX-USDT", "INJ-USDT", "JUP-USDT", "LTC-USDT", "NEAR-USDT", "NOT-USDT", "ORDI-USDT", "PENDLE-USDT", "PEOPLE-USDT", "RUNE-USDT", "SEI-USDT", "STX-USDT", "TAO-USDT", "UNI-USDT", "XRP-USDT"]},
     "coreModes": [
         "follow",
         "fade"
@@ -209,5 +209,5 @@
     "trailingMinStep": 6,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 1
+    "volumeFactor": 0.1
 }

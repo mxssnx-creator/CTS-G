@@ -45,7 +45,7 @@
     "coreAutoHours": 24,
     "coreAutoMinPf": 1.05,
     "coreMinuteSets": false,
-    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "volumeMax": 1, "maxPositions": 100},
+    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "minSetPf": 1.15, "setPfN": 20, "volumeMax": 1, "maxPositions": 100},
     "coreModes": [
         "follow",
         "fade"

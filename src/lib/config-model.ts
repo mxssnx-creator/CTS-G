@@ -127,6 +127,8 @@ export type PulseOverlay = {
     historyDays: number;
     symbolCount: number;
     minVolume: number;
+    minSetPf: number;
+    setPfN: number;
     volumeMax: number;
     maxPositions: number;
   };
@@ -302,7 +304,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   blockPauseCountRatio: 1,
   coreEnabled: true,
   coreMinuteSets: false,
-  hourSets: { enabled: true, historyDays: 365, symbolCount: 100, minVolume: 32, volumeMax: 1, maxPositions: 100 },
+  hourSets: { enabled: true, historyDays: 365, symbolCount: 100, minVolume: 32, minSetPf: 1.15, setPfN: 20, volumeMax: 1, maxPositions: 100 },
   coreAxisEnabled: true,
   coreLanes: [1, 5, 15, 60],
   coreModes: ["follow", "fade"],
