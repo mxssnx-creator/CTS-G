@@ -305,6 +305,15 @@ def micro_coordination() -> None:
     check("Micro has fixed exits on steps 1 to 3", {s.step for s in cfg.grid(1) if s.step <= 3 and s.trail == "off"} == {s for s in cfg.steps if s <= 3})
 
 
+def micro_base_floor() -> None:
+    cfg = ce.CoreConfig()
+    now = 2_000 * ce.HOUR_MS
+    ex = np.arange(now - 60 * 60_000, now, 60_000, dtype=np.int64)
+    net = np.where(np.arange(len(ex)) % 2, 0.0009, -0.001)  # PF 0.9
+    check("Micro passes Base at PF 0.9 but no later stage", ce.judge(ex, net, cfg, now, 1.27, cfg.micro_base_pf)[0] != "net"
+          and ce.judge(ex, net, cfg, now, 1.27, cfg.micro_base_pf)[0] is not None and ce.judge(ex, net, cfg, now, 1.27)[0] == "net")
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -444,6 +453,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    micro_base_floor()
     micro_coordination()
     sl_caps()
     hourly_positions()

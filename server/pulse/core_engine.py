@@ -90,6 +90,8 @@ class CoreConfig:
     # short TP steps lose after costs except for these (scripts/sim/research_steps.py)
     # Micro: thin RSI / PSAR / ADX settings, traded only on TP steps up to this
     micro_step_max: int = 3  # 0 = off
+    # Micro may enter Base losing a little; Main and Real still have to pass it
+    micro_base_pf: float = 0.8
     micro_lanes: Tuple[int, ...] = (1, 5)
     micro_indications: Tuple[str, ...] = tuple(ind_ported.MICRO)
     short_step_max: int = 6  # 0 = no restriction
@@ -391,7 +393,7 @@ def drawdown_hours(ex: np.ndarray, net: np.ndarray, now_ms: int) -> float:
     return worst / HOUR_MS
 
 
-def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_pf: float) -> Tuple[Optional[str], Dict[str, Any]]:
+def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_pf: float, base_pf: float = 1.0) -> Tuple[Optional[str], Dict[str, Any]]:
     """One tape (closes sorted by exit) against every gate: (failed gate, figures)."""
     long_ms = cfg.long_hours * HOUR_MS
     lo = int(np.searchsorted(ex, now_ms - long_ms, side="right"))
@@ -400,7 +402,7 @@ def judge(ex: np.ndarray, net: np.ndarray, cfg: CoreConfig, now_ms: int, floor_p
     st: Dict[str, Any] = {"gp": gp, "gl": gl, "reached": 0, "pf": _pf(gp, gl)}
     if len(ex) < cfg.base_closes or len(w) < 5:
         return "few", st
-    if gp <= gl:
+    if gp <= gl * base_pf:
         return "net", st
     st["reached"] = 1
     windows: Dict[str, float] = {}
@@ -544,7 +546,8 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                         if cfg.auto_pf:
                             _auto_add(auto_acc, cfg, spec.step, exs, nets, now_ms)
                             range_pf = 1.0  # the step's own floor is applied below
-                        bad, st = judge(exs, nets, cfg, now_ms, range_pf)
+                        base_pf = cfg.micro_base_pf if ind in cfg.micro_indications else 1.0
+                        bad, st = judge(exs, nets, cfg, now_ms, range_pf, base_pf)
                         acc = lane_acc[lane]
                         acc[0] += 1
                         acc[2] += st["gp"]
