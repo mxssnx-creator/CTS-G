@@ -74,7 +74,7 @@ def by(rows, key, title, least=1):
     g = collections.defaultdict(list)
     for r in rows:
         g[key(r)].append(r)
-    body = [[str(k), *cells(fig(v))] for k, v in sorted(g.items(), key=lambda kv: (kv[0] if isinstance(kv[0], (int, tuple)) else 0, str(kv[0]))) if len(v) >= least]
+    body = [[" · ".join(map(str, k)) if isinstance(k, tuple) else str(k), *cells(fig(v))] for k, v in sorted(g.items(), key=lambda kv: (kv[0] if isinstance(kv[0], (int, tuple)) else 0, str(kv[0]))) if len(v) >= least]
     return f"<h3>{E(title)}</h3>" + table(["", *HEAD], body)
 
 
@@ -117,6 +117,13 @@ def main():
     parts.append("<div class=kpis>" + "".join(f'<div class=kpi><div class="v {c}">{E(v)}</div><div class=l>{E(l)}</div></div>' for l, v, c in (
         ("PF aller ausgeführten Orders", fpf(f["pf"]), pf_cls(f["pf"])), ("Ausgeführte Orders", f"{f['orders']:,}", ""), ("Netto %", fnum(f["net"], 1), "good" if f["net"] > 0 else "bad"),
         ("Stunden im Plus", f"{f['plus']} von {f['hours']}", ""), ("Max. Drawdown %", fnum(f["dd"], 1), ""))) + "</div>")
+    coins = collections.defaultdict(list)
+    for r in now:
+        coins[r[10]].append(r)
+    if coins:
+        best = max(coins, key=lambda k: fig(coins[k])["net"])
+        g = fig([r for r in now if r[10] != best])
+        parts.append(f"<p>Ohne den besten Coin ({E(best)}, Netto {fnum(fig(coins[best])['net'], 1)} %): PF <b>{fpf(g['pf'])}</b>, {g['orders']:,} Orders, Netto {fnum(g['net'], 1)} %.</p>")
     parts.append("<h2>Bücher</h2>" + table(["Buch", *HEAD], [[k, *cells(fig(inside(v)))] for k, v in books.items()]))
     rows4 = blocks(now, start, end, B4)
     s, line = 0.0, []
