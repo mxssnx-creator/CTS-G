@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type ExecEndConfig, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  type ExecEndConfig, type HourSetsReport, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -125,6 +125,51 @@ function signLabel(mode: string) {
 }
 
 const count = new Intl.NumberFormat();
+
+export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
+  if (!report?.enabled) return null;
+  return (
+    <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label="Volume-shock Sets">
+      <div>
+        <h2 className="text-sm font-semibold">Volume-shock Sets · hourly candles</h2>
+        <p className="text-xs text-muted">
+          {report.stages?.length
+            ? `${count.format(report.sets ?? 0)} Sets · ${count.format(report.symbols ?? 0)} symbols · ${count.format(report.open ?? 0)} paper orders open`
+            : `Loading: ${report.phase}`}
+        </p>
+      </div>
+      {!!report.stages?.length && (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-muted">
+                <tr>
+                  {["Stage", "Sets passing", "Orders", "PF", "Next stage asks"].map((label, i) => (
+                    <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="font-mono">
+                {report.stages.map((row) => (
+                  <tr key={row.stage} className="border-t border-border">
+                    <th scope="row" className="py-2 font-medium">{STAGE_LABEL[row.stage as StageName] ?? row.stage}</th>
+                    <td className="px-2 text-right">{row.passing == null ? "—" : `${count.format(row.passing)} / ${count.format(report.sets ?? 0)}`}</td>
+                    <td className="px-2 text-right">{count.format(row.orders)}</td>
+                    <td className="px-2 text-right">{row.orders ? row.pf.toFixed(2) : "—"}</td>
+                    <td className="px-2 text-right">{row.lanes?.join(" or ") ?? "Live opens them"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted">
+            Paper results after costs over the loaded history{!!report.hours && ` · ${((100 * (report.hoursPositive ?? 0)) / report.hours).toFixed(1)}% of ${count.format(report.hours)} hours with closed Exec orders were positive`}.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
 
 export function StageGridPanel({ live }: { live?: LiveStats | null }) {
   const grid = live?.sets?.stageGrid;

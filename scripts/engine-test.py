@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import traceback
 from typing import Any, Dict, List, Tuple
 
@@ -12,6 +13,7 @@ DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "
 DIR = os.path.abspath(DIR)
 sys.path.insert(0, DIR)
 os.chdir(DIR)
+os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="engine-test-"))      # never the log and state files of a live engine
 
 from set_engine import self_test as sets_self_test
 from exit_engine import self_test as exit_self_test

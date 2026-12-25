@@ -76,6 +76,25 @@ export function execEndOf(raw: unknown): ExecEndConfig {
   };
 }
 
+/** Volume-shock Sets on hourly candles. Keys beside `enabled` (volumes, stops, lanes ...) belong to the engine and pass through unchanged. */
+export type HourSetsConfig = { enabled: boolean } & Record<string, unknown>;
+
+export function hourSetsOf(raw: unknown): HourSetsConfig {
+  const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  return { ...input, enabled: input.enabled === true };
+}
+
+export type HourSetsReport = {
+  enabled: boolean;
+  phase: string;
+  sets?: number;
+  symbols?: number;
+  open?: number;
+  hours?: number;
+  hoursPositive?: number;
+  stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
+};
+
 export type StageGridFigures = {
   /** Every order of the stage's Sets, before a lane of the stage judged them. */
   all?: StageEvidence;

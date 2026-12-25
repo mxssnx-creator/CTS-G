@@ -26,6 +26,7 @@ from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 from block_engine import BlockBook, calculate_block_volume_increment_ratio, calculate_block_minimum_profit_factor
 from set_block import SetBlockBook
 import block_rounds
+import hour_live
 from block_rules import clean_cfg as clean_block_cfg
 from sim_diff import diff_note as sim_diff_note, diff_report as sim_diff_report, new_diff as new_sim_diff
 from fee_policy import cost_policy
@@ -39,7 +40,7 @@ from modules import resolve as resolve_modules, trailing_enabled
 from position_cost import MIN_PF_FLOOR, MIN_VALIDATION_N, base_min_pf, window_n, last_n_cost_pf, resolve_sl_tp, POSITION_COST_PCT_DEFAULT, GATE_MIN_PF_DEFAULT, cost_as_frac, net_pnl_pct, net_pnl_usdt, sl_floor_frac
 from indication_engine import IndicationBook, self_test as indication_self_test, TIMEFRAMES
 from risk_variants import VariantBook, fixed_trail, self_test as variants_self_test, trailing_stop
-from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, SetBook, config_key, exec_gates_allow, group_verdict, lane_honors_tp, set_group, self_test as sets_self_test
+from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, SetBook, SetState, config_key, exec_gates_allow, group_verdict, lane_honors_tp, set_group, self_test as sets_self_test
 from exit_engine import ExitBook, self_test as exit_self_test
 from dca_engine import DcaBook, self_test as dca_self_test
 from load_engine import LoadGovernor, BoundedSet, trim_map, cap_map, prune_ttl, cap_list
@@ -1291,6 +1292,7 @@ class Pulse:
         self.strat_general = True
         self.tf_on = {"1m": True, "5m": True, "15m": True}
         self._hist_stop = False
+        self.hours = hour_live.HourLive(os.path.join(DIR, f"hours-{CONN_SHORT}"), self._hour_fetch)
         self.apply_live_config(initial=True)
 
     def active_fee_contracts(self) -> Dict[str, Any]:
@@ -1999,7 +2001,7 @@ class Pulse:
                         return False
                     if hashlib.sha256(st_obj.id.encode("utf-8")).hexdigest()[:10] != signature:
                         return False
-                    if PRICE_STOP_ID.search(st_obj.id):
+                    if PRICE_STOP_ID.search(st_obj.id) or hour_live.is_hour(st_obj.id):
                         return True
                 elif (PRICE_STOP_ID.search(st_obj.id) or str(getattr(st_obj, "pack", "")) != pack
                       or int(getattr(st_obj, "side", 0) or 0) != side):
@@ -2026,7 +2028,8 @@ class Pulse:
             indexed = sets_obj.get_idx(idx) if idx >= 0 and sets_obj is not None else None
             if indexed is not None and _agrees(indexed):
                 return _row(indexed)
-            cands = [x for x in {**retired, **current}.values() if _agrees(x)]
+            mine = {p.set_id: hour_live.state_of(p.set_id, SetState) for p in list(getattr(self, "open", {}).values()) if hour_live.is_hour(p.set_id)}
+            cands = [x for x in {**retired, **current, **{k: v for k, v in mine.items() if v is not None}}.values() if _agrees(x)]
             if len(cands) == 1:
                 return _row(cands[0])
             return {"kind": kind, "pack": "", "sl": sl, "trail": tr, "step": step, "idx": -1, "set_id": ""}
@@ -2253,7 +2256,7 @@ class Pulse:
         for s, px in list(getattr(self.api, "px", {}).items()):
             if px and s in want:
                 self.px[s] = px
-                self.last_px[s] = max(float(self.last_px.get(s) or 0), float(px))
+                self.last_px[s] = float(px)              # the newest trade: a kept maximum pushed every short stop above the highest price of the last minutes
                 n += 1
         return n
 
@@ -2994,6 +2997,10 @@ class Pulse:
             # A Relate raise was admitted against this immutable Set stop; an outer
             # control must not silently widen that recorded risk after sizing.
             return self.security_prices(pos)
+        if hour_live.is_hour(pos.set_id):
+            # its stop is the rule itself, on the venue from the first order on; once it trails, a re-placed order never falls back to the first level
+            sl, tp = self.security_prices(pos)
+            return (self.clamp_ctrl_price(pos, "sl", pos.trail) if pos.trail else sl), tp
         sl_f, tp_f, sl_lo, sl_hi = self.opt_fracs(pos)
         if getattr(self, "overlay", {}).get("overallFromOrderRanges") is True:
             if pos.set_id and not self.lane_honors_tp(pos):
@@ -4311,8 +4318,13 @@ class Pulse:
         exec_axis_vol = 1.0
         if exec_set:
             with self.sets._lock:
-                chosen, chosen_lane, blocked_by = self.sets.sets.get(exec_set), "pos", ""
-                exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
+                if hour_live.is_hour(exec_set):
+                    chosen = hour_live.state_of(exec_set, SetState, self.hours.sets_of(sym, exec_set))
+                    exec_lane_id = exec_set if chosen is not None and chosen.exec_ends else ""
+                else:
+                    chosen = self.sets.sets.get(exec_set)
+                    exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
+                chosen_lane, blocked_by = "pos", ""
                 exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0      # every open End / Pause / Next lane is one volume
         elif self.exec_stage_enabled():
             with self.sets._lock:
@@ -5384,6 +5396,9 @@ class Pulse:
             if self.software_exit(pos, "tp", tp, px):
                 self.close_pos(pos, px, "tp")
                 return
+        if hour_live.is_hour(pos.set_id):
+            self.manage_hour_position(pos, px, e, age)
+            return
         arm = float(pos.trail_arm or 0.0)
         give = float(pos.trail_give or 0.0)
         # Off stops new adjustments, never removes an already protective stop.
@@ -5439,6 +5454,29 @@ class Pulse:
                 held = (minute + 1) * 60.0 - float(pos.opened_at) - float(getattr(pos, "hold_credit_s", 0.0) or 0.0)
                 if held >= float(self.sets.scratch_bars) * 60.0 and (close - e) / e * side >= float(self.sets.scratch_min):
                     self.close_pos(pos, px, "scratch+")
+
+    def manage_hour_position(self, pos: Position, px: float, entry: float, age: float) -> None:
+        """A volume-shock position after its stop and target: the stop moves once per completed hourly candle, the time exit comes with the candle that ends the hold."""
+        side, _, hold, hour = hour_live.parse(pos.set_id)
+        now = self.hours.stop(pos.symbol, pos.set_id, entry)
+        if now is None:
+            if age >= (hold + 1) * 3600.0:                  # no candles (the history still loads, or the symbol is gone): the clock alone, one hour later
+                self.close_pos(pos, px, "time")
+            return
+        at, level = now
+        if at >= hour + hold:
+            self.close_pos(pos, px, "time")
+            return
+        held = level if pos.trail is None else max(level, pos.trail) if side > 0 else min(level, pos.trail)
+        if pos.trail is None and at <= hour:
+            return
+        if side * (px - held) <= 0:
+            self.close_pos(pos, px, "sl")                    # the candle closed beyond its own new stop: the replay leaves at the next open
+            return
+        # The rule's stop holds here at once (the lane closes at it while the venue's order still sits farther out); the venue's orders follow at the pace it allows.
+        pos.trail = held
+        if side * (held - float(pos.sl or 0)) > 0 or not pos.sl_oid:
+            self.replace_sl(pos, held)
 
     def manage(self) -> None:
         now = time.time()
@@ -7034,6 +7072,34 @@ class Pulse:
                     out[key] = (float(conf), s, int(d), f"set:{pack}:{why}")
         return out
 
+    def hour_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str, str]]:
+        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets."""
+        now = time.time() if now is None else now
+        hours = getattr(self, "hours", None)
+        out = {}
+        for b in hours.candidates(now) if hours is not None and self.sets.enabled else ():
+            side = "LONG" if b.side > 0 else "SHORT"
+            if b.symbol in SYMBOLS and not self.occupying(b.symbol, side, "hour", b.set_id) and not self.entry_slot_rests(b.symbol, side, now, b.set_id):
+                out[self.position_key(b.symbol, side, b.set_id)] = (1.0, b.symbol, b.side, f"set:hour:{len(b.sets)} Sets", b.set_id)
+        return out
+
+    def _hour_fetch(self, batch):
+        return self.api.gather_public(batch, timeout=6.0) if hasattr(self.api, "gather_public") else [(p, e, self.api.public(p, e)) for p, e in batch]
+
+    def _hour_loop(self) -> None:
+        while not self._hist_stop:
+            try:
+                self.hours.configure((getattr(self, "overlay", None) or {}).get("hourSets"), cost_as_frac(self.position_cost_pct))
+                if self.hours.book.enabled:
+                    self.hours.tick(list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in self.open.values() if hour_live.is_hour(p.set_id)])))
+            except Exception:
+                self.hours.phase = "error"
+                self.last_error = traceback.format_exc()[-300:]
+                if hasattr(self.api, "err"):
+                    self.api.err.write("hour", msg=self.last_error[:220])
+                time.sleep(20.0)
+            time.sleep(2.0)
+
     def mirror_note(self, due: Any = (), opened: str = "") -> None:
         """Counts what live mirrored of Exec: an order due in a minute that never opened (margin, venue minimum, thin book, a halt) is `notMirrored`,
         counted once when its minute is over, never dropped silently."""
@@ -7100,6 +7166,7 @@ class Pulse:
             # tapes; entering on them traded positions no Set was validated on.
             best = self.set_entry_candidates()
             if self.mirrors_exec():
+                best = {**best, **self.hour_candidates()}
                 self.mirror_note(due=best)
         elif self.strat_ind and bool(self.indications.settings.get("enabled")):
             for s in SYMBOLS:
@@ -7190,6 +7257,8 @@ class Pulse:
             if len(self.open) > before:
                 placed += 1
                 if set_id:
+                    if hour_live.is_hour(set_id[0]):
+                        self.hours.take(s, set_id[0])       # one position per bundle: closed again inside the hour's window it does not reopen
                     self.mirror_note(opened=self.position_key(s, "LONG" if d > 0 else "SHORT", set_id[0]))
             else:
                 skipped += 1
@@ -7478,7 +7547,8 @@ class Pulse:
                 cost_pct=self.position_cost_pct, tp_cost_ratio=self.tp_cost_ratio,
             )
             rec_id = str(track.get("set_id") or "")
-            rec_set = (getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
+            rec_set = ((getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
+                       or hour_live.state_of(rec_id, SetState))
             rec_trail_id = ""
             if rec_set is not None:
                 # a recovered Set position keeps its own lane: the Set's levels (set_engine.lane_fracs) and its own trailing
@@ -7882,6 +7952,7 @@ class Pulse:
             "variants": self.variants.snapshot(),
             "sets": self.sets.snapshot_cached() if hasattr(self.sets, "snapshot_cached") else self.sets.snapshot(),
             "execution": self.execution_snapshot(),
+            "hourSets": self.hours.report() if getattr(self, "hours", None) is not None else {},
             "exits": self.exits.snapshot(),
             "indications": self.indications.snapshot(),
             "dca": self.dca.snapshot(),
@@ -8866,6 +8937,7 @@ class Pulse:
         warm.start()
         hist = threading.Thread(target=self._hist_loop, name="hist-1m", daemon=True)
         hist.start()
+        threading.Thread(target=self._hour_loop, name="hour-sets", daemon=True).start()
         ctrl = threading.Thread(target=self._ctrl_watch_loop, name="ctrl-watch", daemon=True)
         ctrl.start()
         self.cycle_busy = False

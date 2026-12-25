@@ -108,6 +108,10 @@ def lanes_of(raw: Any) -> Tuple[Tuple[Tuple[int, float, bool], ...], ...]:
     return tuple(out) or LANES
 
 
+def hold_of(stop: float) -> int:
+    return STOPS.get(stop) or min(720, int(round(96 * stop)))
+
+
 def _numbers(raw: Any, default: Sequence[float], lo: float, hi: float) -> Tuple[float, ...]:
     if not isinstance(raw, (list, tuple)):
         return tuple(default)
@@ -126,7 +130,7 @@ class HourBook:
         off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
         self.lanes = lanes_of(cfg.get("lanes"))
         self.sets: List[HourSet] = [s for i in range(len(SIGNALS)) for v in self.volumes for x in stops for side in (1, -1)
-                                    for s in (HourSet(i, v, x, STOPS.get(x) or min(720, int(round(96 * x))), side),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+                                    for s in (HourSet(i, v, x, hold_of(x), side),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
         self._of: Dict[Tuple[int, int], List[int]] = {}
         for i, s in enumerate(self.sets):
@@ -139,6 +143,7 @@ class HourBook:
         self._open: Dict[str, Dict[int, Order]] = {}
         self._stage: List[List[List[_Lane]]] = [[[_Lane(*lane) for lane in stage] for stage in self.lanes] for _ in self.sets]
         self.totals: List[List[List[float]]] = [[[0, 0.0, 0.0] for _ in range(len(self.lanes) + 1)] for _ in self.sets]      # per Set and stage tape: orders, gains, losses
+        self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
 
     # ---- signals ----------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -250,6 +255,10 @@ class HourBook:
                 opened.append(row)
         for row in closed:                                            # booked after the entries: a verdict reads only what closed on an earlier candle
             self._book(row)
+        done = [row.net for row in closed if row.stage >= len(self.lanes)]
+        if done:
+            self.hours[0] += 1
+            self.hours[1] += math.fsum(done) > 0
         self.hour = hour
         return opened, closed
 
@@ -292,6 +301,7 @@ class HourBook:
         for s, t in zip(self.sets, self.totals):
             packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).append(t[-1])
         out["packs"] = {k: figures(v) for k, v in packs.items()}
+        out["hours"], out["hoursPositive"] = self.hours
         out["open"] = sum(len(b) for b in self._open.values())
         return out
 

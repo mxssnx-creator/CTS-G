@@ -6,8 +6,15 @@ import math
 import os
 import random
 
+import subprocess
+import sys
+import tempfile
+import types
+
 from common import ROOT
 import hour_book as hb
+import hour_live as hl
+from exec_mirror import HedgeVenue, SYM, _isolated, _pulse, _quantities
 
 
 def _history(seed, n=1500, symbols=6):
@@ -123,9 +130,163 @@ def late_symbols_and_reference():
     return all(signs) and none == 0 and same, f"seeded signals equal {all(signs)}, entries outside the universe {none}, reference configuration kept {same}"
 
 
+class _Klines:
+    """A venue of hourly candles: pages, the forming candle, and refusals."""
+
+    def __init__(self, history):
+        self.history, self.now, self.asked, self.down = history, 0, 0, set()
+
+    def __call__(self, batch):
+        out = []
+        for path, extra in batch:
+            self.asked += 1
+            s = extra["symbol"]
+            if s in self.down:
+                out.append((path, extra, {"code": 100410, "msg": "rate"}))
+                continue
+            a, b = int(extra["startTime"]), int(extra["endTime"])
+            rows = [{"time": r[0] * 3600000, "open": str(r[1]), "high": str(r[2]), "low": str(r[3]), "close": str(r[4]), "volume": str(r[5])}
+                    for r in self.history[s] if a <= r[0] * 3600000 <= b and r[0] * 3600 < self.now]
+            out.append((path, extra, {"code": 0, "data": rows[::-1][:int(extra["limit"])]}))
+        return out
+
+
+def live_steps_equal_the_replay():
+    """Restart, missed hours, a symbol whose candle comes late and one that joins: the live book opens what the replay opens, asks only for what it lacks, and bundles every
+    Exec order exactly once."""
+    history = _history(5)
+    end = history["S0"][-1][0] + 1
+    one = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
+    want, opened, _ = _runs(one, history)
+    exec_orders = {}
+    for o in want.executable(opened):
+        exec_orders.setdefault(o.entry_hour, set()).add((o.symbol, want.sets[o.set_i].id))
+    folder = tempfile.mkdtemp()
+    venue = _Klines(history)
+    live = hl.HourLive(folder, venue, history_h=5000, pause=lambda s: None)
+    names, bad, seen, asks = sorted(history), 0, 0, []
+    for hour in range(end - 400, end + 1):
+        venue.now = hour * 3600 + 10
+        if hour == end - 250:                                             # a new process on the same files
+            live = hl.HourLive(folder, venue, history_h=5000, pause=lambda s: None)
+        if end - 200 < hour < end - 190:                                  # nobody asks for nine hours
+            continue
+        live.configure(one, 0.0012)
+        before = venue.asked
+        live.tick(names, venue.now)
+        asks.append(venue.asked - before)
+        got = [(b.symbol, i) for b in live.candidates(venue.now) for i in b.sets]
+        bad += set(got) != exec_orders.get(hour - 1, set()) or len(got) != len(set(got))
+        seen += len(got)
+        bad += any(live.candidates(venue.now + 400))
+    first, restart, quiet = asks[0], asks[150], max(asks[1:150])
+    return bad == 0 and seen > 10 and quiet == 6 and restart == 6, f"{seen} Exec orders opened, {bad} hours differ; requests first {first}, restart {restart}, per hour {quiet}"
+
+
+def missing_answers_never_shift_a_symbol():
+    history = _history(6, symbols=3)
+    end = history["S0"][-1][0] + 1
+    venue = _Klines(history)
+    live = hl.HourLive(tempfile.mkdtemp(), venue, history_h=5000, pause=lambda s: None)
+    live.configure(CONFIG, 0.0012)
+    venue.now, venue.down = (end - 50) * 3600 + 10, {"S0", "S1"}
+    live.tick(["S0", "S1", "S2"], venue.now)
+    refused = live.ready
+    venue.down = {"S1"}
+    live.tick(["S0", "S1", "S2"], venue.now)
+    joined = live.ready and "S1" not in live.book.bars
+    venue.down = set()
+    for hour in range(end - 49, end + 1):
+        venue.now, venue.down = hour * 3600 + 10, {"S0"} if hour == end - 20 else set()
+        live.tick(["S0", "S1", "S2"], venue.now)
+    tails = all(live.book.bars[s][3][-300:] == [r[4] for r in history[s]][-300:] for s in ("S0", "S1", "S2"))
+    live.configure({**CONFIG, "enabled": False}, 0.0012)
+    off = not live.tick(["S0"], venue.now + 3600) and not live.candidates(venue.now)
+    return not refused and joined and tails and off, f"starts with most answers missing {refused}, one missing joins later {joined}, candles aligned after gaps {tails}, off {off}"
+
+
+def live_opens_one_position_per_bundle():
+    """Through the trader and a venue: three Sets of one bundle open one position of three volumes with the rule's stop and target; the stop follows the completed candles; the
+    time exit closes it; a candle closing beyond its own new stop closes it; the stop reads the newest price, not the highest; it does not reopen in the same hour; a bundle of another stop is its own part."""
+    def run():
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        book = p.hours.book = hb.HourBook({"enabled": True})
+        p.hours.ready = True
+        bars = lambda rows: tuple([r[k] for r in rows] for k in range(4)) + ([1.0] * len(rows),)
+        book.bars[SYM], book.last[SYM], book.hour = bars([(100.0, 100.0, 100.0, 100.0)]), hour, hour
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour), SYM, 1, x, hb.hold_of(x), hour, tuple("abc"[:n])) for x, n in ((3.0, 3), (5.0, 1))]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        now = (hour + 1) * 3600 + 20
+        found = p.hour_candidates(now)
+        for conf, s, d, why, sid in found.values():
+            p.place(s, d, why, conf, sid)
+            p.hours.take(s, sid)
+        three, one = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        named = p.parse_track(p.cid("o", pos=one))["set_id"] == one.set_id
+        opened = (len(found), round(three.qty / one.qty, 3), round(three.sl_pct, 4), round(one.sl_pct, 4), round(three.tp_pct, 4), _quantities(p, venue), three.sl, one.sl)
+        again = len(p.hour_candidates(now + 30))
+        e = three.base_entry
+        book.bars[SYM], book.last[SYM], book.hour = bars([(100.0,) * 4, (e, e * 1.10, e, e * 1.09)]), hour + 1, hour + 1
+        p.px[SYM] = venue.px = e * 1.09
+        p._trail_control_next = 0
+        p.manage_set_lane(three, e * 1.09, now, 3600.0, 0.09)
+        moved = round(three.sl / e, 4)
+        p._trail_control_next = 0
+        book.bars[SYM][1][-1] = e                                          # a lower candle never lowers the stop
+        p.manage_set_lane(three, e * 1.09, now, 3600.0, 0.09)
+        kept = round(three.sl / e, 4)
+        venue.stream = {SYM: 120.0}
+        p.api = types.SimpleNamespace(px=venue.stream)
+        p.ingest_ws_px()
+        venue.stream[SYM] = 100.0
+        p.ingest_ws_px()
+        short = types.SimpleNamespace(symbol=SYM, side="SHORT", entry=100.0, sl_pct=0.03)
+        after_fall = p.clamp_ctrl_price(short, "sl", 103.0)
+        p.api, p.px[SYM] = venue, e * 1.09
+        book.bars[SYM][1][-1] = e * 1.12                                   # while the pace of order changes holds the venue's stop back, the lane already closes at its own
+        p._trail_control_next = now + 1e9
+        p.manage_set_lane(one, e * 1.09, now, 3600.0, 0.09)
+        held_back = (round(one.trail / e, 3), one.sl < one.trail)
+        book.bars[SYM][1][-1] = e * 1.20                                   # the high was 20 % up, the close only 9 %: its 5 % stop (at +15 %) is already passed
+        p.manage_set_lane(one, e * 1.09, now, 3600.0, 0.09)
+        gone = (one not in p.open.values(), p.closed[-1].reason, round(p.closed[-1].exit / e, 3), held_back)
+        book.bars[SYM][1][-1] = e
+        book.hour = book.last[SYM] = hour + hb.hold_of(3.0)
+        p.manage_set_lane(three, e * 1.09, now, 0.0, 0.09)
+        left = [x.set_id for x in p.open.values()]
+        return opened, again, moved, kept, left == [], _quantities(p, venue), named, after_fall, gone
+    opened, again, moved, kept, left, q, named, after_fall, gone = _isolated(run)
+    good = (opened[0] == 2 and opened[1] == 3.0 and opened[2:5] == (0.03, 0.05, 1.0) and opened[5][0] == opened[5][1] and opened[6:] == (97.0, 95.0) and again == 0 and moved == 1.07 == kept and left
+            and q[0] == q[1] and named and after_fall == 103.0 and gone == (True, "sl", 1.09, (1.07, True)))
+    return good, f"opened {opened}, again {again}, stop {moved} then {kept}, both closed {left} {q}, order id names its bundle {named}; a short's stop after a fall {after_fall}; a candle closing beyond its stop {gone}"
+
+
+def the_trader_equals_the_replay():
+    """The real trader over a stub venue on recorded-style candles, with a new process half way: every position closes where, when and why the replay's order does."""
+    folder = tempfile.mkdtemp()
+    for s, rows in _history(5).items():
+        with open(os.path.join(folder, s + "-USDT.json"), "w") as f:
+            json.dump([[r[0] * 3600000, *r[1:]] for r in rows], f)
+    config = json.dumps({**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]})
+    run = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "scripts", "hour_live_sim.py"), "--data", folder, "--hours", "400", "--config", config], capture_output=True, text=True, timeout=300)
+    text = run.stdout
+    if "{" not in text:
+        return False, (run.stderr or text)[-400:]
+    got = json.JSONDecoder().raw_decode(text[text.index("\n{") + 1:])[0]
+    good = (got["compared"] > 50 and got["onlyLive"] == got["onlyReplay"] == got["sidesWhereBookAndVenueDiffer"] == got["openWithoutWorkingStop"] == 0
+            and got["largestGrossGap"] <= 0.0025 and abs(got["pfLive"] - got["pfReplay"]) < 0.02 and not any(got["errors"].values()))
+    return good, f"{got['compared']} positions, {got['differ']} apart by at most {got['largestGrossGap']:.4f} (the venue takes no stop closer than 0.2 %), PF {got['pfLive']} live, {got['pfReplay']} replay; one side only {got['onlyLive']} / {got['onlyReplay']}; {got['errors']}"
+
+
 CHECKS = [
     ("hour-sets.each-stage-judges-its-own-set-on-earlier-closes", each_stage_judges_its_own_set),
     ("hour-sets.exits-follow-the-rule-candle-by-candle", exits_follow_the_rule),
     ("hour-sets.nothing-reads-the-future-and-sets-are-independent", nothing_reads_the_future),
     ("hour-sets.late-symbols-and-the-stable-reference-configuration", late_symbols_and_reference),
+    ("hour-sets.live-steps-equal-the-replay-over-restart-and-missed-hours", live_steps_equal_the_replay),
+    ("hour-sets.missing-answers-never-shift-a-symbols-candles", missing_answers_never_shift_a_symbol),
+    ("hour-sets.the-trader-closes-every-position-as-the-replay-does", the_trader_equals_the_replay),
+    ("hour-sets.live-opens-one-position-per-bundle-and-trails-it", live_opens_one_position_per_bundle),
 ]

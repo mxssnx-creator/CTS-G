@@ -1,4 +1,4 @@
-import type { StageGridReport } from "./stage-grid.ts";
+import type { HourSetsReport, StageGridReport } from "./stage-grid.ts";
 import type { SetIndexRow } from "./sets-view.ts";
 export type LiveOpen = {
   symbol: string;
@@ -325,6 +325,8 @@ export type LiveStats = {
   /** Sets and orders after every validation gate, as executed (open positions stay handled until closed). */
   execution?: Execution;
   execStage?: Execution["exec"];
+  /** Volume-shock Sets on hourly candles (hour_live.HourLive.report). */
+  hourSets?: HourSetsReport;
   running: boolean;
   mode: string;
   connection: string;
