@@ -27,6 +27,9 @@ their orders still run and every window reads them. Taking such Sets out instead
 Carrying on (`carry`, owner: "bei 0/0/0 alle direkt weiter plus die zusätzlichen", "0/0/0 erst ab stage Real"): the lane {"n": 0} lets every order of a stage go on. `carry` adds to each chain the ones that
 do so at Real and later, so these stages hold all Sets of the one before and those their windows made. Base and Main always judge.
 
+Agreement (`agree` N, for an account too small for every volume; absent = every volume). Live opens a position with ONE volume, and only when at least N orders of the parallel chains ask for it. The book
+itself, its windows and its figures stay the same. Measured with 140 chains: the more orders agree, the higher the PF of the position counted once.
+
 Parallel paths (owner 2026-12-25: "Pause und Next lanes ... zusätzlich parallel"). A lane may skip `pause` results after a failed window and stay open for `next` results after a
 passed one. `paths` adds whole chains next to `lanes`: every path builds its own Main, Real and Exec Sets from the same Base tape, and every path that passes opens an order of
 its own (`Order.volume` counts them; they share entry, stop and exit).
@@ -362,6 +365,7 @@ class HourBook:
             self.paths += tuple(p for p in mine if p not in self.paths)
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
+        self.agree = cfg["agree"] if type(cfg.get("agree")) is int and 0 < cfg["agree"] <= 100000 else 0        # live: one volume for a position at least so many orders agree on, none under it
         self.trail = trail_of(cfg.get("trail"))
         self.pretest = pretest_of(cfg.get("pretest"))
         self._pretests = [pretest_of(x["pretest"]) if "pretest" in x else self.pretest for x in part_of.values()]
@@ -736,6 +740,8 @@ class HourBook:
             packs.setdefault(f"{s.pack}:{'L' if s.side > 0 else 'S'}", []).extend(p[-1] for p in t)
         out["packs"] = {k: figures(v) for k, v in packs.items()}
         out["hours"], out["hoursPositive"] = self.hours
+        if self.agree:
+            out["agree"] = self.agree
         if self.block[1]:
             n, gain, loss = self.added
             out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}

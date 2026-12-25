@@ -1097,6 +1097,26 @@ def _bundles(book, history):
     return live.bundles(hb.replay(book, history)[0])
 
 
+def a_small_account_opens_what_enough_chains_agree_on():
+    """`agree` N: live opens a position with one volume when at least N orders ask for it, none under it; its add follows the same count. The book itself does not change."""
+    def order(symbol, volume, set_i=0, hour=7):
+        return hb.Order(set_i, symbol, hour, 100.0, 0.03, 240, (3,), volume)
+    def live_of(agree):
+        live = hl.HourLive("", lambda b: [], tf=60)
+        live.book = hb.HourBook({"enabled": True, **({} if agree is None else {"agree": agree})})
+        live.book.hour = 9
+        return live
+    sets = live_of(None).book.sets
+    twin = next(i for i, s in enumerate(sets) if i and (s.side, s.stop, s.target) == (sets[0].side, sets[0].stop, sets[0].target))      # another signal with the same stop: the same position
+    rows = [order("A", 3), order("A", 2, twin), order("B", 4), order("C", 5)]
+    def seen(live):
+        live.book.adds = rows
+        return [{b.symbol: len(b.sets) for b in got} for got in (live.bundles(rows), live.add_bundles())]
+    plain, five, bad = seen(live_of(None)), seen(live_of(5)), seen(live_of(True))
+    ok = plain == [{"A": 5, "B": 4, "C": 5}] * 2 and five == [{"A": 1, "C": 1}] * 2 and bad == plain and live_of(5).book.report()["agree"] == 5 and "agree" not in live_of(None).book.report()
+    return ok, f"every volume {plain[0]}, five must agree {five[0]}, adds {five[1]}"
+
+
 def the_new_sources_equal_their_plain_reading():
     """Supertrend, TEMA cross, wick rejection and narrow-range break, every candle of random series against loops written from their definitions; a later candle never moves an earlier state."""
     import signal_sources as ss
@@ -1202,6 +1222,7 @@ CHECKS = [
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
+    ("hour-sets.a-small-account-opens-what-enough-chains-agree-on", a_small_account_opens_what_enough_chains_agree_on),
     ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),

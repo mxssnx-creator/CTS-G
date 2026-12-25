@@ -1109,8 +1109,7 @@
           [[{"n": 50, "atLeast": 1.2, "by": "stop+side", "pause": 12, "next": 2}]]
         ],
         "groups": {
-          "steps": {
-            "lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]
+          "steps": {"pretest": {"days": 5, "atLeast": 1.0}, "lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]
           }
         }
       },

@@ -309,6 +309,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         {pretest.days > 0 && <NumberField label="Pre-test, lowest PF" value={pretest.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => patch({ pretest: { ...pretest, atLeast } })} />}
         <PickField label="Every order goes on from Real (0/0/0)" value={value.carry === true ? "on" : "off"} options={[["off", "only through its windows"], ["on", "unjudged as well"]]}
           onChange={(carry) => patch({ carry: carry === "on" ? true : undefined })} />
+        <NumberField label="Small account: one volume when so many orders agree (0 = every volume)" value={Number(value.agree) || 0} min={0} max={1000} onChange={(agree) => patch({ agree: agree > 0 ? Math.round(agree) : undefined })} />
         <ListField label="Fixed TP steps (1-50)" value={list("steps", [])} lo={1} hi={50} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
         <ListField label="Stop per TP" value={list("slRatios", [1])} lo={0.25} hi={5} onChange={(slRatios) => patch({ slRatios: slRatios.length ? slRatios : undefined })} />
         {frame && (
