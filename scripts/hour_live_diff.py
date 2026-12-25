@@ -49,12 +49,16 @@ def main():
     start = calendar.timegm(time.strptime(a.since, "%Y-%m-%dT%H"))
     overlay = json.load(open(f"{a.dir}/overlay-{a.conn}.json"))
     raw = overlay.get("hourSets") or {}
+    try:
+        cost = float(json.load(open(f"{a.dir}/stats-{a.conn}.json"))["hourSets"]["costPct"]) / 100       # what the engine's own Sets are judged with
+    except (OSError, KeyError, ValueError):
+        cost = 0.0012
     for tf, config in [(60, {k: v for k, v in raw.items() if k != "frames"})] + [(f["tf"], f) for f in raw.get("frames") or () if f.get("enabled") is not False]:
         since = start // (tf * 60)
         store = hl.HourLive(f"{a.dir}/hours-{a.conn}", lambda b: [], tf=tf)
         history = {s: rows for s in overlay["symbols"] for rows in (store._load(s),) if rows}
         if history:
-            compare(a, tf, *expected(history, config, since, tf=tf), since)
+            compare(a, tf, *expected(history, config, since, cost, tf), since)
 
 
 def compare(a, tf, want, last, since):

@@ -372,6 +372,6 @@ class HourLive:
 
     def report(self) -> Dict[str, Any]:
         with self._lock:
-            out = {"enabled": self.book.enabled, "phase": self.phase, "due": len(self.due), "taken": len(self.taken), **self._report}
+            out = {"enabled": self.book.enabled, "phase": self.phase, "due": len(self.due), "taken": len(self.taken), "costPct": round(self.book.cost * 100, 6), **self._report}
         frames = [f.report() for _, f in sorted(self.frames.items()) if f.book.enabled]
         return {**out, "frames": frames} if frames else out
