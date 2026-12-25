@@ -10,6 +10,8 @@ volume from closes known at entry time.
 """
 from __future__ import annotations
 
+import heapq
+
 import argparse
 import json
 import pickle
@@ -87,21 +89,49 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
                     cands.append((int(v.t[r["entry_i"]]), -s.score, sym, int(r["dir"]), s,
                                   int(v.t[r["exit_i"]]) + 60_000, float(r["ret"]) - cfg.cost, t))
     cands.sort(key=lambda c: (c[0], c[1], c[2]))
-    open_until: dict = {}
-    closed: list = []  # (exit_ms, set_id, sym, dir, net) known to Block
-    block_cache: dict = {}
+    open_until: dict = {}  # positions actually taken
+    shadow_until: dict = {}  # every signal, taken or not: what Axis learns from
+    pending: list = []  # (exit_ms, i, set, sym, dir, net, taken) not yet known
+    since: dict = {}  # set id -> [(exit_ms, net)] of shadow results
+    books: dict = {}
+    closed: list = []  # taken closes, as the live Block relations see them
+    exits: dict = {}  # set id -> exit times of open taken positions
     trades = []
-    for entry_ms, _, sym, d, s, exit_ms, net, t_eval in cands:
+    for i, (entry_ms, _, sym, d, s, exit_ms, net, t_eval) in enumerate(cands):
+        while pending and pending[0][0] <= entry_ms:
+            x_ms, _, sid, ind, mode, x_sym, x_dir, x_net, taken = heapq.heappop(pending)
+            since.setdefault(sid, []).append((x_ms, x_net))
+            if taken:
+                closed.append((x_ms, sid, ind, mode, x_sym, x_dir, x_net))
+                for book in books.values():
+                    book._add(x_ms, sid, ind, mode, x_sym, x_dir, x_net)
         key = sym if per_symbol else (sym, s.id)
-        if open_until.get(key, 0) > entry_ms:
-            continue
-        if max_open and sum(1 for u in open_until.values() if u > entry_ms) >= max_open:
-            continue
-        book = block_cache.get(t_eval)
+        wait = lambda won: (cooldown_min + (s.pause_won if won else s.pause_lost)) * 60_000
+        fresh = shadow_until.get(key, 0) <= entry_ms
+        tape = s.tape
+        last = tape[-1][0] if tape else 0
+        running = exits[s.id] = [x for x in exits.get(s.id, ()) if x > entry_ms]
+        take = open_until.get(key, 0) <= entry_ms
+        if take and max_open and sum(1 for u in open_until.values() if u > entry_ms) >= max_open:
+            take = False
+        if take and ce.axis_block(cfg, [x[3] for x in tape] + [n for t, n in since.get(s.id, ()) if t > last], len(running)):
+            take = False
+        book = books.get(t_eval)
         if book is None:
-            book = block_cache[t_eval] = ce.BlockOverall(cfg, evals[t_eval].valid)
+            book = books[t_eval] = ce.BlockOverall(cfg, evals[t_eval].valid)
+            for row in closed:
+                if row[0] > t_eval:
+                    book._add(*row)
         mult, level = book.multiplier(s, sym, d)
-        open_until[key] = exit_ms + (cooldown_min + (s.pause_won if net > 0 else s.pause_lost)) * 60_000
+        if take and cfg.block_min_gate and level < cfg.block_min_gate:
+            take = False
+        if fresh or take:
+            shadow_until[key] = exit_ms + wait(net > 0)
+            heapq.heappush(pending, (exit_ms, i, s.id, s.ind, s.mode, sym, d, net, take))
+        if not take:
+            continue
+        open_until[key] = exit_ms + wait(net > 0)
+        running.append(exit_ms)
         trades.append({"entry": entry_ms, "exit": exit_ms, "sym": sym, "dir": d, "set": s.id,
                        "lane": s.lane, "step": s.step, "range": s.range, "net": net, "side": s.side, "hold": s.hold_min,
                        "pause": ("both" if s.pause_lost and s.pause_won else "after lost" if s.pause_lost else "after won" if s.pause_won else "none"),

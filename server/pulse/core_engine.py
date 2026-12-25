@@ -67,6 +67,18 @@ class CoreConfig:
     split_sides: bool = True  # long and short of a config are separate Sets
     pauses: bool = True  # each selected Set picks a pause after lost / won trades
     refresh_closes: int = 25  # re-evaluate only after this many own closes (at most 4x refresh_s)
+    # Axis: a Set takes a new position only while its newest outcomes allow it
+    axis_enabled: bool = True
+    axis_last: int = 4  # 0 = that axis off
+    axis_prev: int = 12
+    axis_cont: int = 8  # open positions of one Set across coins (half while its last axis is weak)
+    axis_pause: int = 8  # this many losses in a row stop it until fresh results
+    axis_min_pf: float = 1.0
+    # short TP steps lose after costs except for these (scripts/sim/research_steps.py)
+    short_step_max: int = 6  # 0 = no restriction
+    short_lanes: Tuple[int, ...] = (60,)
+    short_indications: Tuple[str, ...] = ("ema-50-100", "rsimom-10-25", "rsimom-14-25", "rsimom-21-25", "break-20")
+    block_min_gate: int = 0  # entries need at least this many Block levels (0 = volume only)
     block_enabled: bool = True
     block_window: int = 10
     block_ratio: float = 0.25
@@ -128,6 +140,17 @@ class CoreConfig:
         c.split_sides = bool(ov.get("coreSplitSides", True))
         c.pauses = bool(ov.get("corePauses", True))
         c.refresh_closes = num("coreRefreshCloses", c.refresh_closes, 0, 1000, int)
+        c.axis_enabled = bool(ov.get("coreAxisEnabled", True))
+        for attr, name, hi in (("axis_last", "Last", 12), ("axis_prev", "Prev", 40), ("axis_cont", "Cont", 500), ("axis_pause", "Pause", 40)):
+            if not ov.get(f"axis{name}Enabled", True):
+                setattr(c, attr, 0)
+            else:
+                setattr(c, attr, num(f"axis{name}MaxWindow", getattr(c, attr), 1, hi, int))
+        c.axis_min_pf = num("coreAxisMinPf", c.axis_min_pf, 0.8, 2.0)
+        c.short_step_max = num("coreShortStepMax", c.short_step_max, 0, 20, int)
+        c.short_lanes = pick("coreShortLanes", c.short_lanes, sc.LANES)
+        c.short_indications = pick("coreShortIndications", c.short_indications, sc.INDICATIONS)
+        c.block_min_gate = num("coreBlockMinGate", c.block_min_gate, 0, 6, int)
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)
@@ -142,9 +165,13 @@ class CoreConfig:
         return None
 
     def grid(self, lane: int) -> List[sc.ExitSpec]:
-        specs = sc.exit_grid(lane, self.steps, self.sl_ratios, self.trails, self.min_step)
+        trails = tuple(self.trails)
+        if self.short_step_max and lane in self.short_lanes and "off" not in trails:
+            trails += ("off",)  # the proven short-TP configs also use fixed TP/SL
+        specs = sc.exit_grid(lane, self.steps, self.sl_ratios, trails, self.min_step)
         return [s for s in specs if s.fracs(self.cost)[1] <= self.max_sl + 1e-9 and self.range_of(s.step)
-                and (s.trail == "off" or s.step >= self.trail_min_step)]
+                and (s.trail == "off" or s.step >= self.trail_min_step)
+                and (s.trail in self.trails or s.step <= self.short_step_max)]
 
 
 @dataclass
@@ -399,7 +426,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                 edges = np.searchsorted(c_all, np.arange(ncfg + 1))
                 for ci, spec in enumerate(specs):
                     a, z = int(edges[ci]), int(edges[ci + 1])
-                    if a == z:
+                    if a == z or (spec.step <= cfg.short_step_max and (lane not in cfg.short_lanes or ind not in cfg.short_indications)):
                         continue
                     for side in sides:
                         if side:
@@ -517,6 +544,31 @@ class BlockOverall:
         if lv < self.cfg.block_min_level:
             return 1.0, lv
         return min(self.cfg.block_max_mult, 1.0 + self.cfg.block_ratio * lv), lv
+
+
+def axis_block(cfg: CoreConfig, nets: Sequence[float], open_n: int) -> str:
+    """Why this Set may not open another position now ("" = it may). `nets` are
+    its closed results in time order, `open_n` its positions open right now.
+    Nothing here lasts: each new result (or evaluation) is judged again."""
+    if not cfg.axis_enabled:
+        return ""
+
+    def ratio(n: int) -> float:
+        tail = nets[-n:]
+        return sc.cts_ratio(sum(tail) / len(tail), cfg.cost)
+
+    weak = False
+    if cfg.axis_last and len(nets) >= min(3, cfg.axis_last):
+        weak = ratio(cfg.axis_last) < cfg.axis_min_pf
+        if weak:
+            return "last"
+    if cfg.axis_prev and len(nets) >= min(5, cfg.axis_prev) and ratio(cfg.axis_prev) < 1.0 + (cfg.axis_min_pf - 1.0) * 0.85:
+        return "prev"
+    if cfg.axis_pause and len(nets) >= cfg.axis_pause and all(x < 0 for x in nets[-cfg.axis_pause:]):
+        return "pause"
+    if cfg.axis_cont and open_n >= (max(2, cfg.axis_cont // 2) if weak else cfg.axis_cont):
+        return "cont"
+    return ""
 
 
 @dataclass

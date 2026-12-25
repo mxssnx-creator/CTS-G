@@ -280,6 +280,42 @@ def evaluation_is_causal() -> None:
     check("trailing starts at the configured TP step", all(s.step >= 5 or s.spec.split(":")[2] == "off" for s in x.valid))
 
 
+def blocked_orders() -> None:
+    """No new lot while the venue has the order endpoint locked, and no close
+    order for a position it no longer holds."""
+    import time as _t
+    sent = []
+
+    class Api:
+        path_cd = {cl.ORDER: _t.time() + 60}
+        public = None
+
+        def post(self, path, body=None):
+            sent.append(path)
+            return {"code": 0, "data": {}}
+
+        def get(self, path, extra=None):
+            return {"code": 0, "data": {}}
+
+        delete = post
+
+    live = cl.CoreLive.__new__(cl.CoreLive)
+    live.api = Api()
+    check("a locked order endpoint is noticed", live.order_blocked())
+    Api.path_cd = {}
+    check("and released when the lock ends", not live.order_blocked())
+    lot = cl.Lot(id="1", symbol="AAA-USDT", side="LONG", set_id="s", ind="i", lane=1, step=5, qty=1.0, entry=1.0, tp=0.0,
+                 stop=0.9, initial_stop=0.9, peak=1.0, arm=0.0, give=0.0, opened_ms=cl._now_ms() - 60_000, expires_ms=0,
+                 last_bar_ms=0, cid="c")
+    live._held, live._held_at = {}, cl._now_ms()
+    check("a lot the exchange no longer holds is recognised", live._already_gone(lot))
+    live._held = {("AAA-USDT", "LONG"): 1.0}
+    check("a held lot is not", not live._already_gone(lot))
+    lot.opened_ms = cl._now_ms()
+    live._held = {}
+    check("a lot newer than the position read is left alone", not live._already_gone(lot))
+
+
 def pauses() -> None:
     b = synth(6000, 7)
     spec = sc.ExitSpec(2, 1.0, "off", 120, pause_lost=45, pause_won=20)
@@ -319,6 +355,7 @@ def hourly_lot() -> None:
 
 if __name__ == "__main__":
     exit_parity()
+    blocked_orders()
     pauses()
     evaluation_is_causal()
     hourly_lot()

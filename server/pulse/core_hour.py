@@ -110,7 +110,7 @@ class HourRunner:
 
     @property
     def enabled(self) -> bool:
-        return self.cfg.get("enabled") is True
+        return self.cfg.get("enabled", True) is not False  # on unless switched off
 
     def universe(self, fallback: Sequence[str]) -> List[str]:
         """The rule was measured on the high-turnover coins; on a volatility

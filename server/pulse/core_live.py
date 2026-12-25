@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import multiprocessing as mp
 import os
+from collections import Counter
 import random
 import re
 import string
@@ -163,6 +164,9 @@ class CoreLive:
         # (symbol, set) -> earliest next entry, as the simulator's 2-minute cooldown
         self.rest: Dict[Tuple[str, str], int] = {}
         self._closed_since_eval = 0
+        # what the exchange last reported as held, and when (ms)
+        self._held: Dict[Tuple[str, str], float] = {}
+        self._held_at = 0
         self.load_state()
 
     # ------------------------------------------------------------- state
@@ -365,6 +369,8 @@ class CoreLive:
 
     def open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
         s, sym = cand.set, cand.symbol
+        if self.order_blocked():
+            return None  # a new lot could not be given its stop
         if self.capacity_until > time.time() and len(self.lots) >= self.capacity:
             return None
         px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
@@ -457,6 +463,17 @@ class CoreLive:
     def _filled_reason(self, lot: Lot, kind: str) -> str:
         return "tp" if kind == "tp" else ("trail" if lot.stop != lot.initial_stop else "sl")
 
+    def order_blocked(self) -> bool:
+        """The venue locks the order endpoint for minutes after repeated errors
+        (e.g. 20 closes of positions that no longer exist)."""
+        return (getattr(self.api, "path_cd", None) or {}).get(ORDER, 0.0) > time.time()
+
+    def _already_gone(self, lot: Lot) -> bool:
+        """The last position read, taken after this lot was opened, holds nothing
+        on its side: sending a close would only earn an error."""
+        return (self._held_at > lot.opened_ms + 5_000 and _now_ms() - self._held_at < 25_000
+                and self._held.get((lot.symbol, lot.side), 0.0) <= 0)
+
     def close_lot(self, lot: Lot, reason: str) -> bool:
         """Close exactly this lot's quantity.
 
@@ -471,6 +488,9 @@ class CoreLive:
             if state == "unknown":
                 lot.closing = reason
                 return False
+        if self._already_gone(lot):
+            self._settle(lot, self.price(lot.symbol) or lot.entry, f"{reason}-gone")
+            return True
         r = self._order({
             "symbol": lot.symbol, "type": "MARKET", "side": "SELL" if lot.side == "LONG" else "BUY",
             "positionSide": lot.side, "quantity": self.fmt_qty(lot.symbol, lot.qty), "clientOrderID": self._cid("c"),
@@ -678,6 +698,7 @@ class CoreLive:
         self.stats["foreign"] = len(found)
         held = {(str(p.get("symbol")), str(p.get("positionSide") or "").upper()): abs(float(p.get("positionAmt") or 0))
                 for p in r["data"]}
+        self._held, self._held_at = held, _now_ms()
         self._drop_missing(mine, held)
 
     def _drop_missing(self, mine: Dict[Tuple[str, str], float], held: Dict[Tuple[str, str], float]) -> None:
@@ -719,6 +740,11 @@ class CoreLive:
         cands = ce.candidates(self.bars, self.result.valid, self.cfg, _now_ms())
         self.stats["candidates"] = len(cands)
         held = {(l.symbol, l.set_id) for l in list(self.lots.values())}
+        open_n = Counter(l.set_id for l in list(self.lots.values()))
+        since: Dict[str, List[Tuple[int, float]]] = {}
+        for t, sid, _, _, net in list(self.live_closes):
+            since.setdefault(sid, []).append((t, net))
+        axis: Counter = Counter()
         todo = []
         for c in cands:  # best score first
             key = (c.symbol, c.set.id)
@@ -729,8 +755,20 @@ class CoreLive:
                 continue
             if (c.symbol, "LONG" if c.dir > 0 else "SHORT") in self.foreign:
                 continue
+            # the Set's tape from the evaluation, then what it closed live since
+            tape = c.set.tape
+            last = tape[-1][0] if tape else 0
+            nets = [x[3] for x in tape] + [net for t, net in since.get(c.set.id, []) if t > last]
+            why = ce.axis_block(self.cfg, nets, open_n[c.set.id])
+            if not why and self.cfg.block_min_gate and self.block().level(c.set, c.symbol, c.dir)[0] < self.cfg.block_min_gate:
+                why = "block"
+            if why:
+                axis[why] += 1
+                continue
+            open_n[c.set.id] += 1
             held.add(key)
             todo.append(c)
+        self.stats["axisHeld"] = dict(axis)
         todo = todo[: self.room()]  # best score first, only what can be protected
         self.block()  # build the shared relation tapes once, before the workers
         self._each("open", self.open_lot, todo)
