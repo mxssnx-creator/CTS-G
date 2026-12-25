@@ -30,6 +30,31 @@ export function CorePanel({ stats }: { stats: LiveStats | null }) {
           </div>
         ))}
       </div>
+      {ev?.stages ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="font-mono text-xs text-muted">
+              <tr>
+                <th className="pb-2 font-medium">Range</th>
+                {["Base", "Main", "Real", "Exec"].map((h) => (
+                  <th key={h} className="pb-2 font-medium">{h} · Sets / avg PF</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(ev.stages).map(([name, row]) => (
+                <tr key={name} className="border-t border-border font-mono">
+                  <td className="py-1.5 pr-3 capitalize">{name}</td>
+                  {(["base", "main", "real", "exec"] as const).map((k) => (
+                    <td key={k} className="py-1.5 pr-3">{row[k].sets} / {row[k].sets ? row[k].pf.toFixed(2) : "—"}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-muted">Stage PF is measured on the history used to select the Sets. Forward results are the closed figures above.</p>
+        </div>
+      ) : null}
       {ev ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

@@ -127,9 +127,11 @@ export type PulseOverlay = {
   coreMinStep: number;
   coreWindows: number[][];
   coreLongHours: number;
-  coreLongPf: number;
+  coreRanges: [string, number, number, number][];
+  coreMinGreen: number;
+  coreBaseCloses: number;
   coreSubShare: number;
-  coreTopPerLane: number;
+  coreTopPerRange: number;
   coreRefreshS: number;
   coreHistoryMin: number;
   coreMaxSlPct: number;
@@ -291,9 +293,15 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
     [50, 1.02],
   ],
   coreLongHours: 72,
-  coreLongPf: 1.15,
-  coreSubShare: 0.75,
-  coreTopPerLane: 6,
+  coreRanges: [
+    ["short", 1, 6, 1.1],
+    ["medium", 8, 15, 1.12],
+    ["long", 21, 70, 1.18],
+  ],
+  coreMinGreen: 0.5,
+  coreBaseCloses: 25,
+  coreSubShare: 0.5,
+  coreTopPerRange: 8,
   coreRefreshS: 600,
   coreHistoryMin: 7200,
   coreMaxSlPct: 4,

@@ -693,9 +693,22 @@ function SettingsPage() {
                     />
                   ))}
                   <Num label="Long window" value={overlay.coreLongHours} min={6} max={336} step={6} unit="h" onChange={(v) => patch("coreLongHours", v)} />
-                  <Num label="Long window min PF" value={overlay.coreLongPf} min={0.5} max={5} step={0.05} hint="gross profit ÷ loss" onChange={(v) => patch("coreLongPf", v)} />
+                  {overlay.coreRanges.map(([name, first, last, pf], i) => (
+                    <Num
+                      key={name}
+                      label={`${name} range (steps ${first}–${last}) · min PF`}
+                      value={pf}
+                      min={0.5}
+                      max={5}
+                      step={0.01}
+                      hint="long window, gross profit ÷ loss"
+                      onChange={(v) => patch("coreRanges", overlay.coreRanges.map((r, j) => (j === i ? [r[0], r[1], r[2], v] : r)))}
+                    />
+                  ))}
+                  <Num label="Min closes" value={overlay.coreBaseCloses} min={5} max={500} step={5} onChange={(v) => patch("coreBaseCloses", v)} />
+                  <Num label="Positive hours" value={overlay.coreMinGreen} min={0} max={1} step={0.05} hint="share of a Set's active hours" onChange={(v) => patch("coreMinGreen", v)} />
                   <Num label="Positive quarters" value={overlay.coreSubShare} min={0} max={1} step={0.25} onChange={(v) => patch("coreSubShare", v)} />
-                  <Num label="Best streams per lane" value={overlay.coreTopPerLane} min={1} max={50} step={1} onChange={(v) => patch("coreTopPerLane", v)} />
+                  <Num label="Best streams per lane and range" value={overlay.coreTopPerRange} min={1} max={200} step={1} onChange={(v) => patch("coreTopPerRange", v)} />
                   <Num label="Re-evaluate every" value={overlay.coreRefreshS} min={60} max={3600} step={60} unit="s" onChange={(v) => patch("coreRefreshS", v)} />
                   <Num label="Candle history" value={overlay.coreHistoryMin} min={720} max={20160} step={720} unit="min" onChange={(v) => patch("coreHistoryMin", v)} />
                 </Grid>

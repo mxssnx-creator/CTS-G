@@ -6,7 +6,7 @@ until the next step only the validated Sets take new signals. Every Set holds
 its own lot per symbol (independent of every other Set), entry at the next 1m open, exits by the Set's own rule, Block Overall
 volume from closes known at entry time.
 
-  portfolio.py DATA_DIR --symbols 80 --days 14 [--set coreLongPf=1.3 ...]
+  portfolio.py DATA_DIR --symbols 80 --days 14 [--set coreMinGreen=0.6 ...]
 """
 from __future__ import annotations
 
@@ -103,7 +103,7 @@ def run(cfg, evals, step_ms, max_open=0, cooldown_min=2, top_valid=0, per_symbol
         mult, level = book.multiplier(s, sym, d)
         open_until[key] = exit_ms + cooldown_min * 60_000
         trades.append({"entry": entry_ms, "exit": exit_ms, "sym": sym, "dir": d, "set": s.id,
-                       "lane": s.lane, "step": s.step, "net": net, "mult": mult, "level": level})
+                       "lane": s.lane, "step": s.step, "range": s.range, "net": net, "mult": mult, "level": level})
     return trades
 
 
@@ -155,6 +155,12 @@ def main() -> None:
     print(stats(trades, start, mid, "first half"))
     print(stats(trades, mid, end, "second"))
     print(stats(trades, start, end, "ALL"))
+    for name, *_ in cfg.ranges:
+        print(stats([x for x in trades if x["range"] == name], start, end, f" {name}"))
+        row = {k: (np.mean([r.stages[name][k]["sets"] for r in evals.values()]),
+                   np.mean([r.stages[name][k]["pf"] for r in evals.values() if r.stages[name][k]["sets"]] or [0]))
+               for k in ("base", "main", "real", "exec")}
+        print("   stages at selection: " + "  ".join(f"{k} {n:.0f} sets PF {p:.2f}" for k, (n, p) in row.items()))
     for lane in cfg.lanes:
         print(stats([x for x in trades if x["lane"] == lane], start, end, f" lane {lane}m"))
     if a.out:

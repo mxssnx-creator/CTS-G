@@ -313,28 +313,32 @@ def ind_move(k: int, mult: float) -> Callable[[Lane], np.ndarray]:
     return run
 
 
-def ind_direction(x: Lane) -> np.ndarray:
-    """Pullback resumption inside an EMA20/EMA50 trend."""
-    a, b, fast = x.ema(20), x.ema(50), x.ema(8)
-    up = (a > b) & _cross_up(x.c, fast)
-    dn = (a < b) & _cross_down(x.c, fast)
-    out = _sig(up, dn)
-    out[:50] = 0
-    return out
+def ind_direction(fast_p: int, a_p: int, b_p: int) -> Callable[[Lane], np.ndarray]:
+    """Pullback resumption inside an EMA trend."""
+    def run(x: Lane) -> np.ndarray:
+        a, b, fast = x.ema(a_p), x.ema(b_p), x.ema(fast_p)
+        up = (a > b) & _cross_up(x.c, fast)
+        dn = (a < b) & _cross_down(x.c, fast)
+        out = _sig(up, dn)
+        out[:b_p] = 0
+        return out
+    return run
 
 
-def ind_active(x: Lane) -> np.ndarray:
+def ind_active(range_mult: float, vol_mult: float) -> Callable[[Lane], np.ndarray]:
     """Range expansion bar with volume: trade in the bar's direction."""
-    atr = x.atr(14)
-    prev_atr = np.concatenate([atr[:1], atr[:-1]])
-    vs = np.concatenate([[0.0], np.cumsum(x.v)])
-    vavg = np.full(len(x), np.inf)
-    if len(x) > 20:
-        vavg[20:] = (vs[20:-1] - vs[:-21]) / 20
-    big = (x.tr() > 2.0 * prev_atr) & (x.v > 1.5 * vavg)
-    out = _sig(big & (x.c > x.o), big & (x.c < x.o))
-    out[:21] = 0
-    return out
+    def run(x: Lane) -> np.ndarray:
+        atr = x.atr(14)
+        prev_atr = np.concatenate([atr[:1], atr[:-1]])
+        vs = np.concatenate([[0.0], np.cumsum(x.v)])
+        vavg = np.full(len(x), np.inf)
+        if len(x) > 20:
+            vavg[20:] = (vs[20:-1] - vs[:-21]) / 20
+        big = (x.tr() > range_mult * prev_atr) & (x.v > vol_mult * vavg)
+        out = _sig(big & (x.c > x.o), big & (x.c < x.o))
+        out[:21] = 0
+        return out
+    return run
 
 
 def ind_axis(x: Lane) -> np.ndarray:
@@ -398,9 +402,16 @@ INDICATIONS: Dict[str, Callable[[Lane], np.ndarray]] = {
     "sar": ind_sar,
     "break-20": ind_break(20),
     "break-55": ind_break(55),
+    "move-2": ind_move(2, 1.0),
     "move": ind_move(4, 1.0),
-    "direction": ind_direction,
-    "active": ind_active,
+    "move-8": ind_move(8, 1.0),
+    "move-15": ind_move(15, 1.2),
+    "direction-fast": ind_direction(5, 10, 30),
+    "direction": ind_direction(8, 20, 50),
+    "direction-slow": ind_direction(13, 50, 200),
+    "active-fast": ind_active(1.5, 1.2),
+    "active": ind_active(2.0, 1.5),
+    "active-strong": ind_active(3.0, 2.0),
     "axis": ind_axis,
     "pulse": ind_pulse,
 }
@@ -454,7 +465,7 @@ class LaneSet:
 
 # --------------------------------------------------------------------- exits
 
-STEPS_DEFAULT: Tuple[int, ...] = (1, 2, 3, 4, 6, 8, 11, 15, 21, 29, 40, 55)
+STEPS_DEFAULT: Tuple[int, ...] = (1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 21, 29, 40, 55)
 SL_RATIOS_DEFAULT: Tuple[float, ...] = (0.6, 1.0, 1.5, 2.5)
 # name: (take profit on, arm as share of TP, give-back as share of TP)
 TRAILS: Dict[str, Tuple[bool, float, float]] = {
