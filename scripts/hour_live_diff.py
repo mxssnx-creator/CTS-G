@@ -5,7 +5,8 @@ Reads files only: candles, open book, trades, overlay. No request, no order.
     python3 -B scripts/hour_live_diff.py --conn bingx-x02 --since 2026-12-25T07 [--dir /opt/grok-x01-pulse] [--rows 40]
 
 `--since` is the UTC hour of the first entry candle that counts (the first hour the engine saw complete). Slippage and gaps are in percent, a minus sign is worse for the position."""
-import argparse, calendar, json, os, sys, time
+import argparse, calendar, contextlib, io, json, os, sys, time
+from multiprocessing import Pool
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "pulse"))
 import hour_book as hb   # noqa: E402
@@ -45,6 +46,7 @@ def main():
     ap.add_argument("--dir", default="/opt/grok-x01-pulse")
     ap.add_argument("--since", required=True)
     ap.add_argument("--rows", type=int, default=40)
+    ap.add_argument("--tf", type=int, default=0, help="one book only: 1, 5, 30 or 60 minutes")
     a = ap.parse_args()
     start = calendar.timegm(time.strptime(a.since, "%Y-%m-%dT%H"))
     overlay = json.load(open(f"{a.dir}/overlay-{a.conn}.json"))
@@ -53,12 +55,21 @@ def main():
         cost = float(json.load(open(f"{a.dir}/stats-{a.conn}.json"))["hourSets"]["costPct"]) / 100       # what the engine's own Sets are judged with
     except (OSError, KeyError, ValueError):
         cost = 0.0012
-    for tf, config in [(60, {k: v for k, v in raw.items() if k != "frames"})] + [(f["tf"], f) for f in raw.get("frames") or () if f.get("enabled") is not False]:
-        since = start // (tf * 60)
-        store = hl.HourLive(f"{a.dir}/hours-{a.conn}", lambda b: [], tf=tf)
-        history = {s: rows for s in overlay["symbols"] for rows in (store._load(s),) if rows}
+    books = [(60, {k: v for k, v in raw.items() if k != "frames"})] + [(f["tf"], f) for f in raw.get("frames") or () if f.get("enabled") is not False]
+    with Pool(2) as pool:                                              # each book replays on its own; printed in their order
+        for text in pool.imap(one_book, [(a, tf, config, start, cost, overlay["symbols"]) for tf, config in books if a.tf in (0, tf)], chunksize=1):
+            print(text, end="", flush=True)
+
+
+def one_book(args):
+    a, tf, config, start, cost, symbols = args
+    since = start // (tf * 60)
+    store = hl.HourLive(f"{a.dir}/hours-{a.conn}", lambda b: [], tf=tf)
+    history = {s: rows for s in symbols for rows in (store._load(s),) if rows}
+    with contextlib.redirect_stdout(io.StringIO()) as out:
         if history:
             compare(a, tf, *expected(history, config, since, cost, tf), since)
+    return out.getvalue()
 
 
 def compare(a, tf, want, last, since):

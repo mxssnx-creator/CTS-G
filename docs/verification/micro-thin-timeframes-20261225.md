@@ -40,7 +40,7 @@ trail (from 1, from 3 at half the distance) and hold, judged only among themselv
 | Real (symbol + side last 10 under 1) | 0.96 (2 and 3 % only: 0.77 on 703) | 1.51 on 825 | 1.58 on 1,367 |
 | the same behind "all micro orders, last 1,000, PF >= 1" | **0 orders** | 2.57 on 153 | 1.86 on 208 |
 
-The chain was chosen on the two newest months. The gate was chosen on all three. On x02 the two gated chains run, and the two without the gate beside them, to collect live orders. **Not proven; not for real money.**
+The chain was chosen on the two newest months. The gate was chosen on all three. On x02 the two gated chains run (the two without the gate were taken off after section 9). **Not proven; not for real money.**
 
 Read once more on January 2026 (330 - 300 days back, unread; base universe 0.90): the two chains without the gate 1.39 on 622 and 1.33 on 722 positions (0.73 and 0.89 without the three best coins), the gate nearly shut (11 and 15 orders).
 So three of four months are over 1, and a few coins carry it.
@@ -56,3 +56,24 @@ An entry of the 1-minute book came 21 s after its candle: 100 coins were asked s
 ## 8. Checks
 `hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops` (a second reading of all 17 patterns, 0 differ, 0 missing), `hour-sets.the-demo-reads-the-real-markets-candles` (a local server: one connection, reopened when closed), mutants `hour sets: micro ...`,
 `... stop ceiling ...`, `... RSI ...`, `... PSAR ...`, `... newest candles ...`, `... opens a connection`.
+
+## 9. Timeframe combinations as Sets of their own, windows, Pause and Next, higher targets (later the same night)
+21 combinations (1; 1+5; 2+15; 1+5+15; 1+5+15+30; 1+15+60; 5+15; 5+30+60; 1+60+240, each with and against; four mixed) x 6 signals x 5 exits (trail 2 / 3 %, target 3 / 5 / 8 %) x both directions, every one a Set of its own. Ten separate 30-day months: four
+choose (newest two of each year), six are read once. Chains of up to three stages over eleven scopes, also with Pause 5 / 12 and Next 2 / 4. PF per position:
+
+| exits | no stage, 6 unread months | best chain of the four choosing months | the same on the 6 unread months | positive hours |
+|---|---|---|---|---|
+| trail 2 / 3 % | 0.83 - 0.92 | 0.97 / 0.96 / 1.02 / 0.96 | 0.90 / 0.82 / 0.79 / 0.85 / 1.01 / 0.88 | 30 - 36 % |
+| target 5 / 8 % | 0.93 - 0.97 | 1.03 / 1.06 / 1.02 / 0.98 | 1.13 / 0.84 / 0.94 / 0.78 / 1.00 / 0.97 | 48 - 57 % |
+| x02's chain of section 5 on these Sets, no gate | | 0.93 / 1.03 / 0.86 / 0.92 | 0.86 / 0.85 / 0.92 / 0.90 / 0.87 / 0.82 | 38 - 42 % |
+| the same behind the gate | | 1.08 / 1.10 / 1.04 / 0.97 | 0.87 / 0.85 / 1.04 / 0.77 / 0.93 / 0.90 | 37 - 45 % |
+
+**No combination, window, Pause or Next holds a PF over 1 on unread months, so none is added.** Fixed targets of 5 - 8 % come closest. The higher steps that do hold are those of the 30-minute and hourly books.
+
+## 10. Live against replay
+First hours of x02 (42 entries): the 1-minute book opened 22 s after its candle, on average 0.019 % worse than its close; the 30-minute book 0.10 % better. Three changes:
+- **An entry never runs after its price** (`HourLive.too_late`): worse than the candle's close by more than half the target, the order waits in its entry window. Entered a minute late, every second coin, 30 days, targets 0.22 - 3.12 %: with this limit the PF is within
+  -0.009 / +0.023 of the replay's in all twelve cells, 1 - 20 % fewer orders.
+- Latency 15.7 s -> 1.9 s for the candles (section 7).
+- **Defect:** a side whose position is too large refuses every change of its leverage (101201). It was asked every 12 s; the 20th answer banned the leverage path of the account for 400 s. Such a symbol rests 30 minutes now (`LEVERAGE_REST_S`).
+`scripts/hour_live_diff.py` replays each book in a process of its own; `--tf 1` reads one book.

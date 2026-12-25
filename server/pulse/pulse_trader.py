@@ -292,6 +292,7 @@ def stop_leverage_cap(sl_frac: float) -> int:
 
 
 LEV_MAX_REFRESH_S = 1800.0      # the venue's leverage maximum per symbol is read again this often (one contract-list request)
+LEVERAGE_REST_S = 1800.0        # a symbol whose leverage the venue will not change keeps it that long before it is asked again
 THIN_BOOK_REST_S = 300.0
 ENTRY_CAP_REST_S = 300.0         # no entry for this long after the venue refused a TP / SL order for the account's limit
 ENTRY_CAP_KNOWN_S = 6 * 3600.0   # the number of orders at that refusal counts as the limit this long, then it is tried again
@@ -1572,7 +1573,8 @@ class Pulse:
             if c is not None:
                 c.max_lev = mx
             return applied
-        if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
+        rests = self.__dict__.setdefault("_lev_rest", {})
+        if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time() or rests.get(symbol, 0) > time.time():
             return applied or mx
         if mx <= 0 or force or applied < mx:
             got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
@@ -1598,6 +1600,9 @@ class Pulse:
             if not self.ok(r):
                 ok_both = False
                 if r.get("code") in (100410, 101209, 100421):
+                    return applied or want
+                if r.get("code") == 101201:                           # the position held is too large for any change: 20 of these in 8 minutes ban the leverage path of the whole account
+                    rests[symbol] = time.time() + LEVERAGE_REST_S
                     return applied or want
                 # too high — discover real max
                 got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
@@ -4494,6 +4499,9 @@ class Pulse:
         if exec_set:
             with self.sets._lock:
                 if hour_live.is_hour(exec_set):
+                    if self.hours.too_late(sym, exec_set, px):
+                        self._exec_inc("lateEntry")
+                        return
                     chosen = hour_live.state_of(exec_set, SetState, self.hours.sets_of(sym, exec_set))
                     now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
                     if now and direction * (px - now[1]) > 0:

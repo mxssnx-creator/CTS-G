@@ -399,6 +399,17 @@ class HourLive:
         b = self.frame(set_id).due.get((symbol, set_id))
         return b.sets if b else ()
 
+    def too_late(self, symbol: str, set_id: str, price: float) -> bool:
+        """Whether the price already sits more than half the target worse than the close the replay entered at: the order waits, as long as its entry window lasts, instead of running after it."""
+        if (frame := self.frame(set_id)) is not self:
+            return frame.too_late(symbol, set_id, price)
+        got = parse(set_id)
+        with self._lock:
+            bars = self.book.bars.get(symbol)
+            if got is None or got.add or not got.target or not bars or self.book.last.get(symbol) != got.hour:
+                return False
+            return got.side * (price / bars[3][-1] - 1) * 100 > got.target / 2
+
     def stop(self, symbol: str, set_id: str, entry: float) -> Optional[Tuple[int, float]]:
         """(newest completed hour, where the stop stands now) of a live position, from its own entry price; None while the symbol's candles are not up to date."""
         if (frame := self.frame(set_id)) is not self:

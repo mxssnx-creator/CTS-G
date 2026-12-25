@@ -507,6 +507,34 @@ def the_demo_reads_the_real_markets_candles():
     return good, f"demo asked {asked}, a live connection its own client {own} time(s); {len(served)} requests over {len(lines)} connections; newest candles {newest}, history {paced}"
 
 
+def an_entry_never_runs_after_a_price_that_left():
+    """The replay enters at the candle's close. More than half the target worse than it, the order waits; back within, or better, it opens; a trailing order and a Block add have no target to lose."""
+    def run():
+        out = []
+        for side, price, target, add in ((1, 100.4, 0.62, 0), (1, 100.3, 0.62, 0), (1, 99.0, 0.62, 0), (-1, 99.6, 0.62, 0), (-1, 99.7, 0.62, 0), (-1, 101.0, 0.62, 0), (1, 100.4, 0.0, 0), (1, 100.4, 0.62, 1)):
+            venue = HedgeVenue()
+            p, _ = _pulse(venue, (1,))
+            p.open.clear()                                             # nothing of the case before
+            hour, book = 500000, hb.HourBook({"enabled": True})
+            p.hours.book, p.hours.ready = book, True
+            book.bars[SYM], book.last[SYM], book.hour = tuple([100.0] for _ in range(4)) + ([1.0],), hour, hour
+            b = hl.Bundle(hl.bundle_id(side, 3.0, hour, bool(add), 60, target), SYM, side, 3.0, 240, hour, ("a",))
+            p.hours.due = {(SYM, b.set_id): b}
+            p.px[SYM] = venue.px = price
+            late = p.hours.too_late(SYM, b.set_id, price)
+            if not add:
+                p.place(SYM, side, "t", 1.0, b.set_id)
+            out.append((late, len(p.open) if not add else 0))
+            if late:
+                p.px[SYM] = venue.px = 100.0
+                p.place(SYM, side, "t", 1.0, b.set_id)
+                out[-1] += (len(p.open),)
+        return out
+    got = _isolated(run)
+    want = [(True, 0, 1), (False, 1), (False, 1), (True, 0, 1), (False, 1), (False, 1), (False, 1), (False, 0)]
+    return got == want, f"(late, opened, opened once the price is back) {got}"
+
+
 def a_symbol_the_venue_does_not_list_is_never_asked_for():
     """x02, 2026-12-25: ICP is not on the demo venue; each request for it was an error and five of them closed the candle path for 15 minutes."""
     def run():
@@ -1504,6 +1532,7 @@ CHECKS = [
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
+    ("hour-sets.an-entry-never-runs-after-a-price-that-left", an_entry_never_runs_after_a_price_that_left),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),

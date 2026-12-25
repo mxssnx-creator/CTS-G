@@ -2430,6 +2430,37 @@ class _ValueStepVenue(_StubExchange):
         return super().post(path, body)
 
 
+def a_leverage_the_venue_refuses_is_not_asked_every_round():
+    """Found live on x02 (2026-12-25): a side whose position is too large refuses every change of its leverage (101201); asked every 12 s, the 20th answer banned the path for the whole account."""
+    class Refuses(_ValueStepVenue):
+        def post(self, path, body):
+            if path.endswith("/trade/leverage") and body["symbol"] == "BTC-USDT":
+                self.changed.append(body["side"])
+                return {"code": 101201, "msg": "The value of your long position is too large, the leverage must be lower than 1x"}
+            return super().post(path, body)
+
+    def go():
+        venue = Refuses()
+        venue.leverage = 20
+        p = pt.Pulse(venue, {s: pt.Contract(s, 0.001, 0.001, 3, 2, 0.1, 150) for s in ("BTC-USDT", "ETH-USDT")})
+        now, clock = [time.time()], pt.time.time
+        pt.time.time = lambda: now[0]
+        try:
+            for _ in range(40):
+                p.ensure_max_leverage("BTC-USDT", force=True)
+                now[0] += 12
+            first = len(venue.changed)
+            p.ensure_max_leverage("ETH-USDT", force=True)
+            other = venue.changed[first:]
+            now[0], venue.leverage = now[0] + pt.LEVERAGE_REST_S, 20
+            p.ensure_max_leverage("BTC-USDT", force=True)
+            return first, other, len(venue.changed) - first - len(other)
+        finally:
+            pt.time.time = clock
+    got = _isolated(go)
+    return got == (1, [("LONG", 150), ("SHORT", 150)], 1), f"asked in 8 minutes, another symbol, after the rest: {got}"
+
+
 def a_working_stop_is_read_from_the_order_list_and_never_floods():
     """Found live on x02 (2026-12-25): BingX answers "order not exist" for a WORKING stop; ten parts read on every pass made 20 of those in seconds, which bans the whole order path. The
     list names a fired order with our id as triggerOrderId; one that fires later is still found, and without the list an id is asked for at most every 30 s."""
@@ -4030,6 +4061,7 @@ CHECKS = [
     ("trader.fifty-short-histories-bound-refresh", fifty_short_histories_refresh_without_full_repaging),
     ("trader.history-chunks-rotate-fairly", history_chunks_rotate_even_when_many_positions_are_open),
     ("trader.load-governor-keeps-the-set-replay-running-at-the-books-footprint", load_governor_keeps_the_set_replay_running_at_the_books_footprint),
+    ("trader.a-leverage-the-venue-refuses-is-not-asked-every-round", a_leverage_the_venue_refuses_is_not_asked_every_round),
     ("trader.a-working-stop-is-read-from-the-order-list-and-never-floods", a_working_stop_is_read_from_the_order_list_and_never_floods),
     ("trader.an-order-over-the-leverages-value-step-lowers-it-and-stops-nothing-else", an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else),
     ("trader.thin-book-entry-is-never-sent", thin_book_entry_is_never_sent),
