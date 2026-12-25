@@ -2401,6 +2401,83 @@ def _entry_budget_case(*, strict, multiple=1.0, carry=False, required_qty=None, 
     return _isolated(run)
 
 
+class _ValueStepVenue(_StubExchange):
+    """Holds only so much value a side at each leverage, as BingX does (101209); `foreign` puts another system's position on the symbol."""
+    STEPS = {150: 0.5, 75: 0.9, 37: 1.5}
+
+    def __init__(self, foreign=False):
+        super().__init__(executed="0.01", requested="0.01")
+        self.leverage, self.foreign, self.sent, self.changed = 150, foreign, [], []
+
+    def get(self, path, extra=None):
+        if path.endswith("/user/positions"):
+            return {"code": 0, "data": [{"symbol": "BTC-USDT", "positionSide": "SHORT", "positionAmt": "5", "avgPrice": "100"}] if self.foreign else []}
+        if path.endswith("/trade/leverage"):
+            most = str(self.STEPS.get(self.leverage, 100.0))
+            return {"code": 0, "data": {"longLeverage": self.leverage, "shortLeverage": self.leverage, "maxLongLeverage": 150, "maxShortLeverage": 150, "maxPositionLongVal": most, "maxPositionShortVal": most}}
+        return super().get(path, extra)
+
+    def post(self, path, body):
+        if path.endswith("/trade/leverage"):
+            self.changed.append((body["side"], body["leverage"]))
+            self.leverage = body["leverage"]
+            return {"code": 0, "data": {}}
+        if path.endswith("/trade/order"):
+            self.sent.append(float(body["quantity"]))
+            if float(body["quantity"]) * 100 > self.STEPS.get(self.leverage, 100.0):
+                return {"code": 101209, "msg": f"The maximum position value for this leverage is {self.STEPS[self.leverage]:g} USDT."}
+        return super().post(path, body)
+
+
+def an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else():
+    """Found live on x02 (2026-12-25): one "maximum position value for this leverage" closed the order path for every other order (it was read as a rate limit) and 32 due orders
+    waited. The leverage is halved until the side fits, never on a symbol with a foreign position; the books of the next entries are read together."""
+    from bingx_fast import FastBingX
+    def one(foreign):
+        venue = _ValueStepVenue(foreign)
+        p = pt.Pulse(venue, {"BTC-USDT": pt.Contract("BTC-USDT", 0.001, 0.001, 3, 2, 0.1, 150)})
+        try:
+            p.boot_ts, p.halted, p.available, p.equity, p.control_orders = 0.0, False, 100.0, 100.0, False
+            p.size_pct, p.volume_factor, p.size_max, p.strict_size_cap = 1.0, 5.0, 25.0, True
+            p.px["BTC-USDT"] = 100.0
+            p.entry_sense = lambda *a, **k: None
+            p.ensure_max_leverage = lambda *a, **k: 150
+            p.lev_max["BTC-USDT"] = p.lev_map["BTC-USDT"] = 150
+            p.sets.use_historic_gate = False
+            if foreign:                                                # it appears after the entry was decided
+                p.leaves_symbol_alone, real = (lambda s: False if not venue.sent else real(s)), p.leaves_symbol_alone
+            p.place("BTC-USDT", 1, "ind:state:tf_combined:0.60:a2:src", 0.7)
+            got = [x for x in p.open.values()]
+            kept = p.leverage_for(p.contracts["BTC-USDT"]) if not foreign else None
+            rest = p.cooldown.get("BTC-USDT", 0) - pt.time.time()
+            return venue.sent, venue.changed, len(got), kept, rest > 200
+        finally:
+            p.pool.shutdown(wait=True)
+    fits, left = _isolated(lambda: one(False)), _isolated(lambda: one(True))
+    lowered = fits[0] == [0.01, 0.01] and fits[1] == [("LONG", 75), ("SHORT", 75), ("LONG", 37), ("SHORT", 37)] and fits[2] == 1 and fits[3] == 37
+    alone = left[0] == [0.01] and not left[1] and left[2] == 0 and left[4]
+    api = FastBingX.__new__(FastBingX)
+    api.path_cd, api.stats, api.cooldown_until, api.err = {}, {"rl": 0}, 0.0, types.SimpleNamespace(write=lambda *a, **k: None)
+    api._trip("/openApi/swap/v2/trade/order", {"code": 101209, "msg": "The maximum position value for this leverage is 5000 USDT."})
+    open_path = not api.path_cd and not api.cooldown_until
+    api._trip("/openApi/swap/v2/trade/order", {"code": 100410, "msg": "rate limit"})
+    open_path = open_path and bool(api.path_cd)
+    p, asked, single = pt.Pulse.__new__(pt.Pulse), [], []
+    p.entry_slip_limit = lambda _sl: 0.0075
+    row = lambda s: {"code": 0, "data": {"symbol": s, "askPrice": "100", "askQty": "5", "bidPrice": "100", "bidQty": "5"}}
+    p.api = types.SimpleNamespace(gather_public=lambda reqs, timeout=0: (asked.append([e["symbol"] for _, e in reqs]), [(q, e, row(e["symbol"])) for q, e in reqs])[1],
+                                  public=lambda q, e: (single.append(e["symbol"]), row(e["symbol"]))[1])
+    p.books_ahead(["A", "A", "B", "C"])
+    first = [p.book_allows(s, 1, 2.0, 100.0, 0.01)[0] for s in ("A", "A", "B")]
+    together = asked == [["A", "B", "C"]] and not single and all(first)
+    p.book_allows("A", 1, 2.0, 100.0, 0.01)                            # 4 of the 5 shown are taken: read again
+    again = single == ["A"] and p.book_allows("A", -1, 2.0, 100.0, 0.01)[0] and single == ["A"]
+    p._books = {k: (v[0] - 10, *v[1:]) for k, v in p._books.items()}
+    p.book_allows("B", 1, 1.0, 100.0, 0.01)
+    old = single == ["A", "B"]
+    return lowered and alone and open_path and together and again and old, f"lowered {fits}, foreign {left}, order path stays open {open_path}, books together {together}, used up {again}, too old {old}"
+
+
 def strict_entry_budget_survives_set_multipliers_and_block_carry():
     fixed = _entry_budget_case(strict=True, multiple=1.5)
     carried = _entry_budget_case(strict=True, carry=True)
@@ -3896,6 +3973,7 @@ CHECKS = [
     ("trader.fifty-short-histories-bound-refresh", fifty_short_histories_refresh_without_full_repaging),
     ("trader.history-chunks-rotate-fairly", history_chunks_rotate_even_when_many_positions_are_open),
     ("trader.load-governor-keeps-the-set-replay-running-at-the-books-footprint", load_governor_keeps_the_set_replay_running_at_the_books_footprint),
+    ("trader.an-order-over-the-leverages-value-step-lowers-it-and-stops-nothing-else", an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else),
     ("trader.thin-book-entry-is-never-sent", thin_book_entry_is_never_sent),
     ("trader.leverage-keeps-liquidation-beyond-the-stop", leverage_keeps_liquidation_beyond_the_stop),
     ("trader.control-already-exists-never-loops", control_already_exists_never_loops),

@@ -907,6 +907,72 @@ def indications_run_every_range_as_sets_of_their_own():
     return wrong == 0 and missing == 0 and checked > 500 and len(fired) > 60 and ranges == want, f"{checked} entries of {len(fired)} indications and ranges, {wrong} differ, {missing} missing; switches {ranges}"
 
 
+def a_group_runs_its_paths_beside_the_books():
+    """groups.signals {"beside": true}: its strict paths stand beside the book's, every order keeps the volume it had, and no other group moves."""
+    history = _history(9, 1500, 8)
+    cfg = {"enabled": True, "volumes": [3], "stops": [3], "block": False, "lanes": [[{"n": 6, "atLeast": 0.6, "by": "side"}], [{"n": 2, "below": 2}]],
+           "indications": {"rsi": True, "ema-trend": True, "ema-cross": True, "donchian": True, "macd-cross": True, "obv-trend": True, "trend-eff": True, "wick-reject": True}, "signalsOff": ["hour-wick-reject-short:L"]}
+    strict = {"lanes": [[{"n": 3, "atLeast": 0.7, "by": "signal+side"}], [{"n": 1, "below": 1}]], "paths": [[[{"n": 3, "atLeast": 1.1, "by": "signal+side"}]]]}
+    plain, beside, alone = (_runs({**cfg, **({"groups": {"signals": x}} if x else {})}, history) for x in (None, {**strict, "beside": True}, strict))
+    row = lambda run, mine: {(run[0].sets[r.set_i].id, r.symbol, r.entry_hour): r.volume for r in run[2] if (run[0].sets[r.set_i].group == 2) == mine}
+    a, b, c = (row(x, True) for x in (plain, beside, alone))
+    adds = a.keys() == b.keys() == c.keys() and all(b[k] == a[k] + c[k] for k in a)
+    others = row(plain, False) == row(beside, False)
+    wick = {(s.pack, s.side) for s in beside[0].sets if "wick" in s.pack}
+    own = all(s.group == 3 for s in beside[0].sets if "wick" in s.pack) and len(wick) == 5 and ("hour-wick-reject-short", 1) not in wick
+    return adds and others and own and 0 < sum(a.values()) < sum(b.values()) and sum(c.values()) > 0, f"{len(a)} signal orders, volumes {sum(a.values())} + {sum(c.values())} = {sum(b.values())}; other groups the same {others}; wick-reject in its own group {own}"
+
+
+def the_new_sources_equal_their_plain_reading():
+    """Supertrend, TEMA cross, wick rejection and narrow-range break, every candle of random series against loops written from their definitions; a later candle never moves an earlier state."""
+    import signal_sources as ss
+    rng = random.Random(77)
+    wrong, fired, later = {}, {}, 0
+    for _ in range(3):
+        rows, c = [], 100.0
+        for _ in range(420):
+            o, c = c, c * math.exp(rng.gauss(0, 0.012))
+            if len(rows) in (70, 71, 72):                                 # opens and closes beyond the extreme with a long wick: not back inside, no rejection
+                o = c = min(r[2] for r in rows[-51:]) * 0.99
+                rows.append((o, o, o * 0.9, c, 5.0))
+                continue
+            rows.append((o, max(o, c) * (1 + abs(rng.gauss(0, 0.015))), min(o, c) * (1 - abs(rng.gauss(0, 0.015))), c, rng.uniform(1, 9)))
+        O, H, L, C, V = (list(x) for x in zip(*rows))
+        for name, n in (("short", 10), ("medium", 20), ("long", 50)):
+            def smooth(xs, k, first):
+                out = [None] * len(xs)
+                for i in range(first + k - 1, len(xs)):
+                    out[i] = sum(xs[first:first + k]) / k if i == first + k - 1 else xs[i] * 2 / (k + 1) + out[i - 1] * (1 - 2 / (k + 1))
+                return out
+            def tema(k):
+                a = smooth(C, k, 0); b = smooth(a, k, k - 1); d = smooth(b, k, 2 * k - 2)
+                return [None if z is None else 3 * x - 3 * y + z for x, y, z in zip(a, b, d)]
+            fast, slow = tema(n // 2), tema(n)
+            want = {"tema-cross": [0 if x is None or y is None else (x > y) - (x < y) for x, y in zip(fast, slow)], "wick-reject": [0] * len(C), "narrow-range-break": [0] * len(C), "supertrend": [0] * len(C)}
+            atr, up, down, side = H[0] - L[0], None, None, 0
+            for i in range(1, len(C)):
+                atr = atr * (1 - 1 / n) + max(H[i] - L[i], abs(H[i] - C[i - 1]), abs(L[i] - C[i - 1])) / n
+                if up is None:
+                    up, down = (H[0] + L[0]) / 2 + 3 * (H[0] - L[0]), (H[0] + L[0]) / 2 - 3 * (H[0] - L[0])
+                mid = (H[i] + L[i]) / 2
+                up = mid + 3 * atr if C[i - 1] > up else min(up, mid + 3 * atr)
+                down = mid - 3 * atr if C[i - 1] < down else max(down, mid - 3 * atr)
+                side = 1 if C[i] > up else -1 if C[i] < down else side
+                want["supertrend"][i] = side if i >= n else 0
+                if i >= n:
+                    share = (C[i] - L[i]) / (H[i] - L[i])
+                    top, low = max(H[i - n:i]), min(L[i - n:i])
+                    want["wick-reject"][i] = 1 if L[i] < low and C[i] > low and share > 0.75 else -1 if H[i] > top and C[i] < top and share < 0.25 else 0
+                if i > n and all(H[i - 1] - L[i - 1] <= H[j] - L[j] for j in range(i - 1 - n, i - 1)):
+                    want["narrow-range-break"][i] = 1 if C[i] > H[i - 1] else -1 if C[i] < L[i - 1] else 0
+            for source, w in want.items():
+                got = ss.states(C, source, name, H, L, V, O)
+                wrong[source] = wrong.get(source, 0) + sum(x != y for x, y in zip(got, w))
+                fired.setdefault(source, set()).update((name, x) for x in got if x)
+                later += got[:300] != ss.states(C[:300], source, name, H[:300], L[:300], V[:300], O[:300])
+    return not any(wrong.values()) and not later and all(len(v) == 6 for v in fired.values()), f"states that differ {wrong}, moved by a later candle {later}, ranges and sides that fired {({k: len(v) for k, v in fired.items()})}"
+
+
 def groups_are_judged_on_their_own():
     """Every order's stages from nothing with four groups in one book, the reversal sources on paths of their own and scopes over the exit: a pooled window reads its own group only,
     and the volume-shock Sets trade exactly as without the others."""
@@ -951,6 +1017,8 @@ def groups_are_judged_on_their_own():
 CHECKS = [
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
+    ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
+    ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),

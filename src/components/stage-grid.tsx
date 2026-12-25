@@ -345,9 +345,15 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         const set = (next?: Record<string, unknown>) => patch({ groups: Object.fromEntries(Object.entries({ ...groups, [name]: next }).filter(([, x]) => x)) });
         return (
           <details key={name} className="rounded border border-border p-2">
-            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {groups[name] ? "own paths" : "the paths above, judged among themselves"}</summary>
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {groups[name] ? (groups[name]?.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}</summary>
             <div className="mt-2 space-y-2">
               <button type="button" className={FIELD} onClick={() => set(groups[name] ? undefined : hourPathsPatch(hourPathsOf(value)))}>{groups[name] ? "Use the paths above" : "Give it paths of its own"}</button>
+              {groups[name] && (
+                <label className="flex items-center gap-2 text-xs">
+                  <input type="checkbox" checked={groups[name]?.beside === true} onChange={(e) => set({ ...groups[name], beside: e.target.checked || undefined })} />
+                  Run them beside the paths above
+                </label>
+              )}
               {groups[name] && <PathsEditor value={groups[name]} onChange={(next) => set(next.lanes ? { ...groups[name], ...next } : undefined)} />}
             </div>
           </details>

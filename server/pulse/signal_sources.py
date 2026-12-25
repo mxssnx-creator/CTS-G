@@ -18,7 +18,9 @@ DEFAULT_SOURCES = ("ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-
 #   act-breakout, conf-breakout, trend-eff: CTS-H shared/cts-trend-breakout (activity breakout, confirmed breakout, trend efficiency), on one series;
 #   qh-fade, qh-follow: the quarter-hour effect (arXiv 2607.09426: imbalance in the window at a 15-minute boundary predicts later returns, with a short-run
 #   reversal); with OHLCV only, the signed volume of the bar that opens a quarter hour stands in for the order imbalance.
-EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow")
+#   supertrend, tema-cross, wick-reject, narrow-range-break (owner 2026-12-25 "new working signal sources from TP step 8 away"): the four of 34 studied families that
+#   were over random entries of the same coins on long and short in both half years; they need the turnover filter of the hourly book.
+EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow", "supertrend", "tema-cross", "wick-reject", "narrow-range-break")
 SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES + EXTRA_SOURCES
 RANGES = ("short", "medium", "long")
 DEFAULT_RANGES = ("short", "medium")     # an entry without "ranges" expands to these; "long" (owner 2026-12-18) is asked for by name
@@ -39,7 +41,7 @@ def warmup_bars(source, range_name):
         return period * (2 if source.endswith(("pullback", "confluence")) else 1) + 2
     if source in EXTRA_SOURCES:
         n = _extra_n(source, range_name)
-        return {"conf-breakout": 3 * n, "trend-eff": 2 * n}.get(source, n) + 1
+        return {"conf-breakout": 3 * n, "trend-eff": 2 * n, "supertrend": 2 * n, "tema-cross": 3 * n, "narrow-range-break": n + 1}.get(source, n) + 1
     return _by_range(range_name, *{"ema-cross": (21, 55, 89), "ema-trend": (26, 50, 100),
             "macd-cross": (26, 35, 70), "rsi-reversal": (8, 15, 22),
             "rsi-momentum": (15, 22, 29), "donchian": (11, 21, 41), "bb-bounce": (20, 50, 100),
@@ -122,7 +124,37 @@ def held(events, keep=6):
 
 
 def _extra_n(source, range_name):
+    if source in ("supertrend", "tema-cross", "wick-reject", "narrow-range-break"):
+        return _by_range(range_name, 10, 20, 50)
     return _by_range(range_name, 20, 40, 80) if source.startswith("qh-") else _by_range(range_name, 10, 20, 40)
+
+
+def _supertrend(closes, highs, lows, n, width=3.0):
+    """The side of the Supertrend band: the average true range over n (Wilder), the bands only tighten while the close stays inside them."""
+    m, out = len(closes), [0] * len(closes)
+    if not m:
+        return out
+    atr, up, down, side = highs[0] - lows[0], 0.0, 0.0, 0
+    for i in range(m):
+        if i:
+            tr = max(highs[i], closes[i - 1]) - min(lows[i], closes[i - 1])
+            atr += (tr - atr) / n
+        mid = (highs[i] + lows[i]) / 2
+        hi, lo = mid + width * atr, mid - width * atr
+        if not i:
+            up, down = hi, lo
+            continue
+        up = hi if hi < up or closes[i - 1] > up else up
+        down = lo if lo > down or closes[i - 1] < down else down
+        side = 1 if closes[i] > up else -1 if closes[i] < down else side
+        out[i] = side if i >= n else 0
+    return out
+
+
+def _tema(closes, n):
+    a = ema(closes, n)
+    b = ema(a, n)
+    return [3 * x - 3 * y + z for x, y, z in zip(a, b, ema(b, n))]
 
 
 def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times):
@@ -132,6 +164,22 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
         raise ValueError(f"{source} needs all OHLCV columns")
     n = _extra_n(source, range_name)
     events = [0] * m
+    if source == "supertrend":
+        return _supertrend(closes, highs, lows, n)
+    if source == "tema-cross":
+        return [1 if x > y else -1 if x < y else 0 for x, y in zip(_tema(closes, n // 2), _tema(closes, n))]
+    if source == "wick-reject":                                         # beyond the last n candles' extreme and closed back inside, in the outer quarter of its own range
+        for i in range(n, m):
+            hi, lo, width = max(highs[i - n:i]), min(lows[i - n:i]), highs[i] - lows[i]
+            place = (2 * closes[i] - highs[i] - lows[i]) / width if width > 0 else 0.0
+            events[i] = 1 if lows[i] < lo < closes[i] and place > 0.5 else -1 if highs[i] > hi > closes[i] and place < -0.5 else 0
+        return events
+    if source == "narrow-range-break":                                  # the candle after the narrowest range of n + 1 closes beyond it
+        size = [h - l for h, l in zip(highs, lows)]
+        for i in range(n + 1, m):
+            if size[i - 1] <= min(size[i - 1 - n:i - 1]):
+                events[i] = 1 if closes[i] > highs[i - 1] else -1 if closes[i] < lows[i - 1] else 0
+        return events
     if source in ("act-breakout", "conf-breakout"):
         slow = ema(closes, 3 * n) if source == "conf-breakout" else None
         trs = [highs[i] - lows[i] if i == 0 else max(highs[i], closes[i - 1]) - min(lows[i], closes[i - 1]) for i in range(m)]

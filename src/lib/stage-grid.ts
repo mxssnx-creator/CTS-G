@@ -142,7 +142,7 @@ export const HOUR_MAX_PATHS = 24;
 export const HOUR_RANGES = ["short", "medium", "long"] as const;
 export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
-  "act-breakout", "conf-breakout", "trend-eff"] as const;
+  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break"] as const;
 /** Sets that are judged only among themselves; a group may have paths of its own. */
 export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps" } as const;
 

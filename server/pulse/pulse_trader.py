@@ -301,6 +301,7 @@ CTRL_EXISTS_BACKOFF_S = 300.0
 # CTRL_EXISTS_BUDGET refusals within CTRL_EXISTS_WINDOW_S no control is posted until the window clears; closes keep the path.
 CTRL_EXISTS_BUDGET = 10
 CTRL_EXISTS_WINDOW_S = 480.0
+BOOK_FRESH_S = 2.0              # an order may be judged by a top of book read this many seconds ago, less what our own orders took from it
 CLOSE_MISS_N = 3                # reads of "order not exist" (spread over CLOSE_MISS_S seconds) before an unanswered close is sent again
 CLOSE_MISS_S = 60.0   # after an "already exists" refusal with nothing to adopt: BingX bans an order path after 20 such errors in 8 minutes   # a symbol whose book failed the pre-trade check rests this long before the next entry is tried
 ACCOUNT_CHECK_S = 300.0       # how often wallet and hedge mode are read again
@@ -555,6 +556,8 @@ def entry_fail_cooldown_s(low: str) -> float:
     low = str(low or "").lower()
     if "api orders are temporarily" in low or "large market fluctuations" in low:
         return 1800.0
+    if "position value for this leverage" in low:       # no lower leverage could be set for it: 20 such refusals in 8 minutes would close the order path
+        return 300.0
     return 45.0 if "cooling" in low else 12.0
 
 
@@ -1408,8 +1411,35 @@ class Pulse:
             lev = pulse
         else:
             lev = mx if self.use_max_leverage else max(1, min(mx, pulse))
-        cap = int((self.__dict__.get("lev_cap") or {}).get(symbol) or 0) if symbol else 0
-        return max(1, min(lev, cap)) if cap > 0 else lev
+        for name in ("lev_cap", "lev_fit"):
+            cap = int((self.__dict__.get(name) or {}).get(symbol) or 0) if symbol else 0
+            lev = min(lev, cap) if cap > 0 else lev
+        return max(1, lev)
+
+    def fit_leverage(self, symbol: str, side: str, notional: float) -> bool:
+        """The venue holds only so much value per side at a leverage: the highest halving of it that takes our parts and this order. A symbol with anything foreign on it is never changed."""
+        lev = int(self.lev_map.get(symbol) or 0)
+        need = notional + sum(p.qty * (self.px.get(symbol) or p.entry) for p in self.parts(symbol, side))
+        if lev <= 1 or need <= 0 or self.leaves_symbol_alone(symbol):
+            return False
+        while lev > 1:
+            lev = max(1, lev // 2)
+            for s in ("LONG", "SHORT"):
+                if not self.ok(self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": symbol, "side": s, "leverage": lev})):
+                    return False
+            self.__dict__.setdefault("lev_fit", {})[symbol] = lev
+            self.lev_map[symbol] = lev
+            self._persist_lev()
+            reply = self.api.get("/openApi/swap/v2/trade/leverage", {"symbol": symbol})
+            row = reply.get("data") if self.ok(reply) else None
+            try:
+                most = float(row.get("maxPositionLongVal" if side == "LONG" else "maxPositionShortVal") or 0)
+            except (AttributeError, TypeError, ValueError):
+                return False
+            if most >= need * 1.02:
+                log(f"LEV {symbol} x{lev}: {need:.0f} USDT a side need it (up to {most:.0f})")
+                return True
+        return False
 
     def leverage_for(self, c: Optional[Contract]) -> int:
         sym = getattr(c, "symbol", "") if c is not None else ""
@@ -4307,6 +4337,23 @@ class Pulse:
         """How far an entry's price may sit from the decision price: at least 2 x PositionCost, at most maxEntrySlipPct and half the stop distance."""
         return max(2.0 * cost_as_frac(self.position_cost_pct), min(float(getattr(self, "max_entry_slip", 0.0075)), 0.5 * float(sl_frac or 0.0)))
 
+    def books_ahead(self, symbols: List[str]) -> None:
+        """Reads the books of the next entries together, so an order does not wait for its own: one round trip instead of one each."""
+        books = self.__dict__.setdefault("_books", {})
+        now = time.monotonic()
+        want = [s for s in dict.fromkeys(symbols) if s not in books or now - books[s][0] > BOOK_FRESH_S]
+        if not symbols or symbols[0] not in want or len(symbols) < 2 or not hasattr(self.api, "gather_public"):
+            return
+        try:
+            rows = self.api.gather_public([("/openApi/swap/v2/quote/ticker", {"symbol": s}) for s in want[:12]], timeout=1.5)
+        except Exception:
+            return
+        for _, extra, r in rows:
+            data = r.get("data") if isinstance(r, dict) else None
+            row = data[0] if isinstance(data, list) and data else data
+            if isinstance(row, dict) and row.get("symbol", extra["symbol"]) == extra["symbol"]:
+                books[extra["symbol"]] = (now, row, {"askQty": 0.0, "bidQty": 0.0})      # aged from before the request
+
     def book_allows(self, sym: str, direction: int, qty: float, ref_px: float, sl_frac: float) -> Tuple[bool, str]:
         """Pre-trade check of the venue's own top of book (the ticker's bidPrice / askPrice and their quantities, on both venues): a market entry whose
         best price on its side sits beyond the bad-fill limit from the decision price, or whose top quantity cannot fill the order, is never sent.
@@ -4315,13 +4362,21 @@ class Pulse:
         limit = self.entry_slip_limit(sl_frac)
         key_p, key_q = ("askPrice", "askQty") if direction > 0 else ("bidPrice", "bidQty")
         try:
-            r = self.api.public("/openApi/swap/v2/quote/ticker", {"symbol": sym})
-            data = r.get("data") if isinstance(r, dict) else None
-            row = data[0] if isinstance(data, list) and data else data
+            seen = self.__dict__.get("_books", {}).get(sym)
+            row, used = seen[1:] if seen and time.monotonic() - seen[0] <= BOOK_FRESH_S else (None, None)
+            if row is not None and float(row.get(key_q) or 0) < used[key_q] + float(qty):
+                row = None                      # our own orders took what this reading showed: read it again
+            if row is None:
+                used = None
+                r = self.api.public("/openApi/swap/v2/quote/ticker", {"symbol": sym})
+                data = r.get("data") if isinstance(r, dict) else None
+                row = data[0] if isinstance(data, list) and data else data
             if not isinstance(row, dict):
                 return True, "no book"
             best = float(row.get(key_p) or 0)
             top_q = float(row.get(key_q) or 0)
+            if used is not None:
+                used[key_q] += float(qty)
         except Exception:
             return True, "no book"
         if not (math.isfinite(best) and best > 0 and ref_px > 0):
@@ -4621,7 +4676,9 @@ class Pulse:
                 return
         else:
             self.__dict__.setdefault("lev_cap", {}).pop(sym, None)
-            if int(self.lev_map.get(sym) or 0) < int(self.lev_max.get(sym) or 0):
+            if not any(p.symbol == sym for p in self.open.values()):
+                self.__dict__.setdefault("lev_fit", {}).pop(sym, None)      # nothing of ours is left on it: back to the maximum
+            if int(self.lev_map.get(sym) or 0) < (self.leverage_for(c) if self.__dict__.get("lev_fit", {}).get(sym) else int(self.lev_max.get(sym) or 0)):
                 self.ensure_max_leverage(sym, force=True)     # an earlier capped entry left the symbol below its maximum: back to the maximum
         lev = self.leverage_for(c)
         margin = notional / max(1, lev)
@@ -4704,6 +4761,14 @@ class Pulse:
                         r = submit_entry(qty, cid)
                         self.did_io = True
                         msg = str(r.get("msg") or "")
+            if "position value for this leverage" in msg.lower() and self.fit_leverage(sym, side, notional):
+                lev = self.leverage_for(c)
+                margin = notional / max(1, lev)
+                if margin <= float(self.available or 0) * 0.95:
+                    cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
+                    r = submit_entry(qty, cid)
+                    self.did_io = True
+                    msg = str(r.get("msg") or "")
             m2 = re.search(r"minimum order amount is\s+([\d.]+)", msg, re.I)
             if m2 and not self.ok(r):
                 try:
@@ -7403,9 +7468,10 @@ class Pulse:
         # Yield between slow synchronous venue placements so the next cycle can
         # manage held positions. Eligible candidates remain available next cycle.
         entry_deadline = time.monotonic() + max(0.05, SCAN_S)
-        for conf, s, d, why, *set_id in ranked:
+        for at, (conf, s, d, why, *set_id) in enumerate(ranked):
             if self.entries_blocked():
                 break
+            self.books_ahead([row[1] for row in ranked[at:at + 40] if time.time() >= self.cooldown.get(row[1], 0)])
             if float(self.available or 0) <= 0 or time.time() < self.cooldown.get("__book__", 0):
                 break
             # the pack is the signal's own (place() reads it from the reason): a signal never borrows another pack's Sets

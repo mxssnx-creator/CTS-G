@@ -399,6 +399,8 @@ class FastBingX:
         msg = str(body.get("msg") or "")
         if code == 109421 and any(s in msg.lower() for s in ("order not exist", "order does not exist", "order not found")):
             return  # an absent order is not an API rate-limit refusal
+        if "position value for this leverage" in msg.lower():
+            return  # one symbol's value step (101209): the order path stays open for every other order
         if code not in RATE_CODES and "rate limit" not in msg.lower() and "100410" not in msg and "frequency limit" not in msg.lower():
             return
         self.stats["rl"] += 1

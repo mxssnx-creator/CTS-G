@@ -683,6 +683,8 @@ export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
   "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
   // owner 2026-12-18: CTS-H activity / confirmed breakout and trend efficiency; quarter-hour fade / follow (arXiv 2607.09426)
   "act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow",
+  // owner 2026-12-25: beyond the extreme and back inside; the other three are optional (under PF 1 in the older year)
+  "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
 ] as const;
 export const SIGNAL_RANGES = ["short", "medium", "long"] as const;
 /** An entry without ranges expands to these (engine DEFAULT_RANGES); "long" (owner 2026-12-18) is asked for by name. */

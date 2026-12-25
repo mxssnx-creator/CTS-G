@@ -65,8 +65,8 @@ LANES: Tuple[Tuple[Tuple[Any, ...], ...], ...] = (((30, 1.0, True),), ((15, 1.0,
 FRAME_HOLD = 240                 # candles a Set of a shorter frame may be held
 BLOCK = (1.5, 1)                 # the Block add of an Exec order: at so many stop distances in its favour, in volumes of the order
 SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side")      # exit: step, stop and fade of a Set
-REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal"))
-GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own
+REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
+GROUPS = ("shock", "indications", "signals", "reversal", "steps")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
 MAX_PATHS = 24
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
@@ -302,6 +302,8 @@ class HourBook:
         self._uses: List[Tuple[int, ...]] = []                         # per group the paths its Sets go: the book's, or the group's own
         for name in GROUPS:
             mine = paths_of(own[name], None) if isinstance(own.get(name), dict) else ()
+            if mine and own[name].get("beside") is True:               # beside the book's paths instead of in their place
+                mine = tuple(dict.fromkeys(paths_of(cfg) + mine))
             self.paths += tuple(p for p in mine if p not in self.paths)
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.block = block_of(cfg.get("block"))
