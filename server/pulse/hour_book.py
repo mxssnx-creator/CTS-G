@@ -261,6 +261,7 @@ class HourBook:
         self.bars: Dict[str, Tuple[List[float], ...]] = {}            # symbol -> open, high, low, close, turnover (newest KEEP candles)
         self.count: Dict[str, int] = {}
         self.last: Dict[str, int] = {}                                 # the newest candle's hour per symbol
+        self._turn: Dict[str, Tuple[int, int]] = {}                    # symbol -> candle count, the turnover sum before that candle
         self._open: Dict[str, Dict[int, Order]] = {}
         self.rounds = rounds_of(cfg.get("rounds"))
         self._groups: Dict[Any, List[_Lane]] = {}                      # (path, stage, scope key per lane) -> its windows
@@ -294,13 +295,24 @@ class HourBook:
             z = math.log(c / close[at - k]) / (sd[at] * math.sqrt(k))
         return 1 if z > q else -1 if z < -q else 0
 
+    def _turnover(self, symbol: str, turn: List[float]) -> float:
+        """The turnover of the mean_n candles before the newest one, carried from candle to candle in whole numbers: the same bits as adding them all up again."""
+        n, count = self.mean_n, self.count[symbol]
+        at, total = self._turn.get(symbol, (-1, 0))
+        if at == count - 1 and len(turn) >= n + 2:
+            total += int(turn[-2] * SCALE) - int(turn[-n - 2] * SCALE)
+        else:
+            total = sum(int(x * SCALE) for x in turn[-n - 1:-1])
+        self._turn[symbol] = (count, total)
+        return total / SCALE_I
+
     def _entries(self, symbol: str) -> List[int]:
         """The Sets whose signal starts on the symbol's newest candle."""
         bars, n = self.bars[symbol], self.count[symbol]
         if n <= self.warmup:
             return []
         turn = bars[4]
-        mean = math.fsum(turn[-self.mean_n - 1:-1]) / self.mean_n
+        mean = self._turnover(symbol, turn) / self.mean_n
         ratio = turn[-1] / mean if mean > 1e-9 else 0.0
         if ratio <= self.volumes[0]:
             return []
@@ -446,6 +458,7 @@ class HourBook:
         rows = rows[-self.keep:]
         self.bars[symbol] = tuple([float(r[k]) for r in rows] for k in (1, 2, 3, 4)) + ([float(r[4]) * float(r[5]) for r in rows],)
         self.count[symbol] = len(rows)
+        self._turn.pop(symbol, None)
         self.last[symbol] = int(rows[-1][0]) if rows else -1
 
     def holds(self, symbol: str) -> bool:
@@ -453,7 +466,7 @@ class HourBook:
 
     def forget(self, symbol: str) -> None:
         """A symbol left the universe: its open paper orders end without a result and its candles go."""
-        for table in (self.bars, self.count, self.last, self._open):
+        for table in (self.bars, self.count, self.last, self._open, self._turn):
             table.pop(symbol, None)
 
     # ---- figures ----------------------------------------------------------------------------------------------------------------

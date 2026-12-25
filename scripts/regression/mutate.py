@@ -70,6 +70,8 @@ MUTATIONS = [
     ('hour sets: against the shock is with it', 'hour_book.py', '-s.side if s.fade else s.side), []', 's.side), []'),
     ("hour sets: a frame answers for another's id", 'hour_live.py', 'if got is None or got.tf != self.tf or not self.ready', 'if got is None or not self.ready'),
     ('hour sets: a frame switched off still opens', 'hour_live.py', ' and not self.closing else {}', ' else {}'),
+    ('hour sets: a moved stop is not saved', 'pulse_trader.py', '        self.save_open_book()                             # the new', '        pass                             # the new'),
+    ('hour sets: the turnover sum forgets nothing', 'hour_book.py', ' - int(turn[-n - 2] * SCALE)', ''),
     ('hour sets: our own order reads as a close by hand', 'pulse_trader.py', '        taken = self.sibling_exit(pos)\n', '        taken = None\n'),
     ("hour sets: a close beyond the new stop only moves it", "pulse_trader.py", "        if side * (px - held) <= 0:", "        if False:"),
     ('mirror: open lanes do not add their volume', 'pulse_trader.py', '                exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0 ', '                exec_axis_vol = 1.0 '),

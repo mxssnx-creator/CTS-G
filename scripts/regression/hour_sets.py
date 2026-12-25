@@ -579,7 +579,27 @@ def an_order_left_working_is_no_close_by_hand():
     return ours == (0, (True, "tp", 101.92), False) and hand[0] == 0 and hand[2], f"our own order took it {ours}; by hand {hand}"
 
 
+def a_moved_stop_survives_a_crash():
+    """The process dies right after a trailing stop moved; the new order fills while nothing runs. The next process knows its number: a stop, not a close by hand."""
+    def run():
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        b = hl.Bundle(hl.bundle_id(1, 3.0, 500000), SYM, 1, 3.0, 240, 500000, ("a",))
+        p.hours.due = {(b.symbol, b.set_id): b}
+        for conf, s, d, why, sid in p.hour_candidates(500001 * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        pos = next(x for x in p.open.values() if x.set_id == b.set_id)
+        p.px[SYM] = venue.px = 110.0
+        p._trail_control_next = pos.ctrl_sync_after = 0
+        moved = p.replace_sl(pos, 106.0)
+        kept = next(x for x in json.load(open(pt.OPEN_PATH)).values() if x["set_id"] == b.set_id)
+        return moved, kept["sl_oid"] == pos.sl_oid, venue.orders[str(kept["sl_oid"])]["status"], kept["sl"], list(kept) == list(pt.Position.__dataclass_fields__)
+    got = _isolated(run)
+    return got == (True, True, "NEW", 106.0, True), f"moved, saved number, its order, saved level, every field kept: {got}"
+
+
 CHECKS = [
+    ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),
     ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),

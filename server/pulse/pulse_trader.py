@@ -1818,10 +1818,11 @@ class Pulse:
 
     def save_open_book(self) -> bool:
         try:
-            blob = {s: asdict(p) for s, p in self.open.items()}
+            names = tuple(Position.__dataclass_fields__)
+            text = json.dumps({s: {k: getattr(p, k) for k in names} for s, p in list(self.open.items())}, default=asdict)     # the text of asdict, without its deep copies
             tmp = OPEN_PATH + ".tmp"
             with open(tmp, "w") as f:
-                json.dump(blob, f)
+                f.write(text)
             os.replace(tmp, OPEN_PATH)
             return True
         except Exception:
@@ -3789,6 +3790,7 @@ class Pulse:
             pos.tp = want_tp
         pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
         pos.ctrl_sync_after = now + TRAIL_CONTROL_INTERVAL_S
+        self.save_open_book()                             # the new order's number at once: a restart that only knew the old one read its fill as a close by hand
         return bool(real_oid(pos.sl_oid))
 
     def market_close(self, pos: Position) -> Tuple[bool, float]:
