@@ -654,12 +654,12 @@ def outbreak_filter() -> None:
 
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
-    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=0.1)
+    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=2.0)
     check("a position is one margin slot at the pair's leverage", abs(Pulse._core_notional(t, 75) - 270.0) < 1e-9
           and abs(Pulse._core_notional(t, 20) - 72.0) < 1e-9)
-    t.volume_factor = 0.2
-    check("the volume factor counts 0.1 as one unit", abs(Pulse._core_notional(t, 20) - 144.0) < 1e-9
-          and abs(Pulse.vol_mult(SimpleNamespace(volume_factor=1.0)) - 10.0) < 1e-9)
+    t.volume_factor = 4.0
+    check("the volume factor counts 2 as one unit", abs(Pulse._core_notional(t, 20) - 144.0) < 1e-9
+          and abs(Pulse.vol_mult(SimpleNamespace(volume_factor=0.5)) - 0.25) < 1e-9)
 
 
 def core_ownership() -> None:

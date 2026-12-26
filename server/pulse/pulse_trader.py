@@ -123,7 +123,7 @@ def rank_self_test() -> Tuple[bool, str]:
     return ok, f"got={got}"
 
 TARGET_NOTIONAL = 2.15
-VOL_UNIT = 0.1  # the volume factor of one full unit
+VOL_UNIT = 2.0  # the volume factor of one full unit
 LEVERAGE = 150
 USE_MAX_LEVERAGE = True
 MAX_OPEN = 0  # 0 = unlimited
@@ -956,8 +956,8 @@ class Pulse:
         return s
 
     def vol_mult(self) -> float:
-        """The size multiplier the volume factor stands for: 0.1 is one full
-        unit, 0.2 twice that, 1.0 ten times."""
+        """The size multiplier the volume factor stands for: 2 is one full unit,
+        0.5 a quarter of it, 4 twice."""
         return max(0.01, float(getattr(self, "volume_factor", VOL_UNIT) or VOL_UNIT)) / VOL_UNIT
 
     def sized_notional(self) -> float:
@@ -3265,7 +3265,7 @@ class Pulse:
             # value must never translate into impossible order volume.
             TARGET_NOTIONAL = max(0.2, min(500.0, float(ov["targetNotional"])))
         try:
-            self.volume_factor = max(0.01, min(1.0, float(ov.get("volumeFactor") or VOL_UNIT)))
+            self.volume_factor = max(0.01, min(20.0, float(ov.get("volumeFactor") or VOL_UNIT)))
         except Exception:
             self.volume_factor = VOL_UNIT
         self.use_max_leverage = True

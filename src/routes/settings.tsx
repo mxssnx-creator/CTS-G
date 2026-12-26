@@ -232,7 +232,7 @@ function SettingsPage() {
                 <KV k="Updated" v={String(cts?.updated_at ?? "—")} />
                 <KV k="Pulse running" v={stats?.paused ? "paused" : stats?.running && !stats?.halted ? "yes" : stats?.haltReason || "halted"} />
                 <KV k="Scan" v={`${fmtNum(stats?.scanMs, 1)} ms · cycle ${stats?.cycle ?? "—"}`} />
-                <KV k="Volume factor" v={String(num(stats?.volumeFactor ?? overlay.volumeFactor, 0.1))} />
+                <KV k="Volume factor" v={String(num(stats?.volumeFactor ?? overlay.volumeFactor, 2))} />
                 <KV k="Unit" v={String(stats?.unit ?? (conn === "vst" ? "VST" : conn === "live" ? "USDT" : "MIXED"))} />
               </Grid>
               <p className="text-sm text-muted">
@@ -1196,11 +1196,11 @@ function SettingsPage() {
                 <KV k="Exchange position cost" v={String(num(cts?.exchangePositionCost ?? cts?.positionCost, 0.1))} />
                 <Slider
                   label="Volume factor"
-                  value={overlay.volumeFactor ?? 0.1}
-                  min={0.01}
-                  max={1}
-                  step={0.01}
-                  hint="Order size. 0.1 = one unit, 0.2 = twice, 1 = ten times. Independent per Live / VST."
+                  value={overlay.volumeFactor ?? 2}
+                  min={0.05}
+                  max={20}
+                  step={0.05}
+                  hint="Order size. 2 = one unit, 0.5 = a quarter, 4 = twice. Independent per Live / VST."
                   onChange={(v) => patch("volumeFactor", v)}
                 />
                 <Num
@@ -1213,7 +1213,7 @@ function SettingsPage() {
                 />
                 <KV
                   k="Effective notional"
-                  v={(overlay.targetNotional * ((overlay.volumeFactor || 0.1) / 0.1)).toFixed(2)}
+                  v={(overlay.targetNotional * ((overlay.volumeFactor || 2) / 2)).toFixed(2)}
                 />
                 <Toggle
                   label="Always max leverage"
@@ -1851,7 +1851,7 @@ function LiveApplied({
     <div className="rounded-radius border border-border bg-surface px-4 py-3 font-mono text-xs" data-testid="live-applied">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={stats?.paused ? "text-warn" : stats?.running && !stats?.halted ? "text-primary" : "text-danger"}>
-          {stats?.paused ? "paused" : "live"} {conn} · SL:TP {Number(sl).toFixed(1)} · tr {trail} · vol {Number(stats?.volumeFactor ?? overlay.volumeFactor ?? 0.1).toFixed(2)}
+          {stats?.paused ? "paused" : "live"} {conn} · SL:TP {Number(sl).toFixed(1)} · tr {trail} · vol {Number(stats?.volumeFactor ?? overlay.volumeFactor ?? 2).toFixed(2)}
         </span>
         <span className="text-muted">
           {dirty ? "unsaved overlay" : "applied"} · cycle {stats?.cycle ?? "—"} · {fmtNum(stats?.engine?.hotMs ?? stats?.scanMs, 0)}ms
