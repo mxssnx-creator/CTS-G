@@ -5166,6 +5166,7 @@ class Pulse:
                 continue
             if not (real_oid(p.sl_oid) and real_oid(p.tp_oid) or (real_oid(getattr(p, "sec_sl_oid", "")) and real_oid(getattr(p, "sec_tp_oid", "")))):
                 overall_ok = False
+        wrong: list = []
         range_ok = True
         for p in self.open.values():
             if time.time() - float(getattr(p, "opened_at", 0) or 0) < 90.0:
@@ -5179,12 +5180,14 @@ class Pulse:
                 side_ok = (p.side == "LONG" and sl_px < mark) or (p.side == "SHORT" and sl_px > mark)
                 if not side_ok:
                     range_ok = False
+                    wrong.append(f"{p.symbol} {p.side} {{K}} {{V}} mark {mark}")
             if tp_px > 0 and mark > 0:
                 side_ok = (p.side == "LONG" and tp_px > mark) or (p.side == "SHORT" and tp_px < mark)
                 if not side_ok:
                     range_ok = False
+                    wrong.append(f"{p.symbol} {p.side} {{K}} {{V}} mark {mark}")
         self.record_test("qa-ctrl-overall", overall_ok or cooling, f"open={len(self.open)} overall={int(overall_ok)} miss={missing}")
-        self.record_test("qa-ctrl-range", range_ok or cooling or not self.open, f"range ok={int(range_ok)}")
+        self.record_test("qa-ctrl-range", range_ok or cooling or not self.open, f"range ok={int(range_ok)} " + "; ".join(wrong[:3]))
         covered = sum(1 for s in SYMBOLS if (self.px.get(s) or 0) > 0)
         self.record_test("qa-px-cover", covered >= max(8, min(len(SYMBOLS) - 1, len(SYMBOLS) * 3 // 4)) or self.cycle < max(80, len(SYMBOLS)), f"{covered}/{len(SYMBOLS)}")
         btc = self.contracts.get("BTC-USDT")

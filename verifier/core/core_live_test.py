@@ -382,14 +382,15 @@ def lane_audit() -> None:
     for base in lane_book.BOOKS:
         book = dict(base, inds=("move", "rvi", "micro-adx7"))
         keep, lane_book.MIN_CLOSES = lane_book.MIN_CLOSES, 0
-        every = lane_book.entries(bars, book=dict(book, windows=(), after_loss=False))  # no gate at all
+        every = lane_book.entries(bars, book=dict(book, windows=(), after_loss=False, min=0))  # no gate at all
         lane_book.MIN_CLOSES = keep
         want = set()
         for r in every:
             done = sorted((o["exit"], o["net"]) for o in every
-                          if o["set"] == r["set"] and o["exit"] is not None and o["exit"] <= r["t"])
+                          if o["set"] == r["set"] and (not book.get("per_coin") or o["symbol"] == r["symbol"])
+                          and o["exit"] is not None and o["exit"] <= r["t"])
             nets = [n for _, n in done]
-            if len(nets) < keep:
+            if len(nets) < book.get("min", keep):
                 continue
             ok = True
             for last, floor in book["windows"]:

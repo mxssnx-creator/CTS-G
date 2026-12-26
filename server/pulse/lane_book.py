@@ -1,16 +1,15 @@
 """Lane book: trailing entries gated by each Set's own last closes.
 
-A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
-coins. Every signal is simulated; a signal is *taken* when, from the closes
-known before its entry bar, the Set's last 25 read PF >= 1. The 1m, 5m and 15m
-lanes are independent books. `entries()` is the only implementation: the replay,
-the paper run and the live runner call it, so they cannot differ.
+A Set is (indication, follow/fade, side, TP step) on one lane. Every signal is
+simulated; in the live 1m, 5m and 15m books a signal is *taken* when the Set's
+last 8 closes on that coin, known before the entry bar, read PF >= 1.27.
+`entries()` is the only implementation: the replay, the paper run and the live
+runner call it, so they cannot differ.
 
 Replayed as run live (4 days of history) on the 40 coins of x01, three periods
-of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.09 / 1.23 / 1.05, 5m 1.17 /
-1.16 / 1.04, 15m 1.38 / 1.18 / 1.07. The newest period is barely above break
-even, the results lean on the market's direction, and the settings were chosen
-on this data; there is no forward record yet.
+of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.09 / 1.22 / 1.09, 5m 1.06 /
+1.20 / 1.11, 15m 1.15 / 1.37 / 1.30. The margins are small, the results lean on
+the market's direction, and the settings were chosen on this data; there is no forward record yet.
 """
 from __future__ import annotations
 
@@ -33,13 +32,15 @@ STEPS = (15, 21)  # stops 2.4 and 3.3 %, inside the 4 % cap
 RATIO = 1.5
 TRAIL = "only"
 CONFIRM = (5, 15, 60)
-# one stage: the second (last 50 PF >= 1.27) read higher in the replays (1.04 to
-# 1.70) but left x01 without a single entry for hours
-WINDOWS = ((25, 1.0),)
+# Each Set is validated on each coin by itself (not pooled): its last 8 closes on
+# that coin must read PF >= 1.27. Pooled over coins the newest period read 1.05 /
+# 1.04 / 1.07 (1m/5m/15m); per coin 1.09 / 1.11 / 1.30, with less drawdown.
+WINDOWS = ((8, 1.27),)
+PER_COIN_MIN = 8
 MIN_CLOSES = 10
 COST = 0.001
 BOOKS = tuple({"lane": lane, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
-               "after_loss": False} for lane in LANES)
+               "after_loss": False, "per_coin": True, "min": PER_COIN_MIN} for lane in LANES)
 BOOK = BOOKS[LANES.index(LANE)]
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
@@ -113,13 +114,19 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             break  # that position is still open
                         free = int(r["exit_i"]) + 3  # the simulator's cooldown
     out: List[Dict[str, Any]] = []
-    for (ind, mode, side, step), got in rows.items():
+    per_coin = bool(book.get("per_coin"))  # each Set validated on each coin alone
+    need = int(book.get("min", MIN_CLOSES))
+    groups: Dict[tuple, List[tuple]] = {}
+    for k, got in rows.items():
+        for row in got:
+            groups.setdefault(k + (row[1],) if per_coin else k, []).append(row)
+    for (ind, mode, side, step, *_), got in groups.items():
         closed = sorted((x, n) for _, _, x, n, _ in got if x is not None)
         ex = np.array([x for x, _ in closed], dtype=np.int64)
         net = np.array([n for _, n in closed], dtype=np.float64)
         for t, sym, x, n, price in got:
             k = int(np.searchsorted(ex, t, side="right"))
-            if k < MIN_CLOSES or (book.get("after_loss", True) and net[k - 1] > 0):
+            if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue
             ok = True
             for last, floor in book["windows"]:
