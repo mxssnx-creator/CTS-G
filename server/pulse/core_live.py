@@ -40,6 +40,22 @@ POSITIONS = "/openApi/swap/v2/user/positions"
 MINUTE = 60_000
 
 
+MIN_STOP_GAP = 0.001  # first distance from the current price a rejected stop is moved to
+STOP_TOO_CLOSE = re.compile(r"stop loss price should be (greater|lower|less|higher)", re.I)
+TOO_LARGE = re.compile(r"insufficient margin|maximum position value", re.I)
+
+
+def nearest_stop(stop: float, price: float, direction: int, gap: float) -> float:
+    """The stop, moved just far enough that the exchange takes it at this price."""
+    return min(stop, price * (1 - gap)) if direction > 0 else max(stop, price * (1 + gap))
+
+
+def smaller_qty(msg: str, qty: float) -> float:
+    """Half the quantity when the exchange finds the order too large, else 0.
+    The exchange minimum then holds through its own minimum message."""
+    return qty / 2 if TOO_LARGE.search(msg) else 0.0
+
+
 @dataclass
 class Lot:
     id: str
@@ -338,6 +354,18 @@ class CoreLive:
 
     def _place_protect(self, lot: Lot, is_sl: bool, price: float) -> str:
         r = self._order(self._protect_body(lot, is_sl, price), tries=10)
+        gap = MIN_STOP_GAP
+        for _ in range(4):
+            # the price has moved up to the stop: take the closest one the exchange accepts
+            if self.ok(r) or not is_sl or not STOP_TOO_CLOSE.search(str(r.get("msg") or "")):
+                break
+            now = self.price(lot.symbol)
+            if now <= 0:
+                break
+            price = nearest_stop(price, now, 1 if lot.side == "LONG" else -1, gap)
+            gap *= 2
+            lot.stop = price
+            r = self._order(self._protect_body(lot, is_sl, price), tries=10)
         if not self.ok(r):
             if "exceeded the limit" in str(r.get("msg") or "").lower():
                 self._stop_slots_full()
@@ -443,12 +471,18 @@ class CoreLive:
             if self.ok(r):
                 break
             # the exchange states what it will accept: follow it
-            low = re.search(r"minimum order amount is ([0-9.]+)", str(r.get("msg") or ""))
+            msg = str(r.get("msg") or "")
+            low = re.search(r"minimum order amount is ([0-9.]+)", msg)
+            less = smaller_qty(msg, float(body["quantity"]))
             if str(r.get("code")) == "101222" and self.lower_leverage(sym):  # leverage too high
                 pass
             elif low and float(low.group(1)) > float(body["quantity"]):
                 # the minimum follows the price, so add 1% headroom
                 body["quantity"] = self.fmt_qty(sym, float(low.group(1)) * 1.01)
+                qty = float(body["quantity"])
+            elif less and float(self.fmt_qty(sym, less)) > 0:
+                # too large for the margin or the position limit: go down towards the minimum
+                body["quantity"] = self.fmt_qty(sym, less)
                 qty = float(body["quantity"])
             else:
                 break

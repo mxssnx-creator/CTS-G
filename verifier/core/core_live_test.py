@@ -662,6 +662,16 @@ def margin_slot_sizing() -> None:
           and abs(Pulse.vol_mult(SimpleNamespace(volume_factor=0.5)) - 0.025) < 1e-9)
 
 
+def exchange_limits() -> None:
+    import core_live as c
+    check("a rejected stop moves to the closest accepted price", abs(c.nearest_stop(101.0, 102.0, -1, 0.001) - 102.102) < 1e-9
+          and abs(c.nearest_stop(99.0, 98.0, 1, 0.001) - 97.902) < 1e-9 and c.nearest_stop(105.0, 100.0, -1, 0.001) == 105.0)
+    check("a too large order is halved, other errors are not", c.smaller_qty("Insufficient margin", 8) == 4
+          and c.smaller_qty("The maximum position value for this leverage is 5000 USDT.", 8) == 4
+          and c.smaller_qty("position not exist", 8) == 0
+          and bool(c.STOP_TOO_CLOSE.search("Stop Loss price should be greater than the current price")))
+
+
 def core_ownership() -> None:
     core = cl.CoreLive.__new__(cl.CoreLive)
     core.lots, core.opening = {}, {("A-USDT", "LONG")}
@@ -794,6 +804,7 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    exchange_limits()
     lane_book_parity()
     lane_audit()
     lane_entries()
