@@ -586,6 +586,29 @@ class Pulse:
             used += float(pos.qty) * float(pos.entry) / lev
         return used
 
+    def block_add_fits(self, margin: float) -> bool:
+        """A Block add respects the half of the margin kept for the hourly
+        entries, like a new entry does."""
+        keep = float(self.overlay.get("coreHourMarginShare") or 0) if self.core_on else 0.0
+        return keep <= 0 or self.legacy_margin() + margin <= float(self.equity or 0) * (1 - min(keep, 0.95))
+
+    def renew_controls(self, pos: "Position") -> None:
+        """Stop and target for the new size, then drop the old, smaller ones;
+        left resting they pile up and can cut into a later position."""
+        fields = ("sl_oid", "tp_oid", "sec_sl_oid", "sec_tp_oid")
+        old = [str(getattr(pos, f, "") or "") for f in fields]
+        for f in fields:
+            setattr(pos, f, "")
+        pos.ctrl_verified = False
+        self.ctrl_skip.pop(f"sync:{pos.symbol}", None)
+        self.ctrl_skip.pop(pos.symbol, None)
+        self.ensure_controls(pos)
+        if real_oid(pos.sl_oid) or real_oid(pos.sec_sl_oid):  # never leave it bare
+            new = {str(getattr(pos, f, "") or "") for f in fields}
+            for oid in dict.fromkeys(old):
+                if real_oid(oid) and oid not in new:
+                    self.cancel_order(pos.symbol, oid)
+
     def legacy_holds(self, sym: str, side: str) -> bool:
         """A position, or an entry under way, of the original pipeline."""
         pos = (getattr(self, "open", None) or {}).get(sym)
@@ -3842,6 +3865,8 @@ class Pulse:
                     log(f"BLOCK skip {pos.symbol} n={row['blockCount']} margin {margin:.3f} avail {self.available:.3f}")
                     self.skip_log[key] = now
                 continue
+            if not self.block_add_fits(margin):
+                continue
             order_side = "BUY" if pos.side == "LONG" else "SELL"
             cid = self.cid("b", pos=pos)
             r = self.api.post(
@@ -3897,11 +3922,7 @@ class Pulse:
             pos.notional = pos.qty * pos.entry
             self.available = max(0.0, self.available - margin)
             if getattr(self, "control_orders", True):
-                pos.sl_oid = pos.tp_oid = pos.sec_sl_oid = pos.sec_tp_oid = ""
-                pos.ctrl_verified = False
-                self.ctrl_skip.pop(f"sync:{pos.symbol}", None)
-                self.ctrl_skip.pop(pos.symbol, None)
-                self.ensure_controls(pos)
+                self.renew_controls(pos)
             self.block_last_emit = time.time()
             emitted += 1
             self.save_open_book()

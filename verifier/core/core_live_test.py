@@ -391,6 +391,25 @@ def both_pipelines() -> None:
           and p.legacy_holds("B-USDT", "SHORT") and not p.legacy_holds("B-USDT", ""))
 
 
+def block_adds() -> None:
+    from pulse_trader import Pulse
+    p = Pulse.__new__(Pulse)
+    p.overlay, p.core_on, p.equity, p.lev_map = {"coreHourMarginShare": 0.5}, True, 2.0, {"A": 50}
+    p.open = {"A": SimpleNamespace(symbol="A", side="LONG", qty=20.0, entry=2.0)}  # margin 0.8
+    check("a Block add stays inside the margin half", p.block_add_fits(0.2) and not p.block_add_fits(0.21))
+    cancelled = []
+    p.ctrl_skip = {}
+    p.cancel_order = lambda s, oid, cid="": cancelled.append(oid)
+    pos = SimpleNamespace(symbol="A", sl_oid="111111111", tp_oid="222222222", sec_sl_oid="", sec_tp_oid="", ctrl_verified=True)
+    p.ensure_controls = lambda x: (setattr(x, "sl_oid", "333333333"), setattr(x, "tp_oid", "444444444"))
+    p.renew_controls(pos)
+    check("new stops replace the old ones", sorted(cancelled) == ["111111111", "222222222"], str(cancelled))
+    cancelled.clear()
+    p.ensure_controls = lambda x: None  # the new stop could not be placed
+    p.renew_controls(pos)
+    check("the old stop stays while there is no new one", not cancelled)
+
+
 def outbreak_filter() -> None:
     import coord_engine as co
     c = co.Coordinator()
@@ -542,6 +561,7 @@ if __name__ == "__main__":
     lane_order_path()
     both_pipelines()
     outbreak_filter()
+    block_adds()
     timeframe_confirmation()
     micro_base_floor()
     micro_coordination()
