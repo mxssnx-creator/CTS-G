@@ -13,6 +13,7 @@ the market's direction, and the settings were chosen on this data; there is no f
 """
 from __future__ import annotations
 
+import bisect
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -141,7 +142,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
 
     A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
     coin before it. `tape` collects every closed result of the book as
-    (exit, set, coin, side, net), the record Block is judged on."""
+    (exit, set, coin, side, net, entry); Block is judged on the first five."""
     rows: Dict[tuple, List[tuple]] = {}
     lane = book["lane"]
     for sym, b in bars.items():
@@ -191,7 +192,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         net = np.array([n for _, n in closed], dtype=np.float64)
         if tape is not None:
             name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
-            tape.extend((x, name, sym, side, n) for _, sym, x, n, _ in got if x is not None)
+            tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
         for t, sym, x, n, price in got:
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
@@ -225,15 +226,21 @@ RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.27,
 
 
 def relate_record(tape: list) -> List[float]:
-    """The book's results that followed a loss of the same Set on the same coin,
-    in close order. `tape` is the one `entries` collects."""
-    lost: Dict[tuple, bool] = {}
-    out: List[float] = []
-    for x, name, sym, _, n in sorted(tape):
-        if lost.get((name, sym)):
-            out.append(n)
-        lost[(name, sym)] = n <= 0
-    return out
+    """The book's results whose entry followed a loss of the same Set on the
+    same coin, in close order. Only what was closed at the entry counts, the
+    same view the live raise has. `tape` is the one `entries` collects."""
+    closes: Dict[tuple, List[tuple]] = {}
+    for row in tape:
+        closes.setdefault((row[1], row[2]), []).append((row[0], row[5], row[4]))
+    out: List[tuple] = []
+    for got in closes.values():
+        got.sort()
+        exits = [x for x, _, _ in got]
+        for x, entry, n in got:
+            k = bisect.bisect_right(exits, entry)
+            if k and got[k - 1][2] <= 0:
+                out.append((x, n))
+    return [n for _, n in sorted(out)]
 
 
 def relate_mult(record: List[float], nets: List[float]) -> float:

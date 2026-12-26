@@ -145,7 +145,8 @@ class LaneRunner:
             if not mine:
                 continue
             past = [t for t in tape if t[0] <= now]
-            block = ce.BlockOverall(replace(self.cfg, block_enabled=True), [], past) if book.get("block") else None
+            block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], [t[:5] for t in past])
+                     if book.get("block") else None)
             record = lane_book.relate_record(past) if book.get("relate") else []
             for c in mine:
                 key = (c.symbol, c.set.id)

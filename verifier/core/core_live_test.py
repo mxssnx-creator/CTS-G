@@ -438,9 +438,9 @@ def lane_entries() -> None:
     c = cl.candidate(rows[-1], 0.001)
     now = rows[-1]["t"]
     key = rows[-1]["set"]
-    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002) for i in range(40)]
+    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002, now - 1001 - i) for i in range(40)]
     run._block([c], [[rows[-1]]], [won], now)
-    lost_tape = [(t, k, s, d, -0.002) for t, k, s, d, _ in won]
+    lost_tape = [(t, k, s, d, -0.002, e) for t, k, s, d, _, e in won]
     up = run.mult[("A-USDT", c.set.id)]
     run._block([c], [[rows[-1]]], [lost_tape], now)
     check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0)
@@ -450,10 +450,12 @@ def lane_entries() -> None:
           and lane_book.relate_mult([0.002] * 40, [-0.002, -0.002, -0.002]) == 2.0
           and lane_book.relate_mult([0.002] * 40, [-0.002, 0.002]) == 1.0
           and lane_book.relate_mult([-0.002] * 40, [-0.002]) == 1.0 and record == [])
+    overlap = [(10, "s", "A", 1, -0.01, 1), (20, "s", "A", 1, 0.02, 5), (30, "s", "A", 1, 0.03, 25), (40, "s", "A", 1, 0.04, 15)]
+    check("Relate counts a result only if the loss was known at its entry", lane_book.relate_record(overlap) == [0.04])
     for flags, want in (({"block": True}, "block"), ({"relate": True}, "relate"), ({"block": True, "relate": True}, "both")):
         run.books = [dict(micro, **flags)]
         run.related = {("A-USDT", c.set.id): [-0.002]}
-        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002) for i in range(200)]
+        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002, now - 5001 + i) for i in range(200)]
         run._block([c], [[rows[-1]]], [mixed], now)
         got = run.mult[("A-USDT", c.set.id)][0]
         check(f"volume with {want}", got == {"block": up[0], "relate": 1.5, "both": min(run.cfg.block_max_mult, up[0] * 1.5)}[want])
