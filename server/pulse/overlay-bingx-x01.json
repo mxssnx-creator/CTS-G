@@ -20,7 +20,7 @@
     "coreBaseCloses": 25,
     "coreBlockEnabled": false,
     "coreBlockMaxMult": 2.5,
-    "coreBlockMinLevel": 5,
+    "coreBlockMinLevel": 1,
     "coreBlockRatio": 0.25,
     "coreBlockWindow": 10,
     "coreEnabled": true,
