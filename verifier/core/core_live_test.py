@@ -264,6 +264,29 @@ def block_levels() -> None:
     check("losing relations never raise volume", ce.BlockOverall(cfg, [s]).multiplier(s, "AAA-USDT", 1) == (1.0, 0))
 
 
+def auto_floor() -> None:
+    """Each TP step's automatic floor is the one whose Sets earned most after
+    passing it; a step no floor makes profitable is switched off."""
+    cfg = ce.CoreConfig(auto_hours=24, long_hours=72, base_closes=25, windows=((10, 1.0),),
+                        auto_min_trades=20, auto_min_pf=1.05)
+    now = 200 * ce.HOUR_MS
+    ex = np.arange(1, 201) * ce.HOUR_MS
+
+    def tape(win: float, loss: float, later: float):
+        past = np.array([win if i % 2 == 0 else -loss for i in range(176)])
+        return np.concatenate([past, np.full(24, later)])
+
+    acc: dict = {}
+    ce._auto_add(acc, cfg, 4, ex, tape(0.004, 0.001, 0.002), now)   # PF 4 before, then wins
+    ce._auto_add(acc, cfg, 4, ex, tape(0.0022, 0.002, -0.002), now)  # PF 1.1 before, then loses
+    got = ce.auto_floors(acc, cfg)[4]
+    check("the automatic floor leaves out the Sets that lost afterwards", got["on"] and got["floor"] > 1.1 + 1e-9
+          and ce.passes_auto({got["samples"]: 4.0}, got) and not ce.passes_auto({got["samples"]: 1.1}, got), str(got))
+    bad: dict = {}
+    ce._auto_add(bad, cfg, 6, ex, tape(0.004, 0.001, -0.002), now)
+    check("a TP step that only lost afterwards is switched off", not ce.auto_floors(bad, cfg)[6]["on"])
+
+
 def evaluation_is_causal() -> None:
     """Floors, sample counts, holds and pauses come only from candles before now."""
     b = synth(6000, 11)
@@ -628,6 +651,7 @@ if __name__ == "__main__":
     exec_end_lanes()
     blocked_orders()
     pauses()
+    auto_floor()
     evaluation_is_causal()
     hourly_lot()
     no_lookahead()
