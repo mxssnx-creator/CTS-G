@@ -30,6 +30,7 @@ class LaneRunner:
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
+        self.max_stack = 3  # lots per coin and side, over all Sets
         self.cost = lane_book.COST
         self.bars: Dict[str, sc.Bars] = {}
         self._thread: Optional[threading.Thread] = None
@@ -48,6 +49,7 @@ class LaneRunner:
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
+        self.max_stack = max(0, int(cfg.get("maxStack", 3)))  # 0 = unlimited
         self.cost = cost
 
     def _fetch(self, symbol: str) -> None:

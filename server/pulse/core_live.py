@@ -915,10 +915,21 @@ class CoreLive:
         held = {(l.symbol, l.set_id) for l in mine}
         todo = [c for c in due if (c.symbol, c.set.id) not in held and time.time() >= self.cool.get(c.symbol, 0)
                 and (c.symbol, "LONG" if c.dir > 0 else "SHORT") not in self.foreign]
+        # Sets stack on a coin, up to the limit; the rest of the room goes to
+        # other coins
+        stack: Dict[Tuple[str, str], int] = {}
+        for l in mine:
+            stack[(l.symbol, l.side)] = stack.get((l.symbol, l.side), 0) + 1
+        spread = []
         for c in todo:
+            k = (c.symbol, "LONG" if c.dir > 0 else "SHORT")
+            if self.lane.max_stack and stack.get(k, 0) >= self.lane.max_stack:
+                continue
+            stack[k] = stack.get(k, 0) + 1
+            spread.append(c)
             if c.symbol in self.lane.bars:
                 self.bars[c.symbol] = self.lane.bars[c.symbol]
-        todo = todo[: self.room()]
+        todo = spread[: self.room()]
         self.log(f"LANE entries: {len(todo)} due ({len(mine)} open)")
         self._each("open", self.open_lot, todo)
 

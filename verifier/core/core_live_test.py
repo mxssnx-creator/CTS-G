@@ -454,6 +454,21 @@ def recovery() -> None:
         core.close()
 
 
+def lane_stacking() -> None:
+    """Sets stack on a coin and side only up to the limit."""
+    import core_lane as cl
+    with tempfile.TemporaryDirectory() as d:
+        ex, closed = FakeExchange(), []
+        core = make(ex, os.path.join(d, "lots.json"), closed)
+        cands = [cl.candidate({"set": f"axis@5m:fade|s{s}|L", "symbol": "AAA-USDT", "side": 1, "step": s, "t": 1}, 0.001)
+                 for s in (6, 8, 10, 12, 15)]
+        core.lane.enabled, core.lane.symbols, core.lane.max_stack = True, ["AAA-USDT"], 3
+        core.lane.tick = lambda now: cands
+        core.enter_lane(True)
+        check("no more than the stack limit on one coin and side", len(core.lots) == 3, str(len(core.lots)))
+        core.close()
+
+
 def both_pipelines() -> None:
     from pulse_trader import Pulse
     p = Pulse.__new__(Pulse)
@@ -640,6 +655,7 @@ if __name__ == "__main__":
     lane_entries()
     lane_order_path()
     recovery()
+    lane_stacking()
     both_pipelines()
     outbreak_filter()
     block_adds()
