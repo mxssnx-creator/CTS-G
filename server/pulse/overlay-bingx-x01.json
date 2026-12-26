@@ -24,6 +24,7 @@
     "coreBlockRatio": 0.25,
     "coreBlockWindow": 10,
     "coreEnabled": true,
+  "legacyAlongside": true,
     "coreHistoryMin": 7200,
     "coreLanes": [
         1,

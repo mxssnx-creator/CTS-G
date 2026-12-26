@@ -431,6 +431,14 @@ def rss_mb() -> float:
         return 0.0
 
 
+def interleave(first: List[Any], second: List[Any]) -> List[Any]:
+    """first[0], second[0], first[1], second[1], ... then the longer rest."""
+    out: List[Any] = []
+    for i in range(max(len(first), len(second))):
+        out.extend(x[i] for x in (first, second) if i < len(x))
+    return out
+
+
 def redis_hget(field: str) -> str:
     p = subprocess.run(["redis-cli", "HGET", REDIS_CONN, field], capture_output=True, text=True)
     return (p.stdout or "").strip()
@@ -563,6 +571,17 @@ class Closed:
 
 class Pulse:
     core_on = False
+
+    @property
+    def legacy_on(self) -> bool:
+        """The original pipeline (General and Signals progress, Axis, Block)
+        opens positions: without the core, or beside it on request."""
+        return not self.core_on or bool((getattr(self, "overlay", None) or {}).get("legacyAlongside"))
+
+    def legacy_holds(self, sym: str, side: str) -> bool:
+        """A position, or an entry under way, of the original pipeline."""
+        pos = (getattr(self, "open", None) or {}).get(sym)
+        return (pos is not None and pos.side == side) or (sym, side) in getattr(self, "_legacy_opening", ())
     core: Optional["CoreLive"] = None
     _core_contracts_ts = 0.0
 
@@ -2577,6 +2596,16 @@ class Pulse:
         return None
 
     def place(self, sym: str, direction: int, reason: str, conf: float) -> None:
+        mark = (sym, "LONG" if direction > 0 else "SHORT")
+        if not hasattr(self, "_legacy_opening"):
+            self._legacy_opening = set()
+        self._legacy_opening.add(mark)
+        try:
+            self._place(sym, direction, reason, conf)
+        finally:
+            self._legacy_opening.discard(mark)
+
+    def _place(self, sym: str, direction: int, reason: str, conf: float) -> None:
         if self.entries_blocked():
             return
         if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
@@ -2647,6 +2676,14 @@ class Pulse:
             trail_key, trail_arm, trail_give = trail_st.trail_key, trail_st.trail_arm, trail_st.trail_give
             trail_set_id = trail_st.id
             trail_idx = int(getattr(trail_st, "idx", -1))
+        if self.core_on:
+            # one owner per coin and side, and the margin kept for the hourly
+            # entries stays free
+            if self.core_holds(sym, side):
+                return
+            keep = float(self.overlay.get("coreHourMarginShare") or 0)
+            if keep > 0 and float(self.available or 0) - margin < float(self.equity or 0) * min(keep, 0.95):
+                return
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(
             base_sl=SL_PCT, base_tp=TP_PCT, sl_min=self.sl_min, sl_max=self.sl_max,
@@ -3511,6 +3548,8 @@ class Pulse:
         c = self._core_contract(sym)
         if not c or px <= 0:
             return 0.0
+        if self.legacy_holds(sym, getattr(self.core, "sizing_side", "")):
+            return 0.0  # the original pipeline has this coin and side
         lev = max(1, int(self.lev_map.get(sym) or self.leverage_for(c)))
         notional = self._core_notional(lev)
         # the unit is the intended amount, never under the exchange minimum; Block
@@ -3631,7 +3670,7 @@ class Pulse:
             )
         if self.core is not None:
             self.core.load(self.overlay)
-        if self.core_on:
+        if not self.legacy_on:
             self.sets.enabled = False  # the core evaluates the Sets
 
     def _core_loop(self) -> None:
@@ -3682,7 +3721,7 @@ class Pulse:
 
     def maybe_block_adds(self) -> None:
         """CTS Block Live: add-on only against an existing same-side parent."""
-        if self.core_on or self.halted or not self.block.enabled or not self.strat_block:
+        if not self.legacy_on or self.halted or not self.block.enabled or not self.strat_block:
             return
         if self.entries_blocked():
             return
@@ -4113,8 +4152,9 @@ class Pulse:
         return tagged if tagged else []
 
     def maybe_entries(self) -> None:
-        # With the strategy core on, core_live is the only entry engine.
-        if self.core_on or self.halted:
+        # With the strategy core on, core_live is the only entry engine,
+        # unless the original pipeline runs beside it.
+        if not self.legacy_on or self.halted:
             return
         rows = self.strategy_closes()
         consec = 0
@@ -4145,6 +4185,7 @@ class Pulse:
         slot_cap = self.coord.slot_cap(MAX_OPEN, metrics.get("last15Ratio", metrics.get("lastPf", 1.0)))
         ranked: List[Tuple[float, str, int, str]] = []
         best: Dict[str, Tuple[float, str, int, str]] = {}
+        general: Dict[str, Tuple[float, str, int, str]] = {}
         if self.strat_ind and bool(self.indications.settings.get("enabled")):
             for s in SYMBOLS:
                 if s in self.open:
@@ -4174,10 +4215,10 @@ class Pulse:
                 d, why, conf = self.score(s)
                 if d == 0:
                     continue
-                cur = best.get(s)
-                if not cur or conf > cur[0]:
-                    best[s] = (conf, s, d, f"gen:{why}")
-        ranked = sorted(best.values(), reverse=True)
+                general[s] = (conf, s, d, f"gen:{why}")
+        # General and Signals progress independently: each has its own ranking
+        # and they take turns, so neither crowds the other out
+        ranked = interleave(sorted(general.values(), reverse=True), sorted(best.values(), reverse=True))
         intern = {}
         intern_any = False
         for pack in ("indications", "general"):
@@ -5254,7 +5295,7 @@ class Pulse:
 
     def _hist_loop(self) -> None:
         while not self._hist_stop:
-            if self.core_on:  # core_live keeps its own candles and evaluation
+            if not self.legacy_on:  # core_live keeps its own candles and evaluation
                 time.sleep(2.0)
                 continue
             try:
@@ -5307,7 +5348,7 @@ class Pulse:
                     self.refresh_balance()
                 self.refresh_klines()
                 self.refresh_vol1h()
-                if not self.core_on:
+                if self.legacy_on:
                     self.process_indications()
                 self.update_regime()
             except Exception:

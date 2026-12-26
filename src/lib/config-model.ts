@@ -143,6 +143,7 @@ export type PulseOverlay = {
   coreAutoPf: boolean;
   coreAutoHours: number;
   coreAutoMinPf: number;
+  legacyAlongside: boolean;
   coreMicroStepMax: number;
   coreMicroBasePf: number;
   coreConfirmTfs: number[];
@@ -321,7 +322,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreAutoPf: true,
   coreAutoHours: 24,
   coreAutoMinPf: 1.05,
-  coreMicroStepMax: 3,
+  legacyAlongside: false,
+  coreMicroStepMax: 3.5,
   coreMicroBasePf: 1.27,
   coreConfirmTfs: [5, 15, 60],
   coreConfirmStepMax: 8,

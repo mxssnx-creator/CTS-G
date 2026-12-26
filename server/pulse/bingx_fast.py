@@ -33,6 +33,8 @@ except Exception:
             raw = raw.decode()
         return json.loads(raw)
 
+from concurrent.futures import ThreadPoolExecutor
+
 try:
     import asyncio
 except Exception:
@@ -443,7 +445,11 @@ class FastBingX:
     def gather_public(self, reqs: List[Tuple[str, Dict[str, Any]]], timeout: float = 4.2) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
         self.stats["rest"] += len(reqs)
         self.stats["asyncN"] += len(reqs)
-        rows = self.bridge.gather(reqs, timeout=timeout)
+        if self.bridge.ok:
+            rows = self.bridge.gather(reqs, timeout=timeout)
+        else:  # no async client (httpx missing): the same GETs on threads
+            with ThreadPoolExecutor(max_workers=8, thread_name_prefix="bx-gather") as pool:
+                rows = list(pool.map(lambda r: (r[0], r[1], self.public(r[0], r[1])), reqs))
         snap = self.bridge.latency()
         if snap:
             self.stats["asyncP50"] = snap

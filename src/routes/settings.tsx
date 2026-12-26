@@ -688,7 +688,8 @@ function SettingsPage() {
                   <EnableSlider label="Auto PF floor per TP step" on={overlay.coreAutoPf} onChange={(v) => patch("coreAutoPf", v)} />
                   <Num label="Auto PF · forward sample" value={overlay.coreAutoHours} min={4} max={96} step={4} unit="h" onChange={(v) => patch("coreAutoHours", v)} />
                   <Num label="Auto PF · step needs" value={overlay.coreAutoMinPf} min={0.8} max={3} step={0.01} hint="Forward PF, else the step is off" onChange={(v) => patch("coreAutoMinPf", v)} />
-                  <Num label="Micro · up to TP step" value={overlay.coreMicroStepMax} min={0} max={8} step={1} hint="Thin RSI / PSAR / ADX settings · 0 = off" onChange={(v) => patch("coreMicroStepMax", v)} />
+                  <EnableSlider label="General and Signals progress beside the core" on={overlay.legacyAlongside} hint="the original pipeline with its Axis and Block" onChange={(v) => patch("legacyAlongside", v)} />
+                  <Num label="Micro · up to TP step" value={overlay.coreMicroStepMax} min={0} max={8} step={0.5} hint="Thin RSI / PSAR / ADX settings · 0 = off" onChange={(v) => patch("coreMicroStepMax", v)} />
                   <Num label="Micro · Base min PF" value={overlay.coreMicroBasePf} min={0.3} max={1.5} step={0.05} hint="Only Micro; later stages keep their floors" onChange={(v) => patch("coreMicroBasePf", v)} />
                   {[1, 2, 5, 15, 30, 60, 240].map((m) => (
                     <Toggle

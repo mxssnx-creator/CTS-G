@@ -376,6 +376,26 @@ def lane_order_path() -> None:
         core.close()
 
 
+def both_pipelines() -> None:
+    from pulse_trader import Pulse
+    p = Pulse.__new__(Pulse)
+    p.overlay, p.core_on, p.open, p._legacy_opening = {}, True, {"A-USDT": SimpleNamespace(side="LONG")}, {("B-USDT", "SHORT")}
+    off = p.legacy_on
+    p.overlay = {"legacyAlongside": True}
+    check("the original pipeline runs beside the core only on request", not off and p.legacy_on)
+    from pulse_trader import interleave
+    check("General and Signals take turns", interleave(["g1", "g2", "g3"], ["s1"]) == ["g1", "s1", "g2", "g3"])
+    check("its positions and entries under way are its own", p.legacy_holds("A-USDT", "LONG") and not p.legacy_holds("A-USDT", "SHORT")
+          and p.legacy_holds("B-USDT", "SHORT") and not p.legacy_holds("B-USDT", ""))
+
+
+def outbreak_filter() -> None:
+    import coord_engine as co
+    c = co.Coordinator()
+    bars = lambda r: [(100.0, 100.0 + r, 100.0, 100.0, 1.0)] * 12
+    check("the noise filter reads its percentage", c.outbreak_ok(bars(0.2)) and not c.outbreak_ok(bars(0.02)))
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -518,6 +538,8 @@ if __name__ == "__main__":
     lane_book_parity()
     lane_entries()
     lane_order_path()
+    both_pipelines()
+    outbreak_filter()
     timeframe_confirmation()
     micro_base_floor()
     micro_coordination()

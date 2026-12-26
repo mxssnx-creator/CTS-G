@@ -492,7 +492,7 @@ class LaneSet:
 
 # --------------------------------------------------------------------- exits
 
-STEPS_DEFAULT: Tuple[int, ...] = (1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 21, 29, 40, 55)
+STEPS_DEFAULT: Tuple[float, ...] = (1, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12, 15, 21, 29, 40, 55)
 SL_RATIOS_DEFAULT: Tuple[float, ...] = (0.6, 1.0, 1.5, 2.5)
 # name: (take profit on, arm as share of TP, give-back as share of TP)
 TRAILS: Dict[str, Tuple[bool, float, float]] = {

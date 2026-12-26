@@ -135,7 +135,8 @@ class Coordinator:
             w = bars[-n:]
             hi = max(b[1] for b in w)
             lo = min(b[2] for b in w)
-            if (hi - lo) / last >= self.noise:
+            # `noise` is a percentage: 0.05 = a range of 0.05 % of the price
+            if (hi - lo) / last >= self.noise / 100.0:
                 hits += 1
         return hits >= 1
 

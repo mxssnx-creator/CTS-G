@@ -62,7 +62,7 @@ class CoreConfig:
     windows: Tuple[Tuple[int, float], ...] = ((10, 1.15), (25, 1.15), (50, 1.1))
     long_hours: int = 72
     # (name, first step, last step, long-window PF floor)
-    ranges: Tuple[Tuple[str, int, int, float], ...] = (("micro", 1, 3, 1.27), ("short", 4, 6, 1.20), ("medium", 8, 15, 1.25), ("long", 21, 70, 1.30))
+    ranges: Tuple[Tuple[str, int, int, float], ...] = (("micro", 1, 3.5, 1.27), ("short", 4, 6, 1.20), ("medium", 8, 15, 1.25), ("long", 21, 70, 1.30))
     sub_share: float = 0.5
     min_green: float = 0.5
     base_closes: int = 25
@@ -89,7 +89,7 @@ class CoreConfig:
     axis_min_pf: float = 1.0
     # short TP steps lose after costs except for these (scripts/sim/research_steps.py)
     # Micro: thin RSI / PSAR / ADX settings, traded only on TP steps up to this
-    micro_step_max: int = 3  # 0 = off
+    micro_step_max: float = 3.5  # 0 = off
     # Micro's own Base floor; with the trend check 1.27 read best on the worst
     # of three periods (below 1 only helped without the check)
     micro_base_pf: float = 1.27
@@ -141,8 +141,10 @@ class CoreConfig:
         c.min_step = num("coreMinStep", c.min_step, 1, 60, int)
         raw_steps = ov.get("coreSteps")
         if isinstance(raw_steps, list) and raw_steps:
-            c.steps = tuple(sorted({max(1, min(70, int(x))) for x in raw_steps}))
-        c.micro_step_max = num("coreMicroStepMax", c.micro_step_max, 0, 8, int)
+            # whole steps stay ints, so their Set ids do not change
+            got = {max(1.0, min(70.0, round(float(x) * 2) / 2)) for x in raw_steps}
+            c.steps = tuple(sorted(int(x) if x == int(x) else x for x in got))
+        c.micro_step_max = num("coreMicroStepMax", c.micro_step_max, 0, 8)
         c.micro_base_pf = num("coreMicroBasePf", c.micro_base_pf, 0.3, 1.5)
         tfs = ov.get("coreConfirmTfs")
         if isinstance(tfs, list):  # [] = no confirmation
@@ -163,7 +165,7 @@ class CoreConfig:
         c.long_hours = num("coreLongHours", c.long_hours, 6, 336, int)
         raw_g = ov.get("coreRanges")
         if isinstance(raw_g, list) and raw_g:
-            c.ranges = tuple((str(n), int(a), int(z), max(0.5, min(5.0, float(p)))) for n, a, z, p in raw_g)
+            c.ranges = tuple((str(n), float(a), float(z), max(0.5, min(5.0, float(p)))) for n, a, z, p in raw_g)
         c.min_green = num("coreMinGreen", c.min_green, 0.0, 1.0)
         c.base_closes = num("coreBaseCloses", c.base_closes, 5, 500, int)
         c.sub_share = num("coreSubShare", c.sub_share, 0.0, 1.0)
