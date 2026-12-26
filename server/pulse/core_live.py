@@ -186,6 +186,7 @@ class CoreLive:
         self.cfg = ce.CoreConfig.from_overlay(overlay)
         self.minute_on = bool(overlay.get("coreMinuteSets", True))
         self.hour.load(overlay, self.cfg.cost)
+        self.lane.cfg = self.cfg  # Axis and Block of the Micro books
         self.lane.load(overlay, self.cfg.cost)
 
     def load_state(self) -> None:
@@ -413,7 +414,8 @@ class CoreLive:
         if px <= 0:
             return None
         lane = s.id.startswith(cl.PREFIX)
-        mult, level = (volume, 0) if entry_hour else (1.0, 0) if lane else self.block().multiplier(s, sym, cand.dir)
+        mult, level = ((volume, 0) if entry_hour else self.lane.mult.get((sym, s.id), (1.0, 0)) if lane
+                       else self.block().multiplier(s, sym, cand.dir))
         if not entry_hour and not lane:
             mult *= self._lane_volume.get((sym, s.id), 1)
         with self._size_lock:
@@ -921,16 +923,25 @@ class CoreLive:
         for l in mine:
             stack[(l.symbol, l.side)] = stack.get((l.symbol, l.side), 0) + 1
         spread = []
+        open_n = Counter(l.set_id for l in mine)  # Axis: positions of one Set across coins
+        stopped: Counter = Counter()
         for c in todo:
             k = (c.symbol, "LONG" if c.dir > 0 else "SHORT")
             if self.lane.max_stack and stack.get(k, 0) >= self.lane.max_stack:
                 continue
+            nets = self.lane.nets.get((c.symbol, c.set.id))
+            why = ce.axis_block(self.cfg, nets, open_n[c.set.id]) if nets is not None else ""
+            if why:
+                stopped[why] += 1
+                continue
+            open_n[c.set.id] += 1
             stack[k] = stack.get(k, 0) + 1
             spread.append(c)
             if c.symbol in self.lane.bars:
                 self.bars[c.symbol] = self.lane.bars[c.symbol]
         todo = spread[: self.room()]
-        self.log(f"LANE entries: {len(todo)} due ({len(mine)} open)")
+        self.log(f"LANE entries: {len(todo)} due ({len(mine)} open)"
+                 + (f", Axis held {dict(stopped)}" if stopped else ""))
         self._each("open", self.open_lot, todo)
 
     def enter_hour(self, allow: bool) -> None:

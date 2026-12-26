@@ -13,7 +13,7 @@ the market's direction, and the settings were chosen on this data; there is no f
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -91,8 +91,13 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
     return raw
 
 
-def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK) -> List[Dict[str, Any]]:
-    """Every gated entry in the candles. `net` is None while it is still open."""
+def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
+            tape: Optional[list] = None) -> List[Dict[str, Any]]:
+    """Every gated entry in the candles. `net` is None while it is still open.
+
+    A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
+    coin before it. `tape` collects every closed result of the book as
+    (exit, set, coin, side, net), the record Block is judged on."""
     rows: Dict[tuple, List[tuple]] = {}
     lane = book["lane"]
     for sym, b in bars.items():
@@ -133,6 +138,9 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         closed = sorted((x, n) for _, _, x, n, _ in got if x is not None)
         ex = np.array([x for x, _ in closed], dtype=np.int64)
         net = np.array([n for _, n in closed], dtype=np.float64)
+        if tape is not None:
+            name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
+            tape.extend((x, name, sym, side, n) for _, sym, x, n, _ in got if x is not None)
         for t, sym, x, n, price in got:
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
@@ -149,8 +157,41 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
                             "lane": lane, "ratio": book["ratio"],
                             "trail": book["trail"] if step >= TRAIL_MIN_STEP else "off"})
+                if book.get("axis") or book.get("relate"):
+                    out[-1]["nets"] = net[max(0, k - 60):k].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out
+
+
+# Relate: after a loss a Set's next order on that coin is larger, 1.5x after
+# one loss and 2x from two on. Its auto rule: only while the book's results
+# that followed a loss read PF >= 1.27 over the newest 200 (at least 30)
+RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_N, RELATE_MIN = 0.5, 2.0, 1.27, 200, 30
+
+
+def relate_record(tape: list) -> List[float]:
+    """The book's results that followed a loss of the same Set on the same coin,
+    in close order. `tape` is the one `entries` collects."""
+    lost: Dict[tuple, bool] = {}
+    out: List[float] = []
+    for x, name, sym, _, n in sorted(tape):
+        if lost.get((name, sym)):
+            out.append(n)
+        lost[(name, sym)] = n <= 0
+    return out
+
+
+def relate_mult(record: List[float], nets: List[float]) -> float:
+    run = 0
+    for n in reversed(nets):
+        if n > 0:
+            break
+        run += 1
+    tail = record[-RELATE_N:]
+    if not run or len(tail) < RELATE_MIN:
+        return 1.0
+    win, loss = sum(n for n in tail if n > 0), -sum(n for n in tail if n <= 0)
+    return min(RELATE_MAX, 1.0 + RELATE_STEP * run) if win > 0 and win >= RELATE_PF * loss else 1.0
 
 
 def pf(rows: List[Dict[str, Any]]) -> float:

@@ -428,6 +428,38 @@ def lane_entries() -> None:
     bar = {"A-USDT": sc.Bars(n, close, close * 1.001, close * 0.999, close, np.ones(3000))}
     got = lane_book.entries(bar, book=dict(lane_book.BOOKS[0], steps=(1, 4), windows=(), min=0, inds=("move",)))
     check("trailing starts at TP step 4", {(e["step"], e["trail"]) for e in got} == {(1, "off"), (4, "only")})
+    micro = lane_book.MICRO_LOW[0]
+    rec: list = []
+    rows = lane_book.entries(bar, book=dict(micro, windows=(), min=0, axis=True), tape=rec)
+    check("Micro entries carry their Set's earlier closes for Axis",
+          bool(rows) and all(x["nets"] == [t[4] for t in sorted(rec) if t[1] == x["set"] and t[0] <= x["t"]][-60:] for x in rows[-20:]))
+    run = cl.LaneRunner(None, lambda *_: None)
+    run.books = [dict(micro, block=True)]
+    c = cl.candidate(rows[-1], 0.001)
+    now = rows[-1]["t"]
+    key = rows[-1]["set"]
+    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002) for i in range(40)]
+    run._block([c], [[rows[-1]]], [won], now)
+    lost_tape = [(t, k, s, d, -0.002) for t, k, s, d, _ in won]
+    up = run.mult[("A-USDT", c.set.id)]
+    run._block([c], [[rows[-1]]], [lost_tape], now)
+    check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0)
+    record = lane_book.relate_record(won)
+    check("Relate raises after a loss only while its record earns",
+          lane_book.relate_mult([0.002] * 40, [0.002, -0.002]) == 1.5
+          and lane_book.relate_mult([0.002] * 40, [-0.002, -0.002, -0.002]) == 2.0
+          and lane_book.relate_mult([0.002] * 40, [-0.002, 0.002]) == 1.0
+          and lane_book.relate_mult([-0.002] * 40, [-0.002]) == 1.0 and record == [])
+    for flags, want in (({"block": True}, "block"), ({"relate": True}, "relate"), ({"block": True, "relate": True}, "both")):
+        run.books = [dict(micro, **flags)]
+        run.related = {("A-USDT", c.set.id): [-0.002]}
+        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002) for i in range(200)]
+        run._block([c], [[rows[-1]]], [mixed], now)
+        got = run.mult[("A-USDT", c.set.id)][0]
+        check(f"volume with {want}", got == {"block": up[0], "relate": 1.5, "both": min(run.cfg.block_max_mult, up[0] * 1.5)}[want])
+    run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
+    check("Axis, Block and Relate switch separately on every book",
+          all((b["axis"], b["block"], b["relate"]) == (True, True, False) for b in run.books) and len(run.books) == 5)
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

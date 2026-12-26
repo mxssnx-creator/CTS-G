@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from itertools import zip_longest
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -26,12 +27,17 @@ class LaneRunner:
         self.market, self.log = market, log
         self.enabled = False
         self.books: List[Dict[str, Any]] = list(lane_book.BOOKS)
+        self.flags = {"axis": True, "block": False, "relate": False}
         self.symbols: List[str] = []
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
         self.max_stack = 3  # lots per coin and side, over all Sets
         self.cost = lane_book.COST
+        self.cfg = ce.CoreConfig()
+        self.nets: Dict[Tuple[str, str], List[float]] = {}  # Axis: closes of a due entry's Set
+        self.mult: Dict[Tuple[str, str], Tuple[float, int]] = {}  # Block/Relate: volume and Block level
+        self.related: Dict[Tuple[str, str], List[float]] = {}  # Relate: closes of a due entry's Set
         self.bars: Dict[str, sc.Bars] = {}
         self._thread: Optional[threading.Thread] = None
         self._due: List[ce.Candidate] = []
@@ -44,8 +50,11 @@ class LaneRunner:
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
         cfg = overlay.get("laneBook") or {}
         self.enabled = bool(cfg.get("enabled"))
-        self.books = (list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
-                      + ([lane_book.LIVE_LOW] if cfg.get("low") else []))
+        # three independent rules on every book, alone or together
+        self.flags = {k: bool(cfg.get(k, k == "axis")) for k in ("axis", "block", "relate")}
+        self.books = [dict(b, **self.flags) for b in
+                      list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -94,7 +103,12 @@ class LaneRunner:
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
-            per_book = [lane_book.entries(live, self.cost, book) for book in self.books]
+            per_book, blocks = [], []
+            for book in self.books:
+                tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
+                per_book.append(lane_book.entries(live, self.cost, book, tape))
+                blocks.append(tape)
+            self.nets, self.mult, self.related = {}, {}, {}
             # the lanes take turns, so a short margin never leaves one of them out
             for r in [x for turn in zip_longest(*per_book) for x in turn if x is not None]:
                 key = (r["symbol"], r["set"])
@@ -102,12 +116,39 @@ class LaneRunner:
                     continue
                 self._seen[key] = r["t"]
                 due.append(candidate(r, self.cost))
+                if "nets" in r:
+                    self.related[(r["symbol"], due[-1].set.id)] = r["nets"]
+                if self.flags["axis"] and "nets" in r:
+                    self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
+            self._block(due, per_book, blocks, now)
             self._due = due
             self.stats.update(coins=len(live), due=len(due), tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
+
+    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Optional[list]], now: int) -> None:
+        """Block and Relate volume of the due entries, from their own book's
+        closed results. Each works alone; together they multiply, up to the
+        Block ceiling."""
+        for book, rows, tape in zip(self.books, per_book, blocks):
+            if not tape:
+                continue
+            names = {r["set"] for r in rows}
+            mine = [c for c in due if c.set.id[len(PREFIX):] in names]
+            if not mine:
+                continue
+            past = [t for t in tape if t[0] <= now]
+            block = ce.BlockOverall(replace(self.cfg, block_enabled=True), [], past) if book.get("block") else None
+            record = lane_book.relate_record(past) if book.get("relate") else []
+            for c in mine:
+                key = (c.symbol, c.set.id)
+                mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
+                               if block else (1.0, 0))
+                if book.get("relate"):
+                    mult *= lane_book.relate_mult(record, self.related.get(key, []))
+                self.mult[key] = (min(mult, self.cfg.block_max_mult), level)
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""

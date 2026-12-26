@@ -281,7 +281,10 @@
     "coreBlockPerforming": 1.27,
     "coreMarginSlots": 58,
     "laneBook": {
-    "micro": false,
+    "micro": true,
+    "axis": true,
+    "block": true,
+    "relate": false,
     "maxStack": 3,
         "enabled": true, "low": true,
         "symbols": ["1000BONK-USDT", "1000PEPE-USDT", "4-USDT", "ATOM-USDT", "AUCTION-USDT", "BANANA-USDT", "BOME-USDT", "CFX-USDT", "CRV-USDT", "DOT-USDT", "DYM-USDT", "ENS-USDT", "FIL-USDT", "IMX-USDT", "JUP-USDT", "NEAR-USDT", "NOT-USDT", "ORDI-USDT", "PEOPLE-USDT", "RUNE-USDT", "SEI-USDT", "STX-USDT", "TAO-USDT", "XRP-USDT", "SKYAI-USDT", "ONDO-USDT", "ICNT-USDT", "DYDX-USDT", "PLAYSOUT-USDT", "TRB-USDT", "OP-USDT", "ENA-USDT", "WIF-USDT", "CORE-USDT", "FIGHTID-USDT", "ZIL-USDT", "ETHFI-USDT", "KAS-USDT", "TURBO-USDT", "ENSO-USDT"],
