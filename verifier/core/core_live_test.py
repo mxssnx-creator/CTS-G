@@ -360,6 +360,22 @@ def lane_entries() -> None:
           and not r.paused(lost[:29], now))
 
 
+def lane_order_path() -> None:
+    """A due lane signal ends as a market order with a stop behind it."""
+    import core_lane as cl
+    with tempfile.TemporaryDirectory() as d:
+        ex, closed = FakeExchange(), []
+        core = make(ex, os.path.join(d, "lots.json"), closed)
+        cand = cl.candidate({"set": "axis@5m:fade|s10|L", "symbol": "AAA-USDT", "side": 1, "step": 10, "t": 1}, 0.001)
+        core.lane.enabled, core.lane.symbols = True, ["AAA-USDT"]
+        core.lane.tick = lambda now: [cand]
+        core.enter_lane(True)
+        types = [o["type"] for o in ex.orders.values()]
+        check("a due lane signal opens a position with a stop", len(core.lots) == 1 and types.count("STOP_MARKET") == 1
+              and "LIMIT" not in types, f"{len(core.lots)} {types}")
+        core.close()
+
+
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
     t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
@@ -501,6 +517,7 @@ if __name__ == "__main__":
     margin_slot_sizing()
     lane_book_parity()
     lane_entries()
+    lane_order_path()
     timeframe_confirmation()
     micro_base_floor()
     micro_coordination()

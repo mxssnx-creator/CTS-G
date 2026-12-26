@@ -3477,12 +3477,15 @@ class Pulse:
             log(f"LEGACY released {sym} {pos.side}: held by core")
 
     def _core_contract(self, sym: str) -> Optional[Contract]:
-        """The hourly Sets trade coins outside the scan list: load on demand."""
+        """The hourly Sets and the lane book trade coins outside the scan list:
+        load on demand, all of them at once since a load waits 30 s for the next."""
         c = self.contracts.get(sym)
         if c is None and time.time() - self._core_contracts_ts > 30:
             self._core_contracts_ts = time.time()
             try:
-                want = set(SYMBOLS) | {sym} | set(self.core.hour.universe(SYMBOLS) if self.core else [])
+                want = set(SYMBOLS) | {sym}
+                if self.core:
+                    want |= set(self.core.hour.universe(SYMBOLS)) | set(self.core.lane.symbols)
                 self.contracts.update(load_contracts(want))
                 self.seed_lev_from_contracts()
             except Exception as exc:
