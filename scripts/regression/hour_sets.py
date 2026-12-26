@@ -588,6 +588,31 @@ def an_entry_never_runs_after_a_price_that_left():
     return got == want, f"(late, opened, opened once the price is back) {got}"
 
 
+def the_newest_signals_are_read_without_the_older_ones():
+    """last_states of every extra source equals the tail of the whole series, and takes no window sums of bars nobody asks for."""
+    import signal_sources as ss
+    rows = _history(9, 700, 2)
+    same, signals, sums, real = True, 0, [0, 0], ss.math
+    for data in rows.values():
+        for end in range(90, 700, 23):
+            t, o, h, l, c, v = map(list, zip(*data[max(0, end - 300):end]))
+            times = [x * 900000 for x in t]
+            for source in sorted(ss.EXTRA_SOURCES):
+                for name in ss.RANGES:
+                    whole = ss.states(c, source, name, h, l, v, o, times)
+                    for count in (1, 2, 9):
+                        same = same and ss.last_states(c, source, name, h, l, v, o, times, count) == whole[-count:]
+                    signals += any(whole[-9:])
+    t, o, h, l, c, v = map(list, zip(*rows["S0"][:300]))
+    for k, read in enumerate((ss.states, ss.last_states)):
+        ss.math = types.SimpleNamespace(**{x: getattr(real, x) for x in dir(real) if x != "fsum"}, fsum=lambda x, k=k: (sums.__setitem__(k, sums[k] + 1), real.fsum(x))[1])
+        try:
+            read(c, "trend-eff", "medium", h, l, v, o, t)
+        finally:
+            ss.math = real
+    return same and signals > 100 and sums[1] <= 2 < sums[0], f"equal {same}, {signals} tails with a signal, window sums of trend-eff {sums[0]} -> {sums[1]}"
+
+
 def a_restart_goes_on_from_the_kept_book():
     """The book kept on disk and read again after a gap gives the orders of a book that never stopped, without replaying; other settings, a torn file or too long a gap replay."""
     history = _history(5, 1300)
@@ -1636,6 +1661,7 @@ CHECKS = [
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
+    ("hour-sets.the-newest-signals-are-read-without-the-older-ones", the_newest_signals_are_read_without_the_older_ones),
     ("hour-sets.a-restart-goes-on-from-the-kept-book", a_restart_goes_on_from_the_kept_book),
     ("hour-sets.an-entry-never-runs-after-a-price-that-left", an_entry_never_runs_after_a_price_that_left),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),

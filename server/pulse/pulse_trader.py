@@ -7558,12 +7558,12 @@ class Pulse:
         while not self._hist_stop:
             try:
                 self.hours.configure(hour_live.for_account((getattr(self, "overlay", None) or {}).get("hourSets"), self.equity, self.hours.levels), cost_as_frac(self.position_cost_pct))
-                if self.hours.book.enabled:
-                    self.hours.tick(self._hour_symbols())
                 for tf, frame in self.hours.frames.items():
                     if frame.book.enabled and not (tf in threads and threads[tf].is_alive()):       # each frame on its own thread: a long history of one never holds another's candle
                         threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{tf}m", daemon=True)
                         threads[tf].start()
+                if self.hours.book.enabled:                                 # after the frames' threads: at a start the years of the hour would hold every one of them
+                    self.hours.tick(self._hour_symbols())
             except Exception:
                 self.hours.phase = "error"
                 self.last_error = traceback.format_exc()[-300:]

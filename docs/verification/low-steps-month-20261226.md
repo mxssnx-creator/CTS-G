@@ -38,3 +38,8 @@ the whole book 576 positions, PF 0.82, -132 % points instead of -10,845, drawdow
 The container restarted twice within the hour, and each time the 1-minute book replayed 14 days for 10 - 15 minutes with no entry. `HourLive` now keeps the finished book on disk every 15 minutes, never beside
 the orders of a new candle, and a start with the same settings, the same rules and less than 1,000 missed candles goes on from it (`_keep`, `_restore`; write 0.3 s, read 0.3 s for the 55 MB of the 1-minute book).
 Orders and lanes are those of a book that never stopped. Check `hour-sets.a-restart-goes-on-from-the-kept-book`, two mutants.
+
+## 4. Speed
+
+`signal_sources.last_states` built the whole series of an extra source for its newest two values; the window sums of older bars are not taken any more (66,744 comparisons on live candles equal, check
+`hour-sets.the-newest-signals-are-read-without-the-older-ones`). The hour book, 1,290 hours of 100 coins: 20.0 s -> 12.5 s. At a start the shorter books no longer wait for the hour's two years.
