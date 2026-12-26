@@ -52,6 +52,7 @@ PY
   fi
 fi
 python3 -c "import websocket" 2>/dev/null || python3 -m pip install --quiet --break-system-packages websocket-client
-PULSE_CONN=bingx-x01 PYTHONUNBUFFERED=1 nohup python3 -B server/pulse/pulse_trader.py >> "$DIR/x01_live.log" 2>&1 &
+# Its own order tag: another program trades this account and signs with Gx01, the tag this connection would take (2026-12-25: its position was adopted as ours).
+PULSE_ORDER_TAG="${PULSE_ORDER_TAG:-Gh01}" PULSE_CONN=bingx-x01 PYTHONUNBUFFERED=1 nohup python3 -B server/pulse/pulse_trader.py >> "$DIR/x01_live.log" 2>&1 &
 echo "x01 engine started (pid $!)"
 watchdog

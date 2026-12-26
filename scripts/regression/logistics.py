@@ -16,7 +16,7 @@ from common import PULSE, ROOT, Skip, git, overlay
 X01 = os.path.join(PULSE, "overlay-bingx-x01.json")
 X02 = os.path.join(PULSE, "overlay-bingx-x02.json")
 CONFIG_MODEL = os.path.join(ROOT, "src", "lib", "config-model.ts")
-PIN_WANT = "b6b016041c0d95f181aaacd014636931f5ff5a81"
+PIN_WANT = "014d9573f509a090d2aa60fe1eafb9687ad5b900"
 PIN_BASE = "b3a9ff3c60c72864ac5558f488d7e6991bb31d76"
 RESTORE_PATCH = os.path.join(ROOT, "restore", "pulse_trader.py.patch")
 
@@ -611,7 +611,25 @@ def x01_watchdog_keeps_the_engine_running_once_and_backs_off():
     return ok, f"starts logged {starts}, backoff {'backing off' in out}, second instance {second!r}, forbidden words {bad}"
 
 
+def tests_of_the_trader_have_their_own_directory():
+    """Every scripts/test_*.py that imports the trader names a private runtime directory first; without one its log lines land in a live engine's log."""
+    bad, seen = [], 0
+    folder = os.path.join(ROOT, "scripts")
+    for name in sorted(os.listdir(folder)):
+        if not (name.startswith("test_") and name.endswith(".py")):
+            continue
+        text = open(os.path.join(folder, name), encoding="utf-8").read()
+        at = re.search(r"^[ \t]*(import pulse_trader|from pulse_trader)", text, re.M)
+        if at:
+            seen += 1
+            if "CTSG_RUNTIME_DIR" not in text[:at.start()]:
+                bad.append(name)
+    runner = "CTSG_RUNTIME_DIR" in open(os.path.join(folder, "run-all-tests.mjs"), encoding="utf-8").read()
+    return seen >= 10 and not bad and runner, f"{seen} tests import the trader, without a private directory: {bad}; the runner sets one: {runner}"
+
+
 CHECKS = [
+    ("logistics.tests-of-the-trader-have-their-own-directory", tests_of_the_trader_have_their_own_directory),
     ("logistics.ensure-x01-script-is-idempotent-and-starts-only-x01", ensure_x01_script_is_idempotent_and_starts_only_x01),
     ("logistics.x01-watchdog-keeps-the-engine-running-once-and-backs-off", x01_watchdog_keeps_the_engine_running_once_and_backs_off),
     ("logistics.startup-controls-fail-closed", startup_controls_fail_closed_and_respect_disabled_lanes),

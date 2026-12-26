@@ -1,4 +1,4 @@
-import { stageGridOf, type StageGridConfig } from "./stage-grid.ts";
+import { stageGridOf, type StageGridConfig, type ExecEndConfig, type HourSetsConfig, execEndOf, hourSetsOf } from "./stage-grid.ts";
 import {relationalVolumeSettings,type RelationalVolumeRatios} from "../../shared/cts-volume/ratios.ts";
 import { DEFAULT_LAST_N_LANES, lastNLanes, type LastNLane } from "./lane-policy.ts";
 import { relateConfigs, type RelateConfig } from "./relate-config.ts";
@@ -135,12 +135,12 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 
 /** TP grid, owner 2026-11-02: one TP step is an absolute 0.1 % of price (steps 2..32 = 0.2 % .. 3.2 %), not a multiple of PositionCost. Mirrors position_cost.py. */
 export const TP_UNIT_PCT = 0.1;
-export const TP_STEP_MIN = 2;
+export const TP_STEP_MIN = 1;
 export const TP_STEP_MAX = 50;
 export const TP_STEP_DEFAULT_MAX = 32;
 /** Named TP ranges (server: position_cost.TP_RANGES): each a band of TP steps switched on or off on its own (overlay tpRanges). Wide (3.3-5.0 %) is off by default. */
 export const TP_RANGES = [
-  { id: "micro", label: "Micro", lo: 2, hi: 3 },
+  { id: "micro", label: "Micro", lo: 1, hi: 3 },
   { id: "minimal", label: "Minimal", lo: 4, hi: 6 },
   { id: "short", label: "Short", lo: 7, hi: 12 },
   { id: "normal", label: "Normal", lo: 13, hi: 20 },
@@ -181,7 +181,7 @@ export const STEP_PF_RATIO_MIN = 0.1;
 export const STEP_PF_RATIO_MAX = 1.5;
 export const STEP_PF_RATIO_STEP = 0.05;
 export const STEP_PF_RATIO_DEFAULT = 0.2;
-export const STEP_PF_TP_MIN = 0.2;
+export const STEP_PF_TP_MIN = 0.1;
 export const STEP_PF_TP_MAX = 3.5;
 export const stepPfRatio = (raw: unknown): number => {
   const v = Number(raw);
@@ -193,6 +193,36 @@ export const stepPfRatio = (raw: unknown): number => {
 export const stepPfGridPct = (tpPct: number): number =>
   Math.round(Math.max(STEP_PF_TP_MIN, Math.min(STEP_PF_TP_MAX, Math.floor(tpPct * 10 + 1e-9) / 10)) * 10) / 10;
 export const manualStepPf = (tpPct: number, ratio: number): number => Math.round((1 + stepPfGridPct(tpPct) * ratio) * 1e6) / 1e6;
+/** {TP range: minutes or a list} -> ascending whole minutes 1 .. 1440, at most eight (server: set_engine.holds_by_range_of). */
+export const HOLD_RANGE_MAX = 1440;
+export const holdsByRange = (raw: unknown): Partial<Record<TpRangeId, number[]>> => {
+  const out: Partial<Record<TpRangeId, number[]>> = {};
+  for (const [key, value] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    const id = TP_RANGES.find((r) => r.id === key.toLowerCase())?.id;
+    const minutes = (Array.isArray(value) ? value : [value]).map(Number).filter((x) => x >= 1 && x <= HOLD_RANGE_MAX).map(Math.trunc);
+    if (id && minutes.length) out[id] = [...new Set(minutes)].sort((a, b) => a - b).slice(0, 8);
+  }
+  return out;
+};
+/** minPfRatio (server: auto_set_pf.ratio_of): a whole number 1 .. 10, anything else is off. */
+export const PF_RATIO_MAX = 10;
+export const PF_RATIO_DEFAULT = 4;
+export const minPfRatio = (raw: unknown): number => {
+  const v = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+  return Number.isInteger(v) && v >= 1 && v <= PF_RATIO_MAX ? v : 0;
+};
+/** The Base floor of a TP distance at a ratio (server: auto_set_pf.ratio_floor). */
+export const ratioFloor = (tpPct: number, ratio: number): number =>
+  Math.min(10, Math.max(1, Math.round((1 + (ratio / 10) * tpPct + Number.EPSILON) * 1e4) / 1e4));
+/** The floors of Base, Main, Real and Exec: each stage's part above 1 is increase x 10 % larger than the stage before. */
+export const stageFloors = (base: number, increase: number): number[] => {
+  const out = [base];
+  for (let i = 0; i < 3; i++) out.push(Math.round((1 + (out[i] - 1) * (1 + increase / 10) + Number.EPSILON) * 1e4) / 1e4);
+  return out;
+};
+/** The manual floor of a TP step as the engine asks it: minPfRatio when set, else the step ratio. */
+export const manualFloor = (tpPct: number, o: { minPfRatio?: number; minPfStepRatio: number }): number =>
+  o.minPfRatio ? ratioFloor(stepPfGridPct(tpPct), o.minPfRatio) : manualStepPf(tpPct, o.minPfStepRatio);
 export type DirectionMode = "split" | "both";
 export type PauseMode = "off" | "auto" | "fixed";
 export const PAUSE_MODES: PauseMode[] = ["off", "auto", "fixed"];
@@ -515,6 +545,12 @@ export type PulseOverlay = {
   holdAuto: boolean;
   holdAutoMax: number;
   holdAutoMin: number;
+  /** Default max hold (minutes) of a TP range's base and Exit Sets; Auto starts from it. Missing = the global time stop. */
+  holdByRange: Partial<Record<TpRangeId, number>>;
+  /** The holds Auto tries in a TP range; missing = the step tables. */
+  holdCandidatesByRange: Partial<Record<TpRangeId, number[]>>;
+  /** Auto decides again only after this many further closed orders of the Set; 0 = at every entry. */
+  holdAutoEvery: number;
   // Pause after success: rest after a WINNING close of a Set lane, per indication (pack) and symbol. off / auto (chosen from reference Sets, only from
   // earlier results) / fixed. pausePack fixes minutes for one pack and wins over the mode.
   // Minimum PF by TP step: one floor per Set for every window and stage. Auto learns it per step from orders that closed before the evaluation window.
@@ -559,6 +595,17 @@ export type PulseOverlay = {
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
   minPfAutoOrdersFactor: number;
+  /** PF value against order amount, 1 .. 10 as in CTS-K-N (server: auto_set_pf.ratio_floor): Base floor = 1 + ratio / 10 x TP %; also steers Auto. 0 = off (minPfStepRatio). */
+  minPfRatio: number;
+  /** With minPfRatio: every stage after Base asks this factor x 10 % more above 1 than the stage before. */
+  minPfStageIncrease: number;
+  /** The TP steps up to this one earn their step after the PositionCost (target = step x 0.1 % + cost). Step 1 always does. */
+  tpAddCost: number;
+  /** One learned pause per indication, or per indication x Set type x TP range. */
+  pauseScope: "pack" | "range";
+  /** Rest after a LOSING close, on its own rule. */
+  pauseLoss: PauseMode;
+  pauseLossFixedMin: number;
   /** The lowest floor Auto may choose (1.00 .. 2.00). */
   minPfStepAutoLow: number;
   /** Highest floor a TP step may ask (server: set_engine.STEP_PF_AUTO_HIGH_DEFAULT); 2 = no cap. */
@@ -602,6 +649,11 @@ export type PulseOverlay = {
   slAutoTol: number;
   execGateN: number;
   stageLastN: StageGridConfig;
+  /** Every validated Exec Set opens its own order; live mirrors them without a further evaluation. Off: only the best one of a signal. */
+  execAllSets: boolean;
+  execEnd: ExecEndConfig;
+  /** Volume-shock Sets on hourly candles (server/pulse/hour_book.py); the engine reads the optional keys, the desk switches them and keeps the rest. */
+  hourSets: HourSetsConfig;
   slRatiosByRange: Record<string, number[]>;
   setPriceDistanceGrid: boolean;
   setPriceSlDistances: number[];
@@ -611,6 +663,13 @@ export type PulseOverlay = {
   setTrailingDistance: "dynamic" | "fixed" | "both";
   trailHoldBars: number;
   trailHoldArmedFree: boolean;
+  trailOnClose: boolean;
+  /** What the parts of a lane's window ask (the whole window asks the Set's minimum PF); 0 = the parts ask the full floor too. */
+  stageBlockPf: number;
+  /** {TP step: hours}: the longest drawdown a Set of that step may show; a missing step reads setMaxDdtHours. */
+  maxDdtByStep: Record<string, number>;
+  tpStepsOff: number[];
+  packSidesOff: string[];
   exitPfWindow: number;
   exitDeactN: number;
   exitMinPf: number;
@@ -624,6 +683,8 @@ export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
   "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
   // owner 2026-12-18: CTS-H activity / confirmed breakout and trend efficiency; quarter-hour fade / follow (arXiv 2607.09426)
   "act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow",
+  // owner 2026-12-25: beyond the extreme and back inside; the other three are optional (under PF 1 in the older year)
+  "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
 ] as const;
 export const SIGNAL_RANGES = ["short", "medium", "long"] as const;
 /** An entry without ranges expands to these (engine DEFAULT_RANGES); "long" (owner 2026-12-18) is asked for by name. */
@@ -638,8 +699,20 @@ export const DEFAULT_SIGNAL_CONFIG: SignalConfig = {
 export const SIGNAL_KEEP = ["macd-cross", "bb-bounce", "ema-cross", "ema-trend"];
 /** The signal entries x01 / x02 ship (owner 2026-11-14 / 15): 1 / 5 min base + trailing, 15 / 30 min trailing. */
 const SHIPPED_SIGNAL_CONFIGS: SignalConfig[] = [
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 1/5m", sources: [...SIGNAL_KEEP], timeframes: [1, 5] },
-  { ...DEFAULT_SIGNAL_CONFIG, label: "signals 15/30m trailing", sources: [...SIGNAL_KEEP], timeframes: [15, 30], stepMin: 6, stepMax: 15, types: ["trail"] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m short base+trail: ema-cross, bb-bounce, ema-trend", sources: ["ema-cross", "ema-trend", "bb-bounce"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m medium base+trail: bb-bounce, ema-trend", sources: ["ema-trend", "bb-bounce"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m medium trail: ema-cross, macd-cross", sources: ["ema-cross", "macd-cross"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short base+trail: macd-cross, ema-trend", sources: ["macd-cross", "ema-trend"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short trail: bb-bounce", sources: ["bb-bounce"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m short base: ema-cross", sources: ["ema-cross"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium base+trail: macd-cross, ema-cross", sources: ["ema-cross", "macd-cross"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium base: bb-bounce", sources: ["bb-bounce"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m medium trail: ema-trend", sources: ["ema-trend"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "15m short trail: macd-cross, bb-bounce, ema-cross", sources: ["ema-cross", "macd-cross", "bb-bounce"], timeframes: [15], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "30m short trail: macd-cross", sources: ["macd-cross"], timeframes: [30], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["short"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "30m medium trail: bb-bounce, ema-trend", sources: ["ema-trend", "bb-bounce"], timeframes: [30], stepMin: 6, stepMax: 15, types: ["trail"], ranges: ["medium"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "1m long base+trail: ema-trend (post-Base on)", sources: ["ema-trend"], timeframes: [1], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["long"], slRatios: [0.5, 0.75, 1.0] },
+  { ...DEFAULT_SIGNAL_CONFIG, label: "5m long base+trail: trend-reversal x3 (post-Base on)", sources: ["trend-reversal-structure", "trend-reversal-pullback", "trend-reversal-confluence"], timeframes: [5], stepMin: 5, stepMax: 12, types: ["base", "trail"], ranges: ["long"], slRatios: [0.5, 0.75, 1.0] },
 ];
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
@@ -761,11 +834,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   tpCostRatio: 5,
   slToTpRatio: 0.5,
   slToTpAuto: true,
-  slToTpRecalcN: 8,
-  slToTpRecalcEvery: 8,
+  slToTpRecalcN: 16,
+  slToTpRecalcEvery: 16,
   trailAuto: true,
-  trailRecalcN: 8,
-  trailRecalcEvery: 8,
+  trailRecalcN: 16,
+  trailRecalcEvery: 16,
   trailArmMin: 0.3,
   trailArmMax: 1.5,
   trailGiveMin: 0.1,
@@ -883,6 +956,9 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   holdAuto: false,
   holdAutoMax: 50,
   holdAutoMin: 10,
+  holdByRange: {},
+  holdCandidatesByRange: {},
+  holdAutoEvery: 0,
   directionMode: "split",
   minPfByStep: true,
   minPfByRange: { micro: MICRO_RANGE_PF_DEFAULT },
@@ -905,19 +981,25 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   trailPickByPack: {},
   minPfStepAuto: true,
   minPfStepRatio: STEP_PF_RATIO_DEFAULT,
-  minPfStepAutoN: 10,
+  minPfStepAutoN: 20,
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
   minPfSetAutoMin: 20,
   minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
+  minPfRatio: 0,
+  minPfStageIncrease: 1,
+  tpAddCost: 1,
+  pauseScope: "pack",
+  pauseLoss: "off",
+  pauseLossFixedMin: 0,
   minPfStepAutoLow: 1.02,
   minPfStepAutoHigh: 2,
   pauseMode: "auto",
   pauseFixedMin: 10,
   pauseCandidates: [...PAUSE_CANDIDATES_DEFAULT],
-  pauseAutoMax: 100,
+  pauseAutoMax: 200,
   pauseAutoMin: 30,
   pausePack: {},
   indicationConfigs: [],
@@ -950,6 +1032,9 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoTol: 5,
   execGateN: 0,
   stageLastN: stageGridOf(null),
+  execAllSets: true,
+  execEnd: execEndOf(null),
+  hourSets: { enabled: false },
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   setPriceDistanceGrid: false,
   setPriceSlDistances: PRICE_SL_DISTANCES,
@@ -959,6 +1044,11 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   setTrailingDistance: "dynamic",
   trailHoldBars: 0,
   trailHoldArmedFree: false,
+  trailOnClose: true,
+  stageBlockPf: 1,
+  maxDdtByStep: {},
+  tpStepsOff: [],
+  packSidesOff: [],
   exitPfWindow: 8,
   exitDeactN: 25,
   exitMinPf: 1.25,
@@ -1186,6 +1276,9 @@ export type CtsSettings = {
   holdAuto?: boolean;
   holdAutoMax?: number;
   holdAutoMin?: number;
+  holdByRange?: Record<string, number>;
+  holdCandidatesByRange?: Record<string, number[]>;
+  holdAutoEvery?: number;
   directionMode?: string;
   minPfByStep?: boolean;
   minPfByRange?: Partial<Record<TpRangeId, number>>;
@@ -1215,6 +1308,12 @@ export type CtsSettings = {
   minPfSetAutoEvery?: number;
   minPfStepAutoTol?: number;
   minPfAutoOrdersFactor?: number;
+  minPfRatio?: number;
+  minPfStageIncrease?: number;
+  tpAddCost?: number | boolean;
+  pauseScope?: string;
+  pauseLoss?: string;
+  pauseLossFixedMin?: number;
   minPfStepAutoLow?: number;
   minPfStepAutoHigh?: number;
   pauseMode?: string;
@@ -1253,6 +1352,9 @@ export type CtsSettings = {
   slAutoTol?: number;
   execGateN?: number;
   stageLastN?: StageGridConfig;
+  execAllSets?: boolean;
+  execEnd?: ExecEndConfig;
+  hourSets?: HourSetsConfig;
   slRatiosByRange?: Record<string, number[]>;
   setPriceDistanceGrid?: boolean;
   setPriceSlDistances?: number[];
@@ -1262,6 +1364,11 @@ export type CtsSettings = {
   setTrailingDistance?: PulseOverlay["setTrailingDistance"];
   trailHoldBars?: number;
   trailHoldArmedFree?: boolean;
+  trailOnClose?: boolean;
+  stageBlockPf?: number;
+  maxDdtByStep?: Record<string, unknown>;
+  tpStepsOff?: unknown[];
+  packSidesOff?: unknown[];
   exitPfWindow?: number;
   exitDeactN?: number;
   exitMinPf?: number;
@@ -1695,11 +1802,11 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     tpCostRatio: num(cts.tpCostRatio, 5),
     slToTpRatio: snapSlToTp(num(cts.slToTpRatio, 0.5)),
     slToTpAuto: bool(cts.slToTpAuto, true),
-    slToTpRecalcN: Math.max(8, num(cts.slToTpRecalcN, 8)),
-    slToTpRecalcEvery: num(cts.slToTpRecalcEvery, 8),
+    slToTpRecalcN: Math.max(8, num(cts.slToTpRecalcN, 16)),
+    slToTpRecalcEvery: num(cts.slToTpRecalcEvery, 16),
     trailAuto: bool(cts.trailAuto, true),
-    trailRecalcN: Math.max(8, num(cts.trailRecalcN, 8)),
-    trailRecalcEvery: num(cts.trailRecalcEvery, 8),
+    trailRecalcN: Math.max(8, num(cts.trailRecalcN, 16)),
+    trailRecalcEvery: num(cts.trailRecalcEvery, 16),
     trailArmMin: num(cts.trailArmMin, 0.3),
     trailArmMax: num(cts.trailArmMax, 1.5),
     trailGiveMin: num(cts.trailGiveMin, 0.1),
@@ -1789,7 +1896,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfShortN: Math.max(1, Math.round(num(cts.minPfShortN, 20))),
     minPfMediumN: Math.max(1, Math.round(num(cts.minPfMediumN, 35))),
     setGateShortMaxRatio: Math.max(0.1, Math.min(1, num(cts.setGateShortMaxRatio, 0.5))),
-    setGateMinN: Math.max(0, Math.min(5, Math.round(num(cts.setGateMinN, 0)))),
+    setGateMinN: Math.max(0, Math.min(10, Math.round(num(cts.setGateMinN, 0)))),
     setGateMinMode: minMode(cts.setGateMinMode),
     mainGateEnabled: bool(cts.mainGateEnabled, true),
     mainGateN: Math.max(1, Math.min(200, Math.round(num(cts.mainGateN, 25)))),
@@ -1798,7 +1905,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     mainShortMaxRatio: Math.max(0.1, Math.min(1, num(cts.mainShortMaxRatio ?? cts.mainAutoMaxRatio, 0.5))),
     mainShortMin: Math.max(1, Math.min(200, Math.round(num(cts.mainShortMin ?? cts.mainAutoMin, 1)))),
     mainShortMargin: Math.max(1, Math.min(2, num(cts.mainShortMargin ?? cts.mainAutoMargin, 1.02))),
-    mainMinN: Math.max(0, Math.min(5, Math.round(num(cts.mainMinN, 0)))),
+    mainMinN: Math.max(0, Math.min(10, Math.round(num(cts.mainMinN, 0)))),
     mainMinMode: minMode(cts.mainMinMode),
     mainNegEnabled: bool(cts.mainNegEnabled, true),
     mainNegWindows: windows(cts.mainNegWindows, [5, 10]),
@@ -1813,6 +1920,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     holdEnabled: bool(cts.holdEnabled, true),
     holdAuto: bool(cts.holdAuto, false),
     holdAutoMax: Math.max(10, Math.min(50, Math.round(num(cts.holdAutoMax, 50)))),
+    holdByRange: Object.fromEntries(Object.entries(holdsByRange(cts.holdByRange)).map(([id, list]) => [id, list[0]])),
+    holdCandidatesByRange: holdsByRange(cts.holdCandidatesByRange),
+    holdAutoEvery: Math.max(0, Math.min(1000, Math.trunc(num(cts.holdAutoEvery, 0)))),
     holdAutoMin: Math.max(3, Math.min(50, Math.round(num(cts.holdAutoMin, 10)))),
     directionMode: cts.directionMode === "both" ? "both" : "split",
     minPfByStep: bool(cts.minPfByStep, true),
@@ -1842,19 +1952,25 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     ) as Record<string, TrailPick>,
     minPfStepAuto: bool(cts.minPfStepAuto, true),
     minPfStepRatio: stepPfRatio(cts.minPfStepRatio),
-    minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 10)))),
+    minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 20)))),
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
     minPfStepAutoScope: cts.minPfStepAutoScope === "step" ? "step" : "set",
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
     minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
-    minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
-    minPfStepAutoHigh: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
+    minPfRatio: minPfRatio(cts.minPfRatio),
+    minPfStageIncrease: Math.max(0, Math.min(10, Math.round(num(cts.minPfStageIncrease, 1) * 10) / 10)),
+    tpAddCost: cts.tpAddCost === true ? TP_STEP_MAX : Math.max(1, Math.min(TP_STEP_MAX, Math.floor(num(cts.tpAddCost, 1)))),
+    pauseScope: cts.pauseScope === "range" ? "range" : "pack",
+    pauseLoss: PAUSE_MODES.includes(cts.pauseLoss as PauseMode) ? (cts.pauseLoss as PauseMode) : "off",
+    pauseLossFixedMin: pauseMinutes(cts.pauseLossFixedMin, 0),
+    minPfStepAutoLow: Math.max(1, Math.min(3, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
+    minPfStepAutoHigh: Math.max(1, Math.min(3, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
     pauseMode: PAUSE_MODES.includes(cts.pauseMode as PauseMode) ? (cts.pauseMode as PauseMode) : DEFAULT_OVERLAY.pauseMode,
     pauseFixedMin: pauseMinutes(cts.pauseFixedMin, DEFAULT_OVERLAY.pauseFixedMin),
     pauseCandidates: pauseList(cts.pauseCandidates),
-    pauseAutoMax: Math.max(10, Math.min(500, Math.round(num(cts.pauseAutoMax, 100)))),
+    pauseAutoMax: Math.max(10, Math.min(500, Math.round(num(cts.pauseAutoMax, 200)))),
     pauseAutoMin: Math.max(8, Math.min(500, Math.round(num(cts.pauseAutoMin, 30)))),
     pausePack: pausePackMap(cts.pausePack),
     indicationConfigs: indicationConfigList(cts.indicationConfigs),
@@ -1885,6 +2001,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     slAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.slAutoMin, 20)))),
     slAutoTol: Math.max(0, Math.min(50, num(cts.slAutoTol, 5))),
     stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : undefined)),
+    execAllSets: (live?.execAllSets ?? cts.execAllSets) === true,
+    execEnd: execEndOf(live?.execEnd ?? cts.execEnd),
+    hourSets: hourSetsOf(live?.hourSets ?? cts.hourSets),
     execGateN: Math.max(0, Math.min(200, Math.round(num(cts.execGateN, 0)))),
     slRatiosByRange: ((raw: unknown): Record<string, number[]> => {
       if (!raw || typeof raw !== "object") return { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] };
@@ -1903,6 +2022,12 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     setTrailingDistance: cts.setTrailingDistance ?? "dynamic",
     trailHoldBars: Math.max(0, Math.min(4320, num(cts.trailHoldBars, 0))),
     trailHoldArmedFree: cts.trailHoldArmedFree === true,
+    trailOnClose: cts.trailOnClose === true,
+    stageBlockPf: num(cts.stageBlockPf, 0) > 0 ? Math.max(1, Math.min(3, num(cts.stageBlockPf, 0))) : 0,
+    maxDdtByStep: Object.fromEntries(Object.entries(cts.maxDdtByStep ?? {}).map(([k, v]) => [k, Number(v)] as const)
+      .filter(([k, v]) => /^[1-9]\d*$/.test(k) && Number(k) <= TP_STEP_MAX && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.max(1, Math.min(72, v))])),
+    tpStepsOff: Array.isArray(cts.tpStepsOff) ? cts.tpStepsOff.map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= TP_STEP_MAX) : [],
+    packSidesOff: Array.isArray(cts.packSidesOff) ? cts.packSidesOff.map(String).filter((k) => /^.+:[LS]$/.test(k)) : [],
     exitPfWindow: num(cts.exitPfWindow, 15),
     exitDeactN: num(cts.exitDeactN, 25),
     exitMinPf: pfFloor(num(cts.exitMinPf, GATE_MIN_PF_DEFAULT)),
@@ -1914,6 +2039,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   };
   out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
   out.stageLastN = stageGridOf(out.stageLastN);
+  out.execAllSets = out.execAllSets === true;
+  out.execEnd = execEndOf(out.execEnd);
+  out.hourSets = hourSetsOf(out.hourSets);
   out.histLookbackBars = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackBars, 4320))));
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
@@ -2013,6 +2141,9 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
   const next: PulseOverlay = {
     ...overlay,
     stageLastN: stageGridOf(overlay.stageLastN),
+    execAllSets: overlay.execAllSets,
+    execEnd: execEndOf(overlay.execEnd),
+    hourSets: hourSetsOf(overlay.hourSets),
     autoPfDefaultByRange: pfRangeFloorsOf(overlay.autoPfDefaultByRange),
     ...blockAddAutoSettings(overlay.blockAddLastN, overlay.blockAddAutoMin),
     relateConfigs: relateConfigs(overlay.relateConfigs),

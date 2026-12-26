@@ -33,9 +33,9 @@ def _row(st, symbol, base_ts, result):
             result["pnl_pct"], result["hold_s"], result["reason"], st.id)
 
 
-def _fixture(kind):
+def _fixture(kind, extra=None):
     b = se.SetBook()
-    b.load(overlay(**SMALL, histLookbackBars=300, histLookbackAuto=False))
+    b.load(overlay(**SMALL, histLookbackBars=300, histLookbackAuto=False, **(extra or {})))
     b.hold_auto_min, b.hold_auto_max = 3, 12
     st = next(x for x in b.by_idx if x.kind == kind and b.step_of(x) == 3)
     # Keep enough positions open for the different time stops to matter.
@@ -60,7 +60,7 @@ def _fixture(kind):
         evidence = {}
         for hold in holds:
             lane = se.SetLane(st, sym)
-            lane.hold = hold
+            lane.hold = hold or b.range_hold(st)
             records = []
             for i, bar in enumerate(bars):
                 result = lane.step(i, bar, dirs[i], confs[i], True, cfg)
@@ -213,6 +213,45 @@ def selection_excludes_same_time_and_expired_evidence():
     return (a, b, c) == (0, 1, 0), f"before same-time close={a}; after close={b}; after expiry={c}"
 
 
+def hold_by_range_starts_from_its_default_and_decides_again_only_after_n_orders():
+    """holdByRange / holdCandidatesByRange / holdAutoEvery against a plain reading: the reference is the TP range's default, the candidates are the range's
+    own, and an order opens with the hold decided when the reference tape last completed N further closes -- never on anything closed later."""
+    keys = dict(holdByRange={"micro": 25, "short": 90, "bogus": 5, "minimal": -4}, holdCandidatesByRange={"micro": [10, 25, 40, 999999, "x"]}, holdAutoEvery=5)
+    fixed = se.SetBook(); fixed.load(overlay(**SMALL, holdAuto=False, **{k: v for k, v in keys.items() if k == "holdByRange"}))
+    got_fixed = {(st.kind, se.tp_range_of(fixed.step_of(st))): st.hold_bars for st in fixed.by_idx}
+    table_ok = all(h == (0 if k == "trail" else {"micro": 25, "short": 90}.get(r, 0)) for (k, r), h in got_fixed.items()) and 25 in got_fixed.values()
+    b, st, symbols, _, base_ts = _fixture("base", keys)
+    ref, tries = b.range_hold(st), b.auto_holds(st)
+    rows = b._choose_hold(st, b._tape_rows(st.id, symbols, float("-inf"), T0), symbols, float("-inf"), T0)
+    cost = se.cost_as_frac(b.cost_pct)
+    cands = [(h, sorted((r for s in symbols for r in b._hist_rows[s][st.id if h == ref else f"{st.id}{se.HOLD_KEY}{h}"]), key=lambda r: r[0]))
+             for h in (ref, *tries)]
+    closes = [r[0] for r in cands[0][1]]
+
+    def plain(at):
+        known = sum(1 for t in closes if t < at)
+        if known < 5:
+            return ref
+        step = closes[known - known % 5 - 1]
+        return _choose_slow(cands, step + 1e-3, b.lookback * se.BAR_S, b.hold_auto_max, b.hold_auto_min, b.hold_auto_margin, cost)
+
+    want = []
+    for s in symbols:
+        data = b._hist_inputs[s]
+        lane = se.SetLane(st, s)
+        for i, bar in enumerate(data["bars"]):
+            fresh = lane.open is None
+            done = lane.step(i, bar, data["dirs"][st.pack][i], data["confs"][st.pack][i], True, data["cfg"])
+            if done:
+                want.append(_row(st, s, base_ts, done))
+            if lane.open is not None and (fresh or lane.open["i"] == i):
+                lane.hold = plain(base_ts + i * se.BAR_S)
+    want.sort(key=se._row_t)
+    decided = {plain(t) for t in closes}
+    ok = (table_ok and (ref, tries) == (25, (10, 40)) and rows == want and len(want) > 10 and len(decided) > 1 and st.hold_bars == plain(float("inf")))
+    return ok, f"fixed defaults {table_ok}; reference {ref}, candidates {tries}; {len(rows)} orders, plain walk {len(want)}, equal {rows == want}; holds used {sorted(decided)}, now {st.hold_bars}"
+
+
 def later_bars_cannot_change_earlier_dynamic_positions():
     b, st, symbols, _holds, base_ts = _fixture("trail")
     full = b._choose_hold(st, b._tape_rows(st.id, symbols, float("-inf"), T0), symbols, float("-inf"), T0)
@@ -299,6 +338,7 @@ CHECKS = [
     ("hold-causal.chunked-position-state", dynamic_hold_retained_across_chunks),
     ("hold-causal.splice-overlap-and-missed-entries", old_splice_can_overlap_and_lose_entries),
     ("hold-causal.same-time-and-expired-evidence", selection_excludes_same_time_and_expired_evidence),
+    ("hold-causal.range-default-candidates-and-n-order-steps", hold_by_range_starts_from_its_default_and_decides_again_only_after_n_orders),
     ("hold-causal.future-bars-do-not-change-past", later_bars_cannot_change_earlier_dynamic_positions),
     ("hold-causal.candidate-entry-history", candidate_history_is_not_capped_to_the_final_last_50),
     ("hold-causal.signal-stage-floor", signal_floor_applies_to_each_stage),
