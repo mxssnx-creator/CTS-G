@@ -373,15 +373,15 @@ def lane_book_parity() -> None:
 
 def lane_entries() -> None:
     import core_lane as cl
-    c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 10, "t": 1}, 0.001)
-    check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.011) < 1e-9
+    c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 15, "t": 1}, 0.001)
+    check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.024) < 1e-9
           and c.set.arm > c.set.give > 0 and c.set.id.startswith("lane|"))
     low = cl.candidate({"set": "axis@15m:follow|s3.5|L", "symbol": "A-USDT", "side": 1, "step": 3.5, "t": 1,
                         "lane": 15, "ratio": 8.0, "trail": "only"}, 0.001)
     check("a low-step lane entry takes its book's lane and stop", low.set.lane == 15 and abs(low.set.sl - 0.036) < 1e-9 and low.set.tp == 0)
     r = cl.LaneRunner(lambda *a: {}, lambda m: None)
     r.load({"laneBook": {"enabled": True, "symbols": ["A-USDT"], "low": True}}, 0.001)
-    check("the low TP steps join the lane only on request", [b["steps"] for b in r.books] == [(10, 12), (3.5,)])
+    check("the low TP steps join the lane only on request", [(b["lane"], b["steps"]) for b in r.books] == [(1, (15, 21)), (5, (15, 21)), (15, (15, 21)), (15, (3.5,))])
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

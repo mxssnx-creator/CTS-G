@@ -1,15 +1,17 @@
-"""Lane book: small-TP trailing entries gated by each Set's own last closes.
+"""Lane book: trailing entries gated by each Set's own last closes.
 
 A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
 coins. Every signal is simulated; a signal is *taken* when, from the closes
-known before its entry bar, the Set's last 100 read PF >= 1.27 and the newest
-close lost. `entries()` is the only implementation: the replay, the paper run
-and the live runner call it, so they cannot differ.
+known before its entry bar, the Set passes two stages: last 25 PF >= 1 and
+last 50 PF >= 1.27. The 1m, 5m and 15m lanes are independent books. `entries()`
+is the only implementation: the replay, the paper run and the live runner call
+it, so they cannot differ.
 
 Replayed as run live (4 days of history) on the 40 coins of x01, three periods
-of 21, 21 and 13 days, after 0.1% cost: PF 1.38 / 1.12 / 1.11. The former rule
-(last 8 >= 3, last 15 >= 1.5) was better in the newest period. The rule and the
-coins were chosen on this data; there is no forward record yet.
+of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.25 / 1.20 / 1.04, 5m 1.50 /
+1.13 / 1.10, 15m 1.70 / 1.14 / 1.07. The newest period is thin, the results
+lean on the market's direction, and the settings were chosen on this data;
+there is no forward record yet.
 """
 from __future__ import annotations
 
@@ -22,21 +24,18 @@ import ind_ported
 
 INDICATIONS = tuple(ind_ported.MICRO) + ("ema-50-100", "rsimom-14-25", "break-20", "confluence-break", "axis",
                                          "htf-pullback", "supertrend-pb")
+LANES = (1, 5, 15)
 LANE = 5
-STEPS = (10, 12)
-RATIO = 1.0  # owner asked for tight stops: less drawdown, lower PF than at 1.5
+STEPS = (15, 21)  # stops 2.4 and 3.3 %, inside the 4 % cap
+RATIO = 1.5
 TRAIL = "only"
 CONFIRM = (5, 15, 60)
-# one long window, only after a loss: of 3850 last-N settings it was among the
-# few better than the former l8>=3 + l15>=1.5 in all three tested periods
-WINDOWS = ((100, 1.27),)
+WINDOWS = ((25, 1.0), (50, 1.27))  # each stage adds a longer window with a higher floor
 MIN_CLOSES = 10
 COST = 0.001
-# after_loss False since the owner loosened the gate (2026-12-26): requiring a
-# lost newest close left 11 hours without an entry. Without it PF read 0.94 /
-# 1.14 / 1.18 over the three periods (with it 1.27 / 1.28 / 1.13).
-BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
-        "after_loss": True}
+BOOKS = tuple({"lane": lane, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
+               "after_loss": False} for lane in LANES)
+BOOK = BOOKS[LANES.index(LANE)]
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),

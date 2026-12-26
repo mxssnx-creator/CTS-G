@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -24,7 +25,7 @@ class LaneRunner:
     def __init__(self, market: Any, log: Any) -> None:
         self.market, self.log = market, log
         self.enabled = False
-        self.books: List[Dict[str, Any]] = [lane_book.BOOK]
+        self.books: List[Dict[str, Any]] = list(lane_book.BOOKS)
         self.symbols: List[str] = []
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
@@ -42,7 +43,7 @@ class LaneRunner:
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
         cfg = overlay.get("laneBook") or {}
         self.enabled = bool(cfg.get("enabled"))
-        self.books = [lane_book.BOOK] + ([lane_book.LIVE_LOW] if cfg.get("low") else [])
+        self.books = list(lane_book.BOOKS) + ([lane_book.LIVE_LOW] if cfg.get("low") else [])
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -90,7 +91,9 @@ class LaneRunner:
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
-            for r in [x for book in self.books for x in lane_book.entries(live, self.cost, book)]:
+            per_book = [lane_book.entries(live, self.cost, book) for book in self.books]
+            # the lanes take turns, so a short margin never leaves one of them out
+            for r in [x for turn in zip_longest(*per_book) for x in turn if x is not None]:
                 key = (r["symbol"], r["set"])
                 if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key) == r["t"]:
                     continue

@@ -43,4 +43,14 @@ checked = [i for i, n in enumerate(fr.VARIANTS) if want[i] > 0]
 bad = [(fr.VARIANTS[i], int(got[i]), int(want[i])) for i in checked if got[i] != want[i]]
 print("checked", len(checked), "gates, scored entries", int(want[0]))
 print("FAIL" if bad else "PASS", "gates match the trade-by-trade calculation", bad[:5])
+# independence: a Set is judged on its own results only
+only = key < 2
+alone = np.zeros_like(cube)
+fr.gates(alone, np.zeros((nv, 1, 3)), np.zeros((nv, 100, 3)), key[only], ent[only], ex[only], net[only], sym[only], False, NCFG)
+own = np.array_equal(alone[:, 0], cube[:, 0])
+print("PASS" if own else "FAIL", "a Set's gates do not depend on the other Sets and lanes")
+ladder = [got[i] for i, v in enumerate(fr.VARIANTS) if v.startswith("ladder")]
+narrow = all(a >= b for a, b in zip(ladder, ladder[1:]))
+print("PASS" if narrow else "FAIL", "each ladder stage keeps a part of the one before", [int(x) for x in ladder])
+bad = bad or not (own and narrow)
 sys.exit(1 if bad else 0)
