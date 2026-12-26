@@ -244,7 +244,7 @@
     "stratBlock": false,
     "stratDca": false,
     "stratGeneral": false,
-    "stratIndications": true,
+    "stratIndications": false,
     "stratTrailing": true,
     "symbolCap": 0,
     "symbolSort": "vol1h",
@@ -284,6 +284,7 @@
     "coreMarginSlots": 116,
     "laneBook": {
     "micro": true,
+    "signals": true,
     "axis": true,
     "block": true,
     "relate": [5],

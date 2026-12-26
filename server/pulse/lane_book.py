@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 import strategy_core as sc
+import indication_engine as ie
 import ind_ported
 
 # Micro (owner's choice) and every indication whose lane Sets (one-stage gate,
@@ -49,6 +50,39 @@ BOOK = BOOKS[LANES.index(LANE)]
 MICRO_LOW = tuple({"lane": lane, "steps": (1, 2, 3), "ratio": RATIO, "trail": "off", "confirm": CONFIRM,
                    "windows": ((8, 2.0),), "after_loss": False, "per_coin": True, "min": PER_COIN_MIN,
                    "inds": tuple(ind_ported.MICRO)} for lane in (1, 5))
+
+# Signals, gated much harder: the direction and move indications the original
+# pipeline uses, short only, TP 2.4 % / stop 1.2 %, and only on a coin whose
+# last 25 such signals read PF >= 2. Ungated they read 0.6 to 0.9; long never
+# held. Picked from 2,551 tested gates, so the replayed margin (1.07 to 1.23)
+# is thin evidence.
+SIGNAL_BOOKS = tuple({"lane": 1, "signal": kind, "side": -1, "steps": (23,), "ratio": 0.5, "trail": "off", "hold": 360,
+                      "confirm": (), "windows": ((25, 2.0),), "after_loss": False, "per_coin": True, "min": 25}
+                     for kind in ("direction", "move"))
+_SIGNALS: Dict[tuple, Dict[int, int]] = {}  # (coin, kind) -> {bar time: direction}
+
+
+def signal_edges(sym: str, b: sc.Bars, kind: str):
+    """(bar index, side) where the live indication function changes its mind.
+    Each bar is judged once and remembered."""
+    fn = {"direction": ie.evaluate_direction, "move": ie.evaluate_move}[kind]
+    seen = _SIGNALS.setdefault((sym, kind), {})
+    closes, t = b.c.tolist(), b.t.tolist()
+    idx, out, prev = [], [], 0
+    for i in range(59, len(t)):
+        d = seen.get(t[i])
+        if d is None:
+            got = fn(sym, closes[i - 59:i + 1], ie.DEFAULT_SETTINGS)
+            d = seen[t[i]] = 0 if not got else 1 if got.direction == "long" else -1
+        if d and d != prev and i > 59:
+            idx.append(i)
+            out.append(d)
+        prev = d
+    if len(seen) > 2 * len(t):
+        for old in [k for k in seen if k < t[0]]:
+            del seen[old]
+    return np.array(idx, dtype=np.int64), np.array(out, dtype=np.int8)
+
 
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
@@ -102,15 +136,22 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
     lane = book["lane"]
     for sym, b in bars.items():
         ls = sc.LaneSet(b, (lane,))
-        inds = book.get("inds") or INDICATIONS
+        kind = book.get("signal")
+        inds = (f"sig-{kind}",) if kind else book.get("inds") or INDICATIONS
         for ind in inds:
             if "+" in ind:  # signals() reads the lane's cache first
                 ls.lanes[lane]._cache[f"sig:{ind}"] = _combo(ls.lanes[lane], ind)
-            for mode in ("follow", "fade"):
-                idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
+            for mode in ("follow",) if kind else ("follow", "fade"):
+                if kind:
+                    idx, d = signal_edges(sym, b, kind)
+                    idx, d = idx[d == book["side"]], d[d == book["side"]]
+                else:
+                    idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
                     trail = book["trail"] if step >= TRAIL_MIN_STEP else "off"
                     spec = sc.exit_grid(lane, (step,), (book["ratio"],), (trail,), 1)
+                    if book.get("hold"):
+                        spec = [sc.ExitSpec(step, book["ratio"], trail, book["hold"])]
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -157,6 +198,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
                             "lane": lane, "ratio": book["ratio"],
                             "trail": book["trail"] if step >= TRAIL_MIN_STEP else "off"})
+                if book.get("hold"):
+                    out[-1]["hold"] = book["hold"]
                 if book.get("axis") or book.get("relate"):
                     out[-1]["nets"] = net[max(0, k - 60):k].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))

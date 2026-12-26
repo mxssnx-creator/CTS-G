@@ -477,6 +477,20 @@ def lane_entries() -> None:
     run.guard_n, run.guard_pf = 30, 1.0
     bad = [(10 ** 12, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001)] * 30
     check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
+    n2 = np.arange(4000, dtype=np.int64) * 60_000
+    c2 = 100 * np.exp(np.cumsum(np.random.default_rng(7).normal(0, 0.002, 4000)))
+    wave = sc.Bars(n2, c2, c2 * 1.001, c2 * 0.999, c2, np.ones(4000))
+    cut = sc.Bars(*[getattr(wave, f)[:3000] for f in ("t", "o", "h", "l", "c", "v")])
+    full_i, full_d = lane_book.signal_edges("S-USDT", wave, "direction")
+    lane_book._SIGNALS.clear()
+    cut_i, cut_d = lane_book.signal_edges("S-USDT", cut, "direction")
+    check("Signals edges do not look ahead", len(cut_i) > 0 and np.array_equal(cut_i, full_i[full_i < 3000])
+          and np.array_equal(cut_d, full_d[:len(cut_d)]))
+    got = lane_book.entries({"S-USDT": wave}, book=dict(lane_book.SIGNAL_BOOKS[0], windows=(), min=0))
+    c3 = cl.candidate(got[-1], 0.001)
+    check("Signals book trades short with its own stop, target and hold",
+          {x["side"] for x in got} == {-1} and abs(c3.set.tp - 0.024) < 1e-9 and abs(c3.set.sl - 0.012) < 1e-9
+          and c3.set.hold_min == 360 and cl.group_of("lane|" + got[-1]["set"]) == "lane")
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

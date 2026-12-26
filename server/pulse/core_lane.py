@@ -56,6 +56,7 @@ class LaneRunner:
         self.books = [{**b, **self.flags, **({"relate": b["lane"] in on} if isinstance(on, list) else {})}
                       for b in
                       list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
@@ -193,7 +194,8 @@ def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
     stream = r["set"].split("|")[0]
     ind, mode = stream.split("@")[0], stream.rsplit(":", 1)[-1]
     lane = r.get("lane", lane_book.LANE)
-    spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL), sc.hold_minutes(lane, r["step"]))
+    spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL),
+                       r.get("hold") or sc.hold_minutes(lane, r["step"]))
     tp, sl, arm, give = spec.fracs(cost)
     vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane, mode=mode, spec=spec.id, step=r["step"], tp=tp,
                      sl=sl, arm=arm, give=give, hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,
