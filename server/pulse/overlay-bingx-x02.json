@@ -18,12 +18,16 @@
     "cooldownS": 9,
     "coreAxisEnabled": true,
     "coreBaseCloses": 25,
-    "coreBlockEnabled": true,
+    "coreBlockEnabled": false,
     "coreBlockMaxMult": 2.5,
-    "coreBlockMinLevel": 3,
+    "coreBlockMinLevel": 1,
     "coreBlockRatio": 0.25,
     "coreBlockWindow": 10,
     "coreEnabled": true,
+  "legacyAlongside": true,
+    "sourceGuard": {"n": 30, "pf": 1.0},
+    "legacyMarginShare": 0.35,
+  "legacySides": "NONE",
     "coreHistoryMin": 7200,
     "coreLanes": [
         1,
@@ -33,30 +37,97 @@
     ],
     "coreLongHours": 72,
     "coreMaxNotional": 0,
+    "coreHourMarginShare": 0.05,
+    "drawdownHaltPct": 0,
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
-    "coreTrailMinStep": 5,
+    "coreTrailMinStep": 4,
     "coreTopPerStep": 2,
     "coreAutoPf": true,
     "coreSplitSides": true,
     "corePauses": true,
     "coreRefreshCloses": 25,
     "coreAutoHours": 24,
-    "coreAutoMinPf": 1.05,
+    "coreAutoMinPf": 1.27,
     "coreMinuteSets": false,
-    "hourSets": {"enabled": true, "historyDays": 365, "symbolCount": 100, "minVolume": 32, "minSetPf": 1.15, "setPfN": 20, "volumeMax": 1, "maxPositions": 100},
+    "coreIndications": [
+        "confluence-break",
+        "axis"
+    ],
+    "coreShortIndications": [
+        "rsimom-10-25"
+    ],
+    "hourSets": {
+        "enabled": true,
+        "minSetPf": 1.27,
+        "setPfN": 8,
+    "lastN": 10,
+    "lastPf": 1.0,
+        "maxDdtHours": 18,
+        "axis": false,
+        "historyDays": 730,
+        "symbolCount": 50,
+        "maxPerHour": 3,
+        "autoFloors": [
+            1.27,
+            1.5,
+            2.0,
+            3.0
+        ],
+        "autoN": 60
+    },
     "coreModes": [
         "follow",
         "fade"
     ],
-    "coreRanges": [["short", 1, 6, 1.2], ["medium", 8, 15, 1.25], ["long", 21, 70, 1.3]],
+    "coreRanges": [
+        [
+            "micro",
+            1,
+            3,
+            1.27
+        ],
+        [
+            "short",
+            4,
+            6,
+            1.27
+        ],
+        [
+            "medium",
+            8,
+            15,
+            1.27
+        ],
+        [
+            "long",
+            21,
+            70,
+            1.3
+        ]
+    ],
     "coreRefreshS": 3600,
     "coreSubShare": 0.5,
     "coreTopPerRange": 8,
-    "coreSlRatios": [1.5, 2.5],
-    "coreTrails": ["a", "b"],
-    "coreWindows": [[10, 1.15], [25, 1.15], [50, 1.1]],
+    "coreTrails": [
+        "a",
+        "b"
+    ],
+    "coreWindows": [
+        [
+            10,
+            1.27
+        ],
+        [
+            25,
+            1.27
+        ],
+        [
+            50,
+            1.27
+        ]
+    ],
     "dcaAutoDeact": true,
     "dcaBreakevenProfitPct": 0.2,
     "dcaCooldownSeconds": 30,
@@ -121,7 +192,7 @@
     "maxOpen": 0,
     "maxPerGroup": 0,
     "maxStopLossRatio": 2.5,
-    "minPf": 1.1,
+    "minPf": 1.27,
     "minStep": 6,
     "modules": {
         "core.historic": true,
@@ -156,9 +227,9 @@
     "setDeactN": 25,
     "setMaxActive": 0,
     "setMaxDdTimeS": 1800,
-    "setMinPf": 1.1,
+    "setMinPf": 1.27,
     "setMinSamples": 12,
-    "setMinStep": 8,
+    "setMinStep": 1,
     "setPfWindow": 15,
     "setReactivate": true,
     "setStepAdapt": true,
@@ -172,9 +243,9 @@
     "slToTpRecalcEvery": 8,
     "slToTpRecalcN": 6,
     "staggerS": 0.6,
-    "stratBlock": true,
-    "stratDca": true,
-    "stratGeneral": true,
+    "stratBlock": false,
+    "stratDca": false,
+    "stratGeneral": false,
     "stratIndications": true,
     "stratTrailing": true,
     "symbolCap": 0,
@@ -206,8 +277,27 @@
     "trailRecalcEvery": 8,
     "trailRecalcGive": true,
     "trailRecalcN": 6,
-    "trailingMinStep": 6,
+    "trailingMinStep": 4,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 20
+    "volumeFactor": 0.5,
+    "coreMaxOrderNotional": 600,
+    "coreMaxDdtHours": 18,
+    "coreBlockPerforming": 1.27,
+    "coreMarginSlots": 116,
+    "laneBook": {
+    "micro": true,
+    "signals": true,
+    "guardSince": 1798285032160,
+    "axisVolume": 1.5,
+    "axis": true,
+    "block": true,
+    "relate": true,
+    "maxStack": 3,
+        "enabled": true, "low": true,
+        "symbols": ["1000BONK-USDT", "1000PEPE-USDT", "4-USDT", "ATOM-USDT", "AUCTION-USDT", "BANANA-USDT", "BOME-USDT", "CFX-USDT", "CRV-USDT", "DOT-USDT", "DYM-USDT", "ENS-USDT", "FIL-USDT", "IMX-USDT", "JUP-USDT", "NEAR-USDT", "NOT-USDT", "ORDI-USDT", "PEOPLE-USDT", "RUNE-USDT", "SEI-USDT", "STX-USDT", "TAO-USDT", "XRP-USDT", "SKYAI-USDT", "ONDO-USDT", "ICNT-USDT", "DYDX-USDT", "PLAYSOUT-USDT", "TRB-USDT", "OP-USDT", "ENA-USDT", "WIF-USDT", "CORE-USDT", "FIGHTID-USDT", "ZIL-USDT", "ETHFI-USDT", "KAS-USDT", "TURBO-USDT", "ENSO-USDT", "BTC-USDT", "ETH-USDT", "ZEC-USDT", "SOL-USDT", "HYPE-USDT", "STRK-USDT", "AAVE-USDT", "SUI-USDT", "AVAX-USDT", "CATI-USDT", "LINK-USDT", "WLD-USDT", "UNI-USDT", "LTC-USDT", "DOGE-USDT", "INJ-USDT", "BNB-USDT", "HOME-USDT", "BCH-USDT", "ADA-USDT", "JTO-USDT", "ARB-USDT", "LDO-USDT", "ZRO-USDT", "BLUR-USDT", "1INCH-USDT", "RENDER-USDT", "MEW-USDT", "TIA-USDT", "ETC-USDT", "GALA-USDT", "APT-USDT", "FLOKI-USDT", "PENDLE-USDT", "ATH-USDT", "EVAA-USDT", "BTW-USDT", "AT-USDT", "JASMY-USDT", "PUMP-USDT", "TRX-USDT", "COMP-USDT", "10000SATS-USDT", "GWEI-USDT", "APE-USDT", "MOVE-USDT", "INIT-USDT", "RIVER-USDT", "VVV-USDT", "XLM-USDT", "XMR-USDT", "JOE-USDT", "FARTCOIN-USDT", "XAUT-USDT", "BIRB-USDT", "BLESS-USDT", "IDOL-USDT", "SUPER-USDT", "LIGHTER-USDT", "ME-USDT", "WLFI-USDT", "STRN-USDT", "FET-USDT", "USELESS-USDT", "RECALL-USDT", "DRV-USDT", "KERNEL-USDT", "ETCHY-USDT", "XTEN-USDT", "FOGO-USDT", "FRAX-USDT", "POWER-USDT", "PENGU-USDT", "DIA-USDT", "ESPORTS-USDT", "VIRTUAL-USDT", "ALGO-USDT", "XPL-USDT", "MNT-USDT", "COLLECT-USDT", "AIO-USDT", "ALM-USDT", "ALLO-USDT", "CLAWDE-USDT", "BANK-USDT", "TRUMPSOL-USDT", "GRASS-USDT", "AIN-USDT", "CAP-USDT", "GRAMTON-USDT", "OPENEDEN-USDT", "AERO-USDT", "CC-USDT", "PI-USDT", "WET-USDT", "SIREN-USDT", "YFI-USDT", "KGEN-USDT", "POWR-USDT", "O-USDT", "FLUID-USDT", "M-USDT", "QNT-USDT", "NAIWA-USDT", "SPK-USDT", "BAT-USDT", "YGG-USDT", "CLO-USDT", "BEAT-USDT", "HMSTR-USDT", "AXS-USDT", "ON-USDT", "NEO-USDT", "JCT-USDT", "HBAR-USDT", "ASTER-USDT", "MORPHO-USDT", "LAB-USDT", "1000SHIB-USDT", "W-USDT", "MAGIC-USDT", "BMT-USDT", "BABY-USDT", "PHA-USDT", "CLANKER-USDT", "S-USDT", "SHELL-USDT", "BSB-USDT", "AKE-USDT", "TRIA-USDT", "GUN-USDT", "F-USDT", "DASH-USDT", "BIGTIME-USDT", "CHIP-USDT", "MINA-USDT", "RAY-USDT", "POL-USDT", "KAITO-USDT", "EIGEN-USDT", "BERA-USDT", "BROK-USDT", "USUAL-USDT", "FF-USDT", "PIXEL-USDT", "HOT-USDT", "EGLD-USDT", "MMT-USDT", "LONGXIA-USDT", "SOON-USDT", "TWT-USDT", "SAHARA-USDT", "H-USDT", "TOWNS-USDT", "KITE-USDT", "AXIS-USDT", "PIEVERSE-USDT", "BITLIGHT-USDT", "SPACECOIN-USDT", "YB-USDT"],
+        "days": 4,
+        "guardN": 30,
+        "guardPf": 1.0
+    }
 }

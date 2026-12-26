@@ -96,6 +96,8 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 export type PulseOverlay = {
   targetNotional: number;
   volumeFactor: number;
+  /** Highest value of one core order in USDT, 0 or absent = no cap. */
+  coreMaxOrderNotional?: number;
   leverage: number;
   useMaxLeverage: boolean;
   maxOpen: number;

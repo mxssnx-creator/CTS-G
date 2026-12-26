@@ -3677,6 +3677,10 @@ class Pulse:
         least = self.min_order_qty(c, px)
         unit = max(notional / px, least)
         qty = max(self.round_qty(c, unit * max(0.0, mult) + c.step / 2), least)
+        # one order never above this value: exchanges limit the position value per leverage
+        most = float(self.overlay.get("coreMaxOrderNotional") or 0)
+        if most > 0 and qty * px > most:
+            qty = max(self.round_qty(c, most / px), least)
         if qty <= 0:
             return 0.0
         margin = qty * px / lev
