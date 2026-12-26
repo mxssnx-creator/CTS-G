@@ -491,6 +491,15 @@ def lane_entries() -> None:
     check("Signals book trades short with its own stop, target and hold",
           {x["side"] for x in got} == {-1} and abs(c3.set.tp - 0.024) < 1e-9 and abs(c3.set.sl - 0.012) < 1e-9
           and c3.set.hold_min == 360 and cl.group_of("lane|" + got[-1]["set"]) == "lane")
+    check("Axis strong needs 4 closes at PF 3", lane_book.axis_strong([.01, .01, .01, -.01])
+          and not lane_book.axis_strong([.01, .01, -.01, -.01]) and not lane_book.axis_strong([.01, .01, .01]))
+    av = cl.LaneRunner(None, lambda *_: None)
+    av.load({"laneBook": {"enabled": True, "axisVolume": 1.5}}, 0.001)
+    av.nets = {("A-USDT", "s"): [.01] * 4, ("B-USDT", "s"): [-.01] * 4}
+    av.mult = {("A-USDT", "s"): (2.0, 1)}
+    av._block([], [], [], 0)
+    check("Axis volume raises only strong Sets, under the Block ceiling",
+          av.mult == {("A-USDT", "s"): (min(3.0, av.cfg.block_max_mult), 1)})
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

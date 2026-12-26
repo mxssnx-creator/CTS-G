@@ -701,6 +701,7 @@ function SettingsPage() {
                   ))}
                   <Num label="Trend check · up to TP step" value={overlay.coreConfirmStepMax} min={0} max={70} step={1} hint="1m–15m lanes" onChange={(v) => patch("coreConfirmStepMax", v)} />
                   <EnableSlider label="Pause losing sources" on={!!overlay.sourceGuard} hint="Signals or General place nothing while their last 30 live closes read under PF 1 (24 h)" onChange={(v) => patch("sourceGuard", v ? { n: 30, pf: 1 } : null)} />
+                  <Num label="Lane book · Axis volume" value={overlay.laneBook.axisVolume ?? 1} min={1} max={3} step={0.1} onChange={(v) => patch("laneBook", { ...overlay.laneBook, axisVolume: v })} />
                   <EnableSlider label="Lane book · Signals, hard gate" on={!!overlay.laneBook.signals} hint="direction and move, short, TP 2.4 % / stop 1.2 %, coin PF 2 over its last 25" onChange={(v) => patch("laneBook", { ...overlay.laneBook, signals: v })} />
                   <EnableSlider label="Lane book · Axis" on={overlay.laneBook.axis !== false} hint="holds a Set back after weak closes; replayed slightly higher PF, lower drawdown" onChange={(v) => patch("laneBook", { ...overlay.laneBook, axis: v })} />
                   <EnableSlider label="Lane book · Block" on={!!overlay.laneBook.block} hint="up to 2.5x volume while the level earns; replayed about twice the drawdown" onChange={(v) => patch("laneBook", { ...overlay.laneBook, block: v })} />

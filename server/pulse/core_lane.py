@@ -32,6 +32,7 @@ class LaneRunner:
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
+        self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 3  # lots per coin and side, over all Sets
         self.cost = lane_book.COST
         self.cfg = ce.CoreConfig()
@@ -63,6 +64,7 @@ class LaneRunner:
         self.guard_n = int(cfg.get("guardN", 30))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
         self.max_stack = max(0, int(cfg.get("maxStack", 3)))  # 0 = unlimited
+        self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         self.cost = cost
 
     def _fetch(self, symbol: str) -> None:
@@ -152,6 +154,12 @@ class LaneRunner:
                 if book.get("relate"):
                     mult *= lane_book.relate_mult(record, self.related.get(key, []))
                 self.mult[key] = (min(mult, self.cfg.block_max_mult), level)
+        # Axis volume on top, under the same ceiling
+        if self.axis_volume > 1.0:
+            for key, nets in self.nets.items():
+                if lane_book.axis_strong(nets):
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (min(mult * self.axis_volume, self.cfg.block_max_mult), level)
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""

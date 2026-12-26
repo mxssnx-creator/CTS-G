@@ -84,6 +84,16 @@ def signal_edges(sym: str, b: sc.Bars, kind: str):
     return np.array(idx, dtype=np.int64), np.array(out, dtype=np.int8)
 
 
+# Axis volume: a Set whose last 4 closes read PF >= 3 orders more
+AXIS_STRONG_N, AXIS_STRONG_PF = 4, 3.0
+
+
+def axis_strong(nets) -> bool:
+    tail = list(nets)[-AXIS_STRONG_N:]
+    won = sum(x for x in tail if x > 0)
+    return len(tail) == AXIS_STRONG_N and won > 0 and won >= AXIS_STRONG_PF * -sum(x for x in tail if x <= 0)
+
+
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
