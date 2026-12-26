@@ -165,8 +165,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
 
 # Relate: after a loss a Set's next order on that coin is larger, 1.5x after
 # one loss and 2x from two on. Its auto rule: only while the book's results
-# that followed a loss read PF >= 1.27 over the newest 200 (at least 30)
-RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_N, RELATE_MIN = 0.5, 2.0, 1.27, 200, 30
+# that followed a loss read PF >= 1.27 over the newest 30, 100 and 200 (at
+# least 30 of them). In the replay the raised orders read above PF 1 in all
+# three periods on 5m only (1.51 / 1.21 / 1.09), not on 1m or 15m
+RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.27, (30, 100, 200), 30
 
 
 def relate_record(tape: list) -> List[float]:
@@ -187,11 +189,14 @@ def relate_mult(record: List[float], nets: List[float]) -> float:
         if n > 0:
             break
         run += 1
-    tail = record[-RELATE_N:]
-    if not run or len(tail) < RELATE_MIN:
+    if not run or len(record) < RELATE_MIN:
         return 1.0
-    win, loss = sum(n for n in tail if n > 0), -sum(n for n in tail if n <= 0)
-    return min(RELATE_MAX, 1.0 + RELATE_STEP * run) if win > 0 and win >= RELATE_PF * loss else 1.0
+    for last in RELATE_WINDOWS:
+        tail = record[-last:]
+        win, loss = sum(n for n in tail if n > 0), -sum(n for n in tail if n <= 0)
+        if not (win > 0 and win >= RELATE_PF * loss):
+            return 1.0
+    return min(RELATE_MAX, 1.0 + RELATE_STEP * run)
 
 
 def pf(rows: List[Dict[str, Any]]) -> float:

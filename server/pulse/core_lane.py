@@ -52,7 +52,9 @@ class LaneRunner:
         self.enabled = bool(cfg.get("enabled"))
         # three independent rules on every book, alone or together
         self.flags = {k: bool(cfg.get(k, k == "axis")) for k in ("axis", "block", "relate")}
-        self.books = [dict(b, **self.flags) for b in
+        on = cfg.get("relate")  # true, or the lanes it works on
+        self.books = [{**b, **self.flags, **({"relate": b["lane"] in on} if isinstance(on, list) else {})}
+                      for b in
                       list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]

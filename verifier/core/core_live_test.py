@@ -460,6 +460,8 @@ def lane_entries() -> None:
     run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
     check("Axis, Block and Relate switch separately on every book",
           all((b["axis"], b["block"], b["relate"]) == (True, True, False) for b in run.books) and len(run.books) == 5)
+    run.load({"laneBook": {"enabled": True, "relate": [5]}}, 0.001)
+    check("Relate runs on the named lanes only", [(b["lane"], b["relate"]) for b in run.books] == [(1, False), (5, True), (15, False)])
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
