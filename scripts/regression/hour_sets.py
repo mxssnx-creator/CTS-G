@@ -9,6 +9,7 @@ import random
 
 import subprocess
 import sys
+import shutil
 import tempfile
 import threading
 import time
@@ -585,6 +586,56 @@ def an_entry_never_runs_after_a_price_that_left():
     got = _isolated(run)
     want = [(True, 0, 1), (False, 1), (False, 1), (True, 0, 1), (False, 1), (False, 1), (False, 1), (False, 0)]
     return got == want, f"(late, opened, opened once the price is back) {got}"
+
+
+def a_restart_goes_on_from_the_kept_book():
+    """The book kept on disk and read again after a gap gives the orders of a book that never stopped, without replaying; other settings, a torn file or too long a gap replay."""
+    history = _history(5, 1300)
+    end = history["S0"][-1][0] + 1
+    one = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
+    names = sorted(history)
+    folders = []
+
+    def run(gap=0, other=None, torn=False):
+        folder = tempfile.mkdtemp()
+        folders.append(folder)
+        venue = _Klines(history)
+        make = lambda: hl.HourLive(folder, venue, history_h=5000, pause=lambda s: None)
+        live, out, cost, cfg, stop = make(), [], None, one, end - 250
+        for hour in range(end - 300, end + 1):
+            if stop <= hour < stop + gap:
+                continue
+            venue.now = hour * 3600 + 10
+            again = gap and hour == stop + gap
+            if again:
+                if torn:
+                    with open(live._state_file(), "rb") as f:
+                        body = f.read()
+                    with open(live._state_file(), "wb") as f:
+                        f.write(body[:len(body) // 2])
+                live, cfg = make(), other or one
+            live.configure(cfg, 0.0012)
+            step, steps = hb.HourBook.step, [0]
+            hb.HourBook.step = lambda self, *a, **k: (steps.__setitem__(0, steps[0] + 1), step(self, *a, **k))[1]
+            try:
+                live.tick(names, venue.now)
+            finally:
+                hb.HourBook.step = step
+            cost = steps[0] if again else cost
+            live.tick(names, venue.now + 30)                               # the quiet part of the candle: the book is kept
+            out.append((hour, sorted((b.symbol, b.set_id, b.sets) for b in live.candidates(venue.now))))
+        return out, cost, live.ready
+    try:
+        whole = run()[0]
+        kept, short, other, torn = run(7), run(1), run(7, {**one, "stops": [3.0]}), run(7, torn=True)
+    finally:
+        for f in folders:
+            shutil.rmtree(f, ignore_errors=True)
+    late = lambda rows, gap: [x for x in rows if x[0] >= end - 250 + gap]
+    orders = sum(len(x) for _, x in late(whole, 7))
+    same = [late(kept[0], 7) == late(whole, 7), late(short[0], 1) == late(whole, 1), late(torn[0], 7) == late(whole, 7)]
+    ok = all(same) and kept[2] and orders > 10 and (kept[1], short[1]) == (8, 2) and other[1] > 900 and torn[1] > 900
+    return ok, f"equal after 7 / 1 missed candles and a torn file {same}, {orders} positions after the restart, candles stepped {kept[1]} / {short[1]}, other settings {other[1]}, torn file {torn[1]}"
 
 
 def a_symbol_the_venue_does_not_list_is_never_asked_for():
@@ -1585,6 +1636,7 @@ CHECKS = [
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
+    ("hour-sets.a-restart-goes-on-from-the-kept-book", a_restart_goes_on_from_the_kept_book),
     ("hour-sets.an-entry-never-runs-after-a-price-that-left", an_entry_never_runs_after_a_price_that_left),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),

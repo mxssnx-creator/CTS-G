@@ -2,7 +2,11 @@
 
 ## Standing owner rules (newest first)
 
-- **2026-12-26 (newest), owner: "check history, adjust configs and vals for TP step 1-3, make it work".** Record: `docs/verification/low-steps-sell-off-20261226.md`. Demo x02 only.
+- **2026-12-26 (newest), owner: "lower TP steps, 1 Monat wie live, 1min cycles", "RSI + PSAR Kombinationen".** Record: `docs/verification/low-steps-month-20261226.md`. Demo x02 only.
+  One month minute by minute with x02's own book: steps 1 - 5 PF 0.35 / 0.47 / 0.61 / 0.68 / 0.72, micro 0.96, climax 0.60 - 0.79. **No gate repairs the steps** (best window 0.83), so x02 has the strict one again:
+  paper always, 15 instead of 35,858 step entries. Do not loosen it to get orders. **RSI / PSAR / ADX / turnover, every pair, two years: 0 of 4,980 cells over 1 for steps 1 - 8**; RSI extremes beat random entries but not the cost.
+  Do not run these scans again. A restart goes on from the kept book (`HourLive._restore`) instead of replaying for 15 minutes.
+- **2026-12-26, owner: "check history, adjust configs and vals for TP step 1-3, make it work".** Record: `docs/verification/low-steps-sell-off-20261226.md`. Demo x02 only.
   **`climax`** (1-minute book, group of its own): long on the first rising candle after a fall of 3 % over 10 - 60 minutes, on 30 x the turnover, stop 16 targets. PF search year / year before: step 3 1.08 / 1.55, step 4 1.27 / 1.11, step 5 1.40 / 1.35 on 512 signals
   in two years (random entries 0.62 - 0.71). Steps 3 - 5 trade, **steps 1 and 2 stay under 1 and are judged on paper only**. Rare (188 days in two years), a stop costs about 23 wins, the range by days reaches from 0.77 to 1.95: demo until live orders agree.
 - **2026-12-25, owner: "Micro ... thin rsi, psar, adx", "as higher the TP steps, as lower the max SL ratio", "TP steps 1-3 from Base under PF 1", "limit orders, low latency", "timeframe combinations", "long replays only for Signals, ordinary progress at most 1 month".**

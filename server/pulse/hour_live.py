@@ -7,9 +7,11 @@ share symbol, direction, entry hour and stop distance have the same entry, stop,
 Candles are kept on disk per symbol (six doubles a row), so a restart asks the venue only for the hours it lacks. Own thread; the trading loop only reads `due` and `bars`."""
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import os
+import pickle
 import re
 import threading
 import time
@@ -27,6 +29,7 @@ HISTORY_H = 730 * 24
 FRAME_HISTORY = {1: 14, 3: 30, 5: 35, 15: 88, 30: 365}      # days: what the venue still gives of each length
 FRESH_S = 600.0                  # an entry may still open this long after its hour closed: a position with its stop and target takes the venue 3 s, the fullest hour of two years had 152
 SETTLE_S = 2.0                   # the venue finishes the candle
+STATE_S = 900.0                  # the finished book is kept on disk this often: a start goes on from it instead of replaying days of candles for minutes
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
 ID = re.compile(r"^hour:([LS]):(1h|\d+m):d([0-9.]+)(?:t([0-9.]+))?(?:h(\d+))?(b?):@(\d+)$")      # h: hours it may be held when the frame sets them, d: stop, t: a fixed target (none = the stop trails), b: the Block add of the orders that opened at that hour
 
@@ -187,6 +190,7 @@ class HourLive:
         self.closing = False                                               # switched off with positions open: candles only
         self._report: Dict[str, Any] = {}
         self._lock = threading.Lock()
+        self._kept_at = 0.0
 
     # ---- configuration ------------------------------------------------------------------------------------------------------------
     def configure(self, raw: Any, cost: float) -> None:
@@ -238,6 +242,43 @@ class HourLive:
         with open(path + ".tmp", "wb") as f:
             f.write(array("d", [float(x) for r in rows for x in r]).tobytes())
         os.replace(path + ".tmp", path)
+
+    def _state_file(self) -> str:
+        return os.path.join(self.folder, f"book-{self.tf}.state")
+
+    def _state_key(self) -> str:
+        with open(hb.__file__, "rb") as f:                                 # another version of the rules never goes on from this one's lanes
+            return hashlib.sha256(f.read() + repr((self.key, self.tf, self.history_h)).encode()).hexdigest()
+
+    def _keep(self) -> None:
+        """The whole book as it stands after a completed candle: a restart continues it exactly as if there had been none."""
+        path, key = self._state_file(), self._state_key()
+        body = pickle.dumps(self.book, 5)
+        os.makedirs(self.folder, exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(key.encode() + hashlib.sha256(body).hexdigest().encode() + body)
+        os.replace(path + ".tmp", path)
+
+    def _restore(self, last: int) -> bool:
+        """Goes on from the kept book when the settings and the rules are the same and one page of candles closes the gap; else the candles are replayed."""
+        book = self.book
+        try:
+            with open(self._state_file(), "rb") as f:
+                if f.read(64).decode() != self._state_key():
+                    return False
+                mark, body = f.read(64).decode(), f.read()
+            if hashlib.sha256(body).hexdigest() != mark:
+                return False
+            kept = pickle.loads(body)
+        except (OSError, ValueError, EOFError, AttributeError, TypeError, pickle.UnpicklingError):
+            return False
+        if not 0 <= last - kept.hour < PAGE:
+            return False
+        with self._lock:
+            if book is not self.book:                                      # new settings arrived meanwhile
+                return False
+            self.book = kept
+        return True
 
     def _append(self, symbol: str, new: Dict[int, List[float]], last: int) -> None:
         """The new hours behind the file's newest row, read alone: rewriting two years of 80 symbols took seconds of every hour."""
@@ -313,11 +354,23 @@ class HourLive:
         now = time.time() if now is None else now
         book, last = self.book, int(now // self.sec) - 1
         if not book.enabled or now - (last + 1) * self.sec < SETTLE_S or self.ready and book.hour >= last:
+            if self.ready and book.enabled and not self.closing and now - self._kept_at >= STATE_S and now - (last + 1) * self.sec >= min(20.0, self.sec / 3):      # never beside the orders of a new candle
+                self._kept_at = now
+                self._keep()
             return False
         universe = list(dict.fromkeys(symbols))
         if not universe:
             return False
-        if not self.ready:
+        restored = not self.ready and self._restore(last)
+        if restored:
+            book = self.book
+            if book.hour == last:
+                with self._lock:
+                    if book is self.book:
+                        self.ready, self.phase, self._report = True, "live", book.report()
+                return True
+            self.phase = "replay"
+        if not self.ready and not restored:
             history = self._history(universe, last)
             if len(history) * 2 < len(universe):                           # most requests failed: again on the next pass, never a book of a few symbols
                 self.phase = "history: venue answers missing"
@@ -344,6 +397,9 @@ class HourLive:
                 if len(got) == len(wants) or time.time() - (last + 1) * self.sec > min(GIVE_UP_S, self.sec / 3):
                     break
                 self.pause(2.0)
+            if restored and len(got) * 2 < len(wants):                     # the venue does not answer yet: the kept book stays as it is for the next pass
+                self.phase = "history: venue answers missing"
+                return False
             opened = []
             for hour in range(book.hour + 1, last + 1):
                 if book is not self.book:

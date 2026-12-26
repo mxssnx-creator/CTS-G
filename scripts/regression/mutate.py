@@ -141,6 +141,8 @@ MUTATIONS = [
     ("hour sets: the RSI turns without coming back", "hour_book.py", "return 1 if before < q <= now else", "return 1 if now < q else"),
     ("hour sets: the PSAR never speeds up", "hour_book.py", "best, speed = h[i], min(most, speed + step)", "best = h[i]"),
     ("hour sets: an entry runs after the price", "pulse_trader.py", "if self.hours.too_late(sym, exec_set, px):", "if False:"),
+    ("hour sets: a kept book of other settings goes on", "hour_live.py", "if f.read(64).decode() != self._state_key():", "if f.read(64).decode() == '':"),
+    ("hour sets: a restart always replays", "hour_live.py", "if not 0 <= last - kept.hour < PAGE:", "if True:"),
     ("hour sets: a better price is late too", "hour_live.py", "return got.side * (price / bars[3][-1] - 1) * 100 > got.target / 2", "return abs(price / bars[3][-1] - 1) * 100 > got.target / 2"),
     ("trader: a refused leverage is asked every round", "pulse_trader.py", "rests[symbol] = time.time() + LEVERAGE_REST_S", "rests[symbol] = 0"),
     ("hour sets: a sell-off is bought while it falls", "hour_book.py", "if c[-1] <= first:", "if False:"),
