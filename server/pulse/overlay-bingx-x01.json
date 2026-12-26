@@ -25,6 +25,7 @@
     "coreBlockWindow": 10,
     "coreEnabled": true,
   "legacyAlongside": true,
+    "legacyMarginShare": 0.35,
   "legacySides": "SHORT",
     "coreHistoryMin": 7200,
     "coreLanes": [
@@ -35,7 +36,7 @@
     ],
     "coreLongHours": 72,
     "coreMaxNotional": 0,
-    "coreHourMarginShare": 0.2,
+    "coreHourMarginShare": 0.05,
     "drawdownHaltPct": 0,
     "coreMaxSlPct": 4,
     "coreMinGreen": 0.5,

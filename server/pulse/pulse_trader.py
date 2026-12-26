@@ -589,6 +589,9 @@ class Pulse:
     def legacy_limit(self, keep: float) -> float:
         """Margin the original pipeline may hold: what is not kept for the
         hourly entries, and only half of that while the lane book trades."""
+        own = float(self.overlay.get("legacyMarginShare") or 0)
+        if own > 0:  # its own share of equity, so the lane book keeps room
+            return float(self.equity or 0) * min(own, 1.0)
         share = 1 - min(keep, 0.95)
         if (self.overlay.get("laneBook") or {}).get("enabled"):
             share /= 2
