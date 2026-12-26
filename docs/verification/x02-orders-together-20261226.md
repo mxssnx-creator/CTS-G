@@ -69,3 +69,24 @@ path beside the two strict ones, so that live orders can be compared with the re
 **04:06 UTC, the first ten due orders were refused by our own reads:** ten orders opening together each asked for the account's positions; BingX closed that list for five minutes, and without it nothing may open.
 Two defects: every order of a group read the account for itself (now one read answers all that ask at the same moment, `Together._once`), and the end of the ban came in a form that was not read
 ("retry after <ms> (in 211s)"), so it was asked again every 8 s (`FastBingX._trip`). Check `hour-sets.a-group-asks-for-the-account-once`, two mutants caught.
+
+## 7. Micro: fewer orders, several lanes, Block / DCA / Relate -Active (owner 04:09 - 04:14 UTC)
+
+**The lanes count right and independently.** Four chains with different scopes at once, 25 coins, ten days of real 1-minute candles, 14,650 orders: 0 verdicts differ from a plain recount (lists and slices), 0 differ between a chain alone and beside the other three.
+(A close books after the entries of its own candle; a recount that books it before gets 1,246 other verdicts.)
+
+**Nine chains on five stretches of 14 days** (100 coins; two coin groups; 0 / 60 / 90 / 180 days back): none holds over 1. The best is "symbol last 300 >= 1.5, symbol + side last 10 < 1" with a third lane "the last 4 orders of the symbol all lost":
+
+| Stretch | live gate until now (>= 1.2, no third lane) | >= 1.5 | >= 1.5 and 4 losses in a row |
+|---|---|---|---|
+| newest, 100 coins (used for the choice) | 1.08 / 23,208 | 1.22 / 11,764 | 1.28 / 5,110 |
+| 60 days back, other coins (choice) | 0.87 / 26,522 | 0.95 / 9,488 | 1.07 / 3,991 |
+| 90 days back (choice) | 0.87 / 29,509 | 0.87 / 11,283 | 1.00 / 4,182 |
+| 180 days back (**not read before**) | 0.86 / 28,096 | 0.96 / 8,684 | 0.94 / 3,199 |
+| newest, other coins (**not read before**) | not run | 0.85 / 9,364 | 0.72 / 3,790 |
+
+All five: PF 1.02 on 20,272 orders (290 a day), 440 of 994 hours positive. **On the two unread stretches the third lane made it worse**, so it is no edge and no default. It replaced the previous demo gate in the live x02 overlay only: better on all four stretches both were
+read on, a sixth of the orders. Patterns, sides, stops or coins chosen on three stretches read 0.31 - 1.33 on the other two, mostly under 1.
+
+**-Active** (the first 2 - 4 losing steps are counted and not raised), 100 settings on each of three stretches, on that chain: Relate 0 of 40, Block 0 of 40, DCA 0 of 20 keep the PF of the plain orders on all three. Without the third lane Relate reaches 13 of 40 (symbol,
+Active 2, x 2.5: 1.26 / 1.00 / 0.94 against 1.22 / 0.95 / 0.87), at 2.2 - 2.4 times the volume and about twice the drawdown: the gain is the choice of orders after a run of losses, which the third lane gives without a larger volume. Nothing switched on for Micro.
