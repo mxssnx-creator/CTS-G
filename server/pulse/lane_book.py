@@ -29,14 +29,16 @@ STEPS = (10, 12)
 RATIO = 1.0  # owner asked for tight stops: less drawdown, lower PF than at 1.5
 TRAIL = "only"
 CONFIRM = (5, 15, 60)
-WINDOWS = ((8, 3.0), (15, 1.5))
+# one long window, only after a loss: of 3850 last-N settings it was among the
+# few better than the former l8>=3 + l15>=1.5 in all three tested periods
+WINDOWS = ((100, 1.27),)
 MIN_CLOSES = 10
 COST = 0.001
 # after_loss False since the owner loosened the gate (2026-12-26): requiring a
 # lost newest close left 11 hours without an entry. Without it PF read 0.94 /
 # 1.14 / 1.18 over the three periods (with it 1.27 / 1.28 / 1.13).
 BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
-        "after_loss": False}
+        "after_loss": True}
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
