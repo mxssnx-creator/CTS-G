@@ -954,8 +954,14 @@ class Pulse:
                     break
         return s
 
+    def vol_mult(self) -> float:
+        """The size multiplier the volume factor stands for. `volFactorScale` 10
+        makes a factor of 0.1 one full unit."""
+        vf = max(0.01, float(getattr(self, "volume_factor", 1.0) or 1.0))
+        return vf * max(0.1, min(20.0, float((getattr(self, "overlay", None) or {}).get("volFactorScale") or 1.0)))
+
     def sized_notional(self) -> float:
-        vf = max(0.05, float(getattr(self, "volume_factor", 1.0) or 1.0))
+        vf = self.vol_mult()
         return max(0.2, float(TARGET_NOTIONAL) * vf)
 
     def notional_cap(self) -> float:
@@ -3259,7 +3265,7 @@ class Pulse:
             # value must never translate into impossible order volume.
             TARGET_NOTIONAL = max(0.2, min(500.0, float(ov["targetNotional"])))
         try:
-            self.volume_factor = max(0.05, min(10.0, float(ov.get("volumeFactor") or 1.0)))
+            self.volume_factor = max(0.01, min(10.0, float(ov.get("volumeFactor") or 1.0)))
         except Exception:
             self.volume_factor = 1.0
         self.use_max_leverage = True
@@ -3653,10 +3659,12 @@ class Pulse:
         share = float(self.overlay.get("coreBalanceShare") or 0)
         known = [float(v) for v in (getattr(self, "balance", 0), getattr(self, "equity", 0)) if v and float(v) > 0]
         if slots > 0 and lev > 0:
-            return min(known) / slots * lev if known else 0.0
+            # one slot, scaled by the volume factor where the desk sets a scale
+            scale = self.vol_mult() if self.overlay.get("volFactorScale") else 1.0
+            return min(known) / slots * lev * scale if known else 0.0
         if share > 0:
             return min(known) * min(share, 1.0) if known else 0.0
-        return TARGET_NOTIONAL * float(getattr(self, "volume_factor", 1.0) or 1.0)
+        return TARGET_NOTIONAL * self.vol_mult()
 
     def _core_size(self, sym: str, px: float, mult: float) -> float:
         c = self._core_contract(sym)

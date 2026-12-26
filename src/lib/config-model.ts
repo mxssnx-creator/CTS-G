@@ -96,6 +96,8 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 export type PulseOverlay = {
   targetNotional: number;
   volumeFactor: number;
+  /** Multiplies the volume factor; 10 makes 0.1 one full unit. */
+  volFactorScale?: number;
   leverage: number;
   useMaxLeverage: boolean;
   maxOpen: number;

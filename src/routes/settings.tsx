@@ -1203,6 +1203,14 @@ function SettingsPage() {
                   onChange={(v) => patch("volumeFactor", v)}
                 />
                 <Num
+                  label="Volume factor scale"
+                  value={overlay.volFactorScale ?? 1}
+                  min={1}
+                  max={20}
+                  step={1}
+                  onChange={(v) => patch("volFactorScale", v)}
+                />
+                <Num
                   label="Pulse notional USDT"
                   value={overlay.targetNotional}
                   min={1}
@@ -1212,7 +1220,7 @@ function SettingsPage() {
                 />
                 <KV
                   k="Effective notional"
-                  v={(overlay.targetNotional * (overlay.volumeFactor || 1)).toFixed(2)}
+                  v={(overlay.targetNotional * (overlay.volumeFactor || 1) * (overlay.volFactorScale || 1)).toFixed(2)}
                 />
                 <Toggle
                   label="Always max leverage"
