@@ -24,7 +24,7 @@
     "coreBlockRatio": 0.25,
     "coreBlockWindow": 10,
     "coreEnabled": true,
-  "legacyAlongside": true,
+  "legacyAlongside": false,
     "coreHistoryMin": 7200,
     "coreLanes": [
         1,
@@ -280,7 +280,7 @@
     "coreBlockPerforming": 1.27,
     "coreMarginSlots": 58,
     "laneBook": {
-        "enabled": true, "low": true,
+        "enabled": true, "low": false,
         "symbols": [
             "1000BONK-USDT",
             "1000PEPE-USDT",

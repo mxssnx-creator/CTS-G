@@ -26,7 +26,7 @@ INDICATIONS = tuple(ind_ported.MICRO) + ("ema-50-100", "rsimom-14-25", "break-20
                                          "htf-pullback", "supertrend-pb")
 LANE = 5
 STEPS = (10, 12)
-RATIO = 1.5
+RATIO = 1.0  # owner asked for tight stops: less drawdown, lower PF than at 1.5
 TRAIL = "only"
 CONFIRM = (5, 15, 60)
 WINDOWS = ((8, 3.0), (15, 1.5))

@@ -351,7 +351,7 @@ def lane_book_parity() -> None:
 def lane_entries() -> None:
     import core_lane as cl
     c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 10, "t": 1}, 0.001)
-    check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.0165) < 1e-9
+    check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.011) < 1e-9
           and c.set.arm > c.set.give > 0 and c.set.id.startswith("lane|"))
     low = cl.candidate({"set": "axis@15m:follow|s3.5|L", "symbol": "A-USDT", "side": 1, "step": 3.5, "t": 1,
                         "lane": 15, "ratio": 8.0, "trail": "only"}, 0.001)
