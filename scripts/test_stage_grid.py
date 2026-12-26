@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import pickle
+import bisect
 import random
 import sys
 import tempfile
@@ -267,7 +268,7 @@ class StageGridTest(unittest.TestCase):
 
         def record(tape, *args):
             value = original(tape, *args)
-            seen.append((tape.base_cap is not None, value))
+            seen.append((tape.base_cap is not None and args[2] != "negative", value))   # a negative window asks no minimum PF: it keeps the Set's floor
             return value
 
         with patch.object(sg._Tape, "floor", record):
@@ -509,7 +510,7 @@ class StageGridTest(unittest.TestCase):
             rows = execute(book, names, bars, times, shadow, tapes, [hour], refresh_s=0, include_open=True)
         evaluated = [(call.args[2].idx, call.args[3]) for call in gates.call_args_list]
         self.assertEqual(evaluated, [(st.idx, hour + 60) for st in book.by_idx]
-                         + [(st.idx, hour + 120) for st in book.by_idx if st.pack == active])
+                         + [(st.idx, hour + 120) for st in book.by_idx if st.pack == active and st.side in (0, 1)])   # only the signal's direction
         self.assertEqual({row["symbol"] for row in rows if "symbol" in row}, set(names))
 
     def test_replay_position_cap_counts_open_slots_and_releases_closed_ones(self):
@@ -931,6 +932,148 @@ class StageGridTest(unittest.TestCase):
                                                window_auto=policy, floor_cache=cache, floor_offset=501)
             different_source.root.floor(4, 2, "pf", 12 * 3600 + 30)
             self.assertEqual(len(fit_calls), 2)
+
+    def test_shared_auto_floor_cache_never_serves_a_fit_from_other_training_bounds(self):
+        """A shared floor cache (the simulator's) must answer as no cache does (the engine's) at every decision time: a later hour with more
+        closed training outcomes is a different fit (defect found 2026-12-16: trade_sim self-check 49/60 on Main / Real stage counts)."""
+        rng = random.Random(97)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005, .03, -.02)))
+                for i in range(400)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        shared = sg.StageHistory(grid, *zip(*rows), 48 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=0)
+        fits = []
+        for hour in range(8, 34, 2):
+            when = hour * 3600 + 30
+            plain = sg.StageHistory(grid, *zip(*rows), 48 * 3600, lambda _: 1.12, window_auto=policy)
+            fits.append(plain.root.floor(4, 2, "pf", when))
+            self.assertEqual(shared.root.floor(4, 2, "pf", when), fits[-1], hour)
+        self.assertGreater(len(set(fits)), 1)
+
+    def test_clock_key_with_aged_closes_never_joins_two_different_verdicts(self):
+        """grid_clock_key's drawdown part counts the visible closes at or before now - max_dd_s instead of keying on now: equal keys at different
+        minutes must give the same stage verdict (the drawdown rule flips only when now reaches a close time + max_dd_s), and the key must change."""
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "setMinStep": 4, "setStepMax": 4, "stratIndications": False, "minPfStepAuto": False, "setMaxDdtHours": 2})
+        st = next(st for st in book.by_idx if st.kind == "base")
+        params = book.stage_params(st.pack, st)
+        self.assertLessEqual(params.max_dd_s, params.lookback_s)
+        cost = se.cost_as_frac(book.cost_pct)
+        rng = random.Random(41)
+        tape = [(600.0 * i, "BTC-USDT", "LONG", 0.0, cost + rng.choice((.02, .015, -.01, -.03, .025, -.02)), 300, "tp", st.id) for i in range(1, 90)]
+        closes = [row[0] for row in tape]
+        seen, keys = {}, set()
+        for now in range(int(closes[-1]) + 60, int(closes[-1]) + 6 * 3600, 60):
+            visible = bisect.bisect_left(closes, now - params.lookback_s)
+            aged = bisect.bisect_right(closes, now - params.max_dd_s, visible) - visible
+            key = (visible, book.grid_clock_key(params, float(now), closes[visible], aged))
+            got = book.grid_history(st, tape).evaluate(float(now), streams=True)
+            verdict = (got.ready, got.path, got.counts)
+            keys.add(key)
+            self.assertEqual(seen.setdefault(key, verdict), verdict, now)
+        self.assertGreater(len(keys), 3)
+
+    def test_base_low_steps_floor_reaches_the_stage_grid_base_only(self):
+        """basePfLowSteps lowers only the Base tape's PF windows in the stage grid (the shipped path): a step-4 Set's root tape asks 0.9 for pf / risk / positive,
+        its negative windows and every child stage keep the Set's floor, a Set above step 4 is untouched, and Base qualifies more windows at PF 0.95."""
+        def book_with(low):
+            b = se.SetBook()
+            b.load({"stageLastN": {}, "setMinStep": 3, "setStepMax": 6, "stratIndications": False, "minPfStepAuto": False,
+                    **({"basePfLowSteps": low} if low else {})})
+            return b
+        on, off = book_with({"maxStep": 4, "pf": 0.9}), book_with(None)
+        low = next(st for st in on.by_idx if st.kind == "base" and on.step_bucket(st) <= 4)
+        high = next(st for st in on.by_idx if st.kind == "base" and on.step_bucket(st) > 4)
+        cost = se.cost_as_frac(on.cost_pct)
+        rng = random.Random(5)
+        # Base PF about 0.95: wins of 1.0 and losses of 1.0526 alternate around a sample
+        tape = [(60.0 * i, "BTC-USDT", "LONG", 0.0, cost + (0.01 if rng.random() < 0.5 else -0.0105), 30, "tp", low.id) for i in range(1, 400)]
+        now = 400 * 60.0
+        h_on, h_off = on.grid_history(low, tape), off.grid_history(low, tape)
+        root_on, root_off = h_on._decision_tape(now), h_off._decision_tape(now)
+        floor = off.stage_params(low.pack, low).floor_for(10)
+        self.assertEqual(root_on.floor(10, 0, "pf", now), 0.9)
+        self.assertEqual(root_on.floor(10, 0, "risk", now), 0.9)
+        self.assertEqual(root_on.floor(10, 0, "negative", now), floor)
+        self.assertEqual(root_off.floor(10, 0, "pf", now), floor)
+        child = h_on.child(root_on, (1 << len(root_on.ids)) - 1)
+        self.assertIsNone(child.base_cap)
+        self.assertEqual(child.floor(10, 0, "pf", now), floor)
+        self.assertEqual(on.stage_params(high.pack, high).base_floor, 0.0)
+        q_on = h_on.evaluate(now).counts[0].qualified
+        q_off = h_off.evaluate(now).counts[0].qualified
+        self.assertGreater(q_on, q_off)
+
+    def test_base_cap_holds_on_the_vector_path_without_auto(self):
+        """Tapes of 96 or more orders take the vectorised mask; with Auto off it read the Set's floor and ignored the Base cap, so the history a
+        child stage is built from was admitted at another floor than the one the current verdict asked."""
+        if sg.np is None:
+            self.skipTest("numpy not installed")
+        rng = random.Random(77)
+        rows = [(i * 300.0, i * 300.0 - 60, rng.choice((.010, .009, .008, -.012, -.010))) for i in range(300)]
+        for cap in (0.9, 1.05, None):
+            args = (sg.StageGrid.from_settings({}), *zip(*rows), 30 * 3600, lambda _: 1.5)
+            fast, slow = (sg.StageHistory(*args, base_floor_cap=cap) for _ in range(2))
+            for kind in ("pf", "risk", "positive", "negative"):
+                vector = fast.root.mask(10, 2, kind)
+                with patch.object(sg, "np", None):
+                    self.assertEqual(vector, slow.root.mask(10, 2, kind), (cap, kind))
+
+    def test_restricted_auto_floors_equal_the_full_pass(self):
+        """The verdict workers learn only their chunk's Sets and read the pooled SL ranges back; both must equal the full hourly pass."""
+        rng = random.Random(8)
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "setStepMax": 5, "stratIndications": False, "minPfStepAuto": True, "minPfStepAutoScope": "set",
+                   "minPfSetAutoMin": 6, "slAutoRange": True, "slAutoMin": 5, "histLookbackBars": 720})
+        now, by_set = 3600.0 * 60, {}
+        for st in book.by_idx:
+            t = sorted(rng.uniform(0, now) for _ in range(120))
+            by_set[st.idx] = (t, [x - 300 for x in t], [rng.choice((.02, .01, -.012)) for _ in t])
+        tapes = SimpleNamespace(by_set=by_set, cf=se.cost_as_frac(book.cost_pct))
+        share, hours, full = book.by_idx[3:9], [now - 7200, now - 3600, now], {}
+        auto = AutoFloors(book, tapes)
+        for h in hours:
+            auto.apply(book, h)
+            full[h] = dict(book.set_floor_auto), dict(book.step_sl_auto)
+        self.assertTrue(full[now][0] and full[now][1])
+        for _ in range(2):                                    # a second chunk walks the same hours again
+            auto.restrict(share)
+            for h in hours:
+                auto.apply(book, h)
+                self.assertEqual(dict(book.set_floor_auto), {st.id: full[h][0][st.id] for st in share if st.id in full[h][0]})
+                self.assertEqual(dict(book.step_sl_auto), full[h][1])
+
+    def test_base_caps_combine_as_the_lower_one(self):
+        book = se.SetBook()
+        book.load({"stageLastN": {}, "setStepMax": 6, "stratIndications": False, "minPfStepAuto": False,
+                   "basePfLowSteps": {"maxStep": 3, "pf": 1.02}, "baseMinPfByStep": {"2": 1.01, "3": 1.04, "5": 1.03}})
+        seen = {book.step_bucket(st): (book.base_low_floor(st), book.grid_history(st, closes=[1.0], entries=[.5], nets=[.01]).base_floor_cap)
+                for st in book.by_idx if st.kind == "base"}
+        self.assertEqual(seen, {1: (1.02, 1.02), 2: (1.01, 1.01), 3: (1.02, 1.02), 4: (0.0, None), 5: (1.03, 1.03), 6: (0.0, None)})
+
+    def test_shared_auto_floor_cache_reused_by_a_growing_tape_answers_as_no_cache(self):
+        """The shared fit is keyed by the members before its training bound, so a tape that grows by later closes reuses it: every floor asked of the growing
+        tape (new StageHistory per close, as the simulator builds them) equals the floor of a history without any cache, and the fit is reused."""
+        rng = random.Random(23)
+        rows = [(i * 300.0, i * 300.0 - 10, rng.choice((.022, .019, -.010, -.041, .015, -.005, .03, -.02))) for i in range(500)]
+        grid = sg.StageGrid.from_settings({})
+        policy = sg.WindowAuto(1.12, 12, (1.1, 1.25, 1.5, 2.0, 3.0), .01, 0.0)
+        cache = OrderedDict()
+        fits = []
+        original = auto_set_pf.fit
+        with patch.object(auto_set_pf, "fit", side_effect=lambda pairs, *a: (fits.append(1), original(pairs, *a))[1]):
+            for end in range(300, 500, 3):
+                part = rows[:end]
+                when = part[-1][0] + 30
+                shared = sg.StageHistory(grid, *zip(*part), 48 * 3600, lambda _: 1.12, window_auto=policy, floor_cache=cache, floor_offset=0)
+                got = [shared.root.floor(size, off, "pf", when) for size, off in ((4, 2), (8, 0), (12, 4))]
+                n_shared = len(fits)
+                plain = sg.StageHistory(grid, *zip(*part), 48 * 3600, lambda _: 1.12, window_auto=policy)
+                want = [plain.root.floor(size, off, "pf", when) for size, off in ((4, 2), (8, 0), (12, 4))]
+                del fits[n_shared:]
+                self.assertEqual(got, want, end)
+        self.assertLess(len(fits), 3 * len(range(300, 500, 3)) // 2)
 
     @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_shared_auto_floor_cache_never_serves_a_fit_of_another_training_window(self):

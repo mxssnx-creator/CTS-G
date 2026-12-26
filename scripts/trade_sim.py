@@ -64,6 +64,18 @@ def acc_pf(vals):
     return pf(sum(v for v in vals if v > 0), -sum(v for v in vals if v < 0))
 
 
+def halves_report(rows, min_closes=60, min_half=20):
+    """Executed PF of each chronological half (split at the median entry time) and the weaker of the two.
+    A result counts as supported only with at least `min_closes` closes and `min_half` in each half."""
+    rows = sorted(rows, key=lambda r: r["t_in"])
+    k = len(rows) // 2
+    a, b = [r["net"] for r in rows[:k]], [r["net"] for r in rows[k:]]
+    pa, pb = acc_pf(a) if a else None, acc_pf(b) if b else None
+    return {"first": {"orders": len(a), "exec_pf": pa}, "second": {"orders": len(b), "exec_pf": pb},
+            "weaker_half_pf": min(pa, pb) if a and b else None,
+            "supported": len(rows) >= min_closes and len(a) >= min_half and len(b) >= min_half}
+
+
 def apply_portfolio_weights(book, overlay, rows, axis_coord=None):
     """Add the live trader's pack/type/range factors to simulated entry sizes.
 
@@ -243,6 +255,10 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--checkpoint", default="", help="resumable walk: the execution state is written here after every simulated hour, and a run started again "
+                    "with the same data, settings and arguments continues after the last completed hour (identical positions)")
+    ap.add_argument("--no-listing", action="store_true", help="skip the hourly validation listing (effective PF / valid share; about 90 s per hour over 6,668 Sets); "
+                    "the execution walk gates every order either way and does not read it")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
     # 0 disables the per-minute validation listing. The trade sim itself always
@@ -590,10 +606,7 @@ def main() -> int:
             g["min_n"] = 1e9
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
-    if args_refresh:
-        slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
-    else:
-        slots = []
+    slots = [] if a.no_listing or not args_refresh else [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
     def evaluate_slots(slot_list, groups, numbers=None):
         evals, stage_acc = [], {}
         auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
@@ -982,7 +995,11 @@ def main() -> int:
             return _cache[key][0], _cache[key][1]
         coordinator = None
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      axis_pick=axis_pick, hourly_valid=not a.no_listing,
+                      checkpoint=a.checkpoint or None,
+                      checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint", "jobs", "eval_workers")},
+                                                 "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str),
+                      verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
@@ -1098,6 +1115,7 @@ def main() -> int:
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
            "all": summary(("all", "all")),
+           "halves": halves_report(trades),
            "types": [summary(k) for k in sorted(groups) if k[0] == "type"],
            "indications": [summary(k) for k in sorted(groups) if k[0] == "indication"],
            "configurations": [{**summary(('configuration', st.id)), 'pack': st.pack, 'kind': st.kind,

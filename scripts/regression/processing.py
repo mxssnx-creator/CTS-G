@@ -579,6 +579,115 @@ def simulator_preserves_open_positions_at_window_end():
     return ok, f"open={len(opened)} sides={[r['side'] for r in opened]} closes={len(closes)}"
 
 
+def the_walk_ranks_only_what_entries_need_and_opens_the_same_positions():
+    """trade_sim --no-listing (execute hourly_valid=False) skips the hourly ranking of every Set and ranks per signal only the Sets of its direction (or of
+    both); the opened positions must be exactly those of the full ranking, with fewer gate evaluations (2026-12-16 speed-up of the execution walk)."""
+    import os, sys, types, random
+    from common import ROOT
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import stage_eval as sg
+    b = _book(n_syms=1, bars=300, stagesEnabled=False, mainGateEnabled=False, directionMode="split", **SMALL)
+    pack = next(x.pack for x in b.by_idx if x.kind == "base")
+    sets = [x for x in b.by_idx if x.pack == pack and x.kind == "base"][:12]
+    b.by_idx, b.packs = sets, [pack]
+    b.hist_time_bars = 20
+    hour = float((int(T0) // 3600) * 3600)
+    rnd = random.Random(12)
+    names = ["A-S", "B-S", "C-S"]
+    bars, times, shadow = {}, {}, {}
+    for symbol in names:
+        p_, rows_ = 100.0, []
+        for _ in range(121):
+            o = p_
+            p_ *= 1 + rnd.gauss(0, 0.002)
+            rows_.append([o, max(o, p_) * 1.001, min(o, p_) * 0.999, p_, 1.0])
+        bars[symbol] = rows_
+        times[symbol] = [int(hour) + i * 60 for i in range(121)]
+        dirs = [rnd.choice((0, 0, 1, -1)) for _ in range(121)]
+        shadow[symbol] = (0, {pack: dirs}, {pack: [0.9] * 121}, {})
+    calls = [0]
+
+    def gm(book, tapes, st, now):
+        calls[0] += 1
+        h = hash((st.idx, int(now) // 60)) % 7
+        return (h != 0, (h, st.idx), 10, 1.0 + h / 10)
+    gate, until = sg.gate_metrics, sg.gate_until
+    out = {}
+    try:
+        sg.gate_metrics = gm
+        sg.gate_until = lambda _b, _t, _st, now: now + 60.0
+        for full in (True, False):
+            calls[0] = 0
+            rows = sg.execute(b, names, bars, times, shadow, types.SimpleNamespace(cf=b.cost_pct / 100), [hour, hour + 3600],
+                              refresh_s=0, include_open=True, hourly_valid=full)
+            out[full] = ([(r.get("symbol"), r.get("t_in"), r.get("set"), r.get("side"), r.get("net"), r.get("t_out")) for r in rows if "t_in" in r], calls[0])
+    finally:
+        sg.gate_metrics, sg.gate_until = gate, until
+    same = out[True][0] == out[False][0]
+    return same and out[True][0] and out[False][1] < out[True][1], (f"positions {len(out[True][0])} / {len(out[False][0])} identical {same}; "
+                                                                      f"gate evaluations {out[True][1]} -> {out[False][1]}")
+
+
+def the_walk_resumes_from_its_checkpoint_with_the_same_positions():
+    """A walk interrupted after its first hour (2026-12-17: session restarts killed every long sim) and started again with the same checkpoint
+    continues after the last completed hour and returns exactly the rows of an uninterrupted walk; a checkpoint of another signature is ignored."""
+    import os, sys, types, random, tempfile
+    from common import ROOT
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import stage_eval as sg
+    b = _book(n_syms=1, bars=300, stagesEnabled=False, mainGateEnabled=False, directionMode="split", **SMALL)
+    pack = next(x.pack for x in b.by_idx if x.kind == "base")
+    sets = [x for x in b.by_idx if x.pack == pack and x.kind == "base"][:12]
+    b.by_idx, b.packs = sets, [pack]
+    b.hist_time_bars = 20
+    hour = float((int(T0) // 3600) * 3600)
+    hours = [hour, hour + 3600, hour + 7200]
+    rnd = random.Random(31)
+    names = ["A-S", "B-S", "C-S"]
+    bars, times, shadow = {}, {}, {}
+    for symbol in names:
+        p_, rows_ = 100.0, []
+        for _ in range(181):
+            o = p_
+            p_ *= 1 + rnd.gauss(0, 0.002)
+            rows_.append([o, max(o, p_) * 1.001, min(o, p_) * 0.999, p_, 1.0])
+        bars[symbol] = rows_
+        times[symbol] = [int(hour) + i * 60 for i in range(181)]
+        dirs = [rnd.choice((0, 0, 1, -1)) for _ in range(181)]
+        shadow[symbol] = (0, {pack: dirs}, {pack: [0.9] * 181}, {})
+    stop = [None]
+
+    def gm(book, tapes, st, now):
+        if stop[0] is not None and now >= stop[0]:
+            raise KeyboardInterrupt("simulated restart")
+        h = hash((st.idx, int(now) // 60)) % 7
+        return (h != 0, (h, st.idx), 10, 1.0 + h / 10)
+    gate, until = sg.gate_metrics, sg.gate_until
+    rows_of = lambda rows: [(r.get("symbol"), r.get("t_in"), r.get("set"), r.get("side"), r.get("net"), r.get("t_out"), r.get("t")) for r in rows]
+    run = lambda **kw: sg.execute(b, names, bars, times, shadow, types.SimpleNamespace(cf=b.cost_pct / 100), hours, refresh_s=0, include_open=True,
+                                  hourly_valid=False, **kw)
+    try:
+        sg.gate_metrics = gm
+        sg.gate_until = lambda _b, _t, _st, now: now + 60.0
+        full = rows_of(run())
+        with tempfile.TemporaryDirectory() as d:
+            ck = os.path.join(d, "walk.ckpt")
+            stop[0] = hour + 3600 + 1800                     # dies in the middle of the second hour
+            try:
+                run(checkpoint=ck, checkpoint_sig="s1")
+                died = False
+            except KeyboardInterrupt:
+                died = True
+            stop[0] = None
+            saved_after_first = os.path.isfile(ck)
+            resumed = rows_of(run(checkpoint=ck, checkpoint_sig="s1"))
+            other = rows_of(run(checkpoint=ck, checkpoint_sig="other"))   # a different signature starts from the beginning
+    finally:
+        sg.gate_metrics, sg.gate_until = gate, until
+    ok = died and saved_after_first and resumed == full and other == full and len(full) > 5
+    return ok, f"interrupted {died}, checkpoint after hour 1 {saved_after_first}, rows {len(full)} / resumed {len(resumed)} identical {resumed == full}, other signature identical {other == full}"
+
+
 def concurrent_replay_and_live_closes():
     b = _book(n_syms=3, bars=900, **SMALL)
     b.replay_all(now=T0)
@@ -1910,6 +2019,8 @@ CHECKS = [
     ("processing.scratch-setting-invalidates-history", scratch_setting_reloads_and_invalidates_prior_history),
     ("processing.live-close-once-and-gate", memo.memoized(live_close_counted_once_and_gate_updates)),
     ("processing.concurrent-replay-and-live-closes", concurrent_replay_and_live_closes),
+    ("processing.the-walk-ranks-only-what-entries-need-and-opens-the-same-positions", the_walk_ranks_only_what_entries_need_and_opens_the_same_positions),
+    ("processing.the-walk-resumes-from-its-checkpoint-with-the-same-positions", the_walk_resumes_from_its_checkpoint_with_the_same_positions),
     ("processing.ready-carried-across-refresh", ready_carried_across_refresh),  # needs per-bar callbacks: unmemoized
     ("processing.out-of-grid-sets-retired-and-closes-counted", memo.memoized(out_of_grid_sets_retired_and_closes_counted)),
     ("processing.unmatched-pnl-pct-skipped-not-a-loss", memo.memoized(unmatched_pnl_pct_is_skipped_not_a_loss)),

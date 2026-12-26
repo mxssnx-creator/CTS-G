@@ -683,9 +683,10 @@ static double floor_raw(Ctx *x, Tape *t, Block *b, double when) {
     return value;
 }
 static int is_part(const Ctx *x, const Block *b) { return x->block_pf > 0 && (b->offset || b->kind != PF); }
+static int capped(const Ctx *x, const Tape *t, const Block *b) { return t->capped && x->has_base_cap && b->kind != NEGATIVE; }   /* a negative window asks how clearly a stretch lost: no cap */
 static double floor_of(Ctx *x, Tape *t, Block *b, double when) {
     double v = is_part(x, b) ? x->block_pf : floor_raw(x, t, b, when);
-    return t->capped && x->has_base_cap ? PMIN(v, x->base_cap) : v;
+    return capped(x, t, b) ? PMIN(v, x->base_cap) : v;
 }
 static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
     if (x->risk == 0) return 1;
@@ -712,7 +713,7 @@ static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
 static int settled(const Ctx *x, const Tape *t, const Block *b, double gain, double loss) {
     const double *f = x->floors[t->depth]; double low = f[0], high = f[x->floors_n[t->depth] - 1];
     if (is_part(x, b)) low = high = x->block_pf;
-    if (t->capped && x->has_base_cap) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
+    if (capped(x, t, b)) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
     return gain < loss * low * (1 - 1e-7) ? -1 : gain > loss * high * (1 + 1e-7) ? 1 : 0;
 }
 static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {

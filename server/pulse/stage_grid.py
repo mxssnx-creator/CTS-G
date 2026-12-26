@@ -444,7 +444,9 @@ class _Tape:
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
         block = self.owner.block_pf if offset or kind != "pf" else 0.0       # stageBlockPf: a part of the window; the whole window (offset 0, "pf") keeps the Set's floor
         value = block or self._floor(size, offset, kind, when)
-        return value if self.base_cap is None else min(value, self.base_cap)
+        # A Base tape asks at most its cap (basePfLowSteps / baseMinPfByStep). A negative window asks how clearly a stretch lost, not a minimum
+        # PF, so it keeps its own value, like every later stage.
+        return value if self.base_cap is None or kind == "negative" else min(value, self.base_cap)
 
     def fallback(self, size: int, when: float) -> float:
         """The floor without a learned one: the Set's manual floor, raised for this tape's stage."""
@@ -688,6 +690,8 @@ class _Tape:
             floors = thresholds[selected]
         else:
             floors = local_floors[rows] if local_floors is not None else self.fallback(size, 0.0)
+            if self.base_cap is not None and kind != "negative":
+                floors = np.minimum(floors, self.base_cap)      # as floor() answers the scalar path
         if kind in SIGN_MODES:
             margin = gain - loss
             good = margin > NEG_EPS if kind == "positive" else margin < -NEG_EPS

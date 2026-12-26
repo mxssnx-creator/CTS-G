@@ -47,6 +47,17 @@ class BlockSetScope(unittest.TestCase):
         self.assertEqual(book.ask(second)[0], 2)
         self.assertEqual(book.ask(other)[0], 1)
 
+    def test_scope_coverage_counts_what_is_working_per_set(self):
+        book = RoundsBook(cfg=self.config('overall'))
+        a, a2, b = keys('same', symbol='BTC-USDT'), keys('same', symbol='ETH-USDT'), keys('other')
+        self.assertEqual(book.snapshot()['scopeCoverage'], {'procedures': 0, 'withBlock': 0, 'autoDecided': 0, 'raisingNow': 0, 'sets': 0})
+        self.trade(book, a, 'x1', -1)               # Set "same" completes a losing block on BTC ...
+        book.opened('y1', b, 1)                     # ... Set "other" has only an open position
+        cov = book.snapshot()['scopeCoverage']
+        self.assertEqual((cov['sets'], cov['raisingNow']), (2, 1))
+        self.assertEqual(cov['withBlock'], 1)       # the block completed on the other symbol counts for the Set
+        self.assertEqual(book.ask(a2)[0], 2)
+
     def test_missing_or_legacy_scope_cannot_create_a_new_pooled_procedure(self):
         book = RoundsBook(cfg=self.config())
         book.opened('unscoped', {'step': 'trend|3|pos|L'}, 1)
