@@ -19,7 +19,7 @@ from common import ROOT, overlay
 import hour_book as hb
 import hour_live as hl
 import pulse_trader as pt
-from exec_mirror import HedgeVenue, SYM, _isolated, _pulse, _quantities
+from exec_mirror import HedgeVenue, ListVenue, SYM, _isolated, _pulse, _quantities
 
 
 def _history(seed, n=1500, symbols=6):
@@ -945,6 +945,116 @@ def trailing_stops_move_together():
     return ok, f"moved, stops working, unknown to the book, batches, single orders, cancel requests, pending, first part unmoved: {got}"
 
 
+def orders_of_one_candle_open_together():
+    """Seven orders of one candle go out in two entry requests instead of seven, their stops in few; every part ends as it does one by one: own quantity, stop, target, client id. A refused
+    order concerns only itself, an answer that is lost is looked up and never sent twice, a batch refused as a whole goes one by one, and margin that two orders would share is used once."""
+    class Venue(HedgeVenue):
+        ENTRY_BATCH, LISTS_FIRED_ORDERS = 5, True
+        def __init__(self, case):
+            super().__init__()
+            self.case, self.entries, self.lists, self.lock = case, [], 0, threading.Lock()
+        def post(self, path, body):
+            with self.lock:
+                return super().post(path, body)
+        def batch_place(self, orders):
+            time.sleep(0.01)
+            with self.lock:
+                opening = [o for o in orders if o["type"] == "MARKET"]
+                if opening:
+                    self.entries.append(len(opening))
+                if opening and self.case == "whole":
+                    return {"code": 109400, "msg": "minimum order amount is 9999"}
+                r = super().batch_place(orders)
+                rows = r["data"]["orders"]
+                for i, (o, row) in enumerate(zip(orders, rows)):
+                    if o["type"] == "MARKET" and self.case == "refused" and len(self.entries) == 1 and i == 0:
+                        self.orders[row["orderId"]]["status"] = "REJECTED"
+                        rows[i] = {"code": 101400, "msg": "refused", "clientOrderID": o["clientOrderID"]}
+                    elif o["type"] == "MARKET":
+                        self._fill(self.orders[row["orderId"]], self.px)
+                return {"code": -1, "error": True, "msg": "timeout"} if opening and self.case == "lost" else r
+        def get(self, path, extra=None):
+            if path.endswith("/trade/allOrders"):
+                self.lists += 1
+                return {"code": 0, "data": {"orders": [dict(o) for o in self.orders.values() if o["status"] != "NEW"]}}
+            return super().get(path, extra)
+    def run(case, together=True):
+        venue = Venue(case)
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour), SYM, 1, x, 240, hour, ("a",)) for x in (2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        rows = list(p.hour_candidates((hour + 1) * 3600 + 20).values())
+        if case == "margin":
+            p.available = p.size_qty(p.contracts[SYM], venue.px) * venue.px / max(1, p.leverage_for(p.contracts[SYM])) * 2.5
+        if together:
+            p.place_together([(conf, s, d, why, sid) for conf, s, d, why, sid in rows])
+        else:
+            for conf, s, d, why, sid in rows:
+                p.place(s, d, why, conf, sid)
+        parts = list(p.open.values())
+        good = all(venue.orders[o]["status"] == "NEW" and abs(float(venue.orders[o]["origQty"]) - x.qty) < 1e-9 for x in parts for o in (x.sl_oid, x.sec_sl_oid))
+        book, held = _quantities(p, venue)
+        kinds = sorted((x.set_id, x.qty, x.sl, x.tp) for x in parts)
+        cids = [o["clientOrderId"] for o in venue.orders.values()]
+        return len(parts), venue.entries, good, book == held, len(cids) == len(set(cids)), len(p.exec_intents), type(p.api) is Venue, kinds, len(p.hours.taken)
+    got = {case: _isolated(lambda: run(case)) for case in ("plain", "refused", "lost", "whole", "margin")}
+    alone = _isolated(lambda: run("plain", False))
+    ok = (got["plain"][:7] == (7, [5, 2], True, True, True, 0, True) and got["plain"][7] == alone[7] and got["plain"][8] == 7
+          and got["refused"][0] == 6 and got["refused"][2:7] == (True, True, True, 0, True)
+          and got["lost"][0] == 0 and got["lost"][5] == 7 and sum(got["lost"][1]) == 7
+          and got["whole"][0] == 7 and got["whole"][2:7] == (True, True, True, 0, True)
+          and 1 <= got["margin"][0] <= 2 and got["margin"][2:7] == (True, True, True, 0, True))
+    return ok, f"parts, entry requests, stops right, book = venue, ids once, unresolved, client back: { {k: v[:7] for k, v in got.items()} }"
+
+
+def a_fired_stop_nobody_was_charged_with_is_no_close_by_hand():
+    """x02 2026-12-26, VIRTUAL: the stops of five parts fired within a second. One part had got a second stop meanwhile, which took a sibling's quantity: that sibling read as closed by hand,
+    unscored, and its side rested four hours. Now the forgotten fill explains it; a part that really was closed by hand still rests."""
+    class Venue(ListVenue):
+        def _fill(self, row, px, share=1.0):
+            super()._fill(row, px, share)
+            row["updateTime"] = int(time.time() * 1000)
+    def run(case):
+        venue = Venue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        bundles = [hl.Bundle(hl.bundle_id(1, x, hour), SYM, 1, x, 240, hour, ("a",)) for x in (2.0, 4.0)]
+        p.hours.due = {(b.symbol, b.set_id): b for b in bundles}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        first, second = (next(x for x in p.open.values() if x.set_id == b.set_id) for b in bundles)
+        if case == "own":
+            old = first.sl_oid
+            venue.trigger(old, 98.0)
+            again = venue._new({"symbol": SYM, "side": "SELL", "positionSide": "LONG", "type": "STOP_MARKET", "quantity": first.qty, "stopPrice": "97", "clientOrderID": p.cid("u", pos=first)})
+            first.sl_oid = first.sec_sl_oid = again["orderId"]          # the reconciler replaced the stop that had just fired
+            venue.trigger(again["orderId"], 97.0)
+        else:
+            venue.net[SYM, "LONG"] = 0.0
+        p.__dict__.pop("_fired", None)
+        for x in (first, second):
+            x.opened_at -= 120
+            p.drop_ghost(x, "stale")
+        return sorted((r.reason, round(r.exit, 1)) for r in p.closed), bool(p.manual_rest)
+    got = _isolated(lambda: run("own")), _isolated(lambda: run("hand"))
+    return got[0] == ([("sl", 97.0), ("sl", 98.0)], False) and got[1][1] and all("unverified" in r for r, _ in got[1][0]), f"own fills {got[0]}, by hand {got[1]}"
+
+
+def the_fill_sync_asks_for_the_last_minutes():
+    """BingX answers the order list without a start with orders of the day before: the sync of our own fills never saw a new one."""
+    asked = []
+    def run():
+        venue = ListVenue()
+        p, _ = _pulse(venue, (1,))
+        real = venue.get
+        venue.get = lambda path, extra=None: (asked.append(dict(extra or {})) if path.endswith("allOrders") else None, real(path, extra))[1]
+        p.sync_own_fills()
+    _isolated(run)
+    start = asked[0].get("startTime", 0) / 1000 if asked else 0
+    return 60 <= time.time() - start <= 3600, f"asked {asked[:1]}"
+
+
 def no_entry_on_the_wrong_account():
     """Wallet and hedge mode are read again while the engine runs: a one-way account, a mainnet wallet behind the demo and an account never read open nothing; one missed answer changes nothing."""
     def run():
@@ -1669,6 +1779,9 @@ CHECKS = [
     ("hour-sets.a-refused-size-is-asked-once", a_refused_size_is_asked_once),
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
+    ("hour-sets.orders-of-one-candle-open-together", orders_of_one_candle_open_together),
+    ("hour-sets.a-fired-stop-nobody-was-charged-with-is-no-close-by-hand", a_fired_stop_nobody_was_charged_with_is_no_close_by_hand),
+    ("hour-sets.the-fill-sync-asks-for-the-last-minutes", the_fill_sync_asks_for_the_last_minutes),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
     ("hour-sets.an-engine-can-sign-with-a-tag-of-its-own", an_engine_can_sign_with_a_tag_of_its_own),
     ("hour-sets.a-larger-account-opens-more-by-itself", a_larger_account_opens_more_by_itself),

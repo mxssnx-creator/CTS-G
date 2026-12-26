@@ -2,6 +2,11 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-26 (newest), owner: "Run on x02 completly with 100 symbols, fix all issues, check diffs, min step 1", "Low vol factor", "30 Min weiterhandeln".** Record: `docs/verification/x02-orders-together-20261226.md`. Demo x02 only.
+  **Orders of one candle open together** (`order_group.Together`, `Pulse.place_together`): `place` is unchanged, one worker at a time, up to five orders per batchOrders request; do not go back to one request per order.
+  **Fills:** a stop or target of ours that nobody was charged with explains a vanished part (`Pulse.unbooked_exit`), it is no close by hand. BingX lists orders WITHOUT a start time from the day before: every list read without a symbol names `startTime`.
+  **Size:** the volume factor is already at its minimum 0.05; the size went down through `sizePctOfBalance` 1.06 -> 0.21 (about 10 USDT an order). TP steps from 1 up are all judged; the strict gate stays. The 30-minute steps 50 / 75 / 100 keep trading.
+  A "close all" from outside (orders without a client id) closed every x02 position at 03:31:31 UTC, as on 2026-12-25 13:04:13; each symbol and side then rests 240 minutes. Another session of the owner runs x01 (tag `gx01`): do not touch it from here.
 - **2026-12-26 (newest), owner: "lower TP steps, 1 Monat wie live, 1min cycles", "RSI + PSAR Kombinationen".** Record: `docs/verification/low-steps-month-20261226.md`. Demo x02 only.
   One month minute by minute with x02's own book: steps 1 - 5 PF 0.35 / 0.47 / 0.61 / 0.68 / 0.72, micro 0.96, climax 0.60 - 0.79. **No gate repairs the steps** (best window 0.83), so x02 has the strict one again:
   paper always, 15 instead of 35,858 step entries. Do not loosen it to get orders. **RSI / PSAR / ADX / turnover, every pair, two years: 0 of 4,980 cells over 1 for steps 1 - 8**; RSI extremes beat random entries but not the cost.

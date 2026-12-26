@@ -543,6 +543,7 @@ class FastBingX:
         return self.post("/openApi/swap/v2/trade/batchOrders", {"batchOrders": dumps(chunk)})
 
     TRAIL_BATCH = 5                 # stops one batchOrders request may move together
+    ENTRY_BATCH = 5                 # orders of one candle one batchOrders request may open together
     def batch_cancel(self, symbol: str, order_ids: List[str]) -> set:
         """Cancel up to ten orders of one symbol in one request: the ids the venue confirms as cancelled. The others are for the caller to ask one by one."""
         if not order_ids:

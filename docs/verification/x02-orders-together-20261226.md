@@ -1,0 +1,48 @@
+# x02: orders of one candle together, forgotten fills, size (2026-12-26)
+
+Demo connection x02 only (100 symbols, TP steps from 1). x01 was not started or changed from this session.
+
+## 1. Orders of one candle open together
+
+| Before (live closes since 2026-12-25) | |
+|---|---|
+| first order after a 1-minute candle | 21.4 s (median) |
+| each further order | 1.5 s (1 min), 2.1 s (5 min), 1.7 s (30 min) |
+| most orders of one candle | 18 (1 min), 41 (5 min) |
+
+The order path allows 2.4 requests a second in our client and one order took two (entry, stop / target), so sending in parallel alone would not have helped much. `order_group.Together` stands in for the
+client while a group of up to 10 due orders opens. `Pulse.place` runs in a worker for each, only the one that holds the turn runs, and it gives the turn away only while it waits for the venue. Entries and
+stop pairs that wait at the same moment share a batchOrders request of up to five orders. A refused order concerns only itself, a batch refused as a whole goes one by one, an answer that is
+lost is looked up by its id and never sent again, margin under way is reserved. Stub venue: seven orders in two entry requests, the same parts, stops and targets as one by one.
+
+**Not proven yet:** the time on the live venue; no signal came between the restart (03:38 UTC) and this record. Accounts with little margin (under 8 USDT of room) and Bybit open one by one as before.
+
+## 2. Fills of our own that nobody was charged with
+
+VIRTUAL, 00:51 UTC: the stops of five parts fired within a second. One part got a second stop because the order list was up to a second old; that stop took a sibling's quantity. Two parts then read as
+closed by hand: unscored, and the side rested 240 minutes. Now the list is read again (at most 0.2 s old) before a stop is replaced beside other parts, and a filled stop or target of ours that no part was
+charged with (last 15 minutes, since the start of the engine) explains a vanished part with its real price.
+
+`sync_own_fills` asked for the order list without a start time. BingX then answers with orders of the day before (newest 09:10 UTC, 18 hours old), so it never saw a new fill. It asks for the last ten minutes now.
+
+## 3. Closed from outside
+
+At 03:31:31 UTC seven market orders without a client id closed every x02 position within one second, both sides of CATI included. The engine has no call that does this. The engine recorded 27 parts as
+`stale-unverified-exit` (priced by the ticker, not scored), and symbol and direction rest 240 minutes.
+
+## 4. Live against the replay (since 2026-12-25 18:00 UTC)
+
+| Book | due | opened | closed in both | remark |
+|---|---|---|---|---|
+| 1 hour | 19 | 3 | 1 (live -5.35 %, replay -5.00 %) | 15 of the missing ones fell into the time x02 was stopped (until 22:52) |
+| 30 minutes | 28 | 8 | 0 | same; entry on average 0.04 % better than the replay |
+| 5 minutes | 4 | 0 | 0 | |
+| 1 minute | 0 | 0 | 0 | the 39 live positions are of the looser gate that was replaced at about 01:07 |
+
+Since x02 runs again (22:52 UTC) one due order is missing: VIRTUAL long at 01:00 (30 minutes). The part that wrongly read as closed by hand at 00:51 (section 2) had banned the symbol.
+
+One pair closed on both sides is no evidence in either direction.
+
+## 5. Size
+
+The volume factor is at its minimum (0.05). An order was 50 USDT because the demo account holds 470,000 VST; `sizePctOfBalance` 1.06 -> 0.21 makes it 9.87 USDT.

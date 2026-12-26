@@ -27,6 +27,7 @@ from block_engine import BlockBook, calculate_block_volume_increment_ratio, calc
 from set_block import SetBlockBook
 import block_rounds
 import hour_live
+import order_group
 from block_rules import clean_cfg as clean_block_cfg
 from sim_diff import diff_note as sim_diff_note, diff_report as sim_diff_report, new_diff as new_sim_diff
 from fee_policy import cost_policy
@@ -218,6 +219,7 @@ QA_EVERY = 5
 COOLDOWN_S = 9.0
 SYM_BAN_S = 1800.0       # a symbol that stops out within 30 s, or fills far from its reference price, rests this long
 STAGGER_S = 0.12
+ENTRY_GROUP = 10               # orders of one candle opened together in one pass, each in a worker of its own
 
 
 def set_kind_of(set_id: str) -> str:
@@ -4151,7 +4153,7 @@ class Pulse:
         if set_id and self.mirrors_exec():
             key = self.position_key(sym, side)          # an unresolved request of the slot (unknown fill) blocks every part, an open part only itself
             return (any(p.set_id == set_id for p in self.parts(sym, side)) or key in getattr(self, "foreign_slots", ())
-                    or any(i["symbol"] == sym and i["side"] == side for i in self.__dict__.get("exec_intents", {}).values())
+                    or any(i["symbol"] == sym and i["side"] == side and cid not in self.__dict__.get("_together", ()) for cid, i in self.__dict__.get("exec_intents", {}).items())
                     or time.time() - getattr(self, "unknown_entry", {}).get(key, 0) < 180)
         if self.exec_stage_enabled() and side:
             key = self.position_key(sym, side)
@@ -4775,11 +4777,15 @@ class Pulse:
                 if not self.write_exec_intents():
                     intents.pop(order_cid, None)
                     return {"code": -2, "msg": "Exec intent could not be persisted"}
+                if hasattr(self.api, "together"):
+                    self._together.add(order_cid)          # the other parts of this group do not wait for its answer
             response = self.api.post("/openApi/swap/v2/trade/order", _entry_body(order_qty, order_cid))
             if exec_lane_id and never_sent(response):
                 self.clear_exec_intent(order_cid)
             return response
 
+        if hasattr(self.api, "together") and not self.api.reserve(margin, float(self.available or 0) * 0.95):
+            return                      # the orders of its group still under way hold the rest of the margin: asked again on the next pass
         r = submit_entry(qty, cid)
         self.did_io = True
         if not self.ok(r) and attach:
@@ -5019,12 +5025,12 @@ class Pulse:
             return False
         return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
 
-    def listed_orders(self, symbol: str) -> Optional[List[Dict[str, Any]]]:
-        """The symbol's newest orders at BingX (filled, fired, cancelled; at most 500 of seven days), one request for everything asked within a second. None: unread, or another venue."""
+    def listed_orders(self, symbol: str, max_age: float = 1.0) -> Optional[List[Dict[str, Any]]]:
+        """The symbol's newest orders at BingX (filled, fired, cancelled; at most 500 of seven days), one request for everything asked within `max_age` seconds. None: unread, or another venue."""
         if not getattr(self.__dict__.get("api"), "LISTS_FIRED_ORDERS", False):
             return None
         now, lists = time.monotonic(), self.__dict__.setdefault("_fired", {})
-        if symbol not in lists or now - lists[symbol][0] > 1.0:
+        if symbol not in lists or now - lists[symbol][0] > max_age:
             reply = self.api.get("/openApi/swap/v2/trade/allOrders", {"symbol": symbol, "limit": 500})
             data = reply.get("data") if isinstance(reply, dict) and self.ok(reply) else None
             rows = data.get("orders") if isinstance(data, dict) else None
@@ -5266,6 +5272,7 @@ class Pulse:
         x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
         if len(self.parts(pos.symbol, pos.side)) < 2:
             return False                         # alone on its side the venue refuses such an order itself
+        self.listed_orders(pos.symbol, 0.2)      # a list a second old does not know the stop that just fired: the new one then took another part's quantity (x02 2026-12-26, VIRTUAL)
         for oid in {real_oid(x) for x in ((pos.sl_oid, pos.sec_sl_oid) if is_sl else (pos.tp_oid, pos.sec_tp_oid))} - {""}:
             try:
                 data = self.control_row(pos.symbol, oid).get("data") or {}
@@ -5305,6 +5312,34 @@ class Pulse:
                     self.left_orders.append((*row[:5], filled - left + part.qty))
                 return kind, price, part
         return None
+
+    def unbooked_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
+        """The fill of one of our own stops or targets on this side in the last minutes that no part was charged with (kind, price), the closest quantity first. Several stops of one side fire within a second and
+        the reconciler may have replaced or partly closed a part meanwhile: its order's fill is then nobody's, and the part it closed read as closed by hand (x02 2026-12-26)."""
+        booked = self.__dict__.setdefault("seen_fill_oids", BoundedSet(4000))
+        held = {real_oid(x) for p in self.parts(pos.symbol, pos.side) if p is not pos for x in (p.sl_oid, p.sec_sl_oid, p.tp_oid, p.sec_tp_oid)}
+        whole, best = pos.qty + pos.close_filled_qty, None
+        for row in self.listed_orders(pos.symbol, 0.2) or ():
+            ids = {real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId") or row.get("orderID"))} - {""}
+            kind = self._cid_kind(row)
+            if (not self.order_is_ours(row) or kind not in ("s", "t", "u", "v") or str(row.get("symbol") or "") != pos.symbol or str(row.get("positionSide") or "").upper() != pos.side
+                    or str(row.get("status") or "").upper() != "FILLED" or not ids or ids & held or any(i in booked for i in ids)):
+                continue
+            try:
+                price, filled = float(row.get("avgPrice") or 0), float(row.get("executedQty") or 0)
+                at = float(row.get("updateTime") or row.get("time") or 0) / 1000.0
+            except (TypeError, ValueError):
+                continue
+            if at < max(float(pos.opened_at or 0) - 2.0, self.boot_ts, time.time() - 900.0) or not (math.isfinite(price) and price > 0 and math.isfinite(filled)) or filled < pos.qty * (1 - 1e-6):
+                continue
+            rank = abs(filled - whole)
+            if best is None or rank < best[0]:
+                best = (rank, "sl" if kind in ("s", "u") else "tp", price, ids)
+        if best is None:
+            return None
+        for i in best[3]:
+            booked.add(i)
+        return best[1], best[2]
 
     def note_manual_close(self, pos: Position, why: str) -> None:
         """A position left the venue with no stop or target fill of ours: it was closed by hand (or by something outside the engine). Trading goes on for every other
@@ -5398,6 +5433,12 @@ class Pulse:
             log(f"VENUE {taken[0]} {pos.symbol} {pos.side} @{taken[1]} (an order of another part of ours took it)")
             self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self.close_pos(pos, taken[1], taken[0], exchange=False)
+            return
+        fired = self.unbooked_exit(pos)
+        if fired:
+            log(f"VENUE {fired[0]} {pos.symbol} {pos.side} @{fired[1]} (a stop or target of ours nobody was charged with)")
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
+            self.close_pos(pos, fired[1], fired[0], exchange=False)
             return
         settlement=self.verified_position_settlement(pos)
         if settlement:
@@ -7587,6 +7628,34 @@ class Pulse:
             self._exec_inc("mirrored")
         self._mirror_due = (minute, waiting)
 
+    def place_together(self, rows: List[Tuple[float, str, int, str, str]]) -> int:
+        """Open the due orders of one candle together: `place` runs for each in a worker of its own, only one of them at a time; while one waits for the venue the next one goes on, and orders
+        that wait at the same moment share a request (order_group.Together). Every rule of `place` is asked as before, one after another."""
+        waiting, opened, api = collections.deque(rows), [], self.api
+        self.books_ahead([r[1] for r in rows if time.time() >= self.cooldown.get(r[1], 0)])
+        self._together = set()
+
+        def work() -> None:
+            while waiting and not self.entries_blocked():
+                if float(self.available or 0) <= 0 or time.time() < self.cooldown.get("__book__", 0):
+                    return
+                conf, s, d, why, set_id = waiting.popleft()
+                self.place(s, d, why, conf, set_id)
+                key = self.position_key(s, "LONG" if d > 0 else "SHORT", set_id)
+                if key in self.open:
+                    opened.append(key)
+                    if hour_live.is_hour(set_id):
+                        self.hours.take(s, set_id)       # one position per bundle: closed again inside the hour's window it does not reopen
+                    self.mirror_note(opened=key)
+
+        self.api = group = order_group.Together(api, int(api.ENTRY_BATCH))
+        try:
+            group.run(work, len(rows))
+        finally:
+            self.api = api
+            self._together = set()
+        return len(opened)
+
     def maybe_entries(self) -> None:
         if self.halted:
             return
@@ -7720,6 +7789,9 @@ class Pulse:
         # Yield between slow synchronous venue placements so the next cycle can
         # manage held positions. Eligible candidates remain available next cycle.
         entry_deadline = time.monotonic() + max(0.05, SCAN_S)
+        if self.mirrors_exec() and MAX_OPEN <= 0 and self.avail_notional() >= 8 and int(getattr(self.api, "ENTRY_BATCH", 0) or 0) > 1 and sum(len(r) > 4 for r in ranked) > 1:
+            self.place_together([r for r in ranked if len(r) > 4][:ENTRY_GROUP])
+            ranked = []
         for at, (conf, s, d, why, *set_id) in enumerate(ranked):
             if self.entries_blocked():
                 break
@@ -8177,7 +8249,9 @@ class Pulse:
     def sync_own_fills(self) -> None:
         """Pull FILLED orders with our tracking id. Ignore everything else. Feed Set live tape."""
         self.did_io = True
-        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 50})
+        # without a start BingX answers with orders of the day before (x02 2026-12-26: the newest was 18 hours old), so no new fill was ever seen here
+        window = {"startTime": int((time.time() - 600) * 1000)} if getattr(self.api, "LISTS_FIRED_ORDERS", False) else {}
+        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 500 if window else 50, **window})
         data = r.get("data") or {}
         orders = data.get("orders") if isinstance(data, dict) else data
         if not isinstance(orders, list) or not orders:
