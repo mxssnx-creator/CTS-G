@@ -65,3 +65,7 @@ All four books stepped on every candle; nothing was refused. The 1-minute book w
 
 **The third one on stretches not used for the choice: 14 days before 0.97, 90 days before 0.87, 180 days before 0.86, the year before 0.87** (26,000 - 30,000 orders each). It has no edge. It runs on the live demo overlay only, as a third
 path beside the two strict ones, so that live orders can be compared with the replay at about 10 USDT each. It is not a default in the repo and nothing for real money.
+
+**04:06 UTC, the first ten due orders were refused by our own reads:** ten orders opening together each asked for the account's positions; BingX closed that list for five minutes, and without it nothing may open.
+Two defects: every order of a group read the account for itself (now one read answers all that ask at the same moment, `Together._once`), and the end of the ban came in a form that was not read
+("retry after <ms> (in 211s)"), so it was asked again every 8 s (`FastBingX._trip`). Check `hour-sets.a-group-asks-for-the-account-once`, two mutants caught.

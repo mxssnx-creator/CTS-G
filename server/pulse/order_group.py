@@ -11,6 +11,7 @@ import time
 from typing import Any, Callable, Dict, List
 
 ORDER = "/openApi/swap/v2/trade/order"
+SHARED = ("/openApi/swap/v2/user/positions", "/openApi/swap/v2/trade/openOrders")          # the whole account in one answer
 GATHER_S = 0.06          # how long the first waiting order lets the next ones join its request
 LOST = {"code": -1, "error": True, "msg": "batch answer names no such order"}
 
@@ -34,6 +35,7 @@ class Together:
         self._held: Dict[int, float] = {}
         self._queue: List[_Ticket] = []
         self._leading = False
+        self._reading: Dict[str, Dict[str, Any]] = {}
 
     def __getattr__(self, name: str) -> Any:
         value = getattr(self._api, name)
@@ -94,6 +96,33 @@ class Together:
         if self._mine() and 0 < len(orders) < self._size and all(client_id(o) for o in orders):
             return self._aside(self._send, _Ticket(list(orders), False))
         return self._aside(self._api.batch_place, orders)
+
+    def get(self, path: str, extra: Any = None) -> Dict[str, Any]:
+        if self._mine() and path in SHARED and not extra:
+            return self._aside(self._once, path)
+        return self._aside(self._api.get, path, extra)
+
+    def _once(self, path: str) -> Dict[str, Any]:
+        """One request for all that ask for the same account list at the same moment. Ten orders each asking for the positions ran into the venue's limit, which closed the list for minutes and
+        with it every entry (x02 2026-12-26 04:06)."""
+        with self._cv:
+            read = self._reading.get(path)
+            first = read is None
+            if first:
+                read = self._reading[path] = {}
+            else:
+                while "reply" not in read:
+                    self._cv.wait()
+        if first:
+            reply = {"code": -1, "error": True, "msg": "list unavailable"}
+            try:
+                reply = self._api.get(path)
+            finally:
+                with self._cv:
+                    read["reply"] = reply
+                    self._reading.pop(path, None)
+                    self._cv.notify_all()
+        return read["reply"]
 
     def _send(self, ticket: _Ticket) -> Dict[str, Any]:
         with self._cv:

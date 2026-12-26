@@ -143,6 +143,8 @@ MUTATIONS = [
     ("hour sets: an entry runs after the price", "pulse_trader.py", "if self.hours.too_late(sym, exec_set, px):", "if False:"),
     ("hour sets: a kept book of other settings goes on", "hour_live.py", "if f.read(64).decode() != self._state_key():", "if f.read(64).decode() == '':"),
     ("hour sets: a restart always replays", "hour_live.py", "if not 0 <= last - kept.hour < PAGE:", "if True:"),
+    ("hour sets: entry group, every order reads the account", "order_group.py", "if self._mine() and path in SHARED and not extra:", "if False:"),
+    ("hour sets: the end of a ban is not read", "bingx_fast.py", r"retry after\s*(?:time:\s*)?)", r"retry after time:\s*)"),
     ("hour sets: entry group, margin is spent twice", "order_group.py", "if margin + sum(v for k, v in self._held.items() if k != me) > room:", "if margin > room:"),
     ("hour sets: entry group, a refused batch refuses every order", "order_group.py", "return [self._alone(t) for t in batch]", "return [dict(r) for _ in batch]"),
     ("hour sets: entry group, a lost answer is sent again", "order_group.py", 'if r.get("cooled") or r.get("error") or r.get("code") == -1:', 'if r.get("cooled"):'),

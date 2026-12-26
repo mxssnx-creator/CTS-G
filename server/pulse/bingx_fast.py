@@ -410,7 +410,7 @@ class FastBingX:
             return
         self.stats["rl"] += 1
         wait = 1.2
-        m = re.search(r"(?:unblocked after\s*|retry after time:\s*)(\d{10,})", msg)
+        m = re.search(r"(?:unblocked after\s*|retry after\s*(?:time:\s*)?)(\d{10,})", msg)
         if m:
             raw = int(m.group(1))
             until = raw / 1000.0 if raw > 10_000_000_000 else float(raw)

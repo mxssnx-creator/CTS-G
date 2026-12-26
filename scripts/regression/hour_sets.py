@@ -1008,6 +1008,37 @@ def orders_of_one_candle_open_together():
     return ok, f"parts, entry requests, stops right, book = venue, ids once, unresolved, client back: { {k: v[:7] for k, v in got.items()} }"
 
 
+def a_group_asks_for_the_account_once():
+    """x02 2026-12-26 04:06: ten orders opening together each asked for the positions, the venue closed that list for four minutes and with it every entry. And its answer names the end of
+    the ban in another form ("retry after <ms> (in 211s)"), which was not read, so it was asked again every 8 s."""
+    from bingx_fast import FastBingX
+    import order_group
+    class Api:
+        def __init__(self):
+            self.reads, self.lock = [], threading.Lock()
+        def get(self, path, extra=None):
+            with self.lock:
+                self.reads.append(path)
+            time.sleep(0.05)
+            return {"code": 0, "data": [path, extra]}
+    api, group, got = Api(), None, []
+    group = order_group.Together(api, 5)
+    rows = list(range(10))
+    def work():
+        while rows:
+            rows.pop()
+            got.append((group.get("/openApi/swap/v2/user/positions")["data"][0], group.get("/openApi/swap/v2/trade/order", {"orderId": len(got)})["code"]))
+    group.run(work, 10)
+    x = FastBingX.__new__(FastBingX)
+    x.stats, x.path_cd, x.cooldown_until, x.err = {"rl": 0}, {}, 0.0, types.SimpleNamespace(write=lambda *a, **k: None)
+    waits = []
+    for text in ("Please retry after %d (in 211s).", "retry after time: %d", "unblocked after %d"):
+        x._trip("/p", {"code": 100410, "msg": "Rate limit exceeded. " + text % int((time.time() + 211) * 1000)})
+        waits.append(round(x.path_cd["/p"] - time.time()))
+    lists = api.reads.count("/openApi/swap/v2/user/positions")
+    return len(got) == 10 and lists == 1 and len(api.reads) == 11 and all(210 <= w <= 212 for w in waits), f"{len(got)} orders, positions read {lists} times, ban read as {waits} s"
+
+
 def a_fired_stop_nobody_was_charged_with_is_no_close_by_hand():
     """x02 2026-12-26, VIRTUAL: the stops of five parts fired within a second. One part had got a second stop meanwhile, which took a sibling's quantity: that sibling read as closed by hand,
     unscored, and its side rested four hours. Now the forgotten fill explains it; a part that really was closed by hand still rests."""
@@ -1780,6 +1811,7 @@ CHECKS = [
     ("hour-sets.no-entry-on-the-wrong-account", no_entry_on_the_wrong_account),
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.orders-of-one-candle-open-together", orders_of_one_candle_open_together),
+    ("hour-sets.a-group-asks-for-the-account-once", a_group_asks_for_the_account_once),
     ("hour-sets.a-fired-stop-nobody-was-charged-with-is-no-close-by-hand", a_fired_stop_nobody_was_charged_with_is_no_close_by_hand),
     ("hour-sets.the-fill-sync-asks-for-the-last-minutes", the_fill_sync_asks_for_the_last_minutes),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),
