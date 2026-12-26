@@ -383,6 +383,8 @@ def both_pipelines() -> None:
     off = p.legacy_on
     p.overlay = {"legacyAlongside": True}
     check("the original pipeline runs beside the core only on request", not off and p.legacy_on)
+    p.open, p.lev_map = {"A-USDT": SimpleNamespace(side="LONG", qty=10.0, entry=2.0)}, {"A-USDT": 50}
+    check("its margin is counted from the open positions", abs(p.legacy_margin() - 0.4) < 1e-9)
     from pulse_trader import interleave
     check("General and Signals take turns", interleave(["g1", "g2", "g3"], ["s1"]) == ["g1", "s1", "g2", "g3"])
     check("its positions and entries under way are its own", p.legacy_holds("A-USDT", "LONG") and not p.legacy_holds("A-USDT", "SHORT")

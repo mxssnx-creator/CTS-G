@@ -578,6 +578,14 @@ class Pulse:
         opens positions: without the core, or beside it on request."""
         return not self.core_on or bool((getattr(self, "overlay", None) or {}).get("legacyAlongside"))
 
+    def legacy_margin(self) -> float:
+        """Margin of the original pipeline's open positions."""
+        used = 0.0
+        for sym, pos in list(self.open.items()):
+            lev = max(1, int((getattr(self, "lev_map", None) or {}).get(sym) or 1))
+            used += float(pos.qty) * float(pos.entry) / lev
+        return used
+
     def legacy_holds(self, sym: str, side: str) -> bool:
         """A position, or an entry under way, of the original pipeline."""
         pos = (getattr(self, "open", None) or {}).get(sym)
@@ -2682,7 +2690,9 @@ class Pulse:
             if self.core_holds(sym, side):
                 return
             keep = float(self.overlay.get("coreHourMarginShare") or 0)
-            if keep > 0 and float(self.available or 0) - margin < float(self.equity or 0) * min(keep, 0.95):
+            # counted from the open positions: `available` is only as fresh as
+            # the last balance read
+            if keep > 0 and self.legacy_margin() + margin > float(self.equity or 0) * (1 - min(keep, 0.95)):
                 return
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(
