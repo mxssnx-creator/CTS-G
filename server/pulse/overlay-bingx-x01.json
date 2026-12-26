@@ -278,10 +278,10 @@
     "trailingMinStep": 4,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 0.05,
+    "volumeFactor": 0.025,
     "coreMaxDdtHours": 18,
     "coreBlockPerforming": 1.27,
-    "coreMarginSlots": 58,
+    "coreMarginSlots": 116,
     "laneBook": {
     "micro": true,
     "axis": true,
