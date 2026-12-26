@@ -371,6 +371,43 @@ def lane_book_parity() -> None:
           and all(full[key(r)]["net"] == r["net"] for r in cut if r["net"] is not None))
 
 
+def lane_audit() -> None:
+    """Every gated entry, recomputed trade by trade; every Set and lane on its own."""
+    def walk(k, n=9000):
+        close = 100 * np.exp(np.cumsum(np.random.default_rng(k).normal(0, 0.0015, n)))
+        return sc.Bars(np.arange(n, dtype=np.int64) * 60_000, close, close * 1.001, close * 0.999, close, np.ones(n))
+    bars = {f"C{k}-USDT": walk(k) for k in range(5)}
+    key = lambda r: (r["t"], r["symbol"], r["set"])
+    wrong, alone, total = 0, True, 0
+    for base in lane_book.BOOKS:
+        book = dict(base, inds=("move", "rvi", "micro-adx7"))
+        keep, lane_book.MIN_CLOSES = lane_book.MIN_CLOSES, 0
+        every = lane_book.entries(bars, book=dict(book, windows=(), after_loss=False))  # no gate at all
+        lane_book.MIN_CLOSES = keep
+        want = set()
+        for r in every:
+            done = sorted((o["exit"], o["net"]) for o in every
+                          if o["set"] == r["set"] and o["exit"] is not None and o["exit"] <= r["t"])
+            nets = [n for _, n in done]
+            if len(nets) < keep:
+                continue
+            ok = True
+            for last, floor in book["windows"]:
+                v = nets[-last:]
+                win, loss = sum(x for x in v if x > 0), -sum(x for x in v if x <= 0)
+                ok = ok and win > 0 and win >= floor * loss
+            if ok:
+                want.add(key(r))
+        got = {key(r) for r in lane_book.entries(bars, book=book)}
+        wrong += len(got ^ want)
+        total += len(got)
+        for ind in book["inds"]:
+            one = {key(r) for r in lane_book.entries(bars, book=dict(book, inds=(ind,)))}
+            alone = alone and one == {k for k in got if k[2].startswith(ind + "@")}
+    check("lane entries match the trade-by-trade gate", total > 0 and wrong == 0, f"{total} entries, {wrong} differ")
+    check("a Set's entries do not depend on other Sets or lanes", alone)
+
+
 def lane_entries() -> None:
     import core_lane as cl
     c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 15, "t": 1}, 0.001)
@@ -652,6 +689,7 @@ if __name__ == "__main__":
     core_ownership()
     margin_slot_sizing()
     lane_book_parity()
+    lane_audit()
     lane_entries()
     lane_order_path()
     recovery()
