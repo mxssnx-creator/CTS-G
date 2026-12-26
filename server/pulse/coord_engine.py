@@ -68,7 +68,7 @@ class Coordinator:
         self.real_eval = 3
         self.min_step = 8
         self.max_sl_ratio = 2.5
-        self.trailing_min_step = 6
+        self.trailing_min_step = 4
         self.pos_count_vol_ratio = 0.05
         self.rearrange = True
         self.rearrange_gap = 0.22
@@ -116,7 +116,7 @@ class Coordinator:
         self.real_eval = int(coord.get("realEvalPosCount") or 3)
         self.min_step = int(ov.get("minStep") or coord.get("minStep") or 6)
         self.max_sl_ratio = float(ov.get("maxStopLossRatio") or coord.get("maxStopLossRatio") or 2.5)
-        self.trailing_min_step = int(ov.get("trailingMinStep") or coord.get("trailingMinStep") or 6)
+        self.trailing_min_step = int(ov.get("trailingMinStep") or coord.get("trailingMinStep") or 4)
         self.pos_count_vol_ratio = float(ov.get("posCountsVolumeRatio") or coord.get("posCountsVolumeRatio") or cts.get("posCountsVolumeRatio") or 0.05)
         self.rearrange = bool(ov.get("rearrange", True))
         self.rearrange_gap = float(ov.get("rearrangeGap") or 0.22)

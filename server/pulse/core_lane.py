@@ -44,7 +44,8 @@ class LaneRunner:
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
         cfg = overlay.get("laneBook") or {}
         self.enabled = bool(cfg.get("enabled"))
-        self.books = list(lane_book.BOOKS) + ([lane_book.LIVE_LOW] if cfg.get("low") else [])
+        self.books = (list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      + ([lane_book.LIVE_LOW] if cfg.get("low") else []))
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))

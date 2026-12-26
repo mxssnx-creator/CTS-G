@@ -69,7 +69,7 @@ class CoreConfig:
     top_per_range: int = 8  # best streams per (lane, range)
     max_sl: float = 0.04  # widest stop a lot may carry
     max_lots: int = 0  # 0 = as many as the account can protect
-    trail_min_step: int = 5  # trailing exits only from this TP step up
+    trail_min_step: int = 4  # trailing exits only from this TP step up
     top_per_step: int = 2  # best streams per (lane, TP step)
     auto_pf: bool = True  # each TP step picks its own PF floor from forward results
     auto_hours: int = 24  # the newest hours used as that forward sample

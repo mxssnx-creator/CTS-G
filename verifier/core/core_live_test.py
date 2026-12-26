@@ -419,7 +419,15 @@ def lane_entries() -> None:
     check("a low-step lane entry takes its book's lane and stop", low.set.lane == 15 and abs(low.set.sl - 0.036) < 1e-9 and low.set.tp == 0)
     r = cl.LaneRunner(lambda *a: {}, lambda m: None)
     r.load({"laneBook": {"enabled": True, "symbols": ["A-USDT"], "low": True}}, 0.001)
-    check("the low TP steps join the lane only on request", [(b["lane"], b["steps"]) for b in r.books] == [(1, (15, 21)), (5, (15, 21)), (15, (15, 21)), (15, (3.5,))])
+    check("the low TP steps join the lane only on request", [(b["lane"], b["steps"]) for b in r.books] == [(1, (15, 21)), (5, (15, 21)), (15, (15, 21)), (15, (4,))])
+    r.load({"laneBook": {"enabled": True, "symbols": ["A-USDT"], "micro": True}}, 0.001)
+    check("Micro steps 1 to 3 join on request, without trailing",
+          [(b["lane"], b["steps"], b["trail"]) for b in r.books][3:] == [(1, (1, 2, 3), "off"), (5, (1, 2, 3), "off")])
+    n = np.arange(3000, dtype=np.int64) * 60_000
+    close = 100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0, 0.0015, 3000)))
+    bar = {"A-USDT": sc.Bars(n, close, close * 1.001, close * 0.999, close, np.ones(3000))}
+    got = lane_book.entries(bar, book=dict(lane_book.BOOKS[0], steps=(1, 4), windows=(), min=0, inds=("move",)))
+    check("trailing starts at TP step 4", {(e["step"], e["trail"]) for e in got} == {(1, "off"), (4, "only")})
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

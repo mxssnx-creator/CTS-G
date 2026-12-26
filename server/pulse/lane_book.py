@@ -38,10 +38,18 @@ CONFIRM = (5, 15, 60)
 WINDOWS = ((8, 1.27),)
 PER_COIN_MIN = 8
 MIN_CLOSES = 10
+TRAIL_MIN_STEP = 4  # owner: no trailing below this TP step, a fixed target and stop instead
 COST = 0.001
 BOOKS = tuple({"lane": lane, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
                "after_loss": False, "per_coin": True, "min": PER_COIN_MIN} for lane in LANES)
 BOOK = BOOKS[LANES.index(LANE)]
+# Micro on the lowest TP steps, fixed target and stop, validated per coin.
+# Replayed as live it lost in every lane and period (PF 0.57 to 0.69), so it
+# places orders only when the overlay switches it on (laneBook.micro)
+MICRO_LOW = tuple({"lane": lane, "steps": (1, 2, 3), "ratio": RATIO, "trail": "off", "confirm": CONFIRM,
+                   "windows": ((8, 2.0),), "after_loss": False, "per_coin": True, "min": PER_COIN_MIN,
+                   "inds": tuple(ind_ported.MICRO)} for lane in (1, 5))
+
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
@@ -51,7 +59,7 @@ MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm"
 _STAGES = ((50, 1.0), (25, 1.27), (10, 1.27))
 LOW_BOOKS = (
     MICRO_BOOK,
-    {"lane": 15, "steps": (3.5,), "ratio": 8.0, "trail": "only", "confirm": (),
+    {"lane": 15, "steps": (4,), "ratio": 8.0, "trail": "only", "confirm": (),
      "windows": ((3, 3.0), (50, 3.0)), "after_loss": True},
     {"lane": 15, "steps": (2,), "ratio": 3.0, "trail": "only", "confirm": (1, 5, 15), "windows": _STAGES,
      "after_loss": False, "inds": ("micro-psar-fast+rsi",)},
@@ -96,7 +104,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             for mode in ("follow", "fade"):
                 idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
-                    spec = sc.exit_grid(lane, (step,), (book["ratio"],), (book["trail"],), 1)
+                    trail = book["trail"] if step >= TRAIL_MIN_STEP else "off"
+                    spec = sc.exit_grid(lane, (step,), (book["ratio"],), (trail,), 1)
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -138,7 +147,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             if ok:
                 out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
-                            "lane": lane, "ratio": book["ratio"], "trail": book["trail"]})
+                            "lane": lane, "ratio": book["ratio"],
+                            "trail": book["trail"] if step >= TRAIL_MIN_STEP else "off"})
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out
 

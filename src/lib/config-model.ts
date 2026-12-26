@@ -133,7 +133,7 @@ export type PulseOverlay = {
     maxPositions: number;
   };
   coreAxisEnabled: boolean;
-  laneBook: { enabled: boolean; low?: boolean; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -317,7 +317,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   coreModes: ["follow", "fade"],
   coreTrails: ["a", "b"],
   coreMinStep: 1,
-  coreTrailMinStep: 5,
+  coreTrailMinStep: 4,
   coreTopPerStep: 2,
   coreAutoPf: true,
   coreAutoHours: 24,
@@ -417,7 +417,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   volWeight: 0.3,
   minStep: 6,
   maxStopLossRatio: 2.5,
-  trailingMinStep: 6,
+  trailingMinStep: 4,
   posCountsVolumeRatio: 0.05,
   rearrange: true,
   rearrangeGap: 0.22,
