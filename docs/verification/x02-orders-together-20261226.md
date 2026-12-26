@@ -15,7 +15,7 @@ client while a group of up to 10 due orders opens. `Pulse.place` runs in a worke
 stop pairs that wait at the same moment share a batchOrders request of up to five orders. A refused order concerns only itself, a batch refused as a whole goes one by one, an answer that is
 lost is looked up by its id and never sent again, margin under way is reserved. Stub venue: seven orders in two entry requests, the same parts, stops and targets as one by one.
 
-**Not proven yet:** the time on the live venue; no signal came between the restart (03:38 UTC) and this record. Accounts with little margin (under 8 USDT of room) and Bybit open one by one as before.
+**Live, 04:00:17 UTC:** four AERO orders of the hourly book were in the book within 0.21 s and all had their stop at 04:00:18. One by one that took 1.5 - 2.2 s for each. Accounts with little margin (under 8 USDT of room) and Bybit open one by one as before.
 
 ## 2. Fills of our own that nobody was charged with
 
@@ -46,3 +46,22 @@ One pair closed on both sides is no evidence in either direction.
 ## 5. Size
 
 The volume factor is at its minimum (0.05). An order was 50 USDT because the demo account holds 470,000 VST; `sizePctOfBalance` 1.06 -> 0.21 makes it 9.87 USDT.
+
+## 6. No orders after the restart (owner 03:49 UTC: "no orders yet .. fix performance issues")
+
+All four books stepped on every candle; nothing was refused. The 1-minute book was silent since the strict gate of the steps (about 01:07), the hour before it had opened 24.
+
+**Where the time goes (1 minute, 100 coins):** settling 2.0 s, asking for the candles 2.0 s (all there and final at the first request), the book 0.01 - 0.06 s, a wait of up to 1 s in the loop, now 0.2 s. The engine uses 9 % of one core.
+
+**Micro gates, 14 days to 2026-12-25, 100 coins, 8 days before them, cost 0.12 %, no slippage:**
+
+| Gate | orders | a day | PF | week 1 / 2 | without the best coin | positive hours |
+|---|---|---|---|---|---|---|
+| on paper, no gate | 258,800 | | 0.99 | | | |
+| symbol last 300 >= 2.0, set last 5 < 1, symbol + side last 10 < 1 | 419 | 30 | 1.57 | 2.23 / 1.23 | 1.33 | 21 of 40 |
+| symbol last 300 >= 2.0 | 1,969 | 141 | 1.24 | 1.53 / 1.00 | 1.17 | 30 of 77 |
+| **symbol last 300 >= 1.2, symbol + side last 10 < 1** | 23,208 | 1,658 | 1.08 | 1.08 / 1.07 | 1.04 | 151 of 323 |
+| side last 1,000 >= 1, signal + side last 300 >= 1.2, symbol + side last 10 < 1 | 14,693 | 1,050 | 0.99 | 0.80 / 1.11 | 0.94 | 102 of 235 |
+
+**The third one on stretches not used for the choice: 14 days before 0.97, 90 days before 0.87, 180 days before 0.86, the year before 0.87** (26,000 - 30,000 orders each). It has no edge. It runs on the live demo overlay only, as a third
+path beside the two strict ones, so that live orders can be compared with the replay at about 10 USDT each. It is not a default in the repo and nothing for real money.

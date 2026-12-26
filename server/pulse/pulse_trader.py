@@ -7592,7 +7592,7 @@ class Pulse:
                 if hasattr(self.api, "err"):
                     self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[:200]}")
                 time.sleep(20.0)
-            time.sleep(1.0)
+            time.sleep(0.2)                                                 # between candles a tick only looks at the clock: up to a second of every entry was this wait
 
     def _hour_loop(self) -> None:
         threads: Dict[int, threading.Thread] = {}
