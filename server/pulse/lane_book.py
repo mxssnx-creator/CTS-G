@@ -31,18 +31,24 @@ CONFIRM = (5, 15, 60)
 WINDOWS = ((8, 3.0), (15, 1.5))
 MIN_CLOSES = 10
 COST = 0.001
+BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS}
+# paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
+# 1.73, about 300-700 trades each); its neighbouring steps did not
+MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
+              "windows": ((3, 3.0), (50, 1.27))}
 
 
-def entries(bars: Dict[str, sc.Bars], cost: float = COST) -> List[Dict[str, Any]]:
+def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open."""
     rows: Dict[tuple, List[tuple]] = {}
+    lane = book["lane"]
     for sym, b in bars.items():
-        ls = sc.LaneSet(b, (LANE,))
+        ls = sc.LaneSet(b, (lane,))
         for ind in INDICATIONS:
             for mode in ("follow", "fade"):
-                idx, d = ls.signals(sc.Stream(ind, LANE, mode), CONFIRM)
-                for step in STEPS:
-                    spec = sc.exit_grid(LANE, (step,), (RATIO,), (TRAIL,), 1)
+                idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
+                for step in book["steps"]:
+                    spec = sc.exit_grid(lane, (step,), (book["ratio"],), (book["trail"],), 1)
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -69,14 +75,14 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST) -> List[Dict[str, Any]
             if k < MIN_CLOSES or net[k - 1] > 0:
                 continue
             ok = True
-            for last, floor in WINDOWS:
+            for last, floor in book["windows"]:
                 v = net[max(0, k - last):k]
                 win, loss = float(v[v > 0].sum()), float(-v[v <= 0].sum())
                 if not (win >= floor * loss and win > 0):
                     ok = False
                     break
             if ok:
-                out.append({"t": t, "symbol": sym, "set": f"{ind}@{LANE}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
+                out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
                             "side": side, "step": step, "exit": x, "net": n, "price": price})
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out

@@ -46,6 +46,7 @@ def main() -> None:
     ap.add_argument("out")
     ap.add_argument("symbols")
     ap.add_argument("--days", type=float, default=4)
+    ap.add_argument("--micro", action="store_true", help="the TP-3 candidate on the 1m lane")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     log = os.path.join(a.out, "shadow.jsonl")
@@ -77,7 +78,7 @@ def main() -> None:
                 bars[s] = sc.Bars(np.array(ts, dtype=np.int64), *(v[:, i] for i in range(5)))
         now = int(time.time() * 1000)
         with open(log, "a") as f:
-            for r in lane_book.entries(bars):
+            for r in lane_book.entries(bars, book=lane_book.MICRO_BOOK if a.micro else lane_book.BOOK):
                 key = (r["t"], r["symbol"], r["set"])
                 # only entries due after the start and seen while fresh
                 if key not in seen and r["t"] >= started and now - r["t"] <= 7 * 60_000:
