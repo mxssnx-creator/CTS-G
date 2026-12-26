@@ -76,8 +76,10 @@ INDICATIONS: Tuple[Tuple[str, int, float], ...] = (                             
 SOURCES = tuple(x for x in signal_sources.SOURCES if not x.startswith("qh-"))      # the Signal sources (qh-: only on quarter hours of shorter candles)
 MICRO: Tuple[Tuple[str, int, float], ...] = (("engulf", 2, 0.0), ("inside", 3, 0.0), ("run", 5, 0.0), ("pin", 15, 0.0), ("pin", 60, 0.0), ("burst", 15, 4.0), ("burst", 60, 4.0), ("sweep", 15, 0.0), ("sweep", 60, 0.0),
     ("rsi", 3, 20.0), ("rsi", 7, 20.0), ("rsi", 7, 30.0), ("rsi", 14, 20.0), ("psar", 1, 20.0), ("psar", 5, 20.0), ("adx", 5, 40.0), ("adx", 14, 30.0))      # `micro`
-ALL_SIGNALS = SIGNALS + INDICATIONS + tuple((x, k, 0.0) for x in SOURCES for k in range(3)) + MICRO        # k: short, medium, long
-MICRO_FROM = len(ALL_SIGNALS) - len(MICRO)
+ALL_SIGNALS = SIGNALS + INDICATIONS + tuple((x, k, 0.0) for x in SOURCES for k in range(3)) + MICRO + (("climax", 60, 30.0),)        # k: short, medium, long
+CLIMAX_AT = len(ALL_SIGNALS) - 1
+MICRO_FROM = CLIMAX_AT - len(MICRO)
+CLIMAX_WINDOWS = (10, 15, 30, 60)      # candles over any of which the price fell
 MICRO_MEAN, MICRO_RANGE, MICRO_TURNOVER = 240, 0.002, 2000.0      # candles of the turnover mean; the mean range of the last 15 candles and the turnover per candle a coin needs
 KINDS = ("direction", "move", "active", "channel", "rsi", "turn") + SOURCES
 STOPS: Dict[float, int] = {3.0: 240, 5.0: 480, 8.0: 720, 12.0: 720}      # trailing stop distance in percent: hours it may be held
@@ -91,7 +93,7 @@ SCOPE_KEYS = {"symbol": lambda s, symbol: symbol, "symbol+side": lambda s, symbo
               "stop+side": lambda s, symbol: (s.stop, s.side), "signal+side": lambda s, symbol: (s.signal, s.side), "side": lambda s, symbol: s.side, "all": lambda s, symbol: 0,
               "step+side": lambda s, symbol: (s.step, s.fade, s.side), "exit+side": lambda s, symbol: (s.step, s.stop, s.fade, s.side)}
 REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
-GROUPS = ("shock", "indications", "signals", "reversal", "steps", "micro")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
+GROUPS = ("shock", "indications", "signals", "reversal", "steps", "micro", "climax")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
 CARRY = (0, 1.0, False)          # the lane 0/0/0: no window, every Set and order of the stage goes on
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
@@ -111,7 +113,7 @@ class HourSet(NamedTuple):
     @property
     def group(self) -> int:
         kind = ALL_SIGNALS[self.signal][0]
-        return 4 if self.step else 5 if self.signal >= MICRO_FROM else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
+        return 6 if self.signal == CLIMAX_AT else 4 if self.step else 5 if self.signal >= MICRO_FROM else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
 
     @property
     def range(self) -> str:
@@ -375,6 +377,16 @@ def micro_of(raw: Any) -> Tuple[Tuple[float, ...], Tuple[str, ...], Tuple[str, .
     return _numbers(raw.get("stops"), (0.5, 1.0), 0.3, 5.0), pick("kinds", kinds), pick("modes", ("follow", "fade")), trail_of(raw["trail"] if "trail" in raw else {"from": 1, "tightFrom": 3, "tight": 0.5})
 
 
+def climax_of(raw: Any) -> Tuple[Tuple[int, ...], Tuple[int, ...], float, float, float]:
+    """`climax` {"steps": [1, 2, 3, 4, 5], "trade": [3, 4, 5], "ratio": 16, "fall": 3, "volume": 30} as (TP steps, those that may open orders, stop in targets, fall in percent, turnover multiple).
+    A long after a sell-off: the price fell by `fall` over 10 - 60 candles and the newest one closes up on `volume` times the mean turnover. Absent or off = no Sets."""
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return (), (), 0.0, 0.0, 0.0
+    one = lambda key, default, lo, hi: _numbers([raw.get(key)], (default,), lo, hi)[0]
+    steps = tuple(int(x) for x in _numbers(raw.get("steps"), (1, 2, 3, 4, 5), 1, 100))
+    return steps, tuple(int(x) for x in _numbers(raw.get("trade"), (3, 4, 5), 1, 100)), one("ratio", 16.0, 1.0, 40.0), one("fall", 3.0, 0.5, 30.0), one("volume", 30.0, 2.0, 200.0)
+
+
 def caps_of(raw: Any) -> Tuple[Tuple[int, float], ...]:
     """`slMaxByStep` [[6, 4], [12, 2], [100, 1]]: up to TP step 6 a stop of at most 4 targets, up to 12 of 2, beyond of 1; absent = every ratio at every step."""
     rows = [x for x in raw if isinstance(x, (list, tuple)) and len(x) == 2 and type(x[0]) is int and 1 <= x[0] <= 100 and isinstance(x[1], (int, float)) and not isinstance(x[1], bool) and 0.25 <= x[1] <= 5] if isinstance(raw, (list, tuple)) else []
@@ -480,13 +492,17 @@ class HourBook:
                                     for side in (1, -1) for mode in (modes if n else stop_modes or modes) or ("follow",)
                                     for s in (HourSet(i, v, x, self.held(x, n), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
         self.least = min((s.volume for s in self.sets), default=math.inf)
-        self.sets += [s for i in range(MICRO_FROM, len(ALL_SIGNALS)) if ALL_SIGNALS[i][0] in kinds for x in tight for side in (1, -1) for mode in ways
+        self.sets += [s for i in range(MICRO_FROM, CLIMAX_AT) if ALL_SIGNALS[i][0] in kinds for x in tight for side in (1, -1) for mode in ways
                       for s in (HourSet(i, 0.0, x, self.held(x), side, mode == "fade", self.tf),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        after, open_, far, self.fall, self.climax_volume = climax_of(cfg.get("climax") if self.tf != 60 else None)
+        for n in after:                                                # a wide stop of its own: `slMaxByStep` is for the turnover Sets
+            goal = round(n * 0.1 + self.cost * 100, 4)
+            self.sets.append(HourSet(CLIMAX_AT, 0.0, round(max(goal * far, 200 * self.cost), 4), self.held(0.0, n), 1, False, self.tf, n, goal, far))
         at = {key: n for n, key in enumerate(part_of)}
         part = lambda s: at.get((GROUPS[s.group], s.range), s.group)
         quiet = {str(p) for p in cfg.get("paperOnly") or () if isinstance(p, str)} if isinstance(cfg.get("paperOnly"), (list, tuple)) else set()
         trade = set(_numbers(cfg.get("tradeSteps"), (), 1, 100))           # the TP steps that may open orders; every other step is judged on paper all the same. Empty = all
-        self.paper = [s.step > 0 and bool(trade) and s.step not in trade or not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
+        self.paper = [s.signal == CLIMAX_AT and s.step not in open_ or s.step > 0 and bool(trade) and s.step not in trade or not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
         self.part = [part(s) for s in self.sets]                       # whose lanes, windows and pre-test: its group's or its range's
         self._bound: Dict[Tuple[int, int, bool], Tuple[int, float]] = {(s.signal, s.side, s.step > 0): self._pretests[k] for s, k in zip(self.sets, self.part) if self._pretests[k][0]}
         self.group = [s.group for s in self.sets]
@@ -581,18 +597,26 @@ class HourBook:
         before, now = signal_sources.last_states(c, kind, name, h, l, [x / p for x, p in zip(t, c)], o)
         return now if now != before else 0
 
+    def _climax(self, first: float, c: List[float], turn: List[float]) -> bool:
+        """A candle that closes up on the turnover of a sell-off, the price still `fall` percent under a close 10 - 60 candles back."""
+        if c[-1] <= first:
+            return False
+        mean = math.fsum(turn[-MICRO_MEAN:]) / MICRO_MEAN
+        return mean > MICRO_TURNOVER and turn[-1] >= self.climax_volume * mean and any(1 - c[-1] / c[-1 - k] >= self.fall / 100 for k in CLIMAX_WINDOWS)
+
     def _patterns(self, bars: Tuple[List[float], ...]) -> List[Tuple[int, int]]:
         """The micro indications on the newest candle, as (signal, direction). Only where the coin moves: the last 15 candles range over MICRO_RANGE on average, and it is traded."""
         o, h, l, c, t = (x[-61:] for x in bars)
+        falls = [(CLIMAX_AT, 1)] if self._micro[-1] == CLIMAX_AT and self._climax(o[-1], c, bars[4]) else []
         if math.fsum(math.log(a / b) for a, b in zip(h[-15:], l[-15:])) / 15 <= MICRO_RANGE:
-            return []
+            return falls
         mean = math.fsum(bars[4][-MICRO_MEAN:]) / MICRO_MEAN
         if mean <= MICRO_TURNOVER:
-            return []
-        out = []
+            return falls
+        out = falls
         body, span, last = c[-1] - o[-1], max(h[-1] - l[-1], 1e-12), c[-2] - o[-2]
         up, down = (h[-1] - max(o[-1], c[-1])) / span, (min(o[-1], c[-1]) - l[-1]) / span                # its wicks
-        for signal in self._micro:
+        for signal in self._micro[:-1] if self._micro[-1] == CLIMAX_AT else self._micro:
             kind, k, q = ALL_SIGNALS[signal]
             d = 0
             if kind in ("rsi", "psar", "adx"):

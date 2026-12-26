@@ -507,6 +507,58 @@ def the_demo_reads_the_real_markets_candles():
     return good, f"demo asked {asked}, a live connection its own client {own} time(s); {len(served)} requests over {len(lines)} connections; newest candles {newest}, history {paced}"
 
 
+def a_sell_off_is_bought_on_its_first_rising_candle():
+    """`climax` (2026-12-26): against a plain reading of the rule: entries, targets, the wide stop, the time; long only; steps 1 and 2 are judged on paper and never traded; other groups keep their orders."""
+    import random
+    rnd, tf, base = random.Random(5), 1, 1_000_000
+    rows, price = [], 100.0
+    for i in range(24000):
+        event = i > 10200 and i % 180 < 4                               # three falling candles, then one that rises, on turnover
+        event_goes_on = i > 10200 and i % 180 in range(4, 12) and i // 180 % 9 == 0          # every ninth one falls on, through the stop
+        move = -0.02 if event_goes_on else (-0.012 - 0.01 * rnd.random() if i % 180 < 3 else rnd.choice((0.004, 0.004, -0.003))) if event else rnd.gauss(0, 0.0012) + (100 / price - 1) * 0.004
+        o, c = price, price * (1 + move)
+        rows.append((o, max(o, c) * (1 + rnd.random() * 0.0008), min(o, c) * (1 - rnd.random() * 0.0008), c, (rnd.choice((4e5, 9e4)) if event and i % 180 == 3 else 5e3 * (0.5 + rnd.random())) / c))
+        price = c
+    turn = [r[3] * r[4] for r in rows]
+    def signal(i):
+        o, _, _, c, _ = rows[i]
+        mean = sum(turn[i - 239:i + 1]) / 240
+        return c > o and mean > 2000 and turn[i] >= 30 * mean and any(c <= 0.97 * rows[i - k][3] for k in (10, 15, 30, 60))
+    want = set()
+    for step in (1, 2, 3, 4, 5):
+        goal, i = (step * 0.1 + 0.12) / 100, 10081
+        while i < len(rows):
+            if not signal(i):
+                i += 1
+                continue
+            e = rows[i][3]
+            for j in range(i + 1, min(i + 241, len(rows))):
+                o, h, l, c, _ = rows[j]
+                got = ("sl", min(-16 * goal, o / e - 1)) if l / e - 1 <= -16 * goal else ("tp", goal) if h / e - 1 >= goal else ("time", c / e - 1) if j - i == 240 else None
+                if got:
+                    want.add((step, i + base, j + base, got[0], round(got[1] - 0.0012, 6)))
+                    break
+            else:
+                break
+            i = j + 1
+    cfg = {"enabled": True, "tf": tf, "stops": [5], "steps": [3], "climax": {}, "groups": {"climax": {"lanes": [[{"n": 3, "atLeast": 0.1, "by": "step+side"}]]}}}
+    def run(c):
+        book, closed = hb.HourBook(c), []
+        for i, r in enumerate(rows):
+            closed += book.step(base + i, {SYM: r})[1]
+        return book, closed
+    book, closed = run(cfg)
+    without, plain = run({k: v for k, v in cfg.items() if k != "climax"})
+    mine = [r for r in closed if book.sets[r.set_i].group == 6]
+    got = {(book.sets[r.set_i].step, r.entry_hour, r.exit_hour, r.reason, round(r.net, 6)) for r in mine}
+    others = sorted((book.sets[r.set_i].id, r.entry_hour, r.exit_hour, r.net, r.volume) for r in closed if book.sets[r.set_i].group != 6) == sorted((without.sets[r.set_i].id, r.entry_hour, r.exit_hour, r.net, r.volume) for r in plain)
+    traded = {book.sets[r.set_i].step for r in mine if r.volume}
+    form = {(s.side, s.ratio, s.hold, s.stop == round(16 * s.target, 4)) for s in book.sets if s.group == 6} == {(1, 16.0, 240, True)}
+    hour_only = not any(s.group == 6 for s in hb.HourBook({"enabled": True, "climax": {}}).sets)
+    ok = got == want and len(want) > 50 and {x[3] for x in want} >= {"tp", "sl"} and traded == {3, 4, 5} and others and form and hour_only
+    return ok, f"{len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; exits {sorted({x[3] for x in want})}; traded steps {sorted(traded)}; other groups unchanged {others} ({len(plain)}); form {form}; not on the hour {hour_only}"
+
+
 def an_entry_never_runs_after_a_price_that_left():
     """The replay enters at the candle's close. More than half the target worse than it, the order waits; back within, or better, it opens; a trailing order and a Block add have no target to lose."""
     def run():
@@ -1100,7 +1152,7 @@ def micro_sets_and_the_stop_ceiling_per_step():
             level = max(level, best - stop * (0.5 if best >= 3 * stop else 1)) if best >= stop else level
         reasons[r.reason] = reasons.get(r.reason, 0) + 1
         wrong += got is None or got[0] + 1000 != r.exit_hour or got[2] != r.reason or abs(got[1] - 0.0012 - r.net) > 1e-9
-    missing = sum(1 for i in range(hb.MICRO_FROM, len(hb.ALL_SIGNALS)) for symbol, rows in history.items() for at in range(2100, 2300)
+    missing = sum(1 for i in range(hb.MICRO_FROM, hb.CLIMAX_AT) for symbol, rows in history.items() for at in range(2100, 2300)
                   if reading(rows, at, *hb.ALL_SIGNALS[i]) and not any(r.symbol == symbol and book.sets[r.set_i].signal == i and r.entry_hour <= at + 1000 <= r.exit_hour for r in closed))
     for s in book.sets:
         held.add((s.group == 5, hl.parse(hl.bundle_id(s.side, s.stop, 5000, False, 5, 0, book.own_hours(s.stop))).hold == s.hold, s.hold))
@@ -1532,6 +1584,7 @@ CHECKS = [
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
+    ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
     ("hour-sets.an-entry-never-runs-after-a-price-that-left", an_entry_never_runs_after_a_price_that_left),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
     ("hour-sets.groups-are-judged-on-their-own", groups_are_judged_on_their_own),

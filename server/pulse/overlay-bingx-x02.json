@@ -1113,6 +1113,7 @@
         "slRatios": [2, 3, 4],
         "slMaxByStep": [[6, 4], [12, 2], [100, 1]],
         "micro": {"stops": [2, 3]},
+        "climax": {"steps": [1, 2, 3, 4, 5], "trade": [3, 4, 5], "ratio": 16, "fall": 3, "volume": 30},
         "volumes": [8, 15],
         "modes": ["follow", "fade"],
         "block": false,
@@ -1122,7 +1123,8 @@
         "stopModes": ["follow"],
         "hold": 48,
         "paths": [[[{"n": 50, "atLeast": 1.5, "by": "stop+side"}]], [[{"n": 50, "atLeast": 1.2, "by": "stop+side", "pause": 12, "next": 2}]]],
-        "groups": {"micro": {"lanes": [[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 5, "below": 1, "by": "set"}], [{"n": 10, "below": 1, "by": "symbol+side"}]], "paths": [[[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]]]}, 
+        "groups": {"climax": {"lanes": [[{"n": 3, "atLeast": 1.0, "by": "step+side"}]]},
+          "micro": {"lanes": [[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 5, "below": 1, "by": "set"}], [{"n": 10, "below": 1, "by": "symbol+side"}]], "paths": [[[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]]]}, 
           "steps": {"pretest": {"days": 5, "atLeast": 1.0}, "lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]},
           "shock": {"stops": [30]}
         }

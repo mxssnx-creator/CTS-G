@@ -154,7 +154,7 @@ export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw 
 export const hourCapsOf = (text: string): [number, number][] =>
   text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
     .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
-export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns" } as const;
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps" } as const;
 
 /** Which ranges of an indication run, as hour_book.indications_of reads them. */
 export function hourRangesOf(raw: unknown, kind: string): string[] {

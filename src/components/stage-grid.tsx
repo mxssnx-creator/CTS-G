@@ -297,6 +297,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const blockOn = hourBlockOn(value as HourSetsConfig);
   const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
   const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
+  const climax = typeof value.climax === "object" && value.climax !== null ? value.climax as { enabled?: boolean; trade?: number[]; ratio?: number; fall?: number; volume?: number } : undefined;
+  const climaxOn = climax !== undefined && climax.enabled !== false;
   const pretest = hourPretest(value);
   const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
   return (
@@ -319,6 +321,11 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </label>
         <ListField label="Trades only TP steps (empty = all)" value={list("tradeSteps", [])} lo={1} hi={100} onChange={(tradeSteps) => patch({ tradeSteps: tradeSteps.length ? tradeSteps.map(Math.round) : undefined })} />
         {frame && <ListField label="Micro patterns: trailing stops, % (empty = off)" value={micro.enabled === false ? [] : micro.stops ?? []} lo={0.3} hi={5} onChange={(stops) => patch({ micro: stops.length ? { ...micro, enabled: undefined, stops } : undefined })} />}
+        {frame && <PickField label="Buy the first rising candle of a sell-off" value={climaxOn ? "on" : "off"} options={[["off", "off"], ["on", "on"]]} onChange={(on) => patch({ climax: { ...climax, enabled: on === "on" } })} />}
+        {frame && climaxOn && <ListField label="Sell-off: TP steps that trade (1-5 are judged)" value={climax.trade ?? [3, 4, 5]} lo={1} hi={100} onChange={(trade) => patch({ climax: { ...climax, trade: trade.length ? trade.map(Math.round) : undefined } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: fall over 10-60 candles, %" value={climax.fall ?? 3} min={0.5} max={30} step={0.5} onChange={(fall) => patch({ climax: { ...climax, fall } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: turnover, times the mean" value={climax.volume ?? 30} min={2} max={200} onChange={(volume) => patch({ climax: { ...climax, volume } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: stop per TP" value={climax.ratio ?? 16} min={1} max={40} onChange={(ratio) => patch({ climax: { ...climax, ratio } })} />}
         {frame && (
           <PickField label="Direction" value={Array.isArray(value.modes) && value.modes.length ? (value.modes as string[]).join("+") : "follow"} options={[["follow", "with the shock"], ["fade", "against it"], ["follow+fade", "both"]]}
             onChange={(modes) => patch({ modes: modes.split("+") })} />
@@ -382,7 +389,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
-                {name !== "steps" && name !== "shock" && name !== "micro" && (
+                {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (
                   <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
                     onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
                 )}
