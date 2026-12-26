@@ -4513,7 +4513,8 @@ class Pulse:
                     chosen = self.sets.sets.get(exec_set)
                     exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
                 chosen_lane, blocked_by = "pos", ""
-                exec_axis_vol = float(max(1, len(chosen.exec_ends))) if chosen else 1.0      # every open End / Pause / Next lane is one volume
+                exec_axis_vol = (self.hours.volume_of(sym, exec_set) if chosen and hour_live.is_hour(exec_set)
+                                 else float(max(1, len(chosen.exec_ends))) if chosen else 1.0)     # every open End / Pause / Next lane is one volume
         elif self.exec_stage_enabled():
             with self.sets._lock:
                 chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)

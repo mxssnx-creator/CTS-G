@@ -44,6 +44,16 @@ the stop distance and direction ... always only orders of this path's own tape o
 Block rounds (`rounds`). The Exec results of a group (or those of an earlier stage, `from`) form blocks of `n`; a losing block raises the volume of the group's next Exec orders by one more volume, up to `levels`, until
 the group's results since then are back at zero. Counted on paper results of one volume, so a raise never feeds itself. Each entry of `rounds` is its own procedure.
 
+Relate (`relate`, of the book or of a group; owner 2026-12-26: "Steigerung von vol by ratio nach jedem einzelnen Verlust, für jede config set unabhängig .. bis Gewinn und net+"). Every
+losing Exec order of a Set raises the volume of its next ones by `ratio` more, up to `steps` times; the raise holds until a win brings the Set's results since the first loss, at the volumes
+they had, back to zero. `active` = the first losses are counted and not raised. With `auto` a Set follows every ratio of `ratios` on paper and uses the one with the best PF of its own last
+`last` orders, none when no ratio beats the plain volume and 1. Nothing but the Set's own closed orders is read; signals, stops and windows do not change.
+
+Block -Overall (`overall`, of the book or of a group; owner 2026-12-26). Every relation (the indication and direction, the type and direction, the symbol with direction and step, all) times every
+block count is a procedure of its own per group of orders: blocks of n closed Exec results in a row, a losing block raises by one level, the raise holds until the group is back at zero.
+All of them always run on paper. With `auto` a procedure adds volume only while the orders it had raised (on paper too) earned it: the PF of its newest `last` ones. Only the relations in
+`raise` add volume; a relation adds the mean over its counts, times `ratio`. Results count at one volume, so a raise never feeds itself.
+
 One streaming path for the history, the simulator and the engine: `HourBook.step(hour, candles)` first closes and trails the open paper orders on that candle, then decides the
 new ones at its close from orders that had closed on EARLIER candles. Pure Python, no clock, no I/O."""
 from __future__ import annotations
@@ -140,12 +150,14 @@ def label(tf: int) -> str:
 
 
 class Order:
-    __slots__ = ("set_i", "symbol", "entry_hour", "entry", "best", "level", "end", "stage", "add", "add_hour", "levels", "volume")
+    __slots__ = ("set_i", "symbol", "entry_hour", "entry", "best", "level", "end", "stage", "add", "add_hour", "levels", "volume", "raised", "ratios", "blocks")
 
     def __init__(self, set_i: int, symbol: str, hour: int, price: float, stop: float, hold: int, levels: Tuple[int, ...], volume: int) -> None:
         self.set_i, self.symbol, self.entry_hour, self.entry, self.best, self.level, self.end = set_i, symbol, hour, price, 0.0, -stop, hour + hold
         self.stage, self.levels, self.volume = max(0, levels[0]), levels, volume   # stages passed on the first path, on every path, and the volumes: one per path that passed, times the rounds
         self.add_hour = -1
+        self.raised, self.ratios = 0.0, None                          # Relate and Block -Overall: how much more than one volume it opens with; and the volumes of every ratio Relate follows
+        self.blocks: Tuple[int, ...] = ()                             # Block -Overall: the level of every procedure at the entry
         self.add = 0.0                                                # the price of its Block add, 0 = none yet
 
 
@@ -160,6 +172,7 @@ class Closed(NamedTuple):
     add: Optional[float] = None  # the net result of its Block add per unit, None = none was made
     add_hour: int = -1
     volume: int = 0              # the Exec orders it stands for: one per path that passed at the entry
+    raised: float = 0.0          # Relate, Block -Overall: this much more than that volume (0.5 = half of it on top)
 
 
 SCALE_I = 1 << 110
@@ -222,6 +235,86 @@ class _Round:
                     self.net = self.sum
                 self.level = min(self.top, self.level + 1)
             self.sum, self.count = 0.0, 0
+
+
+class _Relate:
+    """The Relate state of one Set: per ratio the losses since its last recovery and the net since then, and its newest orders as (net, the volume each ratio had for it)."""
+    __slots__ = ("rule", "losses", "net", "seen")
+
+    def __init__(self, rule: Tuple[Any, ...]) -> None:
+        self.rule, self.losses, self.net, self.seen = rule, [0] * len(rule[1]), [0.0] * len(rule[1]), deque(maxlen=rule[4])
+
+    def volumes(self) -> Tuple[float, ...]:
+        """What an order would open with now, per ratio."""
+        _, ratios, active, steps, _, _ = self.rule
+        return tuple(1.0 + ratio * min(steps, max(0, n - active)) for ratio, n in zip(ratios, self.losses))
+
+    def choose(self) -> int:
+        """The ratio this Set uses now, -1 = none."""
+        if not self.rule[5]:
+            return 0
+        if len(self.seen) < RELATE_MIN:
+            return -1
+        def pf(k: int) -> float:
+            rows = [net * (volumes[k] if k >= 0 else 1.0) for net, volumes in self.seen]
+            return math.fsum(x for x in rows if x > 0) / max(-math.fsum(x for x in rows if x < 0), 1e-12)
+        best = max(range(len(self.rule[1])), key=pf)
+        return best if pf(best) > max(1.0, pf(-1)) else -1
+
+    def push(self, net: float, volumes: Tuple[float, ...]) -> None:
+        self.seen.append((net, volumes))
+        for k, volume in enumerate(volumes):
+            if net < 0:
+                self.losses[k] += 1
+                self.net[k] += net * volume
+            elif self.losses[k]:
+                self.net[k] += net * volume
+                if self.net[k] >= 0:
+                    self.losses[k], self.net[k] = 0, 0.0
+
+
+RELATE_MIN = 5                                                        # orders of its own a Set needs before Auto compares its ratios
+
+
+class _Overall:
+    """One procedure of Block -Overall: its round, and what the orders it had raised brought."""
+    __slots__ = ("round", "seen")
+
+    def __init__(self, n: int, levels: int, last: int) -> None:
+        self.round, self.seen = _Round(n, levels), deque(maxlen=last)
+
+    def works(self, least: float) -> bool:
+        if len(self.seen) < RELATE_MIN:
+            return False
+        return math.fsum(x for x in self.seen if x > 0) >= least * -math.fsum(x for x in self.seen if x < 0)
+
+
+RELATIONS = {"indication": lambda s, symbol: (s.signal, s.side), "type": lambda s, symbol: (s.group, s.side), "symbol+side+step": lambda s, symbol: (symbol, s.side, s.stop, s.step),
+             "overall": lambda s, symbol: 0}
+
+
+def overall_of(raw: Any) -> Optional[Tuple[Any, ...]]:
+    """{"relations": [...], "counts": [1, ..., 6], "raise": ["type"], "ratio": 1.0, "levels": 1, "last": 30, "atLeast": 1.0, "auto": true}
+    as (relations, counts, those that raise, ratio, levels, last, least PF, auto). On by default (owner 2026-12-26), with these values; False or {"enabled": false} = off, None. `raise` [] = every relation is only followed."""
+    if raw is False or isinstance(raw, dict) and raw.get("enabled") is False:
+        return None
+    raw = raw if isinstance(raw, dict) else {}
+    names = lambda key, default: tuple(x for x in RELATIONS if x in raw[key]) if isinstance(raw.get(key), (list, tuple)) else default
+    relations = names("relations", tuple(RELATIONS))
+    counts = tuple(sorted({n for n in raw["counts"] if type(n) is int and 1 <= n <= 100})) if isinstance(raw.get("counts"), (list, tuple)) else (1, 2, 3, 4, 5, 6)
+    whole = lambda key, default, low, high: raw[key] if type(raw.get(key)) is int and low <= raw[key] <= high else default
+    real = lambda key, default, low, high: float(raw[key]) if type(raw.get(key)) in (int, float) and low <= raw[key] <= high else default
+    return (relations, counts, tuple(x for x in names("raise", ("type",)) if x in relations), real("ratio", 1.0, 0.05, 3.0), whole("levels", 1, 1, 5), whole("last", 30, 5, 250), real("atLeast", 1.0, 0.5, 5.0),
+            raw.get("auto") is not False) if relations and counts else None
+
+
+def relate_of(raw: Any) -> Optional[Tuple[Any, ...]]:
+    """{"by": "set", "ratios": [0.25, 0.5, 1, 1.5], "active": 0, "steps": 2, "last": 100, "auto": true} as (scope, ratios, active, steps, last, auto); None = off."""
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return None
+    ratios = _numbers(raw.get("ratios", [raw["ratio"]] if "ratio" in raw else None), (0.25, 0.5, 1.0, 1.5), 0.05, 3.0)
+    whole = lambda key, default, low, high: raw[key] if type(raw.get(key)) is int and low <= raw[key] <= high else default
+    return ("set+symbol" if raw.get("by") == "set+symbol" else "set", tuple(ratios), whole("active", 0, 0, 12), whole("steps", 2, 1, 12), whole("last", 100, 5, 250), raw.get("auto") is not False)
 
 
 PLACES = {"symbol": lambda k: k[0], "symbol+side": lambda k: k[:2], "symbol+stop+side": lambda k: k[:3], "stop+side": lambda k: k[1:3], "side": lambda k: k[1], "all": lambda k: 0}
@@ -475,6 +568,12 @@ class HourBook:
         self._after: Dict[Any, deque] = {}                                    # (lane, scope) -> net of its newest positions, the ones that did not open too
         self.agreements = [0, 0.0, 0.0]                                       # those that opened and closed, with their adds: positions, gains, losses
         self.trail = trail_of(cfg.get("trail"))
+        self.relate = [None if self.agree else relate_of(x.get("relate", cfg.get("relate"))) for x in part_of.values()]      # a small account opens one volume whatever is raised
+        self._related: Dict[Any, _Relate] = {}                        # Set (and symbol) -> its own losses and nothing of any other's
+        self.overall = [None if self.agree else overall_of(x.get("overall", cfg.get("overall"))) for x in part_of.values()]
+        self._blocks: Dict[Any, _Overall] = {}                        # (whose rule, relation, count, group) -> its procedure
+        self._shared = ["overall" not in x for x in part_of.values()]      # the book's own rule: one set of procedures for all groups that have none of their own
+        self.relating = [0, 0, 0.0, 0.0, 0.0, 0.0]                    # its closed orders, those raised, gains and losses at one volume, gains and losses as opened
         self.pretest = pretest_of(cfg.get("pretest"))
         self._pretests = [pretest_of(x["pretest"]) if "pretest" in x else self.pretest for x in part_of.values()]
         only = [set(_numbers(x.get("stops"), (), 0.3, 30.0)) for x in part_of.values()]                        # the trailing distances a group or range trades, the others stay on paper; empty = all
@@ -766,6 +865,7 @@ class HourBook:
             self._judge(hour)
         closed: List[Closed] = []
         levels: List[Tuple[int, ...]] = []
+        related: List[Tuple[int, str, float, Optional[Tuple[float, ...]], Tuple[int, ...]]] = []
         adds: List[Order] = []
         names = sorted(candles)
         for symbol in names:
@@ -804,7 +904,9 @@ class HourBook:
                     continue
                 del book[i]
                 add = s.side * (e * (1 + s.side * gross) / row.add - 1) - self.cost if row.add else None
-                closed.append(Closed(i, symbol, row.entry_hour, hour, gross - self.cost, row.stage, reason, add, row.add_hour, row.volume))
+                closed.append(Closed(i, symbol, row.entry_hour, hour, gross - self.cost, row.stage, reason, add, row.add_hour, row.volume, row.raised))
+                if row.ratios or row.blocks:
+                    related.append((i, symbol, gross - self.cost, row.ratios, row.blocks))
                 levels.append(row.levels)
         busy = {(row.symbol, row.set_i) for row in closed}
         opened: List[Order] = []
@@ -816,15 +918,35 @@ class HourBook:
                     continue
                 s = self.sets[i]
                 row = book[i] = Order(i, symbol, hour, self.bars[symbol][3][-1], s.stop / 100, s.hold, *self._now(i, symbol))
+                if row.volume and self.relate[self.part[i]]:
+                    mine = self._relates(i, symbol)
+                    row.ratios, k = mine.volumes(), mine.choose()
+                    row.raised = row.ratios[k] - 1.0 if k >= 0 else 0.0
+                if row.volume and self.overall[self.part[i]]:
+                    row.blocks, more = self._raise(i, symbol)
+                    row.raised += more
                 opened.append(row)
         for row, passed in zip(closed, levels):                       # booked after the entries: a verdict reads only what closed on an earlier candle
             self._book(row, passed)
+        for i, symbol, net, volumes, blocks in related:
+            if volumes:
+                self._relates(i, symbol).push(net, volumes)
+            for level, got in zip(blocks, self._procedures(i, symbol) if blocks else ()):
+                if level:
+                    got.seen.append(net * level)
+                got.round.push(net)
+        for row in closed if related else ():
+            if row.volume and (self.relate[self.part[row.set_i]] or self.overall[self.part[row.set_i]]):
+                self.relating[0] += 1
+                self.relating[1] += row.raised > 0
+                self.relating[2 if row.net > 0 else 3] += abs(row.net) * row.volume
+                self.relating[4 if row.net > 0 else 5] += abs(row.net) * row.volume * (1 + row.raised)
         self.adds = adds
         more = [self.block[1] * row.add for row in closed if row.add is not None for _ in range(row.volume)]
         self.added[0] += len(more)
         self.added[1] += math.fsum(x for x in more if x > 0)
         self.added[2] -= math.fsum(x for x in more if x < 0)
-        done = [row.net for row in closed for _ in range(row.volume)] + more
+        done = [row.net * (1 + row.raised) for row in closed for _ in range(row.volume)] + more
         if done:
             self.hours[0] += 1
             self.hours[1] += math.fsum(done) > 0
@@ -882,6 +1004,36 @@ class HourBook:
             return tuple(min(done, len(path) - 1) for done, path in zip(levels, self.paths)), 0      # on paper only: every window still learns from it
         volume = sum(1 for done, path in zip(levels, self.paths) if done >= len(path))
         return levels, volume * self._multiple(set_i, symbol) if volume and self.rounds else volume
+
+    def _procedures(self, set_i: int, symbol: str) -> List[_Overall]:
+        part, s, out = self.part[set_i], self.sets[set_i], []
+        relations, counts, _, _, levels, last, _, _ = self.overall[part]
+        for name in relations:
+            group = RELATIONS[name](s, symbol)
+            for n in counts:
+                key = (-1 if self._shared[part] else part, name, n, group)
+                got = self._blocks.get(key)
+                if got is None:
+                    got = self._blocks[key] = _Overall(n, levels, last)
+                out.append(got)
+        return out
+
+    def _raise(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], float]:
+        """The level of every procedure now, and the volume the ones that may and earned it add."""
+        relations, counts, raising, ratio, _, _, least, auto = self.overall[self.part[set_i]]
+        mine = self._procedures(set_i, symbol)
+        levels = tuple(got.round.level for got in mine)
+        at = {name: k * len(counts) for k, name in enumerate(relations)}
+        total = sum(levels[k] for name in raising for k in range(at[name], at[name] + len(counts)) if levels[k] and (not auto or mine[k].works(least)))
+        return levels, ratio * total / len(counts)
+
+    def _relates(self, set_i: int, symbol: str) -> _Relate:
+        rule = self.relate[self.part[set_i]]
+        key = (set_i, symbol) if rule[0] == "set+symbol" else set_i
+        got = self._related.get(key)
+        if got is None:
+            got = self._related[key] = _Relate(rule)
+        return got
 
     def executable(self, opened: Iterable[Order]) -> List[Order]:
         """The orders live mirrors: opened while every stage of at least one path passed, with one volume for each of them."""
@@ -947,6 +1099,18 @@ class HourBook:
         if self.agree:
             out["agree"] = self.agree
             out["agreement"] = {**figures([self.agreements]), "lanes": [f"last {n} {'under' if weak else 'at least'} {bound:g} {by}" for n, bound, weak, by in self.agree_lanes]}
+        if any(self.overall):
+            rows = list(self._blocks.items())
+            out["overall"] = [{"relation": name, "count": n, "groups": len(mine), "raised": sum(1 for x in mine if x.round.level), "working": sum(1 for x in mine if x.works(1.0)), "orders": sum(len(x.seen) for x in mine),
+                               "pf": figures([[1, sum(y for y in x.seen if y > 0), -sum(y for y in x.seen if y < 0)] for x in mine])["pf"], "raises": any(rule and name in rule[2] for rule in self.overall)}
+                              for name, n in dict.fromkeys(key[1:3] for key, _ in rows) for mine in ([x for key, x in rows if key[1:3] == (name, n)],)]
+        if any(self.relate) or any(self.overall):
+            n, raised, gain, loss, more, less = self.relating
+            pf = lambda a, b: round(a / b, 3) if b > 0 else (99.0 if a > 0 else 0.0)
+            now = [(got.volumes(), got.choose()) for got in list(self._related.values())]
+            out["relate"] = {"orders": n, "raised": raised, "pfPlain": pf(gain, loss), "pf": pf(more, less), "netPlain": round(100 * (gain - loss), 2), "net": round(100 * (more - less), 2),
+                             "sets": len(now), "raisingNow": sum(1 for v, k in now if k >= 0 and v[k] > 1),
+                             "rules": {" ".join(filter(None, key)): dict(zip(("by", "ratios", "active", "steps", "last", "auto"), rule)) for key, rule in zip(self._parts, self.relate) if rule}}
         if self.block[1]:
             n, gain, loss = self.added
             out["block"] = {"at": self.block[0], "volume": self.block[1], **figures([self.added]), "with": figures([p[-1] for t in self._totals for p in t] + [[0.5, gain, loss]])["pf"]}

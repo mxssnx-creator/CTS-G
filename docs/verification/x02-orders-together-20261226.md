@@ -90,3 +90,24 @@ read on, a sixth of the orders. Patterns, sides, stops or coins chosen on three 
 
 **-Active** (the first 2 - 4 losing steps are counted and not raised), 100 settings on each of three stretches, on that chain: Relate 0 of 40, Block 0 of 40, DCA 0 of 20 keep the PF of the plain orders on all three. Without the third lane Relate reaches 13 of 40 (symbol,
 Active 2, x 2.5: 1.26 / 1.00 / 0.94 against 1.22 / 0.95 / 0.87), at 2.2 - 2.4 times the volume and about twice the drawdown: the gain is the choice of orders after a run of losses, which the third lane gives without a larger volume. Nothing switched on for Micro.
+
+## 8. Relate and Block -Overall (owner 04:26 - 04:38 UTC)
+
+**Relate** (`relate`, `hour_book._Relate`): every losing Exec order of a Set raises its next ones by a ratio, until a win brings that Set back to net plus; each Set on its own; `active` skips the first losses; `auto` picks 0.25 / 0.5 / 1 / 1.5 by the Set's own last 100 orders or none.
+**Block -Overall** (`overall`, `hour_book._Overall`): indication, type, symbol + direction + step and all, each x block counts 1 - 6, are 24 procedures of their own per group, always followed on paper. Auto: a procedure adds volume only while the newest 30 orders it had raised read PF >= 1.
+**On by default since the owner's word** (absent = on, `false` = off; not on an account with `agree`, which opens one volume whatever is raised). Only "type" (type and direction) raises.
+
+Micro, "symbol >= 1.5, 4 losses" chain, five stretches of 14 days (0 / 60 / 90 / 180 / 0 days back):
+
+| | PF per stretch | net %, sum | drawdown, mean | volume |
+|---|---|---|---|---|
+| plain | 1.28 1.07 1.00 0.94 0.72 | 507 | 747 | 1.0 |
+| Block -Overall | 1.34 1.07 1.22 0.92 0.65 | 2,555 | 1,418 | 1.69 |
+| Relate, Auto | 1.25 1.16 1.00 0.88 0.72 | 1,867 | 1,243 | 1.60 |
+| **both (x02 now)** | 1.30 1.13 1.19 0.88 0.66 | 3,915 | 1,800 | 2.29 |
+
+Without the 4-losses lane Block -Overall is at least as good on all five (1.22 0.97 0.97 0.97 0.89 against 1.22 0.95 0.87 0.96 0.85; net -1,203 -> +1,798). Without Auto none of 180 settings helps. The engine itself gives the same (two stretches: 1.27 -> 1.30, 1.00 -> 1.19).
+**Two of five stretches get worse, and a stretch under PF 1 loses more with a larger volume.**
+
+**General (hourly) orders**, 60 coins, two years in four parts: plain 1.15 1.50 0.95 1.47; Block -Overall "type", one level: 1.06 1.57 0.97 1.42, net 110,783 -> about 140,000, drawdown 19,353 -> about 28,000. More net, not a better PF; on because the owner asked for it, one level only.
+Checks `hour-sets.relate-raises-after-every-loss-of-its-own-set`, `hour-sets.block-overall-judges-every-relation-and-count`, six mutants caught.

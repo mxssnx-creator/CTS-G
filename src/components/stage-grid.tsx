@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -201,6 +201,22 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
               Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
             </p>
           )}
+          {report.relate && (
+            <p className="text-xs" data-testid="hour-raises">
+              Relate and Block -Overall: {count.format(report.relate.raised)} of {count.format(report.relate.orders)} orders raised · PF {report.relate.pf.toFixed(2)} with, {report.relate.pfPlain.toFixed(2)} without ·
+              net {report.relate.net.toFixed(1)} % with, {report.relate.netPlain.toFixed(1)} % without
+            </p>
+          )}
+          {report.overall && report.overall.length > 0 && (
+            <details className="text-xs">
+              <summary>Block -Overall: {report.overall.length} procedures (relation x block count)</summary>
+              {report.overall.map((row) => (
+                <p key={`${row.relation}${row.count}`}>
+                  {row.relation} · blocks of {row.count} · {row.groups} groups, {row.raised} on a raised level, {row.working} earning it · PF of those orders {row.pf.toFixed(2)}{row.raises ? " · adds volume" : " · followed only"}
+                </p>
+              ))}
+            </details>
+          )}
           {report.rounds?.map((row) => (
             <p key={`${row.by}${row.n}${row.from}`} className="text-xs">Block rounds of {row.n} per {row.by}, results of {row.from} · {count.format(row.raised)} groups raised now</p>
           ))}
@@ -295,6 +311,10 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const list = (key: string, fallback: number[]) => (Array.isArray(value[key]) ? value[key] as number[] : fallback);
   const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
   const blockOn = hourBlockOn(value as HourSetsConfig);
+  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; ratio?: number } : {};
+  const overallOn = hourOverallOn(value);
+  const relate = typeof value.relate === "object" && value.relate !== null ? value.relate as { enabled?: boolean; steps?: number; active?: number } : {};
+  const relateOn = typeof value.relate === "object" && value.relate !== null && relate.enabled !== false;
   const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
   const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
   const climax = typeof value.climax === "object" && value.climax !== null ? value.climax as { enabled?: boolean; trade?: number[]; ratio?: number; fall?: number; volume?: number } : undefined;
@@ -338,6 +358,20 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </label>
         {blockOn && <NumberField label="Stops in favour" value={block.at ?? 1.5} min={0.25} max={10} step={0.25} onChange={(at) => patch({ block: { ...block, at } })} />}
         {blockOn && <NumberField label="Volumes" value={block.volume ?? 1} min={1} max={3} onChange={(volume) => patch({ block: { ...block, volume } })} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={overallOn} onChange={(e) => patch({ overall: { ...overall, enabled: e.target.checked } })} />
+          Block -Overall (Auto)
+        </label>
+        {overallOn && <NumberField label="Levels" value={overall.levels ?? 1} min={1} max={5} onChange={(levels) => patch({ overall: { ...overall, levels } })} />}
+        {overallOn && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => patch({ overall: { ...overall, ratio } })} />}
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={relateOn} onChange={(e) => patch({ relate: { ...relate, enabled: e.target.checked } })} />
+          Relate per Set (Auto ratio)
+        </label>
+        {relateOn && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => patch({ relate: { ...relate, steps } })} />}
+        {relateOn && <NumberField label="Active: first losses not raised" value={relate.active ?? 0} min={0} max={12} onChange={(active) => patch({ relate: { ...relate, active } })} />}
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <NumberField label="Trail starts, stops ahead" value={trail.from ?? 0} min={0} max={5} step={0.25} onChange={(from) => patch({ trail: { ...trail, from } })} />

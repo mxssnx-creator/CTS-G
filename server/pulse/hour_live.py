@@ -44,6 +44,7 @@ class Bundle(NamedTuple):
     sets: Tuple[str, ...]
     at: int = -1                 # an add: the hour at whose close it opens
     tf: int = 60
+    volume: float = 0.0          # in volumes of one order; more than the number of `sets` when Relate raised some of them
 
 
 class Id(NamedTuple):
@@ -430,12 +431,16 @@ class HourLive:
 
     def _grouped(self, rows: Sequence[hb.Order], volume: int, add: bool) -> List[Bundle]:
         groups: Dict[Tuple[str, int, float, float, int], List[str]] = {}
+        raised: Dict[Tuple[str, int, float, float, int], float] = {}
         for row in rows:
             s = self.book.sets[row.set_i]
             groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour), []).extend([s.id] * (volume * row.volume))
+            if row.raised and not add:                               # Relate: the Set's own losses ask for more volume; the Block adds stay as they are
+                key = row.symbol, s.side, s.stop, s.target, row.entry_hour
+                raised[key] = raised.get(key, 0.0) + row.raised * volume * row.volume
         if self.book.agree:                                          # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= self.book.agree * max(1, volume) and (not self.book.agree_lanes or self.book.agreed.get(key))}
-        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf)
+        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf, len(ids) + (0.0 if self.book.agree else raised.get((symbol, side, stop, target, hour), 0.0)))
                 for (symbol, side, stop, target, hour), ids in sorted(groups.items())]
 
     def add_bundles(self) -> List[Bundle]:
@@ -454,6 +459,11 @@ class HourLive:
     def sets_of(self, symbol: str, set_id: str) -> Tuple[str, ...]:
         b = self.frame(set_id).due.get((symbol, set_id))
         return b.sets if b else ()
+
+    def volume_of(self, symbol: str, set_id: str) -> float:
+        """The volumes of one order this position opens with: one for each of its orders, and what Relate adds."""
+        b = self.frame(set_id).due.get((symbol, set_id))
+        return max(1.0, float(b.volume or len(b.sets))) if b else 1.0
 
     def too_late(self, symbol: str, set_id: str, price: float) -> bool:
         """Whether the price already sits more than half the target worse than the close the replay entered at: the order waits, as long as its entry window lasts, instead of running after it."""

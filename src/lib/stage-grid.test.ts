@@ -1,4 +1,4 @@
-import { hourCapsOf, hourCapsText, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourCapsOf, hourCapsText, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockOn, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -60,6 +60,11 @@ test("the Block add of the hourly Sets is on unless switched off", () => {
   const on = [undefined, true, {}, { at: 2 }, { enabled: true }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
   const off = [false, { enabled: false }].map((block) => hourBlockOn(hourSetsOf({ enabled: true, block })));
   assert.deepEqual([on, off], [[true, true, true, true, true], [false, false]]);
+});
+
+test("Block -Overall is on unless switched off", () => {
+  assert.deepEqual([undefined, true, {}, { levels: 2 }].map((overall) => hourOverallOn({ overall })), [true, true, true, true]);
+  assert.deepEqual([false, { enabled: false }].map((overall) => hourOverallOn({ overall })), [false, false]);
 });
 
 test("the paths of the hourly Sets read as the engine reads them and come back unchanged", () => {

@@ -126,6 +126,99 @@ def parallel_paths_and_scopes_follow_the_rule():
     return wrong == 0 and apart and figures and min(volumes[:3]) > 5, f"{len(closed)} orders, {wrong} differ, by volume {volumes}; each path alone the same {apart}, figures {figures}"
 
 
+def relate_raises_after_every_loss_of_its_own_set():
+    """Owner 2026-12-26: after every single loss of a Set its next orders open with `ratio` more, until a win brings the Set back to net plus; Auto picks the ratio from the Set's own orders.
+    Every volume again from the closed orders before it; another Set's results change nothing; no order enters or leaves by it; live opens the position with exactly that volume."""
+    history, wrong, raised, picked = _history(5, 1300), 0, 0, set()
+    history = {k: [[r[0], *(x * 1.0008 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in history.items()}      # a rising market: some Sets earn, so Auto has a choice
+    base = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
+    plain = _runs(base, history)[2]
+    for rule in ({"ratios": [0.5], "steps": 3, "auto": False}, {"ratios": [0.25, 1.0], "steps": 2, "last": 8}, {"ratio": 1.0, "active": 2, "steps": 4, "auto": False, "by": "set+symbol"}):
+        book, _, closed = _runs({**base, "relate": rule}, history)
+        ratios, active = rule.get("ratios", [1.0]), rule.get("active", 0)
+        wrong += [(r.symbol, r.set_i, r.entry_hour, r.net) for r in closed] != [(r.symbol, r.set_i, r.entry_hour, r.net) for r in plain]
+        had = {}
+        for r in sorted((r for r in closed if r.volume), key=lambda x: x.entry_hour):
+            mine = [x for x in closed if x.volume and x.set_i == r.set_i and x.exit_hour < r.entry_hour and (rule.get("by") != "set+symbol" or x.symbol == r.symbol)]
+            volumes = []
+            for k, ratio in enumerate(ratios):
+                losses, net = 0, 0.0
+                for x in mine:
+                    if x.net < 0 or losses:
+                        losses, net = losses + (x.net < 0), net + x.net * had[x.symbol, x.set_i, x.entry_hour][k]
+                        if x.net >= 0 and net >= 0:
+                            losses, net = 0, 0.0
+                volumes.append(1 + ratio * min(rule["steps"], max(0, losses - active)))
+            had[r.symbol, r.set_i, r.entry_hour] = volumes
+            want = volumes[0] - 1
+            if rule.get("auto") is not False:
+                seen = mine[-rule["last"]:]
+                def pf(k):
+                    rows = [x.net * (had[x.symbol, x.set_i, x.entry_hour][k] if k is not None else 1) for x in seen]
+                    return sum(x for x in rows if x > 0) / max(-sum(x for x in rows if x < 0), 1e-12)
+                best = max(range(len(ratios)), key=pf)
+                use = len(seen) >= 5 and pf(best) > max(1.0, pf(None))
+                want = volumes[best] - 1 if use else 0.0
+                picked.add(best if use else None)
+            wrong += abs(want - r.raised) > 1e-9
+            raised += r.raised > 0
+    live = hl.HourLive(lambda *a: None, lambda *a: None)
+    live.book = book
+    rows = [hb.Order(3, "S1", 1500, 100.0, 0.03, 240, (1,), 1), hb.Order(3, "S1", 1500, 100.0, 0.03, 240, (1,), 2)]
+    rows[1].raised = 0.5
+    got = live.bundles(rows)
+    live.due = {(b.symbol, b.set_id): b for b in got}
+    volume = live.volume_of("S1", got[0].set_id)
+    return wrong == 0 and raised > 20 and len(picked) > 1 and len(got) == 1 and volume == 4.0, f"{wrong} volumes differ, {raised} orders raised, Auto used {sorted(map(str, picked))}, live volume {volume}"
+
+
+def block_overall_judges_every_relation_and_count():
+    """Owner 2026-12-26 (Block -Overall): indication, type, symbol + direction + step and all, each with every block count, are procedures of their own; the volume of every order again from
+    the closed orders before it. A procedure raises only while the orders it had raised earned it; one alone counts as beside the others; only following changes no volume."""
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 900).items()}
+    base = {**CONFIG, "lanes": [[{"n": 0}]], "paths": []}
+    rule = {"counts": [1, 3], "raise": ["type", "indication"], "levels": 2, "last": 12, "ratio": 0.5}
+    book, _, closed = _runs({**base, "overall": rule}, history)
+    done, wrong, raised, held = sorted((r for r in closed if r.volume), key=lambda x: x.entry_hour), 0, 0, 0
+    keys = {"indication": lambda s, r: (s.signal, s.side), "type": lambda s, r: (s.group, s.side), "symbol+side+step": lambda s, r: (r.symbol, s.side, s.stop, s.step), "overall": lambda s, r: 0}
+    at, order = {}, [x for x in closed if x.volume]
+    for r in done:
+        want = 0.0
+        for name, key in keys.items():
+            me = key(book.sets[r.set_i], r)
+            for n in rule["counts"]:
+                level, count, total, since, seen = 0, 0, 0.0, 0.0, []
+                for x in order:
+                    if x.exit_hour >= r.entry_hour or key(book.sets[x.set_i], x) != me:
+                        continue
+                    had = at[name, n, x.symbol, x.set_i, x.entry_hour]
+                    seen += [x.net * had] if had else []
+                    total, count, since = total + x.net, count + 1, since + x.net if level else 0.0
+                    if level and since >= 0:
+                        level, count, total = 0, 0, 0.0
+                    elif count == n:
+                        if total < 0:
+                            since, level = since if level else total, min(2, level + 1)
+                        count, total = 0, 0.0
+                at[name, n, r.symbol, r.set_i, r.entry_hour] = level
+                seen = seen[-12:]
+                earns = len(seen) >= 5 and sum(x for x in seen if x > 0) >= -sum(x for x in seen if x < 0)
+                if name in rule["raise"]:
+                    want += 0.5 * level / 2 if earns else 0
+                    held += bool(level and not earns)
+        wrong += abs(want - r.raised) > 1e-9
+        raised += r.raised > 0
+    alone = _runs({**base, "overall": {**rule, "relations": ["type"]}}, history)[2]
+    beside = _runs({**base, "overall": {**rule, "raise": ["type"]}}, history)[2]
+    watched = _runs({**base, "overall": {**rule, "raise": []}}, history)[2]
+    apart = [r.raised for r in alone] == [r.raised for r in beside] and not any(r.raised for r in watched)
+    own = hb.HourBook({**base, "groups": {"shock": {"overall": {"levels": 3}}}})
+    default = bool(hb.HourBook(base).overall[0]) and hb.HourBook({**base, "overall": False}).overall[0] is None and hb.HourBook({**base, "agree": 5}).overall[0] is None      # on unless switched off
+    rows = book.report()["overall"]
+    return wrong == 0 and apart and raised > 20 and held > 20 and len(rows) == 8 and own.overall[0] and own.overall[1] == own.overall[2] != own.overall[0] and default, (f"{len(done)} orders, {wrong} differ, {raised} raised, {held} raises held back, "
+                                                                                                                             f"alone = beside {apart}, {len(rows)} procedures shown")
+
+
 def block_rounds_follow_the_rule():
     """The volume of every Exec order again from the results before it: blocks of n of its group, one level more per losing block, one volume again once the group is back at zero;
     the evidence is the stage that was asked for, and no order enters or leaves by it."""
@@ -1825,6 +1918,8 @@ CHECKS = [
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),
+    ("hour-sets.relate-raises-after-every-loss-of-its-own-set", relate_raises_after_every_loss_of_its_own_set),
+    ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),
     ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),
     ("hour-sets.steps-and-frames-follow-the-rule", steps_and_frames_follow_the_rule),
     ("hour-sets.frames-run-beside-the-hour-and-answer-for-their-own", frames_run_beside_the_hour),

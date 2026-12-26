@@ -90,6 +90,12 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
   return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
 }
 
+/** Block -Overall (every relation x block count a procedure of its own, Auto lets the ones that earn it raise) is on unless it was switched off. */
+export function hourOverallOn(config: Record<string, unknown>): boolean {
+  const raw = config.overall as { enabled?: unknown } | boolean | undefined;
+  return !(raw === false || (typeof raw === "object" && raw !== null && raw.enabled === false));
+}
+
 /** The pre-test: an indication and direction whose paper orders of the last `days` days are under `atLeast` opens nothing that day. days 0 = off; unreadable = off, as the engine reads it. */
 export function hourPretest(config: Record<string, unknown>): { days: number; atLeast: number } {
   const raw = config.pretest as { enabled?: unknown; days?: unknown; atLeast?: unknown } | null | undefined;
@@ -197,6 +203,8 @@ export type HourSetsReport = {
   hours?: number;
   hoursPositive?: number;
   /** Block adds of the Exec orders: closed adds, their PF, and the PF of Exec orders and adds together. */
+  relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number };
+  overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean }[];
   block?: { at: number; volume: number; adds: number; pf: number; with: number };
   stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
 };
