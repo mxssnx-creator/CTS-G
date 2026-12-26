@@ -1498,6 +1498,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                         for st in sets_by_pack.get(pack, ()):
                             if st.side not in (0, d) or i <= busy.get((s, desired, st.idx), -1) or not verdict(st, entry_t)[0]:
                                 continue
+                            if candidate_filter and not candidate_filter(st, s, d, entry_t, entry_t):
+                                continue
                             if max_open > 0 and len(active_ends) >= max_open:
                                 break
                             open_order(s, i, t, entry_t, st, pack, "pos", 1.0, (s, desired, st.idx), entry_t)
