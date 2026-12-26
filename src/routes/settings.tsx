@@ -701,7 +701,7 @@ function SettingsPage() {
                   ))}
                   <Num label="Trend check · up to TP step" value={overlay.coreConfirmStepMax} min={0} max={70} step={1} hint="1m–15m lanes" onChange={(v) => patch("coreConfirmStepMax", v)} />
                   <EnableSlider label="Lane book · also TP step 3.5 on 15m" on={!!overlay.laneBook.low} hint="stop 3.6 %; neighbouring steps did not hold in replays" onChange={(v) => patch("laneBook", { ...overlay.laneBook, low: v })} />
-                  <EnableSlider label="Lane book · 1m, 5m and 15m trailing entries, TP steps 15 and 21" on={overlay.laneBook.enabled} hint="a Set trades when its last 25 closes read PF 1 and its last 50 PF 1.27" onChange={(v) => patch("laneBook", { ...overlay.laneBook, enabled: v })} />
+                  <EnableSlider label="Lane book · 1m, 5m and 15m trailing entries, TP steps 15 and 21" on={overlay.laneBook.enabled} hint="a Set trades when its last 25 closes read PF 1" onChange={(v) => patch("laneBook", { ...overlay.laneBook, enabled: v })} />
                   <Num label="Lane book · guard sample" value={overlay.laneBook.guardN} min={0} max={500} step={5} hint="Live closes of 24 h · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardN: v })} />
                   <Num label="Lane book · guard min PF" value={overlay.laneBook.guardPf} min={0} max={3} step={0.05} hint="Under it, no new lane entries" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardPf: v })} />
                   <Num label="Widest stop" value={overlay.coreMaxSlPct} min={0.3} max={30} step={0.1} unit="%" onChange={(v) => patch("coreMaxSlPct", v)} />

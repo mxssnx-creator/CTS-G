@@ -2,16 +2,15 @@
 
 A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
 coins. Every signal is simulated; a signal is *taken* when, from the closes
-known before its entry bar, the Set passes two stages: last 25 PF >= 1 and
-last 50 PF >= 1.27. The 1m, 5m and 15m lanes are independent books. `entries()`
-is the only implementation: the replay, the paper run and the live runner call
-it, so they cannot differ.
+known before its entry bar, the Set's last 25 read PF >= 1. The 1m, 5m and 15m
+lanes are independent books. `entries()` is the only implementation: the replay,
+the paper run and the live runner call it, so they cannot differ.
 
 Replayed as run live (4 days of history) on the 40 coins of x01, three periods
-of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.25 / 1.20 / 1.04, 5m 1.50 /
-1.13 / 1.10, 15m 1.70 / 1.14 / 1.07. The newest period is thin, the results
-lean on the market's direction, and the settings were chosen on this data;
-there is no forward record yet.
+of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.11 / 1.20 / 1.05, 5m 1.18 /
+1.16 / 1.05, 15m 1.39 / 1.18 / 1.01. The newest period is barely above break
+even, the results lean on the market's direction, and the settings were chosen
+on this data; there is no forward record yet.
 """
 from __future__ import annotations
 
@@ -30,7 +29,9 @@ STEPS = (15, 21)  # stops 2.4 and 3.3 %, inside the 4 % cap
 RATIO = 1.5
 TRAIL = "only"
 CONFIRM = (5, 15, 60)
-WINDOWS = ((25, 1.0), (50, 1.27))  # each stage adds a longer window with a higher floor
+# one stage: the second (last 50 PF >= 1.27) read higher in the replays (1.04 to
+# 1.70) but left x01 without a single entry for hours
+WINDOWS = ((25, 1.0),)
 MIN_CLOSES = 10
 COST = 0.001
 BOOKS = tuple({"lane": lane, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
