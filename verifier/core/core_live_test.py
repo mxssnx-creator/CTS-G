@@ -439,10 +439,10 @@ def lane_entries() -> None:
     now = rows[-1]["t"]
     key = rows[-1]["set"]
     won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002, now - 1001 - i) for i in range(40)]
-    run._block([c], [[rows[-1]]], [won], now)
+    run._block([c], [[rows[-1]]], [run._judge(run.books[0], won, now)], now)
     lost_tape = [(t, k, s, d, -0.002, e) for t, k, s, d, _, e in won]
     up = run.mult[("A-USDT", c.set.id)]
-    run._block([c], [[rows[-1]]], [lost_tape], now)
+    run._block([c], [[rows[-1]]], [run._judge(run.books[0], lost_tape, now)], now)
     check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0)
     record = lane_book.relate_record(won)
     check("Relate raises after a loss only while its record earns",
@@ -456,7 +456,7 @@ def lane_entries() -> None:
         run.books = [dict(micro, **flags)]
         run.related = {("A-USDT", c.set.id): [-0.002]}
         mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002, now - 5001 + i) for i in range(200)]
-        run._block([c], [[rows[-1]]], [mixed], now)
+        run._block([c], [[rows[-1]]], [run._judge(run.books[0], mixed, now)], now)
         got = run.mult[("A-USDT", c.set.id)][0]
         check(f"volume with {want}", got == {"block": up[0], "relate": 1.5, "both": min(run.cfg.block_max_mult, up[0] * 1.5)}[want])
     run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
@@ -522,6 +522,10 @@ def lane_entries() -> None:
     same = all(lane_book.entries(bar2, book=dict(b, windows=(), min=0), cache=shared) == lane_book.entries(bar2, book=dict(b, windows=(), min=0))
                for b in (lane_book.BOOKS[0], lane_book.MICRO_LOW[0], lane_book.BOOKS[0]))
     check("shared indicators give the same entries", same)
+    full = lane_book.entries(bar2, book=dict(lane_book.BOOKS[0], windows=(), min=0))
+    cut = full[len(full) // 2]["t"] if full else 0
+    check("`since` only drops older entries", bool(full) and lane_book.entries(
+        bar2, book=dict(lane_book.BOOKS[0], windows=(), min=0), since=cut) == [x for x in full if x["t"] >= cut])
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

@@ -137,7 +137,7 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
 
 
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
-            tape: Optional[list] = None, cache: Optional[dict] = None) -> List[Dict[str, Any]]:
+            tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
 
     A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
@@ -199,6 +199,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
             tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
         for t, sym, x, n, price in got:
+            if t < since:
+                continue  # gated and collected only from here on
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue

@@ -111,12 +111,22 @@ class LaneRunner:
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
-            per_book, blocks = [], []
+            per_book: List[list] = [[] for _ in self.books]
+            blocks: List[Any] = [None] * len(self.books)
+            # lane by lane, so only one lane's indicators are in memory at a time;
+            # each tape is turned into its Block and Relate figures at once
             cache: dict = {}
-            for book in self.books:
+            last_lane = None
+            for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
+                book = self.books[i]
+                if book["lane"] != last_lane:
+                    cache.clear()
+                    last_lane = book["lane"]
                 tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
-                per_book.append(lane_book.entries(live, self.cost, book, tape, cache))
-                blocks.append(tape)
+                per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
+                                                since=int(time.time() * 1000) - FRESH_MS)
+                blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+            cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
             # the lanes take turns, so a short margin never leaves one of them out
             for r in [x for turn in zip_longest(*per_book) for x in turn if x is not None]:
@@ -137,21 +147,27 @@ class LaneRunner:
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
-    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Optional[list]], now: int) -> None:
+    def _judge(self, book: Dict[str, Any], tape: Optional[list], now: int) -> Optional[tuple]:
+        """(Block, Relate record) of a book's closed results."""
+        if not tape:
+            return None
+        past = [t for t in tape if t[0] <= now]
+        block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], [t[:5] for t in past])
+                 if book.get("block") else None)
+        return block, lane_book.relate_record(past) if book.get("relate") else []
+
+    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Any], now: int) -> None:
         """Block and Relate volume of the due entries, from their own book's
         closed results. Each works alone; together they multiply, up to the
         Block ceiling."""
-        for book, rows, tape in zip(self.books, per_book, blocks):
-            if not tape:
+        for book, rows, judged in zip(self.books, per_book, blocks):
+            if not judged:
                 continue
+            block, record = judged
             names = {r["set"] for r in rows}
             mine = [c for c in due if c.set.id[len(PREFIX):] in names]
             if not mine:
                 continue
-            past = [t for t in tape if t[0] <= now]
-            block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], [t[:5] for t in past])
-                     if book.get("block") else None)
-            record = lane_book.relate_record(past) if book.get("relate") else []
             for c in mine:
                 key = (c.symbol, c.set.id)
                 mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
