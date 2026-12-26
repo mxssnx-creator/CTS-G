@@ -353,7 +353,12 @@ def lane_entries() -> None:
     c = cl.candidate({"set": "axis@5m:fade|s10|S", "symbol": "A-USDT", "side": -1, "step": 10, "t": 1}, 0.001)
     check("a lane entry trails from a stop with no fixed target", c.dir == -1 and c.set.tp == 0 and abs(c.set.sl - 0.0165) < 1e-9
           and c.set.arm > c.set.give > 0 and c.set.id.startswith("lane|"))
+    low = cl.candidate({"set": "axis@15m:follow|s3.5|L", "symbol": "A-USDT", "side": 1, "step": 3.5, "t": 1,
+                        "lane": 15, "ratio": 8.0, "trail": "only"}, 0.001)
+    check("a low-step lane entry takes its book's lane and stop", low.set.lane == 15 and abs(low.set.sl - 0.036) < 1e-9 and low.set.tp == 0)
     r = cl.LaneRunner(lambda *a: {}, lambda m: None)
+    r.load({"laneBook": {"enabled": True, "symbols": ["A-USDT"], "low": True}}, 0.001)
+    check("the low TP steps join the lane only on request", [b["steps"] for b in r.books] == [(10, 12), (3.5,)])
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
@@ -397,6 +402,8 @@ def block_adds() -> None:
     p.overlay, p.core_on, p.equity, p.lev_map = {"coreHourMarginShare": 0.5}, True, 2.0, {"A": 50}
     p.open = {"A": SimpleNamespace(symbol="A", side="LONG", qty=20.0, entry=2.0)}  # margin 0.8
     check("a Block add stays inside the margin half", p.block_add_fits(0.2) and not p.block_add_fits(0.21))
+    p.overlay = {"coreHourMarginShare": 0.5, "laneBook": {"enabled": True}}
+    check("the lane book keeps half of the free half", abs(p.legacy_limit(0.5) - 0.5) < 1e-9)
     cancelled = []
     p.ctrl_skip = {}
     p.cancel_order = lambda s, oid, cid="": cancelled.append(oid)

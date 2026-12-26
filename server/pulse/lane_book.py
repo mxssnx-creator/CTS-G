@@ -41,6 +41,41 @@ BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm":
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
               "windows": ((3, 3.0), (50, 1.27)), "after_loss": True}
+# TP steps 2 to 3.5: the best settings of the search over 258 000 (few held, so
+# chance cannot be ruled out); the owner asked for them to trade
+_STAGES = ((50, 1.0), (25, 1.27), (10, 1.27))
+LOW_BOOKS = (
+    MICRO_BOOK,
+    {"lane": 15, "steps": (3.5,), "ratio": 8.0, "trail": "only", "confirm": (),
+     "windows": ((3, 3.0), (50, 3.0)), "after_loss": True},
+    {"lane": 15, "steps": (2,), "ratio": 3.0, "trail": "only", "confirm": (1, 5, 15), "windows": _STAGES,
+     "after_loss": False, "inds": ("micro-psar-fast+rsi",)},
+    {"lane": 15, "steps": (3.5,), "ratio": 5.0, "trail": "only", "confirm": (1, 5, 15), "windows": (),
+     "after_loss": False, "inds": ("micro-psar-mid",)},
+)
+
+
+# the one of them that also holds in the live code (with 4 days of history, as
+# live: PF 3.8 / 2.1 / 4.0); its neighbouring TP steps do not, and its stop is
+# wide (3.6 %)
+LIVE_LOW = LOW_BOOKS[1]
+
+
+def _combo(x: "sc.Lane", name: str) -> np.ndarray:
+    """"a+b": a's signals that the state of b agrees with (psar trend, RSI(7)
+    side of 50)."""
+    event, *need = name.split("+")
+    raw = sc.INDICATIONS[event](x).copy()
+    for n in need:
+        if n == "psar":
+            state = np.zeros(len(x), dtype=np.int8)
+            sc.lib().psar(len(x), np.ascontiguousarray(x.h), np.ascontiguousarray(x.l), 0.03, 0.3, state)
+        elif n == "rsi":
+            state = np.sign(x.rsi(7) - 50)
+        else:
+            raise ValueError(f"unknown confirmation {n}")
+        raw[np.sign(state).astype(np.int8) != raw] = 0
+    return raw
 
 
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK) -> List[Dict[str, Any]]:
@@ -49,7 +84,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
     lane = book["lane"]
     for sym, b in bars.items():
         ls = sc.LaneSet(b, (lane,))
-        for ind in INDICATIONS:
+        inds = book.get("inds") or INDICATIONS
+        for ind in inds:
+            if "+" in ind:  # signals() reads the lane's cache first
+                ls.lanes[lane]._cache[f"sig:{ind}"] = _combo(ls.lanes[lane], ind)
             for mode in ("follow", "fade"):
                 idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
@@ -88,7 +126,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                     break
             if ok:
                 out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
-                            "side": side, "step": step, "exit": x, "net": n, "price": price})
+                            "side": side, "step": step, "exit": x, "net": n, "price": price,
+                            "lane": lane, "ratio": book["ratio"], "trail": book["trail"]})
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out
 

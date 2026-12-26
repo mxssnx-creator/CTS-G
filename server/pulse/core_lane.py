@@ -24,6 +24,7 @@ class LaneRunner:
     def __init__(self, market: Any, log: Any) -> None:
         self.market, self.log = market, log
         self.enabled = False
+        self.books: List[Dict[str, Any]] = [lane_book.BOOK]
         self.symbols: List[str] = []
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
@@ -40,6 +41,7 @@ class LaneRunner:
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
         cfg = overlay.get("laneBook") or {}
         self.enabled = bool(cfg.get("enabled"))
+        self.books = [lane_book.BOOK] + ([lane_book.LIVE_LOW] if cfg.get("low") else [])
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -85,7 +87,7 @@ class LaneRunner:
             # a coin whose candles stopped arriving is left out of this minute
             live = {s: b for s, b in self.bars.items() if len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
-            for r in lane_book.entries(live, self.cost):
+            for r in [x for book in self.books for x in lane_book.entries(live, self.cost, book)]:
                 key = (r["symbol"], r["set"])
                 if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key) == r["t"]:
                     continue
@@ -128,9 +130,10 @@ class LaneRunner:
 def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
     stream = r["set"].split("|")[0]
     ind, mode = stream.split("@")[0], stream.rsplit(":", 1)[-1]
-    spec = sc.ExitSpec(r["step"], lane_book.RATIO, lane_book.TRAIL, sc.hold_minutes(lane_book.LANE, r["step"]))
+    lane = r.get("lane", lane_book.LANE)
+    spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL), sc.hold_minutes(lane, r["step"]))
     tp, sl, arm, give = spec.fracs(cost)
-    vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane_book.LANE, mode=mode, spec=spec.id, step=r["step"], tp=tp,
+    vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane, mode=mode, spec=spec.id, step=r["step"], tp=tp,
                      sl=sl, arm=arm, give=give, hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,
                      avg_long=0.0, side=r["side"])
     return ce.Candidate(r["symbol"], r["side"], vs, r["t"])

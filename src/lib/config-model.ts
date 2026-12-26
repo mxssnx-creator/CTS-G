@@ -133,7 +133,7 @@ export type PulseOverlay = {
     maxPositions: number;
   };
   coreAxisEnabled: boolean;
-  laneBook: { enabled: boolean; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];

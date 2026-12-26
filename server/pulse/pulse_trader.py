@@ -586,11 +586,19 @@ class Pulse:
             used += float(pos.qty) * float(pos.entry) / lev
         return used
 
+    def legacy_limit(self, keep: float) -> float:
+        """Margin the original pipeline may hold: what is not kept for the
+        hourly entries, and only half of that while the lane book trades."""
+        share = 1 - min(keep, 0.95)
+        if (self.overlay.get("laneBook") or {}).get("enabled"):
+            share /= 2
+        return float(self.equity or 0) * share
+
     def block_add_fits(self, margin: float) -> bool:
         """A Block add respects the half of the margin kept for the hourly
         entries, like a new entry does."""
         keep = float(self.overlay.get("coreHourMarginShare") or 0) if self.core_on else 0.0
-        return keep <= 0 or self.legacy_margin() + margin <= float(self.equity or 0) * (1 - min(keep, 0.95))
+        return keep <= 0 or self.legacy_margin() + margin <= self.legacy_limit(keep)
 
     def renew_controls(self, pos: "Position") -> None:
         """Stop and target for the new size, then drop the old, smaller ones;
@@ -2715,7 +2723,7 @@ class Pulse:
             keep = float(self.overlay.get("coreHourMarginShare") or 0)
             # counted from the open positions: `available` is only as fresh as
             # the last balance read
-            if keep > 0 and self.legacy_margin() + margin > float(self.equity or 0) * (1 - min(keep, 0.95)):
+            if keep > 0 and self.legacy_margin() + margin > self.legacy_limit(keep):
                 return
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(

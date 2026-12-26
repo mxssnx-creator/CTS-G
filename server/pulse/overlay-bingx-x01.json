@@ -280,7 +280,7 @@
     "coreBlockPerforming": 1.27,
     "coreMarginSlots": 58,
     "laneBook": {
-        "enabled": true,
+        "enabled": true, "low": true,
         "symbols": [
             "1000BONK-USDT",
             "1000PEPE-USDT",
