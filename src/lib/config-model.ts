@@ -287,7 +287,7 @@ export type PulseOverlay = {
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
   targetNotional: 2.15,
-  volumeFactor: 2,
+  volumeFactor: 20,
   leverage: 150,
   useMaxLeverage: true,
   maxOpen: 0,
@@ -686,8 +686,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     dcaMinPf: num(cts.dcaMinPf, 1.1),
     dcaPfWindow: num(cts.dcaPfWindow ?? cts.pfWindow, 15),
     dcaDeactN: num(cts.dcaDeactN, 25),
-    // 2 is one full unit; a stored CTS factor is in the older 1 = one unit
-    volumeFactor: num(cts.volumeFactor, 1) * 2,
+    // order size is factor / 20 slots; a stored CTS factor is in the older 1 = one slot
+    volumeFactor: num(cts.volumeFactor, 1) * 20,
     axisPrevEnabled: bool(cts.axisPrevEnabled ?? nestedAxis(coord, "prev", "enabled"), true),
     axisPrevMaxWindow: num(cts.axisPrevMaxWindow ?? nestedAxis(coord, "prev", "maxWindow"), 12),
     axisLastEnabled: bool(cts.axisLastEnabled ?? nestedAxis(coord, "last", "enabled"), true),

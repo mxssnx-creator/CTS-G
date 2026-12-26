@@ -209,5 +209,5 @@
     "trailingMinStep": 6,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 2
+    "volumeFactor": 20
 }
