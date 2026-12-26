@@ -289,13 +289,25 @@ def counted():
     def run():
         venue = HedgeVenue()
         p, sets = _pulse(venue, (1, 1))
-        p.mirror_note(due={"a", "b", "c"})
-        p.mirror_note(opened="a")
-        p._mirror_due = (p._mirror_due[0] - 1, p._mirror_due[1])
+        def minute(due=(), opened=""):
+            p.mirror_note(due=due, opened=opened)
+            p._mirror_due = (p._mirror_due[0] - 1, p._mirror_due[1])
+        p.manual_rest = {f"{SYM}:LONG": time.time() + 600}
+        p.place(SYM, 1, "set:hour:x", 1.0, "c")                    # the venue is never asked: the symbol rests
+        c = p.position_key(SYM, "LONG", "c")
+        minute(due={"a", "b", c})
+        minute(opened="a")
+        for _ in range(3):
+            minute(due={"b", c})                                   # still due: the same order, not three more
         p.mirror_note()
-        return p.exec_n.get("mirrored"), p.exec_n.get("notMirrored"), p.execution_snapshot().get("mirror")
-    a, b, shown = _isolated(run)
-    return a == 1 and b == 2 and shown == {"mirrored": 1, "notMirrored": 2}, f"mirrored {a}, not mirrored {b}, statistics {shown}"
+        before = p.execution_snapshot().get("mirror")
+        minute(due={"b"}, opened="b")
+        p.mirror_note()
+        return before, p.execution_snapshot().get("mirror")
+    before, after = _isolated(run)
+    rests = "closed from outside a moment ago"
+    ok = before == {"mirrored": 1, "notMirrored": 2, "why": {"entries blocked": 1, rests: 1}} and after == {"mirrored": 2, "notMirrored": 1, "why": {rests: 1}}
+    return ok, f"{before}; one of them opens later: {after}"
 
 
 def _stream(rng, n):

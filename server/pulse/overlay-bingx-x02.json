@@ -913,6 +913,7 @@
   "execAllSets": true,
   "hourSets": {
     "enabled": true,
+    "auto": {"days": 30, "best": 1, "atLeast": 1.0},
     "lanes": [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
     "paths": [
       [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],

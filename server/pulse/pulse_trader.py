@@ -4442,16 +4442,21 @@ class Pulse:
                 return True, abs(paid / qty - ref_px) / ref_px
         return False, 0.0
 
+    def no_entry(self, sym: str, direction: int, exec_set: str, why: str) -> None:
+        """Why a due order was not opened (`mirror_note` counts it): `place` gives up at many places, and "10 not mirrored" said nothing about which."""
+        if exec_set:
+            self.__dict__.setdefault("_no_entry", {})[self.position_key(sym, "LONG" if direction > 0 else "SHORT", exec_set)] = why
+
     def place(self, sym: str, direction: int, reason: str, conf: float, exec_set: str = "") -> None:
         """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
         if self.entries_blocked() or self.account_blocks():
-            return
+            return self.no_entry(sym, direction, exec_set, "entries blocked")
         if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
-            return
+            return self.no_entry(sym, direction, exec_set, "halted or paused")
         if time.time() < self.cooldown.get("__book__", 0):
-            return
+            return self.no_entry(sym, direction, exec_set, "account list closed")
         if float(self.available or 0) <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "no margin")
         if time.time() - self.last_entry_ts < STAGGER_S and MAX_OPEN > 0:
             return
         side = "LONG" if direction > 0 else "SHORT"
@@ -4459,15 +4464,15 @@ class Pulse:
             return
         if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
-            return   # reconcile an uncertain Relate order before another admission
+            return self.no_entry(sym, direction, exec_set, "order unconfirmed")   # reconcile an uncertain Relate order before another admission
         if self.entry_slot_rests(sym, side, time.time(), exec_set):
-            return
+            return self.no_entry(sym, direction, exec_set, "slot rests")
         if self.ignore_syms.get(sym, 0) > time.time():
-            return
+            return self.no_entry(sym, direction, exec_set, "symbol left alone")
         if manual_rest_active(getattr(self, "manual_rest", {}), sym, side, time.time()):
-            return              # closed by hand a moment ago: not the exact same position again (every other symbol and direction trades on)
+            return self.no_entry(sym, direction, exec_set, "closed from outside a moment ago")              # closed by hand a moment ago: not the exact same position again (every other symbol and direction trades on)
         if MAX_PER_GROUP > 0 and self.group_count(self.group_of(sym)) >= MAX_PER_GROUP:
-            return
+            return self.no_entry(sym, direction, exec_set, "group full")
         pack = pack_of_reason(reason)
         skip = None if exec_set else self.entry_sense(sym, direction, reason, conf, pack)
         if skip:
@@ -4478,23 +4483,23 @@ class Pulse:
         c = self.contracts.get(sym)
         px = self.px.get(sym) or 0
         if not c or px <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "no price")
         qty = self.size_qty(c, px)
         if qty <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "under the venue minimum")
         relate_origin_qty = qty
         relate_receipt = {}
         strict_budget = self.strict_entry_budget()
         notional = qty * px
         if notional > self.max_book_notional() * 1.02:
-            return
+            return self.no_entry(sym, direction, exec_set, "over the book limit")
         if self.leaves_symbol_alone(sym):
-            return
+            return self.no_entry(sym, direction, exec_set, "foreign position")
         self.ensure_max_leverage(sym)
         lev = self.leverage_for(c)
         margin = notional / max(1, lev)
         if margin > float(self.available or 0) * 0.95:
-            return
+            return self.no_entry(sym, direction, exec_set, "no margin")
         order_side = "BUY" if direction > 0 else "SELL"
         exec_lane_id = ""
         exec_axis_vol = 1.0
@@ -4503,7 +4508,7 @@ class Pulse:
                 if hour_live.is_hour(exec_set):
                     if self.hours.too_late(sym, exec_set, px):
                         self._exec_inc("lateEntry")
-                        return
+                        return self.no_entry(sym, direction, exec_set, "price ran away")
                     chosen = hour_live.state_of(exec_set, SetState, self.hours.sets_of(sym, exec_set))
                     now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
                     if now and direction * (px - now[1]) > 0:
@@ -4624,12 +4629,12 @@ class Pulse:
                     cap_n = min(cap_n, strict_budget * orders)
                 q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
                 if q2 <= 0:
-                    return
+                    return self.no_entry(sym, direction, exec_set, "under the venue minimum")
                 qty = q2
                 notional = qty * px
                 margin = notional / max(1, lev)
                 if margin > float(self.available or 0) * 0.95:
-                    return
+                    return self.no_entry(sym, direction, exec_set, "no margin")
             # relation lanes (relationLanes, off by default): the Set's overall / type / range / step lanes that pass their own last-N windows on the post-Base
             # orders raise this entry's volume by their ratios (positive lane only). The raise is best effort on top of the size decided above: it is rounded
             # DOWN to the lot step, stays under the hard size ceiling, the book room, the available margin and (strict cap) the budget x that same ratio, and
@@ -4686,7 +4691,7 @@ class Pulse:
         # cap_order_qty permits a venue-minimum tolerance for legacy overlays;
         # a strict parent budget must also hold after every scaling path.
         if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
-            return
+            return self.no_entry(sym, direction, exec_set, "over the budget")
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(
             min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
@@ -4719,7 +4724,7 @@ class Pulse:
             # Downward lot rounding: an exchange minimum cannot enlarge a Relate portion.
             q = self.round_qty(c, min(requested, cap_n / px))
             if q < self.min_order_qty(c, px) or q <= 0:
-                return
+                return self.no_entry(sym, direction, exec_set, "under the venue minimum")
             qty, notional = q, q * px
             relate_receipt = relate.resized(relate_receipt, qty / relate_origin_qty)
         # leverage: always the contract's exchange maximum (owner 2026-11-03, leverageStopCap off by default). With leverageStopCap on, never so high that the
@@ -4731,7 +4736,7 @@ class Pulse:
                 self.ensure_max_leverage(sym, force=True)
             if int(self.lev_map.get(sym) or 0) > cap:
                 log(f"SKIP {sym} leverage {self.lev_map.get(sym)} above the stop cap {cap}", every=30.0, key=f"levcap:{sym}")
-                return
+                return self.no_entry(sym, direction, exec_set, "leverage above the stop")
         else:
             self.__dict__.setdefault("lev_cap", {}).pop(sym, None)
             if not any(p.symbol == sym for p in self.open.values()):
@@ -4741,7 +4746,7 @@ class Pulse:
         lev = self.leverage_for(c)
         margin = notional / max(1, lev)
         if margin > float(self.available or 0) * 0.95:
-            return
+            return self.no_entry(sym, direction, exec_set, "no margin")
         book_ok, book_why = self.book_allows(sym, direction, qty, px, sl_check)
         if not book_ok:
             # the venue's book would fill this entry far from the decision price: send nothing, rest the symbol
@@ -4749,7 +4754,7 @@ class Pulse:
             n_["skippedThinBook"] = int(n_.get("skippedThinBook", 0)) + 1
             self.cooldown[sym] = time.time() + (20.0 if hour_live.is_hour(exec_set) else THIN_BOOK_REST_S)      # an hour position is asked again while its entry window lasts, the book may fill up
             log(f"SKIP {sym} thin book: {book_why}", every=20.0, key=f"thin:{sym}")
-            return
+            return self.no_entry(sym, direction, exec_set, "thin book")
         # Entry is market-only. Nested SL/TP JSON on the same POST makes BingX
         # report "signature mismatch". Security SL/TP go on via control orders.
         attach: Dict[str, str] = {}
@@ -4786,7 +4791,7 @@ class Pulse:
             return response
 
         if hasattr(self.api, "together") and not self.api.reserve(margin, float(self.available or 0) * 0.95):
-            return                      # the orders of its group still under way hold the rest of the margin: asked again on the next pass
+            return self.no_entry(sym, direction, exec_set, "no margin")                      # the orders of its group still under way hold the rest of the margin: asked again on the next pass
         r = submit_entry(qty, cid)
         self.did_io = True
         if not self.ok(r) and attach:
@@ -4875,11 +4880,11 @@ class Pulse:
                     self.unknown_entry[f"{sym}:{side}"] = time.time()
                 if is_transient_api(msg):
                     log(f"ORDER SKIP {sym} {side} {short}", every=12.0, key=f"oskip:{short}")
-                    return
+                    return self.no_entry(sym, direction, exec_set, "venue refused for a moment")
                 self.errors += 1
                 self.last_error = f"order {sym} {short}"[:160]
                 log(f"ORDER FAIL {sym} {side} {short}")
-                return
+                return self.no_entry(sym, direction, exec_set, "venue refused")
         data = (r.get("data") or {}).get("order") or r.get("data") or {}
         data = self.confirmed_order(data, sym, cid)
         self.last_error = ""
@@ -4890,7 +4895,7 @@ class Pulse:
             self.owned_syms.add(sym)
             self.__dict__.setdefault("unknown_entry", {})[f"{sym}:{side}"] = time.time()
             self.last_error = "entry fill unconfirmed; awaiting venue reconciliation"
-            return
+            return self.no_entry(sym, direction, exec_set, "fill unconfirmed")
         attached_sl = extract_oid(data.get("stopLoss") if isinstance(data.get("stopLoss"), dict) else {"data": {"stopLoss": data.get("stopLoss")}}) if isinstance(data, dict) else ""
         attached_tp = extract_oid(data.get("takeProfit") if isinstance(data.get("takeProfit"), dict) else {"data": {"takeProfit": data.get("takeProfit")}}) if isinstance(data, dict) else ""
         ind = None
@@ -4989,7 +4994,7 @@ class Pulse:
             # be measured from a price the market never gave. Leave at once, do not score the Set, and keep off the symbol.
             log(f"BADFILL {sym} {side} fill={avg} ref={px} slip={slip * 100:.2f}% limit={slip_limit * 100:.2f}%")
             self.close_pos(pos, avg, "bad-fill")      # a skip-eval close bans the symbol, closed or not
-            return
+            return self.no_entry(sym, direction, exec_set, "bad fill")
         self.last_entry_ts = time.time()
         self.fees_est += fee
         self.available = max(0.0, self.available - margin)
@@ -5002,7 +5007,7 @@ class Pulse:
             if self.missing_controls(pos):
                 log(f"OPEN scratch no-ctrl {sym}")
                 self.close_pos(pos, avg, "no-ctrl")
-                return
+                return self.no_entry(sym, direction, exec_set, "no stop at the venue")
         self.signals.append({"t": time.time(), "symbol": sym, "side": side, "reason": pos.reason, "px": avg, "qty": filled})
         if not pos.set_id:         # the add-on lanes belong to positions without a Set
             self.block.register_parent(sym, side, filled, avg)
@@ -6296,7 +6301,7 @@ class Pulse:
                        "wins": int(n.get("wins", 0)), "losses": int(n.get("losses", 0)), "skippedNotScored": int(n.get("skipped", 0)), "downtimeCloses": int(n.get("downtime", 0)), "droppedNoRecord": int(n.get("dropped", 0)),
                        "setsThatTraded": len(self.__dict__.get("exec_sets", {}))},
             # entries never sent: the venue's book was too far from the decision price or too thin (book_allows), or a Real scope blocked
-            **({"mirror": {"mirrored": int(n.get("mirrored", 0)), "notMirrored": int(n.get("notMirrored", 0))}} if self.mirrors_exec() else {}),
+            **({"mirror": {"mirrored": int(n.get("mirrored", 0)), "notMirrored": int(n.get("notMirrored", 0)), "why": {k[4:]: v for k, v in list(n.items()) if k.startswith("why:") and v > 0}}} if self.mirrors_exec() else {}),
             "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0)), "venueOrderLimit": int(n.get("ctrlCap", 0))},
             # what the stack types made on the settled Set parents, next to the same parents without them
             "blockRounds": (self.rounds.snapshot() if getattr(self, "rounds", None) is not None else None),
@@ -7591,7 +7596,7 @@ class Pulse:
                 frame.phase = "error"
                 self.last_error = traceback.format_exc()[-300:]
                 if hasattr(self.api, "err"):
-                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[:200]}")
+                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[-200:]}")
                 time.sleep(20.0)
             time.sleep(0.2)                                                 # between candles a tick only looks at the clock: up to a second of every entry was this wait
 
@@ -7610,23 +7615,33 @@ class Pulse:
                 self.hours.phase = "error"
                 self.last_error = traceback.format_exc()[-300:]
                 if hasattr(self.api, "err"):
-                    self.api.err.write("hour", msg=self.last_error[:220])
+                    self.api.err.write("hour", msg=self.last_error[-220:])
                 time.sleep(20.0)
             time.sleep(2.0)
 
     def mirror_note(self, due: Any = (), opened: str = "") -> None:
-        """Counts what live mirrored of Exec: an order due in a minute that never opened (margin, venue minimum, thin book, a halt) is `notMirrored`,
-        counted once when its minute is over, never dropped silently."""
+        """Counts what live mirrored of Exec: an order due in a minute that never opened is `notMirrored` with its reason (`notMirroredWhy`), counted once however long it stayed due and
+        taken back when it opens later; never dropped silently."""
+        missed, why = self.__dict__.setdefault("_mirror_missed", {}), self.__dict__.setdefault("_no_entry", {})
         minute = int(time.time() // 60)
         at, waiting = self.__dict__.get("_mirror_due", (minute, set()))
         if at != minute:
-            if waiting:
-                self._exec_inc("notMirrored", len(waiting))
+            for key in waiting - set(missed):
+                missed[key] = why.get(key, "entries blocked")
+                self._exec_inc("notMirrored")
+                self._exec_inc(f"why:{missed[key]}")
+            for old in list(missed)[:-2000]:
+                del missed[old]
+            for old in list(why)[:-2000]:
+                del why[old]
             waiting = set()
         waiting |= set(due)
         if opened:
             waiting.discard(opened)
             self._exec_inc("mirrored")
+            if opened in missed:
+                self._exec_inc("notMirrored", -1)
+                self._exec_inc(f"why:{missed.pop(opened)}", -1)
         self._mirror_due = (minute, waiting)
 
     def place_together(self, rows: List[Tuple[float, str, int, str, str]]) -> int:

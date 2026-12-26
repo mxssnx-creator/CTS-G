@@ -203,9 +203,15 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
           )}
           {report.relate && (
             <p className="text-xs" data-testid="hour-raises">
-              Relate and Block -Overall: {count.format(report.relate.raised)} of {count.format(report.relate.orders)} orders raised · PF {report.relate.pf.toFixed(2)} with, {report.relate.pfPlain.toFixed(2)} without ·
+              Relate, Block -Overall and even volumes: {count.format(report.relate.raised)} of {count.format(report.relate.orders)} orders raised · PF {report.relate.pf.toFixed(2)} with, {report.relate.pfPlain.toFixed(2)} without ·
               net {report.relate.net.toFixed(1)} % with, {report.relate.netPlain.toFixed(1)} % without
             </p>
+          )}
+          {report.auto && Object.keys(report.auto).length > 0 && (
+            <details className="text-xs">
+              <summary>Auto lanes at Base, chosen for today</summary>
+              {Object.entries(report.auto).map(([group, lanes]) => <p key={group}>{group} · {lanes.length ? lanes.join(" | ") : "none reaches the PF in both halves"}</p>)}
+            </details>
           )}
           {report.overall && report.overall.length > 0 && (
             <details className="text-xs">
@@ -315,6 +321,10 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const overallOn = hourOverallOn(value);
   const relate = typeof value.relate === "object" && value.relate !== null ? value.relate as { enabled?: boolean; steps?: number; active?: number } : {};
   const relateOn = typeof value.relate === "object" && value.relate !== null && relate.enabled !== false;
+  const even = typeof value.even === "object" && value.even !== null ? value.even as { enabled?: boolean; most?: number } : {};
+  const evenOn = typeof value.even === "object" && value.even !== null && even.enabled !== false;
+  const auto = typeof value.auto === "object" && value.auto !== null ? value.auto as { enabled?: boolean; best?: number; days?: number } : {};
+  const autoOn = typeof value.auto === "object" && value.auto !== null && auto.enabled !== false;
   const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
   const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
   const climax = typeof value.climax === "object" && value.climax !== null ? value.climax as { enabled?: boolean; trade?: number[]; ratio?: number; fall?: number; volume?: number } : undefined;
@@ -372,6 +382,19 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </label>
         {relateOn && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => patch({ relate: { ...relate, steps } })} />}
         {relateOn && <NumberField label="Active: first losses not raised" value={relate.active ?? 0} min={0} max={12} onChange={(active) => patch({ relate: { ...relate, active } })} />}
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={evenOn} onChange={(e) => patch({ even: { ...even, enabled: e.target.checked } })} />
+          More volume for good configs with few orders
+        </label>
+        {evenOn && <NumberField label="At most, times the volume" value={even.most ?? 2} min={1} max={10} step={0.5} onChange={(most) => patch({ even: { ...even, most } })} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={autoOn} onChange={(e) => patch({ auto: { ...auto, enabled: e.target.checked } })} />
+          Auto lanes at Base (Pause and Next included)
+        </label>
+        {autoOn && <NumberField label="Best lanes a day" value={auto.best ?? 1} min={1} max={50} onChange={(best) => patch({ auto: { ...auto, best } })} />}
+        {autoOn && <NumberField label="Judged over days" value={auto.days ?? 30} min={2} max={180} onChange={(days) => patch({ auto: { ...auto, days } })} />}
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <NumberField label="Trail starts, stops ahead" value={trail.from ?? 0} min={0} max={5} step={0.25} onChange={(from) => patch({ trail: { ...trail, from } })} />
@@ -547,7 +570,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
       {grid.postStages && <p className="text-xs text-muted">Stage PF reads every order of the Sets that reached the stage, validated or not. Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
       {executed && (
         <p className="text-xs text-muted">
-          Live mirrors Exec{live.execution?.mirror && ` · ${count.format(live.execution.mirror.mirrored)} mirrored, ${count.format(live.execution.mirror.notMirrored)} not mirrored`} · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
+          Live mirrors Exec{live.execution?.mirror && ` · ${count.format(live.execution.mirror.mirrored)} mirrored, ${count.format(live.execution.mirror.notMirrored)} not mirrored${Object.entries(live.execution.mirror.why ?? {}).map(([why, n]) => ` (${why}: ${n})`).join("")}`} · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
           {executed.activeControlOrders != null && ` · ${count.format(executed.activeControlOrders)} live controls`}
           {" · "}{count.format(executed.closedFilledOrders)} filled orders on closed positions · {executed.orders == null || !executed.orders ? "Exec PF awaiting settled positions" : executed.noLoss ? `Exec PF no losses (${executed.orders} closed positions)` : `Exec PF ${executed.pf?.toFixed(2) ?? "—"} (${executed.orders} closed positions)`}
           {!!executed.cashOrders && ` · Cash PF ${executed.cashNoLoss ? "no losses" : executed.cashPf?.toFixed(2) ?? "—"}`}

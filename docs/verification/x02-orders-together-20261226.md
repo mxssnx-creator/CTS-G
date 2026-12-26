@@ -111,3 +111,30 @@ Without the 4-losses lane Block -Overall is at least as good on all five (1.22 0
 
 **General (hourly) orders**, 60 coins, two years in four parts: plain 1.15 1.50 0.95 1.47; Block -Overall "type", one level: 1.06 1.57 0.97 1.42, net 110,783 -> about 140,000, drawdown 19,353 -> about 28,000. More net, not a better PF; on because the owner asked for it, one level only.
 Checks `hour-sets.relate-raises-after-every-loss-of-its-own-set`, `hour-sets.block-overall-judges-every-relation-and-count`, six mutants caught.
+
+## 9. Auto lanes at Base, even volumes, a stood-still engine, why an order was not mirrored
+
+Owner: "Add at stage Base additionally a intelligent auto calc system for last N lanes creation additionally and parallely for Pause, Next logics", "Update Axis vol ratios to take overall
+effect .. increase vol ratios of performing configs which have high pf but less orders". Engine runs on two years of hourly candles, volume-weighted PF of four quarters and in total, after 100 days:
+
+| Coins | plain | Block -Overall | Block -Overall + Auto lanes | even volumes (first form) |
+|---|---|---|---|---|
+| 20 (a) | 0.63 2.69 1.50 1.24 / 1.39 | 0.59 2.68 1.46 1.42 / 1.41 | 0.60 2.60 1.46 1.43 / 1.41 | 0.55 2.60 1.33 1.07 / 1.24 |
+| 20 (b) | 0.73 1.58 1.66 1.55 / 1.37 | 0.65 1.50 1.60 1.59 / 1.35 | 0.66 1.50 1.59 1.59 / 1.34 | 0.61 1.64 1.39 1.55 / 1.31 |
+| 20 (c) | 0.69 1.51 0.94 1.11 / 1.03 | 0.59 1.55 0.96 1.14 / 1.03 | 0.59 1.55 0.96 1.14 / 1.03 | 0.64 1.46 0.80 0.97 / 0.93 |
+| 20 (other) | 1.10 1.54 1.23 2.18 / 1.54 | 1.15 1.49 1.44 2.38 / 1.65 | 1.15 1.48 1.44 2.37 / 1.65 | 0.80 1.72 1.27 1.70 / 1.42 |
+| orders | 142,817 | 142,817 | 165,864 | 142,817 |
+| net / sum of drawdowns | 22,157 / 9,065 | 31,837 / 12,163 | 32,171 / 12,331 | 25,400 / 17,160 |
+
+* **Auto lanes (`auto`)**: 160 windows (scope x length x weak or strong x Pause x Next) followed on every order; each day, per group and direction, the best one of the last 30 days, over 1 in both
+  halves of them, is the Base lane of one more path (then: all Sets' last 5 under PF 1). 16 % more orders at the same PF, not a better one. On for the hourly book of x02. An order that only an Auto
+  lane opened is neither raised by Block -Overall nor judged by it: before, those orders changed the verdicts and group four fell from 1.65 to 1.51. On the Micro tapes it does not work
+  (newer halves 0.80 - 0.85): off there.
+* **Even volumes (`even`)**: the offline study that looked good counted each order once; in the engine an order stands for up to 44 paths. The engine's figures are the table above: worse in most
+  quarters. It counts volume now; the best of 48 settings (signal + stop + side, last 100, at most x 2) reads 1.38 1.35 1.03 1.56 against 1.39 1.37 1.03 1.54 with net x 1.23 and drawdown x 1.14, and
+  with the two others 1.42 1.36 1.00 1.52 instead of 1.41 1.34 1.03 1.65. Built, checked, **off**; it ran on x02 for ten minutes without opening an order.
+* **Defect: the hour books stood still after a restart (04:40 - 04:46 UTC).** The kept book was marked with the file on disk, not with the rules the process had loaded; with `hour_book.py` changed under
+  the running engine the old book passed as the new one's. The mark is of the loaded rules now (`hour_live.RULES`).
+* **`notMirrored` says why** (`execution.mirror.why`) and counts an order once; before, an order due for five minutes counted five times and nothing said which of 28 places had refused it.
+
+Speed: 160 windows one by one made the book 7.7 times slower under the profiler; as one bank per scope with shared sums the replay takes 10.9 s instead of 8.3 s (17.5 s before), same bits on 29,226 orders.

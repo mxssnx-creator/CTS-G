@@ -5,6 +5,7 @@ import inspect
 import json
 import math
 import os
+import pickle
 import random
 
 import subprocess
@@ -217,6 +218,86 @@ def block_overall_judges_every_relation_and_count():
     rows = book.report()["overall"]
     return wrong == 0 and apart and raised > 20 and held > 20 and len(rows) == 8 and own.overall[0] and own.overall[1] == own.overall[2] != own.overall[0] and default, (f"{len(done)} orders, {wrong} differ, {raised} raised, {held} raises held back, "
                                                                                                                              f"alone = beside {apart}, {len(rows)} procedures shown")
+
+
+def even_volumes_lift_good_configs_with_few_orders():
+    """Owner 2026-12-26: a configuration that earns but has fewer orders than the average one opens with more volume, so that it weighs the same; every volume again from the orders before it."""
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 900).items()}
+    base, wrong, raised, held = {**CONFIG, "lanes": [[{"n": 0}]], "paths": [[[{"n": 4, "below": 1.0}]]], "overall": False}, 0, 0, 0
+    for rule in ({"last": 20, "atLeast": 1.1, "most": 3, "days": 1}, {"by": "symbol+side", "most": 5, "days": 10}):
+        book, _, closed = _runs({**base, "even": rule}, history)
+        plain = _runs(base, history)[2]
+        wrong += [(r.symbol, r.set_i, r.entry_hour, r.net) for r in closed] != [(r.symbol, r.set_i, r.entry_hour, r.net) for r in plain] or any(r.raised for r in plain)
+        key = lambda r: (r.symbol if "by" in rule else (book.sets[r.set_i].signal, book.sets[r.set_i].stop), book.sets[r.set_i].side)
+        for r in closed:
+            past = [x for x in closed if x.exit_hour < r.entry_hour]
+            nets = [x.net * x.volume for x in past if key(x) == key(r)][-rule.get("last", 100):]
+            newest = max((x.exit_hour for x in past), default=0)
+            days = [key(x) for x in past if x.exit_hour >= newest - rule["days"] * 24 for _ in range(x.volume)]
+            want = 1.0
+            if len(nets) >= 5 and sum(x for x in nets if x > 0) >= 1.1 * -sum(x for x in nets if x < 0):
+                want = min(rule["most"], max(1.0, len(days) / max(1, len(set(days))) / max(1, days.count(key(r)))))
+            else:
+                held += len(nets) >= 5
+            wrong += abs(want - 1 - r.raised) > 1e-9
+            raised += r.raised > 0
+    return wrong == 0 and raised > 20 and held > 20, f"{len(closed)} orders, {wrong} differ, {raised} raised, {held} without the PF at one volume"
+
+
+def many_windows_at_once_equal_each_alone():
+    """The Auto candidates share their sums; after every result each of them must say what the plain window says, and a kept bank goes on the same."""
+    rng = random.Random(5)
+    lanes = [(n, bound, below, pause, follow) for n in (0, 1, 3, 5, 12) for bound, below in ((1.0, True), (1.2, False), (0.8, False)) for pause, follow in ((0, 1), (4, 1), (0, 3), (2, 5))]
+    bank, plain, wrong, seen = hb._Bank(hb._Bank.plan(list(enumerate(lanes)))), [hb._Lane(*x) for x in lanes], 0, 0
+    for t in range(3000):
+        net = rng.choice((0.0, 0.01, -0.01, rng.uniform(-0.03, 0.031)))
+        bank.push(net)
+        for lane in plain:
+            lane.push(net)
+        wrong += bank.open != sum(1 << j for j, lane in enumerate(plain) if lane.open)
+        seen += bin(bank.open).count("1")
+        if t == 1500:
+            bank = pickle.loads(pickle.dumps(bank, 5))
+    return wrong == 0 and 0.2 < seen / 3000 / len(lanes) < 0.8, f"{len(lanes)} windows, 3000 results, {wrong} times different, {seen / 3000:.1f} open on average"
+
+
+def auto_lanes_are_chosen_by_earlier_days():
+    """Owner 2026-12-26: Base makes lanes of its own, Pause and Next included. Which windows are lanes on a day, and which orders open by them, from nothing: the windows judged one by one on the
+    group's own orders, the choice from the results of the days before; the paths beside it stay the same."""
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 1100).items()}
+    grid = [{"n": 4, "below": 1.0, "by": "side"}, {"n": 6, "atLeast": 1.2, "by": "symbol", "pause": 3, "next": 4}, {"n": 5, "atLeast": 1.0, "by": "signal+side", "next": 3}, {"n": 3, "below": 1.0, "by": "symbol+side", "pause": 2}]
+    base = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]], "paths": [], "overall": False}
+    rule = {"days": 6, "best": 2, "atLeast": 1.0, "grid": grid, "then": [[{"n": 3, "below": 1.0, "by": "all"}]]}
+    book, opened, closed = _runs({**base, "auto": rule}, history)
+    plain = _runs(base, history)[2]
+    key = {"side": lambda s, r: s.side, "symbol": lambda s, r: r.symbol, "signal+side": lambda s, r: (s.signal, s.side), "symbol+side": lambda s, r: (r.symbol, s.side)}
+    side = lambda r: book.sets[r.set_i].side
+    let, passed, wrong, used = {}, {}, 0, 0
+    of = {(o.symbol, o.set_i, o.entry_hour): o for o in opened}
+    for r in sorted(closed, key=lambda x: x.entry_hour):
+        me, past = (r.symbol, r.set_i, r.entry_hour), [x for x in closed if x.exit_hour < r.entry_hour]
+        let[me] = [_open_now([x.net for x in past if key[w["by"]](book.sets[x.set_i], x) == key[w["by"]](book.sets[r.set_i], r)], w) for w in grid]
+        day, good = r.entry_hour // 24, []
+        for j in range(len(grid)):
+            rows = [(x.exit_hour // 24, x.net) for x in closed if day - 6 <= x.exit_hour // 24 < day and side(x) == side(r) and let[x.symbol, x.set_i, x.entry_hour][j]]
+            halves = [[n for d, n in rows if (d < day - 3) is early] for early in (True, False)]
+            sums = [(sum(n for n in h if n > 0), -sum(n for n in h if n <= 0)) for h in halves]
+            if len(rows) >= 20 and all(g >= l for g, l in sums):
+                good.append((-(sums[0][0] + sums[1][0]) / max(sums[0][1] + sums[1][1], 1e-6), j))
+        level = 1 if any(let[me][j] for _, j in sorted(good)[:2]) else 0
+        if level:
+            level += _open_now([x.net for x in past if passed[x.symbol, x.set_i, x.entry_hour] >= 1], rule["then"][0][0])
+        passed[me] = level
+        wrong += of[me].levels[1] != level or r.volume != (r.stage >= 1) + (level == 2)
+        used += level == 2
+    same = [(r.symbol, r.set_i, r.entry_hour, r.net, r.stage) for r in closed] == [(r.symbol, r.set_i, r.entry_hour, r.net, r.stage) for r in plain]
+    loud = {**base, "lanes": [[{"n": 3, "below": 1.0, "by": "symbol"}]], "overall": {"levels": 2, "raise": ["type"], "auto": False}, "relate": {"by": "set"}}
+    with_auto, without = ({(r.symbol, r.set_i, r.entry_hour): r for r in _runs({**loud, **more}, history)[2]} for more in ({"auto": rule}, {}))
+    beside = all(r.raised == (without[k].raised if without[k].volume else 0.0) for k, r in with_auto.items())
+    alone = sum(1 for k, r in with_auto.items() if r.volume and not without[k].volume)
+    same = same and beside and alone > 20 and any(r.raised for r in without.values())
+    names = [x for rows in book.report()["auto"].values() for x in rows]
+    return wrong == 0 and same and used > 20 and names and len(hb.auto_of({})[0][0]) == 160, f"{len(closed)} orders, {wrong} differ, {used} opened by auto lanes, the other path the same {same}, lanes now {names}"
 
 
 def block_rounds_follow_the_rule():
@@ -704,6 +785,28 @@ def the_newest_signals_are_read_without_the_older_ones():
         finally:
             ss.math = real
     return same and signals > 100 and sums[1] <= 2 < sums[0], f"equal {same}, {signals} tails with a signal, window sums of trend-eff {sums[0]} -> {sums[1]}"
+
+
+def a_book_is_marked_with_the_rules_that_made_it():
+    """x02 2026-12-26 04:40: hour_book.py changed while the engine ran; it kept its book under the key of the NEW file, the next engine went on from a book without the new attributes and
+    stood still. The key is of the rules this process loaded, whatever the file says now."""
+    live = hl.HourLive(tempfile.mkdtemp(), lambda *a: None)
+    before, there = live._state_key(), hb.__file__
+    changed = tempfile.NamedTemporaryFile("w", suffix=".py", delete=False)
+    changed.write("# another version")
+    changed.close()
+    try:
+        hb.__file__ = changed.name
+        after = live._state_key()
+    finally:
+        hb.__file__ = there
+        os.unlink(changed.name)
+    rules, hl.RULES = hl.RULES, b"another version"
+    try:
+        other = live._state_key()
+    finally:
+        hl.RULES = rules
+    return before == after != other, f"the file changed under it: same key {before == after}; other rules loaded: other key {other != before}"
 
 
 def a_restart_goes_on_from_the_kept_book():
@@ -1544,6 +1647,7 @@ def the_shipped_signals_are_judged_on_their_own_results():
         cfg = {k: v for k, v in json.load(f)["hourSets"].items() if k != "frames"}
     book = hb.HourBook(cfg)
     mine = [book.paths[k] for k in book._uses[hb.GROUPS.index("signals")]]
+    mine = [p for p in mine if book.paths.index(p) not in book._auto_paths]      # its Auto path has a check of its own
     pooled = {book.paths[k] for name in ("shock", "indications") for k in book._uses[hb.GROUPS.index(name)]}
     first = [lane for p in mine for lane in p[0]]
     floors = all(lane[5] == "signal+side" and not lane[2] and lane[1] >= 1.2 and lane[0] >= 40 for lane in first)
@@ -1896,6 +2000,7 @@ CHECKS = [
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
     ("hour-sets.the-newest-signals-are-read-without-the-older-ones", the_newest_signals_are_read_without_the_older_ones),
+    ("hour-sets.a-book-is-marked-with-the-rules-that-made-it", a_book_is_marked_with_the_rules_that_made_it),
     ("hour-sets.a-restart-goes-on-from-the-kept-book", a_restart_goes_on_from_the_kept_book),
     ("hour-sets.an-entry-never-runs-after-a-price-that-left", an_entry_never_runs_after_a_price_that_left),
     ("hour-sets.indications-run-every-range-as-sets-of-their-own", indications_run_every_range_as_sets_of_their_own),
@@ -1920,6 +2025,9 @@ CHECKS = [
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),
     ("hour-sets.relate-raises-after-every-loss-of-its-own-set", relate_raises_after_every_loss_of_its_own_set),
     ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),
+    ("hour-sets.even-volumes-lift-good-configs-with-few-orders", even_volumes_lift_good_configs_with_few_orders),
+    ("hour-sets.many-windows-at-once-equal-each-alone", many_windows_at_once_equal_each_alone),
+    ("hour-sets.auto-lanes-are-chosen-by-earlier-days", auto_lanes_are_chosen_by_earlier_days),
     ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),
     ("hour-sets.steps-and-frames-follow-the-rule", steps_and_frames_follow_the_rule),
     ("hour-sets.frames-run-beside-the-hour-and-answer-for-their-own", frames_run_beside_the_hour),

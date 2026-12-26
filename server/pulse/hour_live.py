@@ -90,6 +90,8 @@ def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) 
     return st
 
 
+with open(hb.__file__, "rb") as _rules:                                # the rules this process runs, read once: a file changed under a running engine marked the old book as the new one's
+    RULES = _rules.read()
 MARKET = "https://open-api.bingx.com"
 
 
@@ -248,8 +250,7 @@ class HourLive:
         return os.path.join(self.folder, f"book-{self.tf}.state")
 
     def _state_key(self) -> str:
-        with open(hb.__file__, "rb") as f:                                 # another version of the rules never goes on from this one's lanes
-            return hashlib.sha256(f.read() + repr((self.key, self.tf, self.history_h)).encode()).hexdigest()
+        return hashlib.sha256(RULES + repr((self.key, self.tf, self.history_h)).encode()).hexdigest()       # another version of the rules never goes on from this one's lanes
 
     def _keep(self) -> None:
         """The whole book as it stands after a completed candle: a restart continues it exactly as if there had been none."""

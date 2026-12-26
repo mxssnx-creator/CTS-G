@@ -104,11 +104,11 @@ export function hourPretest(config: Record<string, unknown>): { days: number; at
   return days >= 1 && days <= 180 && atLeast > 0 && atLeast <= 10 ? { days, atLeast } : { days: 0, atLeast: 1 };
 }
 
-export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side"] as const;
+export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side", "signal+stop+side"] as const;
 export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
   "stop+side": "stop + direction", "signal+side": "signal + direction", side: "direction", all: "all Sets",
-  "step+side": "TP step + direction", "exit+side": "TP step, stop + direction",
+  "step+side": "TP step + direction", "exit+side": "TP step, stop + direction", "signal+stop+side": "signal, stop + direction",
 };
 export const HOUR_FRAMES = [1, 3, 5, 15, 30] as const;
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
@@ -203,6 +203,8 @@ export type HourSetsReport = {
   hours?: number;
   hoursPositive?: number;
   /** Block adds of the Exec orders: closed adds, their PF, and the PF of Exec orders and adds together. */
+  /** Auto lanes per group and direction: the windows chosen for today. */
+  auto?: Record<string, string[]>;
   relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number };
   overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean }[];
   block?: { at: number; volume: number; adds: number; pf: number; with: number };
