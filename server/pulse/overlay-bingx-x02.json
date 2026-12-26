@@ -280,7 +280,7 @@
     "trailingMinStep": 4,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 0.5,
+    "volumeFactor": 0.1,
     "coreMaxOrderNotional": 600,
     "coreMaxDdtHours": 18,
     "coreBlockPerforming": 1.27,
