@@ -496,7 +496,7 @@ def block_rounds_ship_the_procedure_measured_at_or_above_without():
     desk = open(os.path.join(ROOT, "src", "lib", "block-rounds.ts")).read()
     desk_ok = bool(re.search(r'enabled: true,\s*relations: \["step"\],\s*maxMult: 4,\s*auto: true,\s*autoN: 30,\s*autoMin: 15,\s*autoPf: 1,\s*autoRatio: 1,', desk)) and '"2": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 }' in desk
     off = rounds.config_of(None)
-    return all(same.values()) and len(same) == 7 and desk_ok and not off.enabled and not any(c.on for c in off.counts.values()), f"carried settings agree: {same}; desk {desk_ok}; absent key enabled {off.enabled}"
+    return all(same.values()) and len(same) == 9 and desk_ok and not off.enabled and not any(c.on for c in off.counts.values()), f"carried settings agree: {same}; desk {desk_ok}; absent key enabled {off.enabled}"
 
 
 def block_rounds_auto_judges_every_count_on_its_own_newest_results():

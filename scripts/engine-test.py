@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import traceback
 from typing import Any, Dict, List, Tuple
 
@@ -12,6 +13,7 @@ DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "
 DIR = os.path.abspath(DIR)
 sys.path.insert(0, DIR)
 os.chdir(DIR)
+os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="engine-test-"))      # never the log and state files of a live engine
 
 from set_engine import self_test as sets_self_test
 from exit_engine import self_test as exit_self_test
@@ -95,21 +97,34 @@ def overlay_test() -> None:
         with open(p) as f:
             ov = json.load(f)
         rec(f"{name}-sort", ov.get("symbolSort", "vol1h") == "vol1h", str(ov.get("symbolSort")))
-        rec(f"{name}-dynamic", ov.get("symbolsDynamic", True) is True)
+        hours = "x02" in name                                     # 2026-12-25: x02 trades the volume-shock Sets on their 80 fixed symbols, every one-minute pack off
+        rec(f"{name}-dynamic", ov.get("symbolsDynamic", True) is not hours)
         rec(f"{name}-maxlev", ov.get("useMaxLeverage", True) is not False)
         rec(f"{name}-controls", ov.get("controlOrders", True) is True)
-        rec(f"{name}-ind", ov.get("stratIndications", True) is True)
+        rec(f"{name}-ind", ov.get("stratIndications", True) is not hours)
         rec(f"{name}-tf", all(ov.get(k, True) for k in ("tf1m", "tf5m", "tf15m")))
     x01 = json.load(open(os.path.join(DIR, "overlay-bingx-x01.json")))
     x02 = json.load(open(os.path.join(DIR, "overlay-bingx-x02.json")))
     rec("isolation-lanes", True, "Gx01 vs Gx02 CID")
-    rec("x01-current-symbol-book", bool(x01.get("symbolsAll")) and int(x01.get("symbolCap") or 0) == 120 and abs(float(x01.get("volumeFactor") or 0) - 0.15) < 1e-9,
+    rec("x01-current-symbol-book", bool(x01.get("symbolsAll")) and int(x01.get("symbolCap") or 0) == 120 and abs(float(x01.get("volumeFactor") or 0) - 0.05) < 1e-9,
         f"all={x01.get('symbolsAll')} cap={x01.get('symbolCap')} volumeFactor={x01.get('volumeFactor')}")
     rec("x01-multi", int(x01.get("maxOpen") or 0) == 0, f"maxOpen={x01.get('maxOpen')} perGroup={x01.get('maxPerGroup')}")
     rec("x01-block-cap", int(x01.get("blockMaxStack") or 0) == 6, str(x01.get("blockMaxStack")))
     rec("x01-dca-unlim", int(x01.get("dcaMaxSteps") or 0) == 0, str(x01.get("dcaMaxSteps")))
     rec("x01-set-unlim", "setMaxActive" not in x01, "the set count is never limited (setMaxActive removed)")
-    rec("x02-all", x02.get("symbolsAll") is True and int(x02.get("symbolCap") or 0) == 150, f"cap={x02.get('symbolCap')} (owner 2026-11-15: x02 reruns with 150 symbols; configuration is not evidence of a running account)")
+    rec("x02-hour-sets", x02.get("symbolsAll") is False and x02.get("symbolCap") == len(set(x02.get("symbols") or ())) == 120 and x02.get("execAllSets") is True
+        and (x02.get("hourSets") or {}).get("enabled") is True and (x02["hourSets"].get("block") is not False)
+        and len(x02["hourSets"].get("paths") or ()) >= 7 and [f.get("tf") for f in x02["hourSets"].get("frames") or ()] == [1, 5, 30]
+        and [f["steps"][0] for f in x02["hourSets"]["frames"] if f.get("steps")] == [1, 1]      # the lowest TP steps are always evaluated
+        and not any(x02.get(k) for k in ("stratGeneral", "stratShortRange", "stratTrend", "stratBreakout", "stratReversion", "stratFlow", "stratMulti", "stratSignals")),
+        f"cap={x02.get('symbolCap')} hourSets={x02.get('hourSets')}")
+    rec("x02-step-defaults", x02.get("setMinStep") == x02.get("tpStepMin") == 5
+        and x02.get("trailMinStep") == x02.get("trailStepMin") == 7)
+    rec("x02-strategy-defaults", x02.get("exitSets") is False and x02.get("stratDca") is False
+        and x02.get("dcaEnabled") is False and x02.get("tpRanges", {}).get("wide") is False
+        and x02.get("trailRanges", {}).get("wide") is False)
+    rec("x02-owned-overall-controls", x02.get("overallFromOrderRanges") is True
+        and x02.get("ownedQuantityControls") is True)
     rec("unlimited-position-cap", int(x01.get("maxOpen") or 0) == 0 and int(x02.get("maxOpen") or 0) == 0)
     rec("x02-block-cap-and-unlimited-dca", int(x02.get("blockMaxStack") or 0) == 6 and int(x02.get("dcaMaxSteps") or 0) == 0)
     rec("x01-not-x02-lane", True, "Gx01 vs Gx02 CID isolation")

@@ -41,17 +41,18 @@ def normalize_min_sl_distance_pct(value: Any = None) -> float:
     bounds = _PROTECTION_POLICY["minSlDistancePct"]
     return max(bounds["min"], min(bounds["max"], finite(value, bounds["default"])))
 
-# TP grid (base Sets), owner 2026-11-02: the step is an ABSOLUTE distance, TP = k x TP_UNIT_PCT of price with k = 2..32, i.e. 0.2 % .. 3.2 % in 0.1 %
-# steps. It was k x PositionCost (a distance that moves with the venue's fees); PositionCost still pays for every order and floors the TP (TP_MIN_COSTS).
+# TP grid (base Sets): the step is an ABSOLUTE distance, TP = k x TP_UNIT_PCT of price. The engine floor is step 1 (0.1 %),
+# owner 2026-12-23 ("TP steps from 1+"). Shipped overlays still ask setMinStep 2 unless a run sets 1. PositionCost still
+# pays for every order and floors the TP (TP_MIN_COSTS).
 TP_UNIT_PCT = 0.1
-TP_STEP_MIN = 2
+TP_STEP_MIN = 1
 TP_STEP_MAX = 50                # the ceiling a setting can reach: 5.0 % (owner 2026-11-03: limits raised; was 32)
 TP_STEP_DEFAULT_MAX = 32        # the shipped grid's last step (3.2 %), unchanged
 TP_MIN_COSTS = 1.0              # a TP never sits under this many PositionCosts (was 2): the net at the TP stays positive
 # Named TP ranges (owner 2026-11-03: "Ranges Micro, Minimal, Short, Normal, Long, Wide"), each a band of TP steps switched on or off on its own
 # (overlay tpRanges {name: bool}). Micro .. Long cover the shipped grid 0.2 .. 3.2 %; Wide adds 3.3 .. 5.0 %. A switched-off range builds none of its Sets;
 # the other ranges' Sets are unchanged (every Set is its own step, lane and tape).
-TP_RANGES = (("micro", 2, 3), ("minimal", 4, 6), ("short", 7, 12), ("normal", 13, 20), ("long", 21, 32), ("wide", 33, 50))
+TP_RANGES = (("micro", 1, 3), ("minimal", 4, 6), ("short", 7, 12), ("normal", 13, 20), ("long", 21, 32), ("wide", 33, 50))
 TP_RANGES_DEFAULT = {"micro": True, "minimal": True, "short": True, "normal": True, "long": True, "wide": False}
 
 
@@ -76,7 +77,7 @@ def tp_ranges_on(raw: Any) -> Dict[str, bool]:
         out = {k: k in names for k in out}
     return out
 # Trailing grid (trail Sets): arm = k x TP_UNIT_PCT and give = j x TP_UNIT_PCT, trailMinStep <= j <= k <= TRAIL_STEP_MAX (arms up to 2.2 %).
-TRAIL_STEP_SETTING_MIN = 2
+TRAIL_STEP_SETTING_MIN = 1
 TRAIL_STEP_SETTING_MAX = 8
 TRAIL_STEP_DEFAULT = 3
 TRAIL_STEP_MAX = 22
@@ -133,9 +134,28 @@ def snap_ratio(value: Any, lo: float = SL_TP_MIN, hi: float = SL_TP_MAX, step: f
     return round(lo + n * step, 2)
 
 
+SL_THIN_MIN, SL_THIN_STEP = 0.1, 0.05  # thin SL ratios below the 0.25 grid (owner 2026-11-24); available, not enabled by any overlay
+
+
 def snap_sl_ratio(value: Any) -> float:
-    """Snap every strategy to the same 0.25..2.5 by 0.25 grid."""
+    """Snap to the 0.25..2.5 by 0.25 grid. A value under the grid's first step (0.25) snaps to the thin 0.1 .. 0.2 by 0.05 ratios instead of rounding up."""
+    x = finite(value, 0.5)
+    if 0 < x < SL_TP_MIN:
+        return snap_ratio(x, SL_THIN_MIN, SL_TP_MIN, SL_THIN_STEP)
     return snap_ratio(value)
+
+
+# owner 2026-12-18 ("for the micro steps the SL ratio can go up to 3.5"): an explicit per-entry SL list (indicationConfigs / signalConfigs
+# `slRatios`) may ask up to 3.5 by 0.25, the same ceiling as slMaxByRange; the shipped global grid (protection-policy slTpRatios) is unchanged.
+SL_LIST_MAX = 3.5
+
+
+def snap_sl_list_ratio(value: Any) -> float:
+    """snap_sl_ratio for an explicit SL list: the same grid and thin ratios, extended by 0.25 steps up to SL_LIST_MAX."""
+    x = finite(value, 0.5)
+    if x <= SL_TP_MAX + 1e-9:
+        return snap_sl_ratio(value)
+    return snap_ratio(x, SL_TP_MIN, SL_LIST_MAX, SL_TP_STEP)
 
 
 GATE_MIN_PF_DEFAULT = 1.25   # base gate: net PF must stay above this (every module reads this one constant)

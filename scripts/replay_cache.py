@@ -25,9 +25,9 @@ def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
                      if path.is_file() and path.suffix in (".ts", ".json")}
     return {"version": 1,
             "markets": {name: file_sha(os.path.join(data_dir, name + ".json")) for name in names},
-            # the profit group gate (groupGate*), the relation lanes (relationLanes) the lane order (laneOrder) the basis of the last-N windows (lastNBasis), the Block rounds (blockRounds) and the disjoint Axis rule (axisDisjoint, axisLastOutcome) act on the scoring or at entry time and change no tape:
+            # the profit group gate (groupGate*), the relation lanes (relationLanes) the lane order (laneOrder) the basis of the last-N windows (lastNBasis), the Block rounds (blockRounds) the disjoint Axis rule (axisDisjoint, axisLastOutcome) the Axis on the Exec pick (axisOnExec) and which validated Exec Sets open (execAllSets, execEnd) act on the scoring or at entry time and change no tape:
             # arms that differ in them share one cache
-            "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
+            "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome", "axisOnExec", "execAllSets", "execEnd"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
             "engine": {os.path.basename(path): file_sha(path) for path in files},
             "sourceAssets": source_assets,
             "simulator": file_sha(stage_eval_path)}

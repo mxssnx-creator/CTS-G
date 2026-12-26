@@ -668,16 +668,56 @@ def micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone()
         later = rows + [[rows[-1][3], rows[-1][3] * 1.5, rows[-1][3] * 0.5, rows[-1][3], 9e9]]
         if L.LIB[name](rows) != got or L.LIB[name](rows[:]) != got or got != L.LIB[name](list(later[:-1])):
             bad.append((name, "not causal", got))
-    # every micro name exists at every range and timeframe, and the voted groups hold none of them
+    # Every micro name keeps its declared lookbacks. Voted groups include none of them.
+    from trend_reversal import TACTICS
     micro = [f for f, (g, _) in L.FAMILIES.items() if g.startswith("micro")]
-    missing = [f"{f}_{suf}" for f in micro for suf in ("n5_t1", "n8_t5", "n14_t15", "n21_t30", "c8", "x14") if f"{f}_{suf}" not in L.LIB]
+    reversal = {"trrev" + tactic for tactic in TACTICS}
+    classic_micro = [f for f in micro if f not in reversal]
+    missing = [f"{f}_{suf}" for f in classic_micro for suf in ("n5_t1", "n8_t5", "n14_t15", "n21_t30", "c8", "x14") if f"{f}_{suf}" not in L.LIB]
+    missing.extend(f"{f}_n10_t1" for f in reversal if f"{f}_n10_t1" not in L.LIB)
     members = {g: sorted(f for f, (gg, _) in L.FAMILIES.items() if gg == g) for g in ("trend", "break", "revert", "volume")}
     leaked = [f for f in micro if any(f in m for m in members.values())]
     # the all-family vote is built without the micro families: its member count equals the voted groups' families
     voted = sum(len(m) for m in members.values()) + sum(1 for f, (g, _) in L.FAMILIES.items() if g in ("price",))
     allfam = sum(1 for f, (g, _) in L.FAMILIES.items() if not g.startswith("micro"))
-    ok = not bad and not missing and not leaked and len(micro) == 14 and voted == allfam
-    return ok, f"{len(cases)} patterns fire as written{(' bad ' + str(bad)) if bad else ''}; {len(micro)} micro families at every range/timeframe (missing {missing[:3]}); voted groups unchanged (leaked {leaked}); all-vote families {allfam}"
+    ok = not bad and not missing and not leaked and len(classic_micro) == 19 and reversal.issubset(micro) and voted == allfam
+    return ok, f"{len(cases)} patterns fire as written{(' bad ' + str(bad)) if bad else ''}; {len(micro)} micro families on their declared grids (missing {missing[:3]}); voted groups unchanged (leaked {leaked}); all-vote families {allfam}"
+
+
+def micro_breakout_research_families_fire_on_their_pattern():
+    """Owner 2026-12-18 (Micro range research, "with breakout indications multiple"): mbrk fires only when at least 3 of the 11 breakout definitions
+    agree (a break that only 2 see is not one), mbrkv needs 2 plus volume and an outer-third close, brkfollow needs the bar after a break to close
+    beyond the break bar, thrust a quiet stretch then a 2 x ATR bar on volume, ignite 3 closes one way on rising volume past the prior extreme; each
+    fires long and short, never on a flat series, ignores later rows, and belongs to no voted group."""
+    import indication_lib as L
+    def bar(o, c, h=None, l=None, v=1000.0):
+        return [o, h if h is not None else max(o, c) + 0.02, l if l is not None else min(o, c) - 0.02, c, v]
+    fl = [bar(100, 100, 100.05, 99.95) for _ in range(60)]
+    up_big = fl + [[100, 100.6, 99.99, 100.58, 3000.0]]
+    dn_big = fl + [[100, 100.01, 99.4, 99.42, 3000.0]]
+    follow_up = fl + [bar(100, 100.3, 100.32, 99.99), bar(100.3, 100.5, 100.52, 100.28)]
+    follow_dn = fl + [bar(100, 99.7, 100.01, 99.68), bar(99.7, 99.5, 99.72, 99.48)]
+    fail_up = fl + [bar(100, 100.3, 100.32, 99.99), bar(100.3, 100.1, 100.31, 100.08)]
+    cases = [("mbrk_n8_t1", up_big, 1), ("mbrk_n8_t1", dn_big, -1), ("mbrk_n8_t1", follow_up, None),
+             ("mbrkv_n8_t1", up_big, 1), ("mbrkv_n8_t1", dn_big, -1), ("mbrkv_n8_t1", up_big[:-1] + [[100, 100.6, 99.99, 100.58, 1000.0]], None),
+             ("brkfollow_n8_t1", follow_up, 1), ("brkfollow_n8_t1", follow_dn, -1), ("brkfollow_n8_t1", fail_up, None),
+             ("thrust_n8_t1", fl + [[100, 100.62, 99.99, 100.6, 3000.0]], 1), ("thrust_n8_t1", fl + [[100, 100.01, 99.38, 99.4, 3000.0]], -1),
+             ("thrust_n8_t1", fl + [[100, 100.62, 99.99, 100.6, 1000.0]], None),
+             ("ignite_n5_t1", fl + [bar(100, 100.2, v=1100), bar(100.2, 100.4, v=1200), bar(100.4, 100.6, v=1300)], 1),
+             ("ignite_n5_t1", fl + [bar(100, 99.8, v=1100), bar(99.8, 99.6, v=1200), bar(99.6, 99.4, v=1300)], -1),
+             ("ignite_n5_t1", fl + [bar(100, 100.2, v=1300), bar(100.2, 100.4, v=1200), bar(100.4, 100.6, v=1100)], None)]
+    bad = []
+    for name, rows, want in cases:
+        got = L.LIB[name](rows)
+        if (got[0] if got else None) != want or (got and not 0 < got[1] <= 0.95):
+            bad.append((name, want, got))
+        if L.LIB[name](list(rows)) != got:
+            bad.append((name, "not deterministic", got))
+    fams = ("mbrk", "mbrkv", "brkfollow", "thrust", "ignite")
+    flat_fires = [f for f in fams if L.LIB[f + "_n8_t1"](fl)]
+    groups = {L.FAMILIES[f][0] for f in fams}
+    ok = not bad and not flat_fires and groups == {"microbrk"}
+    return ok, f"{len(cases)} cases{(' bad ' + str(bad)) if bad else ''}; flat fires {flat_fires}; groups {sorted(groups)}"
 
 
 CHECKS = [
@@ -696,6 +736,7 @@ CHECKS = [
     ("indication.new-common-families-fire-at-every-range-and-invert", new_common_families_fire_at_every_range_and_invert),
     ("indication.market-relations-judge-by-their-rules", market_relations_judge_by_their_rules),
     ("indication.micro-tactics-fire-on-their-pattern-and-leave-group-votes-alone", micro_tactics_fire_on_their_pattern_are_causal_and_leave_group_votes_alone),
+    ("indication.micro-breakout-research-families-fire-on-their-pattern", micro_breakout_research_families_fire_on_their_pattern),
     ("indication.timeframe-keys-reach-set-signal", timeframe_keys_reach_the_set_signal),
     ("indication.timeframe-flag-removes-lane", timeframe_flag_removes_the_lane),
     ("indication.combined-vote-needs-min-agree", combined_vote_needs_min_agree),

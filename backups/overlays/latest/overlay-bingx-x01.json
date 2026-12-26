@@ -431,6 +431,7 @@
   },
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
   "autoPfDefaultByRange": {
     "minimal": 1.24,
     "short": 1.42
@@ -465,6 +466,12 @@
       "types": [
         "base",
         "trail"
+      ],
+      "sources": [
+        "macd-cross",
+        "bb-bounce",
+        "ema-cross",
+        "ema-trend"
       ]
     },
     {
@@ -482,6 +489,12 @@
       ],
       "types": [
         "trail"
+      ],
+      "sources": [
+        "macd-cross",
+        "bb-bounce",
+        "ema-cross",
+        "ema-trend"
       ]
     }
   ],

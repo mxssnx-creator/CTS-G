@@ -12,6 +12,7 @@ is the empty list; the existing indication vote is unaffected.
 """
 from __future__ import annotations
 
+import fastcore
 import math
 import re
 import threading
@@ -850,32 +851,56 @@ def _agg(rows: Sequence[Row], minutes: int) -> List[List[float]]:
     # Exact content, including interior corrections, is part of the key.
     # Callers treat these internal shared aggregates as read-only. Sixteen
     # windows bound retention independently of symbols or replay length.
+    cols = None
+    lib = fastcore.lib if type(rows) is list else None
+    packed = lib.pack(rows, 0, len(rows), 1) if lib is not None else None
+    if packed is not None:                         # the same key bytes and the same bars, without the float columns in between
+        key = (m, len(rows), packed)
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+        out = lib.aggregate(rows, 0, m)
+        if out is not None:
+            cache[key] = out
+            while len(cache) > 16:
+                cache.popitem(last=False)
+            return out
     try:
-        # the exact content as IEEE bytes (built in C; the same rows give the same key, any interior correction a new one)
-        key = (m, len(rows), array("d", [float(x) for row in rows for x in row[:5]]).tobytes())
-    except (TypeError, ValueError):
+        # the exact content as IEEE bytes, column by column (the same rows give the same key, any interior correction a new one);
+        # the columns are built once and also feed the aggregation (performance 2026-12-17)
+        cols = _columns(rows)
+        key = (m, len(rows), b"".join(array("d", c).tobytes() for c in cols))
+    except (TypeError, ValueError, IndexError):
+        cols = None
         key = (m, tuple(tuple(row[:5]) for row in rows))
     if key in cache:
         cache.move_to_end(key)
         return cache[key]
-    out = _aggregate_rows(rows, m)
+    out = _aggregate_rows(rows, m, cols)
     cache[key] = out
     while len(cache) > 16:
         cache.popitem(last=False)
     return out
 
 
-def _aggregate_rows(rows: Sequence[Row], m: int) -> List[List[float]]:
+def _columns(rows: Sequence[Row]) -> Tuple[List[float], ...]:
+    """open, high, low, close and volume of the rows as float columns."""
+    return ([float(r[0]) for r in rows], [float(r[1]) for r in rows], [float(r[2]) for r in rows],
+            [float(r[3]) for r in rows], [float(r[4]) for r in rows])
+
+
+def _aggregate_rows(rows: Sequence[Row], m: int, cols=None) -> List[List[float]]:
     if m == 1:
         return [list(r[:5]) for r in rows]
     k = len(rows) // m
     n = len(rows)
+    o, h, l_, c, v = cols if cols is not None else _columns(rows)
     out: List[List[float]] = []
+    # max / min / sum over a column slice visit the same floats in the same order as the per-row generators did (bit-identical)
     for j in range(k):
         hi = n - (k - 1 - j) * m
-        blk = rows[hi - m : hi]
-        out.append([float(blk[0][0]), max(float(b[1]) for b in blk), min(float(b[2]) for b in blk), float(blk[-1][3]),
-                    sum(float(b[4]) for b in blk)])
+        lo = hi - m
+        out.append([o[lo], max(h[lo:hi]), min(l_[lo:hi]), c[hi - 1], sum(v[lo:hi])])
     return out
 
 

@@ -329,7 +329,7 @@ def hold_auto_is_off_by_default_and_never_on_trailing_sets():
     on.load({"stratGeneral": True, "stratIndications": False, "setStepMax": 20, "holdAuto": True})
     trail_on = [st for st in on.by_idx if st.kind == "trail"]
     base_on = [st for st in on.by_idx if st.kind == "base"]
-    ok = (len(shipped) == 6 and all(v is False for v in shipped.values()) and not bare.hold_auto and on.hold_auto and trail_on and base_on
+    ok = (len(shipped) == 8 and all(v is False for v in shipped.values()) and not bare.hold_auto and on.hold_auto and trail_on and base_on
           and all(on.auto_holds(st) == () for st in trail_on) and all(on.auto_holds(st) for st in base_on))
     return ok, f"shipped holdAuto {shipped}; engine default {bare.hold_auto}; switched on: trailing candidates {set(on.auto_holds(st) for st in trail_on)}, base Sets have candidates {all(on.auto_holds(st) for st in base_on)}"
 
@@ -420,7 +420,7 @@ def trail_pick_decides_how_trailing_sets_compete():
         got[f"{order} (T neg only)"] = "B" if pick is base else "T" if pick is tr else None
     from common import ROOT
     sim = open(_os.path.join(ROOT, "scripts", "stage_eval.py")).read()
-    sim_ok = sim.count("book.pick_sequence_for(pack)") >= 3 and 'for kinds in (("base", "exit"), ("trail",))' not in sim
+    sim_ok = "sequences[pack] = book.pick_sequence_for(pack)" in sim and "book.kind_order_for(pack)" in sim
     want = {"after": "B", "together": "T", "together (T lower)": "B", "first (T lower)": "T", "bogus": "B", "after-alone": "T",
             "first (T neg only)": "B", "first-any (T neg only)": "T"}
     ok = got == want and sim_ok and se.KIND_ORDER_DEFAULT == "after"
@@ -566,3 +566,49 @@ def axis_sets_judge_each_set_on_its_own_lane_with_entry_times():
 
 
 CHECKS.append(("lane_rank.axis-sets-judge-each-set-on-its-own-lane-with-entry-times", axis_sets_judge_each_set_on_its_own_lane_with_entry_times))
+
+
+def axis_on_exec_judges_exec_candidates_live_and_in_the_simulator():
+    """Owner 2026-12-18 ("make also Axis and Block fully work"): under the stage grid the Exec pick took the Set without asking the Axis (live and in the
+    simulator), so every Axis setting was inert. With axisOnExec the Axis judges each Exec candidate on its own Exec stream (st.exe) and its open positions:
+    live, a higher-ranked Set whose stream fails the Axis is passed over for the next one; off (or no Axis enabled) keeps the earlier pick. The simulator keeps
+    the coordinator under the grid only with axisOnExec: an Axis that refuses every stream leaves no executed order, and without axisOnExec it changes
+    nothing."""
+    import json as _j
+    import os as _o
+    import time
+    from trader import _bare_pulse
+    from coord_engine import Coordinator
+    now = time.time()
+    res = {}
+    for on, axis in ((True, True), (False, True), (True, False)):
+        b = se.SetBook()
+        b.load(overlay(**{**SMALL, "stageLastN": {"enabled": True}, "axisOnExec": on, "stratGeneral": True}))
+        sets = [s for s in b.by_idx if s.pack == "general" and s.kind == "base"][:2]
+        x, y = sets
+        for st, v in ((x, -0.0010), (y, 0.0015)):
+            st.score_at = now
+            st.exe = [(now - 60 * i, v if i % 4 else -v / 3) for i in range(20, 0, -1)]
+        b.pick_any = lambda pack, allowed_lanes=None, predicate=None, side=0, _c=(x, y): next((s for s in _c if predicate is None or predicate(s)), None)
+        b.lane_of = lambda st: "pos"
+        co = Coordinator()
+        co.load({}, {"positionCostPct": .12, "axisLastEnabled": axis, "axisLastMaxWindow": 4, "axisPrevEnabled": False, "axisPauseEnabled": False,
+                     "axisContEnabled": False, "minPfLinked": True, "setMinPf": 1.05, "minPf": 1.05})
+        p = _bare_pulse()
+        p.sets, p.coord, p.open, p.position_cost_pct = b, co, {}, 0.12
+        chosen, lane, blocked = p._scope_choice("general")
+        res[(on, axis)] = ("y" if chosen is y else "x" if chosen is x else None, blocked.startswith("set:") if blocked else blocked)
+    live_ok = res[(True, True)] == ("y", "") and res[(False, True)] == ("x", "") and res[(True, False)] == ("x", "")
+    # the simulator applies the coordinator under the grid only with axisOnExec (the Axis loop of execute is the one the non-grid checks pin)
+    import stage_eval as sg
+    sentinel = object()
+    counts = {}
+    for grid, on in ((False, False), (True, False), (True, True)):
+        bk = se.SetBook()
+        bk.load(overlay(**{**SMALL, "stageLastN": {"enabled": True} if grid else False, "axisOnExec": on}))
+        counts[(grid, on)] = sg.exec_axis_coord(bk, sentinel) is sentinel
+    sim_ok = counts == {(False, False): True, (True, False): False, (True, True): True}
+    return live_ok and sim_ok, f"live (axisOnExec, Axis) -> pick, blocked: {res}; simulator keeps the Axis (grid, axisOnExec): {counts}"
+
+
+CHECKS.append(("lane_rank.axis-on-exec-judges-exec-candidates-live-and-in-the-simulator", axis_on_exec_judges_exec_candidates_live_and_in_the_simulator))

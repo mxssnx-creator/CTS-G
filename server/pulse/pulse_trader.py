@@ -26,6 +26,8 @@ from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 from block_engine import BlockBook, calculate_block_volume_increment_ratio, calculate_block_minimum_profit_factor
 from set_block import SetBlockBook
 import block_rounds
+import hour_live
+import order_group
 from block_rules import clean_cfg as clean_block_cfg
 from sim_diff import diff_note as sim_diff_note, diff_report as sim_diff_report, new_diff as new_sim_diff
 from fee_policy import cost_policy
@@ -38,12 +40,13 @@ from bingx_fast import FastBingX, ErrorLog
 from modules import resolve as resolve_modules, trailing_enabled
 from position_cost import MIN_PF_FLOOR, MIN_VALIDATION_N, base_min_pf, window_n, last_n_cost_pf, resolve_sl_tp, POSITION_COST_PCT_DEFAULT, GATE_MIN_PF_DEFAULT, cost_as_frac, net_pnl_pct, net_pnl_usdt, sl_floor_frac
 from indication_engine import IndicationBook, self_test as indication_self_test, TIMEFRAMES
+from venues import VENUES
 from risk_variants import VariantBook, fixed_trail, self_test as variants_self_test, trailing_stop
-from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, SetBook, config_key, exec_gates_allow, group_verdict, lane_honors_tp, set_group, self_test as sets_self_test
+from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, SetBook, SetState, config_key, exec_gates_allow, group_verdict, lane_honors_tp, set_group, self_test as sets_self_test
 from exit_engine import ExitBook, self_test as exit_self_test
 from dca_engine import DcaBook, self_test as dca_self_test
 from load_engine import LoadGovernor, BoundedSet, trim_map, cap_map, prune_ttl, cap_list
-from conn_guard import ConnGuardError, mode_of, resolve_base
+from conn_guard import ConnGuardError, account_problem, mode_of, resolve_base
 from redis_reads import read_output as _redis_read_output
 
 CONN_SHORT = os.environ.get("PULSE_CONN", "bingx-x02").replace("connection:", "")
@@ -217,6 +220,7 @@ QA_EVERY = 5
 COOLDOWN_S = 9.0
 SYM_BAN_S = 1800.0       # a symbol that stops out within 30 s, or fills far from its reference price, rests this long
 STAGGER_S = 0.12
+ENTRY_GROUP = 10               # orders of one candle opened together in one pass, each in a worker of its own
 
 
 def set_kind_of(set_id: str) -> str:
@@ -291,15 +295,21 @@ def stop_leverage_cap(sl_frac: float) -> int:
 
 
 LEV_MAX_REFRESH_S = 1800.0      # the venue's leverage maximum per symbol is read again this often (one contract-list request)
+LEVERAGE_REST_S = 1800.0        # a symbol whose leverage the venue will not change keeps it that long before it is asked again
 THIN_BOOK_REST_S = 300.0
+ENTRY_CAP_REST_S = 300.0         # no entry for this long after the venue refused a TP / SL order for the account's limit
+ENTRY_CAP_KNOWN_S = 6 * 3600.0   # the number of orders at that refusal counts as the limit this long, then it is tried again
 CTRL_EXISTS_BACKOFF_S = 300.0
 # BingX bans the order path for ~7 minutes after 20 "already exists" refusals (110406) within 480 s, closes included. Found live on x02 (2026-11-03): the
 # sync pass re-posted a moved stop every ~9 s and a trailing Set's close waited 90 s for the ban (BATON stop 1.26 % -> closed at -3.71 %). From
 # CTRL_EXISTS_BUDGET refusals within CTRL_EXISTS_WINDOW_S no control is posted until the window clears; closes keep the path.
 CTRL_EXISTS_BUDGET = 10
 CTRL_EXISTS_WINDOW_S = 480.0
+BOOK_FRESH_S = 2.0              # an order may be judged by a top of book read this many seconds ago, less what our own orders took from it
 CLOSE_MISS_N = 3                # reads of "order not exist" (spread over CLOSE_MISS_S seconds) before an unanswered close is sent again
 CLOSE_MISS_S = 60.0   # after an "already exists" refusal with nothing to adopt: BingX bans an order path after 20 such errors in 8 minutes   # a symbol whose book failed the pre-trade check rests this long before the next entry is tried
+ACCOUNT_CHECK_S = 300.0       # how often wallet and hedge mode are read again
+SHORT_PART_S = 60.0          # how long the last part of a side may be larger than the venue's position before it takes the venue's quantity
 CID_EXIT_TR = "99"         # the client id's trail field of an Exit Set (no trailing arm reaches 9.9 %)
 ENTRY_FRESH_S = 30.0      # a Set entry is taken within this many seconds of its signal minute's close (the replay enters at it)
 ENTRY_SIG_BUDGET = 30     # one full x01 universe competes; larger universes continue in later cycles
@@ -307,12 +317,11 @@ DD_HALT = 0.80                  # owner 2026-10-28: the drawdown halt is 80 % of
 EQ_MIN = 0.20
 RECV = 5000
 _CONN_SUFFIX = CONN_SHORT.split("-")[-1]
-IS_BYBIT = CONN_SHORT.startswith("bybit-")
-TAG = "G" + (
-    ("b" + _CONN_SUFFIX[1:] if IS_BYBIT and _CONN_SUFFIX.startswith("x") else _CONN_SUFFIX)    # Bybit: Gb01 / Gb02, never a BingX tag
-    if _CONN_SUFFIX.startswith("x")
-    else "x01"
-)
+VENUE = VENUES.get(CONN_SHORT)                                  # None: BingX
+TAG = VENUE.tag if VENUE else "G" + (_CONN_SUFFIX if _CONN_SUFFIX.startswith("x") else "x01")
+# Another program on the same account may sign its orders with the same tag (seen 2026-12-25 on the mainnet account): PULSE_ORDER_TAG gives this engine one of its own, four characters.
+if re.fullmatch(r"G[a-z][0-9]{2}", os.environ.get("PULSE_ORDER_TAG", "")):
+    TAG = os.environ["PULSE_ORDER_TAG"]
 SL_TYPES = {"STOP_MARKET", "STOP", "TRIGGER_MARKET"}
 TP_TYPES = {"TAKE_PROFIT_MARKET", "TAKE_PROFIT", "TP_MARKET"}
 
@@ -502,6 +511,36 @@ def manual_rest_key(symbol: str, side: str) -> str:
     return f"{symbol}:{str(side).upper()}"
 
 
+def venue_position_row(row: Any) -> Optional[Tuple[str, str, float]]:
+    """Use the explicit hedge side or the signed amount of a one-way position."""
+    if not isinstance(row, dict):
+        return None
+    amount = number(row.get("positionAmt"))
+    if row.get("positionAmt") in (None, ""):
+        amount = number(row.get("availableAmt"))
+    symbol = str(row.get("symbol") or "")
+    side = str(row.get("positionSide") or "").upper()
+    if amount is None or not symbol or side not in ("", "BOTH", "LONG", "SHORT"):
+        return None
+    if side in ("", "BOTH"):
+        side = "LONG" if amount > 0 else "SHORT"
+    return symbol, side, abs(amount)
+
+
+def venue_position_rows(rows: Any) -> Optional[List[Tuple[str, str, float, dict]]]:
+    if not isinstance(rows, list):
+        return None
+    active = []
+    for row in rows:
+        position = venue_position_row(row)
+        if position is None:
+            return None
+        symbol, side, size = position
+        if size > 1e-12:
+            active.append((symbol, side, size, row))
+    return active
+
+
 def manual_rest_active(rest: Dict[str, float], symbol: str, side: str, now: float) -> bool:
     """True while (symbol, side) rests after a position of it was closed outside the engine (manual close on the venue)."""
     return float(rest.get(manual_rest_key(symbol, side), 0.0) or 0.0) > now
@@ -520,6 +559,8 @@ def entry_fail_cooldown_s(low: str) -> float:
     low = str(low or "").lower()
     if "api orders are temporarily" in low or "large market fluctuations" in low:
         return 1800.0
+    if "position value for this leverage" in low:       # no lower leverage could be set for it: 20 such refusals in 8 minutes would close the order path
+        return 300.0
     return 45.0 if "cooling" in low else 12.0
 
 
@@ -893,6 +934,8 @@ class Position:
     peak: float
     trail_armed: bool = False
     trail: Optional[float] = None
+    trail_minute: int = 0                 # trailOnClose: the last completed minute the trailing stop was judged on
+    trail_peak: float = 0.0               # .. and the best price of the completed minutes since the entry
     order_id: str = ""
     sl_oid: str = ""
     tp_oid: str = ""
@@ -1089,6 +1132,12 @@ def lift_report(agg: Dict[str, float]) -> Dict[str, Any]:
             "basis": "settled Set parents; returns on the original base notional; per-order PF, not USDT"}
 
 
+def never_sent(reply: Dict[str, Any]) -> bool:
+    """A refused order that is certainly not at the venue: it said no, or our own client held it back while the order path cools (`cooled`). Kept as unknown, such orders were asked for on
+    every pass, and the "order not exist" answers renewed the ban that had held them back (x02 2026-12-25: 22 of them)."""
+    return reply.get("code") != 0 and (bool(reply.get("cooled")) or (not reply.get("error") and reply.get("code") != -1))
+
+
 class Pulse:
     def __init__(self, api: FastBingX, contracts: Dict[str, Contract]) -> None:
         self.api = api
@@ -1203,7 +1252,7 @@ class Pulse:
                              if self.cid_ours(cid) and isinstance(intent, dict) and intent.get("id")
                              and intent.get("symbol") and intent.get("side") in ("LONG", "SHORT")
                              and 0 <= time.time() - float(number(intent.get("at")) or 0) <= 86400
-                             and not self.tracked_position(str(intent.get("symbol") or ""), str(intent.get("side") or ""))}
+                             and not self.intent_booked(cid, intent)}
         self.block = BlockBook(BLOCK_PATH, {
             "variantBlockEnabled": True,
             "blockMaxStack": 6,
@@ -1259,6 +1308,7 @@ class Pulse:
         self.strat_general = True
         self.tf_on = {"1m": True, "5m": True, "15m": True}
         self._hist_stop = False
+        self.hours = hour_live.HourLive(os.path.join(DIR, f"hours-{CONN_SHORT}"), self._hour_fetch)
         self.apply_live_config(initial=True)
 
     def active_fee_contracts(self) -> Dict[str, Any]:
@@ -1370,8 +1420,35 @@ class Pulse:
             lev = pulse
         else:
             lev = mx if self.use_max_leverage else max(1, min(mx, pulse))
-        cap = int((self.__dict__.get("lev_cap") or {}).get(symbol) or 0) if symbol else 0
-        return max(1, min(lev, cap)) if cap > 0 else lev
+        for name in ("lev_cap", "lev_fit"):
+            cap = int((self.__dict__.get(name) or {}).get(symbol) or 0) if symbol else 0
+            lev = min(lev, cap) if cap > 0 else lev
+        return max(1, lev)
+
+    def fit_leverage(self, symbol: str, side: str, notional: float) -> bool:
+        """The venue holds only so much value per side at a leverage: the highest halving of it that takes our parts and this order. A symbol with anything foreign on it is never changed."""
+        lev = int(self.lev_map.get(symbol) or 0)
+        need = notional + sum(p.qty * (self.px.get(symbol) or p.entry) for p in self.parts(symbol, side))
+        if lev <= 1 or need <= 0 or self.leaves_symbol_alone(symbol):
+            return False
+        while lev > 1:
+            lev = max(1, lev // 2)
+            for s in ("LONG", "SHORT"):
+                if not self.ok(self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": symbol, "side": s, "leverage": lev})):
+                    return False
+            self.__dict__.setdefault("lev_fit", {})[symbol] = lev
+            self.lev_map[symbol] = lev
+            self._persist_lev()
+            reply = self.api.get("/openApi/swap/v2/trade/leverage", {"symbol": symbol})
+            row = reply.get("data") if self.ok(reply) else None
+            try:
+                most = float(row.get("maxPositionLongVal" if side == "LONG" else "maxPositionShortVal") or 0)
+            except (AttributeError, TypeError, ValueError):
+                return False
+            if most >= need * 1.02:
+                log(f"LEV {symbol} x{lev}: {need:.0f} USDT a side need it (up to {most:.0f})")
+                return True
+        return False
 
     def leverage_for(self, c: Optional[Contract]) -> int:
         sym = getattr(c, "symbol", "") if c is not None else ""
@@ -1441,6 +1518,50 @@ class Pulse:
             self._persist_lev()
         return changed
 
+    def venue_foreign_symbols(self, max_age: float = 3.0) -> Optional[set]:
+        """Symbols on which the account holds a position or an order that is not this engine's (owner 2026-12-24: "fremde Positionen ignorieren und nicht
+        beeinflussen"). Leverage and margin mode belong to the symbol, not to a position, so such a symbol is left alone altogether. None = the venue
+        did not answer: nothing may be changed on an unknown state. One account-wide read serves every symbol asked within max_age seconds."""
+        now = time.time()
+        hit = self.__dict__.get("_foreign_read")
+        if hit and now - hit[0] < max_age:
+            return hit[1]
+        r = self.api.get("/openApi/swap/v2/user/positions")
+        rows = venue_position_rows(r.get("data")) if isinstance(r, dict) and self.ok(r) else None
+        if rows is None:
+            return None
+        o = self.api.get("/openApi/swap/v2/trade/openOrders")
+        if not isinstance(o, dict) or not self.ok(o):
+            return None
+        data = o.get("data") or {}
+        orders = data.get("orders") if isinstance(data, dict) else data
+        intents = {(i["symbol"], i["side"]) for i in self.__dict__.get("exec_intents", {}).values()}
+        unknown = self.__dict__.get("unknown_entry") or {}
+        found = set()
+        for sym, side, _qty, _row in rows:
+            if (self.tracked_position(sym, side) is None and (sym, side) not in intents
+                    and now - float(unknown.get(self.position_key(sym, side), 0) or 0) >= 180.0):
+                found.add(sym)
+        for row in orders if isinstance(orders, list) else []:
+            sym = str(row.get("symbol") or "")
+            # an order the venue attached to our own position carries no client id: only a symbol without a position of ours is foreign by its order
+            if sym and not self.order_is_ours(row) and not any(p.symbol == sym for p in self.open.values()):
+                found.add(sym)
+        self._foreign_read = (now, found)
+        self.foreign_syms = found
+        return found
+
+    def leaves_symbol_alone(self, symbol: str) -> bool:
+        """True when nothing may be sent for this symbol: something foreign is on it, or the venue did not say."""
+        found = self.venue_foreign_symbols()
+        if found is None:
+            log(f"SKIP {symbol}: positions unreadable, nothing changed", every=30.0, key=f"foreign?:{symbol}")
+            return True
+        if symbol in found:
+            log(f"SKIP {symbol}: foreign position or order, left alone", every=60.0, key=f"foreign:{symbol}")
+            return True
+        return False
+
     def ensure_max_leverage(self, symbol: str, force: bool = False) -> int:
         """Actively set this symbol to its exchange max long/short. Cached, no GET spam."""
         c = self.contracts.get(symbol)
@@ -1451,7 +1572,8 @@ class Pulse:
             if c is not None:
                 c.max_lev = mx
             return applied
-        if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
+        rests = self.__dict__.setdefault("_lev_rest", {})
+        if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time() or rests.get(symbol, 0) > time.time():
             return applied or mx
         if mx <= 0 or force or applied < mx:
             got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
@@ -1468,6 +1590,8 @@ class Pulse:
                 # current can be 500 while pair max is 10 — must POST down
             elif applied >= mx > 0 and not force:
                 return applied
+        if self.leaves_symbol_alone(symbol):
+            return applied
         want = tgt
         ok_both = True
         for side in ("LONG", "SHORT"):
@@ -1475,6 +1599,9 @@ class Pulse:
             if not self.ok(r):
                 ok_both = False
                 if r.get("code") in (100410, 101209, 100421):
+                    return applied or want
+                if r.get("code") == 101201:                           # the position held is too large for any change: 20 of these in 8 minutes ban the leverage path of the whole account
+                    rests[symbol] = time.time() + LEVERAGE_REST_S
                     return applied or want
                 # too high — discover real max
                 got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
@@ -1709,7 +1836,8 @@ class Pulse:
 
     def ban_sym(self, sym: str, sec: float = 1800.0) -> None:
         self.ignore_syms[sym] = time.time() + sec
-        self.owned_syms.discard(sym)
+        if not (self.exec_stage_enabled() and any(p.symbol == sym for p in self.open.values())):      # other parts of the symbol are still ours
+            self.owned_syms.discard(sym)
         if not self.exec_stage_enabled():
             self.rounds_release(self.open.get(sym))
             self.open.pop(sym, None)
@@ -1737,10 +1865,11 @@ class Pulse:
 
     def save_open_book(self) -> bool:
         try:
-            blob = {s: asdict(p) for s, p in self.open.items()}
+            names = tuple(Position.__dataclass_fields__)
+            text = json.dumps({s: {k: getattr(p, k) for k in names} for s, p in list(self.open.items())}, default=asdict)     # the text of asdict, without its deep copies
             tmp = OPEN_PATH + ".tmp"
             with open(tmp, "w") as f:
-                json.dump(blob, f)
+                f.write(text)
             os.replace(tmp, OPEN_PATH)
             return True
         except Exception:
@@ -1755,7 +1884,7 @@ class Pulse:
         except Exception:
             return
         fields = {f.name for f in Position.__dataclass_fields__.values()}  # type: ignore[attr-defined]
-        for rec in (data or {}).values():
+        for key, rec in (data or {}).items():
             if not isinstance(rec, dict):
                 continue
             try:
@@ -1767,7 +1896,7 @@ class Pulse:
                 continue
             if pos.client_id and not self.cid_ours(pos.client_id):
                 continue
-            self.track_position(pos)
+            self.track_position(pos, key if pos.exec_lane_id else "")      # the parts of one slot keep their own keys, whatever the settings say by now
             self.owned_syms.add(pos.symbol)
             if pos.client_id:
                 self.seen_fill_cids.add(pos.client_id)
@@ -1784,6 +1913,12 @@ class Pulse:
         except OSError:
             self.last_error = "Exec order intent persistence failed"
             return False
+
+    def intent_booked(self, cid: str, intent: Dict[str, Any]) -> bool:
+        """The request is in the book: its slot is held, or (one part per Set) the part it opened is."""
+        if self.mirrors_exec():
+            return any(p.client_id == cid for p in self.open.values())
+        return self.tracked_position(str(intent.get("symbol") or ""), str(intent.get("side") or "")) is not None
 
     def clear_exec_intent(self, cid: str) -> None:
         if self.__dict__.get("exec_intents", {}).pop(cid, None) is not None:
@@ -1914,7 +2049,7 @@ class Pulse:
                         return False
                     if hashlib.sha256(st_obj.id.encode("utf-8")).hexdigest()[:10] != signature:
                         return False
-                    if PRICE_STOP_ID.search(st_obj.id):
+                    if PRICE_STOP_ID.search(st_obj.id) or hour_live.is_hour(st_obj.id):
                         return True
                 elif (PRICE_STOP_ID.search(st_obj.id) or str(getattr(st_obj, "pack", "")) != pack
                       or int(getattr(st_obj, "side", 0) or 0) != side):
@@ -1941,7 +2076,8 @@ class Pulse:
             indexed = sets_obj.get_idx(idx) if idx >= 0 and sets_obj is not None else None
             if indexed is not None and _agrees(indexed):
                 return _row(indexed)
-            cands = [x for x in {**retired, **current}.values() if _agrees(x)]
+            mine = {p.set_id: hour_live.state_of(p.set_id, SetState) for p in list(getattr(self, "open", {}).values()) if hour_live.is_hour(p.set_id)}
+            cands = [x for x in {**retired, **current, **{k: v for k, v in mine.items() if v is not None}}.values() if _agrees(x)]
             if len(cands) == 1:
                 return _row(cands[0])
             return {"kind": kind, "pack": "", "sl": sl, "trail": tr, "step": step, "idx": -1, "set_id": ""}
@@ -1975,7 +2111,24 @@ class Pulse:
             self.qa_fail += 1
             log(f"TEST FAIL {name} {detail}"[:240], every=20.0, key=f"fail:{name}")
 
+    def account_blocks(self) -> bool:
+        """The account behind the key is not the one this connection may trade (wrong wallet, one-way mode) or could not be read yet: no entries; open positions are managed as ever."""
+        state = self.__dict__.get("account_state")
+        if not state or not state[1] and state[2]:
+            return False
+        self.last_error = f"no entries: {state[1] or 'the account mode is not readable yet'}"
+        log(f"ACCOUNT {CONN_SHORT} {self.last_error}", every=300.0, key="account")
+        return True
+
+    def check_account(self) -> None:
+        state, now = self.__dict__.get("account_state"), time.time()
+        if state and now - state[3] >= (ACCOUNT_CHECK_S if state[2] else 20.0):
+            problem, known = read_account(self.api, state[0])
+            keep = not problem and not known and state[2]                 # one unanswered read says nothing about an account that was read before
+            self.account_state = (*state[:3], now) if keep else (state[0], problem, known, now)
+
     def refresh_balance(self) -> None:
+        self.check_account()
         r = self.api.get("/openApi/swap/v3/user/balance")
         if not self.ok(r):
             r = self.api.get("/openApi/swap/v2/user/balance")
@@ -2168,7 +2321,7 @@ class Pulse:
         for s, px in list(getattr(self.api, "px", {}).items()):
             if px and s in want:
                 self.px[s] = px
-                self.last_px[s] = max(float(self.last_px.get(s) or 0), float(px))
+                self.last_px[s] = float(px)              # the newest trade: a kept maximum pushed every short stop above the highest price of the last minutes
                 n += 1
         return n
 
@@ -2307,6 +2460,7 @@ class Pulse:
         names = [r.get("symbol") for r in (self.universe or []) if r.get("symbol")]
         if not names:
             names = list(SYMBOLS)
+        names = self.listed(names)
         stale = [
             s for s in names
             if now - float(self.vol1h_ts.get(s, 0) or 0) >= 90.0
@@ -2503,7 +2657,7 @@ class Pulse:
                 if rec:
                     if not hasattr(self, "last_closed_1m"):
                         self.last_closed_1m = {}
-                    self.last_closed_1m[s] = (int(rec[0]), float(rec[4]))   # the minute that just completed and its close
+                    self.last_closed_1m[s] = (int(rec[0]), float(rec[4]), float(rec[2]), float(rec[3]))   # the minute that just completed: its close, high and low
                     bars = self.klines_tf["1m"].setdefault(s, [])
                     bars.append([rec[1], rec[2], rec[3], rec[4], 0.0])
                     del bars[:-KLINE_LIMIT]
@@ -2569,7 +2723,7 @@ class Pulse:
             every = TF_EVERY.get(tf, 2.0)
             if not self.tf_on.get(tf, True):
                 continue
-            due = [s for s in SYMBOLS if now - self.kline_ts_tf[tf].get(s, 0) >= every]
+            due = [s for s in self.listed(SYMBOLS) if now - self.kline_ts_tf[tf].get(s, 0) >= every]
             if not due:
                 continue
             due.sort(key=lambda s: self.kline_ts_tf[tf].get(s, 0))
@@ -2765,6 +2919,19 @@ class Pulse:
             return [o for o in rows if str(o.get("symbol") or "") == symbol]
         return rows
 
+    def order_of_part(self, o: Dict[str, Any], pos: "Position") -> bool:
+        """Whether an own order on the position's symbol and side belongs to this part. Alone on its slot (or without execAllSets) every one does; next to
+        other parts only an order known by its id, or whose client id names this Set and no other part holds."""
+        others = [p for p in self.parts(pos.symbol, pos.side) if p is not pos]
+        if not others:
+            return True
+        oid = real_oid(o.get("orderId") or o.get("orderID"))
+        def held(p):
+            return oid and oid in {str(p.sl_oid), str(p.tp_oid), str(p.sec_sl_oid), str(p.sec_tp_oid)}
+        if held(pos):
+            return True
+        return not any(held(p) for p in others) and bool(pos.set_id) and str((self.parse_track(self.order_cid(o)) or {}).get("set_id") or "") == pos.set_id
+
     def our_orders(self, symbol: Optional[str] = None) -> List[Dict[str, Any]]:
         rows = self.list_orders(symbol)
         return [o for o in rows if self.cid_ours(self.order_cid(o))]
@@ -2812,7 +2979,7 @@ class Pulse:
         self.last_error = f"cancel {symbol} {r.get('msg')}"[:200]
         return False
 
-    def cancel_controls(self, symbol: str, keep: Optional[set] = None, *, side: str = "") -> None:
+    def cancel_controls(self, symbol: str, keep: Optional[set] = None, *, side: str = "", part: Optional["Position"] = None) -> None:
         """Cancel owned controls only for the confirmed-flat position direction.
 
         Unknown/one-way order direction is not evidence that it belongs to a
@@ -2826,6 +2993,8 @@ class Pulse:
             if not self.order_is_ours(o):
                 continue
             if side and str(o.get("positionSide") or "").upper() != side.upper():
+                continue
+            if part is not None and not self.order_of_part(o, part):
                 continue
             oid = str(o.get("orderId") or "")
             typ = str(o.get("type") or "")
@@ -2888,13 +3057,30 @@ class Pulse:
                 sl = min(sl, self.exits.optimal_sl("SHORT", e, pos.peak, sl))
         return self.clamp_ctrl_price(pos, "sl", sl), self.clamp_ctrl_price(pos, "tp", tp)
 
-    def max_range_prices(self, pos: Position) -> Tuple[float, float]:
-        """Overall security SL/TP: widest of the order range and overlay max."""
+    def max_range_prices(self, pos: Position, *, additional_entry: float = 0.0) -> Tuple[float, float]:
+        """Overall security SL/TP for the combined position."""
         if pos.relate_receipt and pos.relate_receipt.get("total", 0) > pos.relate_receipt.get("base", 0) + 1e-12:
             # A Relate raise was admitted against this immutable Set stop; an outer
             # control must not silently widen that recorded risk after sizing.
             return self.security_prices(pos)
+        if hour_live.is_hour(pos.set_id):
+            # its stop is the rule itself, on the venue from the first order on; once it trails, a re-placed order never falls back to the first level
+            sl, tp = self.security_prices(pos)
+            return (self.clamp_ctrl_price(pos, "sl", pos.trail) if pos.trail else sl), tp
         sl_f, tp_f, sl_lo, sl_hi = self.opt_fracs(pos)
+        if getattr(self, "overlay", {}).get("overallFromOrderRanges") is True:
+            if pos.set_id and not self.lane_honors_tp(pos):
+                tp_f = max(tp_f, float(self.tp_max))
+            entries = [pos.base_entry or pos.dca_ref or pos.entry, additional_entry]
+            entries.extend(f["price"] for f in pos.block_fills if f.get("qty", 0) > 0)
+            entries.extend(price for price, qty in pos.dca_fills if qty > 0)
+            entries = [price for price in entries if math.isfinite(price) and price > 0]
+            if entries:
+                direction = 1 if pos.side == "LONG" else -1
+                outer = min(entries) if direction > 0 else max(entries)
+                target = max(entries) if direction > 0 else min(entries)
+                return (self.clamp_ctrl_price(pos, "sl", outer * (1 - direction * sl_f)),
+                        self.clamp_ctrl_price(pos, "tp", target * (1 + direction * tp_f)))
         sl_w = max(sl_f, sl_hi, float(self.sl_max), float(getattr(pos, "sl_pct", 0) or 0), sl_lo)
         tp_w = max(tp_f, float(self.tp_max), float(getattr(pos, "tp_pct", 0) or 0), float(self.tp_min))
         e = pos.entry if pos.entry > 0 else (self.px.get(pos.symbol) or 0)
@@ -3064,7 +3250,24 @@ class Pulse:
                         continue
                     if not math.isfinite(actual) or actual <= 0:
                         continue
-                    for attr in (("sl_oid", "sec_sl_oid") if key == "sl" else ("tp_oid", "sec_tp_oid")):
+                    names = ("sl_oid", "sec_sl_oid") if key == "sl" else ("tp_oid", "sec_tp_oid")
+                    old = {real_oid(getattr(pos, attr, "")) for attr in names} - {"", oid}
+                    if old and not filled and self.quantity_controls_only():
+                        # the order whose answer was lost works: the one it replaces goes, or it would later close another part's quantity
+                        kept = []
+                        for x in sorted(old):
+                            setattr(pos, names[0], x)
+                            if not self.cancel_order(pos.symbol, x):
+                                kept.append(x)
+                        if kept and self.went_first(pos, key == "sl"):
+                            setattr(pos, names[0], oid)
+                            self.cancel_order(pos.symbol, oid)      # the old one had filled: the new one must not work for a part that left
+                            for attr in names:
+                                setattr(pos, attr, kept[0])
+                            pending.pop(key, None)
+                            changed = True
+                            continue
+                    for attr in names:
                         setattr(pos, attr, oid)
                     if key == "sl":pos.sl = pos.sec_sl = actual
                     else:pos.tp = pos.sec_tp = actual
@@ -3107,7 +3310,9 @@ class Pulse:
         if self.ctrl_exists_budget_spent():
             return real_oid(pos.sl_oid if is_sl else pos.tp_oid)
         have_this = real_oid(pos.sl_oid if is_sl else pos.tp_oid)
-        exists_key = f"{pos.symbol}:{pos.side}:{'sl' if is_sl else 'tp'}"
+        if have_this and self.went_first(pos, is_sl):
+            return have_this                      # it has left: the reconciler records the fill
+        exists_key = f"{self.part_key(pos)}:{'sl' if is_sl else 'tp'}"
         if time.time() < self.__dict__.setdefault("ctrl_exists_until", {}).get(exists_key, 0):
             return have_this                  # the venue said this control already exists: no repeat inside the back-off
         if have_this and time.time() < self.ctrl_skip.get(self.control_slot(pos), 0):
@@ -3190,7 +3395,7 @@ class Pulse:
                         if side != pos.side:
                             continue
                         live = real_oid(o.get("orderId") or o.get("orderID"))
-                        if not live or not self._oid_in_book(live, pos.symbol) or not self.control_covers_quantity(pos, o):
+                        if not live or not self._oid_in_book(live, pos.symbol) or not self.order_of_part(o, pos) or not self.control_covers_quantity(pos, o):
                             continue
                         matching = (typ in SL_TYPES or self._cid_kind(o) in ("s", "u")) if is_sl else (typ in TP_TYPES or self._cid_kind(o) in ("t", "v"))
                         if matching:
@@ -3218,6 +3423,12 @@ class Pulse:
                     return have_this
                 if kind_err == "qty_close":
                     continue
+                if kind_err == "qty":
+                    # The size is refused, whatever the price or form: one
+                    # request, not six. BingX closes the order path after 20
+                    # of these in 480 s (x02, 2026-12-25).
+                    flat_refusal = True
+                    break
                 if kind_err == "flat":
                     # Another price or control form cannot protect a position
                     # the venue says is gone. Reconcile below without sending
@@ -3227,6 +3438,7 @@ class Pulse:
                 if kind_err == "cap":
                     self.ctrl_skip[self.control_slot(pos)] = time.time() + 90
                     self.ctrl_skip["__order_cap__"] = time.time() + 60
+                    self.note_ctrl_cap()
                     log(f"CTRL cap {pos.symbol} cooldown 60s", every=20.0, key="ordercap")
                     return ""
                 if "110206" in msg or ("over 20" in msg.lower() and "error code" in msg.lower()):
@@ -3270,15 +3482,48 @@ class Pulse:
         log(f"CTRL {kind} {pos.symbol} {pos.side} oid={oid} closePos={pos.close_position} qty={pos.qty} @{price}")
         return oid
 
-    @staticmethod
-    def control_covers_quantity(pos: Position, order: Dict[str, Any]) -> bool:
+    def control_covers_quantity(self, pos: Position, order: Dict[str, Any]) -> bool:
         if str(order.get("closePosition")).lower() in ("true", "1"):
-            return True
+            return not self.quantity_controls_only()
         try:
             remaining = float(order.get("origQty") or order.get("quantity") or 0) - max(0, float(order.get("executedQty") or 0))
-            return math.isfinite(remaining) and remaining + max(1e-12, pos.qty * 1e-10) >= pos.qty
+            tolerance = max(1e-12, pos.qty * 1e-10)
+            if self.quantity_controls_only():
+                return math.isfinite(remaining) and abs(remaining - pos.qty) <= tolerance
+            return math.isfinite(remaining) and remaining + tolerance >= pos.qty
         except (TypeError, ValueError):
             return False
+
+    def wants_tp(self, pos: Position) -> bool:
+        """A trailing hour position has no target: its take-profit sat 50 - 100 % away and only used up the account's limit of TP / SL orders (x02, 2026-12-25:
+        110206 refused stops, entries were opened and closed at once). One that is still at the venue is followed until `release_target` has cancelled it."""
+        if real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")) or "tp" in pos.control_pending:
+            return True
+        got = hour_live.parse(pos.set_id)
+        return got is None or got.target > 0
+
+    def release_target(self, pos: Position) -> bool:
+        """Cancels the target order an earlier version placed for a trailing hour position (its own order, by its number, only while its stop works): one place under the account's limit."""
+        got, oid = hour_live.parse(pos.set_id), real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))
+        if got is None or got.target > 0 or not oid or pos.control_pending or pos.close_pending or not real_oid(pos.sl_oid) or not pos.controls_ok:
+            return False
+        if time.time() < self.ctrl_skip.get(f"target:{oid}", 0):
+            return False
+        self.ctrl_skip[f"target:{oid}"] = time.time() + 300.0
+        if not self.cancel_order(pos.symbol, oid):
+            return False                                # it may have filled: it stays with the position and the reconciler reads it
+        pos.tp_oid = pos.sec_tp_oid = ""
+        self._order_est = max(0, int(self._order_est) - 1)
+        self.save_open_book()
+        log(f"TARGET released {pos.symbol} {pos.side} oid={oid}: the engine keeps it")
+        return True
+
+    def note_ctrl_cap(self) -> None:
+        """The venue takes no further TP / SL order: no entry for a while (an entry without a stop is closed at once, at a cost). Stops are still asked for."""
+        self.ctrl_skip["__entry_cap__"] = time.time() + ENTRY_CAP_REST_S
+        self.list_orders()
+        self.ctrl_cap = (int(self._order_est), time.time())        # working orders of the whole account, foreign ones too, when it refused
+        self._exec_inc("ctrlCap", 1)
 
     def missing_controls(self, pos: Position) -> bool:
         if not getattr(self, "control_orders", True):
@@ -3286,13 +3531,19 @@ class Pulse:
         if pos.control_pending:
             return True
         has_sl = bool(real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", "")))
-        has_tp = bool(real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")))
+        has_tp = bool(real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))) or not self.wants_tp(pos)
+        if self.quantity_controls_only():
+            wrong_qty = abs(float(pos.ctrl_qty or 0) - pos.qty) > max(1e-12, pos.qty * 1e-10)
+            return not (has_sl and has_tp) or pos.ctrl_undercovered or pos.close_position or wrong_qty
         grown = (not getattr(pos, "close_position", False) and float(getattr(pos, "ctrl_qty", 0) or 0) + 1e-12 < pos.qty)
         return not (has_sl and has_tp) or bool(getattr(pos, "ctrl_undercovered", False)) or grown
 
     def entries_blocked(self) -> bool:
-        if time.time() < self.ctrl_skip.get("__order_cap__", 0):
+        if time.time() < max(self.ctrl_skip.get("__order_cap__", 0), self.ctrl_skip.get("__entry_cap__", 0)):
             return True
+        full, at = self.__dict__.get("ctrl_cap", (0, 0.0))
+        if full > 0 and time.time() - at < ENTRY_CAP_KNOWN_S and self._order_est >= full and (self.list_orders() is None or self._order_est >= full):
+            return True                                   # still as many as at the refusal: another entry would only pay its fees twice
         if time.time() - float(getattr(self, "boot_ts", 0) or 0) < 25.0:
             return True
         if getattr(self, "control_orders", True) and any(self.missing_controls(p) for p in self.open.values()):
@@ -3310,6 +3561,7 @@ class Pulse:
             return 0
         miss = 0
         now = time.time()
+        next((p for p in list(self.open.values()) if self.release_target(p)), None)           # one a pass
         for pos in list(self.open.values()):
             px = self.px.get(pos.symbol) or pos.entry
             need = self.missing_controls(pos)
@@ -3373,7 +3625,8 @@ class Pulse:
             return
         if time.time() < self.ctrl_skip.get("__order_cap__", 0):
             return
-        if time.time() < self.ctrl_skip.get(self.control_slot(pos), 0) and pos.sl_oid and pos.tp_oid:
+        with_tp = self.wants_tp(pos)
+        if time.time() < self.ctrl_skip.get(self.control_slot(pos), 0) and pos.sl_oid and (pos.tp_oid or not with_tp):
             return
         _, _, want_sl, want_tp = self.desired_sl_tp(pos)
         pos.sec_sl, pos.sec_tp = want_sl, want_tp
@@ -3383,10 +3636,11 @@ class Pulse:
             if not self.quantity_controls_only():
                 b["closePosition"] = "true"
             b["clientOrderID"] = self.cid(ch, pos=pos)
-        if not self.begin_control_requests(pos, {"sl": sl_b, "tp": tp_b}):
+        bodies = {"sl": sl_b, "tp": tp_b} if with_tp else {"sl": sl_b}
+        if not self.begin_control_requests(pos, bodies):
             return
         try:
-            r = self.api.batch_place([sl_b, tp_b])
+            r = self.api.batch_place(list(bodies.values()))
         except Exception:
             r = {"code": -1, "error": True, "msg": "batch control response unavailable"}
         self.did_io = True
@@ -3452,12 +3706,12 @@ class Pulse:
             if pos.sl_oid:
                 pos.sl = pos.sec_sl or want_sl
                 sl_full = pos.close_position
-        if not real_oid(pos.tp_oid):
+        if with_tp and not real_oid(pos.tp_oid):
             pos.tp_oid = pos.sec_tp_oid = self.place_ctrl(pos, "sec-tp", want_tp)
             if pos.tp_oid:
                 pos.tp = pos.sec_tp or want_tp
                 tp_full = pos.close_position
-        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
+        pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not with_tp))
         if pos.controls_ok:
             pos.ctrl_undercovered = False
         pos.overall = pos.controls_ok
@@ -3476,7 +3730,7 @@ class Pulse:
             pos.ctrl_undercovered = True
         if now < self.ctrl_skip.get("__order_cap__", 0):
             return
-        have_both = bool((real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", ""))) and (real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))))
+        have_both = bool((real_oid(pos.sl_oid) or real_oid(getattr(pos, "sec_sl_oid", ""))) and (not self.wants_tp(pos) or real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))))
         if have_both and not pos.ctrl_undercovered and now < self.ctrl_skip.get(self.control_slot(pos), 0) and getattr(pos, "ctrl_verified", False):
             return
         if self.api.path_cd.get("/openApi/swap/v2/trade/order", 0) > time.time() and have_both:
@@ -3485,23 +3739,24 @@ class Pulse:
         want_sl, want_tp = sec_sl, sec_tp
         if not real_oid(pos.sl_oid) and not real_oid(pos.tp_oid):
             self.place_ctrl_pair(pos)
-            if real_oid(pos.sl_oid) and real_oid(pos.tp_oid):
+            if real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos)):
                 return
         banned = self.api.path_cd.get("/openApi/swap/v2/trade/openOrders", 0) > time.time()
         all_rows = [] if banned else self.list_orders(pos.symbol)
-        orders = [o for o in all_rows if self.order_is_ours(o) and str(o.get("symbol") or pos.symbol) == pos.symbol]
+        orders = [o for o in all_rows if self.order_is_ours(o) and str(o.get("symbol") or pos.symbol) == pos.symbol
+                  and (str(o.get("positionSide") or "").upper() != pos.side or self.order_of_part(o, pos))]
         if banned:
             if not real_oid(pos.sl_oid):
                 oid = self.place_ctrl(pos, "sec-sl", want_sl)
                 if oid:
                     pos.sl_oid = pos.sec_sl_oid = oid
                     pos.sl = want_sl
-            if not real_oid(pos.tp_oid):
+            if self.wants_tp(pos) and not real_oid(pos.tp_oid):
                 oid = self.place_ctrl(pos, "sec-tp", want_tp)
                 if oid:
                     pos.tp_oid = pos.sec_tp_oid = oid
                     pos.tp = want_tp
-            pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid)) and not pos.ctrl_undercovered
+            pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos))) and not pos.ctrl_undercovered
             pos.overall = pos.controls_ok
             # Do not turn a cached quantity order into close-all evidence while
             # openOrders is unavailable. Keep previous coverage/provenance.
@@ -3538,6 +3793,8 @@ class Pulse:
                 covered, full = qty_ok(selected), close_all(selected)
             legal = self.sl_legal(pos, price) if is_sl else self.tp_legal(pos, price)
             covered = covered and legal
+            if is_sl and old and legal and self.quantity_controls_only():
+                want = max(want, price) if side == "LONG" else min(want, price)
             # Never widen an already tighter, legal SL. TP remains the outer
             # safety target; each Set's own inner exits are managed separately.
             moved = ((want > price * 1.0008 if side == "LONG" else want < price * .9992)
@@ -3566,13 +3823,13 @@ class Pulse:
             return old, price, covered, verified, full
 
         sl = refresh(True, sls, want_sl)
-        tp = refresh(False, tps, want_tp)
+        tp = refresh(False, tps, want_tp) if self.wants_tp(pos) else ("", want_tp, True, True, sl[4])
         pos.sl_oid = pos.sec_sl_oid = sl[0]
         pos.tp_oid = pos.sec_tp_oid = tp[0]
         pos.sl = pos.sec_sl = sl[1]
         pos.tp = pos.sec_tp = tp[1]
         pos.ctrl_undercovered = not (sl[2] and tp[2])
-        pos.controls_ok = bool(sl[0] and tp[0]) and not pos.ctrl_undercovered and not pos.control_pending
+        pos.controls_ok = bool(sl[0] and (tp[0] or not self.wants_tp(pos))) and not pos.ctrl_undercovered and not pos.control_pending
         pos.ctrl_verified = sl[3] and tp[3]
         pos.ctrl_qty = pos.qty if pos.controls_ok else 0.0
         pos.overall = pos.controls_ok
@@ -3648,18 +3905,22 @@ class Pulse:
             if not oid or oid in old_ids:
                 pos.sl, pos.sec_sl = old_price, old_sec
                 return False
-            for old in old_ids:
-                # Keep the previously recorded IDs in the book until their
-                # exact-ID cancellation has been dispatched.
-                self.cancel_order(pos.symbol, old)
+            gone = [self.cancel_order(pos.symbol, old) for old in old_ids]       # the recorded IDs stay in the book until their exact-ID cancellation has been dispatched
+            if not all(gone) and self.went_first(pos):
+                pos.sl_oid = pos.sec_sl_oid = oid                   # the old stop filled while the new one was on its way: the new one must not close another part
+                self.cancel_order(pos.symbol, oid)
+                pos.sl_oid = pos.sec_sl_oid = next(iter(old_ids))
+                pos.sl, pos.sec_sl = old_price, old_sec
+                return False
             pos.sl_oid = pos.sec_sl_oid = oid
             pos.sl = pos.sec_sl = pos.sec_sl or new_sl
         want_tp = self.desired_sl_tp(pos)[1]
-        if not real_oid(pos.tp_oid):
+        if self.wants_tp(pos) and not real_oid(pos.tp_oid):
             pos.tp_oid = pos.sec_tp_oid = real_oid(self.place_ctrl(pos, "sec-tp", want_tp))
             pos.tp = want_tp
-        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
+        pos.controls_ok = bool(real_oid(pos.sl_oid) and (real_oid(pos.tp_oid) or not self.wants_tp(pos)))
         pos.ctrl_sync_after = now + TRAIL_CONTROL_INTERVAL_S
+        self.save_open_book()                             # the new order's number at once: a restart that only knew the old one read its fill as a close by hand
         return bool(real_oid(pos.sl_oid))
 
     def market_close(self, pos: Position) -> Tuple[bool, float]:
@@ -3696,11 +3957,19 @@ class Pulse:
             self.save_open_book()
             self.last_error = f"close {pos.symbol} partial settled; remainder retained"
             return False, px
-        forms = [{"quantity": pos.qty, "clientOrderID": self.cid("c", pos=pos)}]
-        if not self.quantity_controls_only():
+        owned_quantity_only = self.quantity_controls_only()
+        quantity = pos.qty
+        if owned_quantity_only:
+            contract = self.contracts.get(pos.symbol)
+            if contract:
+                # Match protective orders: serialize stacked lots at venue
+                # precision before the exact owned-quantity guard checks them.
+                quantity = self.fmt_qty(contract, pos.qty)
+        forms = [{"quantity": quantity, "clientOrderID": self.cid("c", pos=pos)}]
+        if not owned_quantity_only:
             forms.append({"closePosition": "true", "clientOrderID": self.cid("c", pos=pos)})
         pid = str(getattr(pos, "position_id", "") or "")
-        if pid and not self.quantity_controls_only():
+        if pid and not owned_quantity_only:
             forms.append({"positionId": pid, "clientOrderID": self.cid("c", pos=pos)})
         for f in forms:                       # the manager records this close itself: the fill sync must not count it again
             self.seen_fill_cids.add(f["clientOrderID"])
@@ -3798,19 +4067,54 @@ class Pulse:
         pos.qty = qty
         # market_close already combined all partial prices. Do not blend them twice.
         pos.close_filled_qty = pos.close_filled_value = 0.0
-        self.cancel_controls(pos.symbol, side=pos.side)
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)
         self.close_pos(pos, price, pos.close_reason or "pending-close", exchange=False)
         return True
 
     def exec_stage_enabled(self) -> bool:
         return bool(getattr(getattr(self, "sets", None), "stage_grid", None))
 
+    def mirrors_exec(self) -> bool:
+        """execAllSets: live decides nothing after Exec. Every Exec Set holds its own part of the venue's position: own quantity, stop, target and exit."""
+        return self.exec_stage_enabled() and bool(getattr(self.sets, "exec_all_sets", False))
+
     @staticmethod
-    def position_key(symbol: str, side: str) -> str:
-        return f"{symbol}:{side.upper()}"
+    def position_key(symbol: str, side: str, set_id: str = "") -> str:
+        return f"{symbol}:{side.upper()}" + (f":{set_id}" if set_id else "")
+
+    def part_key(self, pos: "Position") -> str:
+        """The book key of a position; under execAllSets a part of the venue's position is named by its Set."""
+        return self.position_key(pos.symbol, pos.side, pos.set_id if pos.exec_lane_id and self.mirrors_exec() else "")
+
+    def parts(self, symbol: str, side: str) -> List["Position"]:
+        """Every own position on this symbol and direction: one, or under execAllSets one per Set."""
+        return [p for p in self.open.values() if p.symbol == symbol and p.side == side]
+
+    def is_open(self, pos: "Position") -> bool:
+        return any(p is pos for p in self.open.values())
+
+    def in_parts(self, symbol: str, side: str) -> bool:
+        """The slot is kept as parts: execAllSets, or several still open after it was switched off."""
+        return self.mirrors_exec() or len(self.parts(symbol, side)) > 1
+
+    def entry_slot_rests(self, symbol: str, side: str, now: float, set_id: str = "") -> bool:
+        cooldown = getattr(self, "cooldown", {})
+        return now < max(cooldown.get(symbol, 0.0), cooldown.get(self.position_key(symbol, side), 0.0),
+                         cooldown.get(self.position_key(symbol, side, set_id), 0.0))
+
+    def rest_position_slot(self, pos: Position, wait: float) -> None:
+        deadline = time.time() + wait
+        if self.exec_stage_enabled() or pos.exec_lane_id:
+            key = self.part_key(pos)
+            # A completed candle can enter once per slot, including when
+            # the configured rest is zero and the fill closes immediately.
+            deadline = max(deadline, (math.floor(pos.opened_at / 60.0) + 1) * 60.0)
+        else:
+            key = pos.symbol
+        self.cooldown[key] = max(self.cooldown.get(key, 0.0), deadline)
 
     def tracked_position(self, symbol: str, side: str) -> Optional[Position]:
-        pos = self.open.get(self.position_key(symbol, side))
+        pos = self.open.get(self.position_key(symbol, side)) or next((p for p in self.parts(symbol, side) if p.exec_lane_id), None)
         if pos is None:
             legacy = self.open.get(symbol)
             if legacy is not None and legacy.side == side:
@@ -3818,11 +4122,13 @@ class Pulse:
         return pos
 
     def control_slot(self, pos: Position) -> str:
-        return self.position_key(pos.symbol, pos.side) if self.exec_stage_enabled() else pos.symbol
+        return self.part_key(pos) if self.exec_stage_enabled() else pos.symbol
 
-    def track_position(self, pos: Position) -> None:
-        if self.exec_stage_enabled() or pos.exec_lane_id or self.position_key(pos.symbol, pos.side) in self.open:
-            key = self.position_key(pos.symbol, pos.side)
+    def track_position(self, pos: Position, saved_key: str = "") -> None:
+        if saved_key:
+            key = saved_key
+        elif self.exec_stage_enabled() or pos.exec_lane_id or self.position_key(pos.symbol, pos.side) in self.open:
+            key = self.part_key(pos)
         else:
             other = self.open.get(pos.symbol)
             key = self.position_key(pos.symbol, pos.side) if other and other.side != pos.side else pos.symbol
@@ -3832,15 +4138,20 @@ class Pulse:
             self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, 1)
 
     def forget_position(self, pos: Position) -> None:
-        for key in (self.position_key(pos.symbol, pos.side), pos.symbol):
-            if self.open.get(key) is pos:
-                del self.open[key]
-                if pos.exec_lane_id and isinstance(getattr(self, "sets", None), SetBook):
-                    self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, -1)
-                return
+        for key in [k for k, p in self.open.items() if p is pos]:
+            del self.open[key]
+            if pos.exec_lane_id and isinstance(getattr(self, "sets", None), SetBook):
+                self.sets.register_exec_position(pos.set_id, pos.exec_lane_id, -1)
 
     def occupying(self, sym: str, side: str = "", pack: str = "", set_id: str = "") -> bool:
-        """Exchange exposure is aggregated by symbol and direction."""
+        """Exchange exposure is aggregated by symbol and direction. A symbol with a foreign position or order is taken in both directions."""
+        if sym in self.__dict__.get("foreign_syms", ()):
+            return True
+        if set_id and self.mirrors_exec():
+            key = self.position_key(sym, side)          # an unresolved request of the slot (unknown fill) blocks every part, an open part only itself
+            return (any(p.set_id == set_id for p in self.parts(sym, side)) or key in getattr(self, "foreign_slots", ())
+                    or any(i["symbol"] == sym and i["side"] == side and cid not in self.__dict__.get("_together", ()) for cid, i in self.__dict__.get("exec_intents", {}).items())
+                    or time.time() - getattr(self, "unknown_entry", {}).get(key, 0) < 180)
         if self.exec_stage_enabled() and side:
             key = self.position_key(sym, side)
             has_intent = any(intent["symbol"] == sym and intent["side"] == side.upper()
@@ -3922,6 +4233,31 @@ class Pulse:
         if symbol and isinstance(self.sets, SetBook) and not self.sets.symbol_allows(pack, symbol):
             return None, "", "symbol-lane"
         if self.exec_stage_enabled():
+            coord = getattr(self, "coord", None)
+            if (isinstance(self.sets, SetBook) and getattr(self.sets, "axis_on_exec", False) and coord is not None
+                    and any(ax.enabled for ax in coord.axes.values())):
+                # axisOnExec: the Axis judges each Exec candidate on its own Exec stream and its open positions (stage_eval.execute does the same)
+                blocked = []
+                def exec_allows(st):
+                    lane = self.sets.lane_of(st) or "pos"
+                    now = st.score_at
+                    cutoff = now - self._evidence_s()
+                    cf = cost_as_frac(self.position_cost_pct)
+                    rows = [{"t": t, "pnl_pct": value + cf} for t, value in (st.exe or ()) if cutoff <= t <= now]
+                    floor = self.set_axis_floor(st, lane)
+                    result = coord.judge(rows, coord.net_streak(rows), min_pf=floor)
+                    key = f"set:{st.id}:{lane}"
+                    scope = {"allow": result["allow"], "reasons": result["reasons"], "orders": len(rows),
+                             "pf": result["metrics"]["last15Pf"], "source": "exec", "minPf": result["metrics"]["minPf"]}
+                    coord.scopes[key] = scope
+                    cap = coord.slot_cap(0, scope["pf"], min_pf=floor)
+                    opened = sum(p.set_id == st.id and (p.lane or "pos") == lane for p in self.open.values())
+                    if not result["allow"] or opened >= cap:
+                        blocked.append(key)
+                        return False
+                    return True
+                chosen = self.sets.pick_any(pack, side=side, predicate=exec_allows)
+                return (chosen, self.sets.lane_of(chosen) or "pos", "") if chosen else (None, "", blocked[0] if blocked else "")
             chosen = self.sets.pick_any(pack, side=side)
             return (chosen, self.sets.lane_of(chosen) or "pos", "") if chosen else (None, "", "")
         ax_sets = isinstance(self.sets, SetBook) and getattr(getattr(self.sets, "axis_sets", None), "enabled", False)
@@ -4031,6 +4367,23 @@ class Pulse:
         """How far an entry's price may sit from the decision price: at least 2 x PositionCost, at most maxEntrySlipPct and half the stop distance."""
         return max(2.0 * cost_as_frac(self.position_cost_pct), min(float(getattr(self, "max_entry_slip", 0.0075)), 0.5 * float(sl_frac or 0.0)))
 
+    def books_ahead(self, symbols: List[str]) -> None:
+        """Reads the books of the next entries together, so an order does not wait for its own: one round trip instead of one each."""
+        books = self.__dict__.setdefault("_books", {})
+        now = time.monotonic()
+        want = [s for s in dict.fromkeys(symbols) if s not in books or now - books[s][0] > BOOK_FRESH_S]
+        if not symbols or symbols[0] not in want or len(symbols) < 2 or not hasattr(self.__dict__.get("api"), "gather_public"):
+            return
+        try:
+            rows = self.api.gather_public([("/openApi/swap/v2/quote/ticker", {"symbol": s}) for s in want[:12]], timeout=1.5)
+        except Exception:
+            return
+        for _, extra, r in rows:
+            data = r.get("data") if isinstance(r, dict) else None
+            row = data[0] if isinstance(data, list) and data else data
+            if isinstance(row, dict) and row.get("symbol", extra["symbol"]) == extra["symbol"]:
+                books[extra["symbol"]] = (now, row, {"askQty": 0.0, "bidQty": 0.0})      # aged from before the request
+
     def book_allows(self, sym: str, direction: int, qty: float, ref_px: float, sl_frac: float) -> Tuple[bool, str]:
         """Pre-trade check of the venue's own top of book (the ticker's bidPrice / askPrice and their quantities, on both venues): a market entry whose
         best price on its side sits beyond the bad-fill limit from the decision price, or whose top quantity cannot fill the order, is never sent.
@@ -4039,13 +4392,21 @@ class Pulse:
         limit = self.entry_slip_limit(sl_frac)
         key_p, key_q = ("askPrice", "askQty") if direction > 0 else ("bidPrice", "bidQty")
         try:
-            r = self.api.public("/openApi/swap/v2/quote/ticker", {"symbol": sym})
-            data = r.get("data") if isinstance(r, dict) else None
-            row = data[0] if isinstance(data, list) and data else data
+            seen = self.__dict__.get("_books", {}).get(sym)
+            row, used = seen[1:] if seen and time.monotonic() - seen[0] <= BOOK_FRESH_S else (None, None)
+            if row is not None and float(row.get(key_q) or 0) < used[key_q] + float(qty):
+                row = None                      # our own orders took what this reading showed: read it again
+            if row is None:
+                used = None
+                r = self.api.public("/openApi/swap/v2/quote/ticker", {"symbol": sym})
+                data = r.get("data") if isinstance(r, dict) else None
+                row = data[0] if isinstance(data, list) and data else data
             if not isinstance(row, dict):
                 return True, "no book"
             best = float(row.get(key_p) or 0)
             top_q = float(row.get(key_q) or 0)
+            if used is not None:
+                used[key_q] += float(qty)
         except Exception:
             return True, "no book"
         if not (math.isfinite(best) and best > 0 and ref_px > 0):
@@ -4054,35 +4415,63 @@ class Pulse:
         if gap > limit:
             return False, f"{key_p} {best} is {gap * 100:.2f}% from {ref_px} (limit {limit * 100:.2f}%)"
         if math.isfinite(top_q) and top_q > 0 and top_q + 1e-12 < float(qty):
-            return False, f"top {key_q} {top_q} under the order {qty}"
+            deep, off = self.depth_price(sym, direction, float(qty), ref_px)
+            if not deep:
+                return False, f"top {key_q} {top_q} under the order {qty}, and the whole book does not hold it"
+            if off > limit:
+                return False, f"top {key_q} {top_q} under the order {qty}, the book fills it {off * 100:.2f}% away on average (limit {limit * 100:.2f}%)"
         return True, ""
 
-    def place(self, sym: str, direction: int, reason: str, conf: float) -> None:
-        if self.entries_blocked():
-            return
+    def depth_price(self, sym: str, direction: int, qty: float, ref_px: float) -> Tuple[bool, float]:
+        """Whether the venue's book holds the whole order, and how far its average fill price would sit from the decision price. The best row alone refused 28 orders on one day of x02
+        (2026-12-25: an ETH order of 0.093 because the best row showed 0.01) that the rows right behind it fill at nearly the same price."""
+        try:
+            r = self.api.public("/openApi/swap/v2/quote/depth", {"symbol": sym, "limit": "100"})
+            data = r.get("data") if isinstance(r, dict) and str(r.get("code", 0)) == "0" else None
+            rows = [(float(x[0]), float(x[1])) for x in (data or {}).get("asks" if direction > 0 else "bids") or ()]
+        except Exception:
+            return False, 0.0
+        left, paid = qty, 0.0
+        for px, q in sorted((x for x in rows if x[0] > 0 and x[1] > 0 and math.isfinite(x[0] * x[1])), reverse=direction < 0):
+            paid += min(left, q) * px
+            left -= min(left, q)
+            if left <= qty * 1e-9:
+                return True, abs(paid / qty - ref_px) / ref_px
+        return False, 0.0
+
+    def no_entry(self, sym: str, direction: int, exec_set: str, why: str) -> None:
+        """Why a due order was not opened (`mirror_note` counts it): `place` gives up at many places, and "10 not mirrored" said nothing about which."""
+        if exec_set:
+            self.__dict__.setdefault("_no_entry", {})[self.position_key(sym, "LONG" if direction > 0 else "SHORT", exec_set)] = why
+
+    def place(self, sym: str, direction: int, reason: str, conf: float, exec_set: str = "") -> None:
+        """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
+        if self.entries_blocked() or self.account_blocks():
+            return self.no_entry(sym, direction, exec_set, "entries blocked")
         if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
-            return
+            return self.no_entry(sym, direction, exec_set, "halted or paused")
         if time.time() < self.cooldown.get("__book__", 0):
-            return
+            return self.no_entry(sym, direction, exec_set, "account list closed")
         if float(self.available or 0) <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "no margin")
         if time.time() - self.last_entry_ts < STAGGER_S and MAX_OPEN > 0:
             return
-        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, "LONG" if direction > 0 else "SHORT"):
+        side = "LONG" if direction > 0 else "SHORT"
+        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, side, set_id=exec_set):
             return
         if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
-            return   # reconcile an uncertain Relate order before another admission
-        if time.time() < self.cooldown.get(sym, 0):
-            return
+            return self.no_entry(sym, direction, exec_set, "order unconfirmed")   # reconcile an uncertain Relate order before another admission
+        if self.entry_slot_rests(sym, side, time.time(), exec_set):
+            return self.no_entry(sym, direction, exec_set, "slot rests")
         if self.ignore_syms.get(sym, 0) > time.time():
-            return
-        if manual_rest_active(getattr(self, "manual_rest", {}), sym, "LONG" if direction > 0 else "SHORT", time.time()):
-            return              # closed by hand a moment ago: not the exact same position again (every other symbol and direction trades on)
+            return self.no_entry(sym, direction, exec_set, "symbol left alone")
+        if manual_rest_active(getattr(self, "manual_rest", {}), sym, side, time.time()):
+            return self.no_entry(sym, direction, exec_set, "closed from outside a moment ago")              # closed by hand a moment ago: not the exact same position again (every other symbol and direction trades on)
         if MAX_PER_GROUP > 0 and self.group_count(self.group_of(sym)) >= MAX_PER_GROUP:
-            return
+            return self.no_entry(sym, direction, exec_set, "group full")
         pack = pack_of_reason(reason)
-        skip = self.entry_sense(sym, direction, reason, conf, pack)
+        skip = None if exec_set else self.entry_sense(sym, direction, reason, conf, pack)
         if skip:
             if time.time() - self.skip_log.get("sense", 0) > 40:
                 log(f"SKIP {sym} {skip}", every=40.0, key="sense", quiet=True)
@@ -4091,26 +4480,44 @@ class Pulse:
         c = self.contracts.get(sym)
         px = self.px.get(sym) or 0
         if not c or px <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "no price")
         qty = self.size_qty(c, px)
         if qty <= 0:
-            return
+            return self.no_entry(sym, direction, exec_set, "under the venue minimum")
         relate_origin_qty = qty
         relate_receipt = {}
         strict_budget = self.strict_entry_budget()
         notional = qty * px
         if notional > self.max_book_notional() * 1.02:
-            return
+            return self.no_entry(sym, direction, exec_set, "over the book limit")
+        if self.leaves_symbol_alone(sym):
+            return self.no_entry(sym, direction, exec_set, "foreign position")
         self.ensure_max_leverage(sym)
         lev = self.leverage_for(c)
         margin = notional / max(1, lev)
         if margin > float(self.available or 0) * 0.95:
-            return
-        side = "LONG" if direction > 0 else "SHORT"
+            return self.no_entry(sym, direction, exec_set, "no margin")
         order_side = "BUY" if direction > 0 else "SELL"
         exec_lane_id = ""
         exec_axis_vol = 1.0
-        if self.exec_stage_enabled():
+        if exec_set:
+            with self.sets._lock:
+                if hour_live.is_hour(exec_set):
+                    if self.hours.too_late(sym, exec_set, px):
+                        self._exec_inc("lateEntry")
+                        return self.no_entry(sym, direction, exec_set, "price ran away")
+                    chosen = hour_live.state_of(exec_set, SetState, self.hours.sets_of(sym, exec_set))
+                    now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
+                    if now and direction * (px - now[1]) > 0:
+                        chosen.price_sl_pct = direction * (1 - now[1] / px) * 100       # a Block add opens with the stop of the orders it follows
+                    exec_lane_id = exec_set if chosen is not None and chosen.exec_ends else ""
+                else:
+                    chosen = self.sets.sets.get(exec_set)
+                    exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
+                chosen_lane, blocked_by = "pos", ""
+                exec_axis_vol = (self.hours.volume_of(sym, exec_set) if chosen and hour_live.is_hour(exec_set)
+                                 else float(max(1, len(chosen.exec_ends))) if chosen else 1.0)     # every open End / Pause / Next lane is one volume
+        elif self.exec_stage_enabled():
             with self.sets._lock:
                 chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)
                 exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
@@ -4200,7 +4607,7 @@ class Pulse:
             # Block v2 carry (blockCarry, off by default): a Set parent opens at V0 x (1 + the ratios up to the level its relation carries), never above the book
             # room or the hard size ceiling; its adds stay fractions of that parent's own (original) volume
             sb_ = getattr(self, "set_block", None)
-            if sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
+            if not exec_set and sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
                 bscale = sb_.entry_scale(exec_lane_id or chosen.id, lane, "LONG" if direction > 0 else "SHORT", sym, self.block)
                 if bscale > 1.0 + 1e-9:
                     cap_b = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
@@ -4213,24 +4620,25 @@ class Pulse:
                         notional = qty * px
                         margin = notional / max(1, lev)
             if abs(vm - 1.0) > 1e-9:
-                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
+                orders = exec_axis_vol if exec_set else 1.0          # every open lane is an order of its own: the ceilings of one order hold for each, the margin for all
+                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * orders, self.max_book_notional() * orders, self.avail_notional(c))
                 if strict_budget is not None:
-                    cap_n = min(cap_n, strict_budget)
+                    cap_n = min(cap_n, strict_budget * orders)
                 q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
                 if q2 <= 0:
-                    return
+                    return self.no_entry(sym, direction, exec_set, "under the venue minimum")
                 qty = q2
                 notional = qty * px
                 margin = notional / max(1, lev)
                 if margin > float(self.available or 0) * 0.95:
-                    return
+                    return self.no_entry(sym, direction, exec_set, "no margin")
             # relation lanes (relationLanes, off by default): the Set's overall / type / range / step lanes that pass their own last-N windows on the post-Base
             # orders raise this entry's volume by their ratios (positive lane only). The raise is best effort on top of the size decided above: it is rounded
             # DOWN to the lot step, stays under the hard size ceiling, the book room, the available margin and (strict cap) the budget x that same ratio, and
             # together with the static multiples never exceeds VOLUME_MULT_MAX. When it does not fit, the entry opens at the size it had: a raise never
             # cancels an entry.
             try:
-                rel_ask, rel_why = self.sets.relation_mult(chosen, lane)
+                rel_ask, rel_why = (1.0, []) if exec_set else self.sets.relation_mult(chosen, lane)      # a mirrored order keeps the size Exec gave it
             except Exception:
                 rel_ask, rel_why = 1.0, []
             if isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
@@ -4254,7 +4662,7 @@ class Pulse:
             # last block lost raise this entry by their ratio x level of the ORIGINAL volume, until their weighted net is back at zero. Best effort like the
             # relation raise: rounded DOWN to the lot step, under the size ceiling, the book room, the margin and VOLUME_MULT_MAX; never cancels an entry.
             rb_ = getattr(self, "rounds", None)
-            if rb_ is not None and rb_.cfg.enabled:
+            if not exec_set and rb_ is not None and rb_.cfg.enabled:
                 try:
                     rounds_keys = block_rounds.keys_of(sym, direction, chosen.pack, chosen.kind, int(getattr(chosen, "step", 0) or 0), lane, exec_lane_id or chosen.id)
                     r_ask, rounds_why = rb_.ask(rounds_keys)
@@ -4280,7 +4688,7 @@ class Pulse:
         # cap_order_qty permits a venue-minimum tolerance for legacy overlays;
         # a strict parent budget must also hold after every scaling path.
         if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
-            return
+            return self.no_entry(sym, direction, exec_set, "over the budget")
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(
             min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
@@ -4295,7 +4703,7 @@ class Pulse:
         except Exception:
             sl_check = float(sl_pct_a)
         relate = getattr(self, "relate", None)
-        if chosen and relate is not None and any(cfg["enabled"] for cfg in relate.configs):
+        if chosen and not exec_set and relate is not None and any(cfg["enabled"] for cfg in relate.configs):
             from position_cost import tp_range_of
             sl_r, tp_r = self.sets.lane_fracs(chosen)
             sl_r = abs(px - self.round_px(c, px * (1 - direction * sl_r))) / px
@@ -4313,7 +4721,7 @@ class Pulse:
             # Downward lot rounding: an exchange minimum cannot enlarge a Relate portion.
             q = self.round_qty(c, min(requested, cap_n / px))
             if q < self.min_order_qty(c, px) or q <= 0:
-                return
+                return self.no_entry(sym, direction, exec_set, "under the venue minimum")
             qty, notional = q, q * px
             relate_receipt = relate.resized(relate_receipt, qty / relate_origin_qty)
         # leverage: always the contract's exchange maximum (owner 2026-11-03, leverageStopCap off by default). With leverageStopCap on, never so high that the
@@ -4325,23 +4733,25 @@ class Pulse:
                 self.ensure_max_leverage(sym, force=True)
             if int(self.lev_map.get(sym) or 0) > cap:
                 log(f"SKIP {sym} leverage {self.lev_map.get(sym)} above the stop cap {cap}", every=30.0, key=f"levcap:{sym}")
-                return
+                return self.no_entry(sym, direction, exec_set, "leverage above the stop")
         else:
             self.__dict__.setdefault("lev_cap", {}).pop(sym, None)
-            if int(self.lev_map.get(sym) or 0) < int(self.lev_max.get(sym) or 0):
+            if not any(p.symbol == sym for p in self.open.values()):
+                self.__dict__.setdefault("lev_fit", {}).pop(sym, None)      # nothing of ours is left on it: back to the maximum
+            if int(self.lev_map.get(sym) or 0) < (self.leverage_for(c) if self.__dict__.get("lev_fit", {}).get(sym) else int(self.lev_max.get(sym) or 0)):
                 self.ensure_max_leverage(sym, force=True)     # an earlier capped entry left the symbol below its maximum: back to the maximum
         lev = self.leverage_for(c)
         margin = notional / max(1, lev)
         if margin > float(self.available or 0) * 0.95:
-            return
+            return self.no_entry(sym, direction, exec_set, "no margin")
         book_ok, book_why = self.book_allows(sym, direction, qty, px, sl_check)
         if not book_ok:
             # the venue's book would fill this entry far from the decision price: send nothing, rest the symbol
             n_ = self.__dict__.setdefault("exec_n", {})
             n_["skippedThinBook"] = int(n_.get("skippedThinBook", 0)) + 1
-            self.cooldown[sym] = time.time() + THIN_BOOK_REST_S
+            self.cooldown[sym] = time.time() + (20.0 if hour_live.is_hour(exec_set) else THIN_BOOK_REST_S)      # an hour position is asked again while its entry window lasts, the book may fill up
             log(f"SKIP {sym} thin book: {book_why}", every=20.0, key=f"thin:{sym}")
-            return
+            return self.no_entry(sym, direction, exec_set, "thin book")
         # Entry is market-only. Nested SL/TP JSON on the same POST makes BingX
         # report "signature mismatch". Security SL/TP go on via control orders.
         attach: Dict[str, str] = {}
@@ -4370,11 +4780,15 @@ class Pulse:
                 if not self.write_exec_intents():
                     intents.pop(order_cid, None)
                     return {"code": -2, "msg": "Exec intent could not be persisted"}
+                if hasattr(self.api, "together"):
+                    self._together.add(order_cid)          # the other parts of this group do not wait for its answer
             response = self.api.post("/openApi/swap/v2/trade/order", _entry_body(order_qty, order_cid))
-            if exec_lane_id and not self.ok(response) and not response.get("error") and response.get("code") != -1:
+            if exec_lane_id and never_sent(response):
                 self.clear_exec_intent(order_cid)
             return response
 
+        if hasattr(self.api, "together") and not self.api.reserve(margin, float(self.available or 0) * 0.95):
+            return self.no_entry(sym, direction, exec_set, "no margin")                      # the orders of its group still under way hold the rest of the margin: asked again on the next pass
         r = submit_entry(qty, cid)
         self.did_io = True
         if not self.ok(r) and attach:
@@ -4385,7 +4799,7 @@ class Pulse:
                 r = submit_entry(qty, cid)
                 self.did_io = True
         if not self.ok(r):
-            if relate_receipt and not r.get("error") and r.get("code") != -1:
+            if relate_receipt and never_sent(r):
                 relate.release(cid)   # definite refusal; an unknown transport outcome stays reserved
             msg = str(r.get("msg") or "")
             m = re.search(r"maximum leverage[^\d]*(\d+)", msg, re.I)
@@ -4411,6 +4825,14 @@ class Pulse:
                         r = submit_entry(qty, cid)
                         self.did_io = True
                         msg = str(r.get("msg") or "")
+            if "position value for this leverage" in msg.lower() and self.fit_leverage(sym, side, notional):
+                lev = self.leverage_for(c)
+                margin = notional / max(1, lev)
+                if margin <= float(self.available or 0) * 0.95:
+                    cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
+                    r = submit_entry(qty, cid)
+                    self.did_io = True
+                    msg = str(r.get("msg") or "")
             m2 = re.search(r"minimum order amount is\s+([\d.]+)", msg, re.I)
             if m2 and not self.ok(r):
                 try:
@@ -4436,7 +4858,7 @@ class Pulse:
                         self.did_io = True
                         msg = str(r.get("msg") or "")
             if not self.ok(r):
-                if relate_receipt and not r.get("error") and r.get("code") != -1:
+                if relate_receipt and never_sent(r):
                     relate.release(cid)
                 msg = str(r.get("msg") or "")
                 short = short_api_msg(msg)
@@ -4448,18 +4870,18 @@ class Pulse:
                 if "order size" in low or "available amount" in low:
                     self.cooldown[sym] = time.time() + 60.0
                     self.cooldown["__book__"] = time.time() + 20.0
-                if r.get("error") or r.get("code") == -1:
+                if not never_sent(r):
                     # transport failure: the order may have filled. Adopt the position if it shows up.
                     if not hasattr(self, "unknown_entry"):
                         self.unknown_entry = {}
                     self.unknown_entry[f"{sym}:{side}"] = time.time()
                 if is_transient_api(msg):
                     log(f"ORDER SKIP {sym} {side} {short}", every=12.0, key=f"oskip:{short}")
-                    return
+                    return self.no_entry(sym, direction, exec_set, "venue refused for a moment")
                 self.errors += 1
                 self.last_error = f"order {sym} {short}"[:160]
                 log(f"ORDER FAIL {sym} {side} {short}")
-                return
+                return self.no_entry(sym, direction, exec_set, "venue refused")
         data = (r.get("data") or {}).get("order") or r.get("data") or {}
         data = self.confirmed_order(data, sym, cid)
         self.last_error = ""
@@ -4470,7 +4892,7 @@ class Pulse:
             self.owned_syms.add(sym)
             self.__dict__.setdefault("unknown_entry", {})[f"{sym}:{side}"] = time.time()
             self.last_error = "entry fill unconfirmed; awaiting venue reconciliation"
-            return
+            return self.no_entry(sym, direction, exec_set, "fill unconfirmed")
         attached_sl = extract_oid(data.get("stopLoss") if isinstance(data.get("stopLoss"), dict) else {"data": {"stopLoss": data.get("stopLoss")}}) if isinstance(data, dict) else ""
         attached_tp = extract_oid(data.get("takeProfit") if isinstance(data.get("takeProfit"), dict) else {"data": {"takeProfit": data.get("takeProfit")}}) if isinstance(data, dict) else ""
         ind = None
@@ -4569,21 +4991,20 @@ class Pulse:
             # be measured from a price the market never gave. Leave at once, do not score the Set, and keep off the symbol.
             log(f"BADFILL {sym} {side} fill={avg} ref={px} slip={slip * 100:.2f}% limit={slip_limit * 100:.2f}%")
             self.close_pos(pos, avg, "bad-fill")      # a skip-eval close bans the symbol, closed or not
-            return
+            return self.no_entry(sym, direction, exec_set, "bad fill")
         self.last_entry_ts = time.time()
         self.fees_est += fee
         self.available = max(0.0, self.available - margin)
         if getattr(self, "control_orders", True):
             pos.ctrl_verified = False
             self.place_ctrl_pair(pos)
-            if real_oid(pos.sl_oid) and real_oid(pos.tp_oid):
-                self._order_est = int(getattr(self, "_order_est", 0) or 0) + 2
+            self._order_est = int(getattr(self, "_order_est", 0) or 0) + bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
             if self.missing_controls(pos):
                 self.ensure_controls(pos)
             if self.missing_controls(pos):
                 log(f"OPEN scratch no-ctrl {sym}")
                 self.close_pos(pos, avg, "no-ctrl")
-                return
+                return self.no_entry(sym, direction, exec_set, "no stop at the venue")
         self.signals.append({"t": time.time(), "symbol": sym, "side": side, "reason": pos.reason, "px": avg, "qty": filled})
         if not pos.set_id:         # the add-on lanes belong to positions without a Set
             self.block.register_parent(sym, side, filled, avg)
@@ -4602,19 +5023,54 @@ class Pulse:
             return False
         if not self.ok(r):
             return False
-        for p in (r.get("data") or []):
-            if str(p.get("symbol") or "") != pos.symbol:
-                continue
-            side = (p.get("positionSide") or "").upper() or ("LONG" if float(p.get("positionAmt") or 0) > 0 else "SHORT")
-            if side != pos.side:
-                continue
-            try:
-                amt = abs(float(p.get("positionAmt") or p.get("availableAmt") or 0))
-            except Exception:
-                amt = 0.0
-            if amt > 1e-12:
-                return False
-        return True
+        live = venue_position_rows(r.get("data"))
+        if live is None:
+            return False
+        return not any(symbol == pos.symbol and side == pos.side for symbol, side, _, _ in live)
+
+    def listed_orders(self, symbol: str, max_age: float = 1.0) -> Optional[List[Dict[str, Any]]]:
+        """The symbol's newest orders at BingX (filled, fired, cancelled; at most 500 of seven days), one request for everything asked within `max_age` seconds. None: unread, or another venue."""
+        if not getattr(self.__dict__.get("api"), "LISTS_FIRED_ORDERS", False):
+            return None
+        now, lists = time.monotonic(), self.__dict__.setdefault("_fired", {})
+        if symbol not in lists or now - lists[symbol][0] > max_age:
+            reply = self.api.get("/openApi/swap/v2/trade/allOrders", {"symbol": symbol, "limit": 500})
+            data = reply.get("data") if isinstance(reply, dict) and self.ok(reply) else None
+            rows = data.get("orders") if isinstance(data, dict) else None
+            lists[symbol] = (now, [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None)
+        return lists[symbol][1]
+
+    def sent_order(self, symbol: str, cid: str, at: float) -> Dict[str, Any]:
+        """What became of an entry whose answer is unknown. Asked by its client id an order that never arrived answers "order not exist", which counts towards the ban of the order path; the
+        order list tells it without an error: there with its fill, or not there a minute later, and then it never was."""
+        rows = self.listed_orders(symbol)
+        if rows is None:
+            return self.confirmed_order({}, symbol, cid)
+        row = next((r for r in rows if str(r.get("clientOrderId") or r.get("clientOrderID") or "").lower() == cid.lower()), None)
+        if row is not None:
+            return self.confirmed_order(row, symbol, cid)
+        return {"executedQty": "0", "avgPrice": "0", "notExist": True} if len(rows) < 500 and time.time() - at > 60.0 else {"executedQty": None, "avgPrice": None, "fillUnconfirmed": True}
+
+    def control_row(self, symbol: str, oid: str) -> Dict[str, Any]:
+        """The venue's answer for one of our stop / target orders. BingX does not find a WORKING one by its id: it answers "order not exist" (109421), and 20 of those in 8 minutes ban the whole
+        order path, closes included (x02 2026-12-25: ten parts read on every pass held every order for 8 minutes at a time). Its order list answers without an error and holds a fired order
+        under a new id with ours as triggerOrderId; an order in neither form is still working. Without the list one id is asked for at most every 30 s."""
+        now, unknown = time.monotonic(), {"code": 109421, "msg": "order not exist", "error": True}
+        rows = self.listed_orders(symbol)
+        for row in rows or ():
+            if oid in (real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId"))):
+                return {"code": 0, "data": {"order": {**row, "orderId": oid}}}
+        if rows is not None and len(rows) < 500:
+            return unknown
+        waits = self.__dict__.setdefault("_unknown_orders", {})
+        if now < waits.get(oid, 0.0):
+            return unknown
+        reply = self.api.get("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})
+        if isinstance(reply, dict) and (str(reply.get("code")) == "109421" or "order not exist" in str(reply.get("msg") or "").lower()):
+            if len(waits) > 4096:
+                waits.clear()
+            waits[oid] = now + 30.0
+        return reply
 
     def venue_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
         """The venue fill that closed this position: ("sl" or "tp", fill price) when its own stop or TP order FILLED,
@@ -4628,7 +5084,7 @@ class Pulse:
                 if not real_oid(oid):
                     continue
                 try:
-                    r = self.api.get("/openApi/swap/v2/trade/order", {"symbol": pos.symbol, "orderId": str(oid)})
+                    r = self.control_row(pos.symbol, str(oid))
                 except Exception:
                     continue
                 data = r.get("data") if isinstance(r, dict) else None
@@ -4743,7 +5199,7 @@ class Pulse:
                 # but before recording Closed. The saved fill journal has the
                 # complete quantity, value and fees; never send a zero-qty close
                 # or discard this real execution during restart.
-                self.cancel_controls(pos.symbol, side=pos.side)
+                self.cancel_controls(pos.symbol, side=pos.side, part=pos)
                 self.close_pos(pos, pos.close_filled_value / pos.close_filled_qty,
                                pos.close_reason, exchange=False)
         if not self.open:
@@ -4752,20 +5208,10 @@ class Pulse:
             r = self.api.get("/openApi/swap/v2/user/positions")
         except Exception:
             return
-        rows = r.get("data") if self.ok(r) else None
-        if not isinstance(rows, list):
+        live = venue_position_rows(r.get("data")) if self.ok(r) else None
+        if live is None:
             return
-        held = set()
-        for p in rows:
-            try:
-                amt = abs(float(p.get("positionAmt") or p.get("availableAmt") or 0))
-            except Exception:
-                continue
-            if amt > 1e-12:
-                side = (p.get("positionSide") or "").upper()
-                if side not in ("LONG", "SHORT"):          # one-way mode reports BOTH: the sign of the amount is the side
-                    side = "LONG" if float(p.get("positionAmt") or 0) >= 0 else "SHORT"
-                held.add((str(p.get("symbol") or ""), side))
+        held = {(symbol, side) for symbol, side, _, _ in live}
         confirmed = None                                    # a second read, before a position without a fill is dropped
         for pos in list(self.open.values()):
             if pos.close_pending:
@@ -4775,7 +5221,7 @@ class Pulse:
                 continue
             pos.downtime_close = True                       # the venue closed it while the engine was down: recorded, never scored
             if self.close_from_venue(pos, "restart"):
-                self.cooldown[pos.symbol] = time.time() + 90.0
+                self.rest_position_slot(pos, 90.0)
                 continue
             pos.downtime_close = False
             # an empty list is a real answer too (the account is flat): the second read below decides it, so a lagging empty
@@ -4786,29 +5232,28 @@ class Pulse:
                     r2 = self.api.get("/openApi/swap/v2/user/positions")
                 except Exception:
                     return
-                rows2 = r2.get("data") if self.ok(r2) else None
-                if not isinstance(rows2, list):
+                live = venue_position_rows(r2.get("data")) if self.ok(r2) else None
+                if live is None:
                     return
-                confirmed = {(str(p.get("symbol") or ""), "LONG" if float(p.get("positionAmt") or 0) >= 0 else "SHORT")
-                             for p in rows2 if abs(float(p.get("positionAmt") or 0)) > 1e-12}
+                confirmed = {(symbol, side) for symbol, side, _, _ in live}
             if (pos.symbol, pos.side) in confirmed:
                 continue
             settlement=self.verified_position_settlement(pos)
             if settlement:
                 pos.downtime_close=True
-                self.cancel_controls(pos.symbol,side=pos.side)
+                self.cancel_controls(pos.symbol, side=pos.side, part=pos)
                 self.close_pos(pos,settlement['exit'],'external-position-close',exchange=False)
                 self.note_restore('closed-by-history',pos.symbol,pos.side,'exact owned position settled while offline')
-                self.cooldown[pos.symbol]=time.time()+90.0
+                self.rest_position_slot(pos, 90.0)
                 continue
             log(f"DROP restored {pos.symbol} {pos.side}: the venue no longer holds it (two reads)")
             self.note_restore("dropped", pos.symbol, pos.side, "the venue no longer holds it (two reads)")
             self._exec_inc("dropped")       # left the book with no close record: counted, never lost
             self.note_manual_close(pos, "restored position gone from the venue")
-            self.cancel_controls(pos.symbol, side=pos.side)
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self.rounds_release(pos)
             self.forget_position(pos)
-            self.cooldown[pos.symbol] = time.time() + 90.0
+            self.rest_position_slot(pos, 90.0)
         self.save_open_book()
 
     def close_from_venue(self, pos: Position, why: str) -> bool:
@@ -4818,11 +5263,86 @@ class Pulse:
         if not hit:
             return False
         log(f"VENUE {hit[0]} {pos.symbol} {pos.side} @{hit[1]} ({why})")
+        self.leave_orders(pos, hit[0])
         if why == "restart":
             self.note_restore("closed-by-venue", pos.symbol, pos.side, f"{hit[0]} @{hit[1]} while the engine was down")
-        self.cancel_controls(pos.symbol, side=pos.side)   # an exchange-side SL/TP does not cancel its sibling
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         self.close_pos(pos, hit[1], hit[0], exchange=False)
         return True
+
+    def went_first(self, pos: Position, is_sl: bool = True) -> bool:
+        """The venue already filled this part's own stop (or target) while other parts are open on the same side. A new control for it would close their quantity: found live on
+        x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
+        if len(self.parts(pos.symbol, pos.side)) < 2:
+            return False                         # alone on its side the venue refuses such an order itself
+        self.listed_orders(pos.symbol, 0.2)      # a list a second old does not know the stop that just fired: the new one then took another part's quantity (x02 2026-12-26, VIRTUAL)
+        for oid in {real_oid(x) for x in ((pos.sl_oid, pos.sec_sl_oid) if is_sl else (pos.tp_oid, pos.sec_tp_oid))} - {""}:
+            try:
+                data = self.control_row(pos.symbol, oid).get("data") or {}
+                order = data.get("order") if isinstance(data.get("order"), dict) else data
+                if str(order.get("symbol") or pos.symbol) == pos.symbol and (str(order.get("status") or "").upper() in ("FILLED", "FINISHED", "FILLED_FULLY") or float(order.get("executedQty") or 0) > 0):
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def leave_orders(self, pos: Position, used: str) -> None:
+        """A position the venue closed leaves its other order working for the seconds until it is cancelled. Filled in between, it closes the quantity of another part of ours."""
+        now = time.time()
+        left = [x for x in self.__dict__.get("left_orders", ()) if now - x[0] < 900 or any(float(p.opened_at or 0) <= x[0] for p in self.parts(x[1], x[2]))]       # as long as a part is open whose quantity it may have taken
+        self.left_orders = left + [(now, pos.symbol, pos.side, kind, str(oid)) for kind, oid in (("sl", pos.sl_oid), ("tp", pos.tp_oid)) if kind != used and real_oid(oid)]
+
+    def sibling_exit(self, pos: Position, among: Sequence[Position] = ()) -> Optional[Tuple[str, float, Position]]:
+        """The fill of such an order that took this position's quantity, or that of the best matching one `among` several (kind, price, position): ours, not a close by hand.
+        One fill may have closed several smaller parts, so its order stays listed until its quantity is used up."""
+        for row in list(self.__dict__.get("left_orders", ())):
+            at, symbol, side, kind, oid, *used = row
+            mine = [p for p in among or (pos,) if float(p.opened_at or 0) <= at]        # it was cancelled when its part closed: a part opened later never lost quantity to it
+            if (symbol, side) != (pos.symbol, pos.side) or not mine:
+                continue
+            try:
+                data = self.control_row(symbol, oid).get("data") or {}
+                order = data.get("order") if isinstance(data.get("order"), dict) else data
+                price, filled = float(order.get("avgPrice") or 0), float(order.get("executedQty") or 0)
+            except Exception:
+                continue
+            if str(order.get("symbol") or symbol) == symbol and str(order.get("status") or "").upper() == "FILLED" and math.isfinite(price) and price > 0 and filled > 0:
+                left = filled - (used[0] if used else 0.0)            # what this fill closed and nobody was charged with yet
+                level = lambda p: (p.sl if kind == "sl" else p.tp) or 0.0
+                part = min(mine, key=lambda p: (p.qty > left * (1 + 1e-6), abs(p.qty - left), abs(level(p) - price)))
+                self.left_orders.remove(row)
+                if left - part.qty > filled * 1e-6:
+                    self.left_orders.append((*row[:5], filled - left + part.qty))
+                return kind, price, part
+        return None
+
+    def unbooked_exit(self, pos: Position) -> Optional[Tuple[str, float]]:
+        """The fill of one of our own stops or targets on this side in the last minutes that no part was charged with (kind, price), the closest quantity first. Several stops of one side fire within a second and
+        the reconciler may have replaced or partly closed a part meanwhile: its order's fill is then nobody's, and the part it closed read as closed by hand (x02 2026-12-26)."""
+        booked = self.__dict__.setdefault("seen_fill_oids", BoundedSet(4000))
+        held = {real_oid(x) for p in self.parts(pos.symbol, pos.side) if p is not pos for x in (p.sl_oid, p.sec_sl_oid, p.tp_oid, p.sec_tp_oid)}
+        whole, best = pos.qty + pos.close_filled_qty, None
+        for row in self.listed_orders(pos.symbol, 0.2) or ():
+            ids = {real_oid(row.get("triggerOrderId")), real_oid(row.get("orderId") or row.get("orderID"))} - {""}
+            kind = self._cid_kind(row)
+            if (not self.order_is_ours(row) or kind not in ("s", "t", "u", "v") or str(row.get("symbol") or "") != pos.symbol or str(row.get("positionSide") or "").upper() != pos.side
+                    or str(row.get("status") or "").upper() != "FILLED" or not ids or ids & held or any(i in booked for i in ids)):
+                continue
+            try:
+                price, filled = float(row.get("avgPrice") or 0), float(row.get("executedQty") or 0)
+                at = float(row.get("updateTime") or row.get("time") or 0) / 1000.0
+            except (TypeError, ValueError):
+                continue
+            if at < max(float(pos.opened_at or 0) - 2.0, self.boot_ts, time.time() - 900.0) or not (math.isfinite(price) and price > 0 and math.isfinite(filled)) or filled < pos.qty * (1 - 1e-6):
+                continue
+            rank = abs(filled - whole)
+            if best is None or rank < best[0]:
+                best = (rank, "sl" if kind in ("s", "u") else "tp", price, ids)
+        if best is None:
+            return None
+        for i in best[3]:
+            booked.add(i)
+        return best[1], best[2]
 
     def note_manual_close(self, pos: Position, why: str) -> None:
         """A position left the venue with no stop or target fill of ours: it was closed by hand (or by something outside the engine). Trading goes on for every other
@@ -4898,7 +5418,7 @@ class Pulse:
             return None  # unavailable or ambiguous evidence remains unverified
 
     def drop_ghost(self, pos: Position, why: str) -> None:
-        if self.tracked_position(pos.symbol, pos.side) is None:
+        if not self.is_open(pos):
             return
         if pos.close_pending:
             self.settle_pending_close(pos)
@@ -4908,22 +5428,42 @@ class Pulse:
             return
         if self.close_from_venue(pos, why):
             return
+        for other in self.parts(pos.symbol, pos.side):                # nothing is left on this side: first the parts whose own order filled, their left-over orders explain the others
+            if other is not pos and not other.close_pending:
+                self.close_from_venue(other, why)
+        taken = self.sibling_exit(pos)
+        if taken:
+            log(f"VENUE {taken[0]} {pos.symbol} {pos.side} @{taken[1]} (an order of another part of ours took it)")
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
+            self.close_pos(pos, taken[1], taken[0], exchange=False)
+            return
+        fired = self.unbooked_exit(pos)
+        if fired:
+            log(f"VENUE {fired[0]} {pos.symbol} {pos.side} @{fired[1]} (a stop or target of ours nobody was charged with)")
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
+            self.close_pos(pos, fired[1], fired[0], exchange=False)
+            return
         settlement=self.verified_position_settlement(pos)
         if settlement:
-            self.cancel_controls(pos.symbol,side=pos.side)
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
             self.close_pos(pos,settlement['exit'],'external-position-close',exchange=False)
             return
         self.note_manual_close(pos, why)
         log(f"GHOST drop {pos.symbol} {pos.side} {why} qty={pos.qty}")
-        self.cancel_controls(pos.symbol, side=pos.side)   # an exchange-side SL/TP does not cancel its sibling
+        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
         pos.exit_price_estimated = True
         self.close_pos(pos, self.px.get(pos.symbol) or pos.entry, why, exchange=False)
 
     def close_pos(self, pos: Position, px: float, reason: str, exchange: bool = True) -> None:
-        if self.tracked_position(pos.symbol, pos.side) is not pos:
+        if not self.is_open(pos):
             return  # an already-settled parent cannot close a later position
         quality_issue = any(k in str(reason or "").lower() for k in ("oversized", "ctrl-no-position", "no-ctrl", "bad-fill"))
+        if "no-ctrl" in str(reason or "").lower() and time.time() < self.ctrl_skip.get("__entry_cap__", 0):
+            quality_issue = False       # the account's limit refused the stop, not this symbol: it keeps trading
         skip_eval = False   # verified emergency closes are real cash outcomes, including their losses
+        if (exchange and not pos.close_pending and len(self.parts(pos.symbol, pos.side)) > 1
+                and self.close_from_venue(pos, reason)):
+            return              # this part's own stop or target had filled: a market close would have taken another part's quantity
         if exchange:
             if pos.close_pending or pos.close_filled_qty > 0:
                 reason = pos.close_reason or reason
@@ -4940,8 +5480,9 @@ class Pulse:
                     self.ignore_syms[pos.symbol] = time.time() + 1800.0
                 log(f"CLOSE FAIL {pos.symbol} {pos.side} {reason}: {self.last_error}", every=30.0, key=f"close-fail:{pos.symbol}")
                 return
-            self.cancel_controls(pos.symbol, side=pos.side)
-            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - 2)
+            working = bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
+            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
+            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - working)
             pos.qty = q_full
         else:
             if not math.isfinite(px) or px <= 0:
@@ -5114,8 +5655,9 @@ class Pulse:
                     self.cooldown["__book__"] = time.time() + 120
                     self.consec_loss = 4
                     log("pause new entries 120s after cold streak")
-        self.cooldown[pos.symbol] = time.time() + self.symbol_backoff(pos.symbol, pnl_pct, hold, reason, set_lane=bool(pos.set_id), pack=str(getattr(pos, "pack", "") or ""),
-                                                                           side=1 if str(getattr(pos, "side", "")).upper() == "LONG" else -1)
+        wait = self.symbol_backoff(pos.symbol, pnl_pct, hold, reason, set_lane=bool(pos.set_id), pack=pos.pack,
+                                   side=1 if pos.side == "LONG" else -1, net_pnl_pct=rec.net_pnl_pct, set_id=pos.set_id)
+        self.rest_position_slot(pos, wait)
         if not pos.set_id:
             # Block scores the parents it may stack on (positions without a Set); a Set close is its own lane's result
             self.block.on_parent_close(pos.symbol, pos.side, pnl)
@@ -5129,7 +5671,8 @@ class Pulse:
         log(f"CLOSE {pos.symbol} {pos.side} pnl={pnl:.4f} ({pnl_pct*100:.3f}%) {reason} hold={hold:.0f}s")
         self._stats_force = True
 
-    def symbol_backoff(self, sym: str, pnl_pct: float, hold_s: float, reason: str, set_lane: bool = False, pack: str = "", side: int = 0) -> float:
+    def symbol_backoff(self, sym: str, pnl_pct: float, hold_s: float, reason: str, set_lane: bool = False,
+                       pack: str = "", side: int = 0, net_pnl_pct: Optional[float] = None, set_id: str = "") -> float:
         """Seconds before this symbol may be entered again. A stop-out within 30 s of the entry (a book that moves faster
         than the strategy can act on) bans the symbol for SYM_BAN_S, whatever the lane: a venue safety. After a Set close
         the wait is the Set lane's own cooldown (setCooldownBars, as replayed), never a backoff from other closes. After an
@@ -5138,14 +5681,18 @@ class Pulse:
         if str(reason) == "sl" and float(hold_s) < 30.0:
             self.ignore_syms[sym] = max(self.ignore_syms.get(sym, 0.0), time.time() + SYM_BAN_S)
             log(f"SYMBOL BAN {sym} {int(SYM_BAN_S / 60)} min: stopped out after {hold_s:.0f}s")
-        net = float(pnl_pct) - cost_as_frac(self.position_cost_pct)
+        net = net_pnl_pct if net_pnl_pct is not None else float(pnl_pct) - cost_as_frac(self.position_cost_pct)
         if set_lane:
             wait = float(getattr(self.sets, "cooldown_bars", 2)) * 60.0
-            if pack and net > 0:
-                # the replay's rest after a WINNING close (set_engine.rest_after): this indication's pause on the symbol, at least the cooldown
-                pause = getattr(self.sets, "pause_minutes", None)
-                if pause is not None:
-                    wait = max(wait, float(pause(pack, sym, side)) * 60.0)
+            pause = getattr(self.sets, "pause_minutes", None)
+            if pack and pause is not None:
+                # the replay's rest after this close (set_engine.rest_after): the Set's own pause scope on the symbol, after a win or after a loss
+                st = getattr(self.sets, "sets", {}).get(set_id) or getattr(self.sets, "retired", {}).get(set_id)
+                scoped = {"st": st} if st is not None and getattr(self.sets, "pause_scoped", False) else {}
+                if net > 0:
+                    wait = max(wait, float(pause(pack, sym, side, **scoped)) * 60.0)
+                elif getattr(self.sets, "pause_loss_mode", "off") != "off":
+                    wait = max(wait, float(pause(pack, sym, side, loss=True, **scoped)) * 60.0)
             return wait
         fails = getattr(self, "sym_fails", None)
         if fails is None:
@@ -5190,15 +5737,30 @@ class Pulse:
             if self.software_exit(pos, "tp", tp, px):
                 self.close_pos(pos, px, "tp")
                 return
+        if hour_live.is_hour(pos.set_id):
+            self.manage_hour_position(pos, px, e, age)
+            return
         arm = float(pos.trail_arm or 0.0)
         give = float(pos.trail_give or 0.0)
         # Off stops new adjustments, never removes an already protective stop.
         if (self.trailing_allowed_for(pos) and pos.trail_set_id
                 and pos.trail_set_id == pos.set_id and arm > 0 and give > 0):
-            fav = (pos.peak - e) / e if side > 0 else (e - pos.peak) / e
+            peak, last = pos.peak, None
+            if getattr(self.sets, "trail_on_close", False):
+                # the replay's rule: the stop moves once per completed candle, from the candles since the entry
+                bar = (getattr(self, "last_closed_1m", None) or {}).get(pos.symbol)
+                if bar and len(bar) > 3 and int(bar[0]) > pos.trail_minute and int(bar[0]) >= int(float(pos.opened_at) // 60):
+                    pos.trail_minute, last = int(bar[0]), float(bar[1])
+                    pos.trail_peak = max(pos.trail_peak or e, float(bar[2])) if side > 0 else min(pos.trail_peak or e, float(bar[3]))
+                peak = pos.trail_peak if last is not None else e
+            fav = (peak - e) / e if side > 0 else (e - peak) / e
             if fav >= arm:
                 pos.trail_armed = True
-                trail = trailing_stop(side, e, pos.peak, give, fixed_trail(pos.trail_key))
+                trail = trailing_stop(side, e, peak, give, fixed_trail(pos.trail_key))
+                held = trail if pos.trail is None else max(trail, pos.trail) if side > 0 else min(trail, pos.trail)
+                if last is not None and (last <= held if side > 0 else last >= held):
+                    self.close_pos(pos, px, "sl")         # the candle closed beyond its own new stop
+                    return
                 better = pos.trail is None or (trail > pos.trail + 1e-12 if side > 0 else trail < pos.trail - 1e-12)
                 if better:
                     prev = pos.trail
@@ -5234,7 +5796,178 @@ class Pulse:
                 if held >= float(self.sets.scratch_bars) * 60.0 and (close - e) / e * side >= float(self.sets.scratch_min):
                     self.close_pos(pos, px, "scratch+")
 
+    def manage_hour_position(self, pos: Position, px: float, entry: float, age: float) -> None:
+        """A volume-shock position after its stop and target: the stop moves once per completed hourly candle, the time exit comes with the candle that ends the hold."""
+        got = hour_live.parse(pos.set_id)
+        side, hold, hour = got.side, got.hold, got.hour
+        now = self.hours.stop(pos.symbol, pos.set_id, entry)
+        if now is None:
+            if age >= (hold + 1) * got.tf * 60.0:           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
+                self.close_pos(pos, px, "time")
+            return
+        at, level = now
+        goal = self.hours.goal(pos.symbol, pos.set_id)
+        if goal and side * (px - goal) >= 0:
+            self.close_pos(pos, px, "tp")                    # a Block add leaves with the orders it follows
+            return
+        if at >= hour + hold:
+            self.close_pos(pos, px, "time")
+            return
+        held = level if pos.trail is None else max(level, pos.trail) if side > 0 else min(level, pos.trail)
+        if pos.trail is None and at <= hour:
+            return
+        if side * (px - held) <= 0:
+            self.close_pos(pos, px, "sl")                    # the candle closed beyond its own new stop: the replay leaves at the next open
+            return
+        # The rule's stop holds here at once (the lane closes at it while the venue's order still sits farther out); the venue's orders follow at the pace it allows.
+        pos.trail = held
+        if side * (held - float(pos.sl or 0)) > 0 or not pos.sl_oid:
+            waiting = self.__dict__.get("_trails")
+            if waiting is None:
+                self.replace_sl(pos, held)
+            else:
+                waiting.append((pos, held))              # manage() moves the stops of this pass together
+
+    def flush_trails(self, waiting: List[Tuple[Position, float]]) -> int:
+        """Move the stops of one pass: up to TRAIL_BATCH new stops in one request, then the old ones cancelled symbol by symbol. One by one a stop took three round trips, about 2.3 s, and
+        150 positions more than five minutes after every hourly candle (x02 2026-12-25). The stop farthest behind goes first and takes the others of its symbol along. The rules are those
+        of replace_sl: the new stop works before the old one goes, an answer that is not certain stays pending, and a part whose stop filled meanwhile gets none."""
+        waiting = [(pos, level) for pos, level in waiting if self.is_open(pos)]
+        size = int(getattr(self.api, "TRAIL_BATCH", 0) or 0) if self.quantity_controls_only() else 0
+        now = time.time()
+        if not waiting:
+            return 0
+        if now < self.__dict__.get("_trail_control_next", 0) or now < self.ctrl_skip.get("__order_cap__", 0):
+            return 0
+        alone = self.__dict__.setdefault("_trail_alone", set())
+        ready = []
+        for pos, level in waiting:
+            c = self.contracts.get(pos.symbol)
+            if now < max(pos.ctrl_sync_after, self.ctrl_skip.get(f"sync:{self.control_slot(pos)}", 0)):
+                continue
+            goal = self.clamp_ctrl_price(pos, "sl", self.round_px(c, level) if c else level)
+            if not self.sl_legal(pos, goal):
+                goal = self.desired_sl_tp(pos)[0]
+            if pos.sl_oid and abs(float(pos.sl or 0) - goal) / max(pos.entry, 1e-9) < 0.00035 and self.sl_legal(pos, pos.sl):
+                continue
+            ready.append((abs(goal - float(pos.sl or 0)) / max(pos.entry, 1e-9), pos, goal, level))
+        if not ready:
+            return 0
+        ready.sort(key=lambda r: -r[0])
+        single = [r for r in ready if self.part_key(r[1]) in alone or r[1].control_pending or not real_oid(r[1].sl_oid)
+                  or now < self.ctrl_skip.get(self.control_slot(r[1]), 0) or now < self.__dict__.setdefault("ctrl_exists_until", {}).get(f"{self.part_key(r[1])}:sl", 0)]
+        taken = {id(r[1]) for r in single}
+        batch = [r for r in ready if id(r[1]) not in taken]
+        if size < 2 or len(batch) < 2 or self.ctrl_exists_budget_spent():
+            _, pos, _, level = ready[0]
+            alone.discard(self.part_key(pos))
+            return int(self.replace_sl(pos, level))
+        if single:                                        # what one request answered with a refusal goes alone, where every refusal has its rule
+            _, pos, _, level = single[0]
+            alone.discard(self.part_key(pos))
+            self.replace_sl(pos, level)
+        lead = batch[0][1].symbol
+        batch.sort(key=lambda r: r[1].symbol != lead)
+        sent = []
+        for _, pos, goal, _ in batch[:size]:
+            if self.went_first(pos):
+                pos.ctrl_sync_after = now + 12.0          # it has left: the reconciler records the fill
+                continue
+            c = self.contracts.get(pos.symbol)
+            body = ctrl_payload(pos.symbol, pos.side, "sl", self.fmt_px(c, goal), self.fmt_qty(c, pos.qty), self.cid("u", pos=pos), close_pos=False, with_qty=True)
+            if float(body.get("stopPrice") or 0) > 0:
+                sent.append((pos, goal, body))
+        if not sent:
+            return 0
+        before = [(pos, dict(pos.control_pending)) for pos, _, _ in sent]
+        for pos, _, body in sent:
+            pos.control_pending["sl"] = {"body": dict(body), "at": time.time(), "miss": 0}
+        if not self.save_open_book():
+            for pos, pending in before:
+                pos.control_pending = pending
+            self.last_error = "trailing stops: intent persistence failed"
+            return 0
+        self._trail_control_next = time.time() + TRAIL_CONTROL_INTERVAL_S
+        try:
+            r = self.api.batch_place([body for _, _, body in sent])
+        except Exception:
+            r = {"code": -1, "error": True, "msg": "batch stop response unavailable"}
+        self.did_io = True
+        if r.get("cooled"):
+            for pos, _, _ in sent:
+                pos.control_pending.pop("sl", None)
+            self.save_open_book()
+            return 0
+        unsure = bool(r.get("error") or r.get("code") == -1)
+        data = r.get("data") or {}
+        rows = data.get("orders") if isinstance(data, dict) else data
+        rows = [o for o in rows if isinstance(o, dict)] if isinstance(rows, list) else []
+        named = {str(o.get("clientOrderID") or o.get("clientOrderId") or "").lower(): o for o in rows}
+        moved: List[Tuple[Position, List[str], str, float, float, float]] = []
+        for i, (pos, goal, body) in enumerate(sent):
+            row = named.get(str(body["clientOrderID"]).lower())
+            if row is None and len(rows) == len(sent) and not (rows[i].get("clientOrderID") or rows[i].get("clientOrderId")) and rows[i].get("symbol") in (None, "", pos.symbol):
+                row = rows[i]                             # an answer without our ids comes in the order of the request
+            oid = real_oid((row or {}).get("orderId") or (row or {}).get("orderID"))
+            refused = (row is not None and row.get("code") not in (0, None, "0", "")) or (row is None and not unsure and not self.ok(r))
+            if refused:
+                pos.control_pending.pop("sl", None)
+                alone.add(self.part_key(pos))
+                pos.ctrl_sync_after = time.time() + TRAIL_CONTROL_INTERVAL_S
+                continue
+            old = [x for x in {real_oid(pos.sl_oid), real_oid(pos.sec_sl_oid)} if x]
+            if row is None or not oid or oid in old:      # not certain: the exact order is looked up before anything else is sent for this part
+                pos.controls_ok = pos.ctrl_verified = False
+                self.last_error = f"control {pos.symbol} response unconfirmed; awaiting exact order"
+                continue
+            pos.control_pending.pop("sl", None)
+            moved.append((pos, old, oid, goal, pos.sl, pos.sec_sl))
+            pos.sec_sl_oid = oid                          # both stops are in the saved book until the old one is gone: a crash here leaves no order nobody knows
+        self.save_open_book()
+        by_symbol: Dict[str, List[str]] = {}
+        for pos, old, *_ in moved:
+            by_symbol.setdefault(pos.symbol, []).extend(old)
+        gone: set = set()
+        for symbol, ids in by_symbol.items():             # every id stands in the position's own book: only our own stops are named
+            if len(ids) > 1 and hasattr(self.api, "batch_cancel"):
+                for k in range(0, len(ids), 10):
+                    gone |= self.api.batch_cancel(symbol, ids[k:k + 10])
+        done = 0
+        for pos, old, oid, goal, old_price, old_sec in moved:
+            left = [x for x in old if x not in gone]
+            kept = []
+            for x in left:
+                pos.sl_oid = x
+                if not self.cancel_order(pos.symbol, x):
+                    kept.append(x)
+            if kept and self.went_first(pos):
+                pos.sl_oid = pos.sec_sl_oid = oid
+                self.cancel_order(pos.symbol, oid)        # the old stop filled while the new one was on its way: the new one must not close another part
+                pos.sl_oid = pos.sec_sl_oid = kept[0]
+                pos.sl, pos.sec_sl = old_price, old_sec
+                continue
+            pos.sl_oid = pos.sec_sl_oid = oid
+            pos.sl = pos.sec_sl = goal
+            pos.close_position, pos.ctrl_qty = False, pos.qty
+            pos.controls_ok = bool(real_oid(pos.tp_oid) or not self.wants_tp(pos))
+            pos.ctrl_sync_after = time.time() + TRAIL_CONTROL_INTERVAL_S
+            self._oo_cache.pop(pos.symbol, None)
+            done += 1
+        self._oo_cache.pop("*", None)
+        self.save_open_book()                             # the new orders' numbers at once, as in replace_sl
+        if done:
+            log(f"TRAIL {done} stops moved in one request: {', '.join(sorted({p.symbol for p, *_ in moved}))}, {max(0, len(ready) - len(sent))} waiting")
+        return done
+
     def manage(self) -> None:
+        self._trails = []
+        try:
+            self.manage_positions()
+        finally:
+            waiting, self._trails = self._trails, None
+        self.flush_trails(waiting)
+
+    def manage_positions(self) -> None:
         now = time.time()
         self.ingest_ws_px()
         for pos in list(self.open.values()):
@@ -5373,6 +6106,7 @@ class Pulse:
                             set_id=str(rec.get("set_id") or rec.get("setId") or ""),
                             exec_lane_id=str(rec.get("exec_lane_id") or ""),
                             filled_orders=max(0, int(rec.get("filled_orders") or 0)),
+                            funding_usdt=number(rec.get("funding_usdt")) or 0.0,
                             pack=str(rec.get("pack") or ""), lane=str(rec.get("lane") or "pos"),
                             block_fills=list(rec.get("block_fills") or []),
                             net_pnl_pct=number(rec.get("net_pnl_pct")), base_net_pnl_pct=number(rec.get("base_net_pnl_pct")),
@@ -5411,13 +6145,18 @@ class Pulse:
             return
         self._exec_inc("execFilledOrders", getattr(rec, "filled_orders", 0))
         cash = number(rec.pnl) if verified else None
+        funding = (number(getattr(rec, "funding_usdt", None)) or 0.0) if cash is not None else 0.0
         net = number(getattr(rec, "net_pnl_pct", None)) if verified else None
         row = self.__dict__.setdefault("exec_scope", {}).setdefault("stage:exec", {
             "orders": 0, "wins": 0, "cash_n": 0, "cash_gain": 0.0, "cash_loss": 0.0,
-            "return_n": 0, "return_gain": 0.0, "return_loss": 0.0, "fee_sources": {},
+            "return_n": 0, "return_gain": 0.0, "return_loss": 0.0, "fee_sources": {}, "reported_funding": 0.0,
         })
         row["orders"] += 1
         if cash is not None:
+            # The journal's pnl is fill PnL after commissions. A verified
+            # position can also have a separate signed funding settlement.
+            cash += funding
+            row["reported_funding"] += funding
             row["cash_n"] += 1
             row["wins"] += int(cash > 0)
             row["cash_gain"] += max(0.0, cash)
@@ -5559,12 +6298,14 @@ class Pulse:
                        "wins": int(n.get("wins", 0)), "losses": int(n.get("losses", 0)), "skippedNotScored": int(n.get("skipped", 0)), "downtimeCloses": int(n.get("downtime", 0)), "droppedNoRecord": int(n.get("dropped", 0)),
                        "setsThatTraded": len(self.__dict__.get("exec_sets", {}))},
             # entries never sent: the venue's book was too far from the decision price or too thin (book_allows), or a Real scope blocked
-            "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0))},
+            **({"mirror": {"mirrored": int(n.get("mirrored", 0)), "notMirrored": int(n.get("notMirrored", 0)), "why": {k[4:]: v for k, v in list(n.items()) if k.startswith("why:") and v > 0}}} if self.mirrors_exec() else {}),
+            "entriesSkipped": {"thinBook": int(n.get("skippedThinBook", 0)), "scopeBlocked": int(n.get("scopeBlocked", 0)), "venueOrderLimit": int(n.get("ctrlCap", 0))},
             # what the stack types made on the settled Set parents, next to the same parents without them
             "blockRounds": (self.rounds.snapshot() if getattr(self, "rounds", None) is not None else None),
             "exec": {**exec_scope,
                      "returnGain": exec_totals.get("return_gain", 0.0),
                      "returnLoss": exec_totals.get("return_loss", 0.0),
+                     "reportedFundingUsdt": exec_totals.get("reported_funding", 0.0),
                      "activePositions": len({(p.symbol, p.side) for p in exec_positions}),
                      "activeFilledOrders": sum(count_position_orders(p) for p in exec_positions),
                      "activeControlOrders": len({(p.symbol, oid) for p in exec_positions
@@ -6145,6 +6886,8 @@ class Pulse:
         return opens
 
     def maybe_block_adds(self) -> None:
+        if self.mirrors_exec():
+            return                                    # live mirrors Exec: no add of its own
         """CTS Block Live: add-on only against an existing same-side parent."""
         self.maybe_set_block_adds()
         if self.halted or not self.block.enabled or not self.strat_block:
@@ -6381,7 +7124,11 @@ class Pulse:
                 room = min(room, max(0.0, RELATE_MAX_STACK * pos.relate_origin_qty - pos.qty) * px)
             # Total parent loss at its existing stop, fees included, when a risk budget is set; 0 (owner 2026-11-04) = no cap: the add is its count's ratio x
             # the parent's ORIGINAL base volume. Adds never move that stop, and a minimum lot cannot override a budget.
-            risk_qty = block_risk_qty(self.block_risk_pct, self.equity, pos.side, px, pos.sl, pos.entry, pos.qty, cf)
+            risk_stop = pos.sl
+            if self.block_risk_pct and getattr(self, "overlay", {}).get("overallFromOrderRanges") is True:
+                outer_sl, _ = self.max_range_prices(pos, additional_entry=px)
+                risk_stop = min(risk_stop, outer_sl) if pos.side == "LONG" else max(risk_stop, outer_sl)
+            risk_qty = block_risk_qty(self.block_risk_pct, self.equity, pos.side, px, risk_stop, pos.entry, pos.qty, cf)
             qty = self.round_qty(c, min(row["qty"]*relational_strategy_weight(getattr(self,"relational_volume_ratios",None),"block"), room / px, risk_qty))
             # No minimum-lot bump beyond the independent group's planned volume.
             if qty < self.min_order_qty(c, px) or qty <= 0:
@@ -6404,7 +7151,7 @@ class Pulse:
             self.did_io = True
             self.block_last_emit = now
             if not self.ok(r):
-                if not r.get("error") and r.get("code") != -1:
+                if never_sent(r):
                     pos.block_pending = {}   # definite venue rejection, no fill
                     self.save_open_book()
                 return
@@ -6464,6 +7211,8 @@ class Pulse:
         return False
 
     def maybe_dca_adds(self) -> None:
+        if self.mirrors_exec():
+            return
         """Independent CTS DCA adds — own distances/mults/PF, not Block."""
         if not getattr(self.dca, "enabled", False) or self.halted:
             return
@@ -6756,17 +7505,25 @@ class Pulse:
         # A pack may qualify only on the opposite side of this signal. Cache
         # eligibility by pack AND direction for this cycle, never across cycles:
         # stage/Axis verdicts may change while the completed-bar signal is cached.
+        grid_enabled = self.exec_stage_enabled()
+        mirror = self.mirrors_exec()
         eligible: Dict[Tuple[str, int, str], bool] = {}
         def can_enter(candidate, symbol):
-            key = (candidate[0], int(candidate[1]), symbol)
+            pack, side = candidate[0], int(candidate[1])
+            if grid_enabled and isinstance(self.sets, SetBook):
+                if not self.sets.symbol_allows(pack, symbol):
+                    return False
+                # Exec eligibility is common to the pack/direction. The
+                # symbol restriction above is specific to the indication.
+                symbol = ""
+            key = (pack, side, symbol)
             if key not in eligible:
-                eligible[key] = self._scope_choice(key[0], side=key[1], symbol=key[2])[0] is not None
+                eligible[key] = self._scope_choice(pack, side=side, symbol=symbol)[0] is not None
             return eligible[key]
-        grid_enabled = self.exec_stage_enabled()
         for s in SYMBOLS:
             if not grid_enabled and self.occupying(s):
                 continue
-            if grid_enabled and self.occupying(s, "LONG") and self.occupying(s, "SHORT"):
+            if grid_enabled and not mirror and self.occupying(s, "LONG") and self.occupying(s, "SHORT"):
                 continue
             bar_t = minute - 60.0
             hit = memo.get(s)
@@ -6783,9 +7540,18 @@ class Pulse:
                     sig = []
                 hit = memo[s] = (bar_t, sig)
             hits = hit[1]
+            if mirror:
+                for pack, d, conf, why in hits:
+                    if not self.sets.symbol_allows(pack, s):
+                        continue
+                    side = "LONG" if int(d) > 0 else "SHORT"
+                    for st in self.sets.exec_orders(pack, int(d)):
+                        if not self.occupying(s, side, pack, st.id) and not self.entry_slot_rests(s, side, now, st.id):
+                            out[self.position_key(s, side, st.id)] = (float(conf), s, int(d), f"set:{pack}:{why}", st.id)
+                continue
             for desired in ((1, -1) if grid_enabled else (0,)):
                 side = "LONG" if desired == 1 else "SHORT"
-                if desired and self.occupying(s, side):
+                if desired and (self.occupying(s, side) or self.entry_slot_rests(s, side, now)):
                     continue
                 sig = next((candidate for candidate in hits
                             if (not desired or int(candidate[1]) == desired) and can_enter(candidate, s)), None)
@@ -6794,6 +7560,114 @@ class Pulse:
                     key = self.position_key(s, side) if desired else s
                     out[key] = (float(conf), s, int(d), f"set:{pack}:{why}")
         return out
+
+    def hours_alone(self, cov: Dict[str, Any]) -> bool:
+        """Every one-minute pack is off and the volume-shock Sets trade: an empty one-minute grid is what was asked for."""
+        raw = (getattr(self, "overlay", None) or {}).get("hourSets")
+        return not int(cov.get("product") or 0) and isinstance(raw, dict) and raw.get("enabled") is True
+
+    def hour_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str, str]]:
+        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets, the largest first."""
+        now = time.time() if now is None else now
+        hours = getattr(self, "hours", None)
+        out = {}
+        for b in hours.candidates(now) if hours is not None and self.sets.enabled else ():
+            side = "LONG" if b.side > 0 else "SHORT"
+            if b.symbol in SYMBOLS and not self.occupying(b.symbol, side, "hour", b.set_id) and not self.entry_slot_rests(b.symbol, side, now, b.set_id):
+                out[self.position_key(b.symbol, side, b.set_id)] = (1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{hour_live.hb.label(b.tf)} {len(b.sets)} volumes", b.set_id)
+        return out
+
+    def _hour_fetch(self, batch):
+        if "open-api-vst.bingx.com" in str(getattr(self.api, "base", "")):
+            return hour_live.market_fetch(batch)
+        return self.api.gather_public(batch, timeout=6.0) if hasattr(self.api, "gather_public") else [(p, e, self.api.public(p, e)) for p, e in batch]
+
+    def _hour_symbols(self) -> List[str]:
+        return list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in list(self.open.values()) if hour_live.is_hour(p.set_id)]))
+
+    def _frame_loop(self, frame: Any) -> None:
+        while not self._hist_stop:
+            try:
+                frame.tick(self._hour_symbols())
+            except Exception:
+                frame.phase = "error"
+                self.last_error = traceback.format_exc()[-300:]
+                if hasattr(self.api, "err"):
+                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[-200:]}")
+                time.sleep(20.0)
+            time.sleep(0.2)                                                 # between candles a tick only looks at the clock: up to a second of every entry was this wait
+
+    def _hour_loop(self) -> None:
+        threads: Dict[int, threading.Thread] = {}
+        while not self._hist_stop:
+            try:
+                self.hours.configure(hour_live.for_account((getattr(self, "overlay", None) or {}).get("hourSets"), self.equity, self.hours.levels), cost_as_frac(self.position_cost_pct))
+                for tf, frame in self.hours.frames.items():
+                    if frame.book.enabled and not (tf in threads and threads[tf].is_alive()):       # each frame on its own thread: a long history of one never holds another's candle
+                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{tf}m", daemon=True)
+                        threads[tf].start()
+                if self.hours.book.enabled:                                 # after the frames' threads: at a start the years of the hour would hold every one of them
+                    self.hours.tick(self._hour_symbols())
+            except Exception:
+                self.hours.phase = "error"
+                self.last_error = traceback.format_exc()[-300:]
+                if hasattr(self.api, "err"):
+                    self.api.err.write("hour", msg=self.last_error[-220:])
+                time.sleep(20.0)
+            time.sleep(2.0)
+
+    def mirror_note(self, due: Any = (), opened: str = "") -> None:
+        """Counts what live mirrored of Exec: an order due in a minute that never opened is `notMirrored` with its reason (`notMirroredWhy`), counted once however long it stayed due and
+        taken back when it opens later; never dropped silently."""
+        missed, why = self.__dict__.setdefault("_mirror_missed", {}), self.__dict__.setdefault("_no_entry", {})
+        minute = int(time.time() // 60)
+        at, waiting = self.__dict__.get("_mirror_due", (minute, set()))
+        if at != minute:
+            for key in waiting - set(missed):
+                missed[key] = why.get(key, "entries blocked")
+                self._exec_inc("notMirrored")
+                self._exec_inc(f"why:{missed[key]}")
+            for old in list(missed)[:-2000]:
+                del missed[old]
+            for old in list(why)[:-2000]:
+                del why[old]
+            waiting = set()
+        waiting |= set(due)
+        if opened:
+            waiting.discard(opened)
+            self._exec_inc("mirrored")
+            if opened in missed:
+                self._exec_inc("notMirrored", -1)
+                self._exec_inc(f"why:{missed.pop(opened)}", -1)
+        self._mirror_due = (minute, waiting)
+
+    def place_together(self, rows: List[Tuple[float, str, int, str, str]]) -> int:
+        """Open the due orders of one candle together: `place` runs for each in a worker of its own, only one of them at a time; while one waits for the venue the next one goes on, and orders
+        that wait at the same moment share a request (order_group.Together). Every rule of `place` is asked as before, one after another."""
+        waiting, opened, api = collections.deque(rows), [], self.api
+        self.books_ahead([r[1] for r in rows if time.time() >= self.cooldown.get(r[1], 0)])
+        self._together = set()
+
+        def work() -> None:
+            while waiting and not self.entries_blocked():
+                if float(self.available or 0) <= 0 or time.time() < self.cooldown.get("__book__", 0):
+                    return
+                conf, s, d, why, set_id = waiting.popleft()
+                self.place(s, d, why, conf, set_id)
+                key = self.position_key(s, "LONG" if d > 0 else "SHORT", set_id)
+                if key in self.open:
+                    opened.append(key)
+                    if hour_live.is_hour(set_id):
+                        self.hours.take(s, set_id)       # one position per bundle: closed again inside the hour's window it does not reopen
+                    self.mirror_note(opened=key)
+
+        self.api = group = order_group.Together(api, int(api.ENTRY_BATCH))
+        try:
+            group.run(work, len(rows))
+        finally:
+            self.api = api
+            self._together = set()
+        return len(opened)
 
     def maybe_entries(self) -> None:
         if self.halted:
@@ -6833,6 +7707,8 @@ class Pulse:
         axis_rows = paper or rows
         allow, reasons, metrics = self.coord.gate(axis_rows, self.coord.net_streak(axis_rows), intern=intern_metrics)
         if self.entries_blocked():
+            if self.mirrors_exec():
+                self.mirror_note(due=self.hour_candidates())      # due while no entry is allowed: counted, never dropped silently
             self.priority_controls()
             return
         # Set Axis capacity is per Set/lane in _scope_pick, never a cross-Set cap.
@@ -6845,6 +7721,9 @@ class Pulse:
             # indication and general scores (60-bar windows, a forming minute, regime and outbreak terms) never saw those
             # tapes; entering on them traded positions no Set was validated on.
             best = self.set_entry_candidates()
+            if self.mirrors_exec():
+                best = {**best, **self.hour_candidates()}
+                self.mirror_note(due=best)
         elif self.strat_ind and bool(self.indications.settings.get("enabled")):
             for s in SYMBOLS:
                 if s in self.open:
@@ -6904,8 +7783,8 @@ class Pulse:
             self.maybe_block_adds()
             self.maybe_dca_adds()
             return
-        n_l = sum(1 for _, _, d, _ in ranked if d > 0)
-        n_s = sum(1 for _, _, d, _ in ranked if d < 0)
+        n_l = sum(1 for r in ranked if r[2] > 0)
+        n_s = sum(1 for r in ranked if r[2] < 0)
         prefer = -1 if n_s >= n_l + 3 else (1 if n_l >= n_s + 3 else 0)
         if prefer:
             ranked = [r for r in ranked if r[2] == prefer] + [r for r in ranked if r[2] != prefer]
@@ -6923,16 +7802,24 @@ class Pulse:
         # Yield between slow synchronous venue placements so the next cycle can
         # manage held positions. Eligible candidates remain available next cycle.
         entry_deadline = time.monotonic() + max(0.05, SCAN_S)
-        for conf, s, d, why in ranked:
+        if self.mirrors_exec() and MAX_OPEN <= 0 and self.avail_notional() >= 8 and int(getattr(self.api, "ENTRY_BATCH", 0) or 0) > 1 and sum(len(r) > 4 for r in ranked) > 1:
+            self.place_together([r for r in ranked if len(r) > 4][:ENTRY_GROUP])
+            ranked = []
+        for at, (conf, s, d, why, *set_id) in enumerate(ranked):
             if self.entries_blocked():
                 break
+            self.books_ahead([row[1] for row in ranked[at:at + 40] if time.time() >= self.cooldown.get(row[1], 0)])
             if float(self.available or 0) <= 0 or time.time() < self.cooldown.get("__book__", 0):
                 break
             # the pack is the signal's own (place() reads it from the reason): a signal never borrows another pack's Sets
             before = len(self.open)
-            self.place(s, d, why, conf)
+            self.place(s, d, why, conf, *set_id)
             if len(self.open) > before:
                 placed += 1
+                if set_id:
+                    if hour_live.is_hour(set_id[0]):
+                        self.hours.take(s, set_id[0])       # one position per bundle: closed again inside the hour's window it does not reopen
+                    self.mirror_note(opened=self.position_key(s, "LONG" if d > 0 else "SHORT", set_id[0]))
             else:
                 skipped += 1
             room = self.avail_notional()
@@ -7003,7 +7890,7 @@ class Pulse:
             pos.entry_fee_usdt = pos.base_entry_fee_usdt = fee
             pos.fee_source = ("reported-fee" if source == "reported-fee" else
                               "configured-estimate" if source == "configured-estimate" else "exchange-rate-estimate")
-            if self.tracked_position(pos.symbol, pos.side) is pos and self.save_open_book() and str(row.get("status") or "").upper() in ("FILLED", "CANCELED", "CANCELLED", "EXPIRED"):
+            if self.is_open(pos) and self.save_open_book() and str(row.get("status") or "").upper() in ("FILLED", "CANCELED", "CANCELLED", "EXPIRED"):
                 relate.release(cid)
             return True
         return False
@@ -7062,64 +7949,47 @@ class Pulse:
             self.recon_ok = False
             self.recon_detail = f"adopt {(r.get('msg') or r.get('code'))}"[:120]
             return
-        rows = r.get("data") or []
-        if not isinstance(rows, list):
+        live_rows = venue_position_rows(r.get("data"))
+        if live_rows is None:
+            self.recon_ok = False
+            self.recon_detail = "adopt invalid positions"
             return
         # A terminal, unfilled request frees its original side. Unknown
         # requests remain reserved to avoid resubmitting on the same slot.
         pending = self.__dict__.get("exec_intents", {})
         for cid, intent in list(pending.items()):
-            if self.tracked_position(intent["symbol"], intent["side"]):
+            if self.intent_booked(cid, intent):
                 self.clear_exec_intent(cid)
                 continue
             if time.time() - intent["at"] < 2.0:
                 continue
-            row = self.confirmed_order({}, intent["symbol"], cid)
+            row = self.sent_order(intent["symbol"], cid, float(intent["at"]))
             if executed_qty(row) == 0:
                 self.clear_exec_intent(cid)
-        live_n = 0
-        for p in rows:
-            try:
-                if abs(float(p.get("positionAmt") or p.get("availableAmt") or 0)) > 1e-12:
-                    live_n += 1
-            except Exception:
-                pass
-        if live_n == 0 and self.open:
+        if not live_rows and self.open:
             # an empty list can be lag or a rate limit: only the third empty pass in a row, and only a position the
             # direction-aware check confirms flat, leaves the book
             self._adopt_empty_n = int(getattr(self, "_adopt_empty_n", 0) or 0) + 1
             if self._adopt_empty_n >= 3:
                 for pos in list(self.open.values()):
-                    sym = pos.symbol
                     if pos and pos.close_pending:
                         self.settle_pending_close(pos)
                         continue
                     if not pos or time.time() - float(pos.opened_at or 0) < 180.0 or not self._exchange_flat(pos):
                         continue
                     if self.close_from_venue(pos, "stale"):
-                        self.cooldown[sym] = time.time() + 90.0
+                        self.rest_position_slot(pos, 90.0)
                         continue
                     self.drop_ghost(pos, 'stale')
-                    self.cooldown[sym] = time.time() + 90.0
+                    self.rest_position_slot(pos, 90.0)
                 self.save_open_book()
             log("ADOPT skip empty rest", every=20.0, key="adopt-empty")
             return
         self._adopt_empty_n = 0
         live = set()
         foreign = set()
-        for p in rows:
-            try:
-                amt = float(p.get("positionAmt") or p.get("availableAmt") or 0)
-            except Exception:
-                continue
-            if amt == 0:
-                continue
-            sym = p.get("symbol")
-            if not sym:
-                continue
-            side = (p.get("positionSide") or "").upper() or ("LONG" if amt > 0 else "SHORT")
+        for sym, side, qty, p in live_rows:
             px = float(p.get("avgPrice") or p.get("entryPrice") or self.px.get(sym) or 0)
-            qty = abs(amt)
             ours = self.tracked_position(sym, side)
             live.add(self.position_key(sym, side))
             live_lev = 0
@@ -7127,12 +7997,13 @@ class Pulse:
                 live_lev = int(float(p.get("leverage") or 0))
             except Exception:
                 live_lev = 0
-            tagged = []
-            try:
-                tagged = [o for o in self.our_orders(sym) if str(o.get("positionSide") or "").upper() in (side, "")]
-            except Exception:
-                tagged = []
             owned = bool(ours and getattr(ours, "ours", True) and (ours.client_id and self.cid_ours(ours.client_id) or ours.sl_oid or ours.tp_oid))
+            tagged = []
+            if not owned or not ours.set_id:
+                try:
+                    tagged = [o for o in self.our_orders(sym) if str(o.get("positionSide") or "").upper() in (side, "")]
+                except Exception:
+                    tagged = []
             if not owned and any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                                  for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
                 probe = Position(sym, side, qty, px, time.time(), px, px, px)
@@ -7146,7 +8017,7 @@ class Pulse:
                 for client_id, intent in list(pending.items()):
                     if intent["symbol"] != sym or intent["side"] != side:
                         continue
-                    reply = self.confirmed_order({}, sym, client_id)
+                    reply = self.sent_order(sym, client_id, float(intent["at"]))
                     filled = executed_qty(reply) or 0.0
                     if filled > 0 and abs(filled - qty) <= max(1e-12, qty * 1e-8):
                         recovered_exec = (client_id, intent, reply)
@@ -7164,6 +8035,17 @@ class Pulse:
             except Exception:
                 liq = 0.0
             pid = str(p.get("positionId") or p.get("positionID") or "")
+            if ours is not None and self.in_parts(sym, side):
+                if not self.reconcile_parts(sym, side, qty, liq, pid):
+                    continue
+                ours = None                 # the venue holds more than the parts: the rest is an entry whose answer was lost
+                qty = qty - sum(p.qty for p in self.parts(sym, side))
+                recovered_exec = next(((cid_, intent_, row_) for cid_, intent_ in list(pending.items()) if intent_["symbol"] == sym and intent_["side"] == side
+                                       for row_ in (self.sent_order(sym, cid_, float(intent_["at"])),)
+                                       if abs((executed_qty(row_) or 0.0) - qty) <= max(1e-12, qty * 1e-8)), None)
+                if recovered_exec is None:
+                    self.last_error = f"unattributed position increase ignored: {sym} {side}; waiting for exact own fills"
+                    continue
             if ours is not None:
                 if ours.close_pending:
                     self.settle_pending_close(ours)
@@ -7225,7 +8107,8 @@ class Pulse:
                 cost_pct=self.position_cost_pct, tp_cost_ratio=self.tp_cost_ratio,
             )
             rec_id = str(track.get("set_id") or "")
-            rec_set = (getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
+            rec_set = ((getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
+                       or hour_live.state_of(rec_id, SetState))
             rec_trail_id = ""
             if rec_set is not None:
                 # a recovered Set position keeps its own lane: the Set's levels (set_engine.lane_fracs) and its own trailing
@@ -7287,12 +8170,13 @@ class Pulse:
                 if not self._exchange_flat(pos):
                     continue
             if self.close_from_venue(pos, "stale"):
-                self.cooldown[sym] = time.time() + 90.0
+                self.rest_position_slot(pos, 90.0)
                 continue
             self.drop_ghost(pos,'stale')
-            self.cooldown[sym] = time.time() + 90.0
+            self.rest_position_slot(pos, 90.0)
         self.ignored_foreign = len(foreign)
         self.foreign_slots = foreign
+        self.venue_foreign_symbols(max_age=0.0)
         book_slots = {self.position_key(pos.symbol, pos.side) for pos in self.open.values()}
         missing = book_slots - live
         issues = [f"book-only {slot}" for slot in sorted(missing)]
@@ -7306,10 +8190,81 @@ class Pulse:
         )[:160]
         self.save_open_book()
 
+    def shrink_part(self, part: Position, less: float, price: Optional[float]) -> None:
+        """Another order closed `less` of this part (at `price`, None = not known): the book holds what is left, and its stop and target are placed anew for that quantity."""
+        part.exit_price_estimated = part.exit_price_estimated or price is None
+        part.close_filled_qty += less
+        part.close_filled_value += less * (price or self.px.get(part.symbol) or part.entry)
+        part.qty -= less
+        self.save_open_book()
+        log(f"PART {part.symbol} {part.side} keeps {part.qty:g}: another order closed {less:g}")
+
+    def settle_sibling_fills(self, sym: str, side: str, venue_qty: float, tol: float) -> None:
+        """Several parts are open and the venue holds less: the left-over stop or target of a part that closed took another part's quantity. That part is out at that fill, so the
+        others' orders fit what the venue holds again; without this none of them could be moved, and the last one read as closed by hand."""
+        asked = self.__dict__.setdefault("sibling_asked", {})
+        while True:
+            parts = self.parts(sym, side)
+            short = sum(p.qty for p in parts) - venue_qty
+            if len(parts) < 2 or short <= tol or any(p.close_pending for p in parts) or time.time() - asked.get((sym, side), 0.0) < 10.0:
+                return
+            fits = [p for p in parts if p.qty <= short + tol] or [min(parts, key=lambda p: p.qty)]
+            hit = self.sibling_exit(fits[0], fits)
+            if not hit:
+                asked[sym, side] = time.time()            # its orders are read again in ten seconds, not every cycle
+                return
+            kind, price, part = hit
+            if part.qty > short + tol:                           # it lost only some of its quantity
+                self.shrink_part(part, short, price)
+                return
+            log(f"VENUE {kind} {sym} {side} @{price} (an order of another part of ours took it)")
+            self.leave_orders(part, "")
+            self.cancel_controls(sym, side=side, part=part)
+            self.close_pos(part, price, kind, exchange=False)
+
+    def reconcile_parts(self, sym: str, side: str, venue_qty: float, liq: float, position_id: str) -> bool:
+        """execAllSets: the venue holds one position per symbol and side, the book its parts. True when the venue holds more than the parts. A smaller venue
+        quantity is explained by the parts' own stop and target fills only, never spread over them."""
+        for part in self.parts(sym, side):
+            if part.close_pending:
+                self.settle_pending_close(part)
+                continue
+            part.liq = liq if liq > 0 else part.liq
+            part.position_id = position_id or part.position_id
+            if part.close_filled_qty == 0:
+                part.notional = part.qty * part.entry
+        tol = max(1e-12, venue_qty * 1e-8)
+        for part in self.parts(sym, side):
+            if sum(p.qty for p in self.parts(sym, side)) <= venue_qty + tol:
+                break
+            if not part.close_pending:
+                self.close_from_venue(part, "partial-reconcile")
+        self.settle_sibling_fills(sym, side, venue_qty, tol)
+        parts = self.parts(sym, side)
+        held = sum(p.qty for p in parts)
+        if held > venue_qty + tol:
+            if any(p.close_pending for p in parts):
+                return False
+            for part in parts:
+                part.controls_ok = part.ctrl_verified = False
+            self.last_error = f"unattributed position reduction: {sym} {side}; waiting for own fills"
+            waits = self.__dict__.setdefault("short_since", {})
+            since = waits.setdefault(f"{sym}:{side}", time.time())
+            if len(parts) == 1 and time.time() - since >= SHORT_PART_S:
+                # the last part of the side: what the venue holds is what it has. Without this its stop could never move again ("order size must be less than the available amount")
+                hit = self.sibling_exit(parts[0])
+                self.shrink_part(parts[0], held - venue_qty, hit[1] if hit else None)
+                waits.pop(f"{sym}:{side}", None)
+        else:
+            self.__dict__.get("short_since", {}).pop(f"{sym}:{side}", None)
+        return bool(parts) and held < venue_qty - tol
+
     def sync_own_fills(self) -> None:
         """Pull FILLED orders with our tracking id. Ignore everything else. Feed Set live tape."""
         self.did_io = True
-        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 50})
+        # without a start BingX answers with orders of the day before (x02 2026-12-26: the newest was 18 hours old), so no new fill was ever seen here
+        window = {"startTime": int((time.time() - 600) * 1000)} if getattr(self.api, "LISTS_FIRED_ORDERS", False) else {}
+        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 500 if window else 50, **window})
         data = r.get("data") or {}
         orders = data.get("orders") if isinstance(data, dict) else data
         if not isinstance(orders, list) or not orders:
@@ -7357,7 +8312,7 @@ class Pulse:
                 if status != "PARTIALLY_FILLED":
                     self.seen_fill_cids.add(cid)
                 if full:
-                    self.cancel_controls(held.symbol, side=held.side)
+                    self.cancel_controls(held.symbol, side=held.side, part=held)
                     self.close_pos(held, px, why, exchange=False)
                 n += 1
                 continue
@@ -7369,17 +8324,22 @@ class Pulse:
         if n:
             log(f"SYNC fills {n} ours", every=30.0, key="sync-fills", quiet=True)
 
+    def listed(self, names) -> List[str]:
+        """The symbols this venue trades. Asking for another one is an error each time, and five of them close the whole request path for 15 minutes (x02, 2026-12-25: ICP, all candles)."""
+        return [s for s in names if s in self.contracts or not self.contracts]
+
     def set_leverage(self) -> None:
         """Actively keep every desk symbol at its target leverage (exchange max, or the pulse leverage when max is off)."""
         self._load_lev_file()
         if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
             return
-        need = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max]
+        names = self.listed(SYMBOLS)
+        need = [s for s in names if (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
         if not need:
             now = time.time()
-            if now - getattr(self, "_lev_rot_ts", 0) > 90 and SYMBOLS:
+            if now - getattr(self, "_lev_rot_ts", 0) > 90 and names:
                 self._lev_rot_ts = now
-                rot = SYMBOLS[int(now / 90) % len(SYMBOLS)]
+                rot = names[int(now / 90) % len(names)]
                 self.ensure_max_leverage(rot, force=True)
             return
         for s in need[:12]:
@@ -7474,7 +8434,7 @@ class Pulse:
         fam = cov.get("families") or {}
         self.record_test(
             "qa-set-grid",
-            bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
+            self.hours_alone(cov) or bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
             f"n={cov.get('product')} fam={fam} trails={cov.get('trails')}",
         )
         for name, ok, detail in exit_self_test():
@@ -7531,9 +8491,9 @@ class Pulse:
             "running": not self.halted,
             "mode": _mode_label(),
             "connection": CONN_SHORT,
-            "connType": ("bybit-demo" if "x02" in CONN_SHORT else "bybit") if IS_BYBIT else ("vst" if "x02" in CONN_SHORT else "live"),
-            "unit": "USDT" if IS_BYBIT else ("VST" if "x02" in CONN_SHORT else "USDT"),
-            "exchange": ("Bybit demo" if "x02" in CONN_SHORT else "Bybit") if IS_BYBIT else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
+            "connType": VENUE.type if VENUE else ("vst" if "x02" in CONN_SHORT else "live"),
+            "unit": "USDT" if VENUE else ("VST" if "x02" in CONN_SHORT else "USDT"),
+            "exchange": VENUE.label if VENUE else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
             "startedAt": self.started,
             "now": time.time(),
             "uptimeS": age,
@@ -7601,6 +8561,7 @@ class Pulse:
             "variants": self.variants.snapshot(),
             "sets": self.sets.snapshot_cached() if hasattr(self.sets, "snapshot_cached") else self.sets.snapshot(),
             "execution": self.execution_snapshot(),
+            "hourSets": self.hours.report() if getattr(self, "hours", None) is not None else {},
             "exits": self.exits.snapshot(),
             "indications": self.indications.snapshot(),
             "dca": self.dca.snapshot(),
@@ -7781,7 +8742,7 @@ class Pulse:
                 "open": len(self.open),
                 "ok": sum(1 for p in self.open.values() if p.controls_ok and not self.missing_controls(p)),
                 "missing": sum(1 for p in self.open.values() if self.missing_controls(p)),
-                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and p.sec_tp_oid and not self.missing_controls(p)),
+                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and not self.missing_controls(p)),
                 "undercovered": sum(1 for p in self.open.values() if p.ctrl_undercovered),
             },
             "recon": {"ok": self.recon_ok, "detail": self.recon_detail},
@@ -8100,7 +9061,7 @@ class Pulse:
                 self.available = held_avail
         else:
             self.record_test("qa-size-min", True, "no btc px")
-        miss = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) <= 0]
+        miss = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and int(self.lev_map.get(s) or 0) <= 0]
         self.record_test("qa-lev-each", not miss or self.cycle < max(400, len(SYMBOLS)), f"missing={len(miss)} map={len(self.lev_map)}")
 
         occ = {}
@@ -8186,7 +9147,7 @@ class Pulse:
         fam = cov.get("families") or {}
         self.record_test(
             "qa-set-cover",
-            bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
+            self.hours_alone(cov) or bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
             f"n={cov.get('product')} fam={fam} sl={cov.get('slCover')} tr={cov.get('trailCover')}",
         )
         real_g = next((x for x in getattr(self.sets, "sets", {}).values() if x.pack == "general" and x.kind == "base" and x.step == 8 and abs(float(x.sl_ratio) - 1.0) < 1e-9), None)
@@ -8371,6 +9332,9 @@ class Pulse:
         # universe keeps no bars, so its old trades leave every Set's tape and its memory is freed
         hist_universe = list(dict.fromkeys(list(SYMBOLS) + [p.symbol for p in self.open.values()]))
         self.sets.trim_bars(hist_universe)
+        if not self.sets.sets and self.hours_alone({}):
+            self.sets.progress.detail = "no one-minute Sets"            # 80 symbols x 9,150 minutes and a refresh every two minutes for nothing
+            return
         for s in hist_universe:
             # The exchange history (REST) is the Set history and the fetch below keeps it current. The 1m rows built from
             # live ticks (zero volume, sampled highs and lows) are only a bootstrap for a symbol that has no history yet,
@@ -8585,6 +9549,7 @@ class Pulse:
         warm.start()
         hist = threading.Thread(target=self._hist_loop, name="hist-1m", daemon=True)
         hist.start()
+        threading.Thread(target=self._hour_loop, name="hour-sets", daemon=True).start()
         ctrl = threading.Thread(target=self._ctrl_watch_loop, name="ctrl-watch", daemon=True)
         ctrl.start()
         self.cycle_busy = False
@@ -8625,20 +9590,29 @@ class Pulse:
                 self._stats_force = True
 
 
+def read_account(api: Any, mode: str) -> Tuple[str, bool]:
+    """What is wrong with the account behind the key (conn_guard.account_problem), read from the venue."""
+    try:
+        return account_problem(mode, api.get("/openApi/swap/v1/positionSide/dual"), api.get("/openApi/swap/v2/user/balance"), "USDT" if VENUE else "VST")
+    except Exception:
+        return "", False
+
+
 def make_api(conn: str, key: str, secret: str, base: str):
-    """The venue client of a connection: bybit-* talks to Bybit V5 (bybit_fast), everything else to BingX."""
+    """The venue client of a connection (venues.VENUES), everything else is BingX."""
     base, _mode = resolve_base(conn, env_base=base)
-    if str(conn).startswith("bybit-"):
-        from bybit_fast import FastBybit
-        return FastBybit(key, secret, ErrorLog(ERR_PATH), base=base)
+    venue = VENUES.get(conn)
+    if venue:
+        # OrangeX has no way to read the position mode before the first position: the operator states it with the key
+        known = {"hedge_confirmed": connection_field("hedge_confirmed").lower() in ("1", "true", "yes")} if venue.type == "orangex" else {}
+        return getattr(venue.load(), venue.client)(key, secret, ErrorLog(ERR_PATH), base=base, **known)
     return FastBingX(key, secret, ErrorLog(ERR_PATH), base=base)
 
 
 def load_contracts(want: Optional[set] = None) -> Dict[str, Contract]:
-    if IS_BYBIT:
-        from bybit_fast import fetch_contract_rows
-        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"])
-                for c in fetch_contract_rows(BASE, want)}
+    if VENUE:
+        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"], fee_rate(c.get("maker")), fee_rate(c.get("taker")))
+                for c in VENUE.load().fetch_contract_rows(BASE, want)}
     url = BASE + "/openApi/swap/v2/quote/contracts"
     with urllib.request.urlopen(url, timeout=15) as r:
         data = json.loads(r.read().decode()).get("data") or []
@@ -8707,7 +9681,17 @@ def main() -> None:
     except ConnGuardError as exc:
         raise SystemExit(f"refusing to start: {exc}")
     api = make_api(CONN_SHORT, key, secret, BASE)
-    Pulse(api, load_contracts()).run()
+    for wait in (1.0, 3.0, 8.0, 15.0, 0.0):
+        problem, known = read_account(api, _mode)
+        if known or problem:
+            break
+        time.sleep(wait)
+    if problem:
+        raise SystemExit(f"refusing to start {CONN_SHORT}: {problem}")
+    log(f"ACCOUNT {CONN_SHORT} {_mode}: " + ("hedge mode, wallet matches" if known else "not readable yet; no entries until it is"))
+    pulse = Pulse(api, load_contracts())
+    pulse.account_state = (_mode, problem, known, time.time())
+    pulse.run()
 
 
 if __name__ == "__main__":

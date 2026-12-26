@@ -405,7 +405,10 @@ def context_requirement(overlay):
     book = SetBook()
     book.load(overlay)
     count = book.history_bars()
-    if count > 72 * 60:
+    # 72 h of evidence. The Auto floor trains on exactly that (owner 2026-12-19) and also needs its one-hour margin and the indicator
+    # warm-up in front of it, so that fixed context is allowed on top; any longer lookback is still refused.
+    import auto_set_pf
+    if count > max(72 * 60, (auto_set_pf.TRAINING_HOURS + 1) * 60 + int(getattr(book, "warmup", 0))) or auto_set_pf.TRAINING_HOURS > 72:
         raise ValueError(f"test history requires {count} minutes including earlier stage context and warmup; exceeds 72 hours")
     return count
 
@@ -666,6 +669,8 @@ def main(argv=None):
     ap.add_argument("--heartbeat-seconds", type=float, default=60)
     ap.add_argument("--history-hours", type=int,
                     help="evaluation hours; earlier stage context and warmup must fit the 72h test budget")
+    ap.add_argument("--preserve-strategy-grid", action="store_true",
+                    help="use the supplied overlay's step bounds and range switches")
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--max-active", type=int, help="lower the native position cap for this demo session")
     ap.add_argument("--max-entry-orders", type=int, help="maximum entry orders dispatched over the entire session")
@@ -673,8 +678,8 @@ def main(argv=None):
     ap.add_argument('--allow-foreign-symbols',action='store_true',
                     help='allow other positions/orders outside a deliberately disjoint selected universe')
     args = ap.parse_args(argv)
-    if not 0 < args.minutes <= 30 or not 0 < args.warmup_minutes <= 60 or not 0 < args.cleanup_seconds <= 600:
-        ap.error("observation<=30min, warmup<=60min and cleanup<=600s must be positive")
+    if not 0 < args.minutes <= 60 or not 0 < args.warmup_minutes <= 60 or not 0 < args.cleanup_seconds <= 600:
+        ap.error("observation<=60min, warmup<=60min and cleanup<=600s must be positive")
     if not 15 <= args.heartbeat_seconds <= 300:
         ap.error('heartbeat must be between15 and300 seconds')
     if args.max_entry_orders is not None and args.max_entry_orders < 1:
@@ -726,7 +731,7 @@ def main(argv=None):
     os.environ["PULSE_BASE"] = HOST
     sys.path.insert(0, str(ROOT / "server/pulse"))
     import pulse_trader as pt
-    if pt.CONN_SHORT != CONN or pt.IS_BYBIT or pt.BASE != HOST:
+    if pt.CONN_SHORT != CONN or pt.VENUE or pt.BASE != HOST:
         raise RuntimeError('native module does not match the fixed VST identity')
     relocate_runtime(pt, state, tag)
     pt.connection_field = lambda field: str(credentials.get(field, ""))
@@ -759,6 +764,8 @@ def main(argv=None):
     watchdog_stop = threading.Event()
     watchdog_reason = [None]
     next_capture = [0.0]
+    active_cycle_ms, active_gap_ms = [], []
+    last_active_start = [None]
     def cycle():
         now = time.monotonic()
         reason = end_reason(journal.phase, now, warming_since + args.warmup_minutes*60,
@@ -766,8 +773,10 @@ def main(argv=None):
                             (args.out / 'STOP_SESSION').exists())
         if reason:
             raise SessionEnd(reason)
-        if pulse.ignored_foreign and not args.allow_foreign_symbols:
-            raise SessionEnd('foreign account position detected during session')
+        if pulse.ignored_foreign:
+            foreign_symbols = {slot.split(":", 1)[0] for slot in getattr(pulse, "foreign_slots", ())}
+            if not args.allow_foreign_symbols or foreign_symbols.intersection(symbols):
+                raise SessionEnd('foreign position detected in the session scope')
         if journal.phase == "warming":
             if (native_admission_ready(pulse) if args.admission=='native' else ready(pulse, symbols, required_history, time.time())):
                 if args.max_active is not None and pt.MAX_OPEN != args.max_active:
@@ -784,8 +793,15 @@ def main(argv=None):
                 save()
             elif now - warming_since >= args.warmup_minutes * 60:
                 raise SessionEnd("readiness deadline")
+        started = time.monotonic()
+        if journal.phase == "active":
+            if last_active_start[0] is not None:
+                active_gap_ms.append((started - last_active_start[0]) * 1000)
+            last_active_start[0] = started
         original_cycle()
         finished = time.monotonic()
+        if journal.phase == "active":
+            active_cycle_ms.append((finished - started) * 1000)
         # Also check synchronously: a long GIL-holding operation may delay the
         # watcher thread. It must not erase its own stale heartbeat on return.
         reason = end_reason(journal.phase, finished, warming_since + args.warmup_minutes*60,
@@ -863,6 +879,13 @@ def main(argv=None):
         report["activeEndedAt"] = time.time()
         report["entryOrdersDispatched"] = journal.entry_orders
         report['watchdogReason'] = watchdog_reason[0]
+        report["activeLatencyMs"] = {
+            key: {"samples": len(values), **{
+                label: round(values[math.ceil(len(values) * fraction) - 1], 3)
+                for label, fraction in (("p50", .50), ("p95", .95), ("max", 1.0)) if values
+            }}
+            for key, values in (("work", sorted(active_cycle_ms)), ("cycleSpacing", sorted(active_gap_ms)))
+        }
         pulse._hist_stop = pulse._warm_stop = True
         Path(pt.STOP_PATH).touch()
         try:

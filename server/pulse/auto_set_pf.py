@@ -6,10 +6,33 @@ import math
 from array import array
 from typing import Iterable, Iterator, Sequence
 
-TRAINING_HOURS = 48
-REFIT_SECONDS = 3600
+import fastcore
+
+TRAINING_HOURS = 72
+REFIT_SECONDS = 8 * 3600
 DEFAULT_MIN_ADMITTED = 20
+RATIO_MIN, RATIO_MAX, RATIO_DEFAULT = 1, 10, 4
+STAGE_INCREASE_DEFAULT = 1.0      # factor: every later stage raises the part above 1 by factor x 10 %
 DEFAULT_FALLBACKS = {"minimal": 1.24, "short": 1.42}
+
+
+def ratio_of(value) -> int:
+    """minPfRatio: a whole number 1 .. 10; anything else is off (0). Low = more orders at a lower PF, high = fewer orders at a higher PF."""
+    try:
+        ratio = float(value)
+    except (TypeError, ValueError):
+        return 0
+    return int(ratio) if ratio == int(ratio if math.isfinite(ratio) else 0) and RATIO_MIN <= ratio <= RATIO_MAX else 0
+
+
+def ratio_floor(tp_pct: float, ratio: float) -> float:
+    """The Base-stage minimum PF of a TP distance (percent of price), CTS-K-N's baseMinPfFromTakeProfit: 1 + ratio / 10 x TP %. Ratio 4: 1.08 at 0.2 %."""
+    return min(10.0, max(1.0, round(1.0 + ratio / 10.0 * tp_pct + 2.220446049250313e-16, 4)))
+
+
+def ratio_orders_factor(ratio: float) -> float:
+    """The same ratio for the Auto choice: how much the share of admitted orders weighs against the PF (1 -> 0.9, 4 -> 0.6, 10 -> 0 = the PF alone)."""
+    return round((RATIO_MAX - ratio) / 10.0, 4)
 
 
 def training_window(now: float) -> tuple[float, float]:
@@ -50,25 +73,48 @@ class RollingFloors:
 
     def __init__(self, closes: Sequence[float], entries: Sequence[float], nets: Sequence[float],
                  previous: int, min_admitted: int, fallback: float, candidates: Sequence[float],
-                 tolerance: float, orders_factor: float) -> None:
+                 tolerance: float, orders_factor: float, refit_every: int = 0) -> None:
         self.closes = array("d")
         self._entry_pfs = array("d")
         self._net_returns = array("d")
-        for close, entry_pf, net in dated_observations(closes, entries, nets, previous, -math.inf, math.inf):
-            self.closes.append(close)
-            self._entry_pfs.append(entry_pf)
-            self._net_returns.append(net)
+        if fastcore.lib is not None and previous >= 1:
+            columns = (x if isinstance(x, array) and x.typecode == "d" else array("d", x) for x in (closes, entries, nets))
+            for column, packed in zip((self.closes, self._entry_pfs, self._net_returns), fastcore.lib.dated(*columns, previous)):
+                column.frombytes(packed)
+        else:
+            for close, entry_pf, net in dated_observations(closes, entries, nets, previous, -math.inf, math.inf):
+                self.closes.append(close)
+                self._entry_pfs.append(entry_pf)
+                self._net_returns.append(net)
         self.fallback = fallback
         self.options = min_admitted, fallback, tuple(candidates), tolerance, orders_factor
-        self._fit: dict[float, float | None] = {}
+        self._fit: dict[tuple[int, int], float | None] = {}
+        # minPfSetAutoEvery: 0 = refit every hour (the earlier behaviour). Above 0 the Set is fitted once it has enough samples for two folds, then
+        # only after that many NEW closed samples: the fit sits on an anchor index that depends on the data alone (never on the order of calls).
+        self.refit_every = max(0, int(refit_every))
+        self._anchored: dict[int, float | None] = {}
+        self.fits = 0
 
     def learned(self, when: float) -> float | None:
         lower, upper = training_window(when)
-        if upper not in self._fit:
-            start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        if self.refit_every:
+            end = bisect_left(self.closes, upper)
+            first = 2 * max(3, (self.options[0] + 1) // 2)
+            if end < first:
+                return None
+            anchor = first + ((end - first) // self.refit_every) * self.refit_every
+            if anchor not in self._anchored:
+                lo = bisect_left(self.closes, self.closes[anchor - 1] - TRAINING_HOURS * 3600)
+                pairs = zip(memoryview(self._entry_pfs)[lo:anchor], memoryview(self._net_returns)[lo:anchor])
+                self._anchored[anchor] = _fit(pairs, anchor - lo, *self.options)
+                self.fits += 1
+            return self._anchored[anchor]
+        start, end = bisect_left(self.closes, lower), bisect_left(self.closes, upper)
+        if (start, end) not in self._fit:      # same samples as an earlier hour = same fit: nothing changed, nothing recomputed
             pairs = zip(memoryview(self._entry_pfs)[start:end], memoryview(self._net_returns)[start:end])
-            self._fit[upper] = _fit(pairs, end - start, *self.options)
-        return self._fit[upper]
+            self._fit[(start, end)] = _fit(pairs, end - start, *self.options)
+            self.fits += 1
+        return self._fit[(start, end)]
 
     def at(self, when: float) -> float:
         learned = self.learned(when)

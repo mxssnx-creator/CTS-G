@@ -77,15 +77,18 @@ def restored_book_drops_a_position_only_when_two_reads_agree():
     other = {"symbol": "OTHER-USDT", "positionSide": "LONG", "positionAmt": "1"}
     mine = {"symbol": "A-USDT", "positionSide": "LONG", "positionAmt": "1"}
     oneway = {"symbol": "A-USDT", "positionSide": "BOTH", "positionAmt": "-2"}
+    hedge_short = {"symbol": "A-USDT", "positionSide": "SHORT", "positionAmt": "2"}
     lag = run([other], [other, mine], [("A-USDT", "LONG")])                  # the second read lists it: kept
     gone = run([other], [other], [("A-USDT", "LONG")])                       # two reads agree: dropped
     held = run([other, mine], [other, mine], [("A-USDT", "LONG")])           # listed: kept
     both = run([oneway], [oneway], [("A-USDT", "SHORT")])                    # one-way mode: the sign of the amount is the side
     empty = run([], [], [("A-USDT", "LONG")])                                # two empty reads: the account is flat, the ghost is dropped
     empty_lag = run([], [mine], [("A-USDT", "LONG")])                        # an empty first read that the second read contradicts: kept
-    ok = lag == ["A-USDT"] and gone == [] and held == ["A-USDT"] and both == ["A-USDT"] and empty == [] and empty_lag == ["A-USDT"]
+    hedge_lag = run([], [hedge_short], [("A-USDT", "SHORT")])
+    ok = (lag == ["A-USDT"] and gone == [] and held == ["A-USDT"] and both == ["A-USDT"]
+          and empty == [] and empty_lag == ["A-USDT"] and hedge_lag == ["A-USDT"])
     return ok, (f"lagging read kept={lag}, two reads agree dropped={gone}, listed kept={held}, one-way short kept={both}, "
-                f"two empty reads dropped={empty == []}, empty then listed kept={empty_lag}")
+                f"two empty reads dropped={empty == []}, empty then listed kept={empty_lag}, hedge short kept={hedge_lag}")
 
 
 def cycles_start_at_least_scan_apart():
@@ -267,6 +270,10 @@ class _StubExchange:
         self.requested = requested
 
     def get(self, path, extra=None):
+        if path.endswith("/user/positions"):
+            return {"code": 0, "data": []}
+        if path.endswith("/trade/openOrders"):
+            return {"code": 0, "data": {"orders": []}}
         return {"code": 0, "data": {"balance": {"equity": "100", "availableMargin": "50"}, "maxLongLeverage": "150",
                                     "maxShortLeverage": "150", "longLeverage": "150", "shortLeverage": "150"}}
 
@@ -1161,17 +1168,19 @@ class _LostAnswerVenue(_StubExchange):
 
 
 def _isolated(fn):
-    saved = (pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.dump_cts_settings)
+    saved = (pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.MANUAL_REST_PATH, pt.EXEC_INTENTS_PATH, pt.dump_cts_settings)
     with tempfile.TemporaryDirectory() as td:
         pt.BLOCK_PATH = os.path.join(td, "block.json")
         pt.LEV_PATH = os.path.join(td, "lev.json")
         pt.OPEN_PATH = os.path.join(td, "open.json")
         pt.TRADES_PATH = os.path.join(td, "trades.jsonl")      # no closes carried over from another check
+        pt.MANUAL_REST_PATH = os.path.join(td, "manual-rest.json")   # parallel workers share the runtime directory: another check's rest held this one's entries
+        pt.EXEC_INTENTS_PATH = os.path.join(td, "exec-intents.json")
         pt.dump_cts_settings = lambda: {}
         try:
             return fn()
         finally:
-            pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.dump_cts_settings = saved
+            pt.BLOCK_PATH, pt.LEV_PATH, pt.OPEN_PATH, pt.TRADES_PATH, pt.MANUAL_REST_PATH, pt.EXEC_INTENTS_PATH, pt.dump_cts_settings = saved
 
 
 def failed_close_keeps_the_position_protected():
@@ -1421,12 +1430,14 @@ def history_growth_retries_failed_or_missing_pages():
         p._hist_tick()
         first = (list(replayed), p.sets._lookback_pending,
                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]))
+        retained_a = p.sets._hist_rows.get("A-USDT")
         p.api.failure = None
         p.sets.last_run = 0.0
         replayed.clear()
         p._hist_tick()
         second = (list(replayed), p.sets._lookback_pending,
-                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]))
+                  dict(p.sets._hist_replay_key), len(p.sets.bars["B-USDT"]),
+                  retained_a is not None and p.sets._hist_rows.get("A-USDT") is retained_a)
         return first, second, p.sets.history_bars()
 
     saved, sleep = list(pt.SYMBOLS), pt.time.sleep
@@ -1454,8 +1465,8 @@ def history_growth_retries_failed_or_missing_pages():
     finally:
         pt.SYMBOLS[:], pt.time.sleep = saved, sleep
     ok = (all(first[0] == ["A-USDT"] and first[1] and "B-USDT" not in first[2] and first[3] < target
-              and set(second[0]) == {"A-USDT", "B-USDT"} and not second[1]
-              and set(second[2]) == {"A-USDT", "B-USDT"} and second[3] == target
+              and second[0] == ["B-USDT"] and not second[1]
+              and set(second[2]) == {"A-USDT", "B-USDT"} and second[3] == target and second[4]
               for first, second, target in cases)
           and available == {"A-USDT"} and short_n == 499
           and gap_first == (set(), 119) and gap_second == ({"A-USDT"}, gap_target))
@@ -2391,6 +2402,170 @@ def _entry_budget_case(*, strict, multiple=1.0, carry=False, required_qty=None, 
     return _isolated(run)
 
 
+class _ValueStepVenue(_StubExchange):
+    """Holds only so much value a side at each leverage, as BingX does (101209); `foreign` puts another system's position on the symbol."""
+    STEPS = {150: 0.5, 75: 0.9, 37: 1.5}
+
+    def __init__(self, foreign=False):
+        super().__init__(executed="0.01", requested="0.01")
+        self.leverage, self.foreign, self.sent, self.changed = 150, foreign, [], []
+
+    def get(self, path, extra=None):
+        if path.endswith("/user/positions"):
+            return {"code": 0, "data": [{"symbol": "BTC-USDT", "positionSide": "SHORT", "positionAmt": "5", "avgPrice": "100"}] if self.foreign else []}
+        if path.endswith("/trade/leverage"):
+            most = str(self.STEPS.get(self.leverage, 100.0))
+            return {"code": 0, "data": {"longLeverage": self.leverage, "shortLeverage": self.leverage, "maxLongLeverage": 150, "maxShortLeverage": 150, "maxPositionLongVal": most, "maxPositionShortVal": most}}
+        return super().get(path, extra)
+
+    def post(self, path, body):
+        if path.endswith("/trade/leverage"):
+            self.changed.append((body["side"], body["leverage"]))
+            self.leverage = body["leverage"]
+            return {"code": 0, "data": {}}
+        if path.endswith("/trade/order"):
+            self.sent.append(float(body["quantity"]))
+            if float(body["quantity"]) * 100 > self.STEPS.get(self.leverage, 100.0):
+                return {"code": 101209, "msg": f"The maximum position value for this leverage is {self.STEPS[self.leverage]:g} USDT."}
+        return super().post(path, body)
+
+
+def a_leverage_the_venue_refuses_is_not_asked_every_round():
+    """Found live on x02 (2026-12-25): a side whose position is too large refuses every change of its leverage (101201); asked every 12 s, the 20th answer banned the path for the whole account."""
+    class Refuses(_ValueStepVenue):
+        def post(self, path, body):
+            if path.endswith("/trade/leverage") and body["symbol"] == "BTC-USDT":
+                self.changed.append(body["side"])
+                return {"code": 101201, "msg": "The value of your long position is too large, the leverage must be lower than 1x"}
+            return super().post(path, body)
+
+    def go():
+        venue = Refuses()
+        venue.leverage = 20
+        p = pt.Pulse(venue, {s: pt.Contract(s, 0.001, 0.001, 3, 2, 0.1, 150) for s in ("BTC-USDT", "ETH-USDT")})
+        now, clock = [time.time()], pt.time.time
+        pt.time.time = lambda: now[0]
+        try:
+            for _ in range(40):
+                p.ensure_max_leverage("BTC-USDT", force=True)
+                now[0] += 12
+            first = len(venue.changed)
+            p.ensure_max_leverage("ETH-USDT", force=True)
+            other = venue.changed[first:]
+            now[0], venue.leverage = now[0] + pt.LEVERAGE_REST_S, 20
+            p.ensure_max_leverage("BTC-USDT", force=True)
+            return first, other, len(venue.changed) - first - len(other)
+        finally:
+            pt.time.time = clock
+    got = _isolated(go)
+    return got == (1, [("LONG", 150), ("SHORT", 150)], 1), f"asked in 8 minutes, another symbol, after the rest: {got}"
+
+
+def a_working_stop_is_read_from_the_order_list_and_never_floods():
+    """Found live on x02 (2026-12-25): BingX answers "order not exist" for a WORKING stop; ten parts read on every pass made 20 of those in seconds, which bans the whole order path. The
+    list names a fired order with our id as triggerOrderId; one that fires later is still found, and without the list an id is asked for at most every 30 s."""
+    from bingx_fast import ErrorLog, FastBingX
+    now, listed, single, listing = [1000.0], [], [], {"rows": [{"symbol": "A", "orderId": 77, "triggerOrderId": 1, "status": "FILLED", "avgPrice": "9", "executedQty": "2", "positionSide": "LONG"},
+                                                               {"symbol": "A", "orderId": 3, "triggerOrderId": 0, "status": "CANCELLED", "avgPrice": "0", "executedQty": "0"}], "ok": True}
+    def get(path, e):
+        if path.endswith("allOrders"):
+            listed.append(e["symbol"])
+            return {"code": 0, "data": {"orders": list(listing["rows"])}} if listing["ok"] else {"code": -1, "error": True}
+        single.append(e["orderId"])
+        return {"code": 109421, "msg": "order not exist"}
+    def trader(lists):
+        p = pt.Pulse.__new__(pt.Pulse)
+        p.api = types.SimpleNamespace(get=get, LISTS_FIRED_ORDERS=lists)
+        return p
+    clocks = pt.time.monotonic, pt.time.time
+    pt.time.monotonic = pt.time.time = lambda: now[0]
+    try:
+        p = trader(FastBingX.LISTS_FIRED_ORDERS)
+        got = [p.control_row("A", oid) for oid in ("1", "3", "2", "4", "5")]
+        states = [((r.get("data") or {}).get("order") or {}).get("status") for r in got] == ["FILLED", "CANCELLED", None, None, None]
+        own = got[0]["data"]["order"]["orderId"] == "1" and [r["code"] for r in got[2:]] == [109421] * 3
+        once = listed == ["A"] and not single
+        now[0] += 2
+        listing["rows"].append({"symbol": "A", "orderId": 78, "triggerOrderId": 2, "status": "FILLED", "avgPrice": "8", "executedQty": "2"})
+        later = p.control_row("A", "2")["code"] == 0 and listed == ["A", "A"] and not single
+        listing["ok"] = False
+        now[0] += 2
+        [p.control_row("A", "4") for _ in range(9)]
+        now[0] += 31
+        [p.control_row("A", "4") for _ in range(9)]
+        q = trader(False)
+        [q.control_row("A", "5") for _ in range(9)]
+        slow = single == ["4", "4", "5"]
+        with tempfile.TemporaryDirectory() as d:
+            log = ErrorLog(os.path.join(d, "e.jsonl"))
+            for _ in range(5):
+                log.write("api", code=1, msg="x")
+            now[0] += 9
+            log.write("api", code=1, msg="x")
+            rows = [json.loads(x) for x in open(log.path)]
+    finally:
+        pt.time.monotonic, pt.time.time = clocks
+    counted = [r.get("unwritten") for r in rows] == [None, 4]
+    one = open(pt.__file__).read().count("self.control_row(") == 3
+    return states and own and once and later and slow and counted and one, (f"fired, cancelled and working told apart {states}, under our id {own}, one list for all parts {once}, a later fill is found {later}, "
+                                                                            f"without the list {single}, unwritten counted {counted}, every reader {one}")
+
+
+def an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else():
+    """Found live on x02 (2026-12-25): one "maximum position value for this leverage" closed the order path for every other order (it was read as a rate limit) and 32 due orders
+    waited. The leverage is halved until the side fits, never on a symbol with a foreign position; the books of the next entries are read together."""
+    from bingx_fast import FastBingX
+    def one(foreign):
+        venue = _ValueStepVenue(foreign)
+        p = pt.Pulse(venue, {"BTC-USDT": pt.Contract("BTC-USDT", 0.001, 0.001, 3, 2, 0.1, 150)})
+        try:
+            p.boot_ts, p.halted, p.available, p.equity, p.control_orders = 0.0, False, 100.0, 100.0, False
+            p.size_pct, p.volume_factor, p.size_max, p.strict_size_cap = 1.0, 5.0, 25.0, True
+            p.px["BTC-USDT"] = 100.0
+            p.entry_sense = lambda *a, **k: None
+            p.ensure_max_leverage = lambda *a, **k: 150
+            p.lev_max["BTC-USDT"] = p.lev_map["BTC-USDT"] = 150
+            p.sets.use_historic_gate = False
+            if foreign:                                                # it appears after the entry was decided
+                p.leaves_symbol_alone, real = (lambda s: False if not venue.sent else real(s)), p.leaves_symbol_alone
+            p.place("BTC-USDT", 1, "ind:state:tf_combined:0.60:a2:src", 0.7)
+            got = [x for x in p.open.values()]
+            kept = p.leverage_for(p.contracts["BTC-USDT"]) if not foreign else None
+            rest = p.cooldown.get("BTC-USDT", 0) - pt.time.time()
+            return venue.sent, venue.changed, len(got), kept, rest > 200
+        finally:
+            p.pool.shutdown(wait=True)
+    fits, left = _isolated(lambda: one(False)), _isolated(lambda: one(True))
+    lowered = fits[0] == [0.01, 0.01] and fits[1] == [("LONG", 75), ("SHORT", 75), ("LONG", 37), ("SHORT", 37)] and fits[2] == 1 and fits[3] == 37
+    alone = left[0] == [0.01] and not left[1] and left[2] == 0 and left[4]
+    api = FastBingX.__new__(FastBingX)
+    api.path_cd, api.stats, api.cooldown_until, api.err = {}, {"rl": 0}, 0.0, types.SimpleNamespace(write=lambda *a, **k: None)
+    api._trip("/openApi/swap/v2/trade/order", {"code": 101209, "msg": "The maximum position value for this leverage is 5000 USDT."})
+    open_path = not api.path_cd and not api.cooldown_until
+    api._trip("/openApi/swap/v2/trade/order", {"code": 100410, "msg": "rate limit"})
+    open_path = open_path and bool(api.path_cd)
+    p, asked, single = pt.Pulse.__new__(pt.Pulse), [], []
+    p.entry_slip_limit = lambda _sl: 0.0075
+    row = lambda s: {"code": 0, "data": {"symbol": s, "askPrice": "100", "askQty": "5", "bidPrice": "100", "bidQty": "5"}}
+    p.api = types.SimpleNamespace(gather_public=lambda reqs, timeout=0: (asked.append([e["symbol"] for _, e in reqs]), [(q, e, row(e["symbol"])) for q, e in reqs])[1],
+                                  public=lambda q, e: (single.append(e["symbol"]), row(e["symbol"]))[1])
+    p.books_ahead(["A", "A", "B", "C"])
+    first = [p.book_allows(s, 1, 2.0, 100.0, 0.01)[0] for s in ("A", "A", "B")]
+    together = asked == [["A", "B", "C"]] and not single and all(first)
+    p.book_allows("A", 1, 2.0, 100.0, 0.01)                            # 4 of the 5 shown are taken: read again
+    again = single == ["A"] and p.book_allows("A", -1, 2.0, 100.0, 0.01)[0] and single == ["A"]
+    p._books = {k: (v[0] - 10, *v[1:]) for k, v in p._books.items()}
+    p.book_allows("B", 1, 1.0, 100.0, 0.01)
+    old = single == ["A", "B"]
+    depth = {"asks": [["100.4", "3"], ["100", "1"], ["100.2", "2"]], "bids": [["99", "1"], ["100", "1"], ["96", "9"]]}
+    p.api = types.SimpleNamespace(public=lambda q, e: {"code": 0, "data": depth} if q.endswith("/depth") else {"code": 0, "data": {"askPrice": "100", "askQty": "1", "bidPrice": "100", "bidQty": "1"}})
+    p._books = {}
+    far = p.depth_price("A", 1, 6.0, 100.0), p.depth_price("A", -1, 2.0, 100.0)
+    deep = [p.book_allows("A", d, q, 100.0, 0.01)[0] for d, q in ((1, 6.0), (1, 6.5), (-1, 2.0), (-1, 3.0))] == [True, False, True, False]
+    old = old and deep and far[0][0] and abs(far[0][1] - 1.6 / 600) < 1e-12 and abs(far[1][1] - 0.005) < 1e-12
+    return lowered and alone and open_path and together and again and old, f"lowered {fits}, foreign {left}, order path stays open {open_path}, books together {together}, used up {again}, too old {old}"
+
+
 def strict_entry_budget_survives_set_multipliers_and_block_carry():
     fixed = _entry_budget_case(strict=True, multiple=1.5)
     carried = _entry_budget_case(strict=True, carry=True)
@@ -3200,7 +3375,9 @@ def a_manual_close_rests_only_that_symbol_and_direction():
     def calls(method,name):
         return any(isinstance(n,ast.Call)and isinstance(n.func,ast.Attribute)and n.func.attr==name
                    for n in ast.walk(methods[method]))
-    wired = ("manual_rest_active(getattr(self, \"manual_rest\", {}), sym, \"LONG\" if direction > 0 else \"SHORT\", time.time())" in src
+    manual_check = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'manual_rest_active'
+                       for n in ast.walk(methods['place']))
+    wired = (manual_check
              and calls('adopt_exchange_positions','drop_ghost')and calls('drop_ghost','note_manual_close')
              and calls('reconcile_restored_book','note_manual_close'))
     ok = active == [True, False, False] and not later and off and pruned == 1 and list(expired) == ["Y:LONG"] and list(saved) == ["AAA-USDT:LONG"] and wired
@@ -3884,6 +4061,9 @@ CHECKS = [
     ("trader.fifty-short-histories-bound-refresh", fifty_short_histories_refresh_without_full_repaging),
     ("trader.history-chunks-rotate-fairly", history_chunks_rotate_even_when_many_positions_are_open),
     ("trader.load-governor-keeps-the-set-replay-running-at-the-books-footprint", load_governor_keeps_the_set_replay_running_at_the_books_footprint),
+    ("trader.a-leverage-the-venue-refuses-is-not-asked-every-round", a_leverage_the_venue_refuses_is_not_asked_every_round),
+    ("trader.a-working-stop-is-read-from-the-order-list-and-never-floods", a_working_stop_is_read_from_the_order_list_and_never_floods),
+    ("trader.an-order-over-the-leverages-value-step-lowers-it-and-stops-nothing-else", an_order_over_the_leverages_value_step_lowers_it_and_stops_nothing_else),
     ("trader.thin-book-entry-is-never-sent", thin_book_entry_is_never_sent),
     ("trader.leverage-keeps-liquidation-beyond-the-stop", leverage_keeps_liquidation_beyond_the_stop),
     ("trader.control-already-exists-never-loops", control_already_exists_never_loops),
@@ -3947,3 +4127,58 @@ def blocked_gates_recover_on_paper_results_after_their_last_executed_one():
 
 
 CHECKS.append(("trader.blocked-gates-recover-on-paper-results-after-their-last-executed-one", blocked_gates_recover_on_paper_results_after_their_last_executed_one))
+
+
+def foreign_positions_and_orders_are_never_touched():
+    """Owner 2026-12-24 "fremde Positionen ignorieren und nicht beeinflussen": on a symbol with a position or an order that is not ours the engine sends
+    nothing (no leverage, no margin mode, no entry in either direction); an unreadable account changes nothing either; a free symbol works as before."""
+    class Venue(_EntryBudgetVenue):
+        def __init__(self, positions, orders, readable=True):
+            super().__init__()
+            self.positions, self.orders, self.readable = positions, orders, readable
+
+        def get(self, path, extra=None):
+            if path.endswith("/user/positions"):
+                return {"code": 0, "data": self.positions} if self.readable else {"code": 100410, "msg": "rate limit"}
+            if path.endswith("/trade/openOrders"):
+                return {"code": 0, "data": {"orders": self.orders}}
+            got = super().get(path, extra)
+            if path.endswith("/trade/leverage"):
+                got["data"].update(longLeverage="10", shortLeverage="10")      # below the maximum: the engine would raise it
+            return got
+
+    held = [{"symbol": "BTC-USDT", "positionSide": "LONG", "positionAmt": "5", "avgPrice": "100", "leverage": 10}]
+    one_way = [{"symbol": "BTC-USDT", "positionSide": "BOTH", "positionAmt": "5", "avgPrice": "100", "leverage": 10}]
+    stop = [{"symbol": "BTC-USDT", "orderId": "9", "type": "STOP_MARKET", "positionSide": "LONG", "stopPrice": "90"}]
+
+    def run(positions, orders, readable, action):
+        def go():
+            sym = "BTC-USDT"
+            venue = Venue(positions, orders, readable)
+            p = pt.Pulse(venue, {sym: pt.Contract(sym, 0.001, 0.001, 3, 2, 0.1, 150)})
+            p.boot_ts, p.halted, p.available, p.equity = 0.0, False, 100.0, 100.0
+            p.size_pct, p.volume_factor, p.size_max = 1.0, 5.0, 25.0
+            p.px[sym] = 100.0
+            p.control_orders = False
+            p.sets.use_historic_gate = False
+            st = types.SimpleNamespace(id="indications:L:1m:sl1.00:st5", pack="indications", kind="base", step=5, idx=0, sl_ratio=1.0, trail_key="",
+                                       trail_arm=0.0, trail_give=0.0, hold_bars=0)
+            p._scope_choice = lambda pack, side=0, symbol="": (st, "pos", "")
+            p.sets.lane_fracs = lambda _st: (0.01, 0.015)
+            p.entry_sense = lambda *a, **k: None
+            venue.posts.clear()
+            if action == "lev":
+                p.ensure_max_leverage(sym, force=True)
+            else:
+                p.place(sym, action, "set:indications:x", 0.9)
+            return [path.rsplit("/", 1)[-1] for path, _ in venue.posts]
+        return _isolated(go)
+    got = {f"{label}/{action}": run(positions, orders, readable, action)
+           for label, positions, orders, readable in (("position", held, [], True), ("one-way", one_way, [], True), ("order", [], stop, True), ("unreadable", [], [], False))
+           for action in ("lev", 1, -1)}
+    free = {action: run([], [], True, action) for action in ("lev", 1, -1)}
+    ok = not any(got.values()) and "leverage" in free["lev"] and all("order" in free[a] for a in (1, -1))
+    return ok, f"sent on foreign / unreadable: { {k: v for k, v in got.items() if v} }; sent on a free symbol: {free}"
+
+
+CHECKS.append(("trader.foreign-positions-and-orders-are-never-touched", foreign_positions_and_orders_are_never_touched))

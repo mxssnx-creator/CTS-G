@@ -14,6 +14,7 @@ These checks stand next to the engine's own self-tests (set_engine.self_test) an
 from __future__ import annotations
 
 import bisect
+import math
 import os
 import random
 import sys
@@ -418,7 +419,7 @@ def every_tp_range_builds_replays_and_exits_at_its_own_target():
     every_tp = all(tps.get(r, 0) > 0 for r in ranges)
     files = [_o.path.join(PULSE, f"overlay-{v}-{c}.json") for v in ("bingx", "bybit") for c in ("x01", "x02")]
     # every range is on in the shipped overlays; owner 2026-11-04: the Normal range is off on x01 only (live PF 0.36 - 0.52 on both engines, x02 keeps it as the control)
-    shipped = all(all((_j.load(open(f)).get("tpRanges") or {}).get(r, True) or (r == "normal" and f.endswith("overlay-bingx-x01.json")) for r in ranges) for f in files)
+    shipped = all(all((_j.load(open(f)).get("tpRanges") or {}).get(r, True) or (r == "normal" and f.endswith("overlay-bingx-x01.json")) or (r == "wide" and f.endswith("overlay-bingx-x02.json")) for r in ranges) for f in files)
     ok = every_built and every_order and every_tp and worst_tp < 1e-9 and worst_sl < 1e-9 and shipped
     return ok, (f"base Sets per (pack, range) {dict(sorted(built.items()))}; orders {orders}; target exits {tps}; target at +TP (max deviation {worst_tp:.1e}), "
                 f"stop at -SL ({worst_sl:.1e}); shipped overlays switch every range on: {shipped}")
@@ -874,7 +875,93 @@ def the_execution_window_is_the_last_step_of_real():
     return ok, f"off pos={off['pos']}; exec 10 pos={out[10]['pos']} pf={out[10]['exec_pf']}; exec 15 pos={out[15]['pos']}; exec 20/25/30/35 pos={[out[n]['pos'] for n in (20, 25, 30, 35)]}"
 
 
+def the_whole_window_asks_the_floor_and_its_parts_only_the_block_pf():
+    """stageBlockPf against a plain reading (loops, no prefix sums) through all four stages: a lane passes when its whole window reads the Set's floor and each part
+    (last, short, long) the block PF; every stage judges only its own Set, the orders opened while the lane before passed. With and without the learned floors, one
+    engine book carries the key into its history, and a stricter part rule never admits more."""
+    import random
+    import stage_grid as g
+    grid = g.StageGrid.from_settings({"enabled": True, "base": {"long": [10], "short": [6], "last": [2], "lastModes": ["positive"], "shortModes": ["positive"]},
+                                      "main": {"longModes": ["inherit"], "short": [8], "last": [1], "lastModes": ["positive"], "shortModes": ["positive"]},
+                                      "real": {"longModes": ["none"], "short": [8], "last": [1], "lastModes": ["positive"], "shortModes": ["positive"]},
+                                      "exec": {"longModes": ["none"], "short": [4], "last": [1], "lastModes": ["positive"], "shortModes": ["positive"]}})
+    rng, back, bad, reached, admitted = random.Random(5), 40 * 3600.0, [], [0] * 4, {}
+
+    def pf(v):
+        up, down = sum(x for x in v if x > 0), -sum(x for x in v if x < 0)
+        return up / down if down else (math.inf if up > 0 else 0.0)
+
+    def plain(rows, now, floor, part):
+        tape, out = rows, []
+        for w in ((2, 6, 10), (1, 8, 10), (1, 8), (1, 4)):
+            def passes(when):
+                seen = [r[2] for r in tape if when - back <= r[0] < when]
+                if len(seen) < sum(w) or pf(seen[-sum(w):]) < floor:
+                    return False
+                end = len(seen)
+                for n in w:
+                    if pf(seen[end - n:end]) < part:
+                        return False
+                    end -= n
+                return True
+            ok = passes(now)
+            out.append(int(ok))
+            if not ok:
+                return out + [0] * (4 - len(out))
+            tape = [r for r in tape if passes(r[1])]
+        return out
+    for seed in range(60):
+        t, rows = 0.0, []
+        for _ in range(110):
+            t += 60.0 * rng.randint(1, 20)
+            rows.append((t, t - 60.0 * rng.randint(1, 40), 0.011 if rng.random() < 0.7 else -0.0093 * rng.choice((0.8, 1.0, 1.3))))
+        for part in (0.0, 1.0, 1.4):
+            for auto in (None, g.WindowAuto(1.7, 10 ** 6, (1.7, 1.8), 5.0, 0.0)):
+                h = g.StageHistory(grid, *zip(*rows), back, lambda _: 1.7, window_auto=auto, block_pf=part)
+                for now in (rows[80][0] + 1.0, rows[-1][0] + 1.0):
+                    got = [int(c.qualified > 0) for c in h.evaluate(now).counts]
+                    want = plain(rows, now, 1.7, part or 1.7)
+                    admitted[part] = admitted.get(part, 0) + got[0]
+                    reached = [a + b for a, b in zip(reached, got)]
+                    if got != want:
+                        bad.append((seed, part, auto is not None, got, want))
+    b = SetBook()
+    b.load(overlay(stageLastN={"enabled": True}, stageBlockPf=1.0, minPfStepAutoLow=2.0, minPfStepAutoHigh=3.0))
+    keep = SetBook()
+    keep.load(overlay(stageLastN={"enabled": True}))
+    st = b.by_idx[0]
+    wired = (b.grid_history(st).block_pf, keep.grid_history(st).block_pf, b.step_auto_candidates()[0], b.step_auto_candidates()[-1], b.manual_step_floor_for(st) >= 2.0,
+             max(keep.step_auto_candidates()), b._evaluation_config != keep._evaluation_config)
+    ok = not bad and min(reached) > 5 and admitted[1.0] > admitted[1.4] > admitted[0.0] and wired == (1.0, 0.0, 2.0, 3.0, True, 2.0, True)
+    return ok, f"stages passed {reached}, Base lanes by part rule {admitted}, wired {wired}, differing {bad[:3]}"
+
+
+def the_longest_drawdown_time_is_each_tp_steps_own():
+    """maxDdtByStep: the same orders, with one drawdown of 6 hours inside the Base window, pass every step but the one whose limit is shorter; the classic gate, the
+    stage grid (kernel and Python) and the evaluation signature read the same limit."""
+    out = {}
+    for name, table in (("off", None), ("own", {"10": 4, "12": 8, "junk": 3, "99": 1})):
+        b = SetBook()
+        b.load(overlay(stageLastN={"enabled": True, "base": {"long": [10], "short": [6], "last": [1]}}, setMaxDdtHours=24, minPfStepAuto=False, minPfStepRatio=0.05,
+                       **({"maxDdtByStep": table} if table else {})))
+        t0, rows = 1e6, []
+        for k in range(17):
+            t = t0 + 60.0 * k + (6 * 3600.0 if k >= 5 else 0.0)
+            rows.append((t, t - 30.0, -0.004 if k in (4, 11) else 0.006))
+        now = rows[-1][0] + 1.0
+        for step in (10, 11, 12):
+            st = next(x for x in b.by_idx if x.kind == "base" and x.step == step)
+            out[name, step] = (b.grid_history(st, closes=[r[0] for r in rows], entries=[r[1] for r in rows], nets=[r[2] for r in rows]).evaluate(now).counts[0].qualified > 0,
+                               b.max_dd_of(st) / 3600.0, b.stage_params(st.pack, st).max_dd_s / 3600.0)
+        out[name] = b._evaluation_config
+    want = {("off", 10): 24.0, ("off", 11): 24.0, ("off", 12): 24.0, ("own", 10): 4.0, ("own", 11): 24.0, ("own", 12): 8.0}
+    ok = all(out[k] == (h > 6, h, h) for k, h in want.items()) and out["off"] != out["own"]
+    return ok, str({f"{k[0]}:{k[1]}": v for k, v in out.items() if isinstance(k, tuple)})
+
+
 CHECKS = [
+    ("stages.the-longest-drawdown-time-is-each-tp-steps-own", the_longest_drawdown_time_is_each_tp_steps_own),
+    ("stages.the-whole-window-asks-the-floor-and-its-parts-only-the-block-pf", the_whole_window_asks_the_floor_and_its_parts_only_the_block_pf),
     ("stages.the-execution-window-is-the-last-step-of-real", the_execution_window_is_the_last_step_of_real),
     ("stages.effective-window-statistics-follow-range-settings", effective_window_statistics_follow_range_settings),
     ("stages.last-n-windows-are-independent-per-tp-range", last_n_windows_are_independent_per_tp_range),

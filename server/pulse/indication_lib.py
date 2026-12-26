@@ -19,9 +19,12 @@ import math
 import threading
 from array import array
 from collections import OrderedDict
+import fastcore
 from functools import wraps
 from operator import mul
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from trend_reversal import PERIODS as REVERSAL_PERIODS, TACTICS as REVERSAL_TACTICS, signal_family
 
 Row = Sequence[float]
 Signal = Optional[Tuple[int, float]]
@@ -96,6 +99,22 @@ def _vector_memo(fn):
     return cached
 
 
+def _native(name):
+    """Ask the C kernel of the same arithmetic first; a kernel that answers None (not a list of floats) or is absent leaves the memoised Python function."""
+    def wrap(fn):
+        @wraps(fn)
+        def run(values, n):
+            lib = fastcore.lib
+            if lib is not None and type(n) is int and n > 0:
+                got = getattr(lib, name)(values, n)
+                if got is not None:
+                    return got
+            return fn(values, n)
+        run.cache_clear = getattr(fn, "cache_clear", None)
+        return run
+    return wrap
+
+
 def _conf(base: float, extra: float, cap: float = 0.93) -> float:
     return max(0.5, min(cap, base + max(0.0, extra)))
 
@@ -105,11 +124,11 @@ MEMO_CAP = 4096                 # entries of the per-thread memo before it is cl
 
 class _AggregatedBars(list):
     """Owned, read-only indicator input; derived features share its lifetime."""
-    __slots__ = ('true_ranges', 'closes')
+    __slots__ = ('true_ranges', 'closes', 'highs', 'lows', 'volumes')
     def __init__(self,values):
         super().__init__(values)
         self.true_ranges = None
-        self.closes = None
+        self.closes = self.highs = self.lows = self.volumes = None
 
 
 def _memo() -> Dict:
@@ -141,17 +160,25 @@ def _agg(rows: Sequence[Row], tf: int) -> List[List[float]]:
         return got[2]
     if len(rows) > rows_for(tf):
         rows = rows[-rows_for(tf):]
-    if tf == 1:
+    out = fastcore.lib.aggregate(rows, 0, tf) if fastcore.lib is not None and type(rows) is list else None
+    if out is not None:
+        pass
+    elif tf == 1:
         out = [[float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in rows]
     else:
         n = len(rows)
         kk = n // tf
         out = []
+        o = [float(r[0]) for r in rows]
+        h = [float(r[1]) for r in rows]
+        l_ = [float(r[2]) for r in rows]
+        c = [float(r[3]) for r in rows]
+        v = [float(r[4]) for r in rows]
+        # column slices: the same floats in the same order as the per-row generators (bit-identical, performance 2026-12-17)
         for j in range(kk):
             hi = n - (kk - 1 - j) * tf
-            blk = rows[hi - tf : hi]
-            out.append([float(blk[0][0]), max(float(b[1]) for b in blk), min(float(b[2]) for b in blk), float(blk[-1][3]),
-                        sum(float(b[4]) for b in blk)])
+            lo = hi - tf
+            out.append([o[lo], max(h[lo:hi]), min(l_[lo:hi]), c[hi - 1], sum(v[lo:hi])])
     out = _AggregatedBars(out)
     m[k] = (rows[0] if len(rows) else None, rows[-1] if len(rows) else None, out)
     return out
@@ -160,6 +187,10 @@ def _agg(rows: Sequence[Row], tf: int) -> List[List[float]]:
 def _tr(b: Sequence[Row]) -> List[float]:
     if isinstance(b,_AggregatedBars) and b.true_ranges is not None:
         return b.true_ranges
+    got = fastcore.lib.tr(b) if fastcore.lib is not None and isinstance(b, _AggregatedBars) else None
+    if got is not None:
+        b.true_ranges = got
+        return got
     out = [float(b[0][1]) - float(b[0][2])]
     for i in range(1, len(b)):
         h, lo, pc = float(b[i][1]), float(b[i][2]), float(b[i - 1][3])
@@ -178,17 +209,16 @@ def _atr(b: Sequence[Row], n: int) -> float:
     return sum(t) / len(t) if t else 0.0
 
 
+@_native("ema")
 @_vector_memo
 def _ema(vals: Sequence[float], n: int) -> List[float]:
     k = 2.0 / (n + 1.0)
     e = float(vals[0])
-    out = []
-    for v in vals:
-        e = float(v) * k + e * (1 - k)
-        out.append(e)
-    return out
+    q = 1 - k
+    return [e := float(v) * k + e * q for v in vals]
 
 
+@_native("wma")
 @_vector_memo
 def _wma(vals: Sequence[float], n: int) -> List[float]:
     out = []
@@ -200,6 +230,7 @@ def _wma(vals: Sequence[float], n: int) -> List[float]:
     return out
 
 
+@_native("rsi")
 @_vector_memo
 def _rsi(c: Sequence[float], n: int) -> List[float]:
     out = [50.0] * len(c)
@@ -231,14 +262,26 @@ def _cl(b):
 
 
 def _hi(b):
+    if isinstance(b, _AggregatedBars):
+        if b.highs is None:
+            b.highs = [float(x[1]) for x in b]
+        return list(b.highs)
     return [float(x[1]) for x in b]
 
 
 def _lo(b):
+    if isinstance(b, _AggregatedBars):
+        if b.lows is None:
+            b.lows = [float(x[2]) for x in b]
+        return list(b.lows)
     return [float(x[2]) for x in b]
 
 
 def _vo(b):
+    if isinstance(b, _AggregatedBars):
+        if b.volumes is None:
+            b.volumes = [float(x[4]) for x in b]
+        return list(b.volumes)
     return [float(x[4]) for x in b]
 
 
@@ -323,6 +366,9 @@ def f_adx(b, n):
         return None
     h, lo, c = _hi(b), _lo(b), _cl(b)
     pdm, mdm, tr = [], [], _tr(b)
+    got = fastcore.lib.adx(h, lo, tr, n) if fastcore.lib is not None else None
+    if got is not None:
+        return _adx_signal(*got) if got else None
     for i in range(1, len(b)):
         up, dn = h[i] - h[i - 1], lo[i - 1] - lo[i]
         pdm.append(up if up > dn and up > 0 else 0.0)
@@ -342,6 +388,10 @@ def f_adx(b, n):
         return None
     adx = sum(x[0] for x in dx[-n:]) / n
     _, pi, mi = dx[-1]
+    return _adx_signal(adx, pi, mi)
+
+
+def _adx_signal(adx, pi, mi):
     if adx >= 22 and pi > mi * 1.15:
         return 1, _conf(0.58, (adx - 22) / 100.0)
     if adx >= 22 and mi > pi * 1.15:
@@ -354,6 +404,9 @@ def f_kama(b, n):
         return None
     c = _cl(b)
     fast, slow = 2.0 / 3.0, 2.0 / 31.0
+    ks = fastcore.lib.kama(c, n) if fastcore.lib is not None else None
+    if ks is not None:
+        return _kama_signal(b, n, c, ks[0], ks[0] - ks[1])
     changes = [abs(c[i] - c[i - 1]) for i in range(1, len(c))]
     k = c[0]
     ks = []
@@ -366,22 +419,45 @@ def f_kama(b, n):
         else:
             k = c[i]
         ks.append(k)
+    return _kama_signal(b, n, c, ks[-1], ks[-1] - ks[-3])
+
+
+def _kama_signal(b, n, c, last, sl):
     atr = _atr(b, n)
     if atr <= 0:
         return None
-    sl = ks[-1] - ks[-3]
-    if c[-1] > ks[-1] and sl > 0.1 * atr:
+    if c[-1] > last and sl > 0.1 * atr:
         return 1, _conf(0.58, min(0.25, sl / atr * 0.2))
-    if c[-1] < ks[-1] and sl < -0.1 * atr:
+    if c[-1] < last and sl < -0.1 * atr:
         return -1, _conf(0.58, min(0.25, -sl / atr * 0.2))
     return None
+
+
+def _wma_at(vals: Sequence[float], n: int, i: int) -> float:
+    """_wma(vals, n)[i], the same slice, weights and summation order (bit-identical), without the rest of the vector."""
+    w = vals[max(0, i - n + 1) : i + 1]
+    return sum(map(mul, range(1, len(w) + 1), w)) / (len(w) * (len(w) + 1) / 2.0)
+
+
+def _hull_tail(c: Sequence[float], n: int, k: int = 3) -> List[float]:
+    """The newest k values of the Hull average _wma([2 * _wma(c, n // 2) - _wma(c, n)], sqrt n): only the difference values the
+    outer average reads are computed (performance 2026-12-17: the whole vectors were rebuilt every bar for three values)."""
+    half, m, size = max(2, n // 2), max(2, int(math.sqrt(n))), len(c)
+    first = max(0, size - k - m + 1)
+    d = [2 * _wma_at(c, half, i) - _wma_at(c, n, i) for i in range(first, size)]
+    out = []
+    for i in range(size - k, size):
+        lo = max(0, i - m + 1)
+        w = d[lo - first : i + 1 - first]
+        out.append(sum(map(mul, range(1, len(w) + 1), w)) / (len(w) * (len(w) + 1) / 2.0))
+    return out
 
 
 def f_hull(b, n):
     if len(b) < n + 6:
         return None
     c = _cl(b)
-    h = _wma([2 * a - bb for a, bb in zip(_wma(c, max(2, n // 2)), _wma(c, n))], max(2, int(math.sqrt(n))))
+    h = _hull_tail(c, n)
     atr = _atr(b, n)
     if atr <= 0:
         return None
@@ -1007,7 +1083,10 @@ def f_supertrend(b, n):
     up = dn = None
     trend = 0
     prev_trend = 0
-    for i in range(n, len(b)):
+    got = fastcore.lib.supertrend(b, tr, n) if fastcore.lib is not None else None
+    if got is not None:
+        trend, prev_trend = got
+    for i in range(n, len(b)) if got is None else ():
         atr = sum(tr[i - n + 1 : i + 1]) / n
         mid = (float(b[i][1]) + float(b[i][2])) / 2.0
         bu, bl = mid + 3.0 * atr, mid - 3.0 * atr
@@ -1468,7 +1547,116 @@ def f_rangebrk(b, n):
     return None
 
 
+# ---- Micro range breakout research (owner 2026-12-18: "new indications, configs, calcs and techniques for the Micro Range ... with breakout
+# indications multiple"). Own group "microbrk" (outside every voted group, so no existing name changes). Sources: Crabel's range expansion after
+# contraction, follow-through confirmation of a break (a false break fails on the next bar), momentum ignition (consecutive closes on rising
+# volume), and an agreement vote of several independent breakout definitions on one bar (fewer false breaks than any one definition).
+_BREAKOUTS = ("donch", "bbb", "kelt", "nr", "inside", "atrx", "rvol", "maru", "squeeze", "brkvol", "rangebrk")
+
+
+def _break_votes(b, n):
+    up = dn = 0
+    for fam in _BREAKOUTS:
+        sig = FAMILIES[fam][1](b, n)
+        if sig:
+            if sig[0] > 0:
+                up += 1
+            else:
+                dn += 1
+    return up, dn
+
+
+def f_mbrk(b, n):
+    """Multiple breakouts: at least 3 of the 11 breakout definitions (donch, bbb, kelt, nr, inside, atrx, rvol, maru, squeeze, brkvol, rangebrk)
+    fire in one direction on the newest bar and none in the other."""
+    if len(b) < n + 3:
+        return None
+    up, dn = _break_votes(b, n)
+    if up >= 3 and not dn:
+        return 1, _conf(0.62, 0.03 * (up - 3))
+    if dn >= 3 and not up:
+        return -1, _conf(0.62, 0.03 * (dn - 3))
+    return None
+
+
+def f_mbrkv(b, n):
+    """Multiple breakouts with volume and close location: at least 2 breakout definitions agree (none against), the newest volume is at least
+    1.3 x the n-bar average before it and the close sits in the outer third of the bar's range."""
+    if len(b) < n + 3:
+        return None
+    v, c, h, l = _vo(b), _cl(b), _hi(b), _lo(b)
+    mv = sum(v[-n - 1 : -1]) / n
+    rng = h[-1] - l[-1]
+    if mv <= 0 or rng <= 0 or v[-1] < 1.3 * mv:
+        return None
+    up, dn = _break_votes(b, n)
+    pos = (c[-1] - l[-1]) / rng
+    if up >= 2 and not dn and pos >= 2 / 3:
+        return 1, _conf(0.62, 0.03 * (up - 2))
+    if dn >= 2 and not up and pos <= 1 / 3:
+        return -1, _conf(0.62, 0.03 * (dn - 2))
+    return None
+
+
+def f_brkfollow(b, n):
+    """Break with follow-through: the bar before the newest closed beyond the n-bar extreme before it, and the newest bar closes beyond that break
+    bar's own extreme (a false break would have closed back inside)."""
+    if len(b) < n + 3:
+        return None
+    c, h, l = _cl(b), _hi(b), _lo(b)
+    hi_, lo_ = max(h[-n - 2 : -2]), min(l[-n - 2 : -2])
+    if c[-2] > hi_ and c[-1] > h[-2]:
+        return 1, _conf(0.6, 0.08)
+    if c[-2] < lo_ and c[-1] < l[-2]:
+        return -1, _conf(0.6, 0.08)
+    return None
+
+
+def f_thrust(b, n):
+    """Range expansion thrust: the newest true range is at least 2 x the ATR of the n bars before it, the close is in the outer fifth of the bar and the
+    volume at least 1.3 x its n-bar average; the n bars before were quiet (their own ATR at most the ATR of the 2n bars before them)."""
+    if len(b) < 3 * n + 3:
+        return None
+    c, h, l, v = _cl(b), _hi(b), _lo(b), _vo(b)
+    atr = _atr(b[:-1], n)
+    atr_long = _atr(b[: -n - 1], 2 * n)
+    tr = max(h[-1], c[-2]) - min(l[-1], c[-2])
+    mv = sum(v[-n - 1 : -1]) / n
+    rng = h[-1] - l[-1]
+    if atr <= 0 or rng <= 0 or mv <= 0 or tr < 2 * atr or v[-1] < 1.3 * mv or atr > atr_long:
+        return None
+    pos = (c[-1] - l[-1]) / rng
+    if pos >= 0.8:
+        return 1, _conf(0.6, min(0.15, (tr / atr - 2) * 0.05))
+    if pos <= 0.2:
+        return -1, _conf(0.6, min(0.15, (tr / atr - 2) * 0.05))
+    return None
+
+
+def f_ignite(b, n):
+    """Momentum ignition: the last k = 3 closes each moved one way on rising volume, the move over those bars is at least 1 ATR(n) and the newest close
+    is beyond the high (low) of the n bars before the run."""
+    k = 3
+    if len(b) < n + k + 2:
+        return None
+    c, h, l, v = _cl(b), _hi(b), _lo(b), _vo(b)
+    atr = _atr(b[: -k], n)
+    if atr <= 0:
+        return None
+    d = [c[-i] - c[-i - 1] for i in range(k, 0, -1)]
+    vol_up = all(v[-i] > v[-i - 1] for i in range(k - 1, 0, -1))
+    move = c[-1] - c[-k - 1]
+    if not vol_up or abs(move) < atr:
+        return None
+    if all(x > 0 for x in d) and c[-1] > max(h[-n - k : -k]):
+        return 1, _conf(0.6, min(0.15, (move / atr - 1) * 0.05))
+    if all(x < 0 for x in d) and c[-1] < min(l[-n - k : -k]):
+        return -1, _conf(0.6, min(0.15, (-move / atr - 1) * 0.05))
+    return None
+
+
 FAMILIES: Dict[str, Tuple[str, Callable]] = {
+    **{"trrev" + tactic: ("microreversal", signal_family(tactic)) for tactic in REVERSAL_TACTICS},
     # name: (group, function)
     "ker": ("trend", f_ker), "chop": ("trend", f_chop), "aroon": ("trend", f_aroon), "vortex": ("trend", f_vortex),
     "adx": ("trend", f_adx), "kama": ("trend", f_kama), "hull": ("trend", f_hull), "ribbon": ("trend", f_ribbon),
@@ -1492,6 +1680,9 @@ FAMILIES: Dict[str, Tuple[str, Callable]] = {
     # trend and break tactics (owner 2026-11-14); groups starting with "micro" are outside every voted group
     "trendpb": ("microtrend", f_trendpb), "trendflag": ("microtrend", f_trendflag),
     "brkvol": ("microbreak", f_brkvol), "brkretest": ("microbreak", f_brkretest), "rangebrk": ("microbreak", f_rangebrk),
+    # Micro range breakout research (owner 2026-12-18)
+    "mbrk": ("microbrk", f_mbrk), "mbrkv": ("microbrk", f_mbrkv), "brkfollow": ("microbrk", f_brkfollow),
+    "thrust": ("microbrk", f_thrust), "ignite": ("microbrk", f_ignite),
 }
 
 
@@ -1530,11 +1721,20 @@ def _multi(fam: str, n: int, tfs: Sequence[int] = TFS) -> Callable[[Sequence[Row
 
 def _group(group: Optional[str], rng: str, need: int = 3) -> Callable[[Sequence[Row]], Signal]:
     """Votes of every family of the group (all when None), at the range's two sizes on the three timeframes."""
-    parts = [_single(fam, n, tf) for fam, (g, _) in FAMILIES.items() if (g == group if group is not None else not g.startswith("micro"))     # the all-family vote keeps its earlier members
+    parts = [(("sig", fam, n), fn, n, tf) for fam, (g, fn) in FAMILIES.items() if (g == group if group is not None else not g.startswith("micro"))     # the all-family vote keeps its earlier members
              for n in RANGES[rng] for tf in TFS]
 
     def run(rows: Sequence[Row]) -> Signal:
-        votes = [s for s in (p(rows) for p in parts) if s]
+        # _single for every part, with each timeframe's key read once for all of them
+        keys = {tf: _key(rows, tf) for tf in TFS}
+        m, newest, votes = _memo(), rows[-1] if len(rows) else None, []
+        for head, fn, n, tf in parts:
+            k = head + keys[tf]
+            got = m.get(k)
+            if got is None:
+                got = m[k] = (newest, fn(_agg(rows, tf), n))
+            if got[1]:
+                votes.append(got[1])
         up = [s for s in votes if s[0] > 0]
         dn = [s for s in votes if s[0] < 0]
         side = up if len(up) > len(dn) else dn
@@ -1548,12 +1748,12 @@ def _group(group: Optional[str], rng: str, need: int = 3) -> Callable[[Sequence[
 def build() -> Dict[str, Callable[[Sequence[Row]], Signal]]:
     out: Dict[str, Callable[[Sequence[Row]], Signal]] = {}
     for fam in FAMILIES:
-        for rng, ns in RANGES.items():
-            for n in ns:
-                for tf in TFS_EXT:
-                    out[f"{fam}_n{n}_t{tf}"] = _single(fam, n, tf)
-                out[f"{fam}_c{n}"] = _multi(fam, n)
-                out[f"{fam}_x{n}"] = _multi(fam, n, TFS_EXT)
+        periods = REVERSAL_PERIODS if fam.startswith("trrev") else (n for ns in RANGES.values() for n in ns)
+        for n in periods:
+            for tf in TFS_EXT:
+                out[f"{fam}_n{n}_t{tf}"] = _single(fam, n, tf)
+            out[f"{fam}_c{n}"] = _multi(fam, n)
+            out[f"{fam}_x{n}"] = _multi(fam, n, TFS_EXT)
     for group in ("trend", "break", "revert", "volume", None):
         for rng in RANGES:
             out[f"g_{group or 'all'}_{rng}"] = _group(group, rng)

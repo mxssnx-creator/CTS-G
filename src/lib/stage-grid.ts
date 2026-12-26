@@ -3,9 +3,12 @@ export type StageName = (typeof STAGE_ORDER)[number];
 
 export const STAGE_LABEL = { base: "Base", main: "Main", real: "Real", exec: "Exec" } as const;
 export const LONG_COUNTS = [10, 20, 30, 40, 50] as const;
+export const BASE_SHORT_COUNTS = [4, 6, 8, 9, 12, 15, 16] as const;
+export const BASE_SHORT_DEFAULT_COUNTS = [6, 9, 12, 15] as const;
 export const SHORT_COUNTS = [4, 8, 12, 16] as const;
-export const EXEC_SHORT_COUNTS = [...SHORT_COUNTS, 20, 24, 28, 30] as const;
-export const LAST_COUNTS = [1, 2, 3, 4, 5] as const;
+export const LATE_SHORT_COUNTS = [...SHORT_COUNTS, 20, 24, 28, 30] as const;
+export const EXEC_SHORT_DEFAULT_COUNTS = [20] as const;
+export const LAST_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export const SIGN_MODES = ["positive", "negative"] as const;
 export const LONG_MODES = ["none", "inherit"] as const;
 type SignMode = (typeof SIGN_MODES)[number];
@@ -22,9 +25,9 @@ export type StageGridConfig = {
   base: StageWindows & { long: number[] };
 } & Record<Exclude<StageName, "base">, StageWindows & { longModes: LongMode[] }>;
 
-function selected<T>(choices: readonly T[], raw: unknown): T[] {
+function selected<T>(choices: readonly T[], raw: unknown, defaults: readonly T[] = choices): T[] {
   const valid = Array.isArray(raw) ? choices.filter((choice) => raw.includes(choice)) : [];
-  return valid.length ? valid : [...choices];
+  return valid.length ? valid : [...defaults];
 }
 
 export function stageGridOf(raw: unknown): StageGridConfig {
@@ -35,11 +38,13 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   }
   function stage(name: StageName): StageWindows {
     const value = inputFor(name);
-    const short = selected(name === "exec" ? EXEC_SHORT_COUNTS : SHORT_COUNTS, value.short);
+    const choices = name === "base" ? BASE_SHORT_COUNTS : name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS;
+    const defaults = name === "base" ? BASE_SHORT_DEFAULT_COUNTS : name === "exec" ? EXEC_SHORT_DEFAULT_COUNTS : choices;
+    const short = selected(choices, value.short, defaults);
     return {
       short,
-      last: selected(LAST_COUNTS, value.last),
-      shortModes: short.every((n) => n > 12) ? ["positive"] : selected(SIGN_MODES, value.shortModes),
+      last: selected<number>(LAST_COUNTS, value.last, LAST_COUNTS.slice(0, 5)),
+      shortModes: selected(SIGN_MODES, value.shortModes),
       lastModes: selected(SIGN_MODES, value.lastModes),
     };
   }
@@ -55,7 +60,163 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   };
 }
 
+export const END_WINDOWS = [1, 5, 10, 15, 20, 25, 30] as const;
+export const END_PAUSES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const END_NEXTS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** The last evaluation of Exec (server/pulse/exec_lanes.py): every window x pause x next combination is a lane with orders of its own. */
+export type ExecEndConfig = { enabled: boolean; windows: number[]; pause: number[]; next: number[] };
+
+export function execEndOf(raw: unknown): ExecEndConfig {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  return {
+    enabled: input.enabled === true,
+    windows: selected<number>(END_WINDOWS, input.windows, [20]),
+    pause: selected<number>(END_PAUSES, input.pause, [0]),
+    next: selected<number>(END_NEXTS, input.next, [1]),
+  };
+}
+
+/** Volume-shock Sets on hourly candles. Keys beside `enabled` (volumes, stops, lanes ...) belong to the engine and pass through unchanged. */
+export type HourSetsConfig = { enabled: boolean } & Record<string, unknown>;
+
+export function hourSetsOf(raw: unknown): HourSetsConfig {
+  const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  return { ...input, enabled: input.enabled === true };
+}
+
+/** The Block add (one more volume 1.5 stops in favour) is on unless it was switched off. */
+export function hourBlockOn(config: HourSetsConfig): boolean {
+  const block = config.block as { enabled?: unknown } | boolean | undefined;
+  return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
+}
+
+/** Block -Overall (every relation x block count a procedure of its own, Auto lets the ones that earn it raise) is on unless it was switched off. */
+export function hourOverallOn(config: Record<string, unknown>): boolean {
+  const raw = config.overall as { enabled?: unknown } | boolean | undefined;
+  return !(raw === false || (typeof raw === "object" && raw !== null && raw.enabled === false));
+}
+
+/** The pre-test: an indication and direction whose paper orders of the last `days` days are under `atLeast` opens nothing that day. days 0 = off; unreadable = off, as the engine reads it. */
+export function hourPretest(config: Record<string, unknown>): { days: number; atLeast: number } {
+  const raw = config.pretest as { enabled?: unknown; days?: unknown; atLeast?: unknown } | null | undefined;
+  const days = raw && typeof raw === "object" && raw.enabled !== false && Number.isInteger(raw.days) ? raw.days as number : 0;
+  const atLeast = raw?.atLeast === undefined ? 1 : Number(raw.atLeast);
+  return days >= 1 && days <= 180 && atLeast > 0 && atLeast <= 10 ? { days, atLeast } : { days: 0, atLeast: 1 };
+}
+
+export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side", "signal+stop+side"] as const;
+export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
+  set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
+  "stop+side": "stop + direction", "signal+side": "signal + direction", side: "direction", all: "all Sets",
+  "step+side": "TP step + direction", "exit+side": "TP step, stop + direction", "signal+stop+side": "signal, stop + direction",
+};
+export const HOUR_FRAMES = [1, 3, 5, 15, 30] as const;
+export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
+/** One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
+export type HourLane = { n: number; below?: number; atLeast?: number; pause?: number; next?: number; by?: string };
+export type HourPath = HourLane[][];
+export type HourRound = { by: string; n: number; levels?: number; from?: string };
+
+const HOUR_DEFAULT_PATH: HourPath = [[{ n: 30, below: 1 }], [{ n: 15, below: 1 }], [{ n: 15, below: 1 }]];
+/** Eight chains side by side, chosen on random universes of 120 coins (docs/verification/hour-paths-20261225.md). */
+export const HOUR_BROAD_PATHS: HourPath[] = [[[{n: 10, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 30, below: 1}]],
+  [[{n: 10, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 60, atLeast: 1, by: "symbol"}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "all"}], [{n: 30, below: 1}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "all"}], [{n: 60, atLeast: 1, by: "symbol"}]],
+  [[{n: 30, atLeast: 1, by: "side"}], [{n: 20, below: 1, by: "side"}], [{n: 30, below: 1}]],
+  [[{n: 20, atLeast: 1, by: "side"}], [{n: 20, below: 1, by: "signal+side"}], [{n: 30, below: 1}]],
+  [[{n: 10, atLeast: 1, by: "side"}], [{n: 10, below: 1, by: "signal+side"}], [{n: 60, atLeast: 1, by: "stop+side"}]],
+  [[{n: 15, atLeast: 1, by: "side"}], [{n: 5, below: 1, by: "all"}], [{n: 30, below: 1}]]];
+
+const whole = (value: unknown, lo: number, hi: number, fallback: number) => (typeof value === "number" && Number.isInteger(value) && value >= lo && value <= hi ? value : fallback);
+
+function hourLaneOf(raw: unknown): HourLane | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const weak = "below" in row;
+  const bound = weak ? row.below : row.atLeast ?? 1;
+  if (typeof bound !== "number" || !(bound > 0 && bound <= 10) || whole(row.n, 1, 20000, 0) === 0) return null;
+  const lane: HourLane = { n: row.n as number, [weak ? "below" : "atLeast"]: bound };
+  if (whole(row.pause, 1, 50, 0)) lane.pause = row.pause as number;
+  if (whole(row.next, 2, 50, 0)) lane.next = row.next as number;
+  if (HOUR_SCOPES.includes(row.by as never) && row.by !== "set") lane.by = row.by as string;
+  return lane;
+}
+
+function hourPathOf(raw: unknown): HourPath | null {
+  if (!Array.isArray(raw)) return null;
+  const path = raw.slice(0, 4).map((stage) => (Array.isArray(stage) ? stage : [stage]).map(hourLaneOf).filter((lane): lane is HourLane => lane !== null));
+  return path.length && path.every((stage) => stage.length) ? path : null;
+}
+
+/** The indications and Signal sources beside the volume-shock signals (hour_book.KINDS), each range as Sets of its own. */
+export const HOUR_RANGES = ["short", "medium", "long"] as const;
+export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
+  "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
+  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break"] as const;
+/** Sets that are judged only among themselves; a group may have paths of its own. */
+/** "6:4, 12:2, 100:1" (up to step : largest stop per TP) and back; what cannot be read is left out. */
+export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => `${x[0]}:${x[1]}`).join(", ");
+export const hourCapsOf = (text: string): [number, number][] =>
+  text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
+    .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps" } as const;
+
+/** Which ranges of an indication run, as hour_book.indications_of reads them. */
+export function hourRangesOf(raw: unknown, kind: string): string[] {
+  const want = raw === true ? true : raw && typeof raw === "object" ? (raw as Record<string, unknown>)[kind] : undefined;
+  return want === true ? [...HOUR_RANGES] : Array.isArray(want) ? HOUR_RANGES.filter((name) => want.includes(name)) : [];
+}
+
+export function hourRangeToggled(raw: unknown, kind: string, range: string): Record<string, string[]> {
+  const now = Object.fromEntries(HOUR_KINDS.map((name) => [name, hourRangesOf(raw, name)]));
+  now[kind] = HOUR_RANGES.filter((name) => (name === range) !== now[kind].includes(name));
+  return Object.fromEntries(Object.entries(now).filter(([, names]) => names.length));
+}
+
+/** The chains the engine runs for this configuration: `lanes` first, then the parallel `paths` (hour_book.paths_of). */
+export function hourPathsOf(config: Record<string, unknown>): HourPath[] {
+  const paths = [hourPathOf(config.lanes) ?? HOUR_DEFAULT_PATH, ...(Array.isArray(config.paths) ? config.paths : []).map(hourPathOf).filter((path): path is HourPath => path !== null)];
+  return paths.filter((path, i) => paths.findIndex((other) => JSON.stringify(other) === JSON.stringify(path)) === i);
+}
+
+export function hourPathsPatch(paths: HourPath[]): { lanes: HourPath; paths: HourPath[] } {
+  const clean = JSON.parse(JSON.stringify(paths)) as HourPath[];      // a cleared key is absent, as the engine reads it
+  return { lanes: clean[0] ?? HOUR_DEFAULT_PATH, paths: clean.slice(1) };
+}
+
+export type HourSetsReport = {
+  tf?: number;
+  /** The parallel paths beside `stages`, and the Exec orders of all of them. */
+  paths?: NonNullable<HourSetsReport["stages"]>[];
+  exec?: { sets: number; orders: number; pf: number };
+  rounds?: { by: string; n: number; levels: number; from: string; raised: number }[];
+  groups?: Partial<Record<keyof typeof HOUR_GROUPS, { paths: number; sets: number } & Record<"base" | "main" | "exec", { sets: number; orders: number; pf: number }>>>;
+  frames?: HourSetsReport[];
+  /** The pre-test: how many indications x directions are read, and those kept on paper today. */
+  pretest?: { days: number; atLeast: number; configs: number; off: string[] };
+  enabled: boolean;
+  phase: string;
+  sets?: number;
+  symbols?: number;
+  open?: number;
+  hours?: number;
+  hoursPositive?: number;
+  /** Block adds of the Exec orders: closed adds, their PF, and the PF of Exec orders and adds together. */
+  /** Auto lanes per group and direction: the windows chosen for today. */
+  auto?: Record<string, string[]>;
+  relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number };
+  overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean }[];
+  block?: { at: number; volume: number; adds: number; pf: number; with: number };
+  stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
+};
+
 export type StageGridFigures = {
+  /** Every order of the stage's Sets, before a lane of the stage judged them. */
+  all?: StageEvidence;
+  /** Sets with a lane in the stage, and those with a lane the stage validated. */
+  sets?: number;
+  setsPassed?: number;
   configured: number;
   evaluated: number;
   sampleFull: number;
@@ -81,6 +242,8 @@ export type StageGridSelection = {
   parentIds: Partial<Record<StageName, string>>;
   setIds?: Partial<Record<StageName, string>>;
   selectedBlocks?: Partial<Record<StageName, Partial<Record<"long" | "short" | "last", StageEvidence>>>>;
+  selectedWindows?: Partial<Record<StageName, StageEvidence>>;
+  selectedFloors?: Partial<Record<StageName, Partial<Record<"long" | "short" | "last" | "total", number>>>>;
   validatedBase?: StageEvidence;
   postStages?: Partial<Record<StageName, StageEvidence>>;
 };

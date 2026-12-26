@@ -39,6 +39,8 @@ export const MODULES: SysModule[] = [
   { id: "exchange.bingx", layer: "exchange", name: "BingX USDT-M", summary: "X01 live adapter · hedge · crossed", status: "live", defaultOn: true },
   { id: "exchange.binance", layer: "exchange", name: "Binance USD-M", summary: "Adapter slot — same order/risk contract", status: "slot", defaultOn: false },
   { id: "exchange.bybit", layer: "exchange", name: "Bybit V5 linear", summary: "Connection bybit-x01 live, bybit-x02 demo · hedge · conditional SL/TP · batch orders · header-driven rate limits", status: "live", defaultOn: false },
+  { id: "exchange.pionex", layer: "exchange", name: "Pionex perpetuals", summary: "Connection pionex-x01, real money (no demo) · hedge · trigger orders moved in place · 10 weight/s", status: "live", defaultOn: false },
+  { id: "exchange.orangex", layer: "exchange", name: "OrangeX perpetuals", summary: "Connection orangex-x01, real money (no demo) · hedge · conditional SL/TP · signed login", status: "live", defaultOn: false },
   { id: "exchange.okx", layer: "exchange", name: "OKX swap", summary: "Adapter slot — same order/risk contract", status: "slot", defaultOn: false },
   { id: "strategy.indications", layer: "strategy", name: "Indications", summary: "Signals coordinated: min 3 sources, 0.6 agreement, low-stop consensus", status: "live", toggle: "indEnabled", defaultOn: true },
   { id: "strategy.block", layer: "strategy", name: "Block strategy", summary: "Counts 1–12 on a live parent · independent PF per stack", status: "live", toggle: "blockEnabled", defaultOn: true },

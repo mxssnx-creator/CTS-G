@@ -13,6 +13,7 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from position_cost import GATE_MIN_PF_DEFAULT, POSITION_COST_PCT_DEFAULT, last_n_cost_pf
+from venues import VENUES
 from redis_reads import read_output as redis_read_output, credentials_available
 
 DIR = "/opt/grok-x01-pulse"
@@ -38,6 +39,8 @@ LANES = [
 SLOTS = [
     {"type": "binance", "label": "Binance", "ready": False},
     {"type": "bybit", "label": "Bybit", "ready": False},
+    {"type": "pionex", "label": "Pionex", "ready": False},
+    {"type": "orangex", "label": "OrangeX", "ready": False},
     {"type": "okx", "label": "OKX", "ready": False},
 ]
 TYPE_TO_ID = {l["type"]: l["id"] for l in LANES}
@@ -45,13 +48,13 @@ ID_TO_LANE = {l["id"]: l for l in LANES}
 
 
 def _extra_lanes() -> list:
-    """Bybit connections the operator has set up (credential file or an engine stats file in the pulse directory). They are
+    """Bybit, Pionex and OrangeX connections the operator has set up (credential file or an engine stats file in the pulse directory). They are
     their own lanes: selectable and controllable one by one, but never summed into Overall, never started by an Overall
     Start and never revived by the watchdog (a second venue with its own money is started on purpose)."""
     out = []
-    for conn, typ, label, ex in (("bybit-x01", "bybit", "Bybit", "Bybit"), ("bybit-x02", "bybit-demo", "Bybit demo", "Bybit demo")):
+    for conn, venue in VENUES.items():
         if any(os.path.exists(os.path.join(DIR, f)) for f in (f"cred-{conn}.json", f"stats-{conn}.json")):
-            out.append({"type": typ, "id": conn, "label": label, "unit": "USDT", "exchange": ex})
+            out.append({"type": venue.type, "id": conn, "label": venue.label, "unit": "USDT", "exchange": venue.label})
     return out
 
 
@@ -59,8 +62,8 @@ EXTRA_LANES = _extra_lanes()
 TYPE_TO_ID.update({l["type"]: l["id"] for l in EXTRA_LANES})
 ID_TO_LANE.update({l["id"]: l for l in EXTRA_LANES})
 for _slot in SLOTS:
-    if _slot["type"] == "bybit":
-        _slot["ready"] = bool(EXTRA_LANES)
+    if any(l["type"].startswith(_slot["type"]) for l in EXTRA_LANES):
+        _slot["ready"] = True
 
 
 def _short_err(msg) -> str:
@@ -813,7 +816,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 raw = json.dumps({
                     "conn": cid,
-                    "connType": "vst" if "x02" in cid else "live",
+                    "connType": (ID_TO_LANE.get(cid) or {}).get("type") or ("vst" if "x02" in cid else "live"),
                     "openCount": st.get("openCount") or 0,
                     "equity": st.get("equity"),
                     "pfCost": st.get("pfCost"),
@@ -895,7 +898,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         if conn == "overall" or not conn:
-            self._json({"ok": False, "detail": "pick Live or VST to save overlay"}, 400)
+            self._json({"ok": False, "detail": "pick one connection to save its overlay"}, 400)
             return
         overlay = body.get("overlay") if isinstance(body, dict) else None
         if not isinstance(overlay, dict):

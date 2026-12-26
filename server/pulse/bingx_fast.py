@@ -105,6 +105,7 @@ class ErrorLog:
         self.ring: Deque[Dict[str, Any]] = deque(maxlen=80)
         self.n = 0
         self._last: Dict[str, float] = {}
+        self._more: Dict[str, int] = {}
 
     def write(self, kind: str, **kw: Any) -> None:
         rec = {"t": round(time.time(), 3), "kind": kind}
@@ -115,8 +116,11 @@ class ErrorLog:
             key = kind + str(kw.get("code") or kw.get("msg") or "")[:48]
             now = time.time()
             if now - self._last.get(key, 0.0) < 8.0:
+                self._more[key] = self._more.get(key, 0) + 1
                 return
             self._last[key] = now
+            if self._more.get(key):
+                rec["unwritten"] = self._more.pop(key)        # how often the same answer came since the last line: a flood reads as one
         line = dumps(rec) + "\n"
         with self.lock:
             try:
@@ -292,21 +296,27 @@ def _batch_numbers(order: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class FastBingX:
+    LISTS_FIRED_ORDERS = True      # /trade/allOrders names a fired stop or target with the id it was placed under (triggerOrderId)
     commission_scope = 'account'
-    def __init__(self, key: str, secret: str, err: ErrorLog, base: str = BASE, ws_url: Optional[str] = None) -> None:
+    def __init__(self, key: str, secret: str, err: ErrorLog, base: str = "", ws_url: Optional[str] = None) -> None:
         from conn_guard import resolve_bingx_price_stream
         # Resolve before constructing HTTP clients or starting background threads.
-        selected_ws = resolve_bingx_price_stream(base or BASE, ws_url)
+        if not base or not hasattr(err, "write"):
+            raise ValueError("name the venue: base is mainnet or demo, never assumed")      # it fell back to mainnet, where the same key reads the real account
+        selected_ws = resolve_bingx_price_stream(base, ws_url)
         self.key = key
         self.secret = secret
         self.err = err
-        self.base = (base or BASE).rstrip("/")
+        self.base = base.rstrip("/")
         self.buckets = {k: TokenBucket(*v) for k, v in LIMITS.items()}
-        # Commission queries have a 5/s UID limit with no documented burst.
-        # The general private bucket's ten-token burst was hidden by cold
-        # connections; pooled startup must pace the actual dispatches too.
-        self.path_buckets = {path: TokenBucket(4.0, 1.0) for path in (
-            '/openApi/swap/v2/user/commissionRate', '/openApi/swap/v1/trade/positionHistory')}
+        # These account reads have separate 5/s UID limits. Pace archives
+        # below that because a VST account can also have another reader.
+        self.path_buckets = {
+            '/openApi/swap/v2/user/commissionRate': TokenBucket(4.0, 1.0),
+            '/openApi/swap/v1/trade/positionHistory': TokenBucket(4.0, 1.0),
+            '/openApi/swap/v2/trade/allOrders': TokenBucket(2.0, 1.0),
+            '/openApi/swap/v2/trade/allFillOrders': TokenBucket(2.0, 1.0),
+        }
         self.cooldown_until = 0.0
         self.path_cd: Dict[str, float] = {}
         self.http = None
@@ -394,11 +404,13 @@ class FastBingX:
         msg = str(body.get("msg") or "")
         if code == 109421 and any(s in msg.lower() for s in ("order not exist", "order does not exist", "order not found")):
             return  # an absent order is not an API rate-limit refusal
+        if "position value for this leverage" in msg.lower():
+            return  # one symbol's value step (101209): the order path stays open for every other order
         if code not in RATE_CODES and "rate limit" not in msg.lower() and "100410" not in msg and "frequency limit" not in msg.lower():
             return
         self.stats["rl"] += 1
         wait = 1.2
-        m = re.search(r"(?:unblocked after\s*|retry after time:\s*)(\d{10,})", msg)
+        m = re.search(r"(?:unblocked after\s*|retry after\s*(?:time:\s*)?)(\d{10,})", msg)
         if m:
             raw = int(m.group(1))
             until = raw / 1000.0 if raw > 10_000_000_000 else float(raw)
@@ -529,6 +541,17 @@ class FastBingX:
             return {"code": 0, "data": {"orders": []}}
         chunk = [_batch_numbers(o) for o in orders[:5]]
         return self.post("/openApi/swap/v2/trade/batchOrders", {"batchOrders": dumps(chunk)})
+
+    TRAIL_BATCH = 5                 # stops one batchOrders request may move together
+    ENTRY_BATCH = 5                 # orders of one candle one batchOrders request may open together
+    def batch_cancel(self, symbol: str, order_ids: List[str]) -> set:
+        """Cancel up to ten orders of one symbol in one request: the ids the venue confirms as cancelled. The others are for the caller to ask one by one."""
+        if not order_ids:
+            return set()
+        r = self._req("DELETE", "/openApi/swap/v2/trade/batchOrders", {"symbol": symbol, "orderIdList": "[" + ",".join(str(int(o)) for o in order_ids[:10]) + "]"})
+        data = r.get("data") if isinstance(r, dict) and str(r.get("code")) == "0" else None
+        rows = data.get("success") if isinstance(data, dict) else None
+        return {str(o.get("orderId") or o.get("orderID") or "") for o in rows if isinstance(o, dict)} & set(order_ids) if isinstance(rows, list) else set()
 
     cancel_replace_ok = True        # False once the venue answered that the endpoint does not exist (BingX mainnet, x01 2026-11-03: 76 refusals in 12 minutes)
 
