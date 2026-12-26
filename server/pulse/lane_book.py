@@ -1,4 +1,5 @@
 """Lane book: small-TP trailing entries gated by each Set's own last closes.
+(The live BOOK below no longer asks for a lost newest close.)
 
 A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
 coins. Every signal is simulated; a signal is *taken* when, from the closes
@@ -31,11 +32,15 @@ CONFIRM = (5, 15, 60)
 WINDOWS = ((8, 3.0), (15, 1.5))
 MIN_CLOSES = 10
 COST = 0.001
-BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS}
+# after_loss False since the owner loosened the gate (2026-12-26): requiring a
+# lost newest close left 11 hours without an entry. Without it PF read 0.94 /
+# 1.14 / 1.18 over the three periods (with it 1.27 / 1.28 / 1.13).
+BOOK = {"lane": LANE, "steps": STEPS, "ratio": RATIO, "trail": TRAIL, "confirm": CONFIRM, "windows": WINDOWS,
+        "after_loss": False}
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
 MICRO_BOOK = {"lane": 1, "steps": (3,), "ratio": 1.5, "trail": "only", "confirm": (1, 5, 15),
-              "windows": ((3, 3.0), (50, 1.27))}
+              "windows": ((3, 3.0), (50, 1.27)), "after_loss": True}
 
 
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK) -> List[Dict[str, Any]]:
@@ -72,7 +77,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         net = np.array([n for _, n in closed], dtype=np.float64)
         for t, sym, x, n, price in got:
             k = int(np.searchsorted(ex, t, side="right"))
-            if k < MIN_CLOSES or net[k - 1] > 0:
+            if k < MIN_CLOSES or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue
             ok = True
             for last, floor in book["windows"]:
