@@ -219,10 +219,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
 
 # Relate: after a loss a Set's next order on that coin is larger, 1.5x after
 # one loss and 2x from two on. Its auto rule: only while the book's results
-# that followed a loss read PF >= 1.27 over the newest 30, 100 and 200 (at
-# least 30 of them). In the replay the raised orders read above PF 1 in all
-# three periods on 5m only (1.51 / 1.21 / 1.09), not on 1m or 15m
-RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.27, (30, 100, 200), 30
+# that followed a loss read PF >= 1.5 over the newest 30, 100 and 200 (at
+# least 30 of them). Replayed on 5m the raised orders then read PF 1.63 / 1.00
+# / 1.35; at a floor of 1.27 they read 0.99 / 1.02 / 1.10.
+RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.5, (30, 100, 200), 30
 
 
 def relate_record(tape: list) -> List[float]:
