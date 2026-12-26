@@ -43,6 +43,12 @@ VARIANTS += [f"{s} {f:g}" for s in ("Base", "Main", "Real", "Exec") for f in STA
 VARIANTS += ["x01 chain (Base/Main/Real 1.27 + Exec)"]
 VARIANTS += [f"last {n} PF>={f:g}" for n in LAST_N for f in LAST_F]
 VARIANTS += ["lane rule now: last100>=1.27 after loss", "lane rule before: last8>=3 + last15>=1.5", "last100>=1.27 (no loss wait)"]
+# each stage keeps the one before and adds a longer window with a higher floor
+LADDER = (((25, 1.0),), ((25, 1.0), (50, 1.27)), ((25, 1.0), (50, 1.27), (100, 1.5)), ((25, 1.0), (50, 1.27), (100, 2.0)))
+# independent lanes side by side: one that passes is enough
+PARALLEL = ((25, 2.0), (50, 2.0), (100, 1.5))
+VARIANTS += [f"ladder {i + 1}: " + " + ".join(f"last{n}>={f:g}" for n, f in rule) for i, rule in enumerate(LADDER)]
+VARIANTS += ["parallel lanes: last25>=2 or last50>=2 or last100>=1.5"]
 V = {name: i for i, name in enumerate(VARIANTS)}
 
 DIMS = ("confirm", "lane", "ind", "mode", "step", "ratio", "trail", "side")
@@ -155,6 +161,19 @@ def gates(cube, by_sym, by_hour, key, ent, ex, net, sym_i, micro, ncfg):
     masks.append((n >= 10) & pf_ok(*win[100], 1.27) & lost)
     masks.append((n >= 10) & pf_ok(*win[8], 3.0) & pf_ok(*win[15], 1.5))
     masks.append((n >= 10) & pf_ok(*win[100], 1.27))
+
+    def one(N, f):
+        return (n >= min(N, 10)) & pf_ok(*win[N], f)
+
+    for rule in LADDER:
+        m = np.ones(len(t), bool)
+        for N, f in rule:
+            m &= one(N, f)
+        masks.append(m)
+    m = np.zeros(len(t), bool)
+    for N, f in PARALLEL:
+        m |= one(N, f)
+    masks.append(m)
 
     gain = np.where(r > 0, r, 0.0)
     loss = np.where(r <= 0, -r, 0.0)
@@ -282,6 +301,11 @@ def write_report(out, cube, by_sym, by_hour, names, meta):
         doc.append(f"<details{' open' if lane_i is None else ''}><summary>{title}</summary>" + table(["N"] + [f"PF ≥ {f:g}" for f in LAST_F], rows) + "</details>")
     extra = [V["lane rule now: last100>=1.27 after loss"], V["lane rule before: last8>=3 + last15>=1.5"], V["last100>=1.27 (no loss wait)"]]
     doc.append("<p>Lane rules</p>" + table(head, [summary_row(i) for i in extra]))
+    ladder = [i for i, v in enumerate(VARIANTS) if v.startswith(("ladder", "parallel"))]
+    doc.append("<h3>Ladder of stages and parallel lanes</h3><p>Each ladder stage keeps the one before and adds a longer window. "
+               "The parallel row takes an entry when any one of its lanes passes.</p>" + table(head, [summary_row(i) for i in ladder]))
+    for li, m in enumerate(LANES):
+        doc.append(f"<details><summary>Ladder on the {m}m lane</summary>" + table(["Gate"] + HEAD, [[VARIANTS[i]] + cells(cube[i][:, li].sum(axis=tuple(range(cube.ndim - 3)))) for i in ladder]) + "</details>")
 
     doc.append('<h2 id="lanes">Every lane at every stage</h2>')
     for li, m in enumerate(LANES):
