@@ -159,7 +159,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                 else:
                     idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
-                    trail = book["trail"] if step >= TRAIL_MIN_STEP else "off"
+                    trail = book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"
                     spec = sc.exit_grid(lane, (step,), (book["ratio"],), (trail,), 1)
                     if book.get("hold"):
                         spec = [sc.ExitSpec(step, book["ratio"], trail, book["hold"])]
@@ -208,7 +208,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                 out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
                             "lane": lane, "ratio": book["ratio"],
-                            "trail": book["trail"] if step >= TRAIL_MIN_STEP else "off"})
+                            "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]
                 if book.get("axis") or book.get("relate"):

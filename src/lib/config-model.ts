@@ -131,6 +131,9 @@ export type PulseOverlay = {
     minVolume: number;
     minSetPf: number;
     setPfN: number;
+    /** Lane over the whole hourly book: entries wait while its last N closes read under lastPf. */
+    lastN?: number;
+    lastPf?: number;
     volumeMax: number;
     maxPositions: number;
   };

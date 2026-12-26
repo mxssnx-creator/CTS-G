@@ -502,6 +502,14 @@ def lane_entries() -> None:
     av._block([], [], [], 0)
     check("Axis volume raises only strong Sets, under the Block ceiling",
           av.mult == {("A-USDT", "s"): (min(3.0, av.cfg.block_max_mult), 1)})
+    import core_hour as ch
+    pg = ch.PositionGate({"lastN": 3, "lastPf": 1.0, "axis": False, "setPfN": 8})
+    for h, net in enumerate((-0.01, -0.01, 0.005)):
+        pg.close("A-USDT", 1, "s", h, net, None)
+    held = pg.ok("B-USDT", 1, "s", 10)
+    for h in range(3, 6):
+        pg.close("A-USDT", 1, "s", h, 0.01, None)
+    check("Hourly lane holds while the book's last closes lose", not held and pg.ok("B-USDT", 1, "s", 10))
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

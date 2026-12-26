@@ -62,6 +62,8 @@
         "enabled": true,
         "minSetPf": 1.27,
         "setPfN": 8,
+    "lastN": 10,
+    "lastPf": 1.0,
         "maxDdtHours": 18,
         "axis": false,
         "historyDays": 730,
