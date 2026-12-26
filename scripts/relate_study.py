@@ -156,7 +156,7 @@ def main():
         print(f"\n{sum(r['better_both'] for r in results)} of {len(results)} policies at or above 'without' (weighted PF and net) on both halves")
         for r in results[:a.top]:
             c = r["policy"]
-            tag = f"{'+'.join(c['sources'])} r{c['ratio']} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','win')}{' guard' if c.get('guard') else ''}{(' gate ' + '+'.join(c['gate'])) if c.get('gate') else ''}{(' active ' + str(c['active'])) if c.get('active') else ''}"
+            tag = f"{'+'.join(c['sources'])} r{c.get('ratio', .2)} pf{c['minPf']} N{c['lastN']}/{c['minTrades']} {c.get('trigger','loss')}{' x'+str(c['lossVolumeMultiplier']) if c.get('lossVolumeMultiplier') else ''}{' guard' if c.get('guard') else ''}{(' gate ' + '+'.join(c['gate'])) if c.get('gate') else ''}{(' active ' + str(c['active'])) if c.get('active') else ''}"
             print(("OK " if r["better_both"] else "   ") + f"{tag:<52}", fmt(r["all"]))
             for h, f in zip(("1st", "2nd"), r["halves"]):
                 print(f"      {h}: w {f['w_pf']:.3f} net {f['w_net']:+.2f} raised {f['raised']}")

@@ -70,7 +70,8 @@ class StubBybit:
         self.orders = {}                # orderId -> order dict
         self.pos = {}                   # (symbol, idx) -> {"size": Decimal, "avg": float, "lev": int}
         self.execs = []
-        self.hedge = False
+        self.hedge = True
+        self.ledger = []                # rows of the transaction log
         self.lev = {}
         self.n = 0
         self.rate_limit_next = None     # (status, headers, envelope) returned once for the next private call
@@ -79,7 +80,6 @@ class StubBybit:
         self.balance_unified_ok = True
         self.exec_lag = 0               # executions that answer empty before the fill shows (tests the retry)
         self.margin_calls = 0
-        self.mode_calls = 0
         self.headers = {}               # response headers added to every private reply (rate-limit headers)
         self.lose = {}                  # path -> n: process the next n requests of that path, then lose the response (timeout)
         self.script = {}                # path -> [envelope, ...]: answered before any processing, one per request
@@ -156,7 +156,7 @@ class StubBybit:
 
     def h_market_tickers(self, m, p):
         rows = [{"symbol": s, "lastPrice": str(px), "markPrice": str(px + 0.1), "indexPrice": str(px), "price24hPcnt": "0.05", "turnover24h": "123456.5",
-                 "volume24h": "1000", "highPrice24h": str(px * 1.1), "lowPrice24h": str(px * 0.9), "bid1Price": str(px), "ask1Price": str(px)} for s, px in self.mid.items()]
+                 "volume24h": "1000", "highPrice24h": str(px * 1.1), "lowPrice24h": str(px * 0.9), "bid1Price": str(px), "ask1Price": str(px), "bid1Size": "7", "ask1Size": "8"} for s, px in self.mid.items()]
         rows.append({"symbol": "BTCPERP", "lastPrice": "100", "markPrice": "100"})
         rows.append({"symbol": "BTC-26DEC26", "lastPrice": "100", "markPrice": "100"})
         if p.get("symbol"):
@@ -184,12 +184,11 @@ class StubBybit:
                 "coin": [{"coin": "USDT", "equity": "101.5", "walletBalance": "100", "unrealisedPnl": "1.5", "totalPositionIM": "13.25"}]}
         return env(result={"list": [acct]})
 
-    def h_position_switch_mode(self, m, p):
-        self.mode_calls += 1
-        if self.hedge:
-            return env(110025, "Position mode is not modified")
-        self.hedge = True
-        return env()
+    def h_market_orderbook(self, m, p):
+        return env(result={"s": p["symbol"], "b": [[str(self.mid[p["symbol"]]), "40"]], "a": [[str(self.mid[p["symbol"]] + 1), "30"]]})
+
+    def h_account_transaction_log(self, m, p):
+        return self.paged([r for r in self.ledger if int(p["startTime"]) <= int(r["transactionTime"]) <= int(p.get("endTime") or 9e15)], p)
 
     def h_account_set_margin_mode(self, m, p):
         self.margin_calls += 1
@@ -218,6 +217,8 @@ class StubBybit:
             rows.append({"symbol": s, "side": side, "size": format(r["size"], "f") if r["size"] > 0 else "0", "avgPrice": str(r["avg"]), "positionIdx": idx,
                          "leverage": str(r.get("lev") or int(self.lev.get(s, ("10",))[0])), "liqPrice": "", "markPrice": str(self.mid.get(s, 0)),
                          "unrealisedPnl": "0.5", "createdTime": "1700000000000", "updatedTime": "1700000001000", "positionStatus": "Normal"})
+        if p.get("symbol"):                                 # asked for one symbol the venue answers with a row per position index, empty ones too
+            rows += [{"symbol": p["symbol"], "side": "", "size": "0", "positionIdx": i, "leverage": self.lev.get(p["symbol"], ("10",))[0]} for i in ((1, 2) if self.hedge else (0,)) if (p["symbol"], i) not in self.pos]
         return self.paged(rows, p)
 
     def h_position_closed_pnl(self, m, p):
@@ -518,8 +519,8 @@ def entry_order_body_and_fill_report():
     ok = (r["code"] == 0 and req["positionIdx"] == 1 and req["orderType"] == "Market" and req["side"] == "Buy" and req["qty"] == "0.3" and req["symbol"] == "BTCUSDT"
           and "reduceOnly" not in req and req["orderLinkId"] == cid and float(o["avgPrice"]) == 100.0 and o["executedQty"] == "0.3" and o["orderId"].startswith("oid")
           and pt.filled_qty(o, 1.0) == 0.3 and r2["code"] == 0 and req2["positionIdx"] == 2 and req2["side"] == "Sell" and req2["qty"] == "40"
-          and r2["data"]["order"]["executedQty"] == "40" and stub.hedge and stub.mode_calls == 1)
-    return ok, f"entry qty {req['qty']} (float noise removed) idx={req['positionIdx']} avg={o['avgPrice']} executed={o['executedQty']}; PEPE qty 37 -> {req2['qty']} on step 10; late executions retried; hedge mode set once"
+          and r2["data"]["order"]["executedQty"] == "40" and not stub.sent("/v5/position/switch-mode"))
+    return ok, f"entry qty {req['qty']} (float noise removed) idx={req['positionIdx']} avg={o['avgPrice']} executed={o['executedQty']}; PEPE qty 37 -> {req2['qty']} on step 10; late executions retried"
 
 
 def protective_batch_is_conditional_reduce_only_orders():
@@ -658,8 +659,8 @@ def leverage_and_account_modes_are_set_once():
     parsed = pt.Pulse.parse_lev_payload(None, g1)
     sets = stub.sent("/v5/position/set-leverage")
     ok = (g0["maxLongLeverage"] == 100 and r1["code"] == 0 and r2["code"] == 0 and len(sets) == 2 and sets[0] == {"category": "linear", "symbol": "BTCUSDT", "buyLeverage": "100", "sellLeverage": "100"}
-          and m1["code"] == 0 and m2["code"] == 0 and stub.margin_calls == 1 and stub.mode_calls == 1 and parsed[0] == 100 and parsed[1] == 100)
-    return ok, f"max={g0['maxLongLeverage']}, both sides set in one request each ({len(sets)} posts, 110043 = ok), margin mode set once ({stub.margin_calls}), hedge once ({stub.mode_calls}); read back {parsed}"
+          and m1["code"] == 0 and m2["code"] == 0 and stub.margin_calls == 1 and parsed[0] == 100 and parsed[1] == 100)
+    return ok, f"max={g0['maxLongLeverage']}, both sides set in one request each ({len(sets)} posts, 110043 = ok), margin mode set once ({stub.margin_calls}); read back {parsed}"
 
 
 def price_stream_merges_snapshots_and_deltas():
@@ -996,15 +997,43 @@ def reads_retry_once_on_a_server_error_and_writes_do_not_repeat_blindly():
     return ok, f"position read: server error then ok after {reads} requests; leverage write gave up after its retry -> {lv['code']} marked transient"
 
 
-def hedge_mode_is_asked_again_after_a_rate_limit():
+def the_position_mode_is_read_and_never_switched():
+    seen, saved = {}, pt.VENUE
+    pt.VENUE = pt.VENUES["bybit-x02"]
+    for hedge in (True, False):
+        api, stub, clk = _api_clock()
+        stub.hedge = hedge
+        seen[hedge] = pt.read_account(api, "VST_DEMO")
+        api.post(bf.P_ORDER, _order())
+        api.post(bf.P_LEV, {"symbol": "BTC-USDT", "side": "LONG", "leverage": 10})
+        seen[hedge] = (*seen[hedge], len(stub.sent("/v5/position/switch-mode")))
+    pt.VENUE = saved
+    return seen[True] == ("", True, 0) and "one-way" in seen[False][0] and seen[False][2] == 0, f"hedge -> {seen[True]}, one-way -> {seen[False]}: (problem, known, switches sent); a demo wallet in USDT is accepted"
+
+
+def income_leaves_transfers_out_and_never_answers_in_part():
+    api, stub, clk = _api_clock(StubBybit(page=2))
+    row = lambda kind, change, t: {"symbol": "BTCUSDT", "type": kind, "change": change, "transactionTime": str(t)}
+    stub.ledger = [row("TRADE", "-0.06", 5), row("SETTLEMENT", "0.01", 6), row("TRANSFER_IN", "50", 7), row("TRADE", "1.2", 8), row("TRADE", "9", 99)]
+    r = api.get(bf.P_INCOME, {"startTime": 1, "endTime": 50, "limit": 1000})
+    total = round(sum(float(x["income"]) for x in r["data"]), 6)
+    stub.ledger = [row("TRADE", "1", 5)] * 50
+    long = api.get(bf.P_INCOME, {"startTime": 1, "endTime": 50, "limit": 1000})
+    return r["code"] == 0 and total == 1.15 and long["code"] != 0, f"trades, fees and funding {total}, the deposit of 50 is left out; a list over 20 pages is refused ({long['code']}), not cut"
+
+
+def the_book_and_an_order_by_its_client_id_answer_the_trader():
     api, stub, clk = _api_clock()
-    stub.script["/v5/position/switch-mode"] = [env(10006, "Too many visits")]
-    api.post(bf.P_ORDER, _order())
-    first = api._mode_done
-    clk.t += 2.0
-    api.post(bf.P_ORDER, _order())
-    ok = (not first or stub.hedge) and api._mode_done and stub.hedge
-    return ok, f"switch-mode refused by a rate limit did not mark the account set up (done={first} after the first order); the next order asked again -> hedge={stub.hedge}"
+    depth, tick = api.public(bf.P_DEPTH, {"symbol": "BTC-USDT", "limit": 20})["data"], api.public(bf.P_TICK, {"symbol": "BTC-USDT"})["data"][0]
+    body = _order()
+    oid = api.post(bf.P_ORDER, body)["data"]["order"]["orderId"]
+    by_client = api.get(bf.P_ORDER, {"symbol": "BTC-USDT", "clientOrderID": body["clientOrderID"]})["data"]["order"]["orderId"]
+    neither = api.get(bf.P_ORDER, {"symbol": "BTC-USDT"})
+    _held(stub)
+    ids = [x["orderId"] for x in api.batch_place([_ctrl("sl", "98.5"), _ctrl("tp", "103")])["data"]["orders"]]
+    gone = api.batch_cancel("BTC-USDT", [ids[0], "ghost"])
+    ok = depth == {"bids": [["100.0", "40"]], "asks": [["101.0", "30"]]} and tick["bidQty"] == "7" and tick["askQty"] == "8" and by_client == oid and neither["code"] == -1 and gone == {ids[0]}
+    return ok, f"book {depth}, best quantities {tick['bidQty']} / {tick['askQty']}; client id -> {by_client}; cancelled for certain {gone}"
 
 
 def batch_cancel_and_amend_work_item_by_item():
@@ -1013,7 +1042,7 @@ def batch_cancel_and_amend_work_item_by_item():
     api.post(bf.P_ORDER, _order())
     ids = [x["orderId"] for x in api.batch_place([_ctrl("sl", "98.5"), _ctrl("tp", "103"), _ctrl("sl", "98.0")])["data"]["orders"]]
     am = api.batch_amend([{"symbol": "BTC-USDT", "orderId": ids[0], "stopPrice": "99.5"}, {"symbol": "BTC-USDT", "orderId": ids[1], "stopPrice": "99"}, {"symbol": "BTC-USDT", "orderId": "ghost", "stopPrice": "99.5"}])
-    cc = api.batch_cancel([{"symbol": "BTC-USDT", "orderId": ids[0]}, {"symbol": "BTC-USDT", "orderId": ids[0]}, {"symbol": "BTC-USDT", "orderId": "ghost"}])
+    cc = api.cancel_orders([{"symbol": "BTC-USDT", "orderId": ids[0]}, {"symbol": "BTC-USDT", "orderId": ids[0]}, {"symbol": "BTC-USDT", "orderId": "ghost"}])
     amended = stub.sent("/v5/order/amend-batch")
     ok = ([x["code"] for x in am["data"]["orders"]] == [0, 110092, 110001] and stub.orders[ids[0]]["orderStatus"] == "Cancelled"
           and [x["code"] for x in cc["data"]["orders"]] == [0, 0, 0] and len(amended) == 1 and len(amended[0]["request"]) == 3)
@@ -1040,18 +1069,18 @@ def bybit_connections_get_their_own_tag_contracts_and_pins():
     import sys
     out = {}
     for conn in ("bybit-x01", "bybit-x02", "bingx-x02", "bingx-x01"):
-        r = subprocess.run([sys.executable, "-B", "-c", "import pulse_trader as p; print(p.TAG, p.IS_BYBIT, p.make_api.__name__)"], cwd=PULSE, capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-B", "-c", "import pulse_trader as p; print(p.TAG, bool(p.VENUE), p.make_api.__name__)"], cwd=PULSE, capture_output=True, text=True,
                            env={**os.environ, "PULSE_CONN": conn}, timeout=120)
         out[conn] = (r.stdout.strip().split("\n") or [""])[-1]
     stub = StubBybit()
-    saved = (bf._urllib_transport, pt.IS_BYBIT, pt.BASE)
+    saved = (bf._urllib_transport, pt.VENUE, pt.BASE)
     bf._urllib_transport = stub
-    pt.IS_BYBIT, pt.BASE = True, "https://api.bybit.com"
+    pt.VENUE, pt.BASE = pt.VENUES["bybit-x01"], "https://api.bybit.com"
     try:
         rows = _REAL_LOAD_CONTRACTS(None)
         only = _REAL_LOAD_CONTRACTS({"BTC-USDT"})
     finally:
-        bf._urllib_transport, pt.IS_BYBIT, pt.BASE = saved
+        bf._urllib_transport, pt.VENUE, pt.BASE = saved
     c = rows.get("BTC-USDT")
     pep = rows.get("1000PEPE-USDT")
     import conn_guard
@@ -1100,14 +1129,14 @@ def batch_item_with_a_used_link_id_resolves_to_the_existing_order():
 def bring_up_script_writes_a_private_credential_file_and_never_prints_it():
     import subprocess
     # the repository's deploy script, not one next to the pulse copy under test (a fault-injection copy has no deploy/)
-    sh = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "deploy", "bybit-up.sh")
+    sh = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "deploy", "venue-up.sh")
     sh = os.path.abspath(sh)
     syntax = subprocess.run(["bash", "-n", sh], capture_output=True, text=True)
     with tempfile.TemporaryDirectory() as td:
         pdir = os.path.join(td, "pulse")
         env_ = {**os.environ, "BYBIT_API_KEY": "KEY-NEVER-PRINT", "BYBIT_API_SECRET": "SECRET-NEVER-PRINT", "PULSE_DIR": pdir, "LOG_DIR": os.path.join(td, "log"),
                 "REPO": os.path.abspath(os.path.join(os.path.dirname(sh), ".."))}
-        out = subprocess.run(["bash", sh, "x02"], capture_output=True, text=True, env=env_, timeout=120)
+        out = subprocess.run(["bash", sh, "bybit-x02"], capture_output=True, text=True, env=env_, timeout=120)
         cred = os.path.join(pdir, "cred-bybit-x02.json")
         data = json.load(open(cred)) if os.path.exists(cred) else {}
         mode = (os.stat(cred).st_mode & 0o777) if os.path.exists(cred) else 0
@@ -1157,7 +1186,9 @@ CHECKS = [
     ("bybit.circuit-breaker-holds-entries-only", circuit_breaker_holds_entries_but_never_closes_or_cancels),
     ("bybit.error-classes", error_classes_cover_rate_auth_time_balance_and_filters),
     ("bybit.reads-retry-writes-do-not", reads_retry_once_on_a_server_error_and_writes_do_not_repeat_blindly),
-    ("bybit.hedge-mode-asked-again-after-rate-limit", hedge_mode_is_asked_again_after_a_rate_limit),
+    ("bybit.position-mode-read-never-switched", the_position_mode_is_read_and_never_switched),
+    ("bybit.income-leaves-transfers-out", income_leaves_transfers_out_and_never_answers_in_part),
+    ("bybit.book-and-order-by-client-id", the_book_and_an_order_by_its_client_id_answer_the_trader),
     ("bybit.batch-cancel-and-amend-per-item", batch_cancel_and_amend_work_item_by_item),
     ("bybit.price-stream-merges-snapshot-and-delta", price_stream_merges_snapshots_and_deltas),
     ("bybit.price-hub-shards-subscribes-pings", price_hub_subscribes_in_shards_and_pings),

@@ -59,6 +59,7 @@ export function secureMinimalPreset(): PulseOverlay {
     histLookbackAuto: false,
     setGateMinTrades: 12,
     stageFullWindow: true,
+    execAllSets: false,
     minPfBySize: true,
     // The existing Negative lane bypasses a passing positive Main window and
     // does not yet simulate the requested independent opposite-direction Set.

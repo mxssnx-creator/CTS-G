@@ -251,7 +251,7 @@ function LiveSection({ stats }: { stats: LiveStats | null }) {
         <Stat k="Open positions" v={String(ex?.open?.positions ?? stats?.openCount ?? 0)} s={`${ex?.open?.sets ?? 0} Sets · ${ex?.open?.underInvalidSet ?? 0} under a Set no longer valid`} />
         <Stat k="Settled closes" v={String(ex?.closed?.orders ?? 0)} s={`${ex?.closed?.wins ?? 0} wins · ${ex?.closed?.losses ?? 0} losses`} />
         <Stat k="Not scored" v={String((ex?.closed?.skippedNotScored ?? 0) + (ex?.closed?.downtimeCloses ?? 0))} s={`${ex?.closed?.downtimeCloses ?? 0} closed while the engine was down`} />
-        <Stat k="Entries skipped" v={String((ex?.entriesSkipped?.thinBook ?? 0) + (ex?.entriesSkipped?.scopeBlocked ?? 0))} s={`${ex?.entriesSkipped?.thinBook ?? 0} thin book · ${ex?.entriesSkipped?.scopeBlocked ?? 0} scope`} />
+        <Stat k="Entries skipped" v={String((ex?.entriesSkipped?.thinBook ?? 0) + (ex?.entriesSkipped?.scopeBlocked ?? 0))} s={`${ex?.entriesSkipped?.thinBook ?? 0} thin book · ${ex?.entriesSkipped?.scopeBlocked ?? 0} scope${ex?.entriesSkipped?.venueOrderLimit ? ` · venue order limit reached ${ex.entriesSkipped.venueOrderLimit}x` : ""}`} />
       </section>
       {lanes && (
         <Panel title="Lanes" hint="Positive lane (Real) and negative lane (Real Negative), each its own window">

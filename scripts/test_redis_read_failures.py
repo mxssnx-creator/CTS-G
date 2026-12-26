@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 sys.path[:0] = [str(Path(__file__).resolve().parent / 'regression'), str(Path(__file__).resolve().parents[1] / 'server/pulse')]
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as mod
 
 class RedisReads(unittest.TestCase):

@@ -6,6 +6,7 @@ import sys
 import unittest
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server/pulse'))
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 from pulse_trader import Position, Pulse
 from venue_fill_fees import verified_bingx_fee, remember_fee_leg, reconcile_position_fees
 
