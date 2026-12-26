@@ -2,6 +2,7 @@
 """Independent BingX X01 live pulse scalper with exchange control orders."""
 from __future__ import annotations
 
+import source_guard
 import hmac
 import hashlib
 import fcntl
@@ -2731,6 +2732,8 @@ class Pulse:
             # the last balance read
             if keep > 0 and self.legacy_margin() + margin > self.legacy_limit(keep):
                 return
+        if self.source_held("i" if str(pack or set_id).startswith("ind") else "g"):
+            return  # this source loses on its own live closes
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(
             base_sl=SL_PCT, base_tp=TP_PCT, sl_min=self.sl_min, sl_max=self.sl_max,
@@ -2923,14 +2926,77 @@ class Pulse:
                 return False
         return True
 
+    def refresh_sources(self) -> None:
+        """Keep the last day's own fills, the record the source guard reads.
+        Runs off the main thread, at most every five minutes."""
+        now = time.time()
+        busy = getattr(self, "_fills_thread", None)
+        if not ((getattr(self, "overlay", None) or {}).get("sourceGuard") or {}) or (busy is not None and busy.is_alive()):
+            return
+        if now - getattr(self, "_fills_at", 0.0) < 300:
+            return
+        self._fills_at = now
+
+        def work() -> None:
+            end = int(time.time() * 1000)
+            start = max(getattr(self, "_fills_to", 0) - 2 * 3_600_000, end - source_guard.DAY_MS * 2)
+            book = dict(getattr(self, "_fills", {}))
+            while start < end:
+                r = self.api.get("/openApi/swap/v2/trade/allOrders",
+                                 {"startTime": start, "endTime": min(end, start + 2 * 3_600_000), "limit": 1000})
+                got = (r.get("data") or {}).get("orders") if isinstance(r, dict) else None
+                if got is None:
+                    self._fills_at = time.time() - 240  # try again in a minute
+                    return
+                book.update({o["orderId"]: o for o in got if float(o.get("executedQty") or 0) > 0})
+                start += 2 * 3_600_000
+            self._fills = {k: o for k, o in book.items() if int(o.get("updateTime") or 0) > end - source_guard.DAY_MS * 2}
+            self._fills_to = end
+            self._source_trades = source_guard.trades(self._fills.values(), TAG)
+
+        self._fills_thread = threading.Thread(target=work, daemon=True)
+        self._fills_thread.start()
+
+    def source_held(self, src: str) -> bool:
+        cfg = (getattr(self, "overlay", None) or {}).get("sourceGuard") or {}
+        if not cfg:
+            return False
+        self.refresh_sources()
+        rows = getattr(self, "_source_trades", None)
+        if rows is None:
+            return True  # no record yet: wait for it rather than trade blind
+        return source_guard.held(rows, src, int(time.time() * 1000), int(cfg.get("n", 30)), float(cfg.get("pf", 1.0)))
+
+    def exchange_exit(self, pos: Position) -> Tuple[float, str]:
+        """(price, reason) of our own order that closed this position on the
+        exchange, or (0, "")."""
+        now = int(time.time() * 1000)
+        r = self.api.get("/openApi/swap/v2/trade/allOrders", {
+            "symbol": pos.symbol, "limit": 100, "endTime": now,
+            "startTime": max(now - source_guard.DAY_MS * 6, int(float(pos.opened_at) * 1000) - 60_000)})
+        rows = (r.get("data") or {}).get("orders") if isinstance(r, dict) else None
+        closing = "SELL" if pos.side == "LONG" else "BUY"
+        for o in sorted(rows or [], key=lambda o: -int(o.get("updateTime") or 0)):
+            if (o.get("positionSide") == pos.side and o.get("side") == closing and float(o.get("executedQty") or 0) > 0
+                    and self.cid_ours(self.order_cid(o))):
+                kind = str(o.get("type") or "")
+                return float(o.get("avgPrice") or 0), ("exchange-sl" if kind.startswith("STOP")
+                                                       else "exchange-tp" if kind.startswith("TAKE") else "exchange-close")
+        return 0.0, ""
+
     def drop_ghost(self, pos: Position, why: str) -> None:
         if self.open.get(pos.symbol) is None:
             return
         if not self._exchange_flat(pos):
             log(f"GHOST skip still-live {pos.symbol} {pos.side} {why}", every=20.0, key=f"ghost:{pos.symbol}")
             return
-        log(f"GHOST drop {pos.symbol} {pos.side} {why} qty={pos.qty}")
-        self.close_pos(pos, self.px.get(pos.symbol) or pos.entry, why, exchange=False)
+        px, reason = 0.0, ""
+        try:  # booked with the real fill, so stop losses count in every evaluation
+            px, reason = self.exchange_exit(pos)
+        except Exception as exc:
+            log(f"GHOST exit lookup {pos.symbol} {str(exc)[:80]}", every=60.0, key="ghost-exit")
+        log(f"GHOST drop {pos.symbol} {pos.side} {reason or why} qty={pos.qty}")
+        self.close_pos(pos, px or self.px.get(pos.symbol) or pos.entry, reason or why, exchange=False)
 
     def sim_stats(self) -> Tuple[int, float]:
         """Real/Live/Simulated bookkeeping. Every tracked position is "Real"

@@ -168,15 +168,25 @@ class LaneRunner:
             self._thread.start()
         return None
 
-    def paused(self, closes: List[Tuple[int, str, str, int, float]], now_ms: int) -> bool:
-        """The live results of the last 24 h read under the guard PF: no new
-        entries until they age out."""
-        nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > now_ms - 86_400_000]
-        if self.guard_n <= 0 or len(nets) < self.guard_n:
-            return False
-        nets = nets[-self.guard_n:]
-        win, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x <= 0)
-        return win < self.guard_pf * loss
+    def paused(self, closes: List[Tuple[int, str, str, int, float]], now_ms: int) -> set:
+        """The groups ("lane", "micro") whose live results of the last 24 h read
+        under the guard PF: no new entries until they age out."""
+        held = set()
+        for group in ("lane", "micro"):
+            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > now_ms - 86_400_000
+                    and group_of(c[1]) == group]
+            if self.guard_n <= 0 or len(nets) < self.guard_n:
+                continue
+            nets = nets[-self.guard_n:]
+            win, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x <= 0)
+            if win < self.guard_pf * loss:
+                held.add(group)
+        return held
+
+
+def group_of(set_id: str) -> str:
+    """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
+    return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 
 def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:

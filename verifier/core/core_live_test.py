@@ -462,6 +462,21 @@ def lane_entries() -> None:
           all((b["axis"], b["block"], b["relate"]) == (True, True, False) for b in run.books) and len(run.books) == 5)
     run.load({"laneBook": {"enabled": True, "relate": [5]}}, 0.001)
     check("Relate runs on the named lanes only", [(b["lane"], b["relate"]) for b in run.books] == [(1, False), (5, True), (15, False)])
+    import source_guard as sg
+
+    def fill(t, side, px, cid="", q=1.0, ps="LONG"):
+        return {"orderId": t, "updateTime": t, "symbol": "A-USDT", "side": side, "positionSide": ps,
+                "executedQty": q, "avgPrice": px, "commission": 0, "clientOrderId": cid, "type": "MARKET"}
+
+    got = sg.trades([fill(1, "BUY", 10, "gx01oi1"), fill(2, "BUY", 10, "gx01kc2"), fill(3, "SELL", 9), fill(4, "SELL", 12)], "Gx01")
+    check("source record books each close to its own entry", got == [(3, "i", -1.0)])
+    rows = [(1000 + i, "i", -1.0) for i in range(30)]
+    check("a source losing live is held, others and old results are not",
+          sg.held(rows, "i", 2000, 30, 1.0) and not sg.held(rows, "g", 2000, 30, 1.0)
+          and not sg.held(rows, "i", 2000 + sg.DAY_MS, 30, 1.0) and not sg.held(rows[:29], "i", 2000, 30, 1.0))
+    run.guard_n, run.guard_pf = 30, 1.0
+    bad = [(10 ** 12, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001)] * 30
+    check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)

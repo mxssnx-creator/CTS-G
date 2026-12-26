@@ -911,8 +911,9 @@ class CoreLive:
         if mine:
             self.manage()
         paused = self.lane.paused(self.live_closes, _now_ms())
-        self.lane.stats["paused"] = paused
-        if not (allow and due) or paused:
+        self.lane.stats["paused"] = sorted(paused)
+        due = [c for c in due if cl.group_of(c.set.id) not in paused]
+        if not (allow and due):
             return
         held = {(l.symbol, l.set_id) for l in mine}
         todo = [c for c in due if (c.symbol, c.set.id) not in held and time.time() >= self.cool.get(c.symbol, 0)

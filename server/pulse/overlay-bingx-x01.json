@@ -25,6 +25,7 @@
     "coreBlockWindow": 10,
     "coreEnabled": true,
   "legacyAlongside": true,
+    "sourceGuard": {"n": 30, "pf": 1.0},
     "legacyMarginShare": 0.35,
   "legacySides": "SHORT",
     "coreHistoryMin": 7200,
