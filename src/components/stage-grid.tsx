@@ -1,7 +1,8 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type StageGridConfig, type StageName, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
+  hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -77,11 +78,446 @@ export function StageGridSettings({ value, onChange }: {
   );
 }
 
+export function ExecEndSettings({ all, value, onAll, onChange }: {
+  all: boolean;
+  value: ExecEndConfig;
+  onAll: (value: boolean) => void;
+  onChange: (value: ExecEndConfig) => void;
+}) {
+  return (
+    <section className="mt-3 space-y-2 rounded-md border border-border p-3" aria-label="Exec orders">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={all} onChange={(e) => onAll(e.target.checked)} />
+        Every validated Exec Set opens its own order
+      </label>
+      <p className="text-xs text-muted">
+        Live mirrors them all: each Set keeps its own quantity, stop, target and time exit, at full size. Many Sets on one signal multiply the risk on that symbol. Off: only the best Set of a signal opens.
+      </p>
+      {all && (
+        <>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={value.enabled} onChange={(e) => onChange({ ...value, enabled: e.target.checked })} />
+            End last N, Pause and Next lanes
+          </label>
+          {value.enabled && (
+            <>
+              <p className="text-xs text-muted">
+                End: the newest N Exec results must reach the Set&apos;s minimum PF. Pause: after a failed End the next results are not judged. Next: a passed End opens the lane for the next positions.
+                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel; every open one is an order of its own.
+              </p>
+              <Choices<number> label="End last N" choices={END_WINDOWS} values={value.windows} onChange={(windows) => onChange({ ...value, windows })} />
+              <Choices<number> label="Pause" choices={END_PAUSES} values={value.pause} onChange={(pause) => onChange({ ...value, pause })} />
+              <Choices<number> label="Next" choices={END_NEXTS} values={value.next} onChange={(next) => onChange({ ...value, next })} />
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function pfText(row?: { pf: number | null; gain: number; loss: number }) {
+  if (!row) return "—";
+  return row.pf?.toFixed(2) ?? (row.gain > 0 && row.loss === 0 ? "No losses" : "—");
+}
+
 function signLabel(mode: string) {
   return mode === "positive" ? "Positive" : "Negative";
 }
 
 const count = new Intl.NumberFormat();
+
+const hourLabel = (tf?: number) => (!tf || tf === 60 ? "hourly candles" : `${tf}-minute candles`);
+
+export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
+  if (!report?.enabled) return null;
+  const chains = [report.stages ?? [], ...(report.paths ?? [])];
+  return (
+    <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label={`Volume-shock Sets on ${hourLabel(report.tf)}`}>
+      <div>
+        <h2 className="text-sm font-semibold">Volume-shock Sets · {hourLabel(report.tf)}</h2>
+        <p className="text-xs text-muted">
+          {report.stages?.length
+            ? `${count.format(report.sets ?? 0)} Sets · ${count.format(report.symbols ?? 0)} symbols · ${count.format(report.open ?? 0)} paper orders open`
+            : `Loading: ${report.phase}`}
+        </p>
+      </div>
+      {!!report.stages?.length && (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-muted">
+                <tr>
+                  {["Stage", "Passing", "Orders", "PF", "Next stage asks"].map((label, i) => (
+                    <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              {chains.map((stages, k) => (
+                <tbody key={k} className="font-mono">
+                  {chains.length > 1 && (
+                    <tr className="border-t border-border"><th scope="rowgroup" colSpan={5} className="pt-3 font-sans font-medium text-muted">Path {k + 1}</th></tr>
+                  )}
+                  {stages.map((row) => (
+                    <tr key={row.stage} className="border-t border-border">
+                      <th scope="row" className="py-2 font-medium">{row.stage === "end" ? "End" : STAGE_LABEL[row.stage as StageName] ?? row.stage}</th>
+                      <td className="px-2 text-right">{row.passing == null ? "—" : count.format(row.passing)}</td>
+                      <td className="px-2 text-right">{count.format(row.orders)}</td>
+                      <td className="px-2 text-right">{row.orders ? row.pf.toFixed(2) : "—"}</td>
+                      <td className="px-2 text-right">{row.lanes?.join(" or ") ?? "Live opens them"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+          {report.exec && <p className="text-xs">All paths together · {count.format(report.exec.orders)} Exec orders, PF {report.exec.pf.toFixed(2)}</p>}
+          {report.groups && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-muted">
+                  <tr>{["Group", "Sets", "Sets in Main", "Base PF", "Main PF", "Exec orders", "Exec PF"].map((label, i) => <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>)}</tr>
+                </thead>
+                <tbody className="font-mono">
+                  {Object.entries(report.groups).map(([name, g]) => (
+                    <tr key={name} className="border-t border-border">
+                      <th scope="row" className="py-2 font-sans font-medium">{HOUR_GROUPS[name as keyof typeof HOUR_GROUPS] ?? name}</th>
+                      {[count.format(g.sets), count.format(g.main.sets), g.base.pf.toFixed(2), g.main.orders ? g.main.pf.toFixed(2) : "—", count.format(g.exec.orders), g.exec.orders ? g.exec.pf.toFixed(2) : "—"]
+                        .map((text, i) => <td key={i} className="px-2 text-right">{text}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {report.pretest && (
+            <p className="text-xs">
+              Pre-test over {report.pretest.days} days, PF at least {report.pretest.atLeast} · {count.format(report.pretest.off.length)} of {count.format(report.pretest.configs)} indications by direction on paper only today
+              {report.pretest.off.length > 0 && <span className="text-muted"> · {report.pretest.off.map((x) => x.replace(/^hour-/, "")).join(", ")}</span>}
+            </p>
+          )}
+          {report.block && (
+            <p className="text-xs">
+              Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
+            </p>
+          )}
+          {report.relate && (
+            <p className="text-xs" data-testid="hour-raises">
+              Relate, Block -Overall and even volumes: {count.format(report.relate.raised)} of {count.format(report.relate.orders)} orders raised · PF {report.relate.pf.toFixed(2)} with, {report.relate.pfPlain.toFixed(2)} without ·
+              net {report.relate.net.toFixed(1)} % with, {report.relate.netPlain.toFixed(1)} % without
+            </p>
+          )}
+          {report.auto && Object.keys(report.auto).length > 0 && (
+            <details className="text-xs">
+              <summary>Auto lanes at Base, chosen for today</summary>
+              {Object.entries(report.auto).map(([group, lanes]) => <p key={group}>{group} · {lanes.length ? lanes.join(" | ") : "none reaches the PF in both halves"}</p>)}
+            </details>
+          )}
+          {report.overall && report.overall.length > 0 && (
+            <details className="text-xs">
+              <summary>Block -Overall: {report.overall.length} procedures (relation x block count)</summary>
+              {report.overall.map((row) => (
+                <p key={`${row.relation}${row.count}`}>
+                  {row.relation} · blocks of {row.count} · {row.groups} groups, {row.raised} on a raised level, {row.working} earning it · PF of those orders {row.pf.toFixed(2)}{row.raises ? " · adds volume" : " · followed only"}
+                </p>
+              ))}
+            </details>
+          )}
+          {report.rounds?.map((row) => (
+            <p key={`${row.by}${row.n}${row.from}`} className="text-xs">Block rounds of {row.n} per {row.by}, results of {row.from} · {count.format(row.raised)} groups raised now</p>
+          ))}
+          <p className="text-xs text-muted">
+            Paper results after costs over the loaded history{!!report.hours && ` · ${((100 * (report.hoursPositive ?? 0)) / report.hours).toFixed(1)}% of ${count.format(report.hours)} candles with closed Exec orders were positive`}.
+          </p>
+        </>
+      )}
+      {report.frames?.map((frame) => <HourSetsPanel key={frame.tf} report={frame} />)}
+    </section>
+  );
+}
+
+const FIELD = "rounded border border-border bg-background px-2 py-1 font-mono text-xs";
+
+function NumberField({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void }) {
+  return (
+    <label className="grid gap-1 text-xs text-muted">
+      {label}
+      <input type="number" className={`${FIELD} w-20 text-foreground`} value={value} min={min} max={max} step={step}
+        onChange={(e) => { const next = Number(e.target.value); if (e.target.value !== "" && next >= min && next <= max) onChange(next); }} />
+    </label>
+  );
+}
+
+function PickField({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
+  return (
+    <label className="grid gap-1 text-xs text-muted">
+      {label}
+      <select className={`${FIELD} text-foreground`} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** A list of numbers as text; it is taken over on leaving the field, unreadable parts are dropped. */
+function ListField({ label, value, lo, hi, onChange }: { label: string; value: number[]; lo: number; hi: number; onChange: (value: number[]) => void }) {
+  return (
+    <label className="grid gap-1 text-xs text-muted">
+      {label}
+      <input key={value.join()} className={`${FIELD} w-40 text-foreground`} defaultValue={value.join(", ")}
+        onBlur={(e) => onChange([...new Set(e.target.value.split(/[\s,;]+/).map(Number).filter((n) => n >= lo && n <= hi))].sort((a, b) => a - b))} />
+    </label>
+  );
+}
+
+function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onChange: (patch: Record<string, unknown>) => void }) {
+  const paths = hourPathsOf(value);
+  const set = (next: HourPath[]) => onChange(hourPathsPatch(next));
+  const lane = (path: number, stage: number, next: HourLane) => set(paths.map((p, i) => (i === path ? p.map((lanes, j) => (j === stage ? [next, ...lanes.slice(1)] : lanes)) : p)));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-medium">Paths side by side ({paths.length})</span>
+        <button type="button" className={FIELD} onClick={() => set([...paths, paths[paths.length - 1].map((lanes) => lanes.map((x) => ({ ...x, n: x.n + 5 })))])}>Add path</button>
+        <button type="button" className={FIELD} onClick={() => set(HOUR_BROAD_PATHS)}>Eight paths for many coins</button>
+        <button type="button" className={FIELD} onClick={() => onChange({ lanes: undefined, paths: undefined })}>Original lanes</button>
+      </div>
+      {paths.map((path, i) => (
+        <details key={i} className="rounded border border-border p-2">
+          <summary className="cursor-pointer text-xs">
+            Path {i + 1}: {path.map(([x]) => `${x.below != null ? "weak" : "strong"} last ${x.n}${x.by ? ` per ${HOUR_SCOPE_LABEL[x.by as keyof typeof HOUR_SCOPE_LABEL]}` : ""}`).join(" → ")}
+          </summary>
+          <div className="mt-2 space-y-2">
+            {path.map(([x], j) => (
+              <fieldset key={j} className="flex flex-wrap items-end gap-2">
+                <legend className="text-xs font-medium">{j === 3 ? "Exec → End" : STAGE_LABEL[HOUR_STAGES[j]]}</legend>
+                <PickField label="Results of" value={x.by ?? "set"} options={HOUR_SCOPES.map((k) => [k, HOUR_SCOPE_LABEL[k]] as const)} onChange={(by) => lane(i, j, { ...x, by: by === "set" ? undefined : by })} />
+                <NumberField label="Last N" value={x.n} min={0} max={20000} onChange={(n) => lane(i, j, { ...x, n })} />
+                <PickField label="Window" value={x.below != null ? "below" : "atLeast"} options={[["below", "weak: PF under"], ["atLeast", "strong: PF at least"]]}
+                  onChange={(kind) => lane(i, j, { ...x, below: undefined, atLeast: undefined, [kind]: x.below ?? x.atLeast ?? 1 })} />
+                <NumberField label="PF" value={x.below ?? x.atLeast ?? 1} min={0.1} max={10} step={0.05} onChange={(pf) => lane(i, j, { ...x, [x.below != null ? "below" : "atLeast"]: pf })} />
+                <NumberField label="Pause" value={x.pause ?? 0} min={0} max={50} onChange={(pause) => lane(i, j, { ...x, pause })} />
+                <NumberField label="Next" value={x.next ?? 1} min={1} max={50} onChange={(next) => lane(i, j, { ...x, next })} />
+              </fieldset>
+            ))}
+            <div className="flex gap-2 text-xs">
+              {path.length < 4 && <button type="button" className={FIELD} onClick={() => set(paths.map((p, k) => (k === i ? [...p, [{ n: 200, below: 1, by: "side" }]] : p)))}>{path.length === 3 ? "Add End window" : "Add stage"}</button>}
+              {path.length > 1 && <button type="button" className={FIELD} onClick={() => set(paths.map((p, k) => (k === i ? p.slice(0, -1) : p)))}>Remove last window</button>}
+              {paths.length > 1 && <button type="button" className={FIELD} onClick={() => set(paths.filter((_, k) => k !== i))}>Remove path</button>}
+            </div>
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void; frame?: boolean }) {
+  const patch = (next: Record<string, unknown>) => onChange(Object.fromEntries(Object.entries({ ...value, ...next }).filter(([, x]) => x !== undefined)));
+  const list = (key: string, fallback: number[]) => (Array.isArray(value[key]) ? value[key] as number[] : fallback);
+  const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
+  const blockOn = hourBlockOn(value as HourSetsConfig);
+  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; ratio?: number } : {};
+  const overallOn = hourOverallOn(value);
+  const relate = typeof value.relate === "object" && value.relate !== null ? value.relate as { enabled?: boolean; steps?: number; active?: number } : {};
+  const relateOn = typeof value.relate === "object" && value.relate !== null && relate.enabled !== false;
+  const even = typeof value.even === "object" && value.even !== null ? value.even as { enabled?: boolean; most?: number } : {};
+  const evenOn = typeof value.even === "object" && value.even !== null && even.enabled !== false;
+  const auto = typeof value.auto === "object" && value.auto !== null ? value.auto as { enabled?: boolean; best?: number; days?: number } : {};
+  const autoOn = typeof value.auto === "object" && value.auto !== null && auto.enabled !== false;
+  const trail = typeof value.trail === "object" && value.trail !== null ? value.trail as { from?: number; tightFrom?: number; tight?: number } : {};
+  const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
+  const climax = typeof value.climax === "object" && value.climax !== null ? value.climax as { enabled?: boolean; trade?: number[]; ratio?: number; fall?: number; volume?: number } : undefined;
+  const climaxOn = climax !== undefined && climax.enabled !== false;
+  const pretest = hourPretest(value);
+  const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <ListField label="Trailing stops, %" value={list("stops", [3, 5, 8, 12])} lo={0.3} hi={30} onChange={(stops) => patch({ stops })} />
+        <ListField label="Turnover, times the mean" value={list("volumes", [5, 8])} lo={1} hi={1000} onChange={(volumes) => patch({ volumes: volumes.length ? volumes : undefined })} />
+        <ListField label="Turnover for trailing stops (empty = the same)" value={list("stopVolumes", [])} lo={1} hi={1000} onChange={(stopVolumes) => patch({ stopVolumes: stopVolumes.length ? stopVolumes : undefined })} />
+        {frame && <NumberField label="Longest hold of trailing stops, hours (0 = 240 candles)" value={Number(value.hold) || 0} min={0} max={720} onChange={(hold) => patch({ hold: hold > 0 ? Math.round(hold) : undefined })} />}
+        <NumberField label="Pre-test, days (0 = off)" value={pretest.days} min={0} max={180} onChange={(days) => patch({ pretest: days > 0 ? { ...pretest, days: Math.round(days) } : undefined })} />
+        {pretest.days > 0 && <NumberField label="Pre-test, lowest PF" value={pretest.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => patch({ pretest: { ...pretest, atLeast } })} />}
+        <PickField label="Every order goes on from Real (0/0/0)" value={value.carry === true ? "on" : "off"} options={[["off", "only through its windows"], ["on", "unjudged as well"]]}
+          onChange={(carry) => patch({ carry: carry === "on" ? true : undefined })} />
+        <NumberField label="Small account: one volume when so many orders agree (0 = every volume)" value={Number(value.agree) || 0} min={0} max={1000} onChange={(agree) => patch({ agree: agree > 0 ? Math.round(agree) : undefined })} />
+        <ListField label="Fixed TP steps (1-100)" value={list("steps", [])} lo={1} hi={100} onChange={(steps) => patch({ steps: steps.length ? steps.map(Math.round) : undefined })} />
+        <ListField label="Stop per TP" value={list("slRatios", [1])} lo={0.25} hi={5} onChange={(slRatios) => patch({ slRatios: slRatios.length ? slRatios : undefined })} />
+        <label className="text-xs text-muted">Largest stop per TP, up to step (6:4, 12:2, 100:1)
+          <input key={hourCapsText(value.slMaxByStep)} className={`mt-1 block w-44 ${FIELD}`} defaultValue={hourCapsText(value.slMaxByStep)}
+            onBlur={(e) => { const caps = hourCapsOf(e.target.value); patch({ slMaxByStep: caps.length ? caps : undefined }); }} />
+        </label>
+        <ListField label="Trades only TP steps (empty = all)" value={list("tradeSteps", [])} lo={1} hi={100} onChange={(tradeSteps) => patch({ tradeSteps: tradeSteps.length ? tradeSteps.map(Math.round) : undefined })} />
+        {frame && <ListField label="Micro patterns: trailing stops, % (empty = off)" value={micro.enabled === false ? [] : micro.stops ?? []} lo={0.3} hi={5} onChange={(stops) => patch({ micro: stops.length ? { ...micro, enabled: undefined, stops } : undefined })} />}
+        {frame && <PickField label="Buy the first rising candle of a sell-off" value={climaxOn ? "on" : "off"} options={[["off", "off"], ["on", "on"]]} onChange={(on) => patch({ climax: { ...climax, enabled: on === "on" } })} />}
+        {frame && climaxOn && <ListField label="Sell-off: TP steps that trade (1-5 are judged)" value={climax.trade ?? [3, 4, 5]} lo={1} hi={100} onChange={(trade) => patch({ climax: { ...climax, trade: trade.length ? trade.map(Math.round) : undefined } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: fall over 10-60 candles, %" value={climax.fall ?? 3} min={0.5} max={30} step={0.5} onChange={(fall) => patch({ climax: { ...climax, fall } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: turnover, times the mean" value={climax.volume ?? 30} min={2} max={200} onChange={(volume) => patch({ climax: { ...climax, volume } })} />}
+        {frame && climaxOn && <NumberField label="Sell-off: stop per TP" value={climax.ratio ?? 16} min={1} max={40} onChange={(ratio) => patch({ climax: { ...climax, ratio } })} />}
+        {frame && (
+          <PickField label="Direction" value={Array.isArray(value.modes) && value.modes.length ? (value.modes as string[]).join("+") : "follow"} options={[["follow", "with the shock"], ["fade", "against it"], ["follow+fade", "both"]]}
+            onChange={(modes) => patch({ modes: modes.split("+") })} />
+        )}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2 pb-1 text-sm">
+          <input type="checkbox" checked={blockOn} onChange={(e) => patch({ block: { ...block, enabled: e.target.checked } })} />
+          Block add
+        </label>
+        {blockOn && <NumberField label="Stops in favour" value={block.at ?? 1.5} min={0.25} max={10} step={0.25} onChange={(at) => patch({ block: { ...block, at } })} />}
+        {blockOn && <NumberField label="Volumes" value={block.volume ?? 1} min={1} max={3} onChange={(volume) => patch({ block: { ...block, volume } })} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={overallOn} onChange={(e) => patch({ overall: { ...overall, enabled: e.target.checked } })} />
+          Block -Overall (Auto)
+        </label>
+        {overallOn && <NumberField label="Levels" value={overall.levels ?? 1} min={1} max={5} onChange={(levels) => patch({ overall: { ...overall, levels } })} />}
+        {overallOn && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => patch({ overall: { ...overall, ratio } })} />}
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={relateOn} onChange={(e) => patch({ relate: { ...relate, enabled: e.target.checked } })} />
+          Relate per Set (Auto ratio)
+        </label>
+        {relateOn && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => patch({ relate: { ...relate, steps } })} />}
+        {relateOn && <NumberField label="Active: first losses not raised" value={relate.active ?? 0} min={0} max={12} onChange={(active) => patch({ relate: { ...relate, active } })} />}
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={evenOn} onChange={(e) => patch({ even: { ...even, enabled: e.target.checked } })} />
+          More volume for good configs with few orders
+        </label>
+        {evenOn && <NumberField label="At most, times the volume" value={even.most ?? 2} min={1} max={10} step={0.5} onChange={(most) => patch({ even: { ...even, most } })} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={autoOn} onChange={(e) => patch({ auto: { ...auto, enabled: e.target.checked } })} />
+          Auto lanes at Base (Pause and Next included)
+        </label>
+        {autoOn && <NumberField label="Best lanes a day" value={auto.best ?? 1} min={1} max={50} onChange={(best) => patch({ auto: { ...auto, best } })} />}
+        {autoOn && <NumberField label="Judged over days" value={auto.days ?? 30} min={2} max={180} onChange={(days) => patch({ auto: { ...auto, days } })} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <NumberField label="Trail starts, stops ahead" value={trail.from ?? 0} min={0} max={5} step={0.25} onChange={(from) => patch({ trail: { ...trail, from } })} />
+        <NumberField label="Closer from, stops ahead" value={trail.tightFrom ?? 0} min={0} max={20} step={0.5} onChange={(tightFrom) => patch({ trail: { ...trail, tightFrom: tightFrom >= 1 ? tightFrom : undefined } })} />
+        <NumberField label="Closer distance, stops" value={trail.tight ?? 1} min={0.1} max={1} step={0.05} onChange={(tight) => patch({ trail: { ...trail, tight } })} />
+        {frame && <NumberField label="History, days" value={typeof value.days === "number" ? value.days : 0} min={0} max={365} onChange={(days) => patch({ days: days >= 7 ? days : undefined })} />}
+      </div>
+      <details className="rounded border border-border p-2">
+        <summary className="cursor-pointer text-xs font-medium">Indications and Signal sources ({HOUR_KINDS.filter((kind) => hourRangesOf(value.indications, kind).length).length} of {HOUR_KINDS.length})</summary>
+        <div className="mt-2 flex gap-2 text-xs">
+          <button type="button" className={FIELD} onClick={() => patch({ indications: true })}>All</button>
+          <button type="button" className={FIELD} onClick={() => patch({ indications: undefined })}>None</button>
+        </div>
+        <table className="mt-2 text-xs">
+          <thead className="text-muted"><tr><th scope="col" className="pr-4 text-left font-medium">Source</th>{HOUR_RANGES.map((range) => <th key={range} scope="col" className="px-3 font-medium capitalize">{range}</th>)}</tr></thead>
+          <tbody>
+            {HOUR_KINDS.map((kind) => (
+              <tr key={kind} className="border-t border-border">
+                <th scope="row" className="py-1 pr-4 text-left font-normal">{kind}</th>
+                {HOUR_RANGES.map((range) => (
+                  <td key={range} className="px-3 text-center">
+                    <input type="checkbox" aria-label={`${kind} ${range}`} checked={hourRangesOf(value.indications, kind).includes(range)} onChange={() => patch({ indications: hourRangeToggled(value.indications, kind, range) })} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      <PathsEditor value={value} onChange={patch} />
+      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).map((name) => {
+        const groups = (value.groups ?? {}) as Record<string, Record<string, unknown> | undefined>;
+        const group = groups[name] ?? {};
+        const own = Array.isArray(group.lanes);
+        const set = (next: Record<string, unknown>) => {
+          const kept = Object.fromEntries(Object.entries(next).filter(([, x]) => x !== undefined));
+          const rest = Object.fromEntries(Object.entries(groups).filter(([key]) => key !== name));
+          const all = Object.keys(kept).length ? { ...rest, [name]: kept } : rest;
+          patch({ groups: Object.keys(all).length ? all : undefined });
+        };
+        const mine = "pretest" in group;
+        const test = hourPretest(mine ? group : value);
+        return (
+          <details key={name} className="rounded border border-border p-2">
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? ", short, medium and long apart" : ""}</summary>
+            <div className="mt-2 space-y-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <PickField label="Pre-test" value={mine ? "own" : "book"} options={[["book", "as above"], ["own", "its own"]]} onChange={(pick) => set({ ...group, pretest: pick === "own" ? test : undefined })} />
+                {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
+                {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
+                {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
+                {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (
+                  <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
+                    onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
+                )}
+              </div>
+              <button type="button" className={FIELD} onClick={() => set(own ? { ...group, lanes: undefined, paths: undefined, beside: undefined } : { ...group, ...hourPathsPatch(hourPathsOf(value)) })}>{own ? "Use the paths above" : "Give it paths of its own"}</button>
+              {own && (
+                <label className="flex items-center gap-2 text-xs">
+                  <input type="checkbox" checked={group.beside === true} onChange={(e) => set({ ...group, beside: e.target.checked || undefined })} />
+                  Run them beside the paths above
+                </label>
+              )}
+              {own && <PathsEditor value={group} onChange={(next) => set({ ...group, ...next })} />}
+            </div>
+          </details>
+        );
+      })}
+      <div className="space-y-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-medium">Block rounds ({rounds.length})</span>
+          <button type="button" className={FIELD} onClick={() => patch({ rounds: [...rounds, { by: "symbol+side", n: 5 + rounds.length, levels: 1, from: "main" }] })}>Add</button>
+        </div>
+        <p className="text-muted">After a losing block of N results the group trades one more volume until it is back at zero. In tests it raised net and drawdown together, so none is on by default.</p>
+        {rounds.map((row, i) => {
+          const set = (next: Partial<HourRound>) => patch({ rounds: rounds.map((x, k) => (k === i ? { ...x, ...next } : x)) });
+          return (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <PickField label="Group" value={row.by} options={HOUR_SCOPES.map((k) => [k, HOUR_SCOPE_LABEL[k]] as const)} onChange={(by) => set({ by })} />
+              <NumberField label="Block count" value={row.n} min={1} max={100} onChange={(n) => set({ n })} />
+              <NumberField label="Most extra volumes" value={row.levels ?? 1} min={1} max={5} onChange={(levels) => set({ levels })} />
+              <PickField label="Results of" value={row.from ?? "exec"} options={HOUR_STAGES.map((k) => [k, STAGE_LABEL[k]] as const)} onChange={(from) => set({ from })} />
+              <button type="button" className={FIELD} onClick={() => patch({ rounds: rounds.length > 1 ? rounds.filter((_, k) => k !== i) : undefined })}>Remove</button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Every setting of the volume-shock Sets: the hourly book and, beside it, one independent book per shorter candle. */
+export function HourSetsSettings({ value, onChange }: { value: HourSetsConfig; onChange: (value: HourSetsConfig) => void }) {
+  const frames = (Array.isArray(value.frames) ? value.frames : []) as ({ tf: number; enabled?: boolean } & Record<string, unknown>)[];
+  const left = HOUR_FRAMES.filter((tf) => !frames.some((frame) => frame.tf === tf));
+  return (
+    <div className="mt-3 space-y-3 border-t border-border pt-3">
+      <h3 className="text-sm font-medium">Hourly candles</h3>
+      <BookEditor value={value} onChange={(next) => onChange({ ...next, enabled: value.enabled })} />
+      {frames.map((frame, i) => {
+        const set = (next: Record<string, unknown>) => onChange({ ...value, frames: frames.map((x, k) => (k === i ? next : x)) });
+        return (
+          <div key={frame.tf} className="space-y-3 border-t border-border pt-3">
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={frame.enabled !== false} onChange={(e) => set({ ...frame, enabled: e.target.checked })} />
+                {frame.tf}-minute candles
+              </label>
+              <button type="button" className={FIELD} onClick={() => onChange({ ...value, frames: frames.filter((_, k) => k !== i) })}>Remove</button>
+            </div>
+            {frame.enabled !== false && <BookEditor frame value={frame} onChange={set} />}
+          </div>
+        );
+      })}
+      {!!left.length && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-medium">Add shorter candles</span>
+          {left.map((tf) => <button key={tf} type="button" className={FIELD} onClick={() => onChange({ ...value, frames: [...frames, { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] }].sort((a, b) => a.tf - b.tf) })}>{tf} min</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function StageGridPanel({ live }: { live?: LiveStats | null }) {
   const grid = live?.sets?.stageGrid;
@@ -97,7 +533,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
         <table className="w-full min-w-[37rem] text-left text-xs">
           <thead className="text-muted">
             <tr>
-              {["Stage", "Configured lanes", "Reached", "Full samples", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
+              {["Stage", "Sets passed", "Lanes validated", "Full samples", "Stage orders", "Stage PF", "Validated orders", "Validated window PF", "Post-stage orders", "Post-stage PF"].map((label, i) => (
                 <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
               ))}
             </tr>
@@ -109,31 +545,32 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
               return (
                 <tr key={stage} className="border-t border-border">
                   <th scope="row" className="py-2 font-medium">{STAGE_LABEL[stage]}</th>
-                  <td className="px-2 text-right">{count.format(row.configured)}</td>
-                  <td className="px-2 text-right">{count.format(row.evaluated)}</td>
-                  <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.sets == null ? "—" : `${count.format(row.setsPassed ?? 0)} / ${count.format(row.sets)}`}</td>
                   <td className="px-2 text-right">
-                    {count.format(row.qualified)}
+                    {count.format(row.qualified)} / {count.format(row.evaluated)}
                     {row.negativeShort != null && row.negativeLast != null && (
                       <div className="whitespace-nowrap text-[10px] text-muted">
                         {count.format(row.negativeShort)} Short− · {count.format(row.negativeLast)} Last−
                       </div>
                     )}
                   </td>
+                  <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.all ? count.format(row.all.orders) : "—"}</td>
+                  <td className="px-2 text-right">{pfText(row.all)}</td>
                   <td className="px-2 text-right">{count.format(row.orders)}</td>
-                  <td className="px-2 text-right">{row.pf?.toFixed(2) ?? (row.gain > 0 && row.loss === 0 ? "No losses" : "—")}</td>
+                  <td className="px-2 text-right">{pfText(row)}</td>
                   <td className="px-2 text-right">{post ? count.format(post.orders) : "—"}</td>
-                  <td className="px-2 text-right">{post?.pf?.toFixed(2) ?? (post && post.gain > 0 && post.loss === 0 ? "No losses" : "—")}</td>
+                  <td className="px-2 text-right">{pfText(post)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      {grid.postStages && <p className="text-xs text-muted">Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
+      {grid.postStages && <p className="text-xs text-muted">Stage PF reads every order of the Sets that reached the stage, validated or not. Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
       {executed && (
         <p className="text-xs text-muted">
-          Live mirrors Exec · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
+          Live mirrors Exec{live.execution?.mirror && ` · ${count.format(live.execution.mirror.mirrored)} mirrored, ${count.format(live.execution.mirror.notMirrored)} not mirrored${Object.entries(live.execution.mirror.why ?? {}).map(([why, n]) => ` (${why}: ${n})`).join("")}`} · {count.format(executed.activePositions)} active positions · {count.format(executed.activeFilledOrders)} filled orders on active positions
           {executed.activeControlOrders != null && ` · ${count.format(executed.activeControlOrders)} live controls`}
           {" · "}{count.format(executed.closedFilledOrders)} filled orders on closed positions · {executed.orders == null || !executed.orders ? "Exec PF awaiting settled positions" : executed.noLoss ? `Exec PF no losses (${executed.orders} closed positions)` : `Exec PF ${executed.pf?.toFixed(2) ?? "—"} (${executed.orders} closed positions)`}
           {!!executed.cashOrders && ` · Cash PF ${executed.cashNoLoss ? "no losses" : executed.cashPf?.toFixed(2) ?? "—"}`}

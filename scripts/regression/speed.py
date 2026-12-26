@@ -183,21 +183,22 @@ def hull_tail_equals_the_full_nested_wma_bit_for_bit():
 
 
 def window_local_sources_compute_only_the_newest_states_and_equal_the_full_series():
-    """Signals packs read only the last two states; bb-bounce and cci-reversal (each state reads its own window) compute only those."""
-    from signal_sources import WINDOW_LOCAL, states
+    """Signals packs read only the last states (signal_sources.last_states); bb-bounce and cci-reversal (each state reads its own window)
+    compute only those, and they equal the tail of the full series."""
+    from signal_sources import last_states, states
     bad = cases = nonzero = 0
     for seed in range(5):
         bars = synth_bars(700 + seed, 260, vol=0.004)
         c, h, lo = [b[3] for b in bars], [b[1] for b in bars], [b[2] for b in bars]
-        for src in WINDOW_LOCAL:
+        for src in ("bb-bounce", "cci-reversal"):
             for rng in ("short", "medium"):
                 for k in (1, 2, 3):
                     for length in (1, 2, 19, 20, 21, 49, 50, 51, 120, 260):
                         full = states(c[:length], src, rng, h[:length], lo[:length])
-                        part = states(c[:length], src, rng, h[:length], lo[:length], newest=k)
+                        part = last_states(c[:length], src, rng, h[:length], lo[:length], count=k)
                         cases += 1
                         nonzero += any(full[-k:])
-                        bad += full[-k:] != part[-k:] or len(full) != len(part)
+                        bad += full[-k:] != part
     return not bad and nonzero > 0, f"cases={cases} with a state={nonzero} mismatches={bad}"
 
 

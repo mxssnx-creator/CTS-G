@@ -3,6 +3,7 @@ from pathlib import Path
 import math,random,struct,sys,threading,unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server/pulse'))
+import fastcore
 import indication_lib as lib
 
 
@@ -66,6 +67,14 @@ def old_kama(b,n):
     return None
 
 
+def both(test):
+    """Run a test on the native kernels and on the Python helpers they replace; the memo exists on the Python path only."""
+    def run(self):
+        with self.subTest('native'):test(self)
+        with self.subTest('python'),fastcore.python_only():lib.clear_vector_memo();test(self)
+    return run
+
+
 def market(count,seed=43):
     rng=random.Random(seed);price=100.;rows=[]
     for i in range(count):
@@ -80,6 +89,7 @@ class Primitives(unittest.TestCase):
     def assertBits(self,a,b):
         self.assertEqual([struct.pack('!d',x)for x in a],[struct.pack('!d',x)for x in b])
 
+    @both
     def test_primitive_outputs_keep_the_original_order_and_bits(self):
         for length in [1,2,8,30,128,300,512,513]:
             rows=market(length);values=[r[3]for r in rows]
@@ -92,15 +102,17 @@ class Primitives(unittest.TestCase):
         gap=[[10.,11.,9.,10.,1.],[30.,31.,29.,30.,1.],[2.,3.,1.,2.,1.]]
         for n in [0,1,2,3,8,-1]:self.assertBits([lib._atr(gap,n)],[old_atr(gap,n)])
 
+    @both
     def test_value_keys_notice_interior_mutation_and_do_not_alias_results(self):
         values=[r[3]for r in market(128)]
         first=lib._ema(values,8);first[0]=99999.
         self.assertBits(lib._ema(values,8),old_ema(values,8))
-        self.assertGreater(lib.vector_memo_info()['hits'],0)
+        if fastcore.lib is None:self.assertGreater(lib.vector_memo_info()['hits'],0)
         values[20]+=.75
         self.assertBits(lib._ema(values,8),old_ema(values,8))
         self.assertBits(lib._rsi(values,8),old_rsi(values,8))
 
+    @both
     def test_ieee_keys_preserve_signed_zero_and_integer_arithmetic(self):
         for values in [[0.,0.],[-0.,-0.],[float('nan'),1.],[1.,float('nan')]]:
             self.assertBits(lib._ema(values,8),old_ema(values,8))
@@ -108,6 +120,9 @@ class Primitives(unittest.TestCase):
         self.assertBits(lib._rsi(values,1),old_rsi(values,1))
 
     def test_cache_stays_bounded_and_thread_local(self):
+        with fastcore.python_only():self.bounded_cache()
+
+    def bounded_cache(self):
         for i in range(500):lib._ema([float(i+j)for j in range(300)],8)
         info=lib.vector_memo_info()
         self.assertLessEqual(info['estimatedBytes'],info['maxBytes'])
@@ -120,6 +135,7 @@ class Primitives(unittest.TestCase):
         self.assertEqual(results[0]['entries'],1)
         self.assertEqual(lib.vector_memo_info(),info)
 
+    @both
     def test_every_library_name_matches_plain_oracles_on_full_timeframe_history(self):
         rows=market(lib.HISTORY)
         cases=[rows,[[200.-r[0],200.-r[2],200.-r[1],200.-r[3],r[4]]for r in rows]]

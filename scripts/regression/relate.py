@@ -12,7 +12,7 @@ ID={'config':'micro:trend:tp6:sl.5','symbol':'BTC-USDT','side':'LONG','indicatio
 
 def config(**patch):
     return {'id':'test','enabled':True,'steps':12,'ratio':.2,'mode':'shared','sources':['config'],
-            'lastN':60,'minTrades':60,'minPf':1.05,'maxStack':8.,'maxSlRatio':.5,**patch}
+            'lastN':60,'minTrades':60,'minPf':1.05,'maxStack':8.,'maxSlRatio':.5,'trigger':'win',**patch}
 
 def warm(book,identity=ID,n=60,ret=.01):
     for i in range(n):
@@ -370,8 +370,8 @@ def shipped_overlays_run_one_independent_policy_per_relation():
         ok = ok and per == set(SOURCES)
         notes.append(f"{conn} {len(per)}/{len(SOURCES)}")
     # one relation's winning run raises only that relation's policy; a loss resets it
-    pol = [{"id": "a", "enabled": True, "steps": 12, "ratio": .2, "sources": ["symbol"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25},
-           {"id": "b", "enabled": True, "steps": 12, "ratio": .2, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25}]
+    pol = [{"id": "a", "enabled": True, "steps": 12, "ratio": .2, "sources": ["symbol"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25, "trigger": "win"},
+           {"id": "b", "enabled": True, "steps": 12, "ratio": .2, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.2, "maxStack": 8.0, "maxSlRatio": 1.25, "trigger": "win"}]
     b = RelateBook(pol)
     ident = lambda sym, side: {"config": "c", "symbol": sym, "side": side, "indication": "i:1m", "strategy": "base", "coordination": "Main-Real", "range": "short", "step": 5, "lane": "pos"}
     totals = []
@@ -394,7 +394,8 @@ CHECKS.append(('relate.shipped-overlays-run-one-independent-policy-per-relation'
 def every_trigger_steps_each_subsequent_order_up_to_n():
     """Owner 2026-11-25 ("Relate erhoeht JEDE nachfolgende in spezifischen Relation bis N max mit vol Factor X"): with trigger 'every', every subsequent order of a
     qualified relation is one level more than the order before, whatever that order's result, up to `steps`, each level x (1 + ratio) of the previous volume;
-    another relation is untouched; with trigger 'win' a loss resets; the 'win' policy identity is the earlier one (saved receipts stay valid)."""
+    another relation is untouched; with trigger 'win' a loss resets. An omitted trigger is the loss default (2.5 of the previous loss when ratio is not a
+    custom ladder). This base names ratio 1.0, so an explicit loss still uses the 1+ratio ladder. Explicit 'win' still drops the trigger key."""
     from relate_engine import RelateBook, clean_configs, policy_key, DEFAULT
     base = {"id": "e", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["symbol"], "lastN": 24, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25}
     ident = lambda sym: {"config": "c", "symbol": sym, "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Main-Real", "range": "short", "step": 5, "lane": "pos"}
@@ -411,9 +412,15 @@ def every_trigger_steps_each_subsequent_order_up_to_n():
     wi, _ = run("win", nets)
     want_ev = [1.0] * 5 + [2.0, 4.0, 8.0, 8.0, 8.0]
     want_wi = [1.0] * 5 + [2.0, 1.0, 2.0, 1.0, 2.0]
-    same_id = policy_key(clean_configs([dict(base)])[0]) == policy_key(clean_configs([{**base, "trigger": "win"}])[0]) != policy_key(clean_configs([{**base, "trigger": "every"}])[0])
-    ok = ev == want_ev and wi == want_wi and abs(other - 1.0) < 1e-9 and same_id and DEFAULT["trigger"] == "win"
-    return ok, f"every {ev}; win {wi}; other relation {other}; win identity unchanged {same_id}"
+    omitted = clean_configs([dict(base)])[0]
+    explicit_win = clean_configs([{**base, "trigger": "win"}])[0]
+    explicit_loss = clean_configs([{**base, "trigger": "loss"}])[0]
+    # ratio 1.0 is a named ladder: the loss default must not replace it with 2.5
+    ladder = "lossVolumeMultiplier" not in omitted and "lossVolumeMultiplier" not in explicit_loss and explicit_loss["trigger"] == "loss"
+    identity = (omitted["trigger"] == "loss" and policy_key(omitted) == policy_key(explicit_loss)
+                and policy_key(explicit_win) != policy_key(omitted) and DEFAULT["trigger"] == "loss" and DEFAULT["lossVolumeMultiplier"] == 2.5)
+    ok = ev == want_ev and wi == want_wi and abs(other - 1.0) < 1e-9 and ladder and identity
+    return ok, f"every {ev}; win {wi}; other relation {other}; loss default {identity}; legacy ladder kept {ladder}"
 
 
 CHECKS.append(('relate.every-trigger-steps-each-subsequent-order-up-to-n', every_trigger_steps_each_subsequent_order_up_to_n))
@@ -422,7 +429,7 @@ CHECKS.append(('relate.every-trigger-steps-each-subsequent-order-up-to-n', every
 def ranges_restrict_raises_and_learning():
     """Owner 2026-12-18 ("make Relate work with Micro, Minimal"): a policy with `ranges` raises and learns only from entries of those TP ranges;
     an entry of another range keeps volume 1 and teaches it nothing; without `ranges` the policy identity is the earlier one."""
-    base = {"id": "r", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25}
+    base = {"id": "r", "enabled": True, "steps": 4, "ratio": 1.0, "sources": ["direction"], "lastN": 24, "minTrades": 5, "minPf": 1.01, "maxStack": 8.0, "maxSlRatio": 1.25, "trigger": "win"}
     ident = lambda rg: {"config": "c", "symbol": "A-USDT", "side": "LONG", "indication": "i:1m", "strategy": "base", "coordination": "Exec", "range": rg, "step": 3, "lane": "pos"}
     b = RelateBook([{**base, "ranges": ["micro", "minimal"]}]); t = 1000.0
     for i in range(6):   # six winning short-range closes: they may not qualify a micro raise
@@ -532,3 +539,121 @@ def active_skips_the_first_levels_and_raises_from_level_k_plus_one():
 
 
 CHECKS.append(('relate.active-skips-the-first-levels-and-raises-from-level-k-plus-one', active_skips_the_first_levels_and_raises_from_level_k_plus_one))
+
+
+def loss_multiplier_sizes_the_next_order_after_a_loss():
+    """Default Relate: the next order of a config Set is the previous losing volume × 2.5, then × 2.5 again, capped at the stack.
+    A win returns the following order to the base. The factor follows that Set's stop (tp/sl): full 2.5 when the target covers at least 2.5
+    stops, 2.0 at cover 2, 1.25 when the stop equals the target. A pre-run losing streak longer than the stop can repay is not raised.
+    Another Set is untouched. A named ratio other than 0.2 keeps the 1+ratio ladder. Live quantity is origin quantity × the receipt total.
+    """
+    import importlib.util
+    import subprocess
+    import sys
+    from relate_engine import RelateBook, clean_configs, policy_key, DEFAULT
+
+    def series(book, cfg, nets, sl, tp, tag):
+        ident = {**ID, 'config': cfg}
+        out = []
+        t = 1000.0
+        last = None
+        for i, net in enumerate(nets):
+            last = book.decide(ident, t, sl, tp, qualified=True)
+            out.append(last['total'])
+            book.close(last, '%s-%d' % (tag, i), t + 1, net, accepted=True, final=True)
+            t += 10
+        last = book.decide(ident, t, sl, tp, qualified=True)
+        out.append(last['total'])
+        return out, last
+
+    bare = {'id': 'L', 'enabled': True, 'sources': ['config'], 'minTrades': 5, 'lastN': 40, 'minPf': 1.01, 'steps': 12, 'mode': 'shared'}
+    book = RelateBook([dict(bare)])
+    tight, raised = series(book, 'set-a', [.02] * 5 + [-.01] * 3 + [.02], .004, .01, 'a')
+    other, _ = series(book, 'set-b', [.02] * 8, .004, .01, 'b')
+    wide, _ = series(RelateBook([dict(bare)]), 'set-c', [.02] * 5 + [-.01] * 2 + [.02], .01, .01, 'c')
+    cover2, _ = series(RelateBook([dict(bare)]), 'set-d', [.02] * 5 + [-.01] * 2 + [.02], .005, .01, 'd')
+    blocked, _ = series(RelateBook([dict(bare)]), 'set-e', [.02] * 5 + [-.01] * 3, .013, .01, 'e')
+    short, _ = series(RelateBook([dict(bare)]), 'set-f', [.02] * 4 + [-.01] * 3, .004, .01, 'f')
+    streak, _ = series(RelateBook([dict(bare)]), 'set-g', [.02] * 8 + [-.01] * 3 + [.02] * 2 + [-.01], .004, .01, 'g')
+    healthy, _ = series(RelateBook([dict(bare)]), 'set-h', [.02] * 8 + [.02] * 2 + [-.01], .004, .01, 'h')
+    capped, _ = series(RelateBook([dict(bare)]), 'set-i', [.02] * 5 + [-.01] * 12, .004, .01, 'i')
+    reset, _ = series(RelateBook([dict(bare)]), 'set-j', [.02] * 5 + [-.01, -.01, .02, -.01, -.01], .004, .01, 'j')
+    active, _ = series(RelateBook([{**bare, 'id': 'act', 'sources': ['symbol'], 'steps': 6, 'active': 2}]), 'set-k', [.02] * 5 + [-.01] * 5, .004, .01, 'k')
+    legacy_book = RelateBook([{'id': 'leg', 'enabled': True, 'trigger': 'loss', 'ratio': 1.0, 'sources': ['config'],
+                               'minTrades': 5, 'lastN': 20, 'minPf': 1.01, 'maxStack': 8, 'maxSlRatio': 1.25}])
+    legacy, _ = series(legacy_book, 'set-a', [.02] * 5 + [-.01] * 3, .004, .01, 'L')
+    cold = RelateBook()
+    dflt = clean_configs(None)[0]
+    named = clean_configs([{'id': 'x', 'trigger': 'loss', 'ratio': 1.0}])[0]
+    upgraded = clean_configs([{'id': 'x', 'trigger': 'loss', 'ratio': .2}])[0]
+    custom = clean_configs([{'id': 'x', 'trigger': 'loss', 'ratio': 1.0, 'lossVolumeMultiplier': 2.0}])[0]
+    win = clean_configs([{'id': 'x', 'trigger': 'win', 'lossVolumeMultiplier': 2.5}])[0]
+    same_sets = policy_key(clean_configs([{'id': 'x'}])[0]) == policy_key(clean_configs([{'id': 'x', 'trigger': 'loss'}])[0])
+    win_differs = policy_key(win) != policy_key(clean_configs([{'id': 'x'}])[0])
+    refused = False
+    try:
+        clean_configs([{'id': 'x', 'trigger': 'loss', 'lossVolumeMultiplier': 9}])
+    except ValueError:
+        refused = True
+    origin = .4
+    # The 2.5 receipt is the order after the first recorded loss (index 6 of the tight series).
+    qty = origin * tight[6]
+    rows = []
+    clock = 1_000_000
+
+    def add(cfg, net, sl_ratio):
+        nonlocal clock
+        rows.append({'t_in': clock, 't_out': clock + 5, 'symbol': 'BTC-USDT', 'side': 1, 'net_pct': net,
+                     'exec_lane_id': cfg, 'set': cfg, 'pack': 'indications', 'kind': 'base',
+                     'tp_range': 'micro', 'lane': 'pos', 'step': 10, 'sl_ratio': sl_ratio})
+        clock += 10
+    for net in [.02] * 5 + [-.01] * 3 + [.02, .02]:
+        add('set-a', net, .4)
+    for net in [.02] * 12:
+        add('set-b', net, .4)
+    for net in [.02] * 5 + [-.01, -.01]:
+        add('set-c', net, 1.0)
+    study_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'relate_study.py'))
+    spec = importlib.util.spec_from_file_location('relate_study_loss', study_path)
+    study = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(study)
+    pol = {'id': 's', 'enabled': True, 'sources': ['config'], 'minTrades': 5, 'lastN': 40, 'minPf': 1.01, 'steps': 12, 'mode': 'shared'}
+    mult = study.run(rows, pol)
+    with tempfile.TemporaryDirectory() as td:
+        src = os.path.join(td, 'trades.json')
+        out = os.path.join(td, 'out.json')
+        json.dump({'trades': rows}, open(src, 'w'))
+        proc = subprocess.run([sys.executable, '-B', study_path, src, '--policy', json.dumps(pol), '--out', out],
+                              capture_output=True, text=True)
+        reported = json.load(open(out)) if proc.returncode == 0 and os.path.exists(out) else {}
+    sim_ok = proc.returncode == 0 and reported.get('results', [{}])[0].get('all', {}).get('max_mult', 0) >= 6.25
+    near = lambda xs, ys: len(xs) == len(ys) and all(abs(a - b) < 1e-9 for a, b in zip(xs, ys))
+    ok = (
+        near(tight, [1, 1, 1, 1, 1, 1, 2.5, 6.25, 8, 1])
+        and all(abs(v - 1) < 1e-9 for v in other)
+        and near(wide, [1, 1, 1, 1, 1, 1, 1.25, 1.5625, 1])
+        and near(cover2, [1, 1, 1, 1, 1, 1, 2, 4, 1])
+        and all(abs(v - 1) < 1e-9 for v in blocked)
+        and all(abs(v - 1) < 1e-9 for v in short)
+        and abs(streak[-1] - 1) < 1e-9 and max(streak) > 2
+        and abs(healthy[-2] - 1) < 1e-9 and abs(healthy[-1] - 2.5) < 1e-9
+        and near(capped[:8], [1, 1, 1, 1, 1, 1, 2.5, 6.25]) and all(abs(v - 8) < 1e-9 for v in capped[8:])
+        and near(reset, [1, 1, 1, 1, 1, 1, 2.5, 6.25, 1, 2.5, 6.25])
+        and near(active, [1, 1, 1, 1, 1, 1, 1, 1, 2.5, 6.25, 8])
+        and near(legacy, [1, 1, 1, 1, 1, 1, 2, 4, 8])
+        and cold.decide(ID, 1, .004, .01, qualified=True)['total'] == 1
+        and dflt['trigger'] == 'loss' and dflt['lossVolumeMultiplier'] == 2.5 and dflt['maxStack'] == 8 and dflt['maxSlRatio'] == 1.25 and dflt['enabled'] is False
+        and DEFAULT['trigger'] == 'loss'
+        and 'lossVolumeMultiplier' not in named and upgraded['lossVolumeMultiplier'] == 2.5 and custom['lossVolumeMultiplier'] == 2.0
+        and 'lossVolumeMultiplier' not in win and same_sets and win_differs and refused
+        and abs(qty - 1.0) < 1e-9 and abs(raised['total'] - 1) < 1e-9
+        and near(mult[:10], [1, 1, 1, 1, 1, 1, 2.5, 6.25, 8, 1])
+        and all(abs(v - 1) < 1e-9 for v in mult[10:22])
+        and near(mult[22:], [1, 1, 1, 1, 1, 1, 1.25])
+        and sim_ok
+    )
+    return ok, ('tight %s; other max %s; wide %s; cover2 %s; blocked %s; short %s; streak tail %s; healthy tail %s; cap %s; reset %s; active %s; legacy %s; qty %s; study %s; cli %s'
+                % (tight, max(other), wide, cover2, blocked[-3:], short[-3:], streak[-3:], healthy[-3:], capped[5:], reset, active, legacy, qty, [round(v, 4) for v in mult], proc.stderr[-240:] if not sim_ok else reported.get('results', [{}])[0].get('all', {}).get('max_mult')))
+
+
+CHECKS.append(('relate.loss-multiplier-sizes-the-next-order-after-a-loss', loss_multiplier_sizes_the_next_order_after_a_loss))

@@ -1,18 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, manualFloor, minPfRatio, ratioFloor, stageFloors, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
 
 test("Settings can render default and legacy signal entries without missing selectors", () => {
   assert.deepEqual(overlayFromCts(cts()).signalConfigs, DEFAULT_OVERLAY.signalConfigs);
+  // 2026-12-18 (owner: lighten the rules): the shipped entries are per source x range x timeframe x type, each enabled, with known
+  // sources and ranges; the long-range entries are on. The old single-shape default (SIGNAL_KEEP x default ranges) is gone.
   for (const entry of DEFAULT_OVERLAY.signalConfigs) {
     assert.equal(entry.enabled, true);
-    assert.deepEqual(entry.sources, SIGNAL_KEEP);   // shipped: the four sources kept after the 2026-11-25 sweep
-    assert.deepEqual(entry.ranges, DEFAULT_SIGNAL_RANGES);
+    assert.ok(entry.sources.length > 0 && entry.sources.every((x) => (SIGNAL_SOURCES as readonly string[]).includes(x)));
+    assert.ok(entry.ranges.length > 0 && entry.ranges.every((x) => (SIGNAL_RANGES as readonly string[]).includes(x)));
   }
+  assert.ok(DEFAULT_OVERLAY.signalConfigs.some((entry) => entry.ranges.includes("long")), "the long range is shipped on");
+  assert.ok(DEFAULT_OVERLAY.signalConfigs.some((entry) => entry.sources.includes("trend-reversal-confluence")), "the post-Base trend-reversal sources are shipped on");
   const legacy = [{ label: "legacy", enabled: false, timeframes: [15] }] as typeof DEFAULT_OVERLAY.signalConfigs;
   const [entry] = overlayFromCts(cts(), { signalConfigs: legacy }).signalConfigs;
   assert.equal(entry.enabled, false);
@@ -59,7 +63,8 @@ test("Set Block add evaluation uses cumulative defaults and bounds a saved rolli
 test("SL grids normalize legacy ratios once and empty grids retain the ten defaults", () => {
   const all = Array.from({length:10},(_,i)=>(i+1)/4);
   for (const v of [undefined, [], [NaN, Infinity, "wrong"]]) assert.deepEqual(overlayFromCts(cts({setSlRatios:v})).setSlRatios, all);
-  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.25,.5,1,2.5]);
+  // Thin ratios (under the 0.25 grid's first step) stay available as 0.1 .. 0.25 by 0.05 (snapSlRatio): 0.1 is kept, 0.3 -> 0.25, 0.6 -> 0.5, 3 and 5 -> 2.5.
+  assert.deepEqual(overlayFromCts(cts({setSlRatios:[.1,.3,.6,1,3,5,1]})).setSlRatios,[.1,.25,.5,1,2.5]);
 });
 
 test("absolute protection grids preserve their own valid stops and gaps across reload", () => {
@@ -173,10 +178,10 @@ test("the earlier mainAuto keys still load, and the new key wins when both are g
   assert.deepEqual(both.mainShortWindows, [5]);
 });
 
-test("the Main minimal window is held to 0..5 and to a mode of positive or negative", () => {
-  assert.equal(overlayFromCts(cts({ mainMinN: 9 })).mainMinN, 5);
+test("the Main minimal window is held to 0..10 and to a mode of positive or negative", () => {
+  assert.equal(overlayFromCts(cts({ mainMinN: 99 })).mainMinN, 10);
   assert.equal(overlayFromCts(cts({ mainMinN: -2 })).mainMinN, 0);
-  for (const n of [1,2,3,4,5]) {
+  for (const n of [1,2,3,4,5,9,10]) {
     const loaded = overlayFromCts(cts({mainMinN:n}));
     assert.equal(overlayFromCts(cts(), syncOverlayFlags(loaded)).mainMinN, n);
   }
@@ -251,7 +256,7 @@ test("the manual floor per TP step is 1 + TP% x ratio on the 0.1% grid rounded d
   // the same table as scripts/regression/step_pf.py
   const table: Array<[number, number, number]> = [
     [0.2, 0.2, 1.04], [0.25, 0.2, 1.04], [0.29, 0.2, 1.04], [0.3, 0.2, 1.06], [3.2, 0.2, 1.64], [3.5, 0.2, 1.7], [9.0, 0.2, 1.7], [5.0, 0.2, 1.7], [4.2, 0.2, 1.7], [1.5, 1.5, 3.25],
-    [0.1, 0.2, 1.04], [0.2, 1.1, 1.22], [3.5, 1.1, 4.85], [1.0, 0.1, 1.1], [0.5, 0.2, 1.1],
+    [0.1, 0.2, 1.02], [0.2, 1.1, 1.22], [3.5, 1.1, 4.85], [1.0, 0.1, 1.1], [0.5, 0.2, 1.1],
   ];
   for (const [tp, ratio, want] of table) assert.equal(manualStepPf(tp, ratio), want, `${tp}% at ratio ${ratio}`);
   const snaps: Array<[unknown, number]> = [[0.05, 0.1], [0.1, 0.1], [0.2, 0.2], [0.33, 0.35], [1.1, 1.1], [1.5, 1.5], [1.8, 1.5], ["x", 0.2], [null, 0.2], [Number.NaN, 0.2], [Infinity, 0.2]];
@@ -260,7 +265,7 @@ test("the manual floor per TP step is 1 + TP% x ratio on the 0.1% grid rounded d
 
 test("the TP-step floor settings are on by default, bounded, and survive a settings load", () => {
   const d = overlayFromCts(cts());
-  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.2, 10, 1]);
+  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.2, 20, 1]);
   const o = overlayFromCts(cts({ minPfByStep: false, minPfStepAuto: false, minPfStepRatio: 0.45, minPfStepAutoN: 12, minPfStepAutoMin: 500 }));
   assert.deepEqual([o.minPfByStep, o.minPfStepAuto, o.minPfStepRatio, o.minPfStepAutoN, o.minPfStepAutoMin], [false, false, 0.45, 12, 500]);
   assert.equal(d.rankByLane, true);
@@ -318,4 +323,22 @@ test("DCA auto rungs: fractions of the stop read as the engine reads them, one l
   assert.equal(overlayFromCts(cts()).dcaAutoMult, 0.5);
   assert.deepEqual(overlayFromCts(cts({ dcaAutoFracs: [0.1, 0.15, 0.2], dcaAutoMult: 9 })).dcaAutoFracs, [0.1, 0.15, 0.2]);
   assert.equal(overlayFromCts(cts({ dcaAutoMult: 9 })).dcaAutoMult, 2);
+});
+
+test("minimum PF ratio, target after costs and pause scope load with the engine's bounds", () => {
+  const d = overlayFromCts(cts());
+  assert.deepEqual([d.minPfRatio, d.minPfStageIncrease, d.tpAddCost, d.pauseScope, d.pauseLoss, d.pauseLossFixedMin], [0, 1, 1, "pack", "off", 0]);
+  const o = overlayFromCts(cts({ minPfRatio: 4, minPfStageIncrease: 2, tpAddCost: true, pauseScope: "range", pauseLoss: "fixed", pauseLossFixedMin: 7 }));
+  assert.deepEqual([o.minPfRatio, o.minPfStageIncrease, o.tpAddCost, o.pauseScope, o.pauseLoss, o.pauseLossFixedMin], [4, 2, 50, "range", "fixed", 7]);
+  for (const bad of [0, 11, 4.5, "x", null]) assert.equal(minPfRatio(bad), 0);
+  assert.deepEqual([0.1, 0.2, 0.5, 1, 1.8].map((tp) => ratioFloor(tp, 4)), [1.04, 1.08, 1.2, 1.4, 1.72]);
+  assert.deepEqual(stageFloors(1.08, 1), [1.08, 1.088, 1.0968, 1.1065]);
+  assert.equal(manualFloor(1, { minPfRatio: 0, minPfStepRatio: 0.2 }), 1.2);
+});
+
+test("hold defaults and candidates per TP range drop what the engine drops", () => {
+  const d = overlayFromCts(cts());
+  assert.deepEqual([d.holdByRange, d.holdCandidatesByRange, d.holdAutoEvery], [{}, {}, 0]);
+  const o = overlayFromCts(cts({ holdByRange: { micro: 25, short: 90, bogus: 5, minimal: -4 }, holdCandidatesByRange: { micro: [40, 10, 25, 999999, "x"] }, holdAutoEvery: 25 }));
+  assert.deepEqual([o.holdByRange, o.holdCandidatesByRange, o.holdAutoEvery], [{ micro: 25, short: 90 }, { micro: [10, 25, 40] }, 25]);
 });

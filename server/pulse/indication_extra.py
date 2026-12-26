@@ -12,6 +12,7 @@ is the empty list; the existing indication vote is unaffected.
 """
 from __future__ import annotations
 
+import fastcore
 import math
 import re
 import threading
@@ -879,6 +880,19 @@ def _agg(rows: Sequence[Row], minutes: int) -> List[List[float]]:
     # Callers treat these internal shared aggregates as read-only. Sixteen
     # windows bound retention independently of symbols or replay length.
     cols = None
+    lib = fastcore.lib if type(rows) is list else None
+    packed = lib.pack(rows, 0, len(rows), 1) if lib is not None else None
+    if packed is not None:                         # the same key bytes and the same bars, without the float columns in between
+        key = (m, len(rows), packed)
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+        out = lib.aggregate(rows, 0, m)
+        if out is not None:
+            cache[key] = out
+            while len(cache) > 16:
+                cache.popitem(last=False)
+            return out
     try:
         # the exact content as IEEE bytes, column by column (the same rows give the same key, any interior correction a new one);
         # the columns are built once and also feed the aggregation (performance 2026-12-17)

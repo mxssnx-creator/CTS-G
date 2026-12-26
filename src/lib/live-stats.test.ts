@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { statsMatchesConn, viewFromSnapshot, type LiveStats } from "./live-stats.ts";
+import { CONNS, offeredConns, type ConnType } from "./connections.ts";
 
 /** An overall snapshot as the sidecar writes it: two lanes, closed rows tagged with their connection. */
 function overallSnapshot(): LiveStats {
@@ -144,4 +145,15 @@ test("a Bybit lane's stats belong to its own connection type, never to the BingX
   assert.equal(statsMatchesConn(byDemo, "bybit"), false);
   const bx = { connType: "live", connection: "bingx-x01", unit: "USDT" } as unknown as LiveStats;
   assert.equal(statsMatchesConn(bx, "bybit"), false);
+});
+
+test("a Pionex or OrangeX connection shows under its own name only, and is offered once it exists", () => {
+  for (const conn of ["pionex", "orangex"] as const) {
+    const s = { connType: conn, connection: `${conn}-x01`, unit: "USDT" } as unknown as LiveStats;
+    assert.deepEqual((Object.keys(CONNS) as ConnType[]).filter((c) => statsMatchesConn(s, c)), [conn]);
+    assert.deepEqual((Object.keys(CONNS) as ConnType[]).filter((c) => statsMatchesConn({ ...s, connType: undefined } as LiveStats, c)), [conn]);
+  }
+  const catalog = { selectedDefault: "overall", types: [{ type: "pionex", label: "Pionex" }], slots: [], lanes: [] };
+  assert.deepEqual(offeredConns(null, "overall"), ["overall", "live", "vst"]);
+  assert.deepEqual(offeredConns(catalog, "vst"), ["overall", "live", "vst", "pionex"]);
 });
