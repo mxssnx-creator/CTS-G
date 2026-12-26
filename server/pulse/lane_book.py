@@ -1,17 +1,15 @@
 """Lane book: small-TP trailing entries gated by each Set's own last closes.
-(The live BOOK below no longer asks for a lost newest close.)
 
 A Set is (indication, follow/fade, side, TP step) on one lane, pooled over all
 coins. Every signal is simulated; a signal is *taken* when, from the closes
-known before its entry bar, the Set's last 8 read PF >= 3, its last 15 PF >= 1.5
-and the newest close lost. `entries()` is the only implementation: the replay
-and the forward paper run both call it, so they cannot differ.
+known before its entry bar, the Set's last 100 read PF >= 1.27 and the newest
+close lost. `entries()` is the only implementation: the replay, the paper run
+and the live runner call it, so they cannot differ.
 
-Replayed this way on 29 coins, 2026-10-31 .. 2026-12-25 (three periods of 21,
-21 and 13 days), after 0.1% cost: TP steps 10 and 12 read PF 1.03-1.41, TP step 8
-0.91-1.29 and is left out. Longs and shorts swing with the market (long 0.40 in
-the oldest period). The rule was chosen on this data, so it needs a forward
-record (scripts/sim/lane_shadow.py) before it may place orders.
+Replayed as run live (4 days of history) on the 40 coins of x01, three periods
+of 21, 21 and 13 days, after 0.1% cost: PF 1.38 / 1.12 / 1.11. The former rule
+(last 8 >= 3, last 15 >= 1.5) was better in the newest period. The rule and the
+coins were chosen on this data; there is no forward record yet.
 """
 from __future__ import annotations
 
