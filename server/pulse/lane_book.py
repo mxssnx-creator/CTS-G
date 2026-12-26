@@ -7,8 +7,8 @@ lanes are independent books. `entries()` is the only implementation: the replay,
 the paper run and the live runner call it, so they cannot differ.
 
 Replayed as run live (4 days of history) on the 40 coins of x01, three periods
-of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.11 / 1.20 / 1.05, 5m 1.18 /
-1.16 / 1.05, 15m 1.39 / 1.18 / 1.01. The newest period is barely above break
+of 21, 21 and 13 days, after 0.1% cost: PF 1m 1.09 / 1.23 / 1.05, 5m 1.17 /
+1.16 / 1.04, 15m 1.38 / 1.18 / 1.07. The newest period is barely above break
 even, the results lean on the market's direction, and the settings were chosen
 on this data; there is no forward record yet.
 """
@@ -21,8 +21,12 @@ import numpy as np
 import strategy_core as sc
 import ind_ported
 
-INDICATIONS = tuple(ind_ported.MICRO) + ("ema-50-100", "rsimom-14-25", "break-20", "confluence-break", "axis",
-                                         "htf-pullback", "supertrend-pb")
+# Micro (owner's choice) and every indication whose lane Sets (one-stage gate,
+# TP steps 15/21, trail only) read PF above 1 in all three tested periods; axis,
+# rsimom-14-25 and ema-50-100 did not. Chosen on that data, no forward record.
+INDICATIONS = tuple(ind_ported.MICRO) + (
+    "break-20", "break-55", "confluence-break", "supertrend-pb", "htf-pullback", "compression", "move", "move-15",
+    "direction-fast", "direction-slow", "active-strong", "laguerre", "klinger", "rvi", "frama")
 LANES = (1, 5, 15)
 LANE = 5
 STEPS = (15, 21)  # stops 2.4 and 3.3 %, inside the 4 % cap
