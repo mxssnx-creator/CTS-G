@@ -30,3 +30,20 @@ histories and precomputed verdicts in the simulator, desk round-trip of every ne
 ## Checks
 
 Regression 787 pass / 0 fail; engine test 112 / 112; typecheck clean; trend-breakout tests 52 / 52; stage-grid tests 49.
+
+## Second merge, 2026-12-26 (main at `f2708abd`, 92 commits)
+
+Eight files conflicted. Main's C stage walk, growing histories and minute cache are the base; this branch's Base cap, resumable walk (`--checkpoint`), `--no-listing`,
+4-Set verdict chunks and the evaluation signature were carried in.
+
+- **Fixed:** main's cap also lowered the **negative** windows of the Base tape, in the C and the Python walk. A negative window asks how clearly a stretch lost, not a
+  minimum PF: it keeps its own floor in both now (`native.grids` fails on 2 of 16 seeds when only the C side is reverted).
+- **Fixed again:** without Auto PF, tapes of 96 or more orders ignored the cap on the vector path (`test_base_cap_holds_on_the_vector_path_without_auto`).
+- **Dropped:** this branch's whole-tape history, batched hourly fits and `trade_sim --fixed-history-start`. Same 10 Sets x 2 hours: 3.7 s (fixed start) and 13 - 18 s (exact
+  start) before, 2.1 s with the C walk on the exact start. The 10-day record of 2026-12-24 was made with the dropped option; its verdicts were checked against the exact start.
+- **Equality on real data** (128 order times of the 10-day run, 15 symbols): cap off, merged = main; cap on, C = Python (16.1 s against 137.1 s). With the cap 115 of the
+  128 are ready, without it 101.
+- **Resumed walk:** 12 symbols, 8 hours, killed after 2.5 hours and started again: the same 488 positions as the uninterrupted run; simulator self-check 60/60.
+- The secure-minimal preset takes main's values (the desk default it must equal).
+
+Checks: regression 890 pass / 0 fail (305 s); engine test 112 / 112; stage-grid tests 57; typecheck clean. No engine was started, no default changed by this branch.

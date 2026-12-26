@@ -2,6 +2,159 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-26, main merged again (92 commits).** The C stage walk (`native/ctsfast.c`) and the Python walk both carry the one Base cap: a cap never raises a floor, and a
+  **negative** window of the Base tape keeps its own floor (main capped it too). Record: `docs/verification/merge-audit-20261224.md`, last section.
+- **2026-12-26 (newest), owner: "Make ByBit,OrangeX,Pionex fully work.. exchange api, settings , progresses etc fully..".** See "Venues". Nothing was started, and no real-money connection is started without a word from the owner and an own key.
+- **2026-12-26 (newest), owner: "Run on x02 completly with 100 symbols, fix all issues, check diffs, min step 1", "Low vol factor", "30 Min weiterhandeln".** Record: `docs/verification/x02-orders-together-20261226.md`. Demo x02 only.
+  **Orders of one candle open together** (`order_group.Together`, `Pulse.place_together`): `place` is unchanged, one worker at a time, up to five orders per batchOrders request; do not go back to one request per order.
+  **Fills:** a stop or target of ours that nobody was charged with explains a vanished part (`Pulse.unbooked_exit`), it is no close by hand. BingX lists orders WITHOUT a start time from the day before: every list read without a symbol names `startTime`.
+  **Size:** the volume factor is already at its minimum 0.05; the size went down through `sizePctOfBalance` 1.06 -> 0.21 (about 10 USDT an order). TP steps from 1 up are all judged; the strict gate stays. The 30-minute steps 50 / 75 / 100 keep trading.
+  **"no orders yet", "Micro weniger Orders, higher PF", "-Active":** the live demo overlay has a third Micro path (symbol last 300 >= 1.5, symbol + side last 10 < 1, the symbol's last 4 all lost): PF 1.02 on 20,272 orders in five stretches, but 0.94 and 0.72 on the two unread
+  ones. No edge: never a default, never x01. Block / DCA / Relate -Active on it: 0 of 100 settings keep the PF on all stretches, stay off for Micro. Orders opening together read the account ONCE (`Together._once`): ten reads at once got the list closed for five minutes.
+  **Relate and Block -Overall in the hour books** (`relate`, `overall`; owner: "nach jedem einzelnen Verlust, für jede config set unabhängig .. bis Gewinn und net+", "Block -Overall to be enabled by default"): Overall is ON when the key is absent, Auto decides per relation x block count;
+  only "type" raises. Micro with both: PF 1.30 1.13 1.19 0.88 0.66 against 1.28 1.07 1.00 0.94 0.72, net x 7.7, drawdown x 2.4. They change volumes, never which orders open. Never without Auto (0 of 180 settings helped).
+  **Auto lanes at Base (`auto`)** (owner: "intelligent auto calc system for last N lanes creation ... Pause, Next"): 160 windows followed, the best of the last 30 days is the lane of one more path: 16 % more
+  orders at the same PF on four coin groups; hourly book only, not on Micro (0.80 - 0.85). Its orders never teach or get Block -Overall. **Even volumes (`even`)** for good configs with few orders: PF lower
+  in the engine on all four groups, off; do not switch it on from a study that counts orders instead of volume. `execution.mirror.why` names why a due order did not open.
+  A "close all" from outside (orders without a client id) closed every x02 position at 03:31:31 UTC, as on 2026-12-25 13:04:13; each symbol and side then rests 240 minutes. Another session of the owner runs x01 (tag `gx01`): do not touch it from here.
+- **2026-12-26 (newest), owner: "lower TP steps, 1 Monat wie live, 1min cycles", "RSI + PSAR Kombinationen".** Record: `docs/verification/low-steps-month-20261226.md`. Demo x02 only.
+  One month minute by minute with x02's own book: steps 1 - 5 PF 0.35 / 0.47 / 0.61 / 0.68 / 0.72, micro 0.96, climax 0.60 - 0.79. **No gate repairs the steps** (best window 0.83), so x02 has the strict one again:
+  paper always, 15 instead of 35,858 step entries. Do not loosen it to get orders. **RSI / PSAR / ADX / turnover, every pair, two years: 0 of 4,980 cells over 1 for steps 1 - 8**; RSI extremes beat random entries but not the cost.
+  Do not run these scans again. A restart goes on from the kept book (`HourLive._restore`) instead of replaying for 15 minutes.
+- **2026-12-26, owner: "check history, adjust configs and vals for TP step 1-3, make it work".** Record: `docs/verification/low-steps-sell-off-20261226.md`. Demo x02 only.
+  **`climax`** (1-minute book, group of its own): long on the first rising candle after a fall of 3 % over 10 - 60 minutes, on 30 x the turnover, stop 16 targets. PF search year / year before: step 3 1.08 / 1.55, step 4 1.27 / 1.11, step 5 1.40 / 1.35 on 512 signals
+  in two years (random entries 0.62 - 0.71). Steps 3 - 5 trade, **steps 1 and 2 stay under 1 and are judged on paper only**. Rare (188 days in two years), a stop costs about 23 wins, the range by days reaches from 0.77 to 1.95: demo until live orders agree.
+- **2026-12-25, owner: "Micro ... thin rsi, psar, adx", "as higher the TP steps, as lower the max SL ratio", "TP steps 1-3 from Base under PF 1", "limit orders, low latency", "timeframe combinations", "long replays only for Signals, ordinary progress at most 1 month".**
+  Record: `docs/verification/micro-thin-timeframes-20261225.md`. Demo x02 only; x01 stays stopped. **Rule for tests:** long replays only for Signals; ordinary / general progress runs on 1-minute candles from the lowest TP steps, at most one month a run (several separate months are fine).
+  **`slMaxByStep` [[6, 4], [12, 2], [100, 1]]** is the default on x02 (30-minute book: PF per volume 1.12 -> 1.28, a third of the positions). **`micro`** of a frame: 17 one-minute patterns with own trail and hold, a group of its own; its chains read 0.77 / 1.51 / 1.58 and 1.39
+  on four months, behind the gate "all micro orders, last 1,000, PF >= 1" nothing opens in the bad month. A few coins carry it: demo only until live orders agree. Best single pattern against random: RSI against its direction, short, 3 % trail.
+  **Do not build again:** limit entries (0 of 4,016 cells over 1), targets under 0.8 % or trails under 1 % (equal random entries), Base floors of 0.6 - 1 for steps 1-3 (each stage adds 0.03 - 0.05, the end is 0.6), a fixed higher-timeframe filter
+  (15 with + 240 against: 1.10 in one quarter, 0.81 in the one before), timeframe combinations as Sets of their own with windows, Pause and Next (section 9: ten months, no chain over 1 on the six unread ones).
+  **Live = replay:** an entry already more than half its target worse than the candle's close waits (`HourLive.too_late`); a leverage the venue refuses with 101201 is asked again after 30 minutes only. **Latency:** the newest candles are asked all at once over open connections (15.7 s -> 1.9 s for 100 coins); do not go back to batches of six there.
+- **2026-12-25 (newest), owner: "Decrease vol factor to minimum, make long,short both process and independent".** End of section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. The volume factor of x01 was already the
+  minimum (0.05: every order is the venue's smallest). On x01 no window reads both directions any more (`side` / `symbol+side` instead of `all` / `symbol`), agreement 90 / 45 instead of 100 / 50 so the order count holds; PF and positive
+  hours unchanged within the noise. x01 was stopped by the owner at about 20:35 UTC (marker `x01-stopped-by-owner`), not started without a word from them. Keep it on x01: check `hour-sets.long-and-short-never-read-each-other`. x02 was stopped by the owner the same evening and is not started without a word from them.
+- **2026-12-25 (newest), owner: "start x01 with working configs", "Immer max leverage verwenden und min vol factor", "Axis, Block enabled", "Allgemeine, ordinary / general progressionen laufen lassen", "Order kennung ändern", "1 min buch nur für lower TP steps".**
+  Record: section 12 of `docs/verification/new-sources-overall-sim-20261225.md`. **x01 runs on the mainnet since 18:58 UTC (1.62 USDT).** Every order is the venue's smallest, at the contract's highest leverage, volume factor 0.05.
+  **`hourSets.agree` 100 with `agreeLanes`** (last 40 - 100 of the same direction under PF 1, one open lane is enough): two years on its 22 coins PF 2.06 on 1,135 positions, 90 other coins 2.12, without the windows 1.54 / 1.82. **30-minute
+  book: only TP steps 50 / 75 / 100 trade (`tradeSteps`)**, over 1 in almost every month on both coin groups; steps up to 18 lose, all are judged. **`packsOnPaper`: general and indications** run through every stage on x01 and open nothing
+  (executed PF 0.58 on 9,065 orders in 48 hours). Thirty days from 1.6 USDT: median x 3.1, but 35 % reach the 80 % halt; the
+  account is far too small for the strategy. 22 coins only, the others ask 4 - 16 USDT for one order. **Do not pick coins by their past PF:** the ones under 1 did better the week after, over 14, 30, 60 and 120 days.
+  **"Ensure many orders open" -> `byEquity`:** x01 raises its own order count with the account: 1.6 USDT 4.8 orders a day, from 3 6.9, from 15 14, from 30 20, from 40 34. Do not lower `agree` on a 1.6 USDT account: it is liquidated
+  in 50 - 98 % of 14-day starts and opens fewer orders (`hour_live.for_account`). The earlier 35 % halt figure ignored open losses; with them it is 40 % in 14 days, nearly all of it liquidation.
+  **Another program trades the same mainnet account and signs with `Gx01` too:** the engine adopted its position. x01 signs with **`Gh01`** now (`PULSE_ORDER_TAG`, set by `scripts/ensure_x01.sh`); do not take it away.
+  The live book reads up to 730 days of hourly candles (a separate replay gives the same figures). The repo overlay of x01 is not the live one: the live one has the 22 coins and other floors.
+  **1-minute book:** TP steps 1 - 10, its trailing shocks on paper. None of 84,744 combinations holds a PF over 1 in all four cells there. **Control orders:** a left-over stop or target explains every part it closed.
+- **2026-12-25 (newest), owner: "Für Signals nur performende configs ... Short, Medium, Long", "range last ... erhöhe auf 1-10 step 1", "0/0/0 erst ab stage Real", "immer alle sets und orders prozessieren, keine limits ... low latency ... batch ... rate limit respect".**
+  Record: sections 10 and 11 of `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Last 1 - 10:** each N asking for a weak result is a path of its own beside all others (Signals per Set, symbol + side, signal + side, side; indications per Set, symbol + side, all; shock per side 1 - 5 and all 1 - 6). Do not add
+  the indications' window per side (0.87). **Ranges** (`groups.<name>.ranges`): short, medium, long with windows of their own. **`carry`:** from Real on every order also goes on unjudged; Base and Main always judge.
+  **Weak configs go on paper** (`paperOnly`, `groups.<name>.stops`), they are not taken out: removing them made the windows of the others worse. The pre-test is per group: Signals 5 days at 1.5, indications 5 at 1.0, shock none.
+  All groups, 30 coins PF 1.47 -> 1.87, 90 others 1.86 -> 1.91, 31 - 59 % more orders, about five times the volume and four times the drawdown.
+  **Live:** venue stops move in batches of five (`Pulse.flush_trails`); an entry is refused by the whole book, not by its best row (`depth_price`).
+- **2026-12-25 (newest), owner: "Alle nicht performende indications löschen .. mit weniger symbolen und über 10 tage vortesten", "5 min buch ... Weniger Orders dafür hoher PF", "1 min Buch instand setzen".** Record: sections 6 - 9 of
+  `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Pre-test** (`hourSets.pretest` {"days": 10, "atLeast": 1.0}, `HourBook._judge`): an indication x range x direction whose paper orders of the last 10 days are under PF 1 opens nothing that day; asked anew every day, paper goes on.
+  30 coins 1.31 -> 1.39, 90 other coins 1.52 -> 1.88, drawdown halved, 37 % fewer orders. **Do not delete an indication for good after one pre-test: over nine starts the deleted ones read 1.32, the kept ones 1.26.**
+  **5-minute book:** turnover 60 / 120 / 240, trailing 5 / 8 / 12 %, 96 h (`hold`): PF 1.51 in 360 days (30 coins 2.64, 90 others 1.33), but 0.60 on the 30 large coins in the newest 30 days. **1-minute book:** `stopVolumes` 250 / 500, 48 h: not proven
+  (one 30-day block 0.30, the next 2.31). TP steps 1 - 18 stay on paper behind the strict gate.
+  **Overall, 30 coins x 30 days, all candle books:** PF 1.16 on 50,058 orders, 261 of 499 hours positive; without the best coin 1.04, and the drawdown is larger than the net. The classic Set grid with 80 symbols needs more than 11 GB in its verdict pass and was killed: run at most 30 symbols here.
+- **2026-12-25 (newest), owner: "For Signals .. use only Performing configs, adjust min PF calcs for better and consistent resulting .. multiple last N lanes independent, parallely .. Pause, Next".** Record: section 2 of
+  `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only. The Signals group no longer uses the 13 pooled paths: 11 chains ask the last 40 / 80 / 160 results of the configuration itself (`signal+side`) for a PF of
+  1.2 - 1.5, each also with three weak End windows (Pause / Next): 44 paths. PF without crash days 0.86 / 1.31 -> 0.97 / 1.40 on random universes, worst quarter on the 80 coins 0.91 -> 1.02, same orders; the good quarters give a little
+  back and the volume is 2.5 x. **Do not switch a source x range x direction off for good because of last year's PF, and do not pick an End window by last year's PF: neither held on the other year.** Its own newest results decide.
+- **2026-12-25 (latest), owner: "Research new working signals sources ... from TP step 8", "Make the Signals do eval with higher min PF", "immer alle orders prozessieren", "Keine limits,caps,ceilings für sets und orders und lanes", "overall trade sim ... 80 symbols ... every 4 hours".**
+  Record: `docs/verification/new-sources-overall-sim-20261225.md`. Demo x02 only.
+  **Sources:** only `wick-reject` short held in the unread year and above random entries (own group, on); supertrend, tema-cross, narrow-range-break are implemented and off. **Signals floors:** three `signal+side` last-80 paths at 1.2 / 1.35 / 1.5 run beside
+  the 13 book paths (`groups.<name>.beside`): +47 % orders, better without crash days, total PF 1.57 -> 1.50, positive hours 45.4 -> 45.0 %. A higher floor inside the multi-stage chains lowers the PF; do not raise it there.
+  **30-minute steps:** new chains (gate `step+side` / `exit+side` last 3000 at 1.4); on the 80 sim coins 0.97 / 0.94 / 1.22 in three 120-day windows against 0.56 / none / none before: more orders, still no edge.
+  **Live:** 101209 is a matter of one symbol (the leverage steps down, never beside a foreign position), not a stop of the order path; no cap on the number of paths and Block rounds. 20 equal errors in 8 minutes ban the order path of
+  the whole account: BingX answers "order not exist" for a WORKING stop asked by its id,
+  so our own reads had caused it; stops are read from the order list (`Pulse.control_row`, fired ones carry our id as triggerOrderId), and an order
+  our own client held back during a ban was never sent (`never_sent`), so it is not kept as unknown. A "close all" from outside closed every position at 13:04:13 UTC.
+  **Overall sim report:** `scripts/overall_report.py` (every candle book and the 1-minute Set grid, results every 4 hours, German).
+- **2026-12-25 (night, later), owner: "new indications configs ... from lowest tp steps ... optimal pauses and max hold times for each TP config, long, short".** Record: `docs/verification/low-steps-new-information-20261225.md`.
+  Market-relative, BTC-lead, breadth, turnover and clock information, 3,960 hold x pause x stop settings per step and side, and limit orders: steps 1 - 12 stay under PF 1 on new days (step 1 0.00, 4 0.60, 8 0.81, 12 0.86; limit orders at most
+  0.58 for steps 1 - 4), the same ranking in both periods. Nothing added. **Rule: compare every new indication with random entries of the same coin, side, stop and hold.** A burst rule with PF 1.27 / 1.28 in both half years was only the
+  coin list of today (random longs 1.22 / 1.28). The hourly shock and indication Sets are better than random in 7 of 8 side x year cells.
+  **Live:** a trailing hour position has no target order at the venue (`Pulse.wants_tp`); after 110206 (the account's limit of TP / SL orders, foreign ones count too) nothing opens until fewer orders work (`note_ctrl_cap`). The new `hourSets` run on x02.
+  **Owner decision "Konto weiter teilen":** x02 shares the demo account with another system (`gs02`); its orders and positions are never touched. Our own old target orders of trailing positions are cancelled one a pass (`release_target`).
+- **2026-12-25 (night), owner: "niemals TP steps komplett deaktivieren .. immer progress und evals", "Trailing verbessern", "Deaktiviere nicht performende Signal Sources", "Pause und Next .. die besten configs
+  multiple als defaults .. alle parallel und zusätzlich".** Record: `docs/verification/groups-trail-steps-20261225.md`. Demo x02 only, x01 not changed.
+  **Steps:** a TP step is never switched off: every step is always evaluated on paper and opens only when its own windows pass. x02 runs steps 1 - 18 on 1-minute and 1 - 50 on 30-minute candles (`frames`).
+  No setting gives steps 1 - 18 on 1-minute candles a PF above 1 (about 75 stage chains, 34 Pause / Next settings, 6 indications x 3 ranges x turnover x with / against x stop: best 0.91; step 1 needs 78 - 95 % wins
+  after costs and gets 47 - 85 %, under 1 even at no cost). So the 1-minute gate is strict (exit + side last 6000 at 1.2) and opened nothing in 40 days. Do not loosen it to get orders.
+  **Groups** (`hour_book.GROUPS`): shock, indications, signals, reversal and steps are judged among themselves (`groups` gives one paths of its own); adding one never changes another's orders.
+  **Indications / Signal sources** (`indications`, ranges short 5 / 10, medium 16 / 24, long 48 / 96 candles): on are move, active, channel, rsi, turn and the nine trend sources; off because they did not hold
+  (15 random universes, two years apart, crash days out): **every reversal source** (group 0.98), direction short / long, macd-cross short.
+  **Trail** (`trail`): the stop stands still until an order is 1 stop distance ahead, from 3 on it follows at half the distance. More orders (+14 - 20 %) and positive hours 36 -> 45 % (24 of 24 universes), but the PF is higher in
+  only 6 - 10 of 24 and falls 2.24 -> 1.86 on the 120 demo coins. **The owner accepted the lower PF for this.** The hour only; on 5-minute candles it lowered the PF without a gain. `{"tightFrom": 3, "tight": 0.5}` is the PF-neutral setting.
+  **Pause / Next:** five more paths beside the eight (End window of the direction's last 30 with Pause 5 / 12 / 50, Next 2 / 12): alone better than the eight in PF without crash days in 43 of 54 universes, positive hours 53 of 54.
+- **2026-12-25 (evening), owner: "Immer hedge modus .. stelle sicher das konten nicht verwechselt werden .. vst x02 ist demo und x01 ist mainnet".** x02 = VST demo (`open-api-vst.bingx.com`, wallet VST),
+  x01 = mainnet (`open-api.bingx.com`, wallet USDT). The host is pinned per connection (`conn_guard.PINNED`); new: `conn_guard.account_problem` reads wallet and position mode behind the key at the start
+  and every 5 minutes. A wrong wallet or one-way mode refuses the start and blocks every entry; open positions stay managed. The engine never switches the mode itself. `FastBingX` has no default address any more:
+  **the same API key works on both hosts, only the address decides which account is read**, so every script names it. State on 2026-12-25: x02 is in hedge mode; the mainnet account is in one-way mode and another system
+  trades on it, so x01 would refuse to start until the owner has switched it.
+  **Live defect fixed (parts on one side):** a trail that moved one second after its own stop had filled placed a second stop, which closed another part's quantity; no control is placed for a part that already left
+  (`Pulse.went_first`), and the last part of a side takes the venue's quantity after 60 s (`SHORT_PART_S`). Checks `hour-sets.a-part-that-left-gets-no-new-stop`, `hour-sets.no-entry-on-the-wrong-account`.
+- **2026-12-25 (later), owner: "niedrigste timeframes ... direkt mit 120 symbolen", "Pause und Next lanes ... zusätzlich parallel", "Axis ... auch an anderen stage positionen", "Block zusätzlich an
+  anderen stages", "config scope ... use also here if better", "add everything to Settings".** Record: `docs/verification/hour-paths-20261225.md`. **Read this before quoting the volume-shock
+  reference:** on 102 coins no study had read, the shipped lanes deliver PF **0.88** (the 80 reference coins 2.70, of which two crash days, 2025-10-10 and 2026-02-06, are 524 of 683 net units).
+  New in `hour_book.py`, absent = the earlier behaviour (the reference still comes out to the order): `paths` (up to eight whole chains beside `lanes`, each its own Sets, each that passes opens its own
+  order: `Order.volume`), per lane `by` (scope: set, symbol, symbol+side, symbol+stop+side, stop+side, signal+side, side, all), `pause`, `next`, a fourth lane = End window on Exec, `rounds`
+  (Block rounds per group with the results of any stage), `steps` x `slRatios` (fixed targets), `modes` fade, and `frames` (books on 1 / 3 / 5 / 15 / 30-minute candles, each its own thread, candles and ids).
+  **x02 runs 120 coins** with eight paths on the hour (direction strong -> pooled weak -> Set weak or symbol strong; median over 40 random universes of 120 coins: PF 1.68 / 31,843 orders / net per
+  drawdown 7.3 against 1.52 / 22,821 / 3.3) and three paths on 5-minute candles (1.08 - 1.15 per coin group over 200 days at 0.12 % cost, **11 of 30 period x group cells under 1**, about 1.0 at 0.3 % cost: demo only). Off because they did not help on random
+  universes: Block rounds at any stage and with Auto counts, Pause / Next on the hour, Exec Axis on the hour. No edge at all: distances under 2 %, TP steps 1 - 12, on every frame, even at no cost for steps 1 - 3.
+  A choice on these Sets is judged on random coin universes and older months, never on the 80 coins alone. x01 is not changed.
+- **2026-12-25, owner: "Block nachkauf als default aktiviert lassen."** The Block add of the volume-shock Sets (`hourSets.block`, `at` 1.5 stop distances in favour, `volume` 1, out with its order) is on by
+  default in the engine, the replay and the desk. Exec with adds PF 2.33 against 2.27 when every add counts as its own order (2.54 netted with its order), net +24 %, drawdown +32 %. Do not switch it off
+  without the owner.
+- **2026-12-25, owner: "conn x02 mit 80 symbols starten ... diffs sim vs live checken" / "nicht performende Signal sources ... deaktivieren".** The volume-shock Sets run live through `server/pulse/hour_live.py`
+  (overlay `hourSets`, needs `stageLastN` + `execAllSets`): the same `HourBook` as the replay, one step per completed hour, Sets of one symbol, side, hour and stop as ONE position with the volume of all.
+  x02 overlay: every 1m pack and the Signals off (their executed PF read 0.4 - 0.9 on every window), the 80 reference coins as a fixed list, 50 USDT a Set. The demo reads the REAL market's candles
+  (`hour_live.market_fetch`): the demo venue has its own (0 of 199 hours equal). Before any change of this path: `scripts/hour_live_sim.py` (the real trader over a stub venue on recorded candles) must
+  give the replay's positions. **Read before real money:** the newest 112 days are at PF 1.01 per order and 0.84 per position of equal size. x01 is not switched to these Sets and is not started by this entry.
+  Not possible together on these Sets: 80 % of hours positive and PF above 1 (a 0.4 % target wins 81 % of its orders at PF 0.40). Limit entries were worse than market entries on this family
+  (2.04 - 2.15 against 2.27), better than market but under 1 on TP steps 1 - 18.
+- **2026-12-24 (night), owner: "Thats a correct good result .. note it as stable and for later relevance to keep success."** The stable reference is the volume-shock family on hourly candles
+  (`server/pulse/hour_book.py`, 416 Sets, stages Base last 30 -> Main last 15 -> Real last 15, each asking for a WEAK window, PF under 1): delivered PF Base 1.415 / 141,802 orders ->
+  Main 1.614 / 65,842 -> Real 1.823 / 35,048 -> **Exec 2.269 / 18,533**, positive hours 49.6 %, 80 symbols, two years; per entry 1.84. Never change its signals, stops or lanes without
+  `scripts/hour_sim.py --check docs/verification/volume-shock-reference.json` as the "before" and all three figures at least as good on every period. Read its limits with it
+  (`docs/verification/volume-shock-20261224.md`): the lanes were chosen on this period, the newest 3.5 months are at 1.01, one crash week carries about half of the net. Replay only so far:
+  no live engine opens these Sets yet.
+- **2026-12-24 (night), owner: "always keep functional and successful states, improve, never make them worse again: high PF, high order count, hourly success percentage."**
+  General rule for every setting, indication, gate and stage: before a change ships, the state it replaces is measured on the same data, and the change ships only when
+  (1) the PF, (2) the order count and (3) the **share of positive hours** are each at least as good, on every period read; all three stand next to each other in every report.
+  A working state is committed before it is changed, so it can always be restored. A result chosen on a period is not evidence on that period.
+- **2026-12-24 (night), owner: "for new indications and qualifications the stage Main PF is relevant."** A new indication (pack x direction) qualifies by the PF of the orders
+  its Main stage admitted, read in periods it was not chosen on, with the order count beside it; not by the unfiltered or the Base PF.
+- **2026-12-24 (later), owner: "Optimiere performance und Speed und mem ... multi async processings" / "Alle fehler beheben".** Hot paths run in one C extension
+  (`server/pulse/native/ctsfast.c`, loader `fastcore.py`), compiled on the machine at first use into `~/.cache/cts-g-native`; without a compiler, or with `CTSG_NATIVE=0`, the
+  Python code runs. Results are the same bits: every kernel change needs the `native.*` checks and an equality run of old against new on recorded calls.
+  Measured, identical results: trade sim of 12 h, 4 symbols, new floor rules 829.9 s / 840 MB -> 49.0 s / 374 MB. A second pass on the stage walk, 16,000 recorded calls of a real
+  run: 18.6 s -> 3.3 s (a floor is fitted only when an order's PF lies between the lowest and highest candidate; an order one window refused is not asked by the others; a fit is kept
+  by the rows it reads, so a history that lost its oldest orders finds it again). `signal_packs` builds the widest window of a minute once and slices the others.
+  **Defect fixed (kernel, live too):** a Set whose stages split into ten thousands of different order lists compared each list with all before it: one Set
+  (`general:L:1m:sl1.25:st5`, 2,587 orders) held a worker for over 27 minutes; lists are found by hash now, 0.99 s, same answers on 140 variants of that history (check
+  `native.a-set-with-very-many-stage-paths-is-judged-in-seconds`).
+  **Workers:** the simulator allowed 8 GB a worker and so ran one; with the kernels a worker was measured at 1.15 GB, `sim_workers.worker_bytes` follows that (Python only: 8 GB as before).
+  With more than one worker two defects showed (the path had never run): a worker with over 64 KB of results waited for a reader that waited for its exit, and stage rows
+  were repeated per worker; one and three workers now give the same report (check `replay-provenance.the-event-driven-gate-...`). Auto-floor training pairs come from the kernel
+  too (20,000 orders: 25 -> 5 ms, same bits, check `native.floor-and-sl-learning-equal-python`).
+  **Defect fixed (simulator only):** `AutoFloors._apply_sl` (`slAutoRange`) learned from every order since the first bar and from Sets with a fixed price stop; the engine learns from
+  the history it holds (`history_bars`) and leaves those Sets out. Replays longer than the held history with `slAutoRange` on learned other SL ranges than live. It is also
+  learned once per hour for all workers now (it was 98 % of a worker's time). Check `step-pf.the-simulator-learns-the-engines-sl-ranges-and-the-gate-reads-them`.
+- **2026-12-24, audit: two defects fixed, sibling candidates measured.** (a) **Trade sim results made with commit `ec308c3` or later and before this entry are not
+  valid** (including the 5-day and 10-day reports of 2026-12-19 / 12-23): the minute cache of `stage_eval.grid_at` and the `--stage-details` gate looked for the next close in a
+  kept history that ends at the last evaluated minute, so verdicts went stale. Live was not affected. Checks `processing.reused-stage-histories-answer-as-fresh-ones`,
+  `replay-provenance.the-event-driven-gate-equals-judging-every-set-every-cycle` (reference: `trade_sim.py --full-gate`). (b) **Live defect:** the pause Auto scan cache was keyed by object
+  addresses and never emptied: it grew for good and could answer with an earlier window's pause (392 wrong choices in the check). Removed; check
+  `pause.a-plan-never-answers-with-an-earlier-windows-scan`. (c) The 8 h refit belongs to the stage-grid Auto models; the step / Set scope of the simulator stays hourly because the
+  engine learns there on every pass. (d) CTS-K-N range bands and the CTS-C default book do not hold on fresh data in both halves (`docs/verification/sibling-candidates-20261224.md`): not added.
+- **2026-12-23, stage-grid streams.** Under `stageLastN`, `related_tapes` yields the child of each stage: Main (orders opened while Base passed), Real (opened while Main passed), Exec (opened while Real passed). `set_processed` had skipped the Main stream and published Real as `proc` and Exec as `exe`, so the desk `mainN` / `realN` and `_streams` read the next stage's orders. Now `proc` is Main, `real` is Real, and `exe` stays the Exec stream the Axis reads (`axisOnExec`). Execution still opens only a Set whose Exec path is ready. Check `test_grid_publishes_main_real_and_exec_streams_separately`. Live engines are not restarted by this entry.
+- **2026-12-19, owner: "Update auto calcs, increase recalcs time ranges (or samples counts)" / "Fix all performance issues, run trade sim 5 days with 8 symbols. All indications and strategy coordinations enabled."** Auto recalculation now reads a longer causal window: Auto PF training `TRAINING_HOURS` 48 -> 72, step Auto last N `minPfStepAutoN` 10 -> 20, pause last-N `pauseAutoMax` 100 -> 200, SL/trail recalc samples and interval 8 -> 16. Shipped on the BingX overlays, the Bybit overlays (Auto N and pause last N), and the desk default. Engine absent-key defaults follow those values. Revert = the previous numbers. Signal packs share one window fingerprint and read only the last two source states (identical onsets). Pause Auto decides every reference exit once. Stage Auto floors reuse the hourly training cut. Live engines are not restarted by this entry.
+- **2026-12-18, owner: "Lighten the rules" (answered: lighten A and C).** (A) **Enable on post-Base alone:** a signal group (source x range x timeframe x type) is switched ON in the overlays when its post-Base PF (the Real Set, `real` in the post-Base read) is above 1 on BOTH halves of the read, with its order count beside it. The executed-PF-on-both-halves test and the order-count preference of the 2026-11-15 rule no longer gate enabling for signal groups. (C) **Disable without a counterfactual:** a signal group is switched OFF when its post-Base PF is below 1 on BOTH halves, without running a replay with and without it; the 2026-11-06 counterfactual requirement no longer applies to signal groups. Both decisions are on in-sample reads (the 432 h / 18-day read covers the selection days), so they are recorded as post-Base evidence, not executed results. The live x01 engine (`/opt/grok-x01-pulse`) is NOT changed by this rule; applying the overlay to a running engine remains a separate explicit step. Revert = the previous overlay values.
 - **2026-12-24, owner: "Load main branch, check diffs, fix all issues . Do complete audit and review and fix all issues."** Main merged into the branch; record
   `docs/verification/merge-audit-20261224.md`. **One Base cap:** main's `baseMinPfByStep` {step: floor} and this branch's `basePfLowSteps` {maxStep, pf} did the same job in
   two places. A Base window now asks the lower of the Set's floor and every cap that covers its step (`SetBook.base_low_floor` -> `StageParams.base_floor` ->
@@ -9,11 +162,8 @@
   Set's floor. **Defects fixed:** (1) with Auto PF off, tapes of 96 or more orders (`_Tape.vector_mask`) ignored the Base cap, so Base history and the current verdict asked
   different floors; (2) a reload that changed only `minPfSignalsBy` kept verdicts judged at the old floors (missing in the evaluation signature); (3) the saved Secure Minimal
   preset lacked `dcaAutoFracs` / `dcaAutoMult`; (4) a changed `--jobs` / `--eval-workers` threw away a simulator checkpoint.
-  **Verdict walk speed (identical answers):** a worker relearned the floors of all Sets per hour and 16-Set chunk (`AutoFloors.restrict` learns its own Set), hourly fits are
-  summed in one pass (`_Tape.hour_floors` / `auto_set_pf.fit_slices`), and one history over a Set's whole tape answers every minute from its prefix (`StageHistory(whole=True)`;
-  verdicts only, streams use a cut history). Real 10-day tapes, 10 Sets x 2 h: 64.3 -> 3.7 s, with a sliding history start 150.6 / 154.4 -> 13.0 / 18.2 s.
-  `trade_sim --fixed-history-start` (off by default) reads all loaded orders instead of the newest `history_bars()` (9,150 min on x01): only matters on data longer than that;
-  re-check the Sets that trade on the exact start. The engine self-check always runs on the exact start.
+  Verdict walk: small chunks (4 Sets), and `AutoFloors.restrict` learns only the walked Set's floors. The Python shortcuts of this branch (whole-tape history, batched
+  hourly fits, `trade_sim --fixed-history-start`) were dropped on 2026-12-26: main's C walk (`fastcore`) replaces them.
 - **2026-12-18, owner: "Always fix performance issues and make it work as fast as possible .. but ensure also complete functionality and correctness .. for all cts projects."** A slow path found in any session is fixed in that session, never by dropping work: a speed change must give identical results (the golden, the regression suite, an equality check of old against new on real data recorded in the commit), and nothing is skipped, sampled or cut to be faster unless the owner asks. Measure before and after (time, peak memory) and record both. Applies to CTS-G, CTS-A-O, CTS-K-N and CTS-C (each project's CLAUDE.md carries it).
 - **2026-12-18, owner: "Always enable working indications and configs by default."** An indication, signal source, pack or config that is shown to work (post-Base and executed PF better than the current setting on both halves / development AND sealed, with the order count beside it, per the 2026-11-15 selection rule) is switched ON in the shipped defaults the same session: the repo overlays (`overlay-bingx-x01.json` / `-x02.json`), the presets and the desk default; the engine's absent-key default and the fixtures (`common.overlay`) stay as they are so the golden and the checks keep their meaning. Something that does not pass stays opt-in and its record says so. Applying a default to a running engine (copy to `/opt/grok-x01-pulse`) is still a separate, explicit step.
 - **2026-12-18, owner: "Fix all performance issues, do trade sim 12 symbols 3 days ... cycles interval of 1 min ... detailed html results ... ensure everything is processing".**
@@ -1175,10 +1325,11 @@ Every strategy type runs its own lane; none may close, tighten or score another'
 
 ## Venues
 
-- BingX is the default venue (`bingx-x01` live, `bingx-x02` VST demo). **Bybit V5 linear USDT perpetuals** run through the same
-  trader: `PULSE_CONN=bybit-x01` (mainnet, `https://api.bybit.com`) or `bybit-x02` (demo trading, `https://api-demo.bybit.com`,
-  public data from mainnet). `server/pulse/bybit_fast.py` (`FastBybit`, selected by `pulse_trader.make_api`) takes the trader's
-  BingX calls and returns BingX-shaped answers; nothing in the order logic differs by venue. Order tags are `Gb01` / `Gb02`.
+- BingX is the default venue (`bingx-x01` live, `bingx-x02` VST demo). The other connections (`server/pulse/venues.py`) run through the same trader, started with `PULSE_CONN`:
+  `bybit-x01` (mainnet, tag `Gb01`), `bybit-x02` (demo trading, `Gb02`), `pionex-x01` (`Gp01`), `orangex-x01` (`Go01`). **Pionex and OrangeX have no demo: both trade real money.** Hosts are
+  pinned in `conn_guard`. Each client takes the trader's BingX calls and returns BingX-shaped answers; nothing in the order logic differs by venue. No client ever switches the position mode: it is read,
+  and a one-way account refuses the start.
+- **Bybit** (`bybit_fast.py`, V5 linear, public data from mainnet).
   Hedge mode (positionIdx 1 / 2), conditional reduce-only SL/TP (`triggerDirection` from side and kind), stops move by amend,
   every create is idempotent through `orderLinkId` (a lost reply or a timeout is looked up before it is ever resent).
 - Bybit limits (`bybit_limits.py`): 80 requests/s IP pace (venue 600 per 5 s; HTTP 403 holds an IP for ten minutes, so nothing is
@@ -1186,11 +1337,14 @@ Every strategy type runs its own lane; none may close, tighten or score another'
   failed items are resent alone, retCode 10002 resyncs the clock from `/v5/market/time`, a breaker holds new entries (never closes
   or cancels) after repeated transient failures. Error classes: `bybit_limits.classify`; the words the trader reads are kept
   in `msg`. Checks: `bybit.*` (stub venue, `scripts/regression/bybit.py`) and the `bybit:` mutants.
-- **Not verified against the live venue**: Bybit is geo-blocked from the build host, so the adapter is proven on a stub of the V5
-  documentation, not on Bybit. Run `bybit-x02` (demo) first. Credentials: `deploy/bybit-up.sh x01|x02` writes
-  `/opt/grok-x01-pulse/cred-bybit-xNN.json` (mode 600: `api_key`, `api_secret`, `is_testnet` "0" live / "1" demo); keys need Unified
-  Trading, Orders + Positions (trade) and Wallet (read), no withdrawal, bound to the host IP. The Bybit lanes are separate from
-  Overall in the desk and are not started by Overall Start or the watchdog. The drawdown halt ships on (18) in the Bybit overlays.
+- **Pionex** (`pionex_fast.py`) and **OrangeX** (`orangex_fast.py`) share `venue_base.py`; record `docs/verification/venues-pionex-orangex-20261226.md`. Orders go before public reads in the request budget (Pionex: 10 weight a
+  second), one account answer serves everyone for a second, a create without an answer is looked up by its client id and never sent twice. **Candles come from the real BingX market** (the Sets were measured there) for
+  every coin within 3 % of BingX's price; only others are read from the venue. Pionex moves a stop in place; OrangeX cannot (new stop first, then the old one is cancelled), and it does not say its position mode before the
+  first position: `hedge_confirmed` in the credential file states it, without it nothing opens. A price connection of OrangeX carries at most 30 coins. Neither has an income list, so a deposit or withdrawal reads as a gain or loss there.
+- **Not verified with an account**: no private call of Bybit, Pionex or OrangeX has ever been answered with a real key. Bybit is geo-blocked from the build host (stub only); the public side of Pionex and OrangeX was read live.
+  Start with `bybit-x02` (demo). `deploy/venue-up.sh <connection>` writes `cred-<connection>.json` (mode 600) and starts only with START=1. Keys: futures orders + positions (trade), wallet (read), no withdrawal, bound to the
+  host IP. Real-money overlays run the books of live x01 (its 22 coins as far as the venue has them, the venue's smallest order), `bybit-x02` those of x02; the drawdown halt is 18 % on all four. They are apart from Overall
+  in the desk and are not started by Overall Start or the watchdog. Checks `bybit.*`, `venue-clients.*`, mutants `bybit:` / `venues:`.
 
 ## Live safety
 

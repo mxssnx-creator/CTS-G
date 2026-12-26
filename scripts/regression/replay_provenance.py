@@ -108,6 +108,49 @@ def simulator_builds_and_reuses_only_matching_cache():
         return ok, f"build/reuse exits={first.returncode}/{second.returncode}; changed settings refused={changed.returncode != 0}"
 
 
+def the_event_driven_gate_equals_judging_every_set_every_cycle():
+    """--stage-details judges a Set only when an order enters or leaves its window. Reading the kept history for that missed every next close."""
+    with tempfile.TemporaryDirectory() as d:
+        for k, name in enumerate(("A-USDT", "B-USDT")):
+            with open(os.path.join(d, name + ".json"), "w") as f:
+                json.dump([[int((T0 + i * 60) * 1000), *bar] for i, bar in enumerate(synth_bars(7 + k, 1500, vol=.002))], f)
+        patch = {"holdEnabled": False, "histLookbackBars": 480, "histLookbackAuto": False, "setStepAdapt": False,
+                 "setMinStep": 4, "setStepMax": 6, "setSlRatios": [1], "stratTrailing": False, "stratSignals": False, "stratShortRange": False,
+                 "stratTrend": False, "stratBreakout": False, "stratReversion": False, "stratFlow": False, "stratMulti": False, "exitIgnoreTp": False}
+        out = tempfile.mkdtemp(dir=d)
+        def start(tag, *extra):
+            return subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "trade_sim.py"), "--data", d, "--cache", os.path.join(d, tag + ".pkl"),
+                                     "--symbols", "2", "--jobs", "1", "--eval-workers", "1", "--eval-every", "60", "--last-hours", "2", "--stage-details",
+                                     "--patch", json.dumps(patch), "--out", os.path.join(out, tag + ".json"), *extra],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        runs = [start("fast"), start("full", "--full-gate"), start("forked", "--eval-workers", "3")]
+        logs = [r.communicate(timeout=240)[0] for r in runs]
+        if any(r.returncode for r in runs) or not os.path.isfile(os.path.join(out, "fast.json")):
+            return False, f"exits={[r.returncode for r in runs]}: {logs[0][-300:]}"
+        fast, full, forked = (json.load(open(os.path.join(out, t + ".json"))) for t in ("fast", "full", "forked"))
+        bad = []
+        def walk(x, y, path=""):
+            if isinstance(x, dict) and isinstance(y, dict):
+                for k in set(x) | set(y):
+                    if path not in ("", "forked") or k != "runtime":
+                        walk(x.get(k), y.get(k), path + "/" + str(k))
+            elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
+                for i, (p, q) in enumerate(zip(x, y)):
+                    walk(p, q, f"{path}[{i}]")
+            elif isinstance(x, float) and isinstance(y, float):
+                if abs(x - y) > 1e-9 * max(1.0, abs(x)):       # the two add the same terms in another order
+                    bad.append(path)
+            elif x != y:
+                bad.append(path)
+        walk(fast, full)
+        walk(fast, forked, "forked")
+        judged = sum(r["evaluated"] for r in full["stage_evaluations"] if r["dimension"] == "all")
+        import fastcore
+        split = "verdicts 1/" in logs[2]                      # the execution's verdicts came from forked workers (the memory of a small machine allows one only)
+        return (not bad and judged > 0 and (split or fastcore.lib is None or (os.cpu_count() or 1) < 2),
+                f"differing fields={len(bad)} {bad[:3]}; stage verdicts compared={int(judged)}; three forked workers used={split}")
+
+
 def micro_short_selection_preserves_losses_and_sample_requirements():
     from micro_short_study import metric, candidate_rank
     wins = metric([.01] * 20)
@@ -150,5 +193,5 @@ def micro_short_plans_keep_ranges_and_signal_families_independent():
 CHECKS = [("replay-provenance." + fn.__name__.replace("_", "-"), fn) for fn in (
     market_audit_selects_200_eligible_distinct_symbols,
     caches_refuse_mismatched_inputs_or_missing_metadata, simulator_models_automatic_holds,
-    simulator_builds_and_reuses_only_matching_cache, micro_short_selection_preserves_losses_and_sample_requirements,
+    simulator_builds_and_reuses_only_matching_cache, the_event_driven_gate_equals_judging_every_set_every_cycle, micro_short_selection_preserves_losses_and_sample_requirements,
     micro_short_plans_keep_ranges_and_signal_families_independent)]

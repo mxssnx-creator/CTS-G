@@ -1,4 +1,5 @@
-import type { StageGridReport } from "./stage-grid.ts";
+import { CONNS, isConn } from "./connections.ts";
+import type { HourSetsReport, StageGridReport } from "./stage-grid.ts";
 import type { SetIndexRow } from "./sets-view.ts";
 export type LiveOpen = {
   symbol: string;
@@ -251,8 +252,10 @@ export type Execution = {
   };
   /** Profit group gate: settings and per group (pack x type x range x lane x side) the newest executed results it judges. */
   groups?: { enabled: boolean; n: number; pf: number; hours: number; min: number; scopes: Record<string, { orders: number; pf: number | null; allow: boolean }> };
+  /** execAllSets: the Exec Sets due that live opened, and those the venue, the margin or a safety rule did not let through. */
+  mirror?: { mirrored: number; notMirrored: number; why?: Record<string, number> };
   /** Entries never sent: thin venue book, or a Real scope blocked. */
-  entriesSkipped?: { thinBook: number; scopeBlocked: number };
+  entriesSkipped?: { thinBook: number; scopeBlocked: number; venueOrderLimit?: number };
   /** Block rounds procedures (block_rounds snapshot). */
   blockRounds?: unknown;
 };
@@ -323,6 +326,8 @@ export type LiveStats = {
   /** Sets and orders after every validation gate, as executed (open positions stay handled until closed). */
   execution?: Execution;
   execStage?: Execution["exec"];
+  /** Volume-shock Sets on hourly candles (hour_live.HourLive.report). */
+  hourSets?: HourSetsReport;
   running: boolean;
   mode: string;
   connection: string;
@@ -904,34 +909,20 @@ export function statsMatchesConn(s: LiveStats, conn: string): boolean {
   const got = String(s.connType || "").toLowerCase();
   const cid = String(s.connection || "").toLowerCase();
   const unit = String(s.unit || "").toLowerCase();
-  const bybit = cid.startsWith("bybit") || got.startsWith("bybit");
+  if (conn === "overall") return got === "overall" || cid === "overall";
+  if (conn !== "live" && conn !== "vst") return isConn(conn) && (got === conn || cid === CONNS[conn].id);
+  if (got === "overall" || cid === "overall" || (isConn(got) && got !== "live" && got !== "vst") || (cid && !cid.includes("bingx") && Object.values(CONNS).some((c) => c.id === cid))) return false;
   if (conn === "live") {
-    if (got === "overall" || cid === "overall" || bybit) return false;
     if (got === "vst" || cid.includes("x02") || unit === "vst") return false;
     return got === "live" || cid.includes("x01") || unit === "usdt";
   }
-  if (conn === "vst") {
-    if (got === "overall" || cid === "overall" || bybit) return false;
-    if (got === "live" || cid.includes("x01") || unit === "usdt") return false;
-    return got === "vst" || cid.includes("x02") || unit === "vst";
-  }
-  if (conn === "overall") return got === "overall" || cid === "overall";
-  // another venue's lane (Bybit): its own connection type, matched by the type or the connection id
-  if (conn.startsWith("bybit")) return got === conn || cid === (conn === "bybit" ? "bybit-x01" : "bybit-x02");
-  return false;
+  if (got === "live" || cid.includes("x01") || unit === "usdt") return false;
+  return got === "vst" || cid.includes("x02") || unit === "vst";
 }
 
 export function pickView(stats: LiveStats | null, conn: string): LiveStats | null {
   if (!stats) return null;
   return statsMatchesConn(stats, conn) ? stats : null;
-}
-
-function cidPrefix(conn: string): string {
-  if (conn === "live") return "Gx01";
-  if (conn === "vst") return "Gx02";
-  if (conn === "bybit") return "Gb01";
-  if (conn === "bybit-demo") return "Gb02";
-  return "";
 }
 
 export function viewFromSnapshot(s: LiveStats, conn: string): LiveStats | null {
@@ -941,7 +932,8 @@ export function viewFromSnapshot(s: LiveStats, conn: string): LiveStats | null {
   if (conn === "overall") return s;
   const lane = (s.lanes || []).find((l) => l.type === conn);
   if (!lane) return null;
-  const prefix = cidPrefix(conn);
+  const known = isConn(conn) ? CONNS[conn] : CONNS.live;
+  const prefix = isConn(conn) ? known.prefix : "";
   const open = (s.open || []).filter((p) => {
     if (p.connection) return p.connection === lane.id;
     if (p.connType) return p.connType === conn;
@@ -957,10 +949,10 @@ export function viewFromSnapshot(s: LiveStats, conn: string): LiveStats | null {
     signals: [],
     prices: {},
     connType: conn,
-    connection: lane.id || (conn === "live" ? "bingx-x01" : "bingx-x02"),
-    unit: lane.unit || (conn === "vst" ? "VST" : "USDT"),
-    mode: lane.mode || (conn === "vst" ? "VST_DEMO" : "LIVE_MAINNET"),
-    exchange: lane.exchange || (conn === "vst" ? "BingX VST" : "BingX"),
+    connection: lane.id || known.id,
+    unit: lane.unit || known.unit,
+    mode: lane.mode || known.mode,
+    exchange: lane.exchange || known.exchange,
     running: lane.running,
     halted: lane.halted,
     haltReason: lane.haltReason ?? null,

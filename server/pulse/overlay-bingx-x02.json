@@ -1,17 +1,17 @@
 {
-  "targetNotional": 2.15,
+  "targetNotional": 500.0,
   "volumeFactor": 0.05,
-  "sizePctOfBalance": 0,
-  "sizeMaxNotional": 25,
+  "sizePctOfBalance": 0.21,
+  "sizeMaxNotional": 100.0,
   "maxEntrySlipPct": 0.75,
   "ddHaltPct": 80,
   "leverage": 150,
   "maxOpen": 0,
   "maxPerGroup": 0,
-  "symbolsAll": true,
-  "symbolsDynamic": true,
+  "symbolsAll": false,
+  "symbolsDynamic": false,
   "symbolSort": "vol1h",
-  "symbolCap": 100,
+  "symbolCap": 120,
   "slPct": 0.48,
   "tpPct": 0.75,
   "trailArmPct": 0.3,
@@ -36,7 +36,126 @@
   "dcaOnAxis": false,
   "dcaMaxExposureX": 0,
   "symbols": [
-    "*"
+    "10000SATS-USDT",
+    "1000BONK-USDT",
+    "1000PEPE-USDT",
+    "1INCH-USDT",
+    "4-USDT",
+    "AAVE-USDT",
+    "ADA-USDT",
+    "AERO-USDT",
+    "AIN-USDT",
+    "ALGO-USDT",
+    "ALLO-USDT",
+    "APE-USDT",
+    "APT-USDT",
+    "ARB-USDT",
+    "ARPA-USDT",
+    "ASTER-USDT",
+    "ATH-USDT",
+    "ATOM-USDT",
+    "AUCTION-USDT",
+    "AVAX-USDT",
+    "BABY-USDT",
+    "BANANA-USDT",
+    "BANK-USDT",
+    "BCH-USDT",
+    "BEAT-USDT",
+    "BLESS-USDT",
+    "BLUR-USDT",
+    "BNB-USDT",
+    "BOME-USDT",
+    "BTC-USDT",
+    "BTW-USDT",
+    "CATI-USDT",
+    "CFX-USDT",
+    "CLO-USDT",
+    "COMP-USDT",
+    "CRV-USDT",
+    "DASH-USDT",
+    "DIA-USDT",
+    "DOGE-USDT",
+    "DOT-USDT",
+    "DYDX-USDT",
+    "DYM-USDT",
+    "ENA-USDT",
+    "ENS-USDT",
+    "ENSO-USDT",
+    "ESPORTS-USDT",
+    "ETC-USDT",
+    "ETH-USDT",
+    "ETHFI-USDT",
+    "EVAA-USDT",
+    "FARTCOIN-USDT",
+    "FET-USDT",
+    "FIL-USDT",
+    "FLOKI-USDT",
+    "GALA-USDT",
+    "HBAR-USDT",
+    "HOME-USDT",
+    "HYPE-USDT",
+    "ICNT-USDT",
+    "IMX-USDT",
+    "INIT-USDT",
+    "INJ-USDT",
+    "JASMY-USDT",
+    "JTO-USDT",
+    "JUP-USDT",
+    "KAS-USDT",
+    "KERNEL-USDT",
+    "KOMA-USDT",
+    "LAB-USDT",
+    "LDO-USDT",
+    "LIGHTER-USDT",
+    "LINK-USDT",
+    "LTC-USDT",
+    "MEW-USDT",
+    "MMT-USDT",
+    "MNT-USDT",
+    "NEAR-USDT",
+    "NOT-USDT",
+    "ON-USDT",
+    "ONDO-USDT",
+    "OP-USDT",
+    "ORDI-USDT",
+    "PENDLE-USDT",
+    "PEOPLE-USDT",
+    "POWER-USDT",
+    "PUMP-USDT",
+    "QNT-USDT",
+    "RAY-USDT",
+    "RENDER-USDT",
+    "RIVER-USDT",
+    "RUNE-USDT",
+    "SEI-USDT",
+    "SKYAI-USDT",
+    "SOL-USDT",
+    "STRK-USDT",
+    "STX-USDT",
+    "SUI-USDT",
+    "SUPER-USDT",
+    "TAO-USDT",
+    "TIA-USDT",
+    "TRB-USDT",
+    "TRUMPSOL-USDT",
+    "TRX-USDT",
+    "TURBO-USDT",
+    "UNI-USDT",
+    "USELESS-USDT",
+    "VELVET-USDT",
+    "VIRTUAL-USDT",
+    "VVV-USDT",
+    "WIF-USDT",
+    "WLD-USDT",
+    "WLFI-USDT",
+    "XAUT-USDT",
+    "XLM-USDT",
+    "XMR-USDT",
+    "XPL-USDT",
+    "XRP-USDT",
+    "ZEC-USDT",
+    "ZIL-USDT",
+    "ZRO-USDT"
   ],
   "axisPrevEnabled": true,
   "axisPrevMaxWindow": 4,
@@ -61,7 +180,7 @@
   "posCountsVolumeRatio": 0.05,
   "rearrange": true,
   "rearrangeGap": 0.22,
-  "positionCostPct": 0.11,
+  "positionCostPct": 0.12,
   "pfWindow": 8,
   "setPfWindow": 8,
   "exitPfWindow": 8,
@@ -84,11 +203,11 @@
     2.5
   ],
   "slToTpAuto": true,
-  "slToTpRecalcN": 8,
-  "slToTpRecalcEvery": 8,
+  "slToTpRecalcN": 16,
+  "slToTpRecalcEvery": 16,
   "trailAuto": true,
-  "trailRecalcN": 8,
-  "trailRecalcEvery": 8,
+  "trailRecalcN": 16,
+  "trailRecalcEvery": 16,
   "trailArmMin": 0.3,
   "trailArmMax": 1.5,
   "trailGiveMin": 0.1,
@@ -180,7 +299,7 @@
   "setMaxDdtHours": 24,
   "loadPartial": true,
   "exitMinPf": 1.25,
-  "stratShortRange": true,
+  "stratShortRange": false,
   "shortRangeStepMin": 5,
   "shortRangeStepMax": 6,
   "trailMinSteps": 2,
@@ -220,7 +339,7 @@
   "exitSetsByPack": {},
   "minPfStepAuto": true,
   "minPfStepRatio": 0.2,
-  "minPfStepAutoN": 10,
+  "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
   "minPfStepAutoTol": 5,
   "pauseMode": "auto",
@@ -236,7 +355,7 @@
     45,
     60
   ],
-  "pauseAutoMax": 100,
+  "pauseAutoMax": 200,
   "pauseAutoMin": 30,
   "pausePack": {},
   "indicationConfigs": [],
@@ -253,7 +372,9 @@
   "minPfLinked": true,
   "histLookbackAuto": false,
   "histLookbackMax": 4320,
-  "stageLastN": { "enabled": true },
+  "stageLastN": {
+    "enabled": true
+  },
   "stagesEnabled": true,
   "setGateShortN": 25,
   "setGateShortMaxRatio": 0.5,
@@ -399,18 +520,18 @@
       }
     }
   },
-  "stratTrend": true,
-  "stratBreakout": true,
-  "stratReversion": true,
-  "stratFlow": true,
-  "stratMulti": true,
+  "stratTrend": false,
+  "stratBreakout": false,
+  "stratReversion": false,
+  "stratFlow": false,
+  "stratMulti": false,
   "blockRiskPctOfBalance": 0,
   "minPfStepAutoHigh": 1.27,
   "manualCloseRestMin": 240,
-  "slippageAllowancePct": 0.01,
+  "slippageAllowancePct": 0.02,
   "makerFeeRate": 0.0002,
   "takerFeeRate": 0.0005,
-  "slippageFeeRatio": 0.1,
+  "slippageFeeRatio": 0.2,
   "minSlDistancePct": 0.3,
   "minPfByRange": {
     "micro": 1.01
@@ -442,13 +563,87 @@
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
   "minPfSetAutoEvery": 0,
-  "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
-  "stratSignals": true,
+  "autoPfDefaultByRange": {
+    "minimal": 1.24,
+    "short": 1.42
+  },
+  "stratSignals": false,
   "signalConfigs": [
     {
-      "label": "signals 1/5m",
+      "label": "1m short base+trail: ema-cross, bb-bounce, ema-trend",
       "timeframes": [
-        1,
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "1m medium base+trail: bb-bounce, ema-trend",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m medium trail: ema-cross, macd-cross",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m short base+trail: macd-cross, ema-trend",
+      "timeframes": [
         5
       ],
       "stepMin": 5,
@@ -464,15 +659,151 @@
       ],
       "sources": [
         "macd-cross",
-        "bb-bounce",
-        "ema-cross",
         "ema-trend"
+      ],
+      "ranges": [
+        "short"
       ]
     },
     {
-      "label": "signals 15/30m trailing",
+      "label": "5m short trail: bb-bounce",
       "timeframes": [
-        15,
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m short base: ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "ema-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m medium base+trail: macd-cross, ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium base: bb-bounce",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium trail: ema-trend",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "15m short trail: macd-cross, bb-bounce, ema-cross",
+      "timeframes": [
+        15
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m short trail: macd-cross",
+      "timeframes": [
         30
       ],
       "stepMin": 6,
@@ -486,10 +817,81 @@
         "trail"
       ],
       "sources": [
-        "macd-cross",
-        "bb-bounce",
-        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m medium trail: bb-bounce, ema-trend",
+      "timeframes": [
+        30
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m long base+trail: ema-trend (post-Base on)",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
         "ema-trend"
+      ],
+      "ranges": [
+        "long"
+      ]
+    },
+    {
+      "label": "5m long base+trail: trend-reversal x3 (post-Base on)",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "trend-reversal-structure",
+        "trend-reversal-pullback",
+        "trend-reversal-confluence"
+      ],
+      "ranges": [
+        "long"
       ]
     }
   ],
@@ -506,5 +908,258 @@
   "exitSets": false,
   "minPfAutoOrdersFactor": 0,
   "tpStepMin": 5,
-  "gateRecovery": true
+  "gateRecovery": true,
+  "stratGeneral": false,
+  "stratIndications": false,
+  "execAllSets": true,
+  "hourSets": {
+    "enabled": true,
+    "auto": {"days": 30, "best": 1, "atLeast": 1.0},
+    "lanes": [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+    "paths": [
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+      [[{"n": 30, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "side"}], [{"n": 30, "below": 1}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 60, "atLeast": 1, "by": "stop+side"}]],
+      [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all", "pause": 50, "next": 12}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 12, "next": 2}]],
+      [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 50, "next": 12}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 5, "next": 2}]],
+      [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1, "pause": 50, "next": 1}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 1, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 2, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 3, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 4, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 6, "below": 1, "by": "all"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 1, "below": 1, "by": "side"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 2, "below": 1, "by": "side"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 3, "below": 1, "by": "side"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 4, "below": 1, "by": "side"}]],
+      [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "side"}]]
+    ],
+    "pretest": {"days": 10, "atLeast": 1.0},
+    "indications": {
+      "direction": ["medium"],
+      "move": true,
+      "active": true,
+      "channel": true,
+      "rsi": true,
+      "turn": true,
+      "ema-cross": true,
+      "macd-cross": ["medium", "long"],
+      "ema-trend": true,
+      "rsi-momentum": true,
+      "donchian": true,
+      "obv-trend": true,
+      "wick-reject": true,
+      "act-breakout": true,
+      "conf-breakout": true,
+      "trend-eff": true
+    },
+    "signalsOff": [],
+    "groups": {
+      "signals": {
+        "lanes": [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+        "paths": [
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 40, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 160, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 160, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "next": 5}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 40, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 40, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 40, "atLeast": 1.5, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 160, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 160, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 160, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 160, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 160, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 160, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "symbol+side"}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "symbol+side"}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "symbol+side"}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "pause": 50, "next": 12}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "pause": 50, "next": 12}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "pause": 50, "next": 12}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "next": 5}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "next": 5}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "next": 5}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 12, "next": 2}], [{"n": 10, "below": 1, "by": "symbol+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 12, "next": 2}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 50, "next": 12}]],
+          [[{"n": 80, "atLeast": 1.2, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "signal+side", "pause": 12, "next": 2}], [{"n": 5, "below": 1, "pause": 12, "next": 2}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 1, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 2, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 3, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 4, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 6, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 7, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 8, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 9, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 1, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 2, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 3, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 4, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 6, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 7, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 8, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 9, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 1, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 2, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 3, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 4, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 6, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 7, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 8, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 9, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "signal+side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 1, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 2, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 3, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 4, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 6, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 7, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 8, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 9, "below": 1, "by": "side"}]],
+          [[{"n": 80, "atLeast": 1.35, "by": "signal+side"}], [{"n": 10, "below": 1, "by": "side"}]]
+        ],
+        "pretest": {"days": 5, "atLeast": 1.5},
+        "stops": [5, 8, 12],
+        "ranges": {"short": {}, "medium": {}, "long": {}},
+        "carry": true
+      },
+      "indications": {
+        "pretest": {"days": 5, "atLeast": 1.0},
+        "lanes": [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+        "paths": [
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+          [[{"n": 30, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "side"}], [{"n": 30, "below": 1}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 60, "atLeast": 1, "by": "stop+side"}]],
+          [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all", "pause": 50, "next": 12}], [{"n": 60, "atLeast": 1, "by": "symbol"}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 12, "next": 2}]],
+          [[{"n": 15, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 50, "next": 12}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 60, "atLeast": 1, "by": "symbol"}], [{"n": 30, "atLeast": 1, "by": "side", "pause": 5, "next": 2}]],
+          [[{"n": 20, "atLeast": 1, "by": "side"}], [{"n": 20, "below": 1, "by": "signal+side"}], [{"n": 30, "below": 1, "pause": 50, "next": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 1, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 2, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 3, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 4, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 6, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 7, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 8, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 9, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 1, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 2, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 3, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 4, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 6, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 7, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 8, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 9, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 1, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 2, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 3, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 4, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 6, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 7, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 8, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 9, "below": 1, "by": "all"}]],
+          [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 10, "below": 1, "by": "all"}]]
+        ]
+      },
+      "shock": {"pretest": null}
+    },
+    "trail": {"from": 1, "tightFrom": 3, "tight": 0.5},
+    "paperOnly": ["hour-ema-cross-short", "hour-ema-cross-medium", "hour-ema-trend-medium", "hour-ema-trend-long", "hour-wick-reject-short", "hour-wick-reject-medium", "hour-wick-reject-long"],
+    "carry": true,
+    "frames": [
+      {
+        "tf": 1,
+        "stops": [5, 8, 12],
+        "steps": [1, 2, 3, 4, 5, 6, 8, 10],
+        "slRatios": [2, 3, 4],
+        "slMaxByStep": [[6, 4], [12, 2], [100, 1]],
+        "micro": {"stops": [2, 3]},
+        "climax": {"steps": [1, 2, 3, 4, 5], "trade": [3, 4, 5], "ratio": 16, "fall": 3, "volume": 30},
+        "volumes": [8, 15],
+        "modes": ["follow", "fade"],
+        "block": false,
+        "lanes": [[{"n": 10, "atLeast": 1.2, "by": "signal+side"}]],
+        "days": 14,
+        "stopVolumes": [250, 500],
+        "stopModes": ["follow"],
+        "hold": 48,
+        "paths": [[[{"n": 50, "atLeast": 1.5, "by": "stop+side"}]], [[{"n": 50, "atLeast": 1.2, "by": "stop+side", "pause": 12, "next": 2}]]],
+        "groups": {"climax": {"lanes": [[{"n": 3, "atLeast": 1.0, "by": "step+side"}]]},
+          "micro": {"lanes": [[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 5, "below": 1, "by": "set"}], [{"n": 10, "below": 1, "by": "symbol+side"}]], "paths": [[[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]]], "relate": {"by": "set", "ratios": [0.25, 0.5, 1, 1.5], "active": 0, "steps": 2, "last": 100, "auto": true}, "overall": {"raise": ["type"], "levels": 2, "last": 30}}, 
+          "steps": {"pretest": {"days": 5, "atLeast": 1.0}, "lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]},
+          "shock": {"stops": [30]}
+        }
+      },
+      {"tf": 5, "stops": [5, 8, 12], "volumes": [60, 120, 240], "hold": 96, "lanes": [[{"n": 10, "below": 1, "by": "symbol"}]], "paths": [[[{"n": 10, "atLeast": 1.5, "by": "side"}]], [[{"n": 200, "below": 1, "by": "all"}]]]},
+      {
+        "tf": 30,
+        "days": 120,
+        "stops": [],
+        "steps": [1, 2, 3, 4, 6, 8, 12, 18, 25, 35, 50, 75, 100],
+        "slRatios": [1, 2],
+        "slMaxByStep": [[6, 4], [12, 2], [100, 1]],
+        "volumes": [3, 5, 8, 15],
+        "modes": ["follow", "fade"],
+        "block": false,
+        "lanes": [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1500, "atLeast": 1.2, "by": "side"}]],
+        "paths": [
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1000, "atLeast": 1.2, "by": "all"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "exit+side"}], [{"n": 200, "below": 1, "by": "side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 1, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 2, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 3, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 4, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 5, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 6, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 7, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 8, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 9, "below": 1, "by": "exit+side"}]],
+          [[{"n": 3000, "atLeast": 1.4, "by": "step+side"}], [{"n": 10, "below": 1, "by": "exit+side"}]]
+        ],
+        "tradeSteps": [50, 75, 100]
+      }
+    ]
+  }
 }

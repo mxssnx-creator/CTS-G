@@ -14,6 +14,7 @@ import weakref
 from typing import Callable, NamedTuple, Sequence
 
 import auto_set_pf
+import fastcore
 
 try:
     import numpy as np
@@ -27,7 +28,8 @@ BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
-LAST = (1, 2, 3, 4, 5)
+LAST = tuple(range(1, 11))        # the newest results a window may ask for on their own (owner 2026-12-25: 1-10, was 1-5)
+LAST_DEFAULT = LAST[:5]           # without a list of its own: all ten would be sixteen times the paths of the 1-minute grid
 SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
@@ -120,7 +122,7 @@ class StageGrid:
             else:
                 shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
-            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
+            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST, LAST_DEFAULT),
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes))
         return cls(longs, tuple(stages))
 
@@ -145,6 +147,16 @@ class StageGrid:
                 for depth in range(len(STAGES)) for long in (self.longs if depth else (0,))}
 
     @cached_property
+    def packed_rules(self) -> array:
+        """The rules for the native walk: [sections, (stage, Base long, first window, windows) ..., (long, short, last, last negative, short negative) ...]."""
+        heads, wins = array("i"), array("i")
+        for (depth, long), choices in self.rules.items():
+            heads.extend((depth, long, len(wins) // 5, len(choices)))
+            for w in choices:
+                wins.extend((w.long, w.short, w.last, w.last_mode == "negative", w.short_mode == "negative"))
+        return array("i", (len(self.rules),)) + heads + wins
+
+    @cached_property
     def sample_bounds(self) -> dict[tuple[int, int], tuple[int, int]]:
         bounds = {}
         for key, choices in self.rules.items():
@@ -158,8 +170,11 @@ class StageGrid:
         sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
         return frozenset(sizes.union(self.longs))
 
-    def insufficient(self) -> GridResult:
-        return GridResult((StageCount(evaluated=len(self.rules[0, 0])), *(StageCount() for _ in STAGES[1:])))
+    def insufficient(self, nets: Sequence[float] = ()) -> GridResult:
+        """The result of a Set with fewer orders in the lookback (nets) than any Base lane needs."""
+        base = StageCount(evaluated=len(self.rules[0, 0]), all_orders=len(nets), all_gain=math.fsum(x for x in nets if x > 0),
+                          all_loss=math.fsum(-x for x in nets if x < 0))
+        return GridResult((base, *(StageCount() for _ in STAGES[1:])))
 
     def path(self, base_id: str, identity: str) -> Path:
         prefix = base_id + "/"
@@ -217,6 +232,15 @@ class Evidence(NamedTuple):
                 "pf": round(self.gain / self.loss, 4) if self.loss else 1.0 if self.count and not self.gain else None}
 
 
+def stage_floor(base: float, depth: int, increase: float, cap: float = math.inf) -> float:
+    """The minimum PF of stage `depth` (0 = Base) from the Base floor: every later stage raises the part above 1 by `increase` (0.1 = 10 %), as CTS-K-N's
+    nextStageMinPf does (same rounding), never above cap (nor lowered by it below the Base floor)."""
+    floor = base
+    for _ in range(depth if increase > 0 else 0):
+        floor = max(floor, round(1.0 + (floor - 1.0) * (1.0 + increase) + 2.220446049250313e-16, 4))
+    return min(floor, max(base, cap))
+
+
 class WindowAuto(NamedTuple):
     fallback: float
     minimum: int
@@ -236,6 +260,9 @@ class StageCount:
     orders: int = 0
     gain: float = 0.0
     loss: float = 0.0
+    all_orders: int = 0        # every order of the stage's Sets in the lookback, before a lane of the stage judged them
+    all_gain: float = 0.0
+    all_loss: float = 0.0
 
     def add(self, other: StageCount, copies: int = 1) -> None:
         self.evaluated += other.evaluated * copies
@@ -246,11 +273,21 @@ class StageCount:
         self.orders += other.orders * copies
         self.gain += other.gain * copies
         self.loss += other.loss * copies
+        self.all_orders += other.all_orders * copies
+        self.all_gain += other.all_gain * copies
+        self.all_loss += other.all_loss * copies
+
+    def same(self, other: StageCount) -> bool:
+        """Equal counts and sums; the whole-stage sums may differ in the last bits, as a history that starts earlier adds them from another start."""
+        names = [n for n in self.__slots__ if n not in ("all_gain", "all_loss")]
+        return (all(getattr(self, n) == getattr(other, n) for n in names)
+                and all(math.isclose(getattr(self, n), getattr(other, n), rel_tol=1e-9, abs_tol=1e-12) for n in ("all_gain", "all_loss")))
 
     def report(self, total: int) -> dict:
         return {"configured": total, "evaluated": self.evaluated, "sampleFull": self.sample_full,
                 "qualified": self.qualified, "negativeShort": self.negative_short, "negativeLast": self.negative_last,
                 "samplePct": round(100 * self.sample_full / self.evaluated, 2) if self.evaluated else 0,
+                "all": Evidence(self.all_orders, self.all_gain, self.all_loss).report(),
                 **Evidence(self.orders, self.gain, self.loss).report()}
 
 
@@ -313,10 +350,13 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n", "base_cap")
+                 "learned_floors", "neg_n", "pos_n", "base_cap", "_floor_by_hour", "depth")
 
-    def __init__(self, owner: StageHistory, ids: Sequence[int], base_cap: float | None = None) -> None:
+    def __init__(self, owner: StageHistory, ids: Sequence[int], base_cap: float | None = None, depth: int = 0) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
+        # The stage whose windows this tape answers. Only set when the stages ask different floors (StageHistory.stage_increase); otherwise 0, so
+        # equal memberships keep sharing one tape across the stages.
+        self.depth = depth
         # Base-stage floor cap (StageHistory.base_floor_cap): only the walk's root tapes, which hold the Base windows, carry it.
         self.base_cap = base_cap
         self.times = times = tuple(owner.closes[i] for i in ids)
@@ -337,6 +377,53 @@ class _Tape:
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
+        self._floor_by_hour: dict[tuple[int, int, str, float], float] = {}
+
+    def grow(self) -> None:
+        """Append the owner's new rows. Old mask bits stay valid; only the new rows are tested."""
+        start = len(self.ids)
+        stop = len(self.owner.closes)
+        if stop <= start or tuple(self.ids) != tuple(range(start)):
+            raise ValueError("only a root tape covering every row can grow")
+        old_sign = self.sign
+        ids = range(stop)
+        times = self.times + tuple(self.owner.closes[i] for i in range(start, stop))
+        values = self.values + tuple(self.owner.nets[i] for i in range(start, stop))
+        self.ids, self.times, self.values = ids, times, values
+        for net in values[start:]:
+            self.gains.append(self.gains[-1] + max(net, 0.0))
+            self.losses.append(self.losses[-1] + max(-net, 0.0))
+            self.neg_n.append(self.neg_n[-1] + (net < 0))
+            self.pos_n.append(self.pos_n[-1] + (net > 0))
+        self.sign = 1 if values and all(v > NEG_EPS for v in values) else (
+            -1 if values and all(v < -NEG_EPS for v in values) else 0
+        )
+        self.decisions = None
+        self.numeric = None
+        if self.learned_floors is not None:
+            self.learned_floors.clear()
+        self._floor_by_hour.clear()
+        if self.sign != old_sign:
+            self.masks.clear()
+            return
+        old_masks = dict(self.masks)
+        self.masks.clear()
+        if self.decisions is None:
+            self.decisions = [self.indices(self.owner.entries[i]) for i in self.ids]
+        for key, mask in old_masks.items():
+            size, offset, kind = key
+            if kind == "samples":
+                for j in range(start, stop):
+                    lo, hi = self.decisions[j]
+                    if hi - lo >= size:
+                        mask |= 1 << j
+            else:
+                for j in range(start, stop):
+                    lo, hi = self.decisions[j]
+                    hi -= offset
+                    if hi - lo >= size and self.test(size, hi, kind, self.owner.entries[self.ids[j]], offset) is not None:
+                        mask |= 1 << j
+            self.masks[key] = mask
 
     def indices(self, now: float) -> tuple[int, int]:
         return bisect_left(self.times, now - self.owner.lookback), bisect_left(self.times, now)
@@ -355,33 +442,51 @@ class _Tape:
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
-        """The minimum PF a window asks. A Base tape asks at most its cap (basePfLowSteps / baseMinPfByStep); a negative window asks how
-        clearly a stretch lost, not a minimum PF, so it keeps the Set's floor, like every later stage."""
-        cap = self.base_cap
-        if cap is None or kind == "negative":
-            return self._floor(size, offset, kind, when)
-        policy = self.owner.window_auto
-        if policy is not None and cap <= policy.fallback and cap <= min(policy.candidates):
-            return cap              # no fit can answer below the cap: skip it
-        return min(self._floor(size, offset, kind, when), cap)
+        block = self.owner.block_pf if offset or kind != "pf" else 0.0       # stageBlockPf: a part of the window; the whole window (offset 0, "pf") keeps the Set's floor
+        value = block or self._floor(size, offset, kind, when)
+        # A Base tape asks at most its cap (basePfLowSteps / baseMinPfByStep). A negative window asks how clearly a stretch lost, not a minimum
+        # PF, so it keeps its own value, like every later stage.
+        return value if self.base_cap is None or kind == "negative" else min(value, self.base_cap)
+
+    def fallback(self, size: int, when: float) -> float:
+        """The floor without a learned one: the Set's manual floor, raised for this tape's stage."""
+        owner = self.owner
+        value = owner.floor_at(size, when) if owner.window_auto is None else owner.window_auto.fallback
+        return stage_floor(value, self.depth, owner.stage_increase, owner.stage_cap) if self.depth else value
+
+    def _anchor(self, closed: int, base: int, every: int) -> int:
+        return base + ((closed - base) // every) * every
 
     def _floor(self, size: int, offset: int, kind: str, when: float) -> float:
         policy = self.owner.window_auto
-        fallback = self.owner.floor_at(size, when) if policy is None else policy.fallback
+        fallback = self.fallback(size, when)
         if policy is None or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum:
             return fallback
+        # Hourly Auto: every entry in the same completed hour reads the same training cut.
+        # Cache that answer so a later mask or test of this tape does not bisect again.
+        fast = None
+        if not policy.refit_every:
+            hour = math.floor(when / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
+            fast = (size, offset, kind, hour, fallback)
+            hit = self._floor_by_hour.get(fast)
+            if hit is not None:
+                return hit
         lower, upper = auto_set_pf.training_window(when)
         first, stop = bisect_left(self.times, lower), bisect_left(self.times, upper)
         if policy.refit_every:
-            # sample-paced re-fit: the fit sits on an anchor count of closed orders that depends on the Set's data alone (never on call order)
+            # sample-paced re-fit: the fit sits on an anchor count of the orders closed before `when`, so it moves exactly every refit_every results
+            # (not at the refit clock) and depends on the Set's data alone (never on call order)
             base = size + offset + policy.minimum
+            stop = bisect_left(self.times, when)
             if stop < base:
                 return fallback
-            stop = base + ((stop - base) // policy.refit_every) * policy.refit_every
+            stop = self._anchor(stop, base, policy.refit_every)
             first = bisect_left(self.times, self.times[stop - 1] - auto_set_pf.TRAINING_HOURS * 3600)
             upper = float(stop)
         first = max(first, size + offset, stop - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
         if stop - first < policy.minimum:
+            if fast is not None:
+                self._floor_by_hour[fast] = fallback
             return fallback
         # A replay can rebuild StageHistory each hour over the same immutable
         # Set tape. Key shared fits by the exact parent tape membership and
@@ -398,14 +503,25 @@ class _Tape:
             self.learned_floors = {}
         cached = self.learned_floors.get(local)
         if cached is not None:
+            if fast is not None:
+                self._floor_by_hour[fast] = cached
             return cached
         if self.owner.floor_cache is not None:
-            key = self._shared_key(size, offset, kind, first, stop, fallback)
+            # The fit reads only the tape rows before `stop` (training pairs, their decisions and windows): keying on that prefix keeps a fit
+            # valid while newer closes join the tape (performance 2026-12-17: the whole membership in the key refitted every slot).
+            prefix = self.learned_floors.get(("prefix", stop))
+            if prefix is None:
+                prefix = self.learned_floors[("prefix", stop)] = hashlib.blake2b(array("q", self.ids[:stop]).tobytes(), digest_size=16).digest()
+            key = size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)
                 self.learned_floors[local] = cached
+                if fast is not None:
+                    self._floor_by_hour[fast] = cached
                 return cached
+        if np is not None and stop - first >= 64 and len(self.ids) >= 96:
+            self.ensure_numeric()
         if np is not None and self.numeric is not None and stop - first >= 64:
             pairs = self.vector_observations(first, stop, size, offset, kind)
         else:
@@ -431,67 +547,12 @@ class _Tape:
             while len(self.owner.floor_cache) > FLOOR_CACHE_SIZE:
                 self.owner.floor_cache.popitem(last=False)
         self.learned_floors[local] = floor
+        if fast is not None:
+            self._floor_by_hour[fast] = floor
         return floor
 
-    def hour_floors(self, size: int, offset: int, kind: str, hours) -> list[float]:
-        """floor() at many hours of one block. An order's observation is the same at every hour, so the tape's observations are read once
-        and the fits of all hours are summed together, instead of rebuilding up to 256 observations per hour (same answers, bit for bit)."""
-        policy, cap = self.owner.window_auto, self.base_cap if kind != "negative" else None
-        if (policy.refit_every or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum
-                or cap is not None and cap <= policy.fallback and cap <= min(policy.candidates)):
-            return [self.floor(size, offset, kind, float(hour)) for hour in hours]
-        fallback, times = policy.fallback, np.asarray(self.times)
-        upper = np.floor(hours / auto_set_pf.REFIT_SECONDS) * auto_set_pf.REFIT_SECONDS
-        stops = np.searchsorted(times, upper)
-        firsts = np.maximum(np.searchsorted(times, upper - auto_set_pf.TRAINING_HOURS * 3600),
-                            np.maximum(size + offset, stops - max(MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum)))
-        if self.learned_floors is None:
-            self.learned_floors = {}
-        local, shared = self.learned_floors, self.owner.floor_cache
-        bounds, missing = list(zip(firsts.tolist(), stops.tolist())), {}
-        for first, stop in bounds:
-            key = size, offset, kind, first, stop, fallback
-            if stop - first < policy.minimum or key in local or key in missing:
-                continue
-            common = self._shared_key(size, offset, kind, first, stop, fallback) if shared is not None else None
-            cached = shared.get(common) if shared is not None else None
-            if cached is not None:
-                shared.move_to_end(common)
-                local[key] = cached
-            else:
-                missing[key] = common
-        if missing:
-            rows, ratios = self.observation_rows(size, offset, kind)
-            floors = tuple(sorted({fallback, *policy.candidates}))
-            bins = np.searchsorted(floors, ratios + 1e-12, side="right") - 1
-            cuts = np.searchsorted(rows, np.array([key[3:5] for key in missing]))
-            fits = auto_set_pf.fit_slices(np, bins, np.asarray(self.values)[rows], cuts.tolist(), floors, policy.minimum, fallback,
-                                          policy.tolerance, policy.orders_factor)
-            for (key, common), fit in zip(missing.items(), fits):
-                local[key] = value = fallback if fit is None else fit
-                if shared is not None:
-                    shared[common] = value
-                    while len(shared) > FLOOR_CACHE_SIZE:
-                        shared.popitem(last=False)
-        out = (local[size, offset, kind, first, stop, fallback] if stop - first >= policy.minimum else fallback for first, stop in bounds)
-        return list(out) if cap is None else [min(value, cap) for value in out]
-
-    def _shared_key(self, size: int, offset: int, kind: str, first: int, stop: int, fallback: float) -> tuple:
-        # The fit reads only the tape rows before `stop` (training pairs, their decisions and windows): keying on that prefix keeps a fit
-        # valid while newer closes join the tape (performance 2026-12-17: the whole membership in the key refitted every slot).
-        prefix = self.learned_floors.get(("prefix", stop))
-        if prefix is None:
-            prefix = self.learned_floors[("prefix", stop)] = hashlib.blake2b(array("q", self.ids[:stop]).tobytes(), digest_size=16).digest()
-        return size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback
-
     def vector_observations(self, first: int, stop: int, size: int, offset: int, kind: str) -> list:
-        """The causal fit's (entry PF, net) pairs of the tape rows [first, stop)."""
-        rows, ratios = self.observation_rows(size, offset, kind, first, stop)
-        return list(zip(ratios.tolist(), (self.values[i] for i in rows)))
-
-    def observation_rows(self, size: int, offset: int, kind: str, first: int = 0, stop: int | None = None) -> tuple:
-        """Reuse the mask's entry bounds and prefix sums: the rows whose entry had a qualifying block, and that block's PF."""
-        stop = len(self.ids) if stop is None else stop
+        """Reuse the mask's entry bounds and prefix sums for the causal fit."""
         starts, ends, gains, losses, _, _ = self.numeric
         included = np.flatnonzero(ends[first:stop] - starts[first:stop] >= size + offset) + first
         right = ends[included] - offset
@@ -510,7 +571,7 @@ class _Tape:
         gain, loss = gain[qualified], loss[qualified]
         ratios = np.full(len(gain), np.inf)
         np.divide(gain, loss, out=ratios, where=loss > 0)
-        return included[qualified], ratios
+        return list(zip(ratios.tolist(), (self.values[i] for i in included[qualified])))
 
     def test(self, size: int, end: int, kind: str, entry: float, offset: int = 0) -> Evidence | None:
         evidence = self.evidence(size, end)
@@ -582,19 +643,25 @@ class _Tape:
         self.masks[key] = mask
         return mask
 
+    def ensure_numeric(self) -> None:
+        """Entry bounds and prefix sums shared by the mask and the floor fit."""
+        if self.numeric is not None or np is None:
+            return
+        times = np.asarray(self.times)
+        entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
+        floors = self.owner.entry_floors
+        local_floors = (np.fromiter((stage_floor(floors[i], self.depth, self.owner.stage_increase, self.owner.stage_cap) for i in self.ids),
+                                    dtype=np.float64, count=len(self.ids))
+                        if floors is not None else None)
+        refit = auto_set_pf.REFIT_SECONDS
+        entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
+                       if self.owner.window_auto is not None else None)
+        self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
+                        np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
+                        local_floors, entry_hours)
+
     def vector_mask(self, size: int, offset: int, kind: str) -> int:
-        if self.numeric is None:
-            times = np.asarray(self.times)
-            entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
-            floors = self.owner.entry_floors
-            local_floors = (np.fromiter((floors[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
-                            if floors is not None else None)
-            refit = auto_set_pf.REFIT_SECONDS
-            entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
-                           if self.owner.window_auto is not None else None)
-            self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
-                            np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
-                            local_floors, entry_hours)
+        self.ensure_numeric()
         first, ends, gains, losses, local_floors, entry_hours = self.numeric
         valid = ends - first >= offset + size
         rows = np.flatnonzero(valid)
@@ -603,17 +670,26 @@ class _Tape:
         right = ends[rows] - offset
         left = right - size
         gain, loss = gains[right] - gains[left], losses[right] - losses[left]
-        if entry_hours is not None:
+        policy = self.owner.window_auto
+        if self.owner.block_pf and (offset or kind != "pf"):
+            floors = self.floor(size, offset, kind, 0.0)
+        elif policy is not None and policy.refit_every:
+            # Every entry between two re-fits reads the same fit: resolve it once per anchor.
+            base = size + offset + policy.minimum
+            anchors = np.where(ends[rows] < base, -1, (ends[rows] - base) // policy.refit_every)
+            _, firsts, groups = np.unique(anchors, return_index=True, return_inverse=True)
+            floors = np.array([self.floor(size, offset, kind, self.owner.entries[self.ids[rows[j]]]) for j in firsts])[groups]
+        elif entry_hours is not None:
             # Every entry in this hour uses the same strict training prefix of
             # this parent and block. Resolve it once, even when it falls back.
             hours, hour_ids = entry_hours
             selected = hour_ids[rows]
             thresholds = np.empty(len(hours))
-            asked = np.flatnonzero(np.bincount(selected))
-            thresholds[asked] = self.hour_floors(size, offset, kind, hours[asked])
+            for hour_id in np.flatnonzero(np.bincount(selected)):
+                thresholds[hour_id] = self.floor(size, offset, kind, float(hours[hour_id]))
             floors = thresholds[selected]
         else:
-            floors = local_floors[rows] if local_floors is not None else self.owner.floors[size]
+            floors = local_floors[rows] if local_floors is not None else self.fallback(size, 0.0)
             if self.base_cap is not None and kind != "negative":
                 floors = np.minimum(floors, self.base_cap)      # as floor() answers the scalar path
         if kind in SIGN_MODES:
@@ -661,6 +737,38 @@ class _Tape:
         return mask
 
 
+def _risk_stable_until(ts: Sequence[float], nets: Sequence[float], s0: int, e: int, now: float, max_dd: float) -> float:
+    """How long `_base_tail_ok`'s drawdown bit stays put on a fixed window as `now` moves forward.
+
+    A closed episode never shrinks. An open one fails at most once, at peak + max_dd, and then stays failed.
+    """
+    if e <= s0:
+        return math.inf
+    if now - ts[s0] < max_dd:
+        return ts[s0] + max_dd
+    eq = peak = 0.0
+    peak_t = ts[s0]
+    in_dd = False
+    max_s = 0.0
+    for k in range(s0, e):
+        eq += nets[k]
+        if eq >= peak - 1e-12:
+            if in_dd:
+                max_s = max(max_s, ts[k] - peak_t)
+                in_dd = False
+            peak = max(peak, eq)
+            peak_t = ts[k]
+        else:
+            in_dd = True
+    if in_dd:
+        max_s = max(max_s, now - peak_t)
+    if max_s >= max_dd:
+        return math.inf
+    if in_dd:
+        return peak_t + max_dd
+    return math.inf
+
+
 def window_blocks(w: Window, depth: int) -> tuple:
     return ((w.last, 0, w.last_mode),
             (w.short, w.last, "pf" if w.short_mode == "positive" else "negative"),
@@ -675,12 +783,14 @@ class StageHistory:
                  entry_floor: Callable[[float], float] | None = None,
                  window_auto: WindowAuto | None = None, *,
                  floor_cache: OrderedDict | None = None, floor_offset: int = 0,
-                 base_floor_cap: float | None = None, whole: bool = False) -> None:
-        # whole: `closes` runs past the decision time and evaluate(now) answers from the prefix closed before it. A row's place in every
-        # stage depends on closes before its entry only, so one set of child tapes serves every decision time instead of being rebuilt at
-        # each new close (performance 2026-12-24). Verdict, path, evidence and tallies only; reported streams use a cut history.
-        self.whole = whole and window_auto is not None
-        self.grid, self.closes, self.entries, self.nets = grid, closes, entries, nets
+                 base_floor_cap: float | None = None, stage_increase: float = 0.0, stage_cap: float = math.inf,
+                 block_pf: float = 0.0) -> None:
+        self.grid = grid
+        # stageBlockPf: what each part of a window (long, short, last) asks; 0 = the Set's floor, like the whole window
+        self.block_pf = block_pf
+        self.stage_increase, self.stage_cap = max(0.0, stage_increase), stage_cap
+        # Copies: a later append must not mutate the caller's tape columns.
+        self.closes, self.entries, self.nets = list(closes), list(entries), list(nets)
         self.lookback, self.base_risk = lookback, base_risk
         self.floors = {n: floor(n) for n in grid.floor_sizes}
         self.entry_floor = entry_floor
@@ -690,11 +800,25 @@ class StageHistory:
         self.base_floor_cap = base_floor_cap
         self._entry_floors = None
         self.main_filter, self.filter_need = main_filter, filter_need
+        # History slices are copied so a later append cannot mutate the caller's tape.
+        self.closes, self.entries, self.nets = list(closes), list(entries), list(nets)
         self._root: _Tape | None = None
-        self._decision: tuple[float, _Tape] | None = None
         self._views: OrderedDict[Sequence[int], _Tape] = OrderedDict()
         self._children: OrderedDict[tuple[_Tape, int], _Tape] = OrderedDict()
         self._filter_masks: OrderedDict[_Tape, int] = OrderedDict()
+        self._decision: tuple[float, _Tape] | None = None
+        self._span: tuple[tuple[int, int], _Tape] | None = None
+        # Forward-only minute cache. A fixed closed slice does not change its
+        # answer every minute: membership and PF stay put until a close enters
+        # or ages out, auto floors move on the refit boundary, and an open drawdown can
+        # fail only once. Queries earlier than the cached instant never reuse
+        # it (a later failure must not be served backwards).
+        self._slot = None
+        self.max_dd_s: float | None = None
+        # What base_risk computes, for the native walk: (max drawdown seconds, consistency floor), () = it always refuses, None = not stated (the walk stays
+        # in Python when base_risk is set).
+        self.risk_rule: tuple | None = None
+        self._columns: tuple | None = None
 
     @property
     def root(self) -> _Tape:
@@ -708,11 +832,7 @@ class StageHistory:
             return self._decision[1]
         end = first = bisect_left(self.closes, now)
         if self.window_auto is not None:
-            # Auto can read older, independently admitted outcomes of any
-            # parent. Keep the available strictly closed context for training.
-            if self.whole:
-                return self.root
-            tape = self.root if end == len(self.closes) else _Tape(self, range(end), self.base_floor_cap)
+            tape = self.root if end == len(self.closes) else self._span_tape(0, end)
             self._decision = now, tape
             return tape
         earliest = now
@@ -726,9 +846,89 @@ class StageHistory:
             earliest = min(earliest, min(self.entries[i] for i in range(start, first)))
             first = start
         start = bisect_left(self.closes, earliest - self.lookback, 0, first)
-        tape = self.root if start == 0 and end == len(self.closes) else _Tape(self, range(start, end), self.base_floor_cap)
+        tape = self.root if start == 0 and end == len(self.closes) else self._span_tape(start, end)
         self._decision = now, tape
         return tape
+
+    def extend(self, closes: Sequence[float], entries: Sequence[float], nets: Sequence[float]) -> bool:
+        """Append rows when the new slice is this history plus a suffix. False means the caller must rebuild."""
+        old = len(self.closes)
+        if len(closes) <= old or len(entries) != len(closes) or len(nets) != len(closes):
+            return False
+        if list(closes[:old]) != self.closes or list(entries[:old]) != self.entries or list(nets[:old]) != self.nets:
+            return False
+        self.closes = list(closes)
+        self.entries = list(entries)
+        self.nets = list(nets)
+        self._entry_floors = None
+        self._decision = None
+        self._span = None
+        self._slot = None
+        self._columns = None
+        self._views.clear()
+        self._children.clear()
+        self._filter_masks.clear()
+        if self._root is not None:
+            self._root.grow()
+        return True
+
+    def _span_tape(self, start: int, end: int) -> _Tape:
+        """Reuse one tape, and the masks built on it, while the reachable id span does not move."""
+        key = (start, end)
+        if self._span and self._span[0] == key:
+            return self._span[1]
+        tape = _Tape(self, range(start, end), self.base_floor_cap)
+        self._span = (key, tape)
+        return tape
+
+    def _cached(self, now: float, streams: bool, limit: int | None):
+        slot = self._slot
+        if slot is None or self.entry_floor is not None:
+            return None
+        result, t0, t1, had_streams, lim, tape, bounds = slot
+        if not (t0 <= now < t1):
+            return None
+        if streams and (not had_streams or lim != limit):
+            return None
+        if tape is None:                       # a native answer: its root is every close before now
+            return result if (bisect_left(self.closes, now - self.lookback), bisect_left(self.closes, now)) == bounds else None
+        root = self._decision_tape(now)
+        if root is not tape or root.indices(now) != bounds:
+            return None
+        return result
+
+    def _remember(self, now: float, root: _Tape, result: GridResult, streams: bool, limit: int | None) -> None:
+        if self.entry_floor is not None:
+            self._slot = None
+            return
+        lo, hi = root.indices(now)
+        self._slot = (result, now, self._valid_until(now, root), bool(streams), limit, root, (lo, hi))
+
+    def _valid_until(self, now: float, root: _Tape) -> float:
+        """First instant the cached answer can change without the visible order span changing."""
+        nxt = math.inf
+        if self.window_auto is not None and not self.window_auto.refit_every:      # a sample-paced fit moves only with a new close
+            nxt = (math.floor(now / auto_set_pf.REFIT_SECONDS) + 1.0) * auto_set_pf.REFIT_SECONDS
+        if self.base_risk is not None and self.max_dd_s is not None:
+            nxt = min(nxt, self._dd_until(now, root, self.max_dd_s))
+        return nxt
+
+    def _dd_until(self, now: float, root: _Tape, max_dd: float) -> float:
+        """Earliest time a Base risk block of this fixed window can change its pass bit."""
+        nxt = math.inf
+        _start, end = root.indices(now)
+        seen: set[tuple[int, int]] = set()
+        for w in self.grid.rules[0, 0]:
+            for n, offset, kind in window_blocks(w, 0):
+                if kind != "risk" or not n or (n, offset) in seen:
+                    continue
+                seen.add((n, offset))
+                e = end - offset
+                s0 = e - n
+                if s0 < 0 or e > len(root.values):
+                    continue
+                nxt = min(nxt, _risk_stable_until(root.times, root.values, s0, e, now, max_dd))
+        return nxt
 
     def floor_at(self, n: int, at: float) -> float:
         return self.entry_floor(at) if self.entry_floor else self.floors[n]
@@ -762,23 +962,23 @@ class StageHistory:
             self._children.move_to_end(key)
             return view
         size = mask.bit_count()
-        if size == len(tape.ids) and tape.base_cap is None:
+        staged = self.stage_increase > 0
+        if size == len(tape.ids) and tape.base_cap is None and not staged:
             return tape          # a capped (Base) tape is never reused as its own child: the next stage asks the Set's own floor
         end = mask.bit_length()
-        if size == len(tape.ids):
-            ids = tuple(tape.ids)            # the next stage of a Base tape with its own floor is a view of its own, never the Base tape
-        elif mask >> (end - size) == (1 << size) - 1:
+        if mask >> (end - size) == (1 << size) - 1:
             ids = tape.ids[end - size:end]
         else:
             ids = tuple(tape.ids[8 * b + i] for b, byte in enumerate(mask.to_bytes((end + 7) // 8, "little"))
                         for i in BYTE_BITS[byte])
-        view = self._views.get(ids)
+        depth = tape.depth + 1 if staged else 0
+        view = self._views.get((depth, ids))
         if view is None:
-            view = self._views[ids] = _Tape(self, ids)
+            view = self._views[depth, ids] = _Tape(self, ids, depth=depth)
             if len(self._views) > CHILD_CACHE_SIZE:
                 self._views.popitem(last=False)
         else:
-            self._views.move_to_end(ids)
+            self._views.move_to_end((depth, ids))
         self._children[key] = view
         if len(self._children) > CHILD_CACHE_SIZE:
             self._children.popitem(last=False)
@@ -846,20 +1046,63 @@ class StageHistory:
             tape = self.child(tape, tape.child_mask(w, depth))
         return None
 
+    def _native(self, now: float, streams: bool, limit: int | None) -> GridResult | None:
+        """The walk below in C, the same bits. None = a history it does not cover (no Auto floors, a filter, an entry floor or a custom risk rule)."""
+        lib, auto = fastcore.lib, self.window_auto
+        if (lib is None or auto is None or self.main_filter is not None or self.entry_floor is not None
+                or (self.base_risk is not None and self.risk_rule is None)):
+            return None
+        if self._columns is None:
+            self._columns = (array("d", self.closes), array("d", self.entries), array("d", self.nets), array("d", (auto.fallback, *auto.candidates)))
+        closes, entries, nets, floors = self._columns
+        max_dd, consistency = self.risk_rule if self.base_risk is not None and self.risk_rule else (0.0, 0.0)
+        end = bisect_left(self.closes, now)
+        out = lib.grid(closes, entries, nets, end, self.grid.packed_rules, floors, float(now), float(self.lookback), float(self.stage_increase),
+                       float(self.stage_cap), self.base_floor_cap is not None, float(self.base_floor_cap or 0.0),
+                       0 if self.base_risk is None else 1 if self.risk_rule else 2, float(max_dd), float(consistency), auto.minimum, auto.tolerance,
+                       auto.orders_factor, auto.refit_every, MAX_WINDOW_OBSERVATIONS, auto_set_pf.TRAINING_HOURS * 3600.0, float(auto_set_pf.REFIT_SECONDS),
+                       streams, -1 if limit is None else limit, float(self.block_pf))
+        if out is None:
+            return None
+        counts, picks, evidence, dd_until, along = out
+        path: list[Window] = []
+        for depth, pick in enumerate(picks):
+            path.append(self.grid.rules[depth, path[0].long if path else 0][pick])
+        result = GridResult(tuple(StageCount(*c) for c in counts), tuple(path), Evidence(*evidence))
+        if along is not None:
+            stages, base_ids, base = along
+            row_ids = tuple(ids for ids, _, _, _ in stages)
+            blocks = tuple(tuple(Evidence(*e) for e in group) for _, _, group, _ in stages)
+            result = GridResult(result.counts, result.path, result.evidence, self.read_streams(row_ids), row_ids,
+                                tuple(sum(group, Evidence()) for group in blocks), tuple(Evidence(*post) for _, post, _, _ in stages), blocks,
+                                Evidence(*base), tuple(base_ids), selected_floors=tuple(asked for _, _, _, asked in stages))
+        until = math.inf if auto.refit_every else (math.floor(now / auto_set_pf.REFIT_SECONDS) + 1.0) * auto_set_pf.REFIT_SECONDS
+        if self.base_risk is not None and self.max_dd_s is not None:
+            until = min(until, dd_until)
+        self._slot = (result, now, until, bool(streams), limit, None, (bisect_left(self.closes, now - self.lookback), end))
+        return result
+
     def evaluate(self, now: float, *, streams: bool = False, limit: int | None = None) -> GridResult:
+        hit = self._cached(now, streams, limit)
+        if hit is not None:
+            return hit
+        native = self._native(now, streams, limit)
+        if native is not None:
+            return native
         right = bisect_left(self.closes, now)
         if right - bisect_left(self.closes, now - self.lookback, 0, right) < self.grid.sample_bounds[0, 0][0]:
-            return self.grid.insufficient()
-        if streams and self.whole:
-            raise ValueError("a whole-tape history reports no streams")
+            root = self._decision_tape(now)
+            low, high = root.indices(now)
+            result = self.grid.insufficient(root.values[low:high])
+            self._remember(now, root, result, streams, limit)
+            return result
         validated_base_mask = 0
-        merged: dict[tuple, _Tape] = {}
         root = self._decision_tape(now)
         bounds = self.grid.sample_bounds
 
         @lru_cache(maxsize=2048)
         def last_stage(ids: tuple[int, ...], base_long: int) -> GridResult:
-            return walk(len(STAGES) - 1, _Tape(self, ids), base_long)
+            return walk(len(STAGES) - 1, _Tape(self, ids, depth=len(STAGES) - 1 if self.stage_increase > 0 else 0), base_long)
 
         @lru_cache(maxsize=128)
         def walk(depth: int, tape: _Tape, base_long: int) -> GridResult:
@@ -870,12 +1113,11 @@ class StageHistory:
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start
+            tally.all_orders, tally.all_gain, tally.all_loss = tape.evidence(size, end)     # manual floors hand Exec its newest orders only (last_stage)
             if size < bounds[depth, base_long][0]:
                 return GridResult(counts)
             results: dict[tuple[int, int, str], Evidence | None] = {}
             paths: dict[tuple[int, int], tuple[Window, int]] = {}
-            members: dict[tuple[int, int], int] = {}     # whole: the mask with the rows closing later, which choose the shared child tape
-            seen = (1 << end) - 1
             picked_path: Path = ()
             picked_evidence = Evidence()
             picked_key = (0, (0.0, 0))
@@ -915,9 +1157,7 @@ class StageHistory:
                         if candidate_key > picked_key:
                             picked_path, picked_evidence, picked_key = (w,), evidence, candidate_key
                         continue
-                    mask = tape.child_mask(w, depth)
-                    key = (w.long if depth == 0 else base_long, mask & seen if self.whole else mask)
-                    members.setdefault(key, mask)
+                    key = (w.long if depth == 0 else base_long, tape.child_mask(w, depth))
                     first, copies = paths.get(key, (w, 0))
                     paths[key] = (first, copies + 1)
 
@@ -929,10 +1169,7 @@ class StageHistory:
                     ids = self.latest_members(tape, mask, start, end, max_window)
                     next_result = last_stage(ids, long)
                 else:
-                    child = self.child(tape, members[long, mask])
-                    if self.whole:       # parents whose children agree so far share one walk, as equal ids do on a cut history
-                        child = merged.setdefault((child.base_cap, tuple(child.ids[:mask.bit_count()])), child)
-                    next_result = walk(depth + 1, child, long)
+                    next_result = walk(depth + 1, self.child(tape, mask), long)
                 for dest, source in zip(counts[1:], next_result.counts):
                     dest.add(source, copies)
                 candidate_key = (1 + len(next_result.path), next_result.rank)
@@ -964,6 +1201,9 @@ class StageHistory:
             base_net = [self.nets[i] for i in base_ids]
             base = Evidence(len(base_ids), math.fsum(x for x in base_net if x > 0),
                             math.fsum(-x for x in base_net if x < 0))
-            return GridResult(result.counts, result.path, result.evidence, self.read_streams(row_ids), row_ids,
+            result = GridResult(result.counts, result.path, result.evidence, self.read_streams(row_ids), row_ids,
                               selected, tuple(post), blocks, base, base_ids, selected_floors=floors)
+            self._remember(now, root, result, streams, limit)
+            return result
+        self._remember(now, root, result, streams, limit)
         return result

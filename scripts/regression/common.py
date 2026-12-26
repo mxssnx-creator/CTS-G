@@ -13,11 +13,14 @@ import os
 import random
 import subprocess
 import sys
+import tempfile
 from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 os.environ.setdefault("CTSG_PROJECT_ROOT",ROOT)
+if not os.environ.get("CTSG_RUNTIME_DIR"):      # a check started by itself, without run.py: never the log and state files of a live engine (one wrote a made-up entry request into x02's, 2026-12-25)
+    os.environ["CTSG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="ctsg-check-")
 PULSE = os.path.abspath(os.environ.get("CTSG_PULSE_DIR") or os.path.join(ROOT, "server", "pulse"))
 if PULSE not in sys.path:
     sys.path.insert(0, PULSE)

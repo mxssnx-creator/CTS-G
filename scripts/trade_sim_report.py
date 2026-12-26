@@ -173,8 +173,12 @@ def stage_tables(out):
     agg = collections.defaultdict(lambda: collections.defaultdict(float))
     for r in se:
         a = agg[(r["dimension"], r["group"], r["stage"])]
-        for f in ("evaluated", "passed", "orders", "gain", "loss", "samples_full", "samples_insufficient"):
+        for f in ("evaluated", "passed", "orders", "gain", "loss", "samples_full", "samples_insufficient", "sets", "sets_passed"):
             a[f] += r.get(f) or 0
+        whole = r.get("all_paper") or {}
+        a["all_orders"] += whole.get("orders", 0) or 0
+        a["all_gain"] += whole.get("gain", 0) or 0
+        a["all_loss"] += whole.get("loss", 0) or 0
         pp = r.get("post_paper") or {}
         a["post_orders"] += pp.get("count", pp.get("orders", 0)) or 0
         a["post_gain"] += pp.get("gain", 0) or 0
@@ -189,8 +193,8 @@ def stage_tables(out):
     titles = {"all": "All Sets", "type": "By type (pack / kind)", "indication": "By indication (pack)",
               "tprange": "By TP range (pack / kind / range)", "step": "By TP step (kind / step, all packs)",
               "side": "By direction (pack / side)"}
-    head = ["group", "stage", "lane windows evaluated", "passed", "passed %", "full sample %", "selection PF",
-            "window orders", "post-stage paper PF", "post orders"]
+    head = ["group", "stage", "Sets", "Sets passed", "lanes evaluated", "lanes passed", "passed %", "full sample %", "Stage PF (every order)", "stage orders",
+            "Post-Stage PF (validated)", "post-stage orders", "window PF of the passed lanes", "window orders"]
     for dim in ("all", "type", "indication", "tprange", "step", "side"):
         rows = []
         keys = sorted((k for k in agg if k[0] == dim), key=lambda k: (k[1], stage_order.get(k[2], 9)))
@@ -198,10 +202,11 @@ def stage_tables(out):
             a = agg[k]
             sel = pf(a["gain"], a["loss"])
             post = pf(a["post_gain"], a["post_loss"]) if a["post_orders"] else None
-            rows.append([k[1], k[2], int(a["evaluated"]), int(a["passed"]),
+            whole = pf(a["all_gain"], a["all_loss"]) if a["all_orders"] else None
+            rows.append([k[1], k[2], int(a["sets"]), int(a["sets_passed"]), int(a["evaluated"]), int(a["passed"]),
                          fnum(100 * a["passed"] / a["evaluated"] if a["evaluated"] else None),
                          fnum(100 * a["samples_full"] / a["evaluated"] if a["evaluated"] else None),
-                         (fpf(sel), pf_cls(sel)), int(a["orders"]), (fpf(post), pf_cls(post)), int(a["post_orders"])])
+                         (fpf(whole), pf_cls(whole)), int(a["all_orders"]), (fpf(post), pf_cls(post)), int(a["post_orders"]), (fpf(sel), pf_cls(sel)), int(a["orders"])])
         if rows:
             html_parts.append(f"<h4>{E(titles[dim])}</h4>" + table(head, rows))
     return "".join(html_parts)
@@ -225,6 +230,24 @@ def lane_stage(t, stage):
     return f"{stage}: —"
 
 
+def per_entry(trades):
+    """Every entry counted once: Sets that bought the same signal (symbol, direction, minute) are one entry at their mean result."""
+    seen = collections.defaultdict(list)
+    for t in trades:
+        seen[(t["symbol"], t["side"], t["t_in"])].append(t["net_pct"])
+    return [sum(v) / len(v) for v in seen.values()]
+
+
+def drawdown(trades):
+    """Largest fall of the summed settled results, every Set's order at its volume (the whole stack), in percent of one base notional."""
+    total = peak = worst = 0.0
+    for t in sorted(trades, key=lambda r: r["t_out"]):
+        total += t["weighted_net_pct"]
+        peak = max(peak, total)
+        worst = max(worst, peak - total)
+    return worst
+
+
 def arm_section(label, out, idx):
     trades = out.get("trades") or []
     a = out["all"]
@@ -235,9 +258,11 @@ def arm_section(label, out, idx):
                  f"validation sampled every {out['stage_report_sample_every_seconds']} s; execution validated per order; "
                  f"run time {fnum(out['runtime']['elapsed_s'] / 60, 1)} min.</p>")
     vw = out.get("volume_weighted") or {}
+    once = acc(per_entry(trades))
     oe = out.get("open_at_end") or []
     kp = [("Executed PF", fpf(a["exec_pf"]), pf_cls(a["exec_pf"])), ("Executed orders", str(a["orders"]), ""),
           ("Net % (sum per order)", fnum(a["net_pct"]), "good" if a["net_pct"] > 0 else "bad"),
+          ("Exec PF per entry", fpf(once[0]), pf_cls(once[0])), ("Entries", str(once[1]), ""), ("Max drawdown % (whole stack)", fnum(drawdown(trades)), ""),
           ("Win %", fnum(a["win_pct"], 1), ""), ("Volume-weighted PF", fpf(vw.get("pf")), pf_cls(vw.get("pf"))),
           ("Eff PF (post-Base, in-sample)", fpf(a["eff_pf"]), pf_cls(a["eff_pf"])),
           ("Valid after Base %", fnum(a["valid_pct"]), ""), ("Valid through all stages %", fnum(a["executable_pct"]), ""),
@@ -270,6 +295,25 @@ def arm_section(label, out, idx):
     pos_h = sum(1 for h in hr if h["net_pct"] > 0)
     parts.append(f"<p>Hours with a positive executed net: <b>{pos_h} of {len(hr)}</b> "
                  f"({sum(1 for h in hr if h['orders'])} hours with orders).</p>")
+    days = out.get("daily") or []
+    if days:
+        parts.append("<h3>Daily executed results</h3>")
+        parts.append(table(
+            ["day UTC", "orders", "wins", "exec PF", "net %", "valid after Base %", "exec-ready %"],
+            [[d["day"], d["orders"], d["wins"], (fpf(d["exec_pf"]), pf_cls(d["exec_pf"])), fnum(d["net_pct"], 3),
+              fnum(d["valid_pct"]), fnum(d["executable_pct"])] for d in days]))
+        for d in days:
+            blocks = []
+            for title, key in (("type", "by_type"), ("direction", "by_side"), ("TP step", "by_step"), ("symbol", "by_symbol")):
+                rows = d.get(key) or []
+                if not rows:
+                    continue
+                blocks.append(f"<h4>{E(d['day'])} by {E(title)}</h4>" + table(
+                    ["group", "orders", "wins", "exec PF", "net %"],
+                    [[r["group"], r["orders"], r["wins"], (fpf(r["exec_pf"]), pf_cls(r["exec_pf"])), fnum(r["net_pct"], 3)] for r in rows]))
+            if blocks:
+                parts.append(f"<details><summary>{E(d['day'])}: {d['orders']} orders, exec PF {E(fpf(d['exec_pf']))}</summary>"
+                             + "".join(blocks) + "</details>")
 
     # stages
     sl = out.get("stage_last_n")
@@ -293,6 +337,9 @@ def arm_section(label, out, idx):
 
     # executed lanes
     parts.append("<h3>Executed lanes</h3>")
+    if any(t.get("ends") for t in trades):
+        parts.append("<h4>End / Pause / Next lanes (eWpPnN; an order several lanes opened counts in each)</h4>" +
+                     table(TRADE_GROUP_HEAD, trade_group([{**t, "end": e} for t in trades for e in t["ends"]], lambda t: t["end"])))
     parts.append("<h4>Positive / negative lane</h4>" + table(TRADE_GROUP_HEAD, trade_group(trades, lambda t: t.get("lane") or "—")))
     for stg in ("base", "main", "real", "exec"):
         parts.append(f"<h4>Executed by {stg} last-N lane</h4>" + table(TRADE_GROUP_HEAD, trade_group(trades, lambda t, s=stg: lane_stage(t, s))))

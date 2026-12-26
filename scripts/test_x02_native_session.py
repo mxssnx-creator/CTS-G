@@ -112,7 +112,7 @@ class NativeSessionTests(unittest.TestCase):
             overlay=root/'overlay.json';overlay.write_text('{}')
             symbols=root/'symbols.json';symbols.write_text(json.dumps(SYMBOLS))
             native=SimpleNamespace(DIR=str(root/'native'),PAUSE_PATH=str(root/'native/PAUSE'),
-                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,IS_BYBIT=False,BASE=session.HOST,
+                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,VENUE=None,BASE=session.HOST,
                 make_api=lambda *a:api,load_contracts=lambda ss:{s:None for s in ss},Pulse=Pulse)
             stack.enter_context(patch.dict(sys.modules,{'pulse_trader':native}))
             for name,replacement in {
@@ -308,7 +308,7 @@ class NativeSessionTests(unittest.TestCase):
 
     def test_total_context_is_bounded_before_any_connection(self):
         raw = json.loads((session.ROOT / 'server/pulse/overlay-bingx-x02.json').read_text())
-        self.assertLessEqual(session.context_requirement(session.frozen_overlay(raw, SYMBOLS)), 4320)
+        self.assertLessEqual(session.context_requirement(session.frozen_overlay(raw, SYMBOLS)), 73 * 60 + 30)   # 72 h Auto training + 1 h margin + warm-up
         with self.assertRaisesRegex(ValueError, "5790 minutes"):
             session.context_requirement(session.frozen_overlay(raw, SYMBOLS, 18))
         with self.assertRaises(ValueError):
@@ -672,6 +672,7 @@ class NativeSessionTests(unittest.TestCase):
         sys_path=str(session.ROOT/'server/pulse')
         import sys
         if sys_path not in sys.path:sys.path.insert(0,sys_path)
+        import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
         import pulse_trader as pt
         dispatched=[];closes=[];counter=iter(range(1,100))
         def request(method,path,body):
@@ -885,7 +886,7 @@ class NativeSessionTests(unittest.TestCase):
             overlay=root/'overlay.json';overlay.write_text('{}')
             symbols=root/'symbols.json';symbols.write_text(json.dumps(SYMBOLS))
             native=SimpleNamespace(DIR=str(root/'native'),PAUSE_PATH=str(root/'native/PAUSE'),
-                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,IS_BYBIT=False,BASE=session.HOST,
+                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,VENUE=None,BASE=session.HOST,
                 make_api=lambda *a:api,load_contracts=lambda ss:{s:None for s in ss},Pulse=Pulse)
             stack.enter_context(patch.dict(sys.modules,{'pulse_trader':native}))
             for name,replacement in {

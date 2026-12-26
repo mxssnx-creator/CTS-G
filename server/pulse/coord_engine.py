@@ -10,7 +10,7 @@ from position_cost import row_net_pnl_pct
 
 AXIS_SPECS = {
     "prev": {"min": 4, "max": 12, "step": 2, "default": 12},
-    "last": {"min": 1, "max": 4, "step": 1, "default": 4},
+    "last": {"min": 1, "max": 10, "step": 1, "default": 4},
     "cont": {"min": 1, "max": 8, "step": 1, "default": 8},
     "pause": {"min": 1, "max": 8, "step": 1, "default": 8},
 }
