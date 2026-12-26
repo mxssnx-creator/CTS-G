@@ -278,7 +278,7 @@
     "trailingMinStep": 4,
     "useMaxLeverage": true,
     "volWeight": 0.3,
-    "volumeFactor": 0.025,
+    "volumeFactor": 0.25,
     "coreMaxDdtHours": 18,
     "coreBlockPerforming": 1.27,
     "coreMarginSlots": 116,
