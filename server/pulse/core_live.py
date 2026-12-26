@@ -171,6 +171,14 @@ class CoreLive:
         # what the exchange last reported as held, and when (ms)
         self._held: Dict[Tuple[str, str], float] = {}
         self._held_at = 0
+        # "symbol|set" -> signal bar of the newest entry taken: that signal is
+        # never traded again (closed by hand, stopped or seen again after a
+        # restart); the Set's following signals are
+        self.taken: Dict[str, int] = {}
+        # entry orders sent and not yet booked, by symbol|set; kept on disk so a
+        # crash or a lost reply cannot leave a filled position without a lot
+        self.pending: Dict[str, Dict[str, Any]] = {}
+        self._last_recover = 0.0
         self.load_state()
 
     # ------------------------------------------------------------- state
@@ -194,6 +202,8 @@ class CoreLive:
                 continue
         self.live_closes = [tuple(x) for x in raw.get("closes") or []][-2000:]
         self.rest = {(a, b): int(t) for a, b, t in raw.get("rest") or []}
+        self.taken = {str(k): int(v) for k, v in (raw.get("taken") or {}).items()}
+        self.pending = dict(raw.get("pending") or {})
 
     def save_state(self) -> None:
         tmp = f"{self.state_path}.tmp"
@@ -201,7 +211,9 @@ class CoreLive:
             with self.lock:
                 now = _now_ms()
                 body = {"lots": [asdict(l) for l in self.lots.values()], "closes": list(self.live_closes[-2000:]),
-                        "rest": [[a, b, t] for (a, b), t in self.rest.items() if t > now]}
+                        "rest": [[a, b, t] for (a, b), t in self.rest.items() if t > now],
+                        "taken": dict(list(self.taken.items())[-3000:]),
+                        "pending": dict(self.pending)}
             with open(tmp, "w") as f:
                 json.dump(body, f)
             os.replace(tmp, self.state_path)
@@ -374,6 +386,8 @@ class CoreLive:
 
     def holds(self, symbol: str, side: str) -> bool:
         """This position belongs to the core: a lot of ours, or an entry under way."""
+        if any(p["symbol"] == symbol and p["side"] == side for p in list(getattr(self, "pending", {}).values())):
+            return True
         return (symbol, side) in self.opening or any(l.symbol == symbol and l.side == side for l in list(self.lots.values()))
 
     def open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
@@ -388,6 +402,9 @@ class CoreLive:
 
     def _open_lot(self, cand: ce.Candidate, volume: float = 0.0, entry_hour: int = 0) -> Optional[Lot]:
         s, sym = cand.set, cand.symbol
+        key = f"{sym}|{s.id}"
+        if key in self.pending or (cand.bar_ms and cand.bar_ms <= self.taken.get(key, -1)):
+            return None  # this very signal was already traded (or its order is unresolved)
         if self.order_blocked():
             return None  # a new lot could not be given its stop
         if self.capacity_until > time.time() and len(self.lots) >= self.capacity:
@@ -412,6 +429,13 @@ class CoreLive:
             "symbol": sym, "type": "MARKET", "side": "BUY" if cand.dir > 0 else "SELL",
             "positionSide": side, "quantity": self.fmt_qty(sym, qty), "clientOrderID": cid,
         }
+        intent = {"symbol": sym, "side": side, "dir": cand.dir, "set_id": s.id, "ind": s.ind, "lane": s.lane,
+                  "step": s.step, "sl": s.sl, "tp": s.tp, "arm": s.arm, "give": s.give, "hold_min": s.hold_min,
+                  "pause_lost": s.pause_lost, "pause_won": s.pause_won, "mult": round(mult, 3), "level": level,
+                  "entry_hour": entry_hour, "bar_ms": cand.bar_ms, "cid": cid, "qty": qty, "px": px, "at": _now_ms()}
+        with self.lock:
+            self.pending[key] = intent
+        self.save_state()  # before the order: a crash after it is recovered
         r = self._order(body)
         for _ in range(6):
             if self.ok(r):
@@ -427,33 +451,45 @@ class CoreLive:
             else:
                 break
             cid = body["clientOrderID"] = self._cid("o")
+            intent.update(cid=cid, qty=qty)
+            self.save_state()
             r = self._order(body)
         if not self.ok(r):
             self.stats["rejected"] += 1
             self.cool[sym] = time.time() + 30
             self._err(f"entry {sym} {side}", r.get("msg"))
-            return None
+            return None  # recover() asks the exchange whether it filled after all
         avg, filled = self._fill(r, sym, px, qty)
-        dirn = cand.dir
-        stop = avg * (1 - dirn * s.sl)
+        return self._book_lot(key, intent, avg, filled)
+
+    def _book_lot(self, key: str, it: Dict[str, Any], avg: float, filled: float) -> Optional[Lot]:
+        """A filled entry becomes a lot with its stop."""
+        sym, side, dirn, entry_hour = it["symbol"], it["side"], it["dir"], it["entry_hour"]
+        stop = avg * (1 - dirn * it["sl"])
         now = _now_ms()
-        if entry_hour and s.id.endswith("|add"):
+        if entry_hour and it["set_id"].endswith("|add"):
             # a Block add keeps the stop of the order it follows
-            shared = self.hour.stop_for(sym, dirn, avg, s.sl, entry_hour, now // ch.HOUR_MS - 1)
+            shared = self.hour.stop_for(sym, dirn, avg, it["sl"], entry_hour, now // ch.HOUR_MS - 1)
             if shared is not None and (avg - shared) * dirn > 0:
                 stop = shared
         lot = Lot(
-            id=_nonce(8), symbol=sym, side=side, set_id=s.id, ind=s.ind, lane=s.lane, step=s.step, qty=filled,
-            entry=avg, tp=avg * (1 + dirn * s.tp) if s.tp > 0 else 0.0, stop=stop, initial_stop=stop, peak=avg,
-            arm=s.arm, give=s.give, opened_ms=now, expires_ms=now + s.hold_min * MINUTE,
+            id=_nonce(8), symbol=sym, side=side, set_id=it["set_id"], ind=it["ind"], lane=it["lane"], step=it["step"],
+            qty=filled, entry=avg, tp=avg * (1 + dirn * it["tp"]) if it["tp"] > 0 else 0.0, stop=stop,
+            initial_stop=stop, peak=avg, arm=it["arm"], give=it["give"], opened_ms=now,
+            expires_ms=now + it["hold_min"] * MINUTE,
             # the bar that contains the fill is partly before it: start with the next one
-            last_bar_ms=now // MINUTE * MINUTE, cid=cid, mult=round(mult, 3), level=level,
-            entry_hour=entry_hour, trail=s.give if entry_hour else 0.0, pause_lost=s.pause_lost, pause_won=s.pause_won,
+            last_bar_ms=now // MINUTE * MINUTE, cid=it["cid"], mult=it["mult"], level=it["level"],
+            entry_hour=entry_hour, trail=it["give"] if entry_hour else 0.0, pause_lost=it["pause_lost"],
+            pause_won=it["pause_won"],
         )
         if entry_hour:
             lot.give = 0.0
         with self.lock:
             self.lots[lot.id] = lot
+            self.pending.pop(key, None)
+            if it["bar_ms"]:
+                self.taken[key] = it["bar_ms"]
+        self.save_state()  # on disk before the stop order: a restart repairs it
         lot.sl_oid = self._place_protect(lot, True, lot.stop)
         if not lot.sl_oid:
             # never hold an unprotected lot
@@ -463,9 +499,53 @@ class CoreLive:
         if lot.tp > 0 and not entry_hour:
             lot.tp_oid = self._place_protect(lot, False, lot.tp)
         self.stats["entries"] += 1
-        self.log(f"CORE OPEN {sym} {side} q={filled} px={avg} sl={lot.stop:.8g} tp={lot.tp:.8g} x{lot.mult} {s.id}")
+        self.log(f"CORE OPEN {sym} {side} q={filled} px={avg} sl={lot.stop:.8g} tp={lot.tp:.8g} x{lot.mult} {lot.set_id}")
         self.save_state()
         return lot
+
+    def recover(self) -> None:
+        """Resolve entry orders whose reply never arrived (crash, restart or a
+        lost connection): a filled one becomes a lot with a stop."""
+        now = _now_ms()
+        for key, it in list(self.pending.items()):
+            if now - it["at"] < 5_000 or (it["symbol"], it["side"]) in self.opening:
+                continue
+            r = self.api.get(ORDER, {"symbol": it["symbol"], "clientOrderID": it["cid"]})
+            o = (r.get("data") or {}).get("order") or r.get("data") or {} if isinstance(r, dict) else {}
+            status = str(o.get("status") or "").upper()
+            filled = float(o.get("executedQty") or 0)
+            gone = status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED") and filled <= 0
+            missing = "not exist" in str(r.get("msg") or "").lower() or str(r.get("code")) == "80016"
+            if filled > 0 and status in ("FILLED", "PARTIALLY_FILLED", "CANCELLED", "CANCELED"):
+                if not any(l.cid == it["cid"] for l in list(self.lots.values())):
+                    self.log(f"CORE recovered {it['symbol']} {it['side']} q={filled} {it['set_id']}")
+                    self._book_lot(key, it, float(o.get("avgPrice") or 0) or it["px"], filled)
+                    continue
+            elif not (gone or missing or now - it["at"] > 86_400_000):
+                continue  # not known yet: ask again
+            with self.lock:
+                self.pending.pop(key, None)
+            self.save_state()
+
+    def _shrink(self, lot: Lot, qty: float) -> None:
+        """Part of a lot was closed by hand: keep managing the rest, with a stop
+        of its size (the new one goes up before the old one comes off)."""
+        old = lot.sl_oid
+        lot.qty = qty
+        new = self._place_protect(lot, True, lot.stop)
+        if not new:
+            return  # the old, larger stop stays
+        state, px = self._release(lot, "sl")
+        if state == "filled":
+            lot.sl_oid = new
+            self._settle(lot, px, self._filled_reason(lot, "sl"), filled_oid=old)
+            return
+        if state == "unknown":
+            self._cancel(lot.symbol, old)
+        lot.sl_oid = new
+        if lot.tp_oid and self._release(lot, "tp")[0] == "free":
+            lot.tp_oid = ""  # sync() places it again for the new size
+        self.save_state()
 
     def _release(self, lot: Lot, kind: str) -> Tuple[str, float]:
         """Take one resting order of this lot off the book.
@@ -749,6 +829,12 @@ class CoreLive:
                     break
                 if now - lot.opened_ms < 15_000:
                     continue
+                left = lot.qty - (qty - have)
+                if have > 0 and left > lot.qty * 0.001 and float(self.fmt_qty(lot.symbol, left)) > 0:
+                    self.log(f"CORE {lot.symbol} {lot.side} partly closed outside: {lot.qty} -> {left:.8g}")
+                    self._shrink(lot, float(self.fmt_qty(lot.symbol, left)))
+                    qty = have
+                    continue
                 state, px = "free", 0.0
                 for kind in ("sl", "tp"):
                     state, px = self._release(lot, kind)
@@ -815,6 +901,8 @@ class CoreLive:
         if due is None:
             return
         mine = [l for l in list(self.lots.values()) if l.set_id.startswith(cl.PREFIX)]
+        # their candles keep coming even when a coin leaves the lane list
+        self.lane.extra = {l.symbol for l in mine}
         for l in mine:
             if l.symbol in self.lane.bars:
                 self.bars[l.symbol] = self.lane.bars[l.symbol]
@@ -855,6 +943,9 @@ class CoreLive:
         """One pass; call it about every second from a single thread."""
         now = _now_ms()
         minute = now // MINUTE
+        if self.pending and time.time() - self._last_recover >= 5:
+            self._last_recover = time.time()
+            self.recover()
         if time.time() - self._last_positions >= 20:
             self._last_positions = time.time()
             self.scan_foreign()

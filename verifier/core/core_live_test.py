@@ -381,6 +381,56 @@ def lane_order_path() -> None:
         core.close()
 
 
+def recovery() -> None:
+    """Manual closes, partial closes, restarts and lost order replies."""
+    import core_lane as cl
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "lots.json")
+        ex, closed = FakeExchange(), []
+        core = make(ex, path, closed)
+
+        def cand(t):
+            return cl.candidate({"set": "axis@5m:fade|s10|L", "symbol": "AAA-USDT", "side": 1, "step": 10, "t": t}, 0.001)
+
+        lot = core.open_lot(cand(1000))
+        ex.positions = []  # closed by hand on the exchange
+        lot.opened_ms -= 60_000
+        core.scan_foreign()
+        core.scan_foreign()
+        check("a position closed by hand is settled and its stop removed", not core.lots and not ex.resting(), f"{len(core.lots)} {ex.resting()}")
+        check("the same signal is not opened again", core.open_lot(cand(1000)) is None)
+        core.close()
+        core = make(ex, path, closed)
+        check("nor after a restart", core.open_lot(cand(1000)) is None)
+        lot = core.open_lot(cand(2000))
+        check("the following signal is opened", lot is not None)
+        ex.positions = [{"symbol": "AAA-USDT", "positionSide": "LONG", "positionAmt": str(lot.qty * 0.4)}]
+        lot.opened_ms -= 60_000
+        core.scan_foreign()
+        core.scan_foreign()
+        stops = [o for o in ex.orders.values() if o["status"] == "NEW" and o["type"] == "STOP_MARKET"]
+        check("a partly closed position keeps a stop of the remaining size", len(core.lots) == 1 and abs(lot.qty - 0.4) < 1e-6
+              and len(stops) == 1 and abs(float(stops[0]["quantity"]) - 0.4) < 1e-6, f"{lot.qty} {[o['quantity'] for o in stops]}")
+        core.close()
+        ex2 = FakeExchange()
+        p2 = os.path.join(d, "crash.json")
+        core = make(ex2, p2, closed)
+        book, core._book_lot = core._book_lot, lambda *a: None  # dies right after the fill
+        core.open_lot(cand(3000))
+        core.close()
+        core = make(ex2, p2, closed)
+        check("an unbooked fill survives the restart", len(core.pending) == 1 and core.holds("AAA-USDT", "LONG"))
+        real = ex2.get
+        ex2.get = lambda path, extra=None: ({"code": 0, "data": {"order": next(o for o in ex2.orders.values() if o.get("clientOrderID") == extra["clientOrderID"])}}
+                                            if extra and "clientOrderID" in extra else real(path, extra))
+        for it in core.pending.values():
+            it["at"] -= 10_000
+        core.recover()
+        check("it becomes a lot with a stop", len(core.lots) == 1 and not core.pending and len(ex2.resting()) == 1,
+              f"{len(core.lots)} {core.pending} {ex2.resting()}")
+        core.close()
+
+
 def both_pipelines() -> None:
     from pulse_trader import Pulse
     p = Pulse.__new__(Pulse)
@@ -566,6 +616,7 @@ if __name__ == "__main__":
     lane_book_parity()
     lane_entries()
     lane_order_path()
+    recovery()
     both_pipelines()
     outbreak_filter()
     block_adds()

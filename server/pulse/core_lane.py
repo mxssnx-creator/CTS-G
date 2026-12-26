@@ -26,6 +26,7 @@ class LaneRunner:
         self.enabled = False
         self.books: List[Dict[str, Any]] = [lane_book.BOOK]
         self.symbols: List[str] = []
+        self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
         self.cost = lane_book.COST
@@ -82,10 +83,12 @@ class LaneRunner:
     def _work(self) -> None:
         t0 = time.time()
         try:
-            list(self._io.map(self._fetch, list(self.symbols)))
+            list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute
-            live = {s: b for s, b in self.bars.items() if len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
+            listed = set(self.symbols)
+            live = {s: b for s, b in self.bars.items()
+                    if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
             for r in [x for book in self.books for x in lane_book.entries(live, self.cost, book)]:
                 key = (r["symbol"], r["set"])

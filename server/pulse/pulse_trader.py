@@ -3564,6 +3564,7 @@ class Pulse:
                 want = set(SYMBOLS) | {sym}
                 if self.core:
                     want |= set(self.core.hour.universe(SYMBOLS)) | set(self.core.lane.symbols)
+                    want |= {l.symbol for l in list(self.core.lots.values())}
                 self.contracts.update(load_contracts(want))
                 self.seed_lev_from_contracts()
             except Exception as exc:
