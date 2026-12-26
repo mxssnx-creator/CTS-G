@@ -137,7 +137,7 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
 
 
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
-            tape: Optional[list] = None) -> List[Dict[str, Any]]:
+            tape: Optional[list] = None, cache: Optional[dict] = None) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
 
     A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
@@ -146,7 +146,12 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
     rows: Dict[tuple, List[tuple]] = {}
     lane = book["lane"]
     for sym, b in bars.items():
-        ls = sc.LaneSet(b, (lane,))
+        # indicators are built once per coin and lane, then shared by every book
+        ls = None if cache is None else cache.get((sym, lane))
+        if ls is None:
+            ls = sc.LaneSet(b, (lane,))
+            if cache is not None:
+                cache[(sym, lane)] = ls
         kind = book.get("signal")
         inds = (f"sig-{kind}",) if kind else book.get("inds") or INDICATIONS
         for ind in inds:

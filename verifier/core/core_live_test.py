@@ -510,6 +510,18 @@ def lane_entries() -> None:
     for h in range(3, 6):
         pg.close("A-USDT", 1, "s", h, 0.01, None)
     check("Hourly lane holds while the book's last closes lose", not held and pg.ok("B-USDT", 1, "s", 10))
+    gr = cl.LaneRunner(None, lambda *_: None)
+    t_now = 10 ** 12
+    bad = [(t_now - 100 + i, "lane|x@1m:fade|s15|L", "A-USDT", 1, -0.01) for i in range(40)]
+    gr.load({"laneBook": {"enabled": True, "guardSince": 0}}, 0.001)
+    held = gr.paused(bad, t_now)
+    gr.load({"laneBook": {"enabled": True, "guardSince": t_now}}, 0.001)
+    check("the guard counts only closes after guardSince", "lane" in held and not gr.paused(bad, t_now))
+    bar2 = {"A-USDT": wave}
+    shared: dict = {}
+    same = all(lane_book.entries(bar2, book=dict(b, windows=(), min=0), cache=shared) == lane_book.entries(bar2, book=dict(b, windows=(), min=0))
+               for b in (lane_book.BOOKS[0], lane_book.MICRO_LOW[0], lane_book.BOOKS[0]))
+    check("shared indicators give the same entries", same)
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
@@ -642,9 +654,12 @@ def outbreak_filter() -> None:
 
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
-    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
+    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=0.1)
     check("a position is one margin slot at the pair's leverage", abs(Pulse._core_notional(t, 75) - 270.0) < 1e-9
           and abs(Pulse._core_notional(t, 20) - 72.0) < 1e-9)
+    t.volume_factor = 0.2
+    check("the volume factor counts 0.1 as one unit", abs(Pulse._core_notional(t, 20) - 144.0) < 1e-9
+          and abs(Pulse.vol_mult(SimpleNamespace(volume_factor=1.0)) - 10.0) < 1e-9)
 
 
 def core_ownership() -> None:

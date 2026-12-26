@@ -686,7 +686,7 @@ function EngineStrip({ stats }: { stats: LiveStats | null }) {
         <span>ws {api?.wsOk ? "ok" : "gap"} {fmt(api?.wsAgeMs, 0)}ms</span>
         <span>id {e?.trackPrefix ?? "G"}</span>
         <span>foreign {e?.ignoredForeign ?? 0}</span>
-        <span>vol ×{fmt(stats?.volumeFactor ?? (stats as LiveStats & { pulse?: { volumeFactor?: number } })?.pulse?.volumeFactor, 2)}</span>
+        <span>vol {fmt(stats?.volumeFactor ?? (stats as LiveStats & { pulse?: { volumeFactor?: number } })?.pulse?.volumeFactor, 2)}</span>
         <span>notional {fmt(stats?.targetNotional, 2)}</span>
         <span>1m {fmt(e?.tfReady?.["1m"], 0)}</span>
         <span>5m {fmt(e?.tfReady?.["5m"], 0)}</span>

@@ -123,6 +123,7 @@ def rank_self_test() -> Tuple[bool, str]:
     return ok, f"got={got}"
 
 TARGET_NOTIONAL = 2.15
+VOL_UNIT = 0.1  # the volume factor of one full unit
 LEVERAGE = 150
 USE_MAX_LEVERAGE = True
 MAX_OPEN = 0  # 0 = unlimited
@@ -654,7 +655,7 @@ class Pulse:
         self.halted = False
         self.halt_reason: Optional[str] = None
         self._pre_pause_halt: Optional[str] = None
-        self.volume_factor = 1.0
+        self.volume_factor = VOL_UNIT
         self.regime = "neutral"
         self.consec_loss = 0
         self.wins = 0
@@ -955,10 +956,9 @@ class Pulse:
         return s
 
     def vol_mult(self) -> float:
-        """The size multiplier the volume factor stands for. `volFactorScale` 10
-        makes a factor of 0.1 one full unit."""
-        vf = max(0.01, float(getattr(self, "volume_factor", 1.0) or 1.0))
-        return vf * max(0.1, min(20.0, float((getattr(self, "overlay", None) or {}).get("volFactorScale") or 1.0)))
+        """The size multiplier the volume factor stands for: 0.1 is one full
+        unit, 0.2 twice that, 1.0 ten times."""
+        return max(0.01, float(getattr(self, "volume_factor", VOL_UNIT) or VOL_UNIT)) / VOL_UNIT
 
     def sized_notional(self) -> float:
         vf = self.vol_mult()
@@ -3265,9 +3265,9 @@ class Pulse:
             # value must never translate into impossible order volume.
             TARGET_NOTIONAL = max(0.2, min(500.0, float(ov["targetNotional"])))
         try:
-            self.volume_factor = max(0.01, min(10.0, float(ov.get("volumeFactor") or 1.0)))
+            self.volume_factor = max(0.01, min(1.0, float(ov.get("volumeFactor") or VOL_UNIT)))
         except Exception:
-            self.volume_factor = 1.0
+            self.volume_factor = VOL_UNIT
         self.use_max_leverage = True
         USE_MAX_LEVERAGE = True
         if ov.get("leverage"):
@@ -3479,7 +3479,7 @@ class Pulse:
     def pulse_snapshot(self) -> Dict[str, Any]:
         return {
             "targetNotional": TARGET_NOTIONAL,
-            "volumeFactor": float(getattr(self, "volume_factor", 1.0) or 1.0),
+            "volumeFactor": float(getattr(self, "volume_factor", VOL_UNIT) or VOL_UNIT),
             "leverage": LEVERAGE,
             "useMaxLeverage": True,
             "leverageMap": dict(getattr(self, "lev_map", {})),
@@ -3659,12 +3659,10 @@ class Pulse:
         share = float(self.overlay.get("coreBalanceShare") or 0)
         known = [float(v) for v in (getattr(self, "balance", 0), getattr(self, "equity", 0)) if v and float(v) > 0]
         if slots > 0 and lev > 0:
-            # one slot, scaled by the volume factor where the desk sets a scale
-            scale = self.vol_mult() if self.overlay.get("volFactorScale") else 1.0
-            return min(known) / slots * lev * scale if known else 0.0
+            return min(known) / slots * lev * Pulse.vol_mult(self) if known else 0.0
         if share > 0:
             return min(known) * min(share, 1.0) if known else 0.0
-        return TARGET_NOTIONAL * self.vol_mult()
+        return TARGET_NOTIONAL * Pulse.vol_mult(self)
 
     def _core_size(self, sym: str, px: float, mult: float) -> float:
         c = self._core_contract(sym)
@@ -4881,7 +4879,7 @@ class Pulse:
             "slPct": SL_PCT * 100,
             "tpPct": TP_PCT * 100,
             "targetNotional": TARGET_NOTIONAL,
-            "volumeFactor": float(getattr(self, "volume_factor", 1.0) or 1.0),
+            "volumeFactor": float(getattr(self, "volume_factor", VOL_UNIT) or VOL_UNIT),
             "paused": os.path.exists(PAUSE_PATH),
             "activityPerMin": round(per_min, 2),
             "consecLoss": self.consec_loss,

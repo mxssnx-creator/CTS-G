@@ -32,6 +32,7 @@ class LaneRunner:
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
+        self.guard_since = 0
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 3  # lots per coin and side, over all Sets
         self.cost = lane_book.COST
@@ -63,6 +64,8 @@ class LaneRunner:
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
+        # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
+        self.guard_since = int(cfg.get("guardSince") or 0)
         self.max_stack = max(0, int(cfg.get("maxStack", 3)))  # 0 = unlimited
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         self.cost = cost
@@ -109,9 +112,10 @@ class LaneRunner:
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
             per_book, blocks = [], []
+            cache: dict = {}
             for book in self.books:
                 tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
-                per_book.append(lane_book.entries(live, self.cost, book, tape))
+                per_book.append(lane_book.entries(live, self.cost, book, tape, cache))
                 blocks.append(tape)
             self.nets, self.mult, self.related = {}, {}, {}
             # the lanes take turns, so a short margin never leaves one of them out
@@ -183,7 +187,7 @@ class LaneRunner:
         under the guard PF: no new entries until they age out."""
         held = set()
         for group in ("lane", "micro"):
-            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > now_ms - 86_400_000
+            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
                     and group_of(c[1]) == group]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
                 continue

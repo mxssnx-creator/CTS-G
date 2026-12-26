@@ -96,8 +96,6 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 export type PulseOverlay = {
   targetNotional: number;
   volumeFactor: number;
-  /** Multiplies the volume factor; 10 makes 0.1 one full unit. */
-  volFactorScale?: number;
   leverage: number;
   useMaxLeverage: boolean;
   maxOpen: number;
@@ -139,7 +137,7 @@ export type PulseOverlay = {
   };
   coreAxisEnabled: boolean;
   sourceGuard?: { n: number; pf: number } | null;
-  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -289,7 +287,7 @@ export type PulseOverlay = {
 
 export const DEFAULT_OVERLAY: PulseOverlay = {
   targetNotional: 2.15,
-  volumeFactor: 1,
+  volumeFactor: 0.1,
   leverage: 150,
   useMaxLeverage: true,
   maxOpen: 0,
@@ -688,7 +686,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     dcaMinPf: num(cts.dcaMinPf, 1.1),
     dcaPfWindow: num(cts.dcaPfWindow ?? cts.pfWindow, 15),
     dcaDeactN: num(cts.dcaDeactN, 25),
-    volumeFactor: num(cts.volumeFactor, 1),
+    // 0.1 is one full unit; a stored CTS factor is in the older 1 = one unit
+    volumeFactor: num(cts.volumeFactor, 1) / 10,
     axisPrevEnabled: bool(cts.axisPrevEnabled ?? nestedAxis(coord, "prev", "enabled"), true),
     axisPrevMaxWindow: num(cts.axisPrevMaxWindow ?? nestedAxis(coord, "prev", "maxWindow"), 12),
     axisLastEnabled: bool(cts.axisLastEnabled ?? nestedAxis(coord, "last", "enabled"), true),
