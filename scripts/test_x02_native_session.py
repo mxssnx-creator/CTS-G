@@ -112,7 +112,7 @@ class NativeSessionTests(unittest.TestCase):
             overlay=root/'overlay.json';overlay.write_text('{}')
             symbols=root/'symbols.json';symbols.write_text(json.dumps(SYMBOLS))
             native=SimpleNamespace(DIR=str(root/'native'),PAUSE_PATH=str(root/'native/PAUSE'),
-                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,IS_BYBIT=False,BASE=session.HOST,
+                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,VENUE=None,BASE=session.HOST,
                 make_api=lambda *a:api,load_contracts=lambda ss:{s:None for s in ss},Pulse=Pulse)
             stack.enter_context(patch.dict(sys.modules,{'pulse_trader':native}))
             for name,replacement in {
@@ -886,7 +886,7 @@ class NativeSessionTests(unittest.TestCase):
             overlay=root/'overlay.json';overlay.write_text('{}')
             symbols=root/'symbols.json';symbols.write_text(json.dumps(SYMBOLS))
             native=SimpleNamespace(DIR=str(root/'native'),PAUSE_PATH=str(root/'native/PAUSE'),
-                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,IS_BYBIT=False,BASE=session.HOST,
+                STOP_PATH=str(root/'native/STOP'),CONN_SHORT=session.CONN,VENUE=None,BASE=session.HOST,
                 make_api=lambda *a:api,load_contracts=lambda ss:{s:None for s in ss},Pulse=Pulse)
             stack.enter_context(patch.dict(sys.modules,{'pulse_trader':native}))
             for name,replacement in {

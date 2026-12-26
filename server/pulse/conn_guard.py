@@ -13,12 +13,15 @@ from urllib.parse import urlparse
 
 LIVE_MAINNET = "LIVE_MAINNET"
 VST_DEMO = "VST_DEMO"
-HOSTS = {"open-api.bingx.com": LIVE_MAINNET, "open-api-vst.bingx.com": VST_DEMO, "api.bybit.com": LIVE_MAINNET, "api-demo.bybit.com": VST_DEMO}
+HOSTS = {"open-api.bingx.com": LIVE_MAINNET, "open-api-vst.bingx.com": VST_DEMO, "api.bybit.com": LIVE_MAINNET, "api-demo.bybit.com": VST_DEMO,
+         "api.pionex.com": LIVE_MAINNET, "api.orangex.com": LIVE_MAINNET}
 PINNED = {
     "bingx-x01": (LIVE_MAINNET, "https://open-api.bingx.com"),
     "bingx-x02": (VST_DEMO, "https://open-api-vst.bingx.com"),
     "bybit-x01": (LIVE_MAINNET, "https://api.bybit.com"),          # Bybit V5 mainnet
     "bybit-x02": (VST_DEMO, "https://api-demo.bybit.com"),         # Bybit demo trading (virtual funds)
+    "pionex-x01": (LIVE_MAINNET, "https://api.pionex.com"),        # neither Pionex nor OrangeX has a demo host: both connections trade real money
+    "orangex-x01": (LIVE_MAINNET, "https://api.orangex.com"),
 }
 TRUE_WORDS = ("1", "true", "yes")
 FALSE_WORDS = ("0", "false", "no")
@@ -73,16 +76,17 @@ def resolve_base(conn: str, redis_base: str = "", is_testnet: str = "", env_base
     return base, mode
 
 
-def account_problem(mode: str, dual: object, balance: object) -> Tuple[str, bool]:
+def account_problem(mode: str, dual: object, balance: object, demo_asset: str = "VST") -> Tuple[str, bool]:
     """(what is wrong with the account behind the key, whether both answers were readable). The demo keeps VST, mainnet never does; both must be in hedge mode (owner, 2026-12-25):
-    in one-way mode a long and a short of ours, and another system's position, would net into one."""
+    in one-way mode a long and a short of ours, and another system's position, would net into one.
+    `demo_asset` is what the venue's demo account keeps; where that is USDT too (Bybit), the wallet says nothing about the environment and only the pinned host does."""
     data = dual.get("data") if isinstance(dual, dict) and dual.get("code") in (0, "0", None) else None
     hedge = str((data or {}).get("dualSidePosition", "")).lower() if isinstance(data, dict) else ""
     data = balance.get("data") if isinstance(balance, dict) and balance.get("code") in (0, "0", None) else None
     data = data.get("balance", data) if isinstance(data, dict) else data
     rows = [r for r in (data if isinstance(data, list) else [data]) if isinstance(r, dict)]
     assets = {str(r.get("asset") or "").upper() for r in rows} - {""}
-    if assets and (mode == VST_DEMO) != ("VST" in assets):
+    if assets and mode == VST_DEMO and demo_asset not in assets or mode != VST_DEMO and "VST" in assets:
         return f"the account keeps {'/'.join(sorted(assets))}, but this connection is {mode}", True
     if hedge == "false":
         return "the account is in one-way mode; only hedge mode is traded", True
@@ -129,6 +133,13 @@ def self_test():
     expect_raise("guard.bybit-x01-demo-url-refused", lambda: resolve_base("bybit-x01", "https://api-demo.bybit.com", ""))
     expect_raise("guard.bybit-x02-mainnet-url-refused", lambda: resolve_base("bybit-x02", "https://api.bybit.com", "0"))
     expect_raise("guard.bybit-url-on-a-bingx-connection-refused", lambda: resolve_base("bingx-x01", "https://api.bybit.com", ""))
+    for conn, url in (("pionex-x01", "https://api.pionex.com"), ("orangex-x01", "https://api.orangex.com")):
+        base, mode = resolve_base(conn)
+        out.append((f"guard.{conn}-is-mainnet", mode == LIVE_MAINNET and base == url, f"{mode} {base}"))
+        expect_raise(f"guard.{conn}-as-a-demo-refused", lambda c=conn: resolve_base(c, "", "1"))
+        expect_raise(f"guard.{conn}-another-venue-refused", lambda c=conn: resolve_base(c, "https://open-api.bingx.com", ""))
+    got = account_problem(VST_DEMO, hedge, usdt, "USDT")
+    out.append(("guard.a-demo-that-keeps-usdt-accepted", got == ("", True), str(got)))
     out.append(("guard.mode-of-mainnet", mode_of("https://open-api.bingx.com/") == LIVE_MAINNET, ""))
     return out
 

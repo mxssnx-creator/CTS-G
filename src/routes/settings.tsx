@@ -44,6 +44,7 @@ import { formatDuration } from "@/lib/analytics";
 import { createSaveGate } from "@/lib/poll";
 import { DeskShell } from "@/components/desk-shell";
 import { useConnection } from "@/components/connection-provider";
+import { CONNS, isConn } from "@/lib/connections";
 import { SymbolPicker } from "@/components/symbol-picker";
 import { CoveragePanel } from "@/components/coverage-overview";
 import { CostEvidencePanel } from "@/components/evidence-panel";
@@ -340,9 +341,9 @@ function SettingsPage() {
           {section === "connection" && (
             <Card title="Connection" hint={connHint(conn, stats)}>
               <Grid>
-                <KV k="Selected" v={conn === "vst" ? "VST demo" : conn === "live" ? "Live mainnet" : "Overall"} />
-                <KV k="Name" v={conn === "vst" ? "BingX X02" : conn === "live" ? "BingX X01" : "All desks"} />
-                <KV k="Exchange" v={String(stats?.exchange ?? "BingX")} />
+                <KV k="Selected" v={CONNS[conn].label} />
+                <KV k="Name" v={CONNS[conn].name} />
+                <KV k="Exchange" v={String(stats?.exchange ?? CONNS[conn].exchange)} />
                 <KV k="Mode" v={String(stats?.mode ?? "—")} />
                 <KV k="Position mode" v={String(cts?.position_mode ?? "hedge")} />
                 <KV k="Margin" v={String(cts?.margin_mode ?? "cross")} />
@@ -358,10 +359,10 @@ function SettingsPage() {
                 <KV k="Scan" v={`${fmtNum(stats?.scanMs, 1)} ms · cycle ${stats?.cycle ?? "—"}`} />
                 <KV k="Configured volume factor" v={String(num(stats?.volumeFactor ?? overlay.volumeFactor, 0.05))} />
                 <KV k="Effective volume factor" v={(stats?.sizingVolumeFactor ?? overlay.volumeFactor / VOLUME_SIZING_DIVISOR).toFixed(3)} />
-                <KV k="Unit" v={String(stats?.unit ?? (conn === "vst" ? "VST" : conn === "live" ? "USDT" : "MIXED"))} />
+                <KV k="Unit" v={String(stats?.unit ?? CONNS[conn].unit)} />
               </Grid>
               <p className="text-sm text-muted">
-                This desk is independent of the CTS engine. Overlay saves apply only to Live or VST —
+                This desk is independent of the CTS engine. Overlay saves apply only to the selected connection —
                 Overall is a mixed view and will not write either book.
               </p>
             </Card>
@@ -3637,8 +3638,7 @@ function fmtNum(n: number | null | undefined, d = 1) {
 }
 
 function connHint(conn: string, stats: LiveStats | null) {
-  if (conn === "vst") return "BingX X02 · VST demo · hedge · crossed";
-  if (conn === "live") return "BingX X01 · live mainnet · hedge · crossed";
+  if (isConn(conn) && conn !== "overall") return `${CONNS[conn].name} · hedge · crossed`;
   return `Overall · ${stats?.lanes?.length ?? 2} independent desks`;
 }
 

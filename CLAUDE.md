@@ -2,6 +2,7 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-26 (newest), owner: "Make ByBit,OrangeX,Pionex fully work.. exchange api, settings , progresses etc fully..".** See "Venues". Nothing was started, and no real-money connection is started without a word from the owner and an own key.
 - **2026-12-26 (newest), owner: "Run on x02 completly with 100 symbols, fix all issues, check diffs, min step 1", "Low vol factor", "30 Min weiterhandeln".** Record: `docs/verification/x02-orders-together-20261226.md`. Demo x02 only.
   **Orders of one candle open together** (`order_group.Together`, `Pulse.place_together`): `place` is unchanged, one worker at a time, up to five orders per batchOrders request; do not go back to one request per order.
   **Fills:** a stop or target of ours that nobody was charged with explains a vanished part (`Pulse.unbooked_exit`), it is no close by hand. BingX lists orders WITHOUT a start time from the day before: every list read without a symbol names `startTime`.
@@ -1287,10 +1288,11 @@ Every strategy type runs its own lane; none may close, tighten or score another'
 
 ## Venues
 
-- BingX is the default venue (`bingx-x01` live, `bingx-x02` VST demo). **Bybit V5 linear USDT perpetuals** run through the same
-  trader: `PULSE_CONN=bybit-x01` (mainnet, `https://api.bybit.com`) or `bybit-x02` (demo trading, `https://api-demo.bybit.com`,
-  public data from mainnet). `server/pulse/bybit_fast.py` (`FastBybit`, selected by `pulse_trader.make_api`) takes the trader's
-  BingX calls and returns BingX-shaped answers; nothing in the order logic differs by venue. Order tags are `Gb01` / `Gb02`.
+- BingX is the default venue (`bingx-x01` live, `bingx-x02` VST demo). The other connections (`server/pulse/venues.py`) run through the same trader, started with `PULSE_CONN`:
+  `bybit-x01` (mainnet, tag `Gb01`), `bybit-x02` (demo trading, `Gb02`), `pionex-x01` (`Gp01`), `orangex-x01` (`Go01`). **Pionex and OrangeX have no demo: both trade real money.** Hosts are
+  pinned in `conn_guard`. Each client takes the trader's BingX calls and returns BingX-shaped answers; nothing in the order logic differs by venue. No client ever switches the position mode: it is read,
+  and a one-way account refuses the start.
+- **Bybit** (`bybit_fast.py`, V5 linear, public data from mainnet).
   Hedge mode (positionIdx 1 / 2), conditional reduce-only SL/TP (`triggerDirection` from side and kind), stops move by amend,
   every create is idempotent through `orderLinkId` (a lost reply or a timeout is looked up before it is ever resent).
 - Bybit limits (`bybit_limits.py`): 80 requests/s IP pace (venue 600 per 5 s; HTTP 403 holds an IP for ten minutes, so nothing is
@@ -1298,11 +1300,14 @@ Every strategy type runs its own lane; none may close, tighten or score another'
   failed items are resent alone, retCode 10002 resyncs the clock from `/v5/market/time`, a breaker holds new entries (never closes
   or cancels) after repeated transient failures. Error classes: `bybit_limits.classify`; the words the trader reads are kept
   in `msg`. Checks: `bybit.*` (stub venue, `scripts/regression/bybit.py`) and the `bybit:` mutants.
-- **Not verified against the live venue**: Bybit is geo-blocked from the build host, so the adapter is proven on a stub of the V5
-  documentation, not on Bybit. Run `bybit-x02` (demo) first. Credentials: `deploy/bybit-up.sh x01|x02` writes
-  `/opt/grok-x01-pulse/cred-bybit-xNN.json` (mode 600: `api_key`, `api_secret`, `is_testnet` "0" live / "1" demo); keys need Unified
-  Trading, Orders + Positions (trade) and Wallet (read), no withdrawal, bound to the host IP. The Bybit lanes are separate from
-  Overall in the desk and are not started by Overall Start or the watchdog. The drawdown halt ships on (18) in the Bybit overlays.
+- **Pionex** (`pionex_fast.py`) and **OrangeX** (`orangex_fast.py`) share `venue_base.py`; record `docs/verification/venues-pionex-orangex-20261226.md`. Orders go before public reads in the request budget (Pionex: 10 weight a
+  second), one account answer serves everyone for a second, a create without an answer is looked up by its client id and never sent twice. **Candles come from the real BingX market** (the Sets were measured there) for
+  every coin within 3 % of BingX's price; only others are read from the venue. Pionex moves a stop in place; OrangeX cannot (new stop first, then the old one is cancelled), and it does not say its position mode before the
+  first position: `hedge_confirmed` in the credential file states it, without it nothing opens. A price connection of OrangeX carries at most 30 coins. Neither has an income list, so a deposit or withdrawal reads as a gain or loss there.
+- **Not verified with an account**: no private call of Bybit, Pionex or OrangeX has ever been answered with a real key. Bybit is geo-blocked from the build host (stub only); the public side of Pionex and OrangeX was read live.
+  Start with `bybit-x02` (demo). `deploy/venue-up.sh <connection>` writes `cred-<connection>.json` (mode 600) and starts only with START=1. Keys: futures orders + positions (trade), wallet (read), no withdrawal, bound to the
+  host IP. Real-money overlays run the books of live x01 (its 22 coins as far as the venue has them, the venue's smallest order), `bybit-x02` those of x02; the drawdown halt is 18 % on all four. They are apart from Overall
+  in the desk and are not started by Overall Start or the watchdog. Checks `bybit.*`, `venue-clients.*`, mutants `bybit:` / `venues:`.
 
 ## Live safety
 

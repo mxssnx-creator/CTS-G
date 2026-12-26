@@ -40,6 +40,7 @@ from bingx_fast import FastBingX, ErrorLog
 from modules import resolve as resolve_modules, trailing_enabled
 from position_cost import MIN_PF_FLOOR, MIN_VALIDATION_N, base_min_pf, window_n, last_n_cost_pf, resolve_sl_tp, POSITION_COST_PCT_DEFAULT, GATE_MIN_PF_DEFAULT, cost_as_frac, net_pnl_pct, net_pnl_usdt, sl_floor_frac
 from indication_engine import IndicationBook, self_test as indication_self_test, TIMEFRAMES
+from venues import VENUES
 from risk_variants import VariantBook, fixed_trail, self_test as variants_self_test, trailing_stop
 from set_engine import EXIT_TAG, PRICE_STOP_ID, STAGE_REASONS, TRAIL_SET_ID, SetBook, SetState, config_key, exec_gates_allow, group_verdict, lane_honors_tp, set_group, self_test as sets_self_test
 from exit_engine import ExitBook, self_test as exit_self_test
@@ -316,12 +317,8 @@ DD_HALT = 0.80                  # owner 2026-10-28: the drawdown halt is 80 % of
 EQ_MIN = 0.20
 RECV = 5000
 _CONN_SUFFIX = CONN_SHORT.split("-")[-1]
-IS_BYBIT = CONN_SHORT.startswith("bybit-")
-TAG = "G" + (
-    ("b" + _CONN_SUFFIX[1:] if IS_BYBIT and _CONN_SUFFIX.startswith("x") else _CONN_SUFFIX)    # Bybit: Gb01 / Gb02, never a BingX tag
-    if _CONN_SUFFIX.startswith("x")
-    else "x01"
-)
+VENUE = VENUES.get(CONN_SHORT)                                  # None: BingX
+TAG = VENUE.tag if VENUE else "G" + (_CONN_SUFFIX if _CONN_SUFFIX.startswith("x") else "x01")
 # Another program on the same account may sign its orders with the same tag (seen 2026-12-25 on the mainnet account): PULSE_ORDER_TAG gives this engine one of its own, four characters.
 if re.fullmatch(r"G[a-z][0-9]{2}", os.environ.get("PULSE_ORDER_TAG", "")):
     TAG = os.environ["PULSE_ORDER_TAG"]
@@ -8494,9 +8491,9 @@ class Pulse:
             "running": not self.halted,
             "mode": _mode_label(),
             "connection": CONN_SHORT,
-            "connType": ("bybit-demo" if "x02" in CONN_SHORT else "bybit") if IS_BYBIT else ("vst" if "x02" in CONN_SHORT else "live"),
-            "unit": "USDT" if IS_BYBIT else ("VST" if "x02" in CONN_SHORT else "USDT"),
-            "exchange": ("Bybit demo" if "x02" in CONN_SHORT else "Bybit") if IS_BYBIT else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
+            "connType": VENUE.type if VENUE else ("vst" if "x02" in CONN_SHORT else "live"),
+            "unit": "USDT" if VENUE else ("VST" if "x02" in CONN_SHORT else "USDT"),
+            "exchange": VENUE.label if VENUE else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
             "startedAt": self.started,
             "now": time.time(),
             "uptimeS": age,
@@ -9596,25 +9593,26 @@ class Pulse:
 def read_account(api: Any, mode: str) -> Tuple[str, bool]:
     """What is wrong with the account behind the key (conn_guard.account_problem), read from the venue."""
     try:
-        return account_problem(mode, api.get("/openApi/swap/v1/positionSide/dual"), api.get("/openApi/swap/v2/user/balance"))
+        return account_problem(mode, api.get("/openApi/swap/v1/positionSide/dual"), api.get("/openApi/swap/v2/user/balance"), "USDT" if VENUE else "VST")
     except Exception:
         return "", False
 
 
 def make_api(conn: str, key: str, secret: str, base: str):
-    """The venue client of a connection: bybit-* talks to Bybit V5 (bybit_fast), everything else to BingX."""
+    """The venue client of a connection (venues.VENUES), everything else is BingX."""
     base, _mode = resolve_base(conn, env_base=base)
-    if str(conn).startswith("bybit-"):
-        from bybit_fast import FastBybit
-        return FastBybit(key, secret, ErrorLog(ERR_PATH), base=base)
+    venue = VENUES.get(conn)
+    if venue:
+        # OrangeX has no way to read the position mode before the first position: the operator states it with the key
+        known = {"hedge_confirmed": connection_field("hedge_confirmed").lower() in ("1", "true", "yes")} if venue.type == "orangex" else {}
+        return getattr(venue.load(), venue.client)(key, secret, ErrorLog(ERR_PATH), base=base, **known)
     return FastBingX(key, secret, ErrorLog(ERR_PATH), base=base)
 
 
 def load_contracts(want: Optional[set] = None) -> Dict[str, Contract]:
-    if IS_BYBIT:
-        from bybit_fast import fetch_contract_rows
-        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"])
-                for c in fetch_contract_rows(BASE, want)}
+    if VENUE:
+        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"], fee_rate(c.get("maker")), fee_rate(c.get("taker")))
+                for c in VENUE.load().fetch_contract_rows(BASE, want)}
     url = BASE + "/openApi/swap/v2/quote/contracts"
     with urllib.request.urlopen(url, timeout=15) as r:
         data = json.loads(r.read().decode()).get("data") or []
@@ -9683,20 +9681,17 @@ def main() -> None:
     except ConnGuardError as exc:
         raise SystemExit(f"refusing to start: {exc}")
     api = make_api(CONN_SHORT, key, secret, BASE)
-    if CONN_SHORT.startswith("bingx-"):
-        for wait in (1.0, 3.0, 8.0, 15.0, 0.0):
-            problem, known = read_account(api, _mode)
-            if known or problem:
-                break
-            time.sleep(wait)
-        if problem:
-            raise SystemExit(f"refusing to start {CONN_SHORT}: {problem}")
-        log(f"ACCOUNT {CONN_SHORT} {_mode}: " + ("hedge mode, wallet matches" if known else "not readable yet; no entries until it is"))
-        pulse = Pulse(api, load_contracts())
-        pulse.account_state = (_mode, problem, known, time.time())
-        pulse.run()
-        return
-    Pulse(api, load_contracts()).run()
+    for wait in (1.0, 3.0, 8.0, 15.0, 0.0):
+        problem, known = read_account(api, _mode)
+        if known or problem:
+            break
+        time.sleep(wait)
+    if problem:
+        raise SystemExit(f"refusing to start {CONN_SHORT}: {problem}")
+    log(f"ACCOUNT {CONN_SHORT} {_mode}: " + ("hedge mode, wallet matches" if known else "not readable yet; no entries until it is"))
+    pulse = Pulse(api, load_contracts())
+    pulse.account_state = (_mode, problem, known, time.time())
+    pulse.run()
 
 
 if __name__ == "__main__":

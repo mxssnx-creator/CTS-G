@@ -731,7 +731,7 @@ def main(argv=None):
     os.environ["PULSE_BASE"] = HOST
     sys.path.insert(0, str(ROOT / "server/pulse"))
     import pulse_trader as pt
-    if pt.CONN_SHORT != CONN or pt.IS_BYBIT or pt.BASE != HOST:
+    if pt.CONN_SHORT != CONN or pt.VENUE or pt.BASE != HOST:
         raise RuntimeError('native module does not match the fixed VST identity')
     relocate_runtime(pt, state, tag)
     pt.connection_field = lambda field: str(credentials.get(field, ""))
