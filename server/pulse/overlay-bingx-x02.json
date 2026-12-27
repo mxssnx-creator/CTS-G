@@ -295,7 +295,7 @@
     "axis": false,
     "block": false,
     "relate": false,
-    "maxStack": 3,
+    "maxStack": 0,
         "enabled": true, "low": false,
         "symbols": ["BTC-USDT", "ETH-USDT", "SOL-USDT", "ZEC-USDT", "HYPE-USDT", "STRK-USDT", "TAO-USDT", "SKYAI-USDT", "1000PEPE-USDT", "XRP-USDT", "ENA-USDT", "SUI-USDT", "NEAR-USDT", "BNB-USDT", "AAVE-USDT", "AVAX-USDT", "DOGE-USDT", "LINK-USDT", "UNI-USDT", "INJ-USDT", "BTW-USDT", "WLD-USDT", "ONDO-USDT", "ARB-USDT", "HOME-USDT", "LTC-USDT", "ADA-USDT", "OP-USDT", "WIF-USDT", "BCH-USDT"],
         "days": 4,

@@ -35,7 +35,7 @@ class LaneRunner:
         self.guard_n, self.guard_pf = 30, 1.0
         self.guard_since = 0
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
-        self.max_stack = 3  # lots per coin and side, over all Sets
+        self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
         self.cfg = ce.CoreConfig()
         self.nets: Dict[Tuple[str, str], List[float]] = {}  # Axis: closes of a due entry's Set
@@ -70,7 +70,7 @@ class LaneRunner:
         self.guard_pf = float(cfg.get("guardPf", 1.0))
         # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
         self.guard_since = int(cfg.get("guardSince") or 0)
-        self.max_stack = max(0, int(cfg.get("maxStack", 3)))  # 0 = unlimited
+        self.max_stack = max(0, int(cfg.get("maxStack", 0)))  # 0 = unlimited
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         self.cost = cost
 
