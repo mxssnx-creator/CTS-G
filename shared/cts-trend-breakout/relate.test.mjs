@@ -15,7 +15,11 @@ test('skip, delay, bounded sizing and step reset depend on actual prior losses',
   let state=initialRelate
   for(const x of [-1,0,-1]) state=settleRelate(state,state.losses,x)
   assert.equal(state.losses,2)
-  assert.equal(settleRelate(state,2,1).losses,0)
+  state=settleRelate(state,2,1)
+  assert.equal(state.losses,2)
+  state=settleRelate(state,2,1)
+  assert.equal(state.losses,2)
+  assert.equal(settleRelate(state,2,.1).losses,0)
   assert.throws(()=>settleRelate(state,2,Infinity))
   const h=[-2,-1,-2,-1,4,-2,0,-2,-1,-1,-1,-1,-1,4,-2,0,-1,4,-1,1]
   let step=0
