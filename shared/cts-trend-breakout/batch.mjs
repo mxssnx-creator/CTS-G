@@ -28,6 +28,9 @@ export function batch(tape, fold, cost, floor, policy = {}) {
   const lanes = []
   for (const [depth, grid] of (policy.pause === false ? originalGrids : grids).entries()) {
     const outputs = new Map()
+    // Sum integer path multiplicities first. Apply each measured return once
+    // in tape order, matching StageBook without per-lane rounding drift.
+    const multiplicity = new Float64Array(raw.length)
     let passed = 0, evaluated = 0, gain = 0, loss = 0, validationGain = 0, validationLoss = 0, filtered = 0
     for (const { ids, weight } of inputs.values()) {
       if (!trace && raw[ids.at(-1)]?.[0] < from) continue
@@ -67,8 +70,7 @@ export function batch(tape, fold, cost, floor, policy = {}) {
         clock = matchGrid(grid, j, i => values[ids[j - 1 - i]], floor + steps[depth], (p, g, l) => {
           if (measured) {
             passed += weight
-            gain += weight * Math.max(0, values[id])
-            loss += weight * Math.max(0, -values[id])
+            multiplicity[id] += weight
             validationGain += weight * g
             validationLoss += weight * l
           }
@@ -85,6 +87,11 @@ export function batch(tape, fold, cost, floor, policy = {}) {
         if (!outputs.has(key)) outputs.set(key, { ids: arr, weight })
         else outputs.get(key).weight += weight
       }
+    }
+    for (let id=0; id<multiplicity.length; id++) {
+      if (!multiplicity[id]) continue
+      gain += multiplicity[id]*Math.max(0,values[id])
+      loss += multiplicity[id]*Math.max(0,-values[id])
     }
     lanes.push({ stage: stages[depth], passed, evaluated, filtered, gain, loss, validationGain,
       validationLoss, validationPF: pf(validationGain, validationLoss), settledPF: pf(gain, loss),
