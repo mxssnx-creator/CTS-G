@@ -155,7 +155,7 @@ MUTATIONS = [
     ("hour sets: auto lanes, every candidate is a lane", "hour_book.py", "if mine and self._lets_in(keep, set_i, symbol) & mine:", "if self._lets_in(keep, set_i, symbol):"),
     ("hour sets: auto lanes, a pause ends one result early", "hour_book.py", "rest[pause + 1] = rest.get(pause + 1, 0) | bit", "rest[max(1, pause)] = rest.get(max(1, pause), 0) | bit"),
     ("hour sets: auto lanes, their orders teach the block procedures", "hour_book.py", "if own and self.overall[", "if row.volume and self.overall["),
-    ("hour sets: auto lanes, one good half is enough", "hour_book.py", "early[0] >= least * early[1] and late[0]", "late[0]"),
+    ("hour sets: auto lanes, one good half is enough", "hour_book.py", "for gain, loss in (early, late)", "for gain, loss in (late,)"),
     ("hour sets: entry group, every order reads the account", "order_group.py", "if self._mine() and path in SHARED and not extra:", "if False:"),
     ("hour sets: the end of a ban is not read", "bingx_fast.py", r"retry after\s*(?:time:\s*)?)", r"retry after time:\s*)"),
     ("hour sets: entry group, margin is spent twice", "order_group.py", "if margin + sum(v for k, v in self._held.items() if k != me) > room:", "if margin > room:"),

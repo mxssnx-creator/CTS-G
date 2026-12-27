@@ -37,7 +37,9 @@ def _fixture(kind, extra=None):
     b = se.SetBook()
     b.load(overlay(**SMALL, histLookbackBars=300, histLookbackAuto=False, **(extra or {})))
     b.hold_auto_min, b.hold_auto_max = 3, 12
-    st = next(x for x in b.by_idx if x.kind == kind and b.step_of(x) == 3)
+    # SMALL's trailing arm is rounded to 0.36%, in the fourth 0.1% bucket.
+    step = 4 if kind == "trail" else 3
+    st = next(x for x in b.by_idx if x.kind == kind and b.step_of(x) == step)
     # Keep enough positions open for the different time stops to matter.
     st.tp_pct = 0.04
     if kind == "trail":

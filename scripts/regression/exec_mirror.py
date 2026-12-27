@@ -371,3 +371,25 @@ def independent():
         return first.exec_ends, first.exec_grid.ready, tuple(first.exe)
     a, b = book_with(1), book_with(2)
     return a == b and a[1] and len(a[0]) > 0, f"Set 0 ready {a[1]} with {len(a[0])} open lanes on {len(a[2])} Exec orders, unchanged when the other Sets' results change {a == b}"
+
+
+@check("end-reads-the-settled-child-of-exec")
+def end_child():
+    from set_engine import SetBook
+    from stage_grid import GridResult, StageCount, StageOrder
+    b = SetBook()
+    b.load({"stageLastN": {"enabled": True}, "execAllSets": True, "execEnd": {"enabled": True, "windows": [2]}})
+    st = b.by_idx[0]
+    b.floor_of = lambda _: (1.01, "manual")
+    positive = (StageOrder(2, 1, -.01), StageOrder(4, 3, .012))
+    negative = (StageOrder(2, 1, -.02), StageOrder(4, 3, -.01))
+    counts = tuple(StageCount(sample_full=1, qualified=1) for _ in range(4))
+    def run(parent, child, floor):
+        result = GridResult(counts, path=(None,)*4, streams=((), (), parent, child), selected_floors=((floor,),)*4)
+        b.set_processed(st, [], now=5, grid_result=result)
+        return bool(st.exec_ends)
+    decisions = [run(positive, negative, 1.01), run(negative, positive, 1.01),
+                 run(positive, (), 1.01), run(positive, positive, 1.25)]
+    st.exec_grid = GridResult(counts[:2], path=(None,)*2)
+    partial = b.grid_gate_reason(st)
+    return decisions == [False, True, False, False] and partial == "real-samples", f"End decisions {decisions}, incomplete path {partial}"

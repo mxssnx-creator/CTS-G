@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTS-G · Post-Base study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1510px;margin:auto;padding:28px 4%}header{background:#102e36;color:white}
+h1{font-size:clamp(28px,4vw,48px);font-weight:550;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:32px 0 6px}p{margin:6px 0 14px;max-width:95ch}small,header b{letter-spacing:.1em;font-size:12px}
+header b{color:#8fddc6}a{color:#126253}button,select,input{font:inherit;background:white;border:1px solid #becbc6;color:inherit;border-radius:5px;padding:8px;max-width:100%}button,select,summary{cursor:pointer}
+.controls,.metrics{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{font-size:12px;font-weight:600}select{display:block;font-size:14px;font-weight:450;margin-top:3px}
+.metrics{margin-top:22px;gap:1px;background:#d5ded9;border:1px solid #d5ded9}.metrics div{background:white;padding:16px;flex:1;min-width:145px}.metrics strong{font-size:24px;display:block;font-weight:550}
+.scroll{overflow:auto;max-height:590px;border:1px solid #d5ded9;background:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ebe7}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#dfe9e5;font-weight:600}
+tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{font-weight:600}details{margin-top:20px;padding:16px;background:white}#plot{width:100%;background:white;display:block}button{background:#175a50;color:white}pre{overflow:auto}#note{padding:14px;background:#f7e9d8;border-left:3px solid #bd722b;margin:18px 0}nav{display:flex;gap:16px;flex-wrap:wrap;margin:18px 0}svg text{font-size:12px;fill:#587076}
+</style>
+<header><div><b>CTS-G &nbsp; / &nbsp; FUTURES RESEARCH &nbsp; / &nbsp; 01 MIN</b>
+<h1>What survived the Base filter?</h1>
+<p>15 USD-M perpetuals · 12 TP steps · 3 stop ratios · 432 configurations per study</p>
+<span>Paper simulations only. All dates in UTC. No exchange orders.</span></div></header>
+<main>
+<div class="controls" id="filters"></div><div id="note"></div>
+<div class="metrics" id="metrics"></div>
+<h2>Selection and validation</h2><p>Results below compare the same configurations across both samples of each study. Portfolio and signal filters apply to the hourly, four-hour, strategy, symbol and trade results. Sizing and lane comparisons show the full sample.</p><div id="compare"></div>
+<nav><a href="#sizing">Axis &amp; Block</a><a href="#end">End lanes</a><a href="#hours">Four-hour results</a><a href="#signals">Signals</a><a href="#steps">TP &amp; SL</a><a href="#configs">Stage results</a><a href="#symbols">Symbols</a><a href="#orders">Trades</a><a href="#method">Method &amp; sources</a></nav>
+<div id="risk"></div><h2>Settled net by hour</h2><p>Each bar shows one UTC hour. Green shows gains, red shows losses. Flat and idle hours remain on the time axis.</p>
+<svg id="plot" viewBox="0 0 1080 190"></svg>
+<details><summary>Hourly results including open positions</summary><p>Orders count by exit time. Marked net includes changes in open positions when the full portfolio is selected.</p><div id="hourly"></div></details>
+<h2 id="sizing">Axis and Block on guarded entries</h2>
+<p>These alternatives use the same guarded opportunities. The initial comparison was chosen after reviewing August and September. It is exploratory. The date selectors apply here. Choose a Guard portfolio above for filtered four-hour results, trades and realized performance. An increase in size can widen losses.</p>
+<div id="variants"></div>
+<details><summary>Compare sizing across all 12-day periods</summary><p>Open and settled positions are marked each minute. Flat hours include idle hours. These comparisons use all signals.</p><div id="cross"></div></details>
+<details><summary>Block counts and net recovery by relation</summary><p>Every Set keeps its own procedures for counts 1–6. Recovery counts a completed deficit cycle reaching zero or above. Cycles overlap and include paper orders. A recovery in one procedure does not imply a portfolio profit.</p><div id="procedures"></div></details>
+<details><summary>Order sizing decisions and Auto ratios</summary><p>One row per guarded opportunity. Axis 0 means the order would be skipped. Block volumes include any eligible raise. Auto picks the base size unless both PF and net improve without increasing recent drawdown.</p><div id="sizes"></div></details>
+<h2 id="end">Last N, Pause and Next</h2><p id="reasons"></p><div id="windows"></div>
+<h2 id="hours">Four-hour results</h2><p>Every interval starts at the time shown. Orders count at exit. Click a time to see the individual trades.</p><div id="blocks"></div>
+<h2 id="signals">Signals and directions</h2><div id="bySignal"></div>
+<h2>Signal performance by TP range</h2>
+<p>Each cell shows settled orders, profit factor and net units. Use the SL ratio filter to compare stops within each signal.</p><div id="matrix"></div>
+<h2>Simultaneous signals</h2><p>Number of distinct signal families entering the same symbol and direction in the same minute, within the current filters. Multiple TP or SL variants count as a single signal for agreement. Each exit remains in the totals.</p><div id="agree"></div>
+<h2>TP range performance</h2><p>Unique entries combine variants on the same symbol, side and minute. Net and PF still reflect each individual trade and its size.</p><div id="ranges"></div>
+<h2 id="steps">TP steps and stop distances</h2><p>Target and stop are price distances before fees. A filled target nets 0.1% per step. The SL loss includes costs and can widen on a gap.</p><div id="byStep"></div>
+<h2 id="configs">Strategy configurations by stage</h2><p>Stage columns show unscaled paper outcomes before portfolio filters. Each pair shows closed orders and delivered PF. End PF lists the final adaptive thresholds for N 8, 16 and 32. Portfolio columns show the filtered results. Main is the first post-Base tape. Exec is the last stage. A dash means no realized loss denominator. Select a row ID to inspect its trades.</p><div id="grid"></div>
+<h2 id="symbols">Symbol results</h2><div id="bySymbol"></div>
+<h2 id="orders">Trade ledger</h2><div class="controls"><button id="reset">Clear time and ID</button><button id="csv">Download filtered CSV</button><button id="prev">Previous</button><button id="next">Next</button><span id="page"></span></div><p id="subset"></p><div id="ledger"></div>
+<details id="method" open><summary>Test design and limitations</summary>
+<p>The first study selects on May 17–31, 2026 and tests on June 1–12. The second selects on June 1–15 after early June was inspected, then tests on previously unseen June 16–27. Those studies overlap and are not independent. The third applies the same rules to July 1–15 and July 16–27. The fourth tests six new coordinated signals on August 2–16 and August 17–28, keeping one prior day for indicators. The fifth repeats those rules on September 2–16 and September 17–28. All dates are in 2026. All qualifying ratios includes every configuration clearing training before grouping. Each period starts with empty lanes, fresh positions and a day of prior candles for indicators. Each signal, direction, TP step and SL ratio has its own rolling results across symbols. Decisions read earlier closes only. Signals on a completed minute enter at the following open. Each Set can hold one position per symbol.</p>
+<p>The last 40 Base, 20 Main and 10 Real results must each meet the range floor before a new order reaches Exec. Micro 1–3 requires PF 1.01, Minimal 4–6 requires 1.10 and Short 7–12 requires 1.15. A stage receives only trades accepted by its predecessors. The eligibility test uses closed trades, including every loss, independent of later outcomes.</p>
+<p>Selection requires finite PF at or above the floor, positive net and at least 60 Main, 30 Real and 20 Exec closes. Within each signal, direction and range the highest weakest-stage PF wins, then more Exec trades. The locked selection faces a second test with 40, 20 and 10 minimum closes. The confirmed subset is retrospective. Only the full locked selection measures out-of-sample performance. Testing many correlated configurations can produce chance winners.</p>
+<p>The additional Guard study is exploratory and was developed after inspecting the first three studies. Every Exec close updates paper evidence even when the order was blocked. Each Set has 12 parallel End lanes. A full N is required. After a pass Next holds the verdict for the indicated number of closes, including the first. After failure Pause skips that many further closes. A lane also checks the results of its own votes. The minimum starts at the higher of the range floor and 1 + 0.01 × TP step. Every 10 labeled examples after the first 20, each window compares its last 200 or fewer entry PF and return pairs in chronological halves. Higher thresholds must improve the weaker half after adjusting for sample count. A change affects future judgments only.</p>
+<p>The last 40 Exec results for signal, direction and TP range must also meet the floor. More votes get priority, then symbol and Set ID. At most three simultaneous positions, one per symbol. Two consecutive losses pause the portfolio for 90 minutes. Guard variants use the full paper grid, independent of the historical training shortlist.</p>
+<p>Axis considers 144 single and paired last-window, previous-window and pause rules on up to 200 prior closes per Set. It requires 15 results, a 5% PF advantage to switch and PF above or equal to the range floor. Volume follows the PF to floor ratio. Block tracks 1–6 position groups by Set, symbol, type and step. Adds require at least 15 prior raise observations and PF 1.15 over the last 30. A loss can raise the next block by 5% or 10% per level, two levels maximum. Each procedure tracks its own weighted deficit, then rests one block after recovery. Auto compares these alternatives over the last 30 paper trades with at least 20 available. Combined sizing is capped at 1.25 units. Repeated relations within a Set can coincide. These variants measure hypothetical weighted returns on the same opportunities and do not simulate independent margin accounts.</p>
+<p>One unit of notional per unscaled configuration trade. Net and realized drawdown are in those units. Results include 0.12% round-trip costs. If both barriers are inside a candle the stop takes priority, except where the opening price already passed the target. Stop gaps fill at the worse open. Time exit after 240 minutes or forced close at sample end. Realized DD uses minute settlements. Marked DD includes active positions at each minute close. Each four-hour row measures realized drawdown from a fresh local peak. Peak simultaneous orders counts exits and entries within the same minute. No leverage, funding, liquidation, additional slippage, minimum lot sizing or exchange netting. Multiple signals can describe the same exposure.</p>
+<p>August and September use two independent paths. The original 40/20/10 path runs beside 20/12/8 with Pause 2/1/1 and Next 3/2/2. An entry must pass a complete path. A shared entry counts only once per stage. For these studies volume must reach 1.4 times the prior 20-bar average and each signal rests five minutes. Pressure is twice the taker buy share of base volume minus one. Breadth requires at least 11 of 15 symbols on the same side of zero over five minutes, with unchanged returns counted in the non-rising group.</p>
+<p>Absorption combines a 20-bar sweep, opposing taker pressure above 30% and a close in the opposite outer 35%. Breadth break combines market direction, a 20-bar breakout and pressure above 20%. Relative reversal requires a 20% pressure flip against a 1.5-range deviation from the median five-minute change. VWAP turn crosses the previous 20-bar volume-weighted close with 25% pressure. Flow continuation combines 45% current and 25% previous pressure with a directional candle. Breadth pullback requires a one-range deviation against market direction and 15% confirming pressure.</p>
+<p>In May through July all signals require volume above 1.6 times the prior 20-bar average and a 10-minute cooldown per symbol and signal. Flow turn crosses back through 20 or 80 on eight-bar MFI. Flow reclaim also needs a directional body over half the previous 14-bar mean true range. Range rejection sweeps a 20-bar extreme and closes back inside in the opposite outer 30% of the candle. Volume break closes beyond that channel with over three times average volume. Impulse follows a three-bar price change greater than 2.5 mean true ranges. Impulse fade opposes it.</p>
+<p>Sources include <a href="https://github.com/binance/binance-public-data">Binance data specifications</a>, <a href="https://data.binance.vision/?prefix=data/futures/um/monthly/klines/">monthly archives</a>, Fidelity on <a href="https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/mfi">money flow</a>, <a href="https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr">true range</a> and <a href="https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/roc">momentum</a>, and Freqtrade on <a href="https://www.freqtrade.io/en/stable/lookahead-analysis/">lookahead</a> and <a href="https://www.freqtrade.io/en/stable/backtesting/">stop ordering</a>. Thresholds are research choices.</p></details>
+<details><summary>Source archives and SHA-256</summary><pre id="files"></pre></details>
+</main><script>
+const studies=__STUDY__, $=id=>document.getElementById(id), fixed=(n,k=3)=>n==null?'—':n.toFixed(k), fmt=x=>'<span class="'+(x<0?'neg':x>0?'pos':'')+'">'+fixed(x,5)+'</span>'
+const range=n=>n<=3?'Micro':n<=6?'Minimal':'Short', dir=s=>s===1?'Long':'Short', ts=t=>new Date((P.start+t)*60000).toISOString().slice(5,16).replace('T',' ')
+let D=studies[0],P,rows,configs,focusId=null,block=null,page=0,filtered
+function menu(id,name,options){$('filters').insertAdjacentHTML('beforeend','<label>'+name+'<select id="'+id+'">'+options.map(x=>'<option>'+x+'</option>').join('')+'</select></label>');$(id).onchange=render}
+menu('study','Selection → validation',['Sep 2–16 → Sep 17–28','Aug 2–16 → Aug 17–28','Jul 1–15 → Jul 16–27','Jun 1–15 → Jun 16–27','May 17–31 → Jun 1–12'])
+menu('period','Sample',['Validation · 12 days','Selection · 15 days'])
+menu('scope','Portfolio',['All configurations','Locked selection','Confirmed subset','All qualifying ratios','Validated ratios',...D.test.progress.labels.map(x=>'Guard · '+x)])
+menu('signal','Signal',['All'])
+let currentStudy
+menu('band','TP range',['All','Micro','Minimal','Short'])
+menu('side','Side',['All','Long','Short'])
+menu('ratio','SL ratio',['All',1,1.5,2])
+$('scope').selectedIndex=5+__COMPARISON__
+function table(id,headers,list){$(id).innerHTML='<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function stats(a){
+ let g=0,l=0,w=0,peak=0,dd=0,minute=-1,exits={TP:0,SL:0,Time:0,End:0}
+ function mark(){peak=Math.max(peak,g-l);dd=Math.max(dd,peak-g+l)}
+ for(let r of a){if(r[1]!==minute){mark();minute=r[1]}let x=r[4];if(x>0){g+=x;w++}else l-=x;exits[r[5]]++}
+ mark();return [a.length,w,a.length?fixed(100*w/a.length,1)+'%':'—',exits.TP,exits.SL,exits.Time,exits.End,l?fixed(g/l):'—',fmt(g-l),fixed(dd,5)]
+}
+const heads=['Orders','Wins','Win %','TP','SL','Time','End','PF','Net','Realized DD']
+function grouped(id,h,labels,keys){let groups=new Map(labels.map(x=>[x[0],[]]));for(let r of rows)groups.get(keys(r)).push(r);table(id,[...h,...heads],labels.map(([k,...v])=>[...v,...stats(groups.get(k))]))}
+function upShare(h){
+ const up=h.filter(x=>x>0).length
+ return up+' ('+fixed(100*up/h.length,1)+'%)'
+}
+function render(){
+ D=studies[$('study').selectedIndex]
+
+ P=$('period').selectedIndex?D.train:D.test
+ if(currentStudy!==D){
+   currentStudy=D
+   $('signal').replaceChildren(...['All',...new Set(P.configs.map(c=>c[0]))].map(x=>new Option(x,x)))
+ }
+ let universe=[null,D.chosen,D.confirmed,D.eligible,D.validated][$('scope').selectedIndex]
+ configs=P.configs.map(([n,s,t,r,a],i)=>({n,s,t,r,a,i})).filter(c=>(!universe||universe.includes(c.i))&&['signal','band','side','ratio'].every((k,j)=>!$(k).selectedIndex||$(k).value==[c.n,range(c.t),dir(c.s),c.r][j]))
+ let ids=new Set(configs.map(c=>c.i))
+ const idx=$('scope').selectedIndex-5
+ rows=(idx>=0?P.progress.variants[idx]:P.trades).filter(x=>ids.has(x[3])).sort((a,b)=>a[1]-b[1]||a[0]-b[0])
+ let totals=stats(rows), hours=Array(P.days*24).fill(0), bins=Array.from({length:P.days*6},()=>[])
+ for(let r of rows){hours[Math.floor(r[1]/60)]+=r[4];bins[Math.floor(r[1]/240)].push(r)}
+ let up=hours.filter(x=>x>0).length,down=hours.filter(x=>x<0).length
+ const marked=['signal','band','side','ratio'].every(k=>!$(k).selectedIndex)?P.risk[$('scope').selectedIndex]:null
+ $('risk').innerHTML=marked?'<h2>Open and settled positions</h2><p>Minute-marked drawdown <b>'+fixed(marked.draw,5)+'</b> units · Peak simultaneous orders <b>'+marked.peakOrders+'</b> · Positive marked hours <b>'+upShare(marked.hourly)+' / '+hours.length+'</b> · Losing <b>'+marked.hourly.filter(x=>x<0).length+'</b> · Flat <b>'+marked.hourly.filter(x=>x===0).length+'</b>. These figures include floating losses and reserve round-trip costs from entry.</p>':'<p>Clear the signal, range, side and ratio filters to view the full portfolio’s minute-marked drawdown.</p>'
+ $('note').textContent=(D.eligible.length?D.eligible.length+' configurations cleared training. '+D.validated.length+' of those also cleared validation. ':'No configuration passed all post-Base PF and sample requirements in training. ')+(D.validated.length?'Validation needs a new forward test. ':'Trading defaults unchanged. ')+configs.length+' configurations shown.'
+ $('metrics').innerHTML=[['Exec orders',totals[0]],['Symbol minutes',new Set(rows.map(r=>r[0]+'|'+r[2])).size],['Profit factor',totals[7]],['Net units',totals[8]],['Realized DD',totals[9]],['Settled up hours',up+' / '+hours.length],['Settled loss / flat h',down+' / '+(hours.length-up-down)]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
+ let m=Math.max(...hours.map(Math.abs),1e-8),w=1060/hours.length
+ $('plot').innerHTML='<path d="M10 85H1070" stroke="#9eaaa9"/>'+hours.map((x,i)=>'<rect x="'+(10+i*w)+'" y="'+(85-Math.max(x,0)*75/m)+'" width="'+(w-.35)+'" height="'+Math.abs(x)*75/m+'" fill="'+(x>0?'#147960':'#be5037')+'"><title>'+ts(i*60)+' · '+fixed(x,6)+'</title></rect>'+(i%24?'':'<text x="'+(10+i*w)+'" y="180">'+ts(i*60).slice(0,5)+'</text>')).join('')
+ table('blocks',['UTC start',...heads,'Up / down / flat h','Marked net'],bins.map((a,i)=>{let h=hours.slice(4*i,4*i+4);return ['<a href="#orders" onclick="show(null,'+i+')">'+ts(i*240)+'</a>',...stats(a),[h.filter(x=>x>0).length,h.filter(x=>x<0).length,h.filter(x=>!x).length].join(' / '),marked?fmt(marked.hourly.slice(4*i,4*i+4).reduce((a,b)=>a+b,0)):'—']}))
+ let hourly=hours.map(()=>[])
+ for(let r of rows)hourly[Math.floor(r[1]/60)].push(r)
+ table('hourly',['UTC start',...heads,'Marked net'],hourly.map((a,i)=>[ts(i*60),...stats(a),marked?fmt(marked.hourly[i]):'—']))
+ const unique=a=>[...new Map(a.map(r=>[r[0],r])).values()]
+ grouped('bySignal',['Signal','Side'],unique(configs.map(c=>[c.n+c.s,c.n,dir(c.s)])),r=>P.configs[r[3]][0]+P.configs[r[3]][1])
+ const bands=['Micro','Minimal','Short']
+ const matrix=new Map()
+ for(const c of configs)matrix.set(c.n+c.s,[c.n,dir(c.s),...bands.map(()=>[])])
+ for(const row of rows){
+   const [name,side,step]=P.configs[row[3]]
+   matrix.get(name+side)[2+bands.indexOf(range(step))].push(row)
+ }
+ table('matrix',['Signal','Side',...bands],[...matrix.values()].map(([name,side,...groups])=>[name,side,...groups.map(g=>{
+   const a=stats(g)
+   return g.length?[a[0],a[7],a[8]].join(' / '):'—'
+ })]))
+ let votes=new Map(),event=r=>[r[0],r[2],P.configs[r[3]][1]].join('|')
+ for(let r of rows){let k=event(r);if(!votes.has(k))votes.set(k,new Set);votes.get(k).add(P.configs[r[3]][0])}
+ grouped('agree',['Signals','Entry groups'],[1,2,3,4,5,6].map(k=>[k,k,[...votes.values()].filter(s=>s.size===k).length]),r=>votes.get(event(r)).size)
+ table('ranges',['Band','Unique entries',...heads],['Micro','Minimal','Short'].map(b=>{
+ let a=rows.filter(r=>range(P.configs[r[3]][2])===b)
+ return [b,new Set(a.map(event)).size,...stats(a)]
+ }))
+ grouped('byStep',['Range','Step','TP %','Ratio','SL %'],unique(configs.map(c=>[c.t+'/'+c.r,range(c.t),c.t,fixed(.1*c.t+.12),c.r,fixed((.1*c.t+.12)*c.r)])),r=>P.configs[r[3]].slice(2,4).join('/'))
+ grouped('bySymbol',['Symbol'],[...new Set(Object.keys(P.files).map(x=>x.split('-')[0]))].sort().map(k=>[k,k]),r=>r[2])
+ let byId=new Map(configs.map(c=>[c.i,[]]))
+ for(let r of rows)byId.get(r[3]).push(r)
+ table('grid',['ID','Signal','Side','Step','Ratio','SL %','Min PF','Base N / PF','Main N / PF','Real N / PF','Exec N / PF','Exec net','End PF 8 / 16 / 32','Portfolio N','Portfolio PF','Status'],configs.map(c=>['<a href="#orders" onclick="show('+c.i+',null)">'+(c.i+1)+'</a>',c.n,dir(c.s),c.t,c.r,fixed((.1*c.t+.12)*c.r),c.t<=3?1.01:c.t<=6?1.10:1.15,...c.a.map(a=>a[0]+' / '+fixed(a[1])),fmt(c.a[3][2]),Object.values(P.guard.floors[c.i]).map(x=>fixed(x,2)).join(' / '),byId.get(c.i).length,stats(byId.get(c.i))[7],D.confirmed.includes(c.i)?'Confirmed':D.chosen.includes(c.i)?'Selected':D.validated.includes(c.i)?'Validated ratio':D.eligible.includes(c.i)?'Eligible ratio':'Paper']))
+ let C=P.guard.counts
+ $('reasons').textContent='Across all Sets, '+(C.lanes||0)+' failed End lanes, '+(C.overall||0)+' failed the overall floor, '+(C.pause||0)+' were paused and '+(C.exposure||0)+' exceeded exposure limits. '+(C.accepted||0)+' entered. '+P.guard.fits+' threshold fits ran. Lanes vote independently, with one entry per accepted Set and symbol.'
+ table('windows',['Last N','Pause','Next','Votes before portfolio limits'],P.guard.votes.map(([l,n])=>[...l,n]))
+ table('variants',['Sizing',...heads,'Marked DD','Peak positions','Up hours'],P.progress.variants.map((v,i)=>[P.progress.labels[i],...stats([...v].sort((a,b)=>a[1]-b[1])),fixed(P.risk[5+i].draw,5),P.risk[5+i].peakOrders,upShare(P.risk[5+i].hourly)]))
+ table('procedures',['Ratio','Relation','Count','Blocks','Losing','Cycles','Recovered','Unrecovered'],P.progress.procedures.map(([r,k,n,x])=>[r,k,n,x.blocks,x.lost,x.raises,x.recovered,x.open]))
+ table('sizes',['UTC','Symbol','Set ID','Axis rule','Axis units','Block .05','Block .10','Auto ratio','Combined','Raised procedures'],P.progress.ledger.map(([a,b,s,i,net,reason,v,rule,k,why])=>[ts(a),s,i+1,rule?rule.map(x=>x.join(' ')).join(' + '):'Base',fixed(v[1]),fixed(v[2]),fixed(v[3]),[0,.05,.1][k],fixed(v[5]),[...new Set(why.flat())].join(' · ')||'—']))
+ $('files').textContent=Object.entries(P.files).map(x=>x.join('   ')).join('\n')
+ show(null,null)
+}
+function show(i,b){focusId=i;block=b;page=0;filtered=rows.filter(x=>(i==null||x[3]===i)&&(b==null||Math.floor(x[1]/240)===b));ledger()}
+const columns=['Entry UTC','Exit UTC','Symbol','ID','Signal','Side','TP step','TP %','Ratio','SL %','Reason','Units','Net units']
+function line(r){let [n,s,t,k]=P.configs[r[3]];return [ts(r[0]),ts(r[1]),r[2],r[3]+1,n,dir(s),t,fixed(.1*t+.12),k,fixed((.1*t+.12)*k),r[5],r[6]??1,r[4]]}
+function ledger(){
+ $('page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(filtered.length/100))
+ $('subset').textContent=filtered.length+' trades · '+(block!=null?'Four hours from '+ts(block*240):focusId!=null?'Configuration '+(focusId+1):'All current filters')
+ $('prev').disabled=!page;$('next').disabled=(page+1)*100>=filtered.length
+ table('ledger',columns,filtered.slice(page*100,(page+1)*100).map(line))
+}
+$('reset').onclick=()=>show(null,null);$('prev').onclick=()=>{page--;ledger()};$('next').onclick=()=>{page++;ledger()}
+$('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[columns,...filtered.map(line)].map(x=>x.join(',')).join('\n')],{type:'text/csv'}));a.download='cts-g-'+ts(0).slice(0,5)+'-'+P.days+'d.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+table('cross',['Test start','Sizing','Active Sets','Validated Sets','Orders','PF','Net','Marked DD','Up h','Down h','Flat h'],studies.flatMap(d=>d.test.progress.variants.map((v,i)=>{
+ const r=d.test.risk[5+i],a=stats([...v].sort((a,b)=>a[1]-b[1]))
+ return [new Date(d.test.start*60000).toISOString().slice(0,10),d.test.progress.labels[i],new Set(v.map(x=>x[3])).size,new Set(v.filter(x=>d.validated.includes(x[3])).map(x=>x[3])).size,a[0],a[7],a[8],fixed(r.draw,5),upShare(r.hourly),r.hourly.filter(x=>x<0).length,r.hourly.filter(x=>x===0).length]
+})))
+table('compare',['Training start','Portfolio','Sets','Train orders','Train PF','Train net','Test orders','Test PF','Test net','Test DD','Marked DD','Passed both'],studies.flatMap(d=>['eligible','chosen'].map(k=>{
+ let one=p=>stats(p.trades.filter(x=>d[k].includes(x[3])).sort((a,b)=>a[1]-b[1]))
+ let a=one(d.train),b=one(d.test)
+ return [new Date(d.train.start*60000).toISOString().slice(0,10),k==='eligible'?'All qualifying ratios':'Locked selection',d[k].length,a[0],a[7],a[8],b[0],b[7],b[8],b[9],fixed(d.test.risk[k==='eligible'?3:1].draw,5),k==='eligible'?d.validated.length:d.confirmed.length]
+})))
+render()
+</script></html>

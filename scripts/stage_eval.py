@@ -1407,8 +1407,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         path_id = lane_id(st.id, result.path) if result else ""
         open_ends = ()
         if ends:                                     # the lanes judge the Exec stream; none open = no order
-            closes_, entries_, nets_ = zip(*result.streams[-1]) if result.streams and result.streams[-1] else ((), (), ())
-            open_ends = exec_lanes.open_lanes(entries_, closes_, nets_, ends, book.floor_of(st)[0])
+            open_ends = exec_lanes.after_exec(result, ends, book.floor_of(st)[0])
             if not open_ends:
                 return
         lane = se.SetLane(st, s)

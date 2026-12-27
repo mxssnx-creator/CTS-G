@@ -356,7 +356,8 @@ class _Overall:
     def works(self, least: float) -> bool:
         if len(self.seen) < RELATE_MIN:
             return False
-        return math.fsum(x for x in self.seen if x > 0) >= least * -math.fsum(x for x in self.seen if x < 0)
+        gain = math.fsum(x for x in self.seen if x > 0)
+        return gain > 0 and gain >= least * -math.fsum(x for x in self.seen if x < 0)
 
 
 RELATIONS = {"indication": lambda s, symbol: (s.signal, s.side), "type": lambda s, symbol: (s.group, s.side), "symbol+side+step": lambda s, symbol: (symbol, s.side, s.stop, s.step),
@@ -655,7 +656,7 @@ class HourBook:
         self.target = {1: math.inf, -1: math.inf} if cfg.get("target") is False else dict(TARGET)
         self.volumes = _numbers(cfg.get("volumes"), VOLUMES, 1.0, 1000.0)
         wide = _numbers(cfg.get("stopVolumes"), self.volumes, 1.0, 1000.0)                                # the trailing Sets' own multiples
-        steps = [int(x) for x in _numbers(cfg.get("steps"), (), 1, 100)]
+        steps = sorted({int(x) for x in _numbers(cfg.get("steps"), (), 1, 100)})
         stops = () if steps and cfg.get("stops") == [] else _numbers(cfg.get("stops"), tuple(STOPS), 0.3, 30.0)
         off = {str(p) for p in cfg.get("signalsOff") or () if isinstance(p, str)} if isinstance(cfg.get("signalsOff"), (list, tuple)) else set()
         self.tf = cfg.get("tf") if cfg.get("tf") in FRAMES else 60
@@ -683,11 +684,12 @@ class HourBook:
             self.paths += tuple(p for p in mine if p not in self.paths)
             self._uses.append(tuple(self.paths.index(p) for p in mine or paths_of(cfg)))
         self.auto: List[Any] = [auto_of(x.get("auto", cfg.get("auto"))) for x in part_of.values()]
+        manual_count = len(self.paths)  # Auto selects a subset daily, even when its grid matches a manual path.
         for k, rule in enumerate(self.auto):                          # its path beside the others, one for all groups with the same rule
             if rule:
-                if rule[0] not in self.paths:
+                if rule[0] not in self.paths[manual_count:]:
                     self.paths += (rule[0],)
-                at_path = self.paths.index(rule[0])
+                at_path = self.paths.index(rule[0], manual_count)
                 self.auto[k] = (at_path, *rule[1:])
                 self._uses[k] += (at_path,)
         self._auto_paths = {rule[0] for rule in self.auto if rule}
@@ -764,13 +766,15 @@ class HourBook:
         self._scoped = [[tuple(lane[5] if len(lane) > 5 else "set" for lane in stage) for stage in path] for path in self.paths]
         # Paths that begin with the same stages read the same windows there: the first such path keeps them for all, and an order walks each beginning once (140 paths, 1,344 Sets: the same results in half the time).
         first: Dict[Any, int] = {}
-        self._same = [[first.setdefault(path[:level + 1], k) for level in range(len(path))] for k, path in enumerate(self.paths)]
+        self._same = [[first.setdefault((k in self._auto_paths, path[:level + 1]), k) for level in range(len(path))] for k, path in enumerate(self.paths)]
         self._trees = [self._tree(uses, 0) for uses in self._uses]
         self._none = (-1,) * len(self.paths)
         self._totals: List[List[List[List[float]]]] = [[[[0, 0.0, 0.0] for _ in range(len(path) + 1)] for path in self.paths] for _ in self.sets]     # per tape: orders, gains, losses
         self.totals: List[List[List[float]]] = [t[0] for t in self._totals]
         self.adds: List[Order] = []                                   # the orders whose Block add opens at the newest candle's close
         self.added = [0, 0.0, 0.0]                                    # closed adds, their gains and losses (in volumes of an order)
+        self._exit_hour = None
+        self._hour_net = 0.0
         self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
 
     # ---- signals ----------------------------------------------------------------------------------------------------------------
@@ -1133,8 +1137,13 @@ class HourBook:
         self.added[2] -= math.fsum(x for x in more if x < 0)
         done = [row.net * (1 + row.raised) for row in closed for _ in range(row.volume)] + more
         if done:
-            self.hours[0] += 1
-            self.hours[1] += math.fsum(done) > 0
+            bucket = hour * self.tf // 60
+            if bucket != self._exit_hour:
+                self._exit_hour, self._hour_net = bucket, 0.0
+                self.hours[0] += 1
+            was_positive = self._hour_net > 0
+            self._hour_net += math.fsum(done)
+            self.hours[1] += int(self._hour_net > 0) - int(was_positive)
         self.hour = hour
         if self.agree:
             self._agree(opened, closed)
@@ -1143,6 +1152,15 @@ class HourBook:
     def _agree(self, opened: Sequence[Order], closed: Sequence[Closed]) -> None:
         """The positions of a small account: every one enough orders agree on is followed to its end, and one opens when a lane reads the wanted result in the ones that closed before."""
         at = lambda row: (row.symbol, self.sets[row.set_i].side, self.sets[row.set_i].stop, self.sets[row.set_i].target, row.entry_hour)
+        # Snapshot votes before settling this candle. A rejected position still
+        # contributes to the next candle's evidence, never its own decision.
+        count: Dict[Tuple[str, int, float, float, int], int] = {}
+        for row in opened:
+            if row.volume:
+                count[at(row)] = count.get(at(row), 0) + row.volume
+        for key, n in count.items():
+            if n >= self.agree:
+                self.agreed[key] = not self.agree_lanes or any(self._reads(k, key) for k in range(len(self.agree_lanes)))
         for row in closed:
             took = self.agreed.pop(at(row), None) if row.volume else None         # its orders share entry, stop and target, so they close together
             if took is None:
@@ -1154,21 +1172,14 @@ class HourBook:
                 self.agreements[0] += 1
                 self.agreements[1] += sum(x for x in nets if x > 0)
                 self.agreements[2] -= sum(x for x in nets if x < 0)
-        count: Dict[Tuple[str, int, float, float, int], int] = {}
-        for row in opened:
-            if row.volume:
-                count[at(row)] = count.get(at(row), 0) + row.volume
-        for key, n in count.items():
-            if n >= self.agree:
-                self.agreed[key] = not self.agree_lanes or any(self._reads(k, key) for k in range(len(self.agree_lanes)))
 
     def _reads(self, k: int, key: Tuple[str, int, float, float, int]) -> bool:
-        _, bound, weak, by = self.agree_lanes[k]
+        n, bound, weak, by = self.agree_lanes[k]
         nets = self._after.get((k, PLACES[by](key)), ())
-        if not nets:
-            return weak
-        gain, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0)
-        return gain < bound * loss if weak else gain >= bound * loss
+        if len(nets) < n:
+            return False
+        gain, loss = math.fsum(x for x in nets if x > 0), -math.fsum(x for x in nets if x < 0)
+        return gain < bound * loss if weak else gain > 0 and gain >= bound * loss
 
     def _try(self, part: int, side: int, mask: int, net: float) -> None:
         """A closed order counts for every candidate that had let it in."""
@@ -1200,7 +1211,7 @@ class HourBook:
                     into[0] += gains[j]
                     into[1] += losses[j]
                     orders += count[j]
-                if orders >= 20 and early[0] >= least * early[1] and late[0] >= least * late[1]:
+                if orders >= 20 and all(gain > 0 and gain >= least * loss for gain, loss in (early, late)):
                     good.append((-(early[0] + late[0]) / max(early[1] + late[1], 1e-6), j))
             self._chosen[part, side] = sum(1 << j for _, j in sorted(good)[:best])
 

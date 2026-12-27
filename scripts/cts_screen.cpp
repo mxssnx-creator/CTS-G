@@ -1,0 +1,90 @@
+// Fast training pre-screen. All advancing paths replay again in Python.
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+#include <vector>
+struct Trade { int entry, exit, sym; double net; };
+using Tape = std::vector<Trade>;
+static void score(const Tape& tape, double *out) {
+    long double g=0, l=0;
+    int wins=0;
+    for (auto r:tape) {
+        if (r.net>0) { g+=r.net; ++wins; }
+        else l-=r.net;
+    }
+    out[0]=tape.size(); out[1]=l ? double(g)/double(l) : -1;
+    out[2]=double(g)-double(l); out[3]=wins;
+}
+
+static Tape advance(const Tape &in, const int *spec, double floor) {
+    const auto n=spec[0];
+    int wait=0;
+    std::vector<unsigned char> open(in.size()+1);
+    Tape out;
+    using Fixed=__int128;
+    constexpr double scale=0x1p110;
+    Fixed gain=0, loss=0;
+    auto update=[&](double v, int delta){
+        if (v>0) gain+=Fixed(v*scale)*delta;
+        else loss-=Fixed(v*scale)*delta;
+    };
+    for(int j=0;j<int(in.size());++j) {
+        auto row=in[j];
+        auto stop=std::lower_bound(in.begin(),in.begin()+j,row.entry,
+            [](const Trade &r,int t){return r.exit<t;});
+        if(open[stop-in.begin()]) out.push_back(row);
+        update(row.net,1);
+        if(j>=n) update(in[j-n].net,-1);
+        if(wait) {open[j+1]=open[j]; --wait;}
+        else if(j+1>=n) {
+            open[j+1]=gain>0 && double(gain)>=floor*double(loss);
+            wait=open[j+1]?spec[2]-1:spec[1];
+        }
+    }
+    return out;
+}
+
+extern "C" void screen_hold(const double *bars, int symbols, int days, const int *events,
+                       int count, int side, double tp, double sl, double cost, double floor,
+                       const int *paths, int num, double *out, int hold) {
+    int length=days*1440;
+    std::vector<int> busy(symbols,-1);
+    Tape base;
+    for(int i=0;i<count;++i) {
+        int entry=events[2*i], sym=events[2*i+1];
+        if(entry<=busy[sym]) continue;
+        auto rows=bars+sym*length*4;
+        double price=rows[entry*4];
+        int end=std::min(length-1,entry+hold-1);
+        double net=side*(rows[end*4+3]/price-1)-cost;
+        for(int t=entry;t<=end;t++) {
+            auto bar=rows+t*4;
+            double gap=side*(bar[0]/price-1);
+            if(gap>=tp) net=tp-cost;
+            else if(side*(bar[side>0?2:1]/price-1)<=-sl) net=std::min(-sl,gap)-cost;
+            else if(side*(bar[side>0?1:2]/price-1)>=tp) net=tp-cost;
+            else continue;
+            end=t;
+            break;
+        }
+        busy[sym]=end;
+        base.push_back({entry,end,sym,net});
+    }
+    std::sort(base.begin(),base.end(),[](auto a,auto b){
+        return std::tie(a.exit,a.sym)<std::tie(b.exit,b.sym);
+    });
+    for(int k=0;k<num;k++) {
+        score(base,out); out+=4;
+        Tape tape;
+        for(int level=0;level<3;level++,paths+=3,out+=4) {
+            tape=advance(level?tape:base,paths,floor+level*.05);
+            score(tape,out);
+        }
+    }
+}
+
+extern "C" void screen(const double *bars, int symbols, int days, const int *events,
+                       int count, int side, double tp, double sl, double cost, double floor,
+                       const int *paths, int num, double *out) {
+    screen_hold(bars, symbols, days, events, count, side, tp, sl, cost, floor, paths, num, out, 240);
+}

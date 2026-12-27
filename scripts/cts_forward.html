@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>CTS-G | Forward portfolio comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1510px;margin:auto;padding:28px 4%}header{background:#102e36;color:white}
+h1{font-size:clamp(28px,4vw,48px);font-weight:550;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:32px 0 6px}p{margin:6px 0 14px;max-width:100ch}header b{letter-spacing:.1em;font-size:12px;color:#8fddc6}
+a,button{color:#126253}button,select,input{font:inherit;background:white;border:1px solid #becbc6;border-radius:5px;padding:8px;max-width:100%}button,select,summary{cursor:pointer}
+.scroll{overflow:auto;max-height:520px;border:1px solid #d5ded9;background:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ebe7}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#dfe9e5;font-weight:600}
+tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{font-weight:600}details{margin-top:20px;padding:16px;background:white}#summary{border-left:4px solid #bd722b;background:#f7e9d8;padding:16px;margin-bottom:16px}
+</style>
+<header><div><b>CTS-G &nbsp; / &nbsp; FORWARD TEST &nbsp; / &nbsp; PAPER ONLY</b>
+<h1>What happened after October?</h1>
+<p>69 qualifying paths · 15 symbols · 4 type filters · 6 sizing rules</p></div></header>
+<main><div id="summary"></div>
+<p>The same 69 short paths ran in every period. November had already been inspected when the portfolio filters were designed. December tested them without changing the parameters. Each interval starts with fresh positions and empty performance histories.</p>
+<h2>Portfolio comparisons</h2><p>Each cell shows orders, realized profit factor, net units, maximum minute-marked drawdown and positive marked hours. Select a row to inspect the period and trades.</p>
+<div id="all"></div>
+<section id="detail"><h2 id="heading"></h2><label>Sample <select id="date"></select></label> <label>Type gate and sizing <select id="model"></select></label>
+<p id="result"></p>
+<h2>Four-hour results</h2><div id="blocks"></div>
+<h2>TP steps and SL ratios</h2><div id="steps"></div>
+<h2>Orders</h2><div id="orders"></div></section>
+<h2>How the filters work</h2>
+<p>Activation requires the original signal, side, TP, stop and path to have cleared all three post-Base floors in both October periods. Within each later period the individual stage windows still have to pass. Configuration priority uses the weakest of the six October PFs, then validation order count. Every surviving path was short. This creates a directional risk even when different signals agree.</p>
+<p>The optional type gate pools by signal family and side. Each symbol contributes only its highest priority entry per family per minute. This paper history keeps learning from skipped orders. It requires PF 1.15 over a full Last N window. Fast uses N 8, Pause 1 and Next 3. Balanced uses 16, 2 and 2. Slow uses 32, 3 and 1. Each failed judgment skips Pause further closes. A pass holds for Next closes including the passing close. Simultaneous closes first affect the next minute.</p>
+<p>All alternatives allow one position per symbol and three in total. The first eligible entry reserves its slot through its exit minute. Axis may skip a reserved trade. The simulation leaves that slot unused to compare sizing on the same opportunities. Axis and Block maintain separate per-path histories on every simulated Exec close. Axis requires 15 results. Auto Block compares 5% and 10% increases against fixed size on up to 30 prior trades. Combined sizing is capped at 1.25 units.</p>
+<p>All times in UTC, 2026. Returns use one unit of notional before sizing and a 0.12% round-trip cost. Gross target distance adds that cost to 0.1% per TP step. The SL ratio multiplies gross distance. A stop takes priority on an ambiguous minute unless the opening price already passed the target. Holding time is capped at 240 minutes and the period boundary. No funding, minimum lots, liquidation or extra slippage. Marked hours include open P&amp;L. Flat hours include idle time.</p>
+</main><script>
+const {configs,periods}=__FORWARD__, $=id=>document.getElementById(id)
+const fix=(x,n=3)=>x==null?'—':x.toFixed(n), net=x=>'<span class="'+(x<0?'neg':'pos')+'">'+fix(x,5)+'</span>'
+function table(id,head,data){$(id).innerHTML='<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+data.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+const dates=['Nov 2–16','Nov 17–28','Dec 1–12','Dec 13–24']
+const positive=h=>h.filter(x=>x>0).length
+const counts=h=>[positive(h),h.filter(x=>x<0).length,h.filter(x=>x===0).length].join(' / ')
+const models=periods[0][1].map(([p,l])=>p+' · '+l)
+$('date').replaceChildren(...dates.map(x=>new Option(x)))
+$('model').replaceChildren(...models.map(x=>new Option(x)))
+$('date').selectedIndex=3
+$('summary').textContent=models.filter((_,i)=>periods.every(([,v])=>v[i][2][2]>0)).length+' of '+models.length+' alternatives earned a positive net in every period. '+models.filter((_,i)=>periods[3][1][i][2][2]>0).length+' were positive in the final 12 days.'
+table('all',['Type and sizing',...dates],models.map((m,i)=>['<a href="#detail" onclick="pick('+i+')">'+m+'</a>',...periods.map(([,v])=>{
+ const [,,[n,p,g],r]=v[i];return [n,fix(p),net(g),fix(r.draw,4),positive(r.hourly)+' of '+r.hourly.length].join(' / ')
+})]))
+function stats(rows){
+ const gain=rows.reduce((s,r)=>s+Math.max(0,r[4]),0),loss=rows.reduce((s,r)=>s-Math.min(0,r[4]),0)
+ return [rows.length,rows.filter(r=>r[4]>0).length,loss?fix(gain/loss):'—',net(gain-loss)]
+}
+function pick(i){$('model').selectedIndex=i;render()}
+function render(){
+ const i=$('model').selectedIndex, [start,v]=periods[$('date').selectedIndex], [,,[n,p,g],risk,rows]=v[i]
+ const ts=t=>new Date((start+t)*60000).toISOString().slice(5,16).replace('T',' ')
+ $('heading').textContent=models[i]
+ $('result').textContent=n+' orders · PF '+fix(p)+' · Net '+fix(g,5)+' · Marked DD '+fix(risk.draw,5)+' · Peak orders '+risk.peakOrders+' · Positive / negative / flat hours '+counts(risk.hourly)
+ const heads=['Orders','Wins','PF','Net']
+ table('blocks',['UTC start',...heads,'Marked net','Up / down / flat h'],Array.from({length:risk.hourly.length/4},(_,j)=>{
+   const h=risk.hourly.slice(4*j,4*j+4)
+   return [ts(240*j),...stats(rows.filter(r=>Math.floor(r[1]/240)===j)),net(h.reduce((a,b)=>a+b,0)),counts(h)]
+ }))
+ table('steps',['TP step','Gross TP %','Ratio','SL %',...heads],Array.from({length:12},(_,k)=>k+1).flatMap(t=>[1,1.5,2].map(r=>[t,fix(.12+t*.1),r,fix((.12+t*.1)*r),...stats(rows.filter(x=>configs[x[3]][2]===t&&configs[x[3]][3]===r))])))
+ table('orders',['Entry','Exit','Symbol','Signal','Side','TP step','Ratio','SL %','Path','Exit reason','Units','Net'],rows.map(([a,b,s,j,g,reason,size])=>{
+ const [name,side,t,r,path]=configs[j];return [ts(a),ts(b),s,name,side>0?'Long':'Short',t,r,fix((.12+t*.1)*r),path,reason,fix(size),net(g)]
+ }))
+}
+$('date').onchange=render;$('model').onchange=render;render()
+</script></html>

@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>CTS-G | TP 1–15 frequency study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1510px;margin:auto;padding:28px 4%}header{background:#102e36;color:white}
+h1{font-size:clamp(28px,4vw,48px);font-weight:550;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:32px 0 6px}p{margin:6px 0 14px;max-width:100ch}header b{letter-spacing:.1em;font-size:12px;color:#8fddc6}
+a,button{color:#126253}button,select,input{font:inherit;background:white;border:1px solid #becbc6;border-radius:5px;padding:8px;max-width:100%}button,select,summary{cursor:pointer}
+.scroll{overflow:auto;max-height:520px;border:1px solid #d5ded9;background:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ebe7}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#dfe9e5;font-weight:600}
+tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{font-weight:600}details{margin-top:20px;padding:16px;background:white}#summary{border-left:4px solid #bd722b;background:#f7e9d8;padding:16px;margin-bottom:16px}
+</style>
+<header><div><b>CTS-G &nbsp; / &nbsp; 15 SYMBOLS &nbsp; / &nbsp; 1-MINUTE PAPER REPLAY</b>
+<h1>TP steps 1–15 and hourly returns</h1><p id="top"></p></div></header>
+<main><div id="summary"></div>
+<p>Each month selects on days 2–16 and replays on days 17–28. Only configurations with sufficient trades, positive net and passing PF at Main, Real and Exec can advance. Among these, the highest number of positive marked hours wins, followed by order count, lower drawdown, then the weakest stage PF. Up to three distinct signals advance per step.</p>
+<h2>Hourly results across periods</h2>
+<p>January–April was used to compare 72 portfolio rules. The initial display prioritizes training hours, then applies the Slow type gate and Block 0.10. This combination tied for the most positive hours among profitable portfolios in the first four months, then won the tie on net. The same rules were applied in May–November. Those months were previously used for other research. Each month reselects its own paths using only its first sample.</p>
+<div id="totals"></div>
+<details><summary>All 72 portfolio rules ranked on the first four months</summary><p>Rows with positive initial net appear first, followed by the others. Click a rule to inspect its monthly results. PF pools weighted gains and losses. DD is the worst individual monthly drawdown.</p><div id="ranking"></div></details>
+<h2>Which steps qualified?</h2>
+<p>Counts cover 11 selection periods in January through November 2026. A configuration can be tested once per period. Selected results include overlapping variants. Portfolio results below enforce position limits.</p><div id="steps"></div>
+<h2>December check of every validation pass</h2>
+<p>Each path below cleared both windows in its original month. Its signal, direction, TP, stop ratio, time limit and lane settings were then frozen. The two later periods use December 1–12 and 13–24. The same dates had been used for a different portfolio comparison. Each cell shows orders and PF.</p><div id="december"></div>
+<h2>Repeat tests of January–April paths</h2><p>Each January–April path that cleared both samples was replayed unchanged on May–August days 2–16 and 17–28. These months were used in earlier research. Each stage cell shows orders and PF.</p><div id="repeat"></div>
+<h2>Monthly portfolio comparison</h2>
+<p>Choose a priority order, type rule and sizing method. The results count every hour, including idle hours. Marked drawdown includes open positions. Net and drawdown use order notional units.</p>
+<label>Priority <select id="priority"></select></label> <label>Type gate and sizing <select id="model"></select></label>
+<div id="compare"></div>
+<h2>Validation period</h2><label>Month <select id="month"></select></label>
+<p id="note"></p>
+<div id="hours"></div>
+<h2>Portfolio orders</h2><div id="orders"></div>
+<h2>Training diagnostics for all 15 steps</h2>
+<p>One example per step, including steps with no qualified configuration. This diagnostic ranks training results by the weakest post-Base PF capped at 2 times the square root of the Exec count capped at 200. It shows why high activity alone cannot advance a path. The selection above uses positive hours after qualification.</p><div id="examples"></div>
+<h2>Individual signals before portfolio limits</h2>
+<p>These are all selected paths for the month, before overlapping entries are consolidated. Stage cells show orders and profit factor. The TP and SL columns show gross price distances. A dash means no realized losses to divide by.</p><div id="selected"></div>
+<details><summary>Screen and execution details</summary>
+<p>Each signal uses completed candles. Volume must reach 1.6 times the previous 20-minute average and range must reach 0.12% of the close. A signal waits at least two minutes between triggers per symbol. Shock variants also require a 0.5% range and 2.5 times average volume. Positive and negative directions run separately.</p>
+<p id="families"></p>
+<p>Last N, Pause and Next are shown in that order. Each path maintains independent Base, Main and Real histories. Entries use earlier closes only. A successful decision holds for Next closes including the passing close. A failure skips Pause further closes.</p><div id="paths"></div>
+<p>Base admission uses the larger of 1.15 and 1 + 0.015 × step. Main and Real require 0.05 and 0.10 more. Delivered Main, Real and Exec must meet the corresponding floors with at least 60, 30 and 20 trades for selection, and 40, 20 and 10 trades for validation. Each period starts empty.</p>
+<p>Price targets add 0.12% round-trip costs to the net target of 0.1% per step. Stop ratios 0.5, 0.8, 1.2, 1.8 and 2.5 multiply the gross target with a minimum 0.22% distance. Equal distances are counted once. Entry at the next open. Stops take priority if both barriers touch unless the opening price has reached the target. Stop gaps fill at the worse open. Time exits use 12, 45 or 120 minutes, or the end of the sample. No additional slippage, funding, exchange lot rounding or margin model.</p>
+<p>Priorities either favor the lowest step first, favor training hours across all steps or allow only Micro steps 1–3. One open position per symbol and three overall. Each type gate reads one paper outcome per signal family, direction, symbol and entry minute. It requires PF 1.15. Fast uses 8/1/3, Balanced 16/2/2 and Slow 32/3/1. Axis can skip a reserved slot. Block and Axis maintain separate per-Set histories. Axis uses the step floor and 15 or more prior closes. Auto Block compares weighted returns with fixed sizing. Combined volume is capped at 1.25 units.</p>
+<p>Repeated testing of many related combinations can produce chance winners. The periods are historical and the screen is exploratory. One-minute candles cannot establish sub-minute execution quality or future profit.</p>
+</details></main><script>
+const {reports,rules,signals,checks,december}=__TAPE__, $=id=>document.getElementById(id)
+const fix=(x,n=3)=>x==null?'—':x.toFixed(n), net=x=>'<span class="'+(x<0?'neg':'pos')+'">'+fix(x,5)+'</span>'
+function table(id,head,data){$(id).innerHTML='<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+data.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+const date=t=>new Date(t*60000).toISOString().slice(5,16).replace('T',' ')
+const nup=h=>h.filter(x=>x>0).length, hrs=h=>[nup(h),h.filter(x=>x<0).length,h.filter(x=>!x).length].join(' / ')
+const stage=s=>s[0]+' / '+fix(s[1]),side=x=>x===1?'Long':'Short'
+const grid=reports.flatMap(d=>d.steps),candidates=grid.flatMap(s=>s[4]),passed=candidates.filter(r=>r[3])
+$('top').textContent=signals.length+' signals · '+grid.reduce((a,s)=>a+s[1],0).toLocaleString('en-US')+' configuration tests · 11 monthly studies'
+$('summary').textContent=grid.reduce((a,s)=>a+s[2],0)+' training passes · '+candidates.length+' selected · '+passed.length+' passed validation · '+checks.filter(r=>r[4]).length+' of '+checks.length+' May–August repeat tests passed · '+december.filter(r=>r[6]).length+' of '+december.length+' December checks passed. No exchange orders.'
+$('families').textContent=signals.join(' · ')
+table('paths',['Path','Base','Main','Real'],Object.entries(rules.paths).map(([k,v])=>[k,...v.map(x=>x.join(' / '))]))
+table('steps',['TP step','Gross TP %','Screened','Training passes','Selected','Validation orders','Passed both','Qualifying signal'],rules.steps.map(t=>{
+ const a=grid.filter(s=>s[0]===t),b=a.flatMap(s=>s[4]),c=b.filter(r=>r[3])
+ return [t,fix(.12+t*.1),a.reduce((z,s)=>z+s[1],0),a.reduce((z,s)=>z+s[2],0),b.length,b.reduce((z,r)=>z+r[2][3][0],0),c.length,c.map(x=>x[0][0]).join(', ')||'—']
+}))
+table('december',['Selected','Start','Signal','Side','TP step','Ratio','SL %','Hold','Path','Original Exec','Main','Real','Exec','Net','Marked DD','Up / down / flat h','Pass'],december.map(([month,day,[name,dir,t,r,hold,path],v,a,m,p])=>[month,'Dec '+day,name,side(dir),t,r,fix(Math.max(.22,(.12+.1*t)*r)),hold,path,stage(v[3]),...a.slice(1).map(stage),net(a[3][2]),fix(m.draw,5),hrs(m.hourly),p?'Yes':'No']))
+table('repeat',['Start UTC','Signal','Step','Main','Real','Exec','Net','Marked DD','Up / down / flat h','Pass'],checks.map(([d,k,a,m,p])=>[date(d).slice(0,5),k[0],k[2],...a.slice(1).map(stage),net(a[3][2]),fix(m.draw,5),hrs(m.hourly),p?'Yes':'No']))
+function menu(id,values){$(id).replaceChildren(...values.map(x=>new Option(x)));$(id).onchange=render}
+menu('priority',reports[0].portfolios.map(x=>x[0]))
+menu('model',reports[0].portfolios[0][2].map(x=>x[0]+' · '+x[1]))
+menu('month',reports.map(d=>d.month))
+function metrics(set,a,b){
+ const variants=set.map(x=>x.portfolios[a][2][b])
+ let h=variants.flatMap(v=>v[3].hourly),values=variants.flatMap(v=>v[4].map(t=>t[4]))
+ let g=0,l=0
+ for(let x of values)if(x>0)g+=x;else l-=x
+ return [values.length,l?g/l:null,g-l,Math.max(...variants.map(v=>v[3].draw)),nup(h),h.filter(x=>x<0).length,h.filter(x=>x===0).length,variants.filter(v=>v[2][2]>0).length]
+}
+const first=reports.slice(0,4),later=reports.slice(4)
+const ranked=reports[0].portfolios.flatMap(([label,_,variants],a)=>variants.map(([gate,model],b)=>[a,b,[label,gate,model].join(' · '),metrics(first,a,b),metrics(later,a,b)]))
+ranked.sort((x,y)=>Number(y[3][2]>0)-Number(x[3][2]>0)||y[3][4]-x[3][4]||y[3][2]-x[3][2])
+function pick(a,b){$('priority').selectedIndex=a;$('model').selectedIndex=b;render()}
+const compact=m=>[m[0],fix(m[1]),net(m[2]),m[4]].join(' / ')
+table('ranking',['Portfolio','Jan–Apr orders / PF / net / up h','May–Nov orders / PF / net / up h'],ranked.map(([a,b,label,x,y])=>['<a href="#totals" onclick="pick('+a+','+b+')">'+label+'</a>',compact(x),compact(y)]))
+function render(){
+ const a=$('priority').selectedIndex,b=$('model').selectedIndex,d=reports[$('month').selectedIndex]
+ const [,configs,variants]=d.portfolios[a],[,,[n,p,g],risk,rows]=variants[b]
+ table('totals',['Priority and sizing','Period','Orders','PF','Net','Worst DD','Positive h','Losing h','Flat h','Up %','Positive periods'],[first,later,reports].map((set,i)=>{
+ const [o,pf,v,dd,u,l,f,z]=metrics(set,a,b)
+ return [reports[0].portfolios[a][0]+' · '+$('model').value,['Jan–Apr','May–Nov','All'][i],o,fix(pf),net(v),fix(dd,5),u,l,f,fix(100*u/(u+l+f),1)+'%',z+' / '+set.length]
+ }))
+ table('compare',['Month','Orders','Orders / h','PF','Net','Marked DD','Up / down / flat h','Up %'],reports.map(x=>{
+ const [,,[count,pf,v],m]=x.portfolios[a][2][b]
+ return [x.month,count,fix(count/288,2),fix(pf),net(v),fix(m.draw,5),hrs(m.hourly),fix(100*nup(m.hourly)/288,1)+'%']
+ }))
+ $('note').textContent=n+' portfolio orders · PF '+fix(p)+' · Net '+fix(g,5)+' · '+nup(risk.hourly)+' positive hours of 288. Times in UTC. Four-hour rows group exits by settlement time.'
+ const ts=t=>date(d.start+16*1440+t)
+ table('hours',['UTC start','Orders','Wins','PF','Settled net','Marked net','Up / down / flat h'],Array.from({length:72},(_,i)=>{
+ const h=risk.hourly.slice(4*i,4*i+4),vals=rows.filter(r=>Math.floor(r[1]/240)===i).map(r=>r[4])
+ const win=vals.reduce((s,x)=>s+Math.max(0,x),0),loss=vals.reduce((s,x)=>s-Math.min(0,x),0)
+ return [ts(i*240),vals.length,nup(vals),loss?fix(win/loss):'—',net(win-loss),net(h.reduce((a,b)=>a+b,0)),hrs(h)]
+ }))
+ table('orders',['Entry','Exit','Symbol','Signal','Side','TP step','Ratio','SL %','Path and minutes','Exit reason','Units','Net'],rows.map(([entry,end,s,i,v,reason,size])=>{
+ const [name,dir,t,r,path]=configs[i]
+ return [ts(entry),ts(end),s,name,side(dir),t,r,fix(Math.max(.22,(.12+.1*t)*r)),path,reason,fix(size),net(v)]
+ }))
+ table('examples',['Step','Signal','Side','Ratio','SL %','Hold','Path','Base','Main','Real','Exec','First unmet requirement'],d.steps.map(([t,,,[[name,dir,step,r,hold,path],stages]])=>{
+ let reason='Qualified'
+ for(let i=1;i<=3;i++){
+ const [n,pf,v]=stages[i],threshold=+(Math.max(1.15,1+.015*step)+(i-1)*.05).toFixed(6)
+ const minimum=[0,60,30,20][i]
+ if(n<minimum||pf===null||pf<threshold||v<=0){
+ reason=['','Main','Real','Exec'][i]+' · '+(n<minimum?'needs '+minimum+' closes':pf===null?'no finite PF':pf<threshold?'needs PF '+fix(threshold):'net ≤ 0');break
+ }}
+ return [t,name,side(dir),r,fix(Math.max(.22,(.12+.1*t)*r)),hold,path,...stages.map(stage),reason]
+ }))
+ table('selected',['Step','Signal','Side','TP %','SL ratio','SL %','Hold','Path','Train up h','Train Exec','Main','Real','Exec','Net','Marked DD','Up / down / flat h','Pass'],d.steps.flatMap(x=>x[4]).map(([[name,dir,t,r,hold,path],train,test,pass,tape,marks,score])=>[t,name,side(dir),fix(.12+.1*t),r,fix(Math.max(.22,(.12+.1*t)*r)),hold,path,score[0],stage(train[3]),...test.slice(1).map(stage),net(test[3][2]),fix(marks.draw,5),hrs(marks.hourly),pass?'Yes':'No']))
+}
+$('month').selectedIndex=reports.length-1
+pick(1,21)
+</script></html>

@@ -116,14 +116,35 @@ def choose(exits: Sequence[float], entries: Sequence[float], nets: Sequence[floa
     closed strictly before its entry. Returns {"setting", "pf", "basePf", "admitted", "allow", "vol"} for an entry now (after the newest exit)."""
     base_pf = pf(list(nets)[-cfg.n:]) or 0.0
     best: Tuple[Optional[Tuple[Tuple[str, int], ...]], float, int] = (None, base_pf, len(nets))
-    before = [bisect.bisect_left(exits, e) for e in entries]
+    # Entries with the same closed prefix have the same verdict. Evaluate each
+    # primitive once, then intersect its membership mask for paired settings.
+    prefixes: Dict[int, int] = {}
+    for j, entry in enumerate(entries):
+        end = bisect.bisect_left(exits, entry)
+        prefixes[end] = prefixes.get(end, 0) | (1 << j)
+    masks: Dict[Tuple[str, int], int] = {}
     for setting in candidates(cfg.combos):
-        adm = [nets[j] for j in range(len(nets)) if admits(setting, nets[:before[j]], floor)]
-        if len(adm) < cfg.min_n:
+        if len(setting) == 1:
+            kind, w = setting[0]
+            span = 50 if kind == "prev" else w
+            mask = 0
+            for end, bits in prefixes.items():
+                if rule_ok(kind, w, nets[max(0, end-span):end], floor):
+                    mask |= bits
+            masks[setting[0]] = mask
+        else:
+            mask = masks[setting[0]] & masks[setting[1]]
+        count = mask.bit_count()
+        if count < cfg.min_n:
             continue
-        p = pf(adm[-cfg.n:]) or 0.0
+        latest = []
+        while mask and len(latest) < cfg.n:
+            j = mask.bit_length() - 1
+            latest.append(nets[j])
+            mask ^= 1 << j
+        p = pf(latest[::-1]) or 0.0
         if p > best[1] and p >= base_pf * cfg.margin:
-            best = (setting, p, len(adm))
+            best = (setting, p, count)
     setting, p_c, n_c = best
     allow = True if setting is None else admits(setting, list(nets), floor)
     if cfg.strict and p_c + 1e-9 < floor:

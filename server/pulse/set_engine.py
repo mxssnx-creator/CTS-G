@@ -5532,9 +5532,8 @@ class SetBook:
             st.real = [(row.close, row.net) for row in real]
             st.exe = [(row.close, row.net) for row in exe]
             st.exec_ends = ()
-            if self.exec_end and grid_result.ready and exe:
-                closes, entries, nets = zip(*exe)
-                st.exec_ends = exec_lanes.open_lanes(entries, closes, nets, self.exec_end, self.floor_of(st)[0])
+            if self.exec_end:
+                st.exec_ends = exec_lanes.after_exec(grid_result, self.exec_end, self.floor_of(st)[0])
             st.neg, st.neg_total, st.neg_ent = [], 0, None
             st.proc_total, st.real_total, st.exe_total = len(st.proc), len(st.real), len(st.exe)
             st.exe_ent = array("d", (row.entry for row in exe)) if self.axis_sets.enabled else None
@@ -5913,10 +5912,15 @@ class SetBook:
         return tp_range_of(step)
 
     def grid_gate_reason(self, st: SetState) -> str:
-        for stage_name, counts in zip(stage_grid.STAGES[1:], st.exec_grid.counts[1:]):
-            if not counts.qualified:
-                return stage_name if counts.sample_full else stage_name + "-samples"
-        return ""
+        result = st.exec_grid
+        if result is None:
+            return "base-samples"
+        for depth, stage_name in enumerate(stage_grid.STAGES[1:], 1):
+            if depth >= len(result.counts) or not result.counts[depth].sample_full:
+                return stage_name + "-samples"
+            if not result.counts[depth].qualified:
+                return stage_name
+        return "" if result.ready else "exec"
 
     def gate_reason(self, st: SetState) -> str:
         """Entry readiness: PF/risk validation plus the Set's own minimal coordination."""
@@ -6156,8 +6160,8 @@ class SetBook:
         return rows[0]
 
     def step_of(self, st: "SetState") -> int:
-        """The TP step of a Set; a trailing Set takes the step of its arm (arm % over PositionCost)."""
-        return int(st.step) if st.kind != "trail" else int(round(float(st.trail_arm) / max(1e-9, float(self.cost_pct))))
+        """The same price step used for processing ranges, independent of fees."""
+        return self.step_bucket(st)
 
     @staticmethod
     def _pause_minutes(raw: Any) -> int:

@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>CTS-G | Entry and lane audit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1510px;margin:auto;padding:28px 4%}header{background:#102e36;color:white}
+h1{font-size:clamp(28px,4vw,48px);font-weight:550;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:32px 0 6px}p{margin:6px 0 14px;max-width:100ch}header b{letter-spacing:.1em;font-size:12px;color:#8fddc6}
+a,button{color:#126253}button,select,input{font:inherit;background:white;border:1px solid #becbc6;border-radius:5px;padding:8px;max-width:100%}button,select,summary{cursor:pointer}
+.scroll{overflow:auto;max-height:520px;border:1px solid #d5ded9;background:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ebe7}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#dfe9e5;font-weight:600}
+tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{font-weight:600}details{margin-top:20px;padding:16px;background:white}#summary{border-left:4px solid #bd722b;background:#f7e9d8;padding:16px;margin-bottom:16px}
+</style>
+<header><div><b>CTS-G &nbsp; / &nbsp; 15 PERPETUALS &nbsp; / &nbsp; PAPER REPLAY</b>
+<h1>Which lanes held up?</h1><p id="subtitle"></p></div></header>
+<main><div id="summary"></div>
+<p>Each row represents one signal, direction, TP step, SL ratio and stage path. Multiple paths can describe the same order. Their returns cannot be added as independent trades. All dates are UTC in 2026.</p>
+<h2>Promotion by TP step</h2><p>October 2–16 selects the paths. October 17–28 tests only those that passed. November 2–16 and 17–28 repeat the two periods for every October survivor, with no parameter changes. Each period starts with empty lanes. The last column requires passing all four periods.</p><div id="steps"></div>
+<h2>Qualified configurations</h2><p>Each cell shows Exec orders and delivered PF. Select an ID to inspect all stages, hourly performance and actual entry evidence. A blank sample was never promoted. A dash means no realized losses to divide by.</p>
+<p><label>Signal <input id="query" type="search" placeholder="Filter by name"></label> <label>Show <select id="which"><option>All October training passes</option><option>Passed both October periods</option><option>Passed all four periods</option></select></label> <span id="matches"></span></p>
+<div id="rank"></div>
+<section id="detail"><h2 id="title"></h2><p id="desc"></p><div id="stages"></div>
+<h2>Entry decisions</h2><select id="period"></select><p id="metrics"></p>
+<details open><summary>Four-hour intervals</summary><p>Each interval includes trades settled within it. Marked net includes changes in open positions.</p><div id="hours"></div></details>
+<details open><summary>Every Exec trade and the decision that allowed it</summary><p>Each gate shows the qualifying window’s final close, number of parent closes to that point and PF. Next can hold a verdict across later closes. ∞ indicates gains without losses in the qualifying window.</p><div id="ledger"></div></details></section>
+<h2>Last N, Pause and Next</h2><div id="paths"></div>
+<p>The full parent window must be available. A failed gate skips Pause further closes. A pass holds for Next closes including the passing close. Each entry uses only exits strictly before its minute. Each stage learns from its own admitted parent stream even when the child is shut. A path cannot borrow a pass from another path, symbol-specific position or Set. Within a Set, evidence pools all 15 symbols.</p>
+<p>Base admission requires the higher of 1.15 or 1 + 0.015 × step. Main and Real gates add 0.05 and 0.10 respectively. Delivered Main, Real and Exec results must independently reach those respective thresholds with finite PF and positive net. Minimum counts are 60, 30 and 20 for 15 days, and 40, 20 and 10 for 12 days.</p>
+<h2>Scope and sources</h2>
+<p>All 37 other CTS repositories examined share the same 648 trend and breakout definitions. The screen also includes 25 existing short-range sources, three CTS-C technical rules, eight related momentum, continuation, retest and CTS-S variants, Williams flow, compression release and sweep engulf. All use completed bars with volume above 1.6 times the prior 20-minute average. Each shared profile uses only its completed timeframes. The related variants adapt source ideas to local candles. Venue-specific data and proprietary feeds are excluded.</p>
+<p>Williams flow confirms a 14-bar oscillator crossing back through −80 or −20 with 20% signed taker pressure. Compression release breaks a five-bar range narrower than 45% of the 20-bar range with 30% pressure and a confirming mean. Sweep engulf breaks a ten-bar extreme then closes through the opposite end of the prior candle with 15% pressure.</p>
+<p>One unit per trade. Entry at the next open, stop first on ambiguous candles, worse opening gaps at the stop, time exit at 240 minutes and forced settlement at period end. TP distance adds the 0.12% round-trip cost. SL is 1, 1.5 or 2 times that gross distance. No funding, lot rounding, extra slippage or leverage. Drawdown uses minute closes. Multiple testing, overlapping signals and prior research on some dates limit predictive value.</p>
+<p><a href="https://github.com/binance/binance-public-data">Binance data</a> · <a href="https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/williams-r">Fidelity on Williams %R</a> · <a href="https://github.com/mxssnx-creator/CTS-S/blob/main/src/lib/desk/research-indications.ts">CTS-S definitions</a> · <a href="https://github.com/mxssnx-creator/CTS-C/blob/main/docs/EXEC-INDICATIONS-20261122.md">CTS-C profiles</a></p>
+</main><script id="screen-data" type="application/json">__RESULTS__</script>
+<script>
+const {rows,counts,profiles,paths}=JSON.parse(document.getElementById("screen-data").textContent), $=id=>document.getElementById(id)
+const fix=(x,n=3)=>x==null?'—':x.toFixed(n), net=x=>'<span class="'+(x<0?'neg':'pos')+'">'+fix(x,5)+'</span>'
+function table(id,head,data){$(id).innerHTML='<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+data.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+const sum=i=>counts.reduce((s,x)=>s+x[i],0), dates=['Oct 2–16','Oct 17–28','Nov 2–16','Nov 17–28']
+const name=r=>[r[0],r[1]>0?'Long':'Short',r[2],r[3],r[4]]
+const all=r=>r[7]&&[10,13].every(i=>r[i].slice(1).every(([n,p,v],j)=>n>=(i===10?[60,30,20]:[40,20,10])[j]&&p>=+(Math.max(1.15,1+r[2]*.015)+j*.05).toFixed(6)&&v>0))
+$('subtitle').textContent=profiles+' signals · '+sum(1).toLocaleString('en-US')+' paths · 12 TP steps · 3 stop ratios'
+$('summary').textContent=sum(2)+' paths passed selection. '+sum(3)+' passed both October samples. '+sum(4)+' passed all four samples. No live orders.'
+table('steps',['TP step','Gross TP %','SL % at 1 / 1.5 / 2','Screened','Selected','October passes','All four'],counts.map(([t,...rest])=>[t,fix(.12+t*.1),[1,1.5,2].map(x=>fix((.12+t*.1)*x)).join(' / '),...rest]))
+table('paths',['Path','Base N / Pause / Next','Main','Real'],Object.entries(paths).map(([p,a])=>[p,...a.map(b=>b.join(' / '))]))
+function rank(){
+ const a=rows.flatMap((r,i)=>r[0].toLowerCase().includes($('query').value.toLowerCase())&&[true,r[7],all(r)][$('which').selectedIndex]?[[i,r]]:[])
+ $('matches').textContent=a.length+' results'
+ table('rank',['ID','Signal','Side','TP step','SL ratio','Path',...dates,'Passed all'],a.map(([i,r])=>['<a href="#detail" onclick="selectRow('+i+')">'+(i+1)+'</a>',...name(r),...[5,6,10,13].map(k=>r[k]?r[k][3][0]+' / '+fix(r[k][3][1]):''),all(r)?'Yes':'No']))
+}
+let current
+function selectRow(i){
+ const r=current=rows[i],tp=.12+.1*r[2]
+ $('title').textContent='#'+(i+1)+' · '+name(r).join(' / ')
+ $('desc').textContent='TP '+fix(tp)+'% · SL '+fix(tp*r[3])+'% · '+r[4]+' path. Each cell below shows orders, PF and net units.'
+ table('stages',['Sample','Base','Main','Real','Exec','Marked DD','Positive marked hours'],[5,6,10,13].flatMap((k,j)=>r[k]?[[dates[j],...r[k].map(([n,p,v])=>[n,fix(p),net(v)].join(' / ')),j?fix(r[[0,9,12,15][j]].draw,5):'—',j?r[[0,9,12,15][j]].hourly.filter(x=>x>0).length+' / '+r[[0,9,12,15][j]].hourly.length:'—']]:[]))
+ $('period').replaceChildren(...dates.slice(1,r[7]?4:2).map(d=>new Option(d)))
+ detail()
+}
+function detail(){
+ const j=$('period').selectedIndex,k=[8,11,14][j], ledger=current[k], risk=current[k+1], h=risk.hourly
+ const ts=t=>new Date(Date.UTC(2026,j?10:9,j===1?2:17,0,t)).toISOString().slice(5,16).replace('T',' ')
+ $('metrics').textContent=ledger.length+' orders · '+risk.peakOrders+' peak simultaneous · Marked hours '+h.filter(x=>x>0).length+' positive, '+h.filter(x=>x<0).length+' negative, '+h.filter(x=>!x).length+' flat'
+ const bins=Array.from({length:h.length/4},()=>[])
+ for(let r of ledger)bins[Math.floor(r[1]/240)].push(r)
+ table('hours',['UTC start','Orders','Wins','PF','Net','Marked net','Up / down / flat h'],bins.map((a,i)=>{
+ let g=0,l=0,w=0;for(let r of a){if(r[3]>0){g+=r[3];w++}else l-=r[3]}
+ const m=h.slice(4*i,4*i+4)
+ return [ts(i*240),a.length,w,l?fix(g/l):'—',net(g-l),net(m.reduce((s,x)=>s+x,0)),[m.filter(x=>x>0).length,m.filter(x=>x<0).length,m.filter(x=>!x).length].join(' / ')]}))
+ table('ledger',['Entry','Exit','Symbol','Reason','Net','Base gate','Main gate','Real gate'],ledger.map(([a,b,s,v,r,...chain])=>[ts(a),ts(b),s,r,net(v),...chain.map(([n,t,g,l])=>ts(t)+' · '+n+' · '+(l?fix(g/l):'∞'))]))
+}
+$('period').onchange=detail;$('which').onchange=rank;$('query').oninput=rank;rank();if(rows.length)selectRow(0)
+</script></html>

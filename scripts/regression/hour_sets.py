@@ -261,10 +261,48 @@ def many_windows_at_once_equal_each_alone():
     return wrong == 0 and 0.2 < seen / 3000 / len(lanes) < 0.8, f"{len(lanes)} windows, 3000 results, {wrong} times different, {seen / 3000:.1f} open on average"
 
 
+def parallel_auto_and_manual():
+    """Identical lane definitions still have different qualification and settlement tapes."""
+    grid = [{"n": 1, "atLeast": 1.1}]
+    for then in ([], [[{"n": 1, "atLeast": 1.2}]]):
+        b = hb.HourBook({"enabled": True, "lanes": [grid], "auto": {"days": 4, "grid": grid, "then": then}})
+        k = b.part[0]
+        if len(b.paths) != 2 or b._same[0][0] == b._same[1][0]:
+            return False, "Auto reused the manual Base"
+        r = hb.Closed(0, "X", 0, 1, 0.1, 0, "tp", None, -1, 0, 0.0)
+        b._book(r, (0, 0))
+        if b._now(0, "X") != ((1, 0), 1):
+            return False, "manual qualification leaked into Auto"
+        b._day = 1
+        for _ in range(20):
+            b._try(k, 1, 1, 0.1)
+        b._day = 3
+        b._choose()
+        if b._chosen[k, 1]:
+            return False, "no evidence in the second half"
+        b._try(k, 1, 1, 0.1)
+        b._day = 4
+        b._choose()
+        if b._levels(0, "X") != (1, 1) or b.passed(0, 1, "X") != 1:
+            return False, "qualified Auto candidate did not pass"
+    return True, "matching Base and whole paths remain independent"
+
+
+def minute_exit_hours():
+    """Two opposite exits change the sign of one hour. The next UTC hour starts fresh."""
+    b = hb.HourBook({"tf": 1, "enabled": True, "steps": [1, 1.5], "stops": [], "block": False, "overall": False})
+    if len(b.by_id) != len(b.sets):
+        return False, "duplicate step IDs"
+    for minute, hi, lo in [(10, 101, 100), (59, 100, 99), (60, 101, 100)]:
+        b._open["X"] = {0: hb.Order(0, "X", minute - 1, 100, 0.003, 5, (0,), 1)}
+        b.step(minute, {"X": (100, hi, lo, 100, 1)})
+    return b.hours == [2, 1], f"active and positive hours {b.hours}"
+
+
 def auto_lanes_are_chosen_by_earlier_days():
     """Owner 2026-12-26: Base makes lanes of its own, Pause and Next included. Which windows are lanes on a day, and which orders open by them, from nothing: the windows judged one by one on the
     group's own orders, the choice from the results of the days before; the paths beside it stay the same."""
-    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 1100).items()}
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 1350).items()}
     grid = [{"n": 4, "below": 1.0, "by": "side"}, {"n": 6, "atLeast": 1.2, "by": "symbol", "pause": 3, "next": 4}, {"n": 5, "atLeast": 1.0, "by": "signal+side", "next": 3}, {"n": 3, "below": 1.0, "by": "symbol+side", "pause": 2}]
     base = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]], "paths": [], "overall": False}
     rule = {"days": 6, "best": 2, "atLeast": 1.0, "grid": grid, "then": [[{"n": 3, "below": 1.0, "by": "all"}]]}
@@ -282,7 +320,7 @@ def auto_lanes_are_chosen_by_earlier_days():
             rows = [(x.exit_hour // 24, x.net) for x in closed if day - 6 <= x.exit_hour // 24 < day and side(x) == side(r) and let[x.symbol, x.set_i, x.entry_hour][j]]
             halves = [[n for d, n in rows if (d < day - 3) is early] for early in (True, False)]
             sums = [(sum(n for n in h if n > 0), -sum(n for n in h if n <= 0)) for h in halves]
-            if len(rows) >= 20 and all(g >= l for g, l in sums):
+            if len(rows) >= 20 and all(g > 0 and g >= l for g, l in sums):
                 good.append((-(sums[0][0] + sums[1][0]) / max(sums[0][1] + sums[1][1], 1e-6), j))
         level = 1 if any(let[me][j] for _, j in sorted(good)[:2]) else 0
         if level:
@@ -1193,7 +1231,7 @@ def orders_of_one_candle_open_together():
         book, held = _quantities(p, venue)
         kinds = sorted((x.set_id, x.qty, x.sl, x.tp) for x in parts)
         cids = [o["clientOrderId"] for o in venue.orders.values()]
-        return len(parts), venue.entries, good, book == held, len(cids) == len(set(cids)), len(p.exec_intents), type(p.api) is Venue, kinds, len(p.hours.taken)
+        return len(parts), sorted(venue.entries, reverse=True), good, book == held, len(cids) == len(set(cids)), len(p.exec_intents), type(p.api) is Venue, kinds, len(p.hours.taken)
     got = {case: _isolated(lambda: run(case)) for case in ("plain", "refused", "lost", "whole", "margin")}
     alone = _isolated(lambda: run("plain", False))
     ok = (got["plain"][:7] == (7, [5, 2], True, True, True, 0, True) and got["plain"][7] == alone[7] and got["plain"][8] == 7
@@ -1842,9 +1880,9 @@ def agreed_positions_have_windows_of_their_own():
             if sum(v for _, v in orders) < 5:
                 wrong += key in book.agreed
                 continue
-            a = [x["net"] for x in history if x["key"][1:3] == key[1:3]][-4:]
-            b = [x["net"] for x in history if x["key"][0] == key[0]][-3:]
-            want = not a or pf(a)[0] < pf(a)[1] or bool(b) and pf(b)[0] >= 1.5 * pf(b)[1]
+            a = [x["net"] for x in history if x["end"] < hour and x["key"][1:3] == key[1:3]][-4:]
+            b = [x["net"] for x in history if x["end"] < hour and x["key"][0] == key[0]][-3:]
+            want = len(a) == 4 and pf(a)[0] < pf(a)[1] or len(b) == 3 and pf(b)[0] > 0 and pf(b)[0] >= 1.5 * pf(b)[1]
             wrong += book.agreed.get(key) is not want
             opened_n += want
             wrong += want is not (key[:3] in {(b.symbol, b.side, b.stop) for b in live.bundles(fresh)})
@@ -2027,6 +2065,8 @@ CHECKS = [
     ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),
     ("hour-sets.even-volumes-lift-good-configs-with-few-orders", even_volumes_lift_good_configs_with_few_orders),
     ("hour-sets.many-windows-at-once-equal-each-alone", many_windows_at_once_equal_each_alone),
+    ("hour-sets.parallel-auto-and-manual", parallel_auto_and_manual),
+    ("hour-sets.minute-exit-hours", minute_exit_hours),
     ("hour-sets.auto-lanes-are-chosen-by-earlier-days", auto_lanes_are_chosen_by_earlier_days),
     ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),
     ("hour-sets.steps-and-frames-follow-the-rule", steps_and_frames_follow_the_rule),

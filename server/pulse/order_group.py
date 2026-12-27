@@ -35,6 +35,7 @@ class Together:
         self._held: Dict[int, float] = {}
         self._queue: List[_Ticket] = []
         self._leading = False
+        self._joining = 0
         self._reading: Dict[str, Dict[str, Any]] = {}
 
     def __getattr__(self, name: str) -> Any:
@@ -58,6 +59,8 @@ class Together:
 
     def run(self, work: Callable[[], None], workers: int) -> None:
         errors: List[BaseException] = []
+        self._joining = max(1, workers)
+        self._arrived = threading.local()
 
         def member() -> None:
             with self._turn:
@@ -67,6 +70,7 @@ class Together:
                 except BaseException as exc:
                     errors.append(exc)
                 finally:
+                    self._arrive()
                     self._members.discard(threading.get_ident())
                     self._held.pop(threading.get_ident(), None)
 
@@ -124,9 +128,19 @@ class Together:
                     self._cv.notify_all()
         return read["reply"]
 
+    def _arrive(self) -> None:
+        """A worker either submits its first entry or exits without one."""
+        with self._cv:
+            if self._joining and not getattr(self._arrived, "done", False):
+                self._arrived.done = True
+                self._joining -= 1
+                self._cv.notify_all()
+
     def _send(self, ticket: _Ticket) -> Dict[str, Any]:
         with self._cv:
             self._queue.append(ticket)
+            if ticket.single:
+                self._arrive()
             self._cv.notify_all()
         while True:
             with self._cv:
@@ -135,7 +149,12 @@ class Together:
                 if ticket.reply is not None:
                     return ticket.reply
                 self._leading = True
-                self._cv.wait_for(lambda: sum(len(t.orders) for t in self._queue) >= self._size, GATHER_S)
+                # A full first batch can return before the remaining workers even start.
+                # Gather the first wave before dispatch, bounded for slow account reads.
+                if ticket.single and self._joining and all(t.single for t in self._queue):
+                    self._cv.wait_for(lambda: not self._joining or any(not t.single for t in self._queue), 0.25)
+                elif not ticket.single:
+                    self._cv.wait_for(lambda: sum(len(t.orders) for t in self._queue) >= self._size, GATHER_S)
                 batch, n = [], 0
                 while self._queue and n + len(self._queue[0].orders) <= self._size:
                     t = self._queue.pop(0)

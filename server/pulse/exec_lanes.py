@@ -97,3 +97,17 @@ def open_lanes(entries: Sequence[float], closes: Sequence[float], nets: Sequence
         if not own or _passes([nets[i] for i in own[-lane.window:]], floor):
             out.append(lane)
     return tuple(out)
+
+
+def after_exec(result: Any, lanes: Sequence[Lane], floor: float) -> Tuple[Lane, ...]:
+    """End sees the child of Exec, never the Real results used to qualify Exec."""
+    if not lanes or result is None or not result.ready or len(result.streams) != len(result.path):
+        return ()
+    # Preserve the Set minimum and any stricter whole-window Exec requirement.
+    if result.selected_floors and result.selected_floors[-1]:
+        floor = max(floor, result.selected_floors[-1][-1])
+    settled = result.streams[-1]
+    if not settled:
+        return ()
+    closes, entries, nets = zip(*settled)
+    return open_lanes(entries, closes, nets, lanes, floor)

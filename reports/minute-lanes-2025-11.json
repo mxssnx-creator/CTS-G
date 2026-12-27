@@ -1,0 +1,2025 @@
+{
+  "month": "2025-11",
+  "cost": 0.0012,
+  "sha256": {
+    "BNBUSDT-1m-2025-11.zip": "7e44597b191b1c8f1b140cb5aac7d64e21fc9160062e7a1dd391c43aed9f4f44",
+    "BTCUSDT-1m-2025-11.zip": "981da0b054f99b959fe6245fb363336b46908d358f37251d59bad308f375bc54",
+    "DOGEUSDT-1m-2025-11.zip": "613eba1df328da3b171bd0fe975e2dd1047e0ac535c49a71aad0649ba3da4d6c",
+    "ETHUSDT-1m-2025-11.zip": "2dd6ded997100a92d11394eddccc54f1070b0fcf029c5e126859b5af80f6329e",
+    "SOLUSDT-1m-2025-11.zip": "dbadf06d740261c21299abc82f3adeae1b41e4dbbcee8a5adca3e761f1896ce7",
+    "XRPUSDT-1m-2025-11.zip": "dd62352ab1fc3b2e8f5f235c7c775044432a493c8a5ab732f709acfe1c8f62bc"
+  },
+  "preset": {
+    "base": {
+      "tf": 1,
+      "volumes": [
+        12
+      ],
+      "stops": [],
+      "steps": [
+        1,
+        2,
+        3,
+        5,
+        10,
+        25,
+        50,
+        75,
+        100
+      ],
+      "slRatios": [
+        1,
+        2,
+        4
+      ],
+      "slMaxByStep": [
+        [
+          6,
+          4
+        ],
+        [
+          12,
+          2
+        ],
+        [
+          100,
+          1
+        ]
+      ],
+      "block": false,
+      "overall": false,
+      "lanes": [
+        [
+          {
+            "n": 80,
+            "atLeast": 1.2,
+            "by": "step+side"
+          }
+        ],
+        [
+          {
+            "n": 20,
+            "atLeast": 1.05,
+            "by": "exit+side",
+            "pause": 2,
+            "next": 3
+          }
+        ],
+        [
+          {
+            "n": 10,
+            "atLeast": 1.01,
+            "by": "side"
+          }
+        ]
+      ]
+    },
+    "cases": {
+      "fixed": {},
+      "parallel": {
+        "paths": [
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.3,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "atLeast": 1.1,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "atLeast": 1.05,
+                "by": "symbol+side"
+              }
+            ]
+          ]
+        ]
+      },
+      "adaptive": {
+        "auto": {
+          "days": 8,
+          "best": 1,
+          "atLeast": 1.15,
+          "grid": [
+            {
+              "n": 40,
+              "atLeast": 1.2,
+              "by": "step+side"
+            },
+            {
+              "n": 80,
+              "atLeast": 1.2,
+              "by": "exit+side",
+              "pause": 3,
+              "next": 3
+            },
+            {
+              "n": 100,
+              "atLeast": 1.15,
+              "by": "signal+side"
+            }
+          ],
+          "then": [
+            [
+              {
+                "n": 20,
+                "atLeast": 1.05,
+                "by": "exit+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "atLeast": 1.01,
+                "by": "side"
+              }
+            ]
+          ]
+        }
+      },
+      "wide": {
+        "tradeSteps": [
+          50,
+          75,
+          100
+        ]
+      },
+      "fixedFade": {
+        "modes": [
+          "fade"
+        ]
+      },
+      "parallelFade": {
+        "paths": [
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.3,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "atLeast": 1.1,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "atLeast": 1.05,
+                "by": "symbol+side"
+              }
+            ]
+          ]
+        ],
+        "modes": [
+          "fade"
+        ]
+      },
+      "adaptiveFade": {
+        "auto": {
+          "days": 8,
+          "best": 1,
+          "atLeast": 1.15,
+          "grid": [
+            {
+              "n": 40,
+              "atLeast": 1.2,
+              "by": "step+side"
+            },
+            {
+              "n": 80,
+              "atLeast": 1.2,
+              "by": "exit+side",
+              "pause": 3,
+              "next": 3
+            },
+            {
+              "n": 100,
+              "atLeast": 1.15,
+              "by": "signal+side"
+            }
+          ],
+          "then": [
+            [
+              {
+                "n": 20,
+                "atLeast": 1.05,
+                "by": "exit+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "atLeast": 1.01,
+                "by": "side"
+              }
+            ]
+          ]
+        },
+        "modes": [
+          "fade"
+        ]
+      },
+      "wideFade": {
+        "tradeSteps": [
+          50,
+          75,
+          100
+        ],
+        "modes": [
+          "fade"
+        ]
+      }
+    }
+  },
+  "cases": {
+    "fixed": {
+      "orders": 3481,
+      "pf": 0.75393,
+      "net": -2.815129,
+      "endMarkedNet": -2.815129,
+      "open": 0,
+      "minuteDrawdown": 6.867591,
+      "fullHours": 551,
+      "hours": {
+        "flat": 509,
+        "positive": 17,
+        "negative": 25
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -1.356195,
+      "maxSymbolUnits": 300.0,
+      "maxTotalUnits": 623.0,
+      "executedByStep": {
+        "1": {
+          "orders": 466,
+          "pf": 0.58323,
+          "net": -0.2644
+        },
+        "2": {
+          "orders": 782,
+          "pf": 0.76782,
+          "net": -0.362865
+        },
+        "3": {
+          "orders": 904,
+          "pf": 1.71129,
+          "net": 0.953909
+        },
+        "5": {
+          "orders": 880,
+          "pf": 0.87931,
+          "net": -0.409003
+        },
+        "10": {
+          "orders": 379,
+          "pf": 0.74417,
+          "net": -0.61193
+        },
+        "25": {
+          "orders": 28,
+          "pf": 0.0,
+          "net": -0.690441
+        },
+        "50": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.7336
+        },
+        "75": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        },
+        "100": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 3309,
+        "pf": 0.33965,
+        "net": -0.185216,
+        "endMarkedNet": -0.185216,
+        "open": 0,
+        "minuteDrawdown": 0.247006,
+        "fullHours": 551,
+        "hours": {
+          "flat": 509,
+          "positive": 16,
+          "negative": 26
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.060182,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 466,
+            "pf": 0.31591,
+            "net": -0.008648
+          },
+          "2": {
+            "orders": 782,
+            "pf": 0.53961,
+            "net": -0.011813
+          },
+          "3": {
+            "orders": 847,
+            "pf": 0.85382,
+            "net": -0.004238
+          },
+          "5": {
+            "orders": 823,
+            "pf": 0.50845,
+            "net": -0.034442
+          },
+          "10": {
+            "orders": 335,
+            "pf": 0.38253,
+            "net": -0.027516
+          },
+          "25": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.030444
+          },
+          "50": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.034933
+          },
+          "75": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          },
+          "100": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6433,
+          "pf": 0.41956,
+          "net": -6.067859
+        },
+        "2": {
+          "orders": 6331,
+          "pf": 0.67909,
+          "net": -4.19057
+        },
+        "3": {
+          "orders": 6268,
+          "pf": 0.78816,
+          "net": -3.47366
+        },
+        "5": {
+          "orders": 6099,
+          "pf": 0.81715,
+          "net": -4.437126
+        },
+        "10": {
+          "orders": 3867,
+          "pf": 0.67142,
+          "net": -8.768512
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 0.70996,
+          "net": -5.136253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 0.58933,
+          "net": -7.997957
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 0.5681,
+          "net": -8.43492
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 0.56802,
+          "net": -8.437884
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 4,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 932,
+            "orders": 11564,
+            "pf": 0.624,
+            "passing": 10,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 782,
+            "orders": 4650,
+            "pf": 0.709,
+            "passing": 0,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 707,
+            "orders": 3481,
+            "pf": 0.754
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "parallel": {
+      "orders": 4659,
+      "pf": 0.6676,
+      "net": -6.563591,
+      "endMarkedNet": -6.563591,
+      "open": 0,
+      "minuteDrawdown": 11.889169,
+      "fullHours": 551,
+      "hours": {
+        "flat": 482,
+        "positive": 28,
+        "negative": 41
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -3.258235,
+      "maxSymbolUnits": 311.0,
+      "maxTotalUnits": 773.0,
+      "executedByStep": {
+        "1": {
+          "orders": 664,
+          "pf": 0.42683,
+          "net": -0.6956
+        },
+        "2": {
+          "orders": 1007,
+          "pf": 0.69389,
+          "net": -0.759665
+        },
+        "3": {
+          "orders": 1134,
+          "pf": 1.26235,
+          "net": 0.67461
+        },
+        "5": {
+          "orders": 1088,
+          "pf": 0.74756,
+          "net": -1.445268
+        },
+        "10": {
+          "orders": 483,
+          "pf": 0.52834,
+          "net": -1.958788
+        },
+        "25": {
+          "orders": 82,
+          "pf": 0.04436,
+          "net": -1.780119
+        },
+        "50": {
+          "orders": 67,
+          "pf": 0.45422,
+          "net": -0.456387
+        },
+        "75": {
+          "orders": 67,
+          "pf": 0.84216,
+          "net": -0.071187
+        },
+        "100": {
+          "orders": 67,
+          "pf": 0.84216,
+          "net": -0.071187
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 4323,
+        "pf": 0.45883,
+        "net": -0.19151,
+        "endMarkedNet": -0.19151,
+        "open": 0,
+        "minuteDrawdown": 0.231688,
+        "fullHours": 551,
+        "hours": {
+          "flat": 483,
+          "positive": 24,
+          "negative": 44
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.047133,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 610,
+            "pf": 0.27955,
+            "net": -0.01132
+          },
+          "2": {
+            "orders": 959,
+            "pf": 0.45858,
+            "net": -0.020217
+          },
+          "3": {
+            "orders": 1080,
+            "pf": 0.75288,
+            "net": -0.010252
+          },
+          "5": {
+            "orders": 1037,
+            "pf": 0.48793,
+            "net": -0.053428
+          },
+          "10": {
+            "orders": 461,
+            "pf": 0.3005,
+            "net": -0.043805
+          },
+          "25": {
+            "orders": 56,
+            "pf": 0.0,
+            "net": -0.089533
+          },
+          "50": {
+            "orders": 40,
+            "pf": 14.00621,
+            "net": 0.012348
+          },
+          "75": {
+            "orders": 40,
+            "pf": 14.00621,
+            "net": 0.012348
+          },
+          "100": {
+            "orders": 40,
+            "pf": 14.00621,
+            "net": 0.012348
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6433,
+          "pf": 0.41956,
+          "net": -6.067859
+        },
+        "2": {
+          "orders": 6331,
+          "pf": 0.67909,
+          "net": -4.19057
+        },
+        "3": {
+          "orders": 6268,
+          "pf": 0.78816,
+          "net": -3.47366
+        },
+        "5": {
+          "orders": 6099,
+          "pf": 0.81715,
+          "net": -4.437126
+        },
+        "10": {
+          "orders": 3867,
+          "pf": 0.67142,
+          "net": -8.768512
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 0.70996,
+          "net": -5.136253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 0.58933,
+          "net": -7.997957
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 0.5681,
+          "net": -8.43492
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 0.56802,
+          "net": -8.437884
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 4,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 932,
+            "orders": 11564,
+            "pf": 0.624,
+            "passing": 10,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 782,
+            "orders": 4650,
+            "pf": 0.709,
+            "passing": 0,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 707,
+            "orders": 3481,
+            "pf": 0.754
+          }
+        ],
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 8,
+            "lanes": [
+              "last 40 PF >= 1.3, per signal+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 882,
+            "orders": 11798,
+            "pf": 0.617,
+            "passing": 2,
+            "lanes": [
+              "last 20 PF >= 1.1, per step+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 797,
+            "orders": 4722,
+            "pf": 0.707,
+            "passing": 2,
+            "lanes": [
+              "last 10 PF >= 1.05, per symbol+side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 720,
+            "orders": 1960,
+            "pf": 0.549
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "adaptive": {
+      "orders": 3524,
+      "pf": 0.70759,
+      "net": -3.630329,
+      "endMarkedNet": -3.630329,
+      "open": 0,
+      "minuteDrawdown": 7.682791,
+      "fullHours": 551,
+      "hours": {
+        "flat": 509,
+        "positive": 17,
+        "negative": 25
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -1.356195,
+      "maxSymbolUnits": 300.0,
+      "maxTotalUnits": 623.0,
+      "executedByStep": {
+        "1": {
+          "orders": 466,
+          "pf": 0.58323,
+          "net": -0.2644
+        },
+        "2": {
+          "orders": 782,
+          "pf": 0.72309,
+          "net": -0.474865
+        },
+        "3": {
+          "orders": 931,
+          "pf": 1.36019,
+          "net": 0.639509
+        },
+        "5": {
+          "orders": 896,
+          "pf": 0.80414,
+          "net": -0.725803
+        },
+        "10": {
+          "orders": 379,
+          "pf": 0.72242,
+          "net": -0.68393
+        },
+        "25": {
+          "orders": 28,
+          "pf": 0.0,
+          "net": -0.690441
+        },
+        "50": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.7336
+        },
+        "75": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        },
+        "100": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 3340,
+        "pf": 0.3439,
+        "net": -0.181753,
+        "endMarkedNet": -0.181753,
+        "open": 0,
+        "minuteDrawdown": 0.243543,
+        "fullHours": 551,
+        "hours": {
+          "flat": 509,
+          "positive": 16,
+          "negative": 26
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.060182,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 466,
+            "pf": 0.31591,
+            "net": -0.008648
+          },
+          "2": {
+            "orders": 782,
+            "pf": 0.53961,
+            "net": -0.011813
+          },
+          "3": {
+            "orders": 870,
+            "pf": 0.67375,
+            "net": -0.011987
+          },
+          "5": {
+            "orders": 835,
+            "pf": 0.46354,
+            "net": -0.041231
+          },
+          "10": {
+            "orders": 331,
+            "pf": 0.64174,
+            "net": -0.009516
+          },
+          "25": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.030444
+          },
+          "50": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.034933
+          },
+          "75": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          },
+          "100": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6433,
+          "pf": 0.41956,
+          "net": -6.067859
+        },
+        "2": {
+          "orders": 6331,
+          "pf": 0.67909,
+          "net": -4.19057
+        },
+        "3": {
+          "orders": 6268,
+          "pf": 0.78816,
+          "net": -3.47366
+        },
+        "5": {
+          "orders": 6099,
+          "pf": 0.81715,
+          "net": -4.437126
+        },
+        "10": {
+          "orders": 3867,
+          "pf": 0.67142,
+          "net": -8.768512
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 0.70996,
+          "net": -5.136253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 0.58933,
+          "net": -7.997957
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 0.5681,
+          "net": -8.43492
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 0.56802,
+          "net": -8.437884
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 4,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 932,
+            "orders": 11564,
+            "pf": 0.624,
+            "passing": 10,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 782,
+            "orders": 4650,
+            "pf": 0.709,
+            "passing": 0,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 707,
+            "orders": 3481,
+            "pf": 0.754
+          }
+        ],
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 0,
+            "lanes": [
+              "auto: 3 windows followed, the best of the last days are the lanes"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 332,
+            "orders": 718,
+            "pf": 0.998,
+            "passing": 2,
+            "lanes": [
+              "last 20 PF >= 1.05, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 146,
+            "orders": 186,
+            "pf": 0.205,
+            "passing": 0,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 127,
+            "orders": 147,
+            "pf": 0.164
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "wide": {
+      "orders": 42,
+      "pf": 0.0,
+      "net": -1.430399,
+      "endMarkedNet": -1.430399,
+      "open": 0,
+      "minuteDrawdown": 2.414464,
+      "fullHours": 551,
+      "hours": {
+        "flat": 546,
+        "negative": 3,
+        "positive": 2
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -1.424822,
+      "maxSymbolUnits": 21.0,
+      "maxTotalUnits": 42.0,
+      "executedByStep": {
+        "50": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.7336
+        },
+        "75": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        },
+        "100": {
+          "orders": 14,
+          "pf": 0.0,
+          "net": -0.3484
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 42,
+        "pf": 0.0,
+        "net": -0.068114,
+        "endMarkedNet": -0.068114,
+        "open": 0,
+        "minuteDrawdown": 0.114974,
+        "fullHours": 551,
+        "hours": {
+          "flat": 546,
+          "negative": 3,
+          "positive": 2
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.067849,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 2.0,
+        "executedByStep": {
+          "50": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.034933
+          },
+          "75": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          },
+          "100": {
+            "orders": 14,
+            "pf": 0.0,
+            "net": -0.01659
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6433,
+          "pf": 0.41956,
+          "net": -6.067859
+        },
+        "2": {
+          "orders": 6331,
+          "pf": 0.67909,
+          "net": -4.19057
+        },
+        "3": {
+          "orders": 6268,
+          "pf": 0.78816,
+          "net": -3.47366
+        },
+        "5": {
+          "orders": 6099,
+          "pf": 0.81715,
+          "net": -4.437126
+        },
+        "10": {
+          "orders": 3867,
+          "pf": 0.67142,
+          "net": -8.768512
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 0.70996,
+          "net": -5.136253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 0.58933,
+          "net": -7.997957
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 0.5681,
+          "net": -8.43492
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 0.56802,
+          "net": -8.437884
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 36150,
+            "pf": 0.659,
+            "passing": 4,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 932,
+            "orders": 11564,
+            "pf": 0.624,
+            "passing": 10,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 782,
+            "orders": 4650,
+            "pf": 0.709,
+            "passing": 0,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 36,
+            "orders": 42,
+            "pf": 0.0
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "fixedFade": {
+      "orders": 3983,
+      "pf": 0.86151,
+      "net": -2.596056,
+      "endMarkedNet": -2.596056,
+      "open": 0,
+      "minuteDrawdown": 7.87275,
+      "fullHours": 551,
+      "hours": {
+        "flat": 435,
+        "negative": 62,
+        "positive": 54
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -2.460164,
+      "maxSymbolUnits": 247.0,
+      "maxTotalUnits": 425.0,
+      "executedByStep": {
+        "1": {
+          "orders": 640,
+          "pf": 0.15099,
+          "net": -1.7656
+        },
+        "2": {
+          "orders": 373,
+          "pf": 0.28293,
+          "net": -0.8668
+        },
+        "3": {
+          "orders": 538,
+          "pf": 0.75865,
+          "net": -0.359815
+        },
+        "5": {
+          "orders": 852,
+          "pf": 0.45228,
+          "net": -2.718738
+        },
+        "10": {
+          "orders": 565,
+          "pf": 0.36458,
+          "net": -2.604597
+        },
+        "25": {
+          "orders": 250,
+          "pf": 0.9297,
+          "net": -0.11189
+        },
+        "50": {
+          "orders": 255,
+          "pf": 2.60719,
+          "net": 1.773938
+        },
+        "75": {
+          "orders": 255,
+          "pf": 2.83668,
+          "net": 2.027241
+        },
+        "100": {
+          "orders": 255,
+          "pf": 2.83937,
+          "net": 2.030205
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 3849,
+        "pf": 0.74662,
+        "net": -0.080907,
+        "endMarkedNet": -0.080907,
+        "open": 0,
+        "minuteDrawdown": 0.15183,
+        "fullHours": 551,
+        "hours": {
+          "flat": 435,
+          "negative": 61,
+          "positive": 55
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.0472,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 638,
+            "pf": 0.13335,
+            "net": -0.043093
+          },
+          "2": {
+            "orders": 369,
+            "pf": 0.22996,
+            "net": -0.017261
+          },
+          "3": {
+            "orders": 532,
+            "pf": 0.60356,
+            "net": -0.011398
+          },
+          "5": {
+            "orders": 830,
+            "pf": 0.41833,
+            "net": -0.041741
+          },
+          "10": {
+            "orders": 535,
+            "pf": 0.31519,
+            "net": -0.048066
+          },
+          "25": {
+            "orders": 231,
+            "pf": 1.17094,
+            "net": 0.00333
+          },
+          "50": {
+            "orders": 238,
+            "pf": 2.24841,
+            "net": 0.023717
+          },
+          "75": {
+            "orders": 238,
+            "pf": 2.41019,
+            "net": 0.026791
+          },
+          "100": {
+            "orders": 238,
+            "pf": 2.41147,
+            "net": 0.026815
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6394,
+          "pf": 0.25382,
+          "net": -10.9922
+        },
+        "2": {
+          "orders": 6203,
+          "pf": 0.41838,
+          "net": -10.306757
+        },
+        "3": {
+          "orders": 6092,
+          "pf": 0.4641,
+          "net": -11.968622
+        },
+        "5": {
+          "orders": 5894,
+          "pf": 0.59713,
+          "net": -11.139114
+        },
+        "10": {
+          "orders": 3804,
+          "pf": 0.88011,
+          "net": -2.631161
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 1.05139,
+          "net": 0.744253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 1.28143,
+          "net": 3.740357
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 1.32363,
+          "net": 4.17732
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 1.32386,
+          "net": 4.180284
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 14,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 927,
+            "orders": 15269,
+            "pf": 0.758,
+            "passing": 16,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 913,
+            "orders": 7299,
+            "pf": 0.974,
+            "passing": 1,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 836,
+            "orders": 3983,
+            "pf": 0.862
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "parallelFade": {
+      "orders": 6276,
+      "pf": 0.90515,
+      "net": -3.155804,
+      "endMarkedNet": -3.155804,
+      "open": 0,
+      "minuteDrawdown": 15.434621,
+      "fullHours": 551,
+      "hours": {
+        "flat": 417,
+        "negative": 69,
+        "positive": 65
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -4.35489,
+      "maxSymbolUnits": 297.0,
+      "maxTotalUnits": 732.0,
+      "executedByStep": {
+        "1": {
+          "orders": 1019,
+          "pf": 0.17158,
+          "net": -2.6506
+        },
+        "2": {
+          "orders": 748,
+          "pf": 0.40829,
+          "net": -1.3188
+        },
+        "3": {
+          "orders": 827,
+          "pf": 0.70404,
+          "net": -0.7945
+        },
+        "5": {
+          "orders": 1356,
+          "pf": 0.66497,
+          "net": -2.478252
+        },
+        "10": {
+          "orders": 789,
+          "pf": 0.78725,
+          "net": -1.015109
+        },
+        "25": {
+          "orders": 382,
+          "pf": 0.75524,
+          "net": -0.945432
+        },
+        "50": {
+          "orders": 385,
+          "pf": 1.59965,
+          "net": 1.824138
+        },
+        "75": {
+          "orders": 385,
+          "pf": 1.69359,
+          "net": 2.109894
+        },
+        "100": {
+          "orders": 385,
+          "pf": 1.69457,
+          "net": 2.112857
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 6144,
+        "pf": 0.80032,
+        "net": -0.078243,
+        "endMarkedNet": -0.078243,
+        "open": 0,
+        "minuteDrawdown": 0.202009,
+        "fullHours": 551,
+        "hours": {
+          "flat": 417,
+          "negative": 69,
+          "positive": 65
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.0472,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 1011,
+            "pf": 0.13295,
+            "net": -0.050728
+          },
+          "2": {
+            "orders": 743,
+            "pf": 0.33796,
+            "net": -0.018769
+          },
+          "3": {
+            "orders": 824,
+            "pf": 0.42852,
+            "net": -0.020612
+          },
+          "5": {
+            "orders": 1353,
+            "pf": 0.42347,
+            "net": -0.048328
+          },
+          "10": {
+            "orders": 752,
+            "pf": 0.72132,
+            "net": -0.018816
+          },
+          "25": {
+            "orders": 363,
+            "pf": 0.95264,
+            "net": -0.0016
+          },
+          "50": {
+            "orders": 366,
+            "pf": 1.90814,
+            "net": 0.025364
+          },
+          "75": {
+            "orders": 366,
+            "pf": 1.98859,
+            "net": 0.027611
+          },
+          "100": {
+            "orders": 366,
+            "pf": 1.98945,
+            "net": 0.027635
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6394,
+          "pf": 0.25382,
+          "net": -10.9922
+        },
+        "2": {
+          "orders": 6203,
+          "pf": 0.41838,
+          "net": -10.306757
+        },
+        "3": {
+          "orders": 6092,
+          "pf": 0.4641,
+          "net": -11.968622
+        },
+        "5": {
+          "orders": 5894,
+          "pf": 0.59713,
+          "net": -11.139114
+        },
+        "10": {
+          "orders": 3804,
+          "pf": 0.88011,
+          "net": -2.631161
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 1.05139,
+          "net": 0.744253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 1.28143,
+          "net": 3.740357
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 1.32363,
+          "net": 4.17732
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 1.32386,
+          "net": 4.180284
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 14,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 927,
+            "orders": 15269,
+            "pf": 0.758,
+            "passing": 16,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 913,
+            "orders": 7299,
+            "pf": 0.974,
+            "passing": 1,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 836,
+            "orders": 3983,
+            "pf": 0.862
+          }
+        ],
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 42,
+            "lanes": [
+              "last 40 PF >= 1.3, per signal+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 930,
+            "orders": 13726,
+            "pf": 0.8,
+            "passing": 9,
+            "lanes": [
+              "last 20 PF >= 1.1, per step+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 918,
+            "orders": 7146,
+            "pf": 0.898,
+            "passing": 6,
+            "lanes": [
+              "last 10 PF >= 1.05, per symbol+side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 865,
+            "orders": 3285,
+            "pf": 0.961
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "adaptiveFade": {
+      "orders": 3983,
+      "pf": 0.86277,
+      "net": -2.579747,
+      "endMarkedNet": -2.579747,
+      "open": 0,
+      "minuteDrawdown": 8.026899,
+      "fullHours": 551,
+      "hours": {
+        "flat": 435,
+        "negative": 62,
+        "positive": 54
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -2.460164,
+      "maxSymbolUnits": 247.0,
+      "maxTotalUnits": 425.0,
+      "executedByStep": {
+        "1": {
+          "orders": 640,
+          "pf": 0.15099,
+          "net": -1.7656
+        },
+        "2": {
+          "orders": 373,
+          "pf": 0.28293,
+          "net": -0.8668
+        },
+        "3": {
+          "orders": 538,
+          "pf": 0.75865,
+          "net": -0.359815
+        },
+        "5": {
+          "orders": 852,
+          "pf": 0.46235,
+          "net": -2.668738
+        },
+        "10": {
+          "orders": 565,
+          "pf": 0.36862,
+          "net": -2.593936
+        },
+        "25": {
+          "orders": 250,
+          "pf": 0.92327,
+          "net": -0.122978
+        },
+        "50": {
+          "orders": 255,
+          "pf": 2.58126,
+          "net": 1.76285
+        },
+        "75": {
+          "orders": 255,
+          "pf": 2.80847,
+          "net": 2.016153
+        },
+        "100": {
+          "orders": 255,
+          "pf": 2.81113,
+          "net": 2.019117
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 3849,
+        "pf": 0.74681,
+        "net": -0.080769,
+        "endMarkedNet": -0.080769,
+        "open": 0,
+        "minuteDrawdown": 0.151595,
+        "fullHours": 551,
+        "hours": {
+          "flat": 435,
+          "negative": 61,
+          "positive": 55
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.0472,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "1": {
+            "orders": 638,
+            "pf": 0.13335,
+            "net": -0.043093
+          },
+          "2": {
+            "orders": 369,
+            "pf": 0.22996,
+            "net": -0.017261
+          },
+          "3": {
+            "orders": 532,
+            "pf": 0.59239,
+            "net": -0.011644
+          },
+          "5": {
+            "orders": 830,
+            "pf": 0.41997,
+            "net": -0.041476
+          },
+          "10": {
+            "orders": 535,
+            "pf": 0.32061,
+            "net": -0.047408
+          },
+          "25": {
+            "orders": 231,
+            "pf": 1.16288,
+            "net": 0.003195
+          },
+          "50": {
+            "orders": 238,
+            "pf": 2.23256,
+            "net": 0.023582
+          },
+          "75": {
+            "orders": 238,
+            "pf": 2.3932,
+            "net": 0.026656
+          },
+          "100": {
+            "orders": 238,
+            "pf": 2.39447,
+            "net": 0.02668
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6394,
+          "pf": 0.25382,
+          "net": -10.9922
+        },
+        "2": {
+          "orders": 6203,
+          "pf": 0.41838,
+          "net": -10.306757
+        },
+        "3": {
+          "orders": 6092,
+          "pf": 0.4641,
+          "net": -11.968622
+        },
+        "5": {
+          "orders": 5894,
+          "pf": 0.59713,
+          "net": -11.139114
+        },
+        "10": {
+          "orders": 3804,
+          "pf": 0.88011,
+          "net": -2.631161
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 1.05139,
+          "net": 0.744253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 1.28143,
+          "net": 3.740357
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 1.32363,
+          "net": 4.17732
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 1.32386,
+          "net": 4.180284
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 14,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 927,
+            "orders": 15269,
+            "pf": 0.758,
+            "passing": 16,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 913,
+            "orders": 7299,
+            "pf": 0.974,
+            "passing": 1,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 836,
+            "orders": 3983,
+            "pf": 0.862
+          }
+        ],
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 0,
+            "lanes": [
+              "auto: 3 windows followed, the best of the last days are the lanes"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 585,
+            "orders": 2004,
+            "pf": 1.497,
+            "passing": 2,
+            "lanes": [
+              "last 20 PF >= 1.05, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 180,
+            "orders": 790,
+            "pf": 2.165,
+            "passing": 1,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 36,
+            "orders": 40,
+            "pf": 1.304
+          }
+        ]
+      ],
+      "sets": 936
+    },
+    "wideFade": {
+      "orders": 765,
+      "pf": 2.76108,
+      "net": 5.831383,
+      "endMarkedNet": 5.831383,
+      "open": 0,
+      "minuteDrawdown": 2.79432,
+      "fullHours": 551,
+      "hours": {
+        "flat": 482,
+        "positive": 31,
+        "negative": 38
+      },
+      "firstPartialNet": 0.0,
+      "worstHour": -1.217356,
+      "maxSymbolUnits": 72.0,
+      "maxTotalUnits": 210.0,
+      "executedByStep": {
+        "50": {
+          "orders": 255,
+          "pf": 2.60719,
+          "net": 1.773938
+        },
+        "75": {
+          "orders": 255,
+          "pf": 2.83668,
+          "net": 2.027241
+        },
+        "100": {
+          "orders": 255,
+          "pf": 2.83937,
+          "net": 2.030205
+        }
+      },
+      "oneUnitPerSymbol": {
+        "orders": 612,
+        "pf": 2.16258,
+        "net": 0.154499,
+        "endMarkedNet": 0.154499,
+        "open": 0,
+        "minuteDrawdown": 0.11057,
+        "fullHours": 551,
+        "hours": {
+          "flat": 483,
+          "positive": 31,
+          "negative": 37
+        },
+        "firstPartialNet": 0.0,
+        "worstHour": -0.024927,
+        "maxSymbolUnits": 1.0,
+        "maxTotalUnits": 6.0,
+        "executedByStep": {
+          "50": {
+            "orders": 204,
+            "pf": 2.09048,
+            "net": 0.048306
+          },
+          "75": {
+            "orders": 204,
+            "pf": 2.19863,
+            "net": 0.053097
+          },
+          "100": {
+            "orders": 204,
+            "pf": 2.19863,
+            "net": 0.053097
+          }
+        }
+      },
+      "paperByStep": {
+        "1": {
+          "orders": 6394,
+          "pf": 0.25382,
+          "net": -10.9922
+        },
+        "2": {
+          "orders": 6203,
+          "pf": 0.41838,
+          "net": -10.306757
+        },
+        "3": {
+          "orders": 6092,
+          "pf": 0.4641,
+          "net": -11.968622
+        },
+        "5": {
+          "orders": 5894,
+          "pf": 0.59713,
+          "net": -11.139114
+        },
+        "10": {
+          "orders": 3804,
+          "pf": 0.88011,
+          "net": -2.631161
+        },
+        "25": {
+          "orders": 1830,
+          "pf": 1.05139,
+          "net": 0.744253
+        },
+        "50": {
+          "orders": 1774,
+          "pf": 1.28143,
+          "net": 3.740357
+        },
+        "75": {
+          "orders": 1774,
+          "pf": 1.32363,
+          "net": 4.17732
+        },
+        "100": {
+          "orders": 1774,
+          "pf": 1.32386,
+          "net": 4.180284
+        }
+      },
+      "paths": [
+        [
+          {
+            "stage": "base",
+            "sets": 936,
+            "orders": 35539,
+            "pf": 0.784,
+            "passing": 14,
+            "lanes": [
+              "last 80 PF >= 1.2, per step+side"
+            ]
+          },
+          {
+            "stage": "main",
+            "sets": 927,
+            "orders": 15269,
+            "pf": 0.758,
+            "passing": 16,
+            "lanes": [
+              "last 20 PF >= 1.05, pause 2, next 3, per exit+side"
+            ]
+          },
+          {
+            "stage": "real",
+            "sets": 913,
+            "orders": 7299,
+            "pf": 0.974,
+            "passing": 1,
+            "lanes": [
+              "last 10 PF >= 1.01, per side"
+            ]
+          },
+          {
+            "stage": "exec",
+            "sets": 135,
+            "orders": 765,
+            "pf": 2.761
+          }
+        ]
+      ],
+      "sets": 936
+    }
+  }
+}
