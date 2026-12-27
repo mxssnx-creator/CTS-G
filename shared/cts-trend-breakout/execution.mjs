@@ -1,3 +1,4 @@
+import {CoreResults} from './core-results.mjs'
 import { initialRelate, multiplier, settleRelate } from './relate.mjs'
 import { trails, TrailSelector } from './trailing.mjs'
 import { SettledPolicy, methods } from './settled.mjs'
@@ -368,6 +369,7 @@ export class ExecutionPipeline {
   #edge
   #steps
   #pause
+  #core
   #relate
   #trail
   constructor(policy, edge = { minSamples: 12, minPf: 1.1 }) {
@@ -375,6 +377,7 @@ export class ExecutionPipeline {
     if (!Array.isArray(steps) || steps.length !== 4 || steps[0] !== 0 ||
         Array.from(steps).some((v,i) => !Number.isFinite(v) || (i && v < steps[i-1])))
       throw Error('Expected four nondecreasing floor increments starting at zero')
+    this.#core=policy.coreResults ? {...policy.coreResults} : null
     this.#pause = policy.pause !== false
     this.#steps = [...steps]
     this.#relate = policy.sizing === 'relate' || policy.relate === true
@@ -388,16 +391,19 @@ export class ExecutionPipeline {
     if (!(Number.isFinite(volume) && volume > 0 && volume <= Number.MAX_VALUE / 2))
       throw Error('Invalid volume')
     if (!this.#books.has(key)) this.#books.set(key,
-      { floor, book: new StageBook(this.#steps.map(step => floor + step), this.#edge, { relate: this.#relate, pause: this.#pause }), selector: new TrailSelector() })
+      { floor, recovery:initialRelate, core:this.#core && new CoreResults({minBase:floor,minMain:floor+this.#steps[1],...this.#core}), book: new StageBook(this.#steps.map(step => floor + step), this.#edge, { relate: this.#relate && !this.#core, pause: this.#pause }), selector: new TrailSelector() })
     const state = this.#books.get(key)
     if (state.floor !== floor) throw Error('Use a new set after a floor change')
     const id = ++this.#id
     const counts = state.book.open(id)
-    const relateFactor = state.book.relateFactor(id)
+    const core=state.core?.open(id,counts)
+    const admitted=core ? core.accepted : counts[3]>0
+    const step=state.recovery.losses
+    const relateFactor = core && this.#relate ? multiplier(state.recovery.plan,step) : state.book.relateFactor(id)
     const trailing = this.#trail === 'auto' ? state.selector.choose() : this.#trail
-    this.#positions.set(id, { state, trailing, admitted: counts[3] > 0 })
-    const intent = this.#mirror.admit({ id, meta, floor: floor + this.#steps[3], volume, context, relateFactor, validated: counts[3] > 0 })
-    return { id, counts, relateFactor, trailing, intent: intent && Object.freeze({
+    this.#positions.set(id, { state, trailing, admitted, step, relateFactor })
+    const intent = this.#mirror.admit({ id, meta, floor: floor + this.#steps[core?1:3], volume, context, relateFactor, validated: admitted })
+    return { id, counts, ...(core?{core}:{}), relateFactor, trailing, intent: intent && Object.freeze({
       ...intent, relateFactor, trailing, sizing: this.#relate ? 'relate+' + intent.sizing : intent.sizing }) }
   }
   settleBatch(closes) {
@@ -416,6 +422,8 @@ export class ExecutionPipeline {
       const row = this.#positions.get(id)
       if (!row) continue
       if (results && this.#trail === 'auto') row.state.selector.settle(results)
+      if(row.state.core && row.admitted && this.#relate)row.state.recovery=settleRelate(row.state.recovery,row.step,net,row.relateFactor)
+      row.state.core?.close(id,original)
       row.state.book.close(id, original, net)
       this.#positions.delete(id)
     }
