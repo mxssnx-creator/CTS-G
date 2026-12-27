@@ -136,6 +136,12 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
     return raw
 
 
+def capped_ratio(book: Dict[str, Any], step: float, cost: float) -> float:
+    """The book's stop in targets, narrowed to its `stop_cap` (price fraction)."""
+    cap = book.get("stop_cap")
+    return min(book["ratio"], cap / (cost * (1 + step))) if cap else book["ratio"]
+
+
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
             tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
@@ -154,9 +160,15 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                 cache[(sym, lane)] = ls
         kind = book.get("signal")
         screen = book.get("screen")  # (source, name, mode, side): one screened config
-        inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}",) if screen else book.get("inds") or INDICATIONS
+        inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}#{book['ratio']:g}{book['trail']}",) if screen else book.get("inds") or INDICATIONS
+        only_sets = book.get("only")
+        if only_sets and not kind:
+            inds = tuple(i for i in inds if any(n.startswith(f"{i}@") for n in only_sets))
         for ind in inds:
-            if "+" in ind:  # signals() reads the lane's cache first
+            if screen:
+                if screen[0] == "own" and "+" in screen[1]:
+                    ls.lanes[lane]._cache[f"sig:{screen[1]}"] = _combo(ls.lanes[lane], screen[1])
+            elif "+" in ind:  # signals() reads the lane's cache first
                 ls.lanes[lane]._cache[f"sig:{ind}"] = _combo(ls.lanes[lane], ind)
             modes = ("follow",) if kind else ("follow", "fade")
             if screen:
@@ -169,7 +181,13 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                         d = d * way
                     else:
                         import screen_book
-                        idx, d = screen_book.edges(sym, b, source, name, lane)
+                        key = (sym, "screen", source, name, lane)  # several exits share one signal
+                        got = None if cache is None else cache.get(key)
+                        if got is None:
+                            got = screen_book.edges(sym, b, source, name, lane)
+                            if cache is not None:
+                                cache[key] = got
+                        idx, d = got
                         d = d * way
                     idx, d = idx[d == only], d[d == only].astype(np.int8)
                 elif kind:
@@ -179,9 +197,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                     idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
                     trail = book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"
-                    spec = sc.exit_grid(lane, (step,), (book["ratio"],), (trail,), 1)
+                    ratio = capped_ratio(book, step, cost)
+                    spec = sc.exit_grid(lane, (step,), (ratio,), (trail,), 1)
                     if book.get("hold"):
-                        spec = [sc.ExitSpec(step, book["ratio"], trail, book["hold"])]
+                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"])]
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -209,6 +228,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         closed = sorted((x, n) for _, _, x, n, _ in got if x is not None)
         ex = np.array([x for x, _ in closed], dtype=np.int64)
         net = np.array([n for _, n in closed], dtype=np.float64)
+        if only_sets and f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}" not in only_sets:
+            continue
         if tape is not None:
             name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
             tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
@@ -228,7 +249,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             if ok:
                 out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
-                            "lane": lane, "ratio": book["ratio"],
+                            "lane": lane, "ratio": capped_ratio(book, step, cost),
                             "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]

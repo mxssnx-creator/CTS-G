@@ -680,9 +680,15 @@ def screen_books() -> None:
     import core_lane
     import screen_book
     books = screen_book.books(0.001)
-    check("the screened configs stay at TP steps 2 and 3 with stops up to 4 %", len(books) == 11
-          and {b["steps"][0] for b in books} == {2, 3}
-          and all(sc.ExitSpec(b["steps"][0], b["ratio"], "off", b["hold"]).fracs(0.001)[1] <= 0.04 + 1e-9 for b in books))
+    check("the screened configs stay up to TP step 6 with stops up to 2.5 %", len(books) > 100
+          and max(b["steps"][0] for b in books) <= 6
+          and all(b["trail"] == "off" or b["steps"][0] >= 4 for b in books)
+          and all(sc.ExitSpec(b["steps"][0], lane_book.capped_ratio(b, b["steps"][0], 0.001), "off", b["hold"]).fracs(0.001)[1]
+              <= 0.025 + 1e-9 for b in books))
+    kept = screen_book.kept_books()
+    check("the kept former Sets all belong to a book, without Axis, Block and Relate",
+          sum(len(b["only"]) for b in kept) == len(screen_book.KEPT) > 0
+          and not any(b["axis"] or b["block"] or b["relate"] for b in kept))
     rng = np.random.default_rng(7)
     n = 5000
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.002, n)))
@@ -701,7 +707,9 @@ def screen_books() -> None:
     r = core_lane.LaneRunner(None, lambda *_: None)
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "axis": True, "block": True}}, 0.001)
     check("the screened configs run alone, without Axis, Block and Relate",
-          len(r.books) == 11 and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
+          len(r.books) == len(books) and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
+    every = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"]) for b in books]
+    check("every screened exit has a Set name of its own", len(set(map(str, every))) == len(books))
     check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
           and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 

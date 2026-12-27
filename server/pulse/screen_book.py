@@ -1,14 +1,15 @@
-"""Lowest TP steps (2 and 3) with indications screened from this engine and from
-`main` (indication_lib, signal_sources), 2026-12-27.
+"""Screened configs (TP steps up to 6) and the kept Sets of the former lanes.
 
-Screen: 30 coins, 1-minute candles, the 20 days before the test, cost 0.1 %.
-Stage window (Base, the last 3 closes of a config over all coins at PF 0.8)
-chosen on the same days. Test, three unseen days, stops capped at 4 %: PF about
-1.7, 80 % of the hours with a closed order positive. Three days are a small
-sample, and at these stops one loss costs 15 to 20 wins.
+Screen of 2026-12-27: indications of this engine and of `main` (indication_lib,
+signal_sources) on 30 coins and 1-minute candles, 20 days before the test, cost
+0.1 %, both halves PF >= 1.2 per config. No stage window: the most orders at a
+screen PF of 1.28 / 1.42. Stops up to 2.5 %; 3 test days: PF about 1.2
+(with the kept former Sets 1.1), nothing left at 0.1 % extra cost.
 """
 from __future__ import annotations
 
+import json
+import os
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -16,34 +17,43 @@ import numpy as np
 import strategy_core as sc
 
 HOLD = 240            # minutes
-STOP_CAP = 0.04       # widest stop, as price fraction
-WINDOWS = ((3, 0.8),)
+STOP_CAP = 0.025      # widest stop, as price fraction (screened and kept configs)
 OWN_CONFIRM = (5, 15, 60)
-# (source, name, lane, mode +1 follow / -1 fade, TP step, stop in targets, side)
-CONFIGS = (
-    ("lib", "ker_n55_t5", 5, -1, 3, 16.0, 1),
-    ("src", "rsi-momentum:short", 15, 1, 3, 16.0, -1),
-    ("src", "trend-eff:long", 5, -1, 3, 16.0, 1),
-    ("own", "active-strong", 5, -1, 2, 16.0, 1),
-    ("lib", "trendflag_n8_t15", 15, 1, 2, 16.0, 1),
-    ("lib", "emax_n55_t15", 15, -1, 3, 16.0, 1),
-    ("own", "laguerre", 15, -1, 2, 5.0, -1),
-    ("own", "active-strong", 15, -1, 3, 16.0, -1),
-    ("own", "laguerre", 5, 1, 3, 16.0, 1),
-    ("src", "rsi-momentum:long", 5, -1, 3, 5.0, 1),
-    ("src", "trend-reversal-confluence:long", 5, -1, 3, 5.0, -1),
-)
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name: str) -> list:
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+# [source, name, lane, mode +1 follow / -1 fade, TP step, stop in targets, side, trail]
+CONFIGS = _load("screen_configs.json")
+# [book, set]: the Sets of the former lanes that stay (executed PF >= 1.2 in both
+# halves of the 13 days before the test, at least 10 trades each)
+KEPT = _load("kept_configs.json")
 # closed timeframe states per (coin, signal): {bar close time: -1 / 0 / 1}
 _STATES: Dict[Tuple[str, str], Dict[int, int]] = {}
 
 
 def books(cost: float) -> List[Dict[str, Any]]:
     out = []
-    for source, name, lane, mode, step, ratio, side in CONFIGS:
-        ratio = min(ratio, STOP_CAP / (cost * (1 + step)))
-        out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": "off",
-                    "hold": HOLD, "confirm": OWN_CONFIRM if source == "own" else (), "windows": WINDOWS,
-                    "after_loss": False, "min": WINDOWS[0][0], "axis": False, "block": False, "relate": False})
+    for source, name, lane, mode, step, ratio, side, trail in CONFIGS:
+        out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": trail,
+                    "hold": HOLD, "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
+                    "after_loss": False, "min": 0, "axis": False, "block": False, "relate": False})
+    return out
+
+
+def kept_books() -> List[Dict[str, Any]]:
+    """The former lanes, narrowed to their kept Sets, without Axis, Block and Relate."""
+    import lane_book
+    former = (list(lane_book.BOOKS) + list(lane_book.MICRO_LOW) + list(lane_book.SIGNAL_BOOKS) + [lane_book.LIVE_LOW])
+    out = []
+    for i, book in enumerate(former):
+        only = frozenset(name for n, name in KEPT if n == i)
+        if only:
+            out.append({**book, "only": only, "stop_cap": STOP_CAP, "axis": False, "block": False, "relate": False})
     return out
 
 

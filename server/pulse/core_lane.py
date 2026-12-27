@@ -62,8 +62,10 @@ class LaneRunner:
                       + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
-        if cfg.get("screen"):  # screened TP 2/3 configs: tested without Axis, Block and Relate
+        if cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
             self.books += screen_book.books(cost)
+        if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
+            self.books += screen_book.kept_books()
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
