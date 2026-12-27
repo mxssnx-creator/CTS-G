@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs'
 import {parse,replay} from './replay.mjs'
 // node run.mjs sim_orders.csv micro_events.csv 2026-11-15T17:00Z 504 1008 > report.json
-const [core,micro,epoch,lo,hi]=process.argv.slice(2)
+const [core,micro,epoch,lo,hi,slots="8",microCap="4"]=process.argv.slice(2)
 if(!epoch?.endsWith('Z')||!Number.isFinite(Date.parse(epoch))) throw Error('UTC epoch required')
 const events=parse(readFileSync(core,'utf8'),readFileSync(micro,'utf8'),epoch)
 const variants=['maximum','core','rolling','pause','defensive'].map(mode=>{
-  const {hours,trades,...stats}=replay(events,+lo,+hi,mode)
+  const {hours,trades,...stats}=replay(events,+lo,+hi,mode,{slots:+slots,microSlots:+microCap})
   const profiles={}
   for(const t of trades){
     const h=hours[Math.ceil(t.exit/60)-1-Number(lo)]
