@@ -4,7 +4,7 @@ import { grids, StageBook, replayStages } from './progression.mjs'
 import { rangeProfiles } from './adaptive.mjs'
 
 test('exact signed grids, one zero identity and two final windows', () => {
-  assert.deepEqual(grids.map(g => new Set(g.map(p => p.id)).size), [1590, 954, 954, 2])
+  assert.deepEqual(grids.map(g => new Set(g.map(p => p.id)).size), [3990, 2394, 2394, 2])
   assert.deepEqual(grids[3].map(p => p.long), [12, 24])
   assert.deepEqual([...new Set(grids[0].map(p => p.short))], [0, 4, 8, 12, -4, -8])
   assert.equal(new Set(rangeProfiles.map(p => p.id)).size, 6)
@@ -43,14 +43,14 @@ test('compressed histories agree with a disjoint independent reference, includin
       const ok = [p.last, p.short, p.long].every(n => {
         if (!n) return true
         const part = history.slice(offset, offset += Math.abs(n)).map(x => x * Math.sign(n))
-        if (p.type === 'Pause' && offset === Math.abs(p.last) && n === p.last)
+        if (p.type !== 'Last' && offset === Math.abs(p.last) && n === p.last)
           return part.length === Math.abs(n)
         const g = part.reduce((s, x) => s + Math.max(x, 0), 0)
         const l = part.reduce((s, x) => s + Math.max(-x, 0), 0)
         return part.length === Math.abs(n) && g > l && g >= 1.05 * l
       })
       if (ok) {
-        if (p.type === 'Pause') {
+        if (p.type !== 'Last') {
           const sign = Math.sign(p.last)
           let run = 0
           while (history[run] * sign > 0) run++
@@ -60,8 +60,8 @@ test('compressed histories agree with a disjoint independent reference, includin
           }
           if (blocked.get(p.id)) {
             blocked.set(p.id,blocked.get(p.id)-1)
-            continue
-          }
+            if (p.type === 'Pause') continue
+          } else if (p.type === 'Next') continue
         }
         expected++
         admitted.set(p.id, [net, ...(admitted.get(p.id) ?? [])].slice(0, 42))
@@ -94,7 +94,7 @@ test('Pause covers every signed length and every long/short pair exactly once ou
     const ids = group.filter(x => x.type === 'Pause').map(x => x.id)
     if (depth === 3) { assert.deepEqual(ids, []); continue }
     const pairs = originalGrids[depth].filter(x => x.last === 0)
-    assert.deepEqual(ids, pairs.flatMap(p => [1,2,3,4,-1,-2,-3,-4].flatMap(n =>
+    assert.deepEqual(ids, pairs.flatMap(p => [1,2,3,4,5,6,-1,-2,-3,-4,-5,-6].flatMap(n =>
       ['', '/2','/3','/4','/5'].map(suffix => 'Pause/' + [p.long,p.short,n].join('/') + suffix))))
   }
 })
@@ -105,7 +105,7 @@ test('Pause veto uses only the newest streak, reserves its window and never reve
     matchGrid(grids[0], values.length, i => values[i], 1.05, (p,g,l) => out.set(p.id,[g,l]))
     return out
   }
-  for (const sign of [-1, 1]) for (let n = 1; n <= 4; n++) {
+  for (const sign of [-1, 1]) for (let n = 1; n <= 6; n++) {
     const id = 'Pause/10/-4/' + sign * n
     const a = [...Array(n).fill(sign * 100), ...Array(4).fill(-1), ...Array(10).fill(2)]
     assert.equal(accepted(a).has(id), false)
@@ -192,4 +192,19 @@ test('interrupted runs rearm independently and invalid windows consume no pause 
   b.open(35);b.close(35,1)
   for(let i=36;i<=39;i++) b.open(i)
   assert.deepEqual(b.inspect(path).pending,[39])
+})
+
+test('Next and Pause are complementary per sign, trigger, duration and parent',()=>{
+  for (const group of grids.slice(0,3)) for(const sign of [-1,1]) {
+    let clock=new Map()
+    for(let i=1;i<=7;i++){
+      const ids=new Set()
+      clock=matchGrid(group,20,j=>j<6?sign:3,1.05,p=>ids.add(p.id),clock,1)
+      for(let n=1;n<=6;n++) for(let d=1;d<=5;d++){
+        const key=(group===grids[0]?'10':'0')+'/0/'+sign*n+(d===1?'':'/'+d)
+        assert.equal(ids.has('Next/'+key),i<=d)
+        assert.equal(ids.has('Pause/'+key),i>d)
+      }
+    }
+  }
 })
