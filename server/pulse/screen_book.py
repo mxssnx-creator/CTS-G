@@ -3,13 +3,15 @@
 Screen of 2026-12-27: indications of this engine and of `main` (indication_lib,
 signal_sources) on 30 coins and 1-minute candles, 20 days before the test, cost
 0.1 %, both halves PF >= 1.2 per config. No stage window: the most orders at a
-Each TP step has its own widest stop, 0.7 to 1.0 % (scanned 0.4 to 1.5 %).
-Warning: picked on one half of the screen days, no step held on the other half.
+Stops up to 2.5 %. Engine replay of 3 test days with laneBook.breadthMax 0.5:
+PF 1.25, 1.04 at 0.05 % extra cost. A stop of its own per TP step (0.4 to 1.5 %
+scanned) read 0.99, so it is not used.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -17,7 +19,7 @@ import numpy as np
 import strategy_core as sc
 
 HOLD = 240            # minutes
-STOP_CAP = 0.015      # widest stop, as price fraction; each TP step has its own below it
+STOP_CAP = 0.025      # widest stop, as price fraction (screened and kept configs)
 OWN_CONFIRM = (5, 15, 60)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -32,6 +34,26 @@ CONFIGS = _load("screen_configs.json")
 # [book, set, stop]: the Sets of the former lanes that stay (executed PF >= 1.2 in both
 # halves of the 13 days before the test, at least 10 trades each)
 KEPT = _load("kept_configs.json")
+# Top: the 11 screened configs that performed first. Their Sets trade with
+# TOP_MULT times the normal order, and their own loss guard (group "top").
+TOP_MULT = 4.0
+TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
+_SET = re.compile(r"^x:(lib|src|own):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+
+
+def top_key(set_name: str) -> Any:
+    """(source, name, lane, mode, step, side) of a screened Set name, or None."""
+    m = _SET.match(set_name)
+    if not m:
+        return None
+    src, name, lane, way, step, side = m.groups()
+    return (src, name, int(lane), 1 if way == "follow" else -1, int(step), 1 if side == "L" else -1)
+
+
+def is_top(set_name: str) -> bool:
+    return top_key(set_name) in TOP
+
+
 # closed timeframe states per (coin, signal): {bar close time: -1 / 0 / 1}
 _STATES: Dict[Tuple[str, str], Dict[int, int]] = {}
 

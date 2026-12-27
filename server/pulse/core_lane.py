@@ -153,6 +153,11 @@ class LaneRunner:
                 if self.flags["axis"] and "nets" in r:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
             self._block(due, per_book, blocks, now)
+            for c in due:  # Top: a larger order on the performing screened Sets
+                if screen_book.is_top(c.set.id[len(PREFIX):]):
+                    key = (c.symbol, c.set.id)
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (mult * screen_book.TOP_MULT, level)
             self._due = due
             self.stats.update(coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
@@ -215,7 +220,7 @@ class LaneRunner:
         """The groups ("lane", "micro") whose live results of the last 24 h read
         under the guard PF: no new entries until they age out."""
         held = set()
-        for group in ("lane", "micro", "screen"):
+        for group in ("lane", "micro", "screen", "top"):
             nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
                     and group_of(c[1]) == group]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
@@ -230,7 +235,7 @@ class LaneRunner:
 def group_of(set_id: str) -> str:
     """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
     if set_id.startswith(PREFIX + "x:"):
-        return "screen"
+        return "top" if screen_book.is_top(set_id[len(PREFIX):]) else "screen"
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 

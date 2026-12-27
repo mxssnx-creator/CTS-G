@@ -680,11 +680,11 @@ def screen_books() -> None:
     import core_lane
     import screen_book
     books = screen_book.books(0.001)
-    check("the screened configs stay with stops up to 1.5 %", len(books) > 40
+    check("the screened configs stay with stops up to 2.5 %", len(books) > 40
           and max(b["steps"][0] for b in books) <= 12
           and all(b["trail"] == "off" or b["steps"][0] >= 4 for b in books)
           and all(sc.ExitSpec(b["steps"][0], lane_book.capped_ratio(b, b["steps"][0], 0.001), "off", b["hold"]).fracs(0.001)[1]
-              <= 0.015 + 1e-9 for b in books))
+              <= 0.025 + 1e-9 for b in books))
     kept = screen_book.kept_books()
     check("the kept former Sets all belong to a book, without Axis, Block and Relate",
           sum(len(b["only"]) for b in kept) == len(screen_book.KEPT) > 0
@@ -716,6 +716,12 @@ def screen_books() -> None:
     check("an entry that runs with most coins is skipped, one against them is not",
           lane_book.crowded(0.8, 1, 0.5) and not lane_book.crowded(0.8, -1, 0.5)
           and lane_book.crowded(0.2, -1, 0.5) and not lane_book.crowded(0.8, 1, 0.0))
+    top = "x:lib:ker_n55_t5#16.0off@5m:fade|s3|L"
+    check("the Top Sets are the 11 first performers, by their own key, not their stop",
+          screen_book.is_top(top) and screen_book.is_top(top.replace("16.0off", "5.0only"))
+          and not screen_book.is_top(top.replace("fade", "follow"))
+          and len(screen_book.TOP) == 11 and screen_book.TOP_MULT == 4.0)
+    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top) == "top")
     check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
           and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 
