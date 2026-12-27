@@ -1,7 +1,11 @@
 // Offline only. Input: CTS-G sim_orders.csv and micro_events.csv (UTC).
 // Net values use percent points of fixed notional. Eight shared slots.
 export const defaults = Object.freeze({mode:'maximum', slots:8, microSlots:4, microWeight:0.25})
-export function replay(events, start, end, mode=defaults.mode) {
+export function replay(events, start, end, mode=defaults.mode, limits=defaults) {
+  const {slots,microSlots}=limits
+  if(!Number.isInteger(slots)||slots<1||slots>32||!Number.isInteger(microSlots)||
+     microSlots<0||microSlots>Math.min(16,slots)) throw Error('invalid replay capacity')
+  let microOpen=0
   if (!['maximum','rolling','pause','defensive','core'].includes(mode)) throw Error('unknown mode')
   if (!(Number.isInteger(start)&&Number.isInteger(end)&&end>start)) throw Error('invalid hours')
   const hours=Array.from({length:end-start},(_,i)=>({hour:start+i,count:0,net:0,stress:0}))
@@ -16,6 +20,7 @@ export function replay(events, start, end, mode=defaults.mode) {
       history.set(key,h)
       if(!a.size) continue
       open.delete(a.s)
+      if(a.micro) microOpen--
       const hour=hours[Math.ceil(a.x/60)-1-start]
       if(!hour) continue
       const v=a.v*a.size, stress=v-0.05*a.f*a.size
@@ -41,12 +46,13 @@ export function replay(events, start, end, mode=defaults.mode) {
     const prev=hours[Math.floor(a.t/60)-start-1]
     const weak=prev && prev.net<0
     const avoid=(mode==='pause'&&weak)||(mode==='core'&&a.micro)
-    const allowed=a.t>=start*60&&!avoid&&!open.has(a.s)&&open.size<8&&
-      (!a.micro||[...open.values()].filter(Boolean).length<4)
+    const allowed=a.t>=start*60&&!avoid&&!open.has(a.s)&&open.size<slots&&
+      (!a.micro||microOpen<microSlots)
     let size=0
     if(allowed) {
       open.set(a.s,a.micro)
-      size=(a.micro?0.25:1)/8
+      if(a.micro) microOpen++
+      size=(a.micro?defaults.microWeight:1)/slots
       if(mode==='rolling'&&!strong) size*=0.25
       if(mode==='defensive'&&weak) size*=0.25
     }
@@ -56,7 +62,7 @@ export function replay(events, start, end, mode=defaults.mode) {
   }
   settle(end*60)
   const ratio=(g,l)=>l?g/l:null
-  return {mode,orders:trades.length,unresolved:open.size,positive:hours.filter(h=>h.net>0).length,
+  return {mode,slots,microSlots,orders:trades.length,unresolved:open.size,positive:hours.filter(h=>h.net>0).length,
     negative:hours.filter(h=>h.net<0).length,idle:hours.filter(h=>!h.count).length,
     pf:ratio(gross,loss),stressPF:ratio(sg,sl),net:eq,drawdown:dd,hours,trades}
 }
