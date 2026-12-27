@@ -662,7 +662,7 @@ function SettingsPage() {
           {section === "sets" && (
             <Card
               title="Hold time per step"
-              hint="Hold time on: positions leave on a time exit of their own. Auto Mode picks it for every Set (pack × range × step, trailing pair) from that Set's own last orders (as many as it has, at most the limit); a step with its manual hold on keeps the manual value. Steps 1–5: 1–50 min; steps 6–12: 30–350 min. Replay and live use the same hold."
+              hint="Hold time on: positions leave on a time exit of their own. Auto Mode picks it for every Set (pack × range × step, trailing pair) from that Set's own last orders (as many as it has, at most the limit); a step with its manual hold on keeps the manual value. Steps 1–5 allow 5–50 minutes and steps 6–12 allow 5–350 minutes. Replay and live use the same hold."
             >
               <Grid>
                 <Toggle label="Hold time" on={overlay.holdEnabled !== false} onChange={(v) => patch("holdEnabled", v)} />
@@ -689,7 +689,7 @@ function SettingsPage() {
               <div className="grid gap-2 sm:grid-cols-2" data-testid="step-hold">
                 {Array.from({ length: 12 }, (_, i) => {
                   const step = i + 1;
-                  const [lo, hi] = step <= 5 ? [1, 50] : [30, 350];
+                  const [lo, hi] = step <= 5 ? [5, 50] : [5, 350];
                   const on = overlay.stepHoldOn?.[i] === true;
                   const raw = Number(overlay.stepHoldMin?.[i] ?? lo);
                   const minutes = Math.max(lo, Math.min(hi, Math.round(raw)));
@@ -1431,7 +1431,7 @@ function SettingsPage() {
                     <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={.5} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
                     <Num label="Policy stack ceiling" value={cfg.maxStack} min={1} max={8} step={.25} hint="Parallel policies share a total 8× ceiling, including Block and DCA." onChange={maxStack => update({ maxStack })} />
                     <Num label="Minimum return PF" value={cfg.minPf} min={1.01} max={10} step={.01} onChange={minPf => update({ minPf })} />
-                    <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={250} step={1} onChange={lastN => update({ lastN })} />
+                    <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={1000} step={1} onChange={lastN => update({ lastN })} />
                     <Num label="Minimum parent closes" value={cfg.minTrades} min={60} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
                     <label className="text-sm">Relation combination<select className="mt-1 block w-full rounded border p-2" value={cfg.mode} onChange={e => update({ mode: e.target.value === "additive" ? "additive" : "shared" })}><option value="shared">Shared average</option><option value="additive">Additive</option></select></label>
                     {RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
@@ -2370,7 +2370,7 @@ function SettingsPage() {
                 <Num label="Cycle s" value={overlay.scanS} min={0.2} max={8} step={0.05} onChange={(v) => patch("scanS", v)} />
                 <Num label="Cooldown s" value={overlay.cooldownS} min={0} max={60} step={1} onChange={(v) => patch("cooldownS", v)} />
                 <Num label="Stagger s" value={overlay.staggerS} min={0.05} max={5} step={0.01} onChange={(v) => patch("staggerS", v)} />
-                <Num label="Max hold s" value={overlay.timeStopS} min={60} max={21600} step={60} hint="hard cap 6h" onChange={(v) => patch("timeStopS", v)} />
+                <Num label="Max hold s" value={overlay.timeStopS} min={300} max={21600} step={60} hint="hard cap 6h" onChange={(v) => patch("timeStopS", v)} />
                 <Num label="Scratch s" value={overlay.scratchS} min={20} max={1800} step={5} onChange={(v) => patch("scratchS", v)} />
                 <Num label="Scratch min %" value={overlay.scratchMinPct} min={0.05} max={1} step={0.01} onChange={(v) => patch("scratchMinPct", v)} />
               </Grid>
@@ -2956,7 +2956,7 @@ function IndicationConfigEditor({
               </select>
             </label>
             <CsvField label="Hold limit (minutes)" value={e.holdMinutes === undefined ? "" : String(e.holdMinutes)}
-              hint="1–720, blank uses the Set's hold settings" onCommit={(text) => set(i, { holdMinutes: Number(text) })} />
+              hint="5–720, blank uses the Set's hold settings" onCommit={(text) => set(i, { holdMinutes: Number(text) })} />
             <CsvField label="Relations" value={e.relations.join(", ")} hint="empty = none; trend T5 / B15 / M30; RSI regime RS5 / rs5 (dip); drawdown DR240 / dr240; recovery RC240 / rc240; VWAP VW240 / vw240; past PR480 / YD1440; average MA60 / ma60; I inverts. Upper case with the direction, lower case against it." onCommit={(t) => set(i, { relations: t.split(",").map((x) => x.trim()) })} />
             <CsvField label="SL ratios" value={e.slRatios.join(", ")} hint="0.25–3.5" onCommit={(t) => set(i, { slRatios: t.split(/[,;\s]+/).map(Number) })} />
             <Slider label="TP step from" value={e.stepMin} min={TP_STEP_MIN} max={TP_STEP_MAX} step={1} hint={`${tpPctOfStep(e.stepMin).toFixed(1)}%`} onChange={(v) => set(i, { stepMin: v, stepMax: Math.max(v, e.stepMax) })} />

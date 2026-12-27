@@ -13,7 +13,7 @@ export function qualify({tape, floor, cost, ...meta}) {
   const weights = tape.map(()=>0), paths = new Map()
   batch(tape,[0,0,Infinity],cost,floor,{...policies.edge,trace:true,onLane:(ids,w)=>{
     for (const i of ids) weights[i] += w
-    if (ids.length <= 12) return
+    if (ids.length <= 60) return
     const key = ids.join(',')
     paths.set(key,(paths.get(key) ?? 0)+w)
   }})

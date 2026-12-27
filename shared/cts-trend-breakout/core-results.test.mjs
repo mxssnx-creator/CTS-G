@@ -14,16 +14,17 @@ test('core uses prior unique admissions, never final path volume',()=>{
  }
  assert.equal(monitor.open(7,[1,0,1,1]).accepted,false)
 })
-test('core can qualify before Final while a new lane starts cold',()=>{
+test('Core requires 20 executed closes after Final and isolates lanes',()=>{
  const engine=new ExecutionPipeline({check:'reference',sizing:'unit',coreResults:{baseN:2,mainN:2}},null)
  const meta={set:'z',lane:'alpha',side:'long',family:'f',range:'r',symbol:'BTC-USDT',mode:'replay'}
- for(let i=0;i<=14;i++){
+ for(let i=0;i<=42;i++){
    const r=engine.open(meta,1.05)
-   if(i===14){assert.equal(r.counts[3],0);assert.ok(r.intent)}
+   if(i<42)assert.equal(r.intent,null)
+   else {assert.equal(r.core.executed.closed,20);assert.ok(r.intent)}
    if(r.intent)engine.cancelUnfilled(r.id)
    engine.settleBatch([{id:r.id,net:.01}])
  }
- assert.equal(engine.open({...meta,lane:'b'},1.05).core.accepted,false)
+ assert.equal(engine.open({...meta,lane:'b'},1.05).core.executed.qualified,false)
 })
 test('ten second ordering, missing windows, conservative stop and late rejection',()=>{
  const out=[],s='BTC-USDT',a=new TenSeconds(s,b=>out.push(b))
@@ -33,9 +34,37 @@ test('ten second ordering, missing windows, conservative stop and late rejection
  assert.equal(out[0].c,101)
  assert.ok(out[2].gap)
  for(const step of [1,2,3,4]){
-   const r=replayTen(out,step,1,60,()=>1)
+   const r=replayTen(out,step,1,300,()=>1)
    assert.ok(r.rows[0].ambiguous)
    assert.ok(r.rows[0].v<0)
  }
  assert.throws(()=>a.ingest([tick(11000,100)]))
+})
+import {ExecutionMirror} from './execution.mjs'
+test('lifetime includes losses, flat returns and all prior accepted closes, never duplicates',()=>{
+ const m=new ExecutionMirror({check:'reference',sizing:'unit'})
+ const meta={set:'x',symbol:'S',side:'long',family:'f',range:'r',mode:'replay',lane:'1'}
+ for(let id=1;id<=100;id++){
+   const intent=m.admit({id,meta,floor:1.05,volume:1,validated:true})
+   if(id<=20)assert.equal(intent,null)
+   if(id===21)assert.ok(intent)
+   if(intent)m.cancelUnfilled(id)
+   const row={id,net:id===1?-10:id===2?0:id<=20?1:-.12}
+   assert.equal(m.settleBatch([row,row]),1)
+ }
+ const r=m.core(meta)
+ assert.equal(r.executed.closed,100)
+ assert.equal(r.executed.qualified,false)
+ assert.equal(r.confirmed.closed,0)
+ assert.equal(m.core({...meta,lane:'2'}).executed.closed,0)
+})
+test('Exec End rejects do not train Executed PF and Axis+Relate preserves the end check',()=>{
+ const m=new ExecutionMirror({check:'last8',sizing:'axisRelate'})
+ const meta={set:'x',symbol:'S',side:'long',family:'f',range:'r',mode:'replay',lane:'1'}
+ for(let id=1;id<=29;id++){
+   const intent=m.admit({id,meta,floor:1.05,volume:1,validated:true})
+   assert.equal(!!intent,id===29)
+   m.settleBatch([{id,net:.01}])
+ }
+ assert.equal(m.core(meta).executed.closed,21)
 })

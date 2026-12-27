@@ -552,6 +552,8 @@ def main() -> int:
         with open(a.execution_cache, 'wb') as stream:
             pickle.dump(dict(fingerprint=manifest, overlay=overlay, hours=run_hours, rows=rows,
                              axis='overlay' if a.axis_current else 'off'), stream)
+    from exec_core import annotate_executions
+    annotate_executions(r for r in rows if "net" in r)
     trades = [r for r in rows if "net" in r and lo <= r["t_in"] < hi]
     open_at_end = [r for r in rows if r.get("open_at_end") and lo <= r["t_in"] < hi]
     by_id = {st.id: st for st in book.by_idx}
@@ -603,7 +605,11 @@ def main() -> int:
                           "wins": sum(1 for x in tr if x > 0)})
         return out_h
 
-    out = {"window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
+    core_trades = [r for r in trades if r["coreResults"]["qualified"]]
+    out = {"coreResults": {"scope": "prior simulated executed parents per Exec lane, symbol and side",
+                          "orders": len(core_trades), "minTrades": 20, "minPF": 1.05,
+                          "pf": acc_pf([r["net"] * r.get("vol", 1.0) for r in core_trades])},
+           "window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
            "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid" if book.stage_grid else "Base only; executable_pct is the separate full Base/Main/Real gate",
            "stage_last_n": book.stage_grid.settings() if book.stage_grid else None,
            "forward_cohort_scope": "earliest entries at or after each validation, ties by symbol; completed shadow trades only; overlapping and potentially incomplete cohorts",
@@ -657,6 +663,7 @@ def main() -> int:
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
                        "exec_lane_id": r.get("execLaneId") or None,
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
+                       "coreResults": r["coreResults"],
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}

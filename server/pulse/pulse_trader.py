@@ -33,6 +33,7 @@ from execution_cost import FeeSchedule, fill_fee, fee_rate, execution_result, ad
 from venue_fill_fees import remember_fee_leg, reconcile_position_fees
 from position_cost import row_net_pnl_pct
 from coord_engine import Coordinator
+from exec_core import ExecutedCore
 from relate_engine import RelateBook, MAX_STACK as RELATE_MAX_STACK
 from bingx_fast import FastBingX, ErrorLog
 from modules import resolve as resolve_modules, trailing_enabled
@@ -4239,6 +4240,10 @@ class Pulse:
             return
         if self.exec_stage_enabled() and not exec_lane_id:
             return
+        # The normal qualified parent can build evidence. Never use paper PF
+        # to authorize a higher size on a confirmed execution lane.
+        core_ok = not exec_lane_id or (hasattr(self, "executed_core") and
+            self.executed_core.verdict((chosen.id, exec_lane_id, sym, side))["qualified"])
         set_idx = -1
         trail_set_id = ""
         trail_idx = -1
@@ -4292,7 +4297,7 @@ class Pulse:
             vm = set_volume_mult(chosen, getattr(self, "volume_by_pack", {}), getattr(self, "volume_by_kind", {}), getattr(self, "volume_by_range", {}),
                                  getattr(self, "volume_by_pack_kind", {}))*relational_set_factor(getattr(self,"relational_volume_ratios",None),chosen,sym,"axis" if any(ax.enabled for ax in self.coord.axes.values()) else None)
             if exec_lane_id:
-                vm *= exec_axis_vol
+                vm *= exec_axis_vol if core_ok else min(1., exec_axis_vol)
             elif getattr(getattr(self.sets, "axis_sets", None), "enabled", False):
                 vm *= float(self.__dict__.get("axis_vol", {}).get((chosen.id, chosen_lane or "pos"), 1.0))   # the Axis Set's volume ratio to its base Set
             # Block v2 carry (blockCarry, off by default): a Set parent opens at V0 x (1 + the ratios up to the level its relation carries), never above the book
@@ -4300,7 +4305,7 @@ class Pulse:
             sb_ = getattr(self, "set_block", None)
             if sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
                 bscale = sb_.entry_scale(exec_lane_id or chosen.id, lane, "LONG" if direction > 0 else "SHORT", sym, self.block)
-                if bscale > 1.0 + 1e-9:
+                if core_ok and bscale > 1.0 + 1e-9:
                     cap_b = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
                     if strict_budget is not None:
                         cap_b = min(cap_b, strict_budget)
@@ -4331,7 +4336,7 @@ class Pulse:
                 rel_ask, rel_why = self.sets.relation_mult(chosen, lane)
             except Exception:
                 rel_ask, rel_why = 1.0, []
-            if isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
+            if core_ok and isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
                 rel_ask = min(float(rel_ask), max(1.0, VOLUME_MULT_MAX / max(vm, 1e-9)))
                 n_ = self.__dict__.setdefault("exec_n", {})
                 n_["relationAsked"] = int(n_.get("relationAsked", 0)) + 1
@@ -4358,7 +4363,7 @@ class Pulse:
                     r_ask, rounds_why = rb_.ask(rounds_keys)
                 except Exception:
                     r_ask, rounds_why = 1.0, []
-                if isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
+                if core_ok and isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
                     r_ask = min(float(r_ask), max(1.0, VOLUME_MULT_MAX / max(vm * rel_mult, 1e-9)))
                     n_ = self.__dict__.setdefault("exec_n", {})
                     n_["roundsAsked"] = int(n_.get("roundsAsked", 0)) + 1
@@ -4405,6 +4410,8 @@ class Pulse:
             relate_receipt = relate.decide(identity, time.time(), sl_r, tp_r,
                 qualified=True, base=qty / relate_origin_qty)
             requested = relate_origin_qty * relate_receipt["total"]
+            if not core_ok:
+                requested = min(qty, requested)
             cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
             if strict_budget is not None:
                 cap_n = min(cap_n, strict_budget)
@@ -5424,6 +5431,7 @@ class Pulse:
         orders. The in-memory closed list keeps only the last 80; these totals do not."""
         self.exec_n: Dict[str, int] = {"set": 0, "exit": 0, "wins": 0, "losses": 0, "skipped": 0}
         self.exec_sets: Dict[str, int] = {}
+        self.executed_core = ExecutedCore()
         self.exec_scope: Dict[str, Dict[str, Any]] = {}
         self.exec_lift: Dict[str, float] = new_lift()
         self.group_exec: Dict[str, Deque[Tuple[float, float]]] = {}
@@ -5449,7 +5457,7 @@ class Pulse:
                         outcome = Closed(t, str(rec.get("symbol") or ""), str(rec.get("side") or ""),
                             0, 0, 0, pnl if pnl is not None else float("nan"), 0, str(rec.get("reason") or ""), 0,
                             set_id=str(rec.get("set_id") or rec.get("setId") or ""),
-                            exec_lane_id=str(rec.get("exec_lane_id") or ""),
+                            exec_lane_id=str(rec.get("exec_lane_id") or ""), client_id=cid,
                             filled_orders=max(0, int(rec.get("filled_orders") or 0)),
                             funding_usdt=number(rec.get("funding_usdt")) or 0.0,
                             pack=str(rec.get("pack") or ""), lane=str(rec.get("lane") or "pos"),
@@ -5501,6 +5509,8 @@ class Pulse:
             # The journal's pnl is fill PnL after commissions. A verified
             # position can also have a separate signed funding settlement.
             cash += funding
+            if hasattr(self, "executed_core"):
+                self.executed_core.close(rec, cash)
             row["reported_funding"] += funding
             row["cash_n"] += 1
             row["wins"] += int(cash > 0)
@@ -5624,6 +5634,7 @@ class Pulse:
         exec_scope = (scopes.get("stage:exec") or {}).get("executed", {})
         exec_totals = (self.__dict__.get("exec_scope") or {}).get("stage:exec") or {}
         return {
+            "coreResults": self.executed_core.report() if hasattr(self, "executed_core") else [],
             "groups": {"enabled": gate_on, "n": getattr(self.sets, "group_gate_n", 10), "pf": getattr(self.sets, "group_gate_pf", 1.0),
                        "hours": getattr(self.sets, "group_gate_hours", 12.0), "min": getattr(self.sets, "group_gate_min", 1),
                        "scopes": dict(list(group_rows.items())[:150])},
@@ -5822,7 +5833,7 @@ class Pulse:
         if ov.get("trailGivePct") is not None:
             TRAIL_GIVE = float(ov["trailGivePct"]) / 100.0 if float(ov["trailGivePct"]) > 0.02 else float(ov["trailGivePct"])
         if ov.get("timeStopS") is not None:
-            TIME_STOP_S = min(MAX_HOLD_S, max(30.0, float(ov["timeStopS"])))
+            TIME_STOP_S = min(MAX_HOLD_S, max(300.0, float(ov["timeStopS"])))
         else:
             TIME_STOP_S = MAX_HOLD_S
         if ov.get("scratchS"):

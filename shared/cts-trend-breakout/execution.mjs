@@ -1,4 +1,4 @@
-import {CoreResults} from './core-results.mjs'
+import {ExecutedPF} from './core-results.mjs'
 import { initialRelate, multiplier, settleRelate } from './relate.mjs'
 import { trails, TrailSelector } from './trailing.mjs'
 import { SettledPolicy, methods } from './settled.mjs'
@@ -274,15 +274,18 @@ export class ExecutionMirror {
   #relation = new Relations()
   #open = new Map()
   #lastId = -1
+  #venue=new Map()
   #book = new FillBook()
   #flow = { validated: 0, rejected: 0, intents: 0, cancelled: 0, confirmed: 0 }
   #scores = { shadow: [0, 0, 0], executed: [0, 0, 0], live: [0, 0, 0] }
   #policy
-  constructor({ check, scope = 'set', sizing = 'reserve', settled = 'reference' }) {
+  constructor({ check, scope = 'set', sizing = 'reserve', settled = 'reference', coreResults = {} }) {
     if (!methods.includes(settled) || !checks.includes(check) || !scopes.includes(scope) ||
-      !Object.hasOwn(factors(relation()), sizing))
+      (sizing!=='axisRelate' && !Object.hasOwn(factors(relation()), sizing)))
       throw Error('Unknown policy')
-    this.#policy = { check, scope, sizing, settled }
+    const minimum=coreResults?.minPF??1.05
+    new ExecutedPF().read(minimum)
+    this.#policy = { check, scope, sizing, settled, minimum, enforce:coreResults!==false }
   }
   admit({ id, meta, floor, volume, validated, context = null, relateFactor = 1 }) {
     if (validated !== true) return null
@@ -290,15 +293,17 @@ export class ExecutionMirror {
       throw Error('Invalid entry')
     if (id <= this.#lastId) return null
     const key = keys(meta)[0]
-    if (!this.#sets.has(key)) this.#sets.set(key, { floor, gate: new EndCheck(floor), performance: new SettledPolicy(floor), relate: initialRelate })
+    if (!this.#sets.has(key)) this.#sets.set(key, { floor, model:new ExecutedPF(), venue:new ExecutedPF(), gate: new EndCheck(floor), performance: new SettledPolicy(floor), relate: initialRelate })
     const state = this.#sets.get(key)
     if (floor !== state.floor) throw Error('Use a new set after a floor change')
-    const snapshots = this.#relation.decide(meta)
+    const snapshots = ['unit','relate'].includes(this.#policy.sizing) ? [] : this.#relation.decide(meta)
     const { check, scope, sizing, settled } = this.#policy
     const performance = state.performance
     const snapshot = performance.decide(context)
     const decision = state.gate.decide()
-    const factor = sizing === 'relate' ? multiplier(state.relate.plan, state.relate.losses)
+    const axis=snapshots[0]?.factors.axisNet
+    const factor = sizing==='unit' ? 1 : sizing==='axisRelate' ? Math.min(2,axis*multiplier(state.relate.plan,state.relate.losses))
+      : sizing === 'relate' ? multiplier(state.relate.plan, state.relate.losses)
       : snapshots.find(s => s.scope === scope).factors[sizing]
     if (!Number.isFinite(relateFactor) || relateFactor < 0 || relateFactor > 2) throw Error('Invalid Relate size')
     const size = volume * factor * snapshot[settled] * relateFactor
@@ -307,9 +312,10 @@ export class ExecutionMirror {
     this.#lastId = id
     this.#open.set(id, { state, entryFactor: factor, step: state.relate.losses, snapshots, gate: state.gate, decision, accepted, size, performance, snapshot })
     this.#flow.validated++
-    if (!accepted) { this.#flow.rejected++; return null }
+    if (!accepted || (this.#policy.enforce && !state.model.read(this.#policy.minimum).qualified)) { this.#flow.rejected++; return null }
     this.#flow.intents++
     this.#book.open(id, meta.side)
+    this.#venue.set(id,state.venue)
     return Object.freeze({ id, symbol: meta.symbol, side: meta.side, volume: size, check, scope, sizing, settled })
   }
   #score(name, cash) {
@@ -330,11 +336,15 @@ export class ExecutionMirror {
     }
     this.#relation.settle(batch)
     for (const { id, gate, net, decision, size, accepted, performance, snapshot, state, step, entryFactor } of batch) {
-      if (this.#policy.sizing === 'relate') state.relate = settleRelate(state.relate,step,net,entryFactor)
+      if (['relate','axisRelate'].includes(this.#policy.sizing)) state.relate = settleRelate(state.relate,step,net,entryFactor)
       performance.settle(snapshot, net)
       gate.settle(net, decision)
       this.#score('shadow', net)
-      if (accepted) this.#score('executed', net * size)
+      if (accepted) {
+        state.model.add(net*size)
+        this.lastExecution=Object.freeze({id,size})
+        this.#score('executed', net * size)
+      }
       this.#open.delete(id)
     }
     return batch.length
@@ -342,6 +352,8 @@ export class ExecutionMirror {
   venueFill(id, fill) {
     const result = this.#book.fill(id, fill)
     if (result) {
+      this.#venue.get(id).add(result.net*result.notional)
+      this.#venue.delete(id)
       this.#flow.confirmed++
       this.#score('live', result.net * result.notional)
     }
@@ -349,8 +361,14 @@ export class ExecutionMirror {
   }
   cancelUnfilled(id) {
     if (!this.#book.cancelUnfilled(id)) return false
+    this.#venue.delete(id)
     this.#flow.cancelled++
     return true
+  }
+  core(meta) {
+    const state=this.#sets.get(keys(meta)[0])
+    const read=ledger=>(ledger??new ExecutedPF()).read(this.#policy.minimum)
+    return {executed:read(state?.model),confirmed:read(state?.venue)}
   }
   flow() { return { ...this.#flow, outstanding: this.#book.active } }
   report() {
@@ -369,7 +387,6 @@ export class ExecutionPipeline {
   #edge
   #steps
   #pause
-  #core
   #relate
   #trail
   constructor(policy, edge = { minSamples: 12, minPf: 1.1 }) {
@@ -377,7 +394,6 @@ export class ExecutionPipeline {
     if (!Array.isArray(steps) || steps.length !== 4 || steps[0] !== 0 ||
         Array.from(steps).some((v,i) => !Number.isFinite(v) || (i && v < steps[i-1])))
       throw Error('Expected four nondecreasing floor increments starting at zero')
-    this.#core=policy.coreResults ? {...policy.coreResults} : null
     this.#pause = policy.pause !== false
     this.#steps = [...steps]
     this.#relate = policy.sizing === 'relate' || policy.relate === true
@@ -391,19 +407,17 @@ export class ExecutionPipeline {
     if (!(Number.isFinite(volume) && volume > 0 && volume <= Number.MAX_VALUE / 2))
       throw Error('Invalid volume')
     if (!this.#books.has(key)) this.#books.set(key,
-      { floor, recovery:initialRelate, core:this.#core && new CoreResults({minBase:floor,minMain:floor+this.#steps[1],...this.#core}), book: new StageBook(this.#steps.map(step => floor + step), this.#edge, { relate: this.#relate && !this.#core, pause: this.#pause }), selector: new TrailSelector() })
+      { floor, book: new StageBook(this.#steps.map(step => floor + step), this.#edge, { relate: this.#relate, pause: this.#pause }), selector: new TrailSelector() })
     const state = this.#books.get(key)
     if (state.floor !== floor) throw Error('Use a new set after a floor change')
     const id = ++this.#id
     const counts = state.book.open(id)
-    const core=state.core?.open(id,counts)
-    const admitted=core ? core.accepted : counts[3]>0
-    const step=state.recovery.losses
-    const relateFactor = core && this.#relate ? multiplier(state.recovery.plan,step) : state.book.relateFactor(id)
+    const admitted=counts[3]>0
+    const relateFactor=state.book.relateFactor(id)
     const trailing = this.#trail === 'auto' ? state.selector.choose() : this.#trail
-    this.#positions.set(id, { state, trailing, admitted, step, relateFactor })
-    const intent = this.#mirror.admit({ id, meta, floor: floor + this.#steps[core?1:3], volume, context, relateFactor, validated: admitted })
-    return { id, counts, ...(core?{core}:{}), relateFactor, trailing, intent: intent && Object.freeze({
+    this.#positions.set(id, { state, trailing, admitted })
+    const intent = this.#mirror.admit({ id, meta, floor: floor + this.#steps[3], volume, context, relateFactor, validated: admitted })
+    return { id, counts, core:this.#mirror.core(meta), relateFactor, trailing, intent: intent && Object.freeze({
       ...intent, relateFactor, trailing, sizing: this.#relate ? 'relate+' + intent.sizing : intent.sizing }) }
   }
   settleBatch(closes) {
@@ -422,8 +436,6 @@ export class ExecutionPipeline {
       const row = this.#positions.get(id)
       if (!row) continue
       if (results && this.#trail === 'auto') row.state.selector.settle(results)
-      if(row.state.core && row.admitted && this.#relate)row.state.recovery=settleRelate(row.state.recovery,row.step,net,row.relateFactor)
-      row.state.core?.close(id,original)
       row.state.book.close(id, original, net)
       this.#positions.delete(id)
     }
@@ -432,7 +444,7 @@ export class ExecutionPipeline {
   venueFill(id, fill) { return this.#mirror.venueFill(id, fill) }
   cancelUnfilled(id) { return this.#mirror.cancelUnfilled(id) }
   report(meta) {
-    return { stages: this.#books.get(keys(meta)[0])?.book.report() ?? null,
+    return { core:this.#mirror.core(meta), stages: this.#books.get(keys(meta)[0])?.book.report() ?? null,
       account: this.#mirror.report(), flow: this.#mirror.flow(), openShadow: this.#positions.size }
   }
 }

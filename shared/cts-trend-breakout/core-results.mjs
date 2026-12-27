@@ -40,3 +40,19 @@ export class CoreResults {
     return true
   }
 }
+// One constant-space lifetime ledger per exact executed lane. No sliding expiry.
+export class ExecutedPF {
+  #n=0; #gain=0; #loss=0
+  add(cash){
+    if(!Number.isFinite(cash))throw Error('Invalid execution')
+    this.#n++
+    this.#gain+=Math.max(0,cash)
+    this.#loss+=Math.max(0,-cash)
+  }
+  read(minPF=1.05){
+    if(!Number.isFinite(minPF)||minPF<=1)throw Error('Invalid Executed PF floor')
+    const pf=this.#loss?this.#gain/this.#loss:this.#gain?Infinity:null
+    return {closed:this.#n,gain:this.#gain,loss:this.#loss,pf,minPF,
+      qualified:this.#n>=20 && pf>=minPF}
+  }
+}

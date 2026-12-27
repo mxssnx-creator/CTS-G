@@ -4,7 +4,7 @@ import {signals,statsTP} from './micro-panel.mjs'
 const bars=readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
 if(bars.length<27)throw Error('Insufficient ten-second bars')
 const decisions=new Map()
-for(const step of [1,2,3,4])for(const ratio of [1,1.5,2])for(const seconds of [60,300,900]){
+for(const step of [1,2,3,4])for(const ratio of [1,1.5,2])for(const seconds of [300,600,900]){
  const result=replayTen(bars,step,ratio,seconds,h=>{
    // Wait one full bar after the signal to allow for aggregation latency.
    if(h.length<25)return 0

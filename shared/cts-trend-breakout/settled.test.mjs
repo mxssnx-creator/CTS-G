@@ -36,7 +36,7 @@ test('price context cannot see entry prices or later candles and gaps fail close
   assert.equal(new SettledPolicy().decide(null).active,0)
 })
 test('in-flight decisions freeze the factor and rejected shadow closes train later checks', () => {
-  const engine = new ExecutionMirror({ check: 'reference', sizing:'unit', settled:'persistent' })
+  const engine = new ExecutionMirror({coreResults:false, check: 'reference', sizing:'unit', settled:'persistent' })
   const meta = { set:'7', symbol:'A', side:'short', mode:'fixed', family:'rsi', range:'Short' }
   const enter = (id, m=meta) => engine.admit({id,meta:m,floor:1.05,volume:2,validated:true})
   for (let i=1;i<=12;i++) {

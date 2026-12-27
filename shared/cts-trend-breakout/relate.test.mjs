@@ -24,11 +24,11 @@ test('skip, delay, bounded sizing and step reset depend on actual prior losses',
   const h=[-2,-1,-2,-1,4,-2,0,-2,-1,-1,-1,-1,-1,4,-2,0,-1,4,-1,1]
   let step=0
   const rows=h.map(net=>{const row={step,net};step=net>0?0:step+Number(net<0);return row})
-  assert.deepEqual(chooseRelate(rows),{ratio:.2,skip:1,active:true})
+  assert.equal(chooseRelate(rows).ratio,0)
 })
 
 test('fixed loss-cycle choice and offline allocation agree before each outcome',()=>{
-  const values=Array.from({length:88},(_,i)=>[-1,3,2][i%3])
+  const values=Array.from({length:280},(_,i)=>[-1,3,2][i%3])
   const adds=values.map(()=>0)
   accumulateLane(values.map((_,i)=>i),1,values,adds)
   let state=initialRelate
@@ -39,7 +39,7 @@ test('fixed loss-cycle choice and offline allocation agree before each outcome',
     state=next
   }
   assert.ok(adds.some(v=>v>0))
-  assert.equal(state.history.length,36)
+  assert.equal(state.history.length,250)
 })
 
 test('overlapping entries preserve entry steps across asynchronous closes in each final window',()=>{
@@ -73,24 +73,24 @@ test('streamed full path sizes match weighted batch and do not leak to a sibling
     if(r.intent){if(r.intent.volume>1)raised++;engine.cancelUnfilled(r.id)}
     engine.settleBatch([{id:r.id,net}])
   }
-  assert.ok(raised>0)
+  assert.equal(raised,0) // no final lane has 60 samples yet
   assert.equal(engine.report({...meta,lane:'b'}).stages,null)
   const books=summarize([result,result]).books
   assert.equal(books.off.orders,expected.size)
   assert.equal(books.off.volume,expected.size)
-  assert.ok(books.relate.volume>books.off.volume)
+  assert.equal(books.relate.volume,books.off.volume)
 })
 
 import { ExecutionMirror } from './execution.mjs'
 test('direct Relate mirrors learn per lane and ignore duplicate closes',()=>{
   const mirror=new ExecutionMirror({check:'reference',sizing:'relate'})
   const meta={lane:'x',symbol:'S',set:'one',range:'Short',mode:'fixed',family:'a',side:'long'}
-  for(let id=1;id<=13;id++){
+  for(let id=1;id<=61;id++){
     mirror.admit({id,meta,validated:true,volume:1,floor:1.05})
     const row={id,net:id%3===1?-.001:.003}
     assert.equal(mirror.settleBatch([row,row]),1)
     mirror.cancelUnfilled(id)
   }
-  assert.ok(mirror.admit({id:14,meta,validated:true,volume:1,floor:1.05}).volume>1)
-  assert.equal(mirror.admit({id:15,meta:{...meta,lane:'y'},validated:true,volume:1,floor:1.05}).volume,1)
+  assert.ok(mirror.admit({id:62,meta,validated:true,volume:1,floor:1.05}).volume>1)
+  assert.equal(mirror.admit({id:63,meta:{...meta,lane:'y'},validated:true,volume:1,floor:1.05}),null)
 })

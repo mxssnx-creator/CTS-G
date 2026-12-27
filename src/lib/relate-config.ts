@@ -18,7 +18,7 @@ export type RelateConfig = {
 export const RELATE_RANGES = ["micro", "minimal", "short", "normal", "long", "wide"] as const;
 export type RelateRange = (typeof RELATE_RANGES)[number];
 export const DEFAULT_RELATE_CONFIG: RelateConfig = { id: "relate-12", enabled: false, steps: 12, ratio: .2,
-  mode: "shared", sources: ["config", "symbol"], lastN: 250, minTrades: 60, minPf: 1.1, maxStack: 2, maxSlRatio: .5, maxLossRun: 0, trigger: "win" };
+  mode: "shared", sources: ["config", "symbol"], lastN: 1000, minTrades: 120, minPf: 1.1, maxStack: 2, maxSlRatio: .5, maxLossRun: 0, trigger: "win" };
 
 /** Invalid policies are refused whole; silently changing a sizing policy would reuse the wrong evidence. */
 export function relateConfigs(raw: unknown): RelateConfig[] {
@@ -33,7 +33,7 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
     if (typeof c.enabled !== "boolean" || !["shared", "additive"].includes(c.mode)) throw new Error("Invalid Relate mode");
     if (!["win", "every", "loss"].includes(c.trigger)) throw new Error("Invalid Relate trigger");
     for (const [key, lo, hi, integer] of [
-      ["steps",2,15,true], ["lastN",10,250,true], ["minTrades",5,250,true],
+      ["steps",2,15,true], ["lastN",10,1000,true], ["minTrades",5,1000,true],
       ["maxLossRun",0,12,true], ["ratio",.2,6,false], ["minPf",1.000001,100,false], ["maxStack",1,8,false], ["maxSlRatio",.01,1.25,false],
     ] as const) {
       const n = c[key];

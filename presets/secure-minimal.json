@@ -83,8 +83,10 @@
         "config",
         "symbol"
       ],
-      "lastN": 250,
-      "minTrades": 60,
+      "lastN": 1000,
+      "minTrades": 120,
+      "trigger": "win",
+      "maxLossRun": 0,
       "minPf": 1.1,
       "maxStack": 2,
       "maxSlRatio": 0.5
@@ -203,6 +205,8 @@
   ],
   "dcaAutoDeact": true,
   "dcaAuto": true,
+  "dcaAutoFracs": [0.4],
+  "dcaAutoMult": 0.5,
   "dcaOnSets": false,
   "dcaOnAxis": false,
   "dcaMaxExposureX": 0,

@@ -944,11 +944,13 @@ def stage_verdicts(main: Sequence[float], real: Sequence[float], realneg: Sequen
         k_ok, k_n = True, 0
     neg = P.neg_on and any(len(main) >= w and sum(main[-w:]) < -NEG_EPS for w in P.neg_windows)
     r_ok, r_pf, r_n = last_ok(real, P.real_n)
+    r_ok = r_ok and r_pf > 1.0
     real_loss_ok = negative_filter_ok(real, P.negative_filter)
     r_ok = r_ok and real_loss_ok
     x_ok, x_pf, x_n = last_ok(real, P.exec_n) if P.exec_n else (True, 0.0, 0)
     r_ok = r_ok and x_ok
     q_ok, q_pf, q_n = last_ok(realneg, P.real_neg_n or P.real_n)
+    q_ok = q_ok and q_pf > 1.0
     realneg_loss_ok = negative_filter_ok(realneg, P.negative_filter)
     q_ok = q_ok and realneg_loss_ok
     xq_ok, xq_pf, xq_n = last_ok(realneg, P.exec_n) if P.exec_n else (True, 0.0, 0)
@@ -2258,13 +2260,13 @@ LOOKBACK_GROW_STEP = 240          # bars added to the pre-history per growth ste
 LOOKBACK_SHORT_SHARE = 0.25       # grow when this share of the Sets that traded has fewer orders than the gate minimum
 HOLD_KEY = "@h"                                       # _hist_rows key of an Auto Mode candidate tape: "<set id>@h<minutes>"
 STEP_HOLD_STEPS = 12
-HOLD_AUTO_LOW = (10, 15, 20, 30, 40, 50)              # Auto Mode candidates in minutes, steps 1..5 (the desk range 1-50)
-HOLD_AUTO_HIGH = (30, 60, 90, 120, 180, 240, 350)      # steps 6..12 (the desk range 30-350)
+HOLD_AUTO_LOW = (5, 10, 15, 20, 30, 40, 50)              # Auto Mode candidates in minutes, steps 1..5 (the desk range 5-50)
+HOLD_AUTO_HIGH = (5, 10, 15, 20, 30, 60, 90, 120, 180, 240, 350)      # steps 6..12 (the desk range 5-350)
 HOLD_AUTO_MAX_ORDERS = 50                              # a Set is judged on its existing orders, never more than this many
 HOLD_AUTO_MIN_ORDERS = 10                              # never below MIN_VALIDATION_N (8)
 HOLD_AUTO_MARGIN = 1.02                                # a candidate must beat the global time stop's PF by 2% to replace it
-STEP_HOLD_LOW = (1, 50)        # allowed minutes for steps 1..5 (the desk slider); the engine itself accepts 1..720
-STEP_HOLD_HIGH = (30, 350)     # steps 6..12
+STEP_HOLD_LOW = (5, 50)        # allowed minutes for steps 1..5 (the desk slider); the engine itself accepts 5..720
+STEP_HOLD_HIGH = (5, 350)     # steps 6..12
 
 
 def parse_step_hold(on: Any, minutes: Any) -> Dict[int, int]:
@@ -2278,7 +2280,7 @@ def parse_step_hold(on: Any, minutes: Any) -> Dict[int, int]:
         except (TypeError, ValueError):
             continue
         if bool(on[i]) and 1 <= m <= 720:
-            out[i + 1] = m
+            out[i + 1] = max(5, m)
     return out
 
 
@@ -2909,12 +2911,12 @@ class SetBook:
         self.max_dd_s = hrs * 3600.0
         self.use_historic_gate = True      # the Base gate is always on: entries open only under a Base-validated Set (the overlay key is ignored)
         self.cost_pct = normalize_cost_pct(ov.get("positionCostPct", ov.get("setCostPct")))
-        self.time_stop_s = max(30.0, min(21600.0, num(ov, "timeStopS", 21600)))
+        self.time_stop_s = max(300.0, min(21600.0, num(ov, "timeStopS", 21600)))
         if ov.get("timeStopS") is not None:
             # the live time stop, in bars: replay and simulator hold for the same time (6 h = 360 bars)
-            self.hist_time_bars = max(8, min(720, int(round(self.time_stop_s / BAR_S))))
+            self.hist_time_bars = max(5, min(720, int(round(self.time_stop_s / BAR_S))))
         else:
-            self.hist_time_bars = max(8, min(120, num(ov, "setHistTimeBars", 45, int)))
+            self.hist_time_bars = max(5, min(120, num(ov, "setHistTimeBars", 45, int)))
         self.scratch_s = num(ov, "scratchS", 600)
         # The desk and ExitBook express this setting in percent. The Set's
         # replay and its live lane both read a fraction from this field.
@@ -3042,8 +3044,10 @@ class SetBook:
         self.sl_grid_all = sorted(set(self.sl_ratios) | {r for lst in by_range.values() for r in lst})
         # exitSetHoldBars (0 = the global time stop): Exit Sets (no TP) hold this many minutes before the time exit
         self.exit_set_hold_bars = int(max(0, min(720, finite(ov.get("exitSetHoldBars"), 0.0))))
+        if self.exit_set_hold_bars: self.exit_set_hold_bars = max(5, self.exit_set_hold_bars)
         self.trail_time_exit = bool(ov.get("trailTimeExit", True))      # false: trailing Sets have no time exit (hold_bars_for -> HOLD_NEVER)
         self.trail_hold_bars = int(max(0, min(4320, finite(ov.get("trailHoldBars"), 0.0))))   # trailing Sets' own max hold in minutes; 0 = the global time stop
+        if self.trail_hold_bars: self.trail_hold_bars = max(5, self.trail_hold_bars)
         self.trail_armed_free = bool(ov.get("trailHoldArmedFree", False))  # the time exit applies only while a trailing Set's trail has not armed
         self.tp_ranges = tp_ranges_on(ov.get("tpRanges"))
         try:
@@ -5884,7 +5888,7 @@ class SetBook:
         if meta.get("signals") and st.kind == "trail":
             configured = None                                     # a Signals entry's holdMinutes is the base / Exit Sets' max hold
         if getattr(self, "hold_on", True) and configured:
-            return int(configured)
+            return max(5, int(configured))
         if st.kind == "trail" and getattr(self, "trail_hold_bars", 0):
             return int(self.trail_hold_bars)  # trailHoldBars: the trailing Sets' own max hold (minutes)            # trailTimeExit off (owner 2026-11-15 "for trailing no max hold time"): a trailing Set leaves only by its stop / trail (and its TP when honoured)
         table = getattr(self, "step_hold", None) or {}

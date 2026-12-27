@@ -146,7 +146,7 @@ export class StageBook {
     this.#edge = edge && { minSamples: edge.minSamples, minPf: edge.minPf }
     if (!Array.isArray(floors) || floors.length !== 4 ||
       !Array.from(floors).every(x => Number.isFinite(x) && x >= 1)) throw Error('Invalid stage floors')
-    this.#floors = [...floors]
+    this.#floors = [...floors]; this.#floors[2]=Math.max(1.000001,floors[2])
   }
 
   open(id, volume = 1, measured = true) {

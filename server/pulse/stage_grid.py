@@ -355,6 +355,8 @@ class _Tape:
         return Evidence(size, gain, loss)
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
+        if kind == "real_pf":
+            return max(1.000001, self._floor(size, offset, "pf", when))
         value = self._floor(size, offset, kind, when)
         return value if self.base_cap is None else min(value, self.base_cap)
 
@@ -498,7 +500,7 @@ class _Tape:
         key = (size, offset, kind)
         if key in self.masks:
             return self.masks[key]
-        always = (self.sign > 0 and (kind in ("positive", "pf") or kind == "risk" and not self.owner.base_risk)
+        always = (self.sign > 0 and (kind in ("positive", "pf", "real_pf") or kind == "risk" and not self.owner.base_risk)
                   or self.sign < 0 and kind == "negative")
         if self.sign and not always and kind not in ("risk",):
             return 0
@@ -555,6 +557,8 @@ class _Tape:
             floors = thresholds[selected]
         else:
             floors = local_floors[rows] if local_floors is not None else self.owner.floors[size]
+        if kind == "real_pf":
+            floors = np.maximum(1.000001, floors)
         if kind in SIGN_MODES:
             margin = gain - loss
             good = margin > NEG_EPS if kind == "positive" else margin < -NEG_EPS
@@ -587,14 +591,14 @@ class _Tape:
             return False
         return (all(self.test(n, end - offset, kind, now, offset) is not None
                     for n, offset, kind in window_blocks(w, depth) if n)
-                and self.test(w.need, end, "pf", now) is not None)
+                and self.test(w.need, end, "real_pf" if depth == 2 else "pf", now) is not None)
 
     def child_mask(self, w: Window, depth: int) -> int:
         mask = self.mask(w.last, 0, w.last_mode) & self.mask(w.short, w.last, "pf" if w.short_mode == "positive" else "negative")
         if mask and w.long:
             mask &= self.mask(w.long, w.last + w.short, "risk" if depth == 0 else "pf")
         if mask:
-            mask &= self.mask(w.need, 0, "pf")
+            mask &= self.mask(w.need, 0, "real_pf" if depth == 2 else "pf")
         if mask and depth == 1 and self.owner.main_filter:
             mask &= self.owner.filter_mask(self)
         return mask
@@ -751,7 +755,7 @@ class StageHistory:
             blocks = tuple(reversed(window_blocks(w, depth)))
             evidence.append(tuple(tape.evidence(n, end - offset) if n else Evidence() for n, offset, _ in blocks))
             floors.append((*tuple(tape.floor(n, offset, kind, now) if n else 0.0 for n, offset, kind in blocks),
-                           tape.floor(w.need, 0, "pf", now)))
+                           tape.floor(w.need, 0, "real_pf" if depth == 2 else "pf", now)))
             if depth + 1 < len(path):
                 tape = self.child(tape, tape.child_mask(w, depth))
         return tuple(evidence), tuple(floors)
@@ -824,9 +828,9 @@ class StageHistory:
                     if results[key] is None:
                         break
                 else:
-                    key = (w.need, 0, "pf")
+                    key = (w.need, 0, "real_pf" if depth == 2 else "pf")
                     if key not in results:
-                        results[key] = tape.test(w.need, end, "pf", now)
+                        results[key] = tape.test(w.need, end, key[2], now)
                     evidence = results[key]
                     if evidence is None:
                         continue

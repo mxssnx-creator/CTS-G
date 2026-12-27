@@ -18,8 +18,8 @@ RANGES = ('micro', 'minimal', 'short', 'normal', 'long', 'wide')   # position_co
 SOURCES = ('config', 'configAll', 'overall', 'symbol', 'direction', 'indication', 'strategy', 'coordination', 'range', 'step')
 MAX_STACK = 8.0
 DEFAULT = {'id': 'relate-12', 'enabled': False, 'steps': 12, 'ratio': .2,
-           'mode': 'shared', 'sources': ['config', 'symbol'], 'lastN': 250,
-           'minTrades': 60, 'minPf': 1.1, 'maxStack': 2., 'maxSlRatio': .5, 'maxLossRun': 0, 'trigger': 'win'}
+           'mode': 'shared', 'sources': ['config', 'symbol'], 'lastN': 1000,
+           'minTrades': 120, 'minPf': 1.1, 'maxStack': 2., 'maxSlRatio': .5, 'maxLossRun': 0, 'trigger': 'win'}
 
 
 def finite(x):
@@ -39,7 +39,7 @@ def clean_configs(raw):
             raise ValueError('Relate policy IDs must be unique nonempty strings')
         ids.add(c['id'])
         if not isinstance(c['enabled'], bool): raise ValueError('Relate enabled must be boolean')
-        for key, lo, hi in [('steps', 2, 15), ('lastN', 10, 250), ('minTrades', 5, 250)]:
+        for key, lo, hi in [('steps', 2, 15), ('lastN', 10, 1000), ('minTrades', 5, 1000)]:
             x=c[key]
             if not finite(x) or x != int(x) or not lo <= x <= hi: raise ValueError('Invalid Relate '+key)
             c[key]=int(x)
@@ -188,7 +188,7 @@ def validate_saved(saved):
         for key,state in book.items():
             if not isinstance(key,str) or not isinstance(state,dict) or not isinstance(state.get('rows'),list): raise ValueError('Invalid Relate relation')
             rows=state['rows'];previous=-math.inf
-            if len(rows)>250: raise ValueError('Relate history exceeds capacity')
+            if len(rows)>1000: raise ValueError('Relate history exceeds capacity')
             for row in rows:
                 if not isinstance(row,list) or len(row)!=4: raise ValueError('Invalid Relate history row')
                 at,r,volume,level=row

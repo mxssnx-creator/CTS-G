@@ -37,7 +37,7 @@ export class TenSeconds {
  }
 }
 export function replayTen(bars,step,ratio,holdSeconds,sideAt){
- if(![1,2,3,4].includes(step)||!Number.isFinite(ratio)||ratio<=0||!Number.isSafeInteger(holdSeconds)||holdSeconds<10||holdSeconds%10)throw Error('invalid bracket')
+ if(![1,2,3,4].includes(step)||!Number.isFinite(ratio)||ratio<=0||!Number.isSafeInteger(holdSeconds)||holdSeconds<300||holdSeconds%10)throw Error('invalid bracket')
  const rows=[]
  let history=[],position=null,previous=null
  for(const b of bars){

@@ -86,6 +86,7 @@ const count = new Intl.NumberFormat();
 export function StageGridPanel({ live }: { live?: LiveStats | null }) {
   const grid = live?.sets?.stageGrid;
   if (!grid) return null;
+  const core = live.execution?.coreResults;
   const executed = live.execution?.exec ?? live.execStage;
   return (
     <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label="Independent Last-N stages">
@@ -140,6 +141,29 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
           {!!executed.reportedFundingUsdt && ` including ${executed.reportedFundingUsdt.toFixed(4)} USDT reported funding`}
           {!!executed.unverifiedPositions && ` · ${executed.unverifiedPositions} closed positions awaiting verified returns`}
         </p>
+      )}
+      {core && (
+        <details className="text-xs">
+          <summary className="cursor-pointer font-medium">
+            Core Results · {count.format(core.filter(r => r.qualified).length)} of {count.format(core.length)} lanes qualified
+          </summary>
+          <p className="my-2 text-muted">All verified Exec closes, including commissions and reported funding. Each lane needs at least 20 closed positions.</p>
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-left tabular-nums">
+              <thead><tr>{["Market", "Set", "Exec lane", "Closed", "Cash PF", "Minimum", "Status"].map(h => <th key={h} className="p-1">{h}</th>)}</tr></thead>
+              <tbody>{core.map(r => (
+                <tr key={JSON.stringify([r.setId, r.lane, r.symbol, r.side])} className="border-t border-border">
+                  <td className="p-1 whitespace-nowrap">{r.symbol} {r.side}</td>
+                  <td className="p-1">{r.setId}</td><td className="p-1">{r.lane}</td>
+                  <td className="p-1">{count.format(r.closed)}</td>
+                  <td className="p-1">{r.noLoss ? "No losses" : r.pf?.toFixed(3) ?? "—"}</td>
+                  <td className="p-1">{r.minPF.toFixed(3)}</td>
+                  <td className="p-1">{r.qualified ? "Qualified" : r.closed < 20 ? "Collecting" : "Below minimum"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </details>
       )}
     </section>
   );

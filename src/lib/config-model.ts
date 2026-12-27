@@ -1380,7 +1380,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
     const ratios = (Array.isArray(e.slRatios) ? e.slRatios : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0.05 && x <= 5);
     const types = words(e.types).filter((t) => (SET_TYPES as readonly string[]).includes(t));
     const holdRaw = Math.round(Number(e.holdMinutes));
-    const hold = Number.isFinite(holdRaw) && holdRaw > 0 ? Math.min(720, holdRaw) : 0;
+    const hold = Number.isFinite(holdRaw) && holdRaw > 0 ? Math.max(5, Math.min(720, holdRaw)) : 0;
     return {
       label: String(e.label ?? `signals ${i + 1}`).slice(0, 60),
       enabled: e.enabled !== false,
@@ -1391,7 +1391,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
       stepMax: hi,
       slRatios: ratios.length ? ratios : [...DEFAULT_SIGNAL_CONFIG.slRatios],
       types: types.length ? types : [...DEFAULT_SIGNAL_CONFIG.types],
-      ...(hold ? { holdMinutes: hold } : {}),
+      ...(hold ? { holdMinutes: Math.max(5, hold) } : {}),
       ...(typeof e.trailTimeExit === "boolean" ? { trailTimeExit: e.trailTimeExit } : {}),
     };
   });
@@ -1458,7 +1458,7 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
       pause: e.pause === "auto" || e.pause === undefined ? "auto" : pauseMinutes(e.pause, 0),
       ...((INDICATION_SIGNAL_INTERVALS as readonly number[]).includes(interval) && interval > 1
         ? { signalIntervalMinutes: interval } : {}),
-      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: hold } : {}),
+      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: Math.max(5, hold) } : {}),
       ...trailSpan(e.trailStepMin, e.trailStepMax),
     };
   });

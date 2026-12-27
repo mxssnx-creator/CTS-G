@@ -44,7 +44,7 @@ test('all shadow stops match historical replay and never mark a fill as confirme
 })
 
 test('streamed candle updates produce source-specific stops, with live PF only on confirmed exits',()=>{
-  const run=createProcessor({check:'reference',sizing:'relate',trailing:'tight'})
+  const run=createProcessor({coreResults:false,check:'reference',sizing:'relate',trailing:'tight'})
   const meta={lane:'a',set:'one',symbol:'X',side:'long',family:'signal',range:'Short',mode:'fixed'}
   for(let i=1;i<=48;i++)run({time:i,opens:[{source:i,meta,floor:1.05}],closes:[{source:i,net:.01}]})
   const trigger=run({time:60000,opens:[{source:49,meta,floor:1.05,entryPrice:100,cost:.001}]})

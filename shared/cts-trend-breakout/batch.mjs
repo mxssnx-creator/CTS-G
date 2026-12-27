@@ -67,7 +67,7 @@ export function batch(tape, fold, cost, floor, policy = {}) {
             continue
           }
         }
-        clock = matchGrid(grid, j, i => values[ids[j - 1 - i]], floor + steps[depth], (p, g, l) => {
+        clock = matchGrid(grid, j, i => values[ids[j - 1 - i]], Math.max(depth===2?1.000001:1,floor + steps[depth]), (p, g, l) => {
           if (measured) {
             passed += weight
             multiplicity[id] += weight
