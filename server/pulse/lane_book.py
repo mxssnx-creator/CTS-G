@@ -164,8 +164,9 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             for mode in modes:
                 if screen:
                     source, name, way, only = screen
-                    if source == "own":
-                        idx, d = ls.signals(sc.Stream(name, lane, mode), book["confirm"])
+                    if source == "own":  # screened as: confirm the signal, then take its side or the other one
+                        idx, d = ls.signals(sc.Stream(name, lane, "follow"), book["confirm"])
+                        d = d * way
                     else:
                         import screen_book
                         idx, d = screen_book.edges(sym, b, source, name, lane)
