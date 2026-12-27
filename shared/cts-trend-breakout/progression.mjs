@@ -26,12 +26,27 @@ export const stages = ['Base', 'Main', 'Real', 'Final']
 const plans = new Map()
 for (const grid of new Set([...originalGrids, ...grids])) {
   const groups = new Map()
+  const paired = new Map()
   for (const p of grid) {
+    // All ten durations share eligibility. Keep five independent countdowns.
+    if (p.type === 'Next') {
+      paired.get([p.last,p.short,p.long].join('/')).next.push(p)
+      continue
+    }
     const key = p.type + p.last
     if (!groups.has(key)) groups.set(key, { pause: p.type !== 'Last', last: p.last, byShort: new Map() })
     const { byShort } = groups.get(key)
     if (!byShort.has(p.short)) byShort.set(p.short, [])
-    byShort.get(p.short).push(p)
+    if (p.type === 'Last') byShort.get(p.short).push(p)
+    else {
+      const key = [p.last,p.short,p.long].join('/')
+      if (!paired.has(key)) {
+        const pair = { long:p.long, pause:[], next:[] }
+        paired.set(key,pair)
+        byShort.get(p.short).push(pair)
+      }
+      paired.get(key).pause.push(p)
+    }
   }
   plans.set(grid, [...groups.values()])
 }
@@ -85,13 +100,19 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
         if (pause) {
           const prior = clock.get(p)
           const arm = triggered && prior?.run !== runStart
-          const left = prior?.left || (arm ? p.pause : 0)
-          if (left) {
+          const old = prior?.bits ?? 0
+          let bits = 0
+          for (let d=0; d<5; d++) {
+            const shift = d*3
+            const left = ((old >>> shift) & 7) || (arm ? d+1 : 0)
+            if (left) bits |= (left-1) << shift
+            accept(left ? p.next[d] : p.pause[d], a[0]+b[0]+c[0], a[1]+b[1]+c[1])
+          }
+          if (arm || bits !== old) {
             if (next === clock) next = new Map(clock)
-            // A new run during a pause cannot extend that pause.
-            next.set(p, { run: triggered ? runStart : prior.run, left: left - 1 })
-            if (p.type === 'Pause') continue
-          } else if (p.type === 'Next') continue
+            next.set(p,{run:arm ? runStart : prior.run,bits})
+          }
+          continue
         }
         accept(p, a[0] + b[0] + c[0], a[1] + b[1] + c[1])
       }
