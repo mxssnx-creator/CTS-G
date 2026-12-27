@@ -13,3 +13,10 @@ const c='header\na,Relate,2026-01-01 00:00,2026-01-01 00:15,A,1,5,0,1,1\nb,Axis+
 const data=parse(c,'header\n2,0,5,1,B,2,test','2026-01-01T00:00Z')
 check(data.length===2&&replay(data,0,1).net===1.5/8)
 check(replay(data,0,1,'rolling').net===1.5/32)
+
+const limits={slots:32,microSlots:16}
+const wide=Array.from({length:48},(_,i)=>ev(String(i),0,1,1,i<32))
+check(replay(wide,0,1,'maximum',limits).orders===32)
+check(replay(wide.filter(a=>a.micro),0,1,'maximum',limits).orders===16)
+check(replay(wide,0,1,'maximum',limits).net===.625)
+check(replay(wide.concat(wide.map(a=>({...a,t:1,x:2}))),0,1,'maximum',limits).orders===64)
