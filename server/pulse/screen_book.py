@@ -3,8 +3,8 @@
 Screen of 2026-12-27: indications of this engine and of `main` (indication_lib,
 signal_sources) on 30 coins and 1-minute candles, 20 days before the test, cost
 0.1 %, both halves PF >= 1.2 per config. No stage window: the most orders at a
-screen PF of 1.28 / 1.42. Stops up to 2.5 %; 3 test days: PF about 1.2
-(with the kept former Sets 1.1), nothing left at 0.1 % extra cost.
+Each TP step has its own widest stop, 0.7 to 1.0 % (scanned 0.4 to 1.5 %).
+Warning: picked on one half of the screen days, no step held on the other half.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import numpy as np
 import strategy_core as sc
 
 HOLD = 240            # minutes
-STOP_CAP = 0.025      # widest stop, as price fraction (screened and kept configs)
+STOP_CAP = 0.015      # widest stop, as price fraction; each TP step has its own below it
 OWN_CONFIRM = (5, 15, 60)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,7 +29,7 @@ def _load(name: str) -> list:
 
 # [source, name, lane, mode +1 follow / -1 fade, TP step, stop in targets, side, trail]
 CONFIGS = _load("screen_configs.json")
-# [book, set]: the Sets of the former lanes that stay (executed PF >= 1.2 in both
+# [book, set, stop]: the Sets of the former lanes that stay (executed PF >= 1.2 in both
 # halves of the 13 days before the test, at least 10 trades each)
 KEPT = _load("kept_configs.json")
 # closed timeframe states per (coin, signal): {bar close time: -1 / 0 / 1}
@@ -51,9 +51,9 @@ def kept_books() -> List[Dict[str, Any]]:
     former = (list(lane_book.BOOKS) + list(lane_book.MICRO_LOW) + list(lane_book.SIGNAL_BOOKS) + [lane_book.LIVE_LOW])
     out = []
     for i, book in enumerate(former):
-        only = frozenset(name for n, name in KEPT if n == i)
-        if only:
-            out.append({**book, "only": only, "stop_cap": STOP_CAP, "axis": False, "block": False, "relate": False})
+        for stop in sorted({s for n, _, s in KEPT if n == i}):  # one stop per TP step
+            only = frozenset(name for n, name, s in KEPT if n == i and s == stop)
+            out.append({**book, "only": only, "stop_cap": stop, "axis": False, "block": False, "relate": False})
     return out
 
 

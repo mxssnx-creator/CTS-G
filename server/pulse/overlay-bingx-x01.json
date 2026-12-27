@@ -39,7 +39,7 @@
     "coreMaxNotional": 0,
     "coreHourMarginShare": 0.05,
     "drawdownHaltPct": 0,
-    "coreMaxSlPct": 2.5,
+    "coreMaxSlPct": 1.5,
     "coreMinGreen": 0.5,
     "coreMinStep": 1,
     "coreTrailMinStep": 4,
@@ -287,6 +287,7 @@
     "laneBook": {
     "screen": true,
     "kept": true,
+    "breadthMax": 0.5,
     "base": false,
     "micro": false,
     "signals": false,

@@ -73,6 +73,8 @@ class LaneRunner:
         # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
         self.guard_since = int(cfg.get("guardSince") or 0)
         self.max_stack = max(0, int(cfg.get("maxStack", 0)))  # 0 = unlimited
+        # screened entries only against the market: skipped when more than this share of coins already moved their way
+        self.breadth_max = max(0.0, float(cfg.get("breadthMax", 0) or 0))
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         self.cost = cost
 
@@ -134,12 +136,17 @@ class LaneRunner:
                 blocks[i] = self._judge(book, tape, int(time.time() * 1000))
             cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
+            up = lane_book.breadth_up(live)
+            crowded = 0
             # the lanes take turns, so a short margin never leaves one of them out
             for r in [x for turn in zip_longest(*per_book) for x in turn if x is not None]:
                 key = (r["symbol"], r["set"])
                 if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key) == r["t"]:
                     continue
                 self._seen[key] = r["t"]
+                if r["set"].startswith("x:") and lane_book.crowded(up, r["side"], self.breadth_max):
+                    crowded += 1
+                    continue
                 due.append(candidate(r, self.cost))
                 if "nets" in r:
                     self.related[(r["symbol"], due[-1].set.id)] = r["nets"]
@@ -147,7 +154,7 @@ class LaneRunner:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
             self._block(due, per_book, blocks, now)
             self._due = due
-            self.stats.update(coins=len(live), due=len(due), tookS=round(time.time() - t0, 1))
+            self.stats.update(coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
             self.stats["error"] = str(exc)[:160]

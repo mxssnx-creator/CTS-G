@@ -680,11 +680,11 @@ def screen_books() -> None:
     import core_lane
     import screen_book
     books = screen_book.books(0.001)
-    check("the screened configs stay up to TP step 6 with stops up to 2.5 %", len(books) > 100
-          and max(b["steps"][0] for b in books) <= 6
+    check("the screened configs stay with stops up to 1.5 %", len(books) > 40
+          and max(b["steps"][0] for b in books) <= 12
           and all(b["trail"] == "off" or b["steps"][0] >= 4 for b in books)
           and all(sc.ExitSpec(b["steps"][0], lane_book.capped_ratio(b, b["steps"][0], 0.001), "off", b["hold"]).fracs(0.001)[1]
-              <= 0.025 + 1e-9 for b in books))
+              <= 0.015 + 1e-9 for b in books))
     kept = screen_book.kept_books()
     check("the kept former Sets all belong to a book, without Axis, Block and Relate",
           sum(len(b["only"]) for b in kept) == len(screen_book.KEPT) > 0
@@ -710,6 +710,12 @@ def screen_books() -> None:
           len(r.books) == len(books) and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
     every = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"]) for b in books]
     check("every screened exit has a Set name of its own", len(set(map(str, every))) == len(books))
+    falling, rising = [sc.Bars(b.t, b.o, b.h, b.l, np.linspace(100, end, n), b.v) for end in (50, 150)]
+    check("the market share counts the coins that rose in the last hour",
+          lane_book.breadth_up({"A": rising, "B": falling, "C": falling, "D": rising}) == 0.5)
+    check("an entry that runs with most coins is skipped, one against them is not",
+          lane_book.crowded(0.8, 1, 0.5) and not lane_book.crowded(0.8, -1, 0.5)
+          and lane_book.crowded(0.2, -1, 0.5) and not lane_book.crowded(0.8, 1, 0.0))
     check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
           and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 

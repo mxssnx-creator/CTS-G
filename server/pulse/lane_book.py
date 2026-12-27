@@ -136,6 +136,20 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
     return raw
 
 
+BREADTH_MINUTES = 60
+
+
+def breadth_up(bars: Dict[str, sc.Bars]) -> float:
+    """Share of the coins whose newest closed candle is above the close 60 minutes before."""
+    got = [b.c[-1] > b.c[-1 - BREADTH_MINUTES] for b in bars.values() if len(b) > BREADTH_MINUTES]
+    return sum(map(bool, got)) / len(got) if got else 0.5
+
+
+def crowded(up: float, side: int, most: float) -> bool:
+    """True when more than `most` of the coins already moved the entry's way (0 = no limit)."""
+    return most > 0 and (up if side > 0 else 1.0 - up) > most
+
+
 def capped_ratio(book: Dict[str, Any], step: float, cost: float) -> float:
     """The book's stop in targets, narrowed to its `stop_cap` (price fraction)."""
     cap = book.get("stop_cap")
