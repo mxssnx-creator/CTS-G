@@ -1,0 +1,361 @@
+month,priority,gate,sizing,orders,pf,net,positive,negative,flat,marked_dd
+2026-02,Lowest TP,No type gate,Fixed,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Lowest TP,No type gate,Axis,0,,0.0,0,0,288,0
+2026-02,Lowest TP,No type gate,Block 0.05,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Lowest TP,No type gate,Block 0.10,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Lowest TP,No type gate,Auto Block,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Lowest TP,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Fixed,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Axis,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Axis,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Fixed,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Axis,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-02,Lowest TP,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,No type gate,Fixed,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Positive hours,No type gate,Axis,0,,0.0,0,0,288,0
+2026-02,Positive hours,No type gate,Block 0.05,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Positive hours,No type gate,Block 0.10,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Positive hours,No type gate,Auto Block,7,0.103444,-0.04224058,3,1,284,0.0529314
+2026-02,Positive hours,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Fixed,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Axis,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Axis,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Fixed,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Axis,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-02,Positive hours,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Fixed,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Axis,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Fixed,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Axis,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Axis,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Fixed,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Axis,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-02,Micro only,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-04,Lowest TP,No type gate,Fixed,159,0.692846,-0.18213049,66,68,154,0.2279499
+2026-04,Lowest TP,No type gate,Axis,33,0.854897,-0.01702438,20,19,249,0.0553142
+2026-04,Lowest TP,No type gate,Block 0.05,159,0.693257,-0.18928788,66,68,154,0.2454467
+2026-04,Lowest TP,No type gate,Block 0.10,159,0.693257,-0.18928788,66,68,154,0.2454467
+2026-04,Lowest TP,No type gate,Auto Block,159,0.691355,-0.18519285,66,68,154,0.2333547
+2026-04,Lowest TP,No type gate,Axis + Auto Block,33,0.854897,-0.01702438,20,19,249,0.0553142
+2026-04,Lowest TP,Fast,Fixed,76,0.420806,-0.21538346,29,45,214,0.2269364
+2026-04,Lowest TP,Fast,Axis,29,0.683015,-0.04769078,12,16,260,0.0915881
+2026-04,Lowest TP,Fast,Block 0.05,76,0.443785,-0.21548732,29,45,214,0.2270403
+2026-04,Lowest TP,Fast,Block 0.10,76,0.443785,-0.21548732,29,45,214,0.2270403
+2026-04,Lowest TP,Fast,Auto Block,76,0.419618,-0.22064364,29,45,214,0.2321966
+2026-04,Lowest TP,Fast,Axis + Auto Block,29,0.683015,-0.04769078,12,16,260,0.0915881
+2026-04,Lowest TP,Balanced,Fixed,56,0.533757,-0.09829024,18,33,237,0.1035271
+2026-04,Lowest TP,Balanced,Axis,31,0.8387,-0.02003493,14,17,257,0.0715577
+2026-04,Lowest TP,Balanced,Block 0.05,56,0.556043,-0.10251206,18,33,237,0.1077489
+2026-04,Lowest TP,Balanced,Block 0.10,56,0.556043,-0.10251206,18,33,237,0.1077489
+2026-04,Lowest TP,Balanced,Auto Block,56,0.527416,-0.10355042,18,33,237,0.1087873
+2026-04,Lowest TP,Balanced,Axis + Auto Block,31,0.8387,-0.02003493,14,17,257,0.0715577
+2026-04,Lowest TP,Slow,Fixed,48,0.641684,-0.05882364,15,28,245,0.0766683
+2026-04,Lowest TP,Slow,Axis,35,1.117184,0.01252894,14,17,257,0.0429951
+2026-04,Lowest TP,Slow,Block 0.05,48,0.665475,-0.06404724,15,28,245,0.0858479
+2026-04,Lowest TP,Slow,Block 0.10,48,0.665475,-0.06404724,15,28,245,0.0858479
+2026-04,Lowest TP,Slow,Auto Block,48,0.631873,-0.06314445,15,28,245,0.0809891
+2026-04,Lowest TP,Slow,Axis + Auto Block,35,1.117184,0.01252894,14,17,257,0.0429951
+2026-04,Positive hours,No type gate,Fixed,156,0.589834,-0.26070987,61,73,154,0.2914387
+2026-04,Positive hours,No type gate,Axis,28,0.559549,-0.06146835,20,18,250,0.0860223
+2026-04,Positive hours,No type gate,Block 0.05,156,0.588512,-0.27597643,61,73,154,0.3090311
+2026-04,Positive hours,No type gate,Block 0.10,156,0.588512,-0.27597643,61,73,154,0.3090311
+2026-04,Positive hours,No type gate,Auto Block,156,0.589394,-0.26376372,61,73,154,0.2944925
+2026-04,Positive hours,No type gate,Axis + Auto Block,28,0.559549,-0.06146835,20,18,250,0.0860223
+2026-04,Positive hours,Fast,Fixed,82,0.487984,-0.19808705,32,48,208,0.2110623
+2026-04,Positive hours,Fast,Axis,28,0.988178,-0.00159847,13,17,258,0.111721
+2026-04,Positive hours,Fast,Block 0.05,82,0.546669,-0.18408142,32,48,208,0.1970567
+2026-04,Positive hours,Fast,Block 0.10,82,0.546669,-0.18408142,32,48,208,0.1970567
+2026-04,Positive hours,Fast,Auto Block,82,0.497262,-0.19590036,32,48,208,0.2088756
+2026-04,Positive hours,Fast,Axis + Auto Block,28,0.988148,-0.00160263,13,17,258,0.1118602
+2026-04,Positive hours,Balanced,Fixed,53,0.792188,-0.04033859,19,28,241,0.0773725
+2026-04,Positive hours,Balanced,Axis,30,0.927437,-0.01061998,13,13,262,0.1063852
+2026-04,Positive hours,Balanced,Block 0.05,53,0.862779,-0.02980337,19,28,241,0.0882665
+2026-04,Positive hours,Balanced,Block 0.10,53,0.862779,-0.02980337,19,28,241,0.0882665
+2026-04,Positive hours,Balanced,Auto Block,53,0.787738,-0.04277635,19,28,241,0.0827599
+2026-04,Positive hours,Balanced,Axis + Auto Block,30,0.927414,-0.01062414,13,13,262,0.1065244
+2026-04,Positive hours,Slow,Fixed,42,0.812262,-0.0239027,15,25,248,0.0705149
+2026-04,Positive hours,Slow,Axis,32,1.689882,0.05277392,13,16,259,0.0492264
+2026-04,Positive hours,Slow,Block 0.05,42,0.869221,-0.01940915,15,25,248,0.0827951
+2026-04,Positive hours,Slow,Block 0.10,42,0.869221,-0.01940915,15,25,248,0.0827951
+2026-04,Positive hours,Slow,Auto Block,42,0.834108,-0.02147501,15,25,248,0.0705149
+2026-04,Positive hours,Slow,Axis + Auto Block,32,1.689882,0.05277392,13,16,259,0.0492264
+2026-04,Micro only,No type gate,Fixed,0,,0.0,0,0,288,0
+2026-04,Micro only,No type gate,Axis,0,,0.0,0,0,288,0
+2026-04,Micro only,No type gate,Block 0.05,0,,0.0,0,0,288,0
+2026-04,Micro only,No type gate,Block 0.10,0,,0.0,0,0,288,0
+2026-04,Micro only,No type gate,Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Fixed,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Axis,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Axis,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Fixed,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Axis,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-04,Micro only,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-06,Lowest TP,No type gate,Fixed,91,0.690427,-0.1534528,40,45,203,0.2217379
+2026-06,Lowest TP,No type gate,Axis,17,0.507587,-0.06725699,7,10,271,0.1010277
+2026-06,Lowest TP,No type gate,Block 0.05,91,0.69697,-0.15314721,40,45,203,0.2217379
+2026-06,Lowest TP,No type gate,Block 0.10,91,0.69697,-0.15314721,40,45,203,0.2217379
+2026-06,Lowest TP,No type gate,Auto Block,91,0.689733,-0.15620063,40,45,203,0.2217379
+2026-06,Lowest TP,No type gate,Axis + Auto Block,17,0.507587,-0.06725699,7,10,271,0.1010277
+2026-06,Lowest TP,Fast,Fixed,35,0.488466,-0.09551139,15,22,251,0.1411054
+2026-06,Lowest TP,Fast,Axis,15,0.662726,-0.03528308,6,7,275,0.0664999
+2026-06,Lowest TP,Fast,Block 0.05,35,0.51527,-0.09520579,15,22,251,0.1411054
+2026-06,Lowest TP,Fast,Block 0.10,35,0.51527,-0.09520579,15,22,251,0.1411054
+2026-06,Lowest TP,Fast,Auto Block,35,0.494716,-0.09825922,15,22,251,0.1411054
+2026-06,Lowest TP,Fast,Axis + Auto Block,15,0.662726,-0.03528308,6,7,275,0.0664999
+2026-06,Lowest TP,Balanced,Fixed,21,0.594109,-0.04593482,10,12,266,0.0698578
+2026-06,Lowest TP,Balanced,Axis,15,0.662726,-0.03528308,6,7,275,0.0664999
+2026-06,Lowest TP,Balanced,Block 0.05,21,0.628622,-0.04562922,10,12,266,0.0698578
+2026-06,Lowest TP,Balanced,Block 0.10,21,0.628622,-0.04562922,10,12,266,0.0698578
+2026-06,Lowest TP,Balanced,Auto Block,21,0.597392,-0.04868264,10,12,266,0.0698578
+2026-06,Lowest TP,Balanced,Axis + Auto Block,15,0.662726,-0.03528308,6,7,275,0.0664999
+2026-06,Lowest TP,Slow,Fixed,9,1.031523,0.00122239,3,3,282,0.0401731
+2026-06,Lowest TP,Slow,Axis,9,1.031523,0.00152799,3,3,282,0.0502164
+2026-06,Lowest TP,Slow,Block 0.05,9,1.031523,0.00152799,3,3,282,0.0502164
+2026-06,Lowest TP,Slow,Block 0.10,9,1.031523,0.00152799,3,3,282,0.0502164
+2026-06,Lowest TP,Slow,Auto Block,9,0.967213,-0.00152544,3,3,282,0.0502164
+2026-06,Lowest TP,Slow,Axis + Auto Block,9,1.031523,0.00152799,3,3,282,0.0502164
+2026-06,Positive hours,No type gate,Fixed,89,0.720531,-0.13626697,40,44,204,0.2088235
+2026-06,Positive hours,No type gate,Axis,16,0.756688,-0.02607179,9,8,271,0.0707458
+2026-06,Positive hours,No type gate,Block 0.05,89,0.728345,-0.1373764,40,44,204,0.2133724
+2026-06,Positive hours,No type gate,Block 0.10,89,0.728345,-0.1373764,40,44,204,0.2133724
+2026-06,Positive hours,No type gate,Auto Block,89,0.716991,-0.1386748,40,44,204,0.2088235
+2026-06,Positive hours,No type gate,Axis + Auto Block,16,0.756688,-0.02607179,9,8,271,0.0707458
+2026-06,Positive hours,Fast,Fixed,35,0.530359,-0.0869613,15,22,251,0.1357553
+2026-06,Positive hours,Fast,Axis,14,1.05376,0.00413658,8,5,275,0.0604842
+2026-06,Positive hours,Fast,Block 0.05,35,0.569771,-0.08698872,15,22,251,0.1392222
+2026-06,Positive hours,Fast,Block 0.10,35,0.569771,-0.08698872,15,22,251,0.1392222
+2026-06,Positive hours,Fast,Auto Block,35,0.523551,-0.08936913,15,22,251,0.1357553
+2026-06,Positive hours,Fast,Axis + Auto Block,14,1.05376,0.00413658,8,5,275,0.0604842
+2026-06,Positive hours,Balanced,Fixed,18,0.818083,-0.01628539,9,10,269,0.059401
+2026-06,Positive hours,Balanced,Axis,13,1.064358,0.00490271,7,4,277,0.0604842
+2026-06,Positive hours,Balanced,Block 0.05,18,0.830086,-0.01814506,9,10,269,0.0648873
+2026-06,Positive hours,Balanced,Block 0.10,18,0.830086,-0.01814506,9,10,269,0.0648873
+2026-06,Positive hours,Balanced,Auto Block,18,0.796655,-0.01869322,9,10,269,0.059401
+2026-06,Positive hours,Balanced,Axis + Auto Block,13,1.064358,0.00490271,7,4,277,0.0604842
+2026-06,Positive hours,Slow,Fixed,10,1.355427,0.01442239,5,3,280,0.0419731
+2026-06,Positive hours,Slow,Axis,10,1.328536,0.01666399,5,3,280,0.0524664
+2026-06,Positive hours,Slow,Block 0.05,10,1.355427,0.01802799,5,3,280,0.0524664
+2026-06,Positive hours,Slow,Block 0.10,10,1.355427,0.01802799,5,3,280,0.0524664
+2026-06,Positive hours,Slow,Auto Block,10,1.279503,0.01201456,5,3,280,0.0455366
+2026-06,Positive hours,Slow,Axis + Auto Block,10,1.328536,0.01666399,5,3,280,0.0524664
+2026-06,Micro only,No type gate,Fixed,0,,0.0,0,0,288,0
+2026-06,Micro only,No type gate,Axis,0,,0.0,0,0,288,0
+2026-06,Micro only,No type gate,Block 0.05,0,,0.0,0,0,288,0
+2026-06,Micro only,No type gate,Block 0.10,0,,0.0,0,0,288,0
+2026-06,Micro only,No type gate,Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Fixed,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Axis,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Axis,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Fixed,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Axis,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-06,Micro only,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-09,Lowest TP,No type gate,Fixed,47,0.525983,-0.10830654,12,15,261,0.133918
+2026-09,Lowest TP,No type gate,Axis,7,0.307585,-0.05239778,1,4,283,0.0631493
+2026-09,Lowest TP,No type gate,Block 0.05,47,0.523259,-0.11047208,12,15,261,0.1360836
+2026-09,Lowest TP,No type gate,Block 0.10,47,0.523259,-0.11047208,12,15,261,0.1360836
+2026-09,Lowest TP,No type gate,Auto Block,47,0.525983,-0.10830654,12,15,261,0.133918
+2026-09,Lowest TP,No type gate,Axis + Auto Block,7,0.307585,-0.05239778,1,4,283,0.0631493
+2026-09,Lowest TP,Fast,Fixed,21,0.387776,-0.07686023,5,9,274,0.0917313
+2026-09,Lowest TP,Fast,Axis,6,0.222403,-0.04932074,2,2,284,0.0702248
+2026-09,Lowest TP,Fast,Block 0.05,21,0.394623,-0.07632525,5,9,274,0.0911963
+2026-09,Lowest TP,Fast,Block 0.10,21,0.394623,-0.07632525,5,9,274,0.0911963
+2026-09,Lowest TP,Fast,Auto Block,21,0.387776,-0.07686023,5,9,274,0.0917313
+2026-09,Lowest TP,Fast,Axis + Auto Block,6,0.222403,-0.04932074,2,2,284,0.0702248
+2026-09,Lowest TP,Balanced,Fixed,16,0.335048,-0.07466278,4,8,276,0.0825338
+2026-09,Lowest TP,Balanced,Axis,8,0.297059,-0.05507926,1,4,283,0.0658308
+2026-09,Lowest TP,Balanced,Block 0.05,16,0.333386,-0.07736462,4,8,276,0.0852357
+2026-09,Lowest TP,Balanced,Block 0.10,16,0.333386,-0.07736462,4,8,276,0.0852357
+2026-09,Lowest TP,Balanced,Auto Block,16,0.335048,-0.07466278,4,8,276,0.0825338
+2026-09,Lowest TP,Balanced,Axis + Auto Block,8,0.297059,-0.05507926,1,4,283,0.0658308
+2026-09,Lowest TP,Slow,Fixed,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Lowest TP,Slow,Axis,4,0.144043,-0.05199563,1,2,285,0.0702248
+2026-09,Lowest TP,Slow,Block 0.05,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Lowest TP,Slow,Block 0.10,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Lowest TP,Slow,Auto Block,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Lowest TP,Slow,Axis + Auto Block,4,0.144043,-0.05199563,1,2,285,0.0702248
+2026-09,Positive hours,No type gate,Fixed,47,0.525983,-0.10830654,12,15,261,0.133918
+2026-09,Positive hours,No type gate,Axis,7,0.307585,-0.05239778,1,4,283,0.0631493
+2026-09,Positive hours,No type gate,Block 0.05,47,0.523259,-0.11047208,12,15,261,0.1360836
+2026-09,Positive hours,No type gate,Block 0.10,47,0.523259,-0.11047208,12,15,261,0.1360836
+2026-09,Positive hours,No type gate,Auto Block,47,0.525983,-0.10830654,12,15,261,0.133918
+2026-09,Positive hours,No type gate,Axis + Auto Block,7,0.307585,-0.05239778,1,4,283,0.0631493
+2026-09,Positive hours,Fast,Fixed,21,0.387776,-0.07686023,5,9,274,0.0917313
+2026-09,Positive hours,Fast,Axis,6,0.222403,-0.04932074,2,2,284,0.0702248
+2026-09,Positive hours,Fast,Block 0.05,21,0.394623,-0.07632525,5,9,274,0.0911963
+2026-09,Positive hours,Fast,Block 0.10,21,0.394623,-0.07632525,5,9,274,0.0911963
+2026-09,Positive hours,Fast,Auto Block,21,0.387776,-0.07686023,5,9,274,0.0917313
+2026-09,Positive hours,Fast,Axis + Auto Block,6,0.222403,-0.04932074,2,2,284,0.0702248
+2026-09,Positive hours,Balanced,Fixed,16,0.335048,-0.07466278,4,8,276,0.0825338
+2026-09,Positive hours,Balanced,Axis,8,0.297059,-0.05507926,1,4,283,0.0658308
+2026-09,Positive hours,Balanced,Block 0.05,16,0.333386,-0.07736462,4,8,276,0.0852357
+2026-09,Positive hours,Balanced,Block 0.10,16,0.333386,-0.07736462,4,8,276,0.0852357
+2026-09,Positive hours,Balanced,Auto Block,16,0.335048,-0.07466278,4,8,276,0.0825338
+2026-09,Positive hours,Balanced,Axis + Auto Block,8,0.297059,-0.05507926,1,4,283,0.0658308
+2026-09,Positive hours,Slow,Fixed,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Positive hours,Slow,Axis,4,0.144043,-0.05199563,1,2,285,0.0702248
+2026-09,Positive hours,Slow,Block 0.05,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Positive hours,Slow,Block 0.10,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Positive hours,Slow,Auto Block,4,0.144043,-0.0415965,1,2,285,0.0561798
+2026-09,Positive hours,Slow,Axis + Auto Block,4,0.144043,-0.05199563,1,2,285,0.0702248
+2026-09,Micro only,No type gate,Fixed,0,,0.0,0,0,288,0
+2026-09,Micro only,No type gate,Axis,0,,0.0,0,0,288,0
+2026-09,Micro only,No type gate,Block 0.05,0,,0.0,0,0,288,0
+2026-09,Micro only,No type gate,Block 0.10,0,,0.0,0,0,288,0
+2026-09,Micro only,No type gate,Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Fixed,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Axis,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Axis,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Fixed,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Axis,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-09,Micro only,Slow,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-11,Lowest TP,No type gate,Fixed,334,0.963073,-0.04561653,109,88,91,0.2964568
+2026-11,Lowest TP,No type gate,Axis,91,0.732664,-0.16065761,48,39,201,0.2186289
+2026-11,Lowest TP,No type gate,Block 0.05,334,0.974956,-0.0328898,109,88,91,0.3015725
+2026-11,Lowest TP,No type gate,Block 0.10,334,0.977224,-0.02986704,109,88,91,0.2995364
+2026-11,Lowest TP,No type gate,Auto Block,334,0.948291,-0.06511727,109,88,91,0.3138348
+2026-11,Lowest TP,No type gate,Axis + Auto Block,91,0.733413,-0.16022151,48,39,201,0.2186289
+2026-11,Lowest TP,Fast,Fixed,184,0.773857,-0.19831198,75,61,152,0.2797394
+2026-11,Lowest TP,Fast,Axis,71,0.507439,-0.27857059,38,33,217,0.2906453
+2026-11,Lowest TP,Fast,Block 0.05,184,0.793854,-0.1931307,75,61,152,0.2920035
+2026-11,Lowest TP,Fast,Block 0.10,184,0.794926,-0.19214406,75,61,152,0.2920035
+2026-11,Lowest TP,Fast,Auto Block,184,0.760482,-0.21570423,75,61,152,0.2943414
+2026-11,Lowest TP,Fast,Axis + Auto Block,71,0.508301,-0.27808333,38,33,217,0.290158
+2026-11,Lowest TP,Balanced,Fixed,142,0.530583,-0.35594962,53,60,175,0.3733672
+2026-11,Lowest TP,Balanced,Axis,65,0.331924,-0.36803535,30,38,220,0.3780692
+2026-11,Lowest TP,Balanced,Block 0.05,142,0.547631,-0.37004196,53,60,175,0.3894663
+2026-11,Lowest TP,Balanced,Block 0.10,142,0.548031,-0.36975531,53,60,175,0.3891797
+2026-11,Lowest TP,Balanced,Auto Block,142,0.522534,-0.37334188,53,60,175,0.3907595
+2026-11,Lowest TP,Balanced,Axis + Auto Block,65,0.332808,-0.3675481,30,38,220,0.3775819
+2026-11,Lowest TP,Slow,Fixed,104,0.588101,-0.21960275,40,40,208,0.2640317
+2026-11,Lowest TP,Slow,Axis,71,0.534992,-0.24610619,33,28,227,0.2818638
+2026-11,Lowest TP,Slow,Block 0.05,104,0.605667,-0.23447226,40,40,208,0.2810823
+2026-11,Lowest TP,Slow,Block 0.10,104,0.607385,-0.23348561,40,40,208,0.2800957
+2026-11,Lowest TP,Slow,Auto Block,104,0.581311,-0.23379322,40,40,208,0.2766179
+2026-11,Lowest TP,Slow,Axis + Auto Block,71,0.53578,-0.24575007,33,28,227,0.2813766
+2026-11,Positive hours,No type gate,Fixed,325,0.942118,-0.07179465,106,92,90,0.2815517
+2026-11,Positive hours,No type gate,Axis,104,0.598429,-0.28052034,45,49,194,0.355723
+2026-11,Positive hours,No type gate,Block 0.05,325,0.947355,-0.0703911,105,93,90,0.314947
+2026-11,Positive hours,No type gate,Block 0.10,325,0.9488,-0.06835499,105,93,90,0.3129109
+2026-11,Positive hours,No type gate,Auto Block,325,0.950417,-0.06160825,106,92,90,0.2764561
+2026-11,Positive hours,No type gate,Axis + Auto Block,104,0.598386,-0.2805715,45,49,194,0.355723
+2026-11,Positive hours,Fast,Fixed,181,0.68749,-0.29699484,66,74,148,0.3575511
+2026-11,Positive hours,Fast,Axis,84,0.432278,-0.3618016,31,49,208,0.3652234
+2026-11,Positive hours,Fast,Block 0.05,181,0.692046,-0.31690593,66,74,148,0.3838213
+2026-11,Positive hours,Fast,Block 0.10,181,0.691552,-0.31763999,66,74,148,0.3845554
+2026-11,Positive hours,Fast,Auto Block,181,0.694862,-0.2913546,66,74,148,0.3519109
+2026-11,Positive hours,Fast,Axis + Auto Block,84,0.432278,-0.3618016,31,49,208,0.3652234
+2026-11,Positive hours,Balanced,Fixed,141,0.470665,-0.42145905,50,64,174,0.4356394
+2026-11,Positive hours,Balanced,Axis,72,0.386262,-0.33354965,30,40,218,0.3488371
+2026-11,Positive hours,Balanced,Block 0.05,141,0.485579,-0.44639663,51,63,174,0.4690279
+2026-11,Positive hours,Balanced,Block 0.10,141,0.486721,-0.44436052,51,63,174,0.4669918
+2026-11,Positive hours,Balanced,Auto Block,141,0.480668,-0.41581882,50,64,174,0.4299992
+2026-11,Positive hours,Balanced,Axis + Auto Block,72,0.386262,-0.33354965,30,40,218,0.3488371
+2026-11,Positive hours,Slow,Fixed,98,0.495204,-0.27809662,33,44,211,0.3187574
+2026-11,Positive hours,Slow,Axis,73,0.619139,-0.18212015,28,32,228,0.1998173
+2026-11,Positive hours,Slow,Block 0.05,98,0.526961,-0.28235747,34,43,211,0.3306835
+2026-11,Positive hours,Slow,Block 0.10,98,0.526158,-0.28326762,34,43,211,0.3315936
+2026-11,Positive hours,Slow,Auto Block,98,0.497496,-0.27977723,33,44,211,0.321659
+2026-11,Positive hours,Slow,Axis + Auto Block,73,0.618969,-0.18225128,28,32,228,0.1998173
+2026-11,Micro only,No type gate,Fixed,0,,0.0,0,0,288,0
+2026-11,Micro only,No type gate,Axis,0,,0.0,0,0,288,0
+2026-11,Micro only,No type gate,Block 0.05,0,,0.0,0,0,288,0
+2026-11,Micro only,No type gate,Block 0.10,0,,0.0,0,0,288,0
+2026-11,Micro only,No type gate,Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,No type gate,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Fixed,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Axis,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Block 0.05,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Block 0.10,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Fast,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Fixed,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Axis,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Block 0.05,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Block 0.10,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Balanced,Axis + Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Fixed,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Axis,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Block 0.05,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Block 0.10,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Auto Block,0,,0.0,0,0,288,0
+2026-11,Micro only,Slow,Axis + Auto Block,0,,0.0,0,0,288,0

@@ -1,0 +1,2 @@
+month,signal,side,step,sl_ratio,hold,path,train_exec_orders,train_exec_pf,test_main_orders,test_main_pf,test_real_orders,test_real_pf,test_exec_orders,test_exec_pf,test_net,marked_dd,positive,passed
+2026-06,Breadth divergence,-1,4,2.5,30,Pulse,28,3.190295,110,0.914329,65,1.150885,38,1.29057,0.01936108,0.0402742,22,False

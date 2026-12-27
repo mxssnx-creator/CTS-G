@@ -1473,6 +1473,7 @@ function SettingsPage() {
                             <th className="pb-2 font-medium">Volume ratio</th>
                             <th className="pb-2 font-medium">Step</th>
                             <th className="pb-2 font-medium">Top level</th>
+                            <th className="pb-2 font-medium">Hold top level</th>
                             <th className="pb-2 font-medium">Pause (blocks)</th>
                           </tr>
                         </thead>
@@ -1486,6 +1487,7 @@ function SettingsPage() {
                                 <td className="py-1.5"><Num label={`Count ${n} ratio`} value={c.ratio} min={0} max={ROUND_RATIO_MAX} step={0.05} onChange={(ratio) => setCount(n, { ratio })} /></td>
                                 <td className="py-1.5"><Toggle label={`Count ${n} step`} on={c.step} onChange={(step) => setCount(n, { step })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} top level`} value={c.maxLevel} min={1} max={ROUND_LEVEL_MAX} step={1} onChange={(maxLevel) => setCount(n, { maxLevel })} /></td>
+                                <td className="py-1.5"><Toggle label={`Count ${n} holds top level until net positive`} on={c.holdMaxUntilPositive === true} onChange={(on) => setCount(n, { holdMaxUntilPositive: on })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
                               </tr>
                             );
@@ -3154,7 +3156,7 @@ function IndicationConfigEditor({
   );
 }
 
-type RoundsAutoRow = { set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
+type RoundsAutoRow = { set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number; heldAdd?: number };
 
 /** The live Auto verdict of every block count (execution.blockRounds.auto from the engine): which counts raise now, on what evidence. */
 function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
@@ -3173,8 +3175,9 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
             <th className="pb-2 font-medium">Results</th>
             <th className="pb-2 font-medium">PF of its raises</th>
             <th className="pb-2 font-medium">Decided by</th>
-            <th className="pb-2 font-medium">Raises now</th>
+            <th className="pb-2 font-medium">Auto / manual approval</th>
             <th className="pb-2 font-medium">Ratio</th>
+            <th className="pb-2 font-medium">Held increase</th>
           </tr>
         </thead>
         <tbody>
@@ -3188,6 +3191,7 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
               <td className="py-1">{r.source}</td>
               <td className={`py-1 ${r.raises ? "text-fg" : "text-muted"}`}>{r.raises ? "yes" : "no"}</td>
               <td className="py-1">{r.ratio.toFixed(2)}</td>
+              <td className="py-1">{r.heldAdd ? `+${r.heldAdd.toFixed(2)}×` : "—"}</td>
             </tr>
           ))}
         </tbody>

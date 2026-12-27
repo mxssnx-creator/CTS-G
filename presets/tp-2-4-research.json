@@ -1,0 +1,8 @@
+{
+  "steps": [2, 3, 4],
+  "ratios": [0.6, 1, 1.5, 2.5],
+  "holds": [5, 15, 30],
+  "cooldownMinutes": 2,
+  "minAverageRange": 0.0007,
+  "minVolumeFactor": 1.25
+}

@@ -67,7 +67,10 @@ def signals(rows, start):
                 yield i + 1 - start, k, side
 
 
-def settle(rows, entry, side, tp, sl, hold=240):
+def settle(rows, entry, side, tp, sl, hold=240, *, cost=COST, exit_fee=0.0):
+    def net(gross):
+        return gross - (cost + exit_fee * (1 + side * gross))
+
     price = rows[entry][0]
     end = min(entry + hold - 1, len(rows) - 1)
     for t in range(entry, end + 1):
@@ -75,12 +78,12 @@ def settle(rows, entry, side, tp, sl, hold=240):
         adverse, favorable = (l, h) if side > 0 else (h, l)
         gap = side * (o / price - 1)
         if gap >= tp:
-            return t, tp - COST, "TP"
+            return t, net(tp), "TP"
         if side * (adverse / price - 1) <= -sl:
-            return t, min(-sl, gap) - COST, "SL"
+            return t, net(min(-sl, gap)), "SL"
         if side * (favorable / price - 1) >= tp:
-            return t, tp - COST, "TP"
-    return end, side * (c / price - 1) - COST, "Time" if end == entry + hold - 1 else "End"
+            return t, net(tp), "TP"
+    return end, net(side * (c / price - 1)), "Time" if end == entry + hold - 1 else "End"
 
 
 def stats(nets):

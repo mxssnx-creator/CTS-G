@@ -1,0 +1,16 @@
+month,step,screened,training_passes,selected,validation_passes,candidate_orders,best_screened_signal,best_training_exec_orders,best_training_exec_pf
+2026-02,2,1152,0,0,0,0,Inside breakout,312,0.707566
+2026-02,3,1152,0,0,0,0,Inside breakout,312,0.747816
+2026-02,4,1152,0,0,0,0,Failed sweep,309,0.953726
+2026-04,2,1152,0,0,0,0,Range expansion,209,0.80516
+2026-04,3,1152,0,0,0,0,Inside breakout,174,0.790238
+2026-04,4,1152,0,0,0,0,Range expansion,294,0.907829
+2026-06,2,1152,0,0,0,0,Range expansion,389,0.55952
+2026-06,3,1152,0,0,0,0,Compression release,244,0.904318
+2026-06,4,1152,0,0,0,0,Compression release,258,1.008936
+2026-09,2,1152,0,0,0,0,Relative acceleration,281,0.743278
+2026-09,3,1152,0,0,0,0,Range expansion,254,0.810981
+2026-09,4,1152,0,0,0,0,Range expansion,256,1.258701
+2026-11,2,1152,0,0,0,0,Range expansion,256,0.727843
+2026-11,3,1152,0,0,0,0,Range expansion,519,1.198492
+2026-11,4,1152,0,0,0,0,Range expansion,470,1.356064

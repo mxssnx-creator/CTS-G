@@ -1,0 +1,21 @@
+month,step,screened,training_passes,selected,validation_passes,candidate_orders,best_screened_signal,best_training_exec_orders,best_training_exec_pf
+2026-02,1,1008,0,0,0,0,Trend pullback,237,0.600624
+2026-02,2,1152,0,0,0,0,Trend pullback,183,0.802297
+2026-02,3,1152,0,0,0,0,Inside breakout,332,0.81866
+2026-02,4,1152,0,0,0,0,Failed sweep,312,0.826717
+2026-04,1,1008,0,0,0,0,Flow continuation,523,0.380607
+2026-04,2,1152,0,0,0,0,Inside breakout,193,0.705351
+2026-04,3,1152,0,0,0,0,Inside breakout,222,0.694072
+2026-04,4,1152,0,0,0,0,Flow continuation,283,0.760065
+2026-06,1,1008,0,0,0,0,Range expansion,791,0.504383
+2026-06,2,1152,0,0,0,0,Trend pullback,258,0.596068
+2026-06,3,1152,0,0,0,0,Compression release,278,0.819915
+2026-06,4,1152,1,1,0,38,Compression release,205,1.087654
+2026-09,1,1008,0,0,0,0,Relative acceleration,197,0.430417
+2026-09,2,1152,0,0,0,0,Range expansion,401,0.625667
+2026-09,3,1152,0,0,0,0,Range expansion,331,0.825667
+2026-09,4,1152,0,0,0,0,Range expansion,324,0.786948
+2026-11,1,1008,0,0,0,0,Range expansion,221,0.553923
+2026-11,2,1152,0,0,0,0,Range expansion,221,0.786552
+2026-11,3,1152,0,0,0,0,Range expansion,727,1.257856
+2026-11,4,1152,0,0,0,0,Range expansion,470,1.805969

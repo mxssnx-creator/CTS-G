@@ -16,7 +16,7 @@ import math
 import subprocess
 import zipfile
 
-from postbase_study import ROOT, SYMBOLS, hb, stats
+from postbase_study import ROOT, SYMBOLS, COST, hb, stats
 from minute_lanes import read_month
 from render_postbase import risk
 from postbase_progressions import compare
@@ -84,7 +84,7 @@ def december(folder, symbol, wanted):
     return rows, signals
 
 
-def allocate(trades, configs, profile):
+def allocate(trades, configs, profile, *, tradable=None):
     """Deduplicate simultaneous type votes before updating independent paper histories."""
     gates, pending, opened, chosen = {}, [], {}, []
     for t, batch in groupby(trades, key=lambda r: r[0]):
@@ -92,6 +92,7 @@ def allocate(trades, configs, profile):
             end, sym, i, key, net = heapq.heappop(pending)
             gates[key].push(net)
         votes = {}
+        candidates = []
         for row in batch:
             _, _, sym, i, *_ = row
             name, side, step, ratio, path = configs[i]
@@ -101,13 +102,18 @@ def allocate(trades, configs, profile):
                 gates[key] = hb._Lane(n, 1.15, False, pause, follow)
             # Config order is fixed using earlier evidence only.
             votes.setdefault((sym, key), row)
+            candidates.append((key, row))
         opened = {s: exit_ for s, exit_ in opened.items() if exit_ >= t}
-        for (sym, key), row in sorted(votes.items(), key=lambda x: x[1][3]):
-            _, end, _, i, net, _ = row
-            if profile:
+        if profile:
+            for (sym, key), row in votes.items():
+                _, end, _, i, net, _ = row
                 heapq.heappush(pending, (end, sym, i, key, net))
-                if not gates[key].open:
-                    continue
+        if tradable is None:
+            candidates = [(key, row) for (_, key), row in votes.items()]
+        for key, row in sorted(candidates, key=lambda x: (x[1][3], x[1][2])):
+            entry, end, sym, i, _, _ = row
+            if (profile and not gates[key].open) or (tradable is not None and (entry, sym, i) not in tradable):
+                continue
             if sym in opened or len(opened) >= 3:
                 continue
             opened[sym] = end
@@ -115,7 +121,7 @@ def allocate(trades, configs, profile):
     return chosen
 
 
-def evaluate(configs, trades, days, bars, axis_floor=None):
+def evaluate(configs, trades, days, bars, axis_floor=None, *, cost=COST, exit_fee=0.0, backfill=False):
     trades.sort(key=lambda r: (r[0], r[3], r[2]))
     period = dict(
         days=days, configs=[[f"{n}/{path}", s, t, r, None] for n, s, t, r, path in configs], trades=trades
@@ -124,14 +130,18 @@ def evaluate(configs, trades, days, bars, axis_floor=None):
     sizes = {(a, s, i): weights for a, b, s, i, net, why, weights, *_ in progress["ledger"]}
     variants = []
     for profile in (None, *TYPES):
-        accepted = allocate(trades, configs, profile)
+        reserved = allocate(trades, configs, profile)
         for k, label in enumerate(progress["labels"]):
+            accepted = reserved
+            if backfill and k in (1, 5):
+                tradable = {identity for identity, weights in sizes.items() if weights[k] > 0}
+                accepted = allocate(trades, configs, profile, tradable=tradable)
             fills = []
             for a, b, s, i, v, reason in accepted:
                 size = sizes[a, s, i][k]
                 if size:
                     fills.append([a, b, s, i, size * v, reason, size])
-            marks = risk({**period, "trades": fills}, bars)
+            marks = risk({**period, "trades": fills}, bars, cost=cost, exit_fee=exit_fee)
             if marks["peakOrders"] > 3:
                 raise ValueError("Exposure exceeded")
             variants.append([profile or "No type gate", label, stats([x[4] for x in fills]), marks, fills])

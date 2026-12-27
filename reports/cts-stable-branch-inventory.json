@@ -1,0 +1,1405 @@
+[
+  {
+    "project": "CTS-A-O",
+    "branches": 440,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "aee62faf65ec3476dcd481a6840d18043255d4b4",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indications-mtf.md",
+          "docs/live-coordination/signals.patch.json",
+          "docs/low-range-research-20261027/5M-BALANCE-CAPS-PROTOCOL.md",
+          "docs/low-range-research-20261027/ACTIVE-EXECUTED-5M-20261028.md",
+          "docs/low-range-research-20261027/BASE60-VALIDATION-8-10-12-20261028.md",
+          "docs/low-range-research-20261027/CONFIG-DIRECTION-HOURS.md",
+          "docs/low-range-research-20261027/EXIT-AND-COHORT-AUDIT.md",
+          "docs/low-range-research-20261027/FIXED-PATH-COST-ANALYSIS.md",
+          "docs/low-range-research-20261027/LAST-N-COST-SENSITIVITY-20261028.md",
+          "docs/low-range-research-20261027/LOW-RANGE-WINDOW-SCREEN-20261028.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-EXPANDED-PROTOCOL.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-PROTOCOL.md",
+          "docs/low-range-research-20261027/MODELED-COST-CEILING-AUDIT.md",
+          "docs/low-range-research-20261027/PAST-MOVE-METHOD.md",
+          "docs/low-range-research-20261027/PROGRESSION-HANDOFF.md",
+          "docs/low-range-research-20261027/PROTOCOL-24H.md",
+          "docs/low-range-research-20261027/PROTOCOL-BREAKOUT-CROSSCHECK.md",
+          "docs/low-range-research-20261027/PROTOCOL-SHORT.md",
+          "docs/low-range-research-20261027/PROTOCOL.md",
+          "docs/low-range-research-20261027/RELATION-LATER-COMPARISON.md",
+          "docs/low-range-research-20261027/SHORT-HANDOFF.md",
+          "docs/low-range-research-20261027/VENUE-ISOLATION-RESEARCH.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "8251683c3b2083618b6da85629bccfc6e1051f9a",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indications-mtf.md",
+          "docs/live-coordination/signals.patch.json",
+          "docs/low-range-research-20261027/5M-BALANCE-CAPS-PROTOCOL.md",
+          "docs/low-range-research-20261027/ACTIVE-EXECUTED-5M-20261028.md",
+          "docs/low-range-research-20261027/BASE60-VALIDATION-8-10-12-20261028.md",
+          "docs/low-range-research-20261027/CONFIG-DIRECTION-HOURS.md",
+          "docs/low-range-research-20261027/EXIT-AND-COHORT-AUDIT.md",
+          "docs/low-range-research-20261027/FIXED-PATH-COST-ANALYSIS.md",
+          "docs/low-range-research-20261027/LAST-N-COST-SENSITIVITY-20261028.md",
+          "docs/low-range-research-20261027/LOW-RANGE-WINDOW-SCREEN-20261028.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-EXPANDED-PROTOCOL.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-PROTOCOL.md",
+          "docs/low-range-research-20261027/MODELED-COST-CEILING-AUDIT.md",
+          "docs/low-range-research-20261027/PAST-MOVE-METHOD.md",
+          "docs/low-range-research-20261027/PROGRESSION-HANDOFF.md",
+          "docs/low-range-research-20261027/PROTOCOL-24H.md",
+          "docs/low-range-research-20261027/PROTOCOL-BREAKOUT-CROSSCHECK.md",
+          "docs/low-range-research-20261027/PROTOCOL-SHORT.md",
+          "docs/low-range-research-20261027/PROTOCOL.md",
+          "docs/low-range-research-20261027/RELATION-LATER-COMPARISON.md",
+          "docs/low-range-research-20261027/SHORT-HANDOFF.md",
+          "docs/low-range-research-20261027/VENUE-ISOLATION-RESEARCH.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-08",
+        "sha": "b6219097cd6a5aa0b90f3dfe362743201f5ed3c0",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/cross-project/cts-signal-sources.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indication-research-15x7d/checklist-attempt-29.md",
+          "docs/indication-research-15x7d/desk-settings.json",
+          "docs/indication-research-15x7d/frozen-attempt-17/desk-settings.json",
+          "docs/indication-research-15x7d/frozen-attempt-17/market-manifest.json",
+          "docs/indication-research-15x7d/frozen-attempt-17/protocol.json",
+          "docs/indication-research-15x7d/market-manifest.json",
+          "docs/indication-research-15x7d/preflight.json",
+          "docs/indication-research-15x7d/protocol.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-02.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-03.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-04.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-05.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-06.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-07.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-08.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-09.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-10.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-11.json",
+          "docs/indication-research-15x7d/run-manifest-attempt-29.json",
+          "docs/indication-research-15x7d/run-manifest.json",
+          "docs/indication-research-20261214/attempt-01-default-heap.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-A",
+    "branches": 128,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "ea4650798cec6d8e0ea306c3bfbfb0418d7c84e2",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/verification/strategy-features-20261111/results.json",
+          "public/config-results.json",
+          "public/short-range-results.json",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "fa7f9c0a2fb74953cf6515770003f84bcacbeac4",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "docs/verification/strategy-features-20261111/results.json",
+          "public/config-results.json",
+          "public/short-range-results.json",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "bc47001a3a44d45b7abfefe92727f559fe8a834d",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/verification/strategy-features-20261111/results.json",
+          "public/config-results.json",
+          "public/short-range-results.json",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-09",
+        "sha": "16c3f307f38255f3a6896263ce84475185c642cb",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "public/config-results.json",
+          "public/short-range-results.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-AT-K",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "4662f31b4d79b7ce7c4e275c36665a4828ca2528",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "35f2872e200ecd9a3d4ff21767c7fc8a792f1b5f",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-AT",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "9938c3cebceb8f917a6f707456c49146fd88b809",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "9f07b416fc92b783cf763ac41316e6613dc9ca48",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-C",
+    "branches": 138,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "56856d6715c732df927dc50d6546d772757020bd",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/EXEC-INDICATIONS-20261122.md",
+          "docs/POST-BASE-INDICATIONS-20261208.md",
+          "docs/SIGNALS-RESEARCH-20261112.md",
+          "docs/STAGE-PERFORMANCE-20261126.md",
+          "docs/STRUCTURE-INDICATIONS-20261207.md",
+          "docs/research-network.json",
+          "docs/verification/strategy-features-20261111/results.json",
+          "integrations/research/freqtrade.spot.json",
+          "integrations/research/registry.json",
+          "research-data/cts-cross-project-sar-dca-preset.json",
+          "research-data/ctsc-auto-pf-20261122.json",
+          "research-data/ctsc-cross-project-exec-20261207.json",
+          "research-data/ctsc-current-request.json",
+          "research-data/ctsc-exec-cash-signed-20261127.json",
+          "research-data/ctsc-exec-indications-20261122.json",
+          "research-data/ctsc-exec-profiles-20261122.json",
+          "research-data/ctsc-exec-stage-audit-20261122.json",
+          "research-data/ctsc-inverse-five-day-20261122.json",
+          "research-data/ctsc-lastn-core-12-20261207.json",
+          "research-data/ctsc-lastn-exec-short-12-20261207.json",
+          "research-data/ctsc-lastn-exec-wide-12-20261207.json",
+          "research-data/ctsc-lastn-main-short-12-20261207.json",
+          "research-data/ctsc-lastn-real-short-12-20261207.json",
+          "research-data/ctsc-post-base-performing-configs-20261208.json",
+          "research-data/ctsc-signals-request.json",
+          "research-data/ctsc-structure-indications-20261207.json",
+          "research-data/exec-dca-trend-preset.json",
+          "research-data/exec-negatives-relate-auto-preset.json",
+          "research-data/exec-trend-sar-reference.json",
+          "research-data/five-day-run-20261127.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "fee1267e9ca628c456c61b9a8eb6849081108641",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/EXEC-INDICATIONS-20261122.md",
+          "docs/POST-BASE-INDICATIONS-20261208.md",
+          "docs/SIGNALS-RESEARCH-20261112.md",
+          "docs/STAGE-PERFORMANCE-20261126.md",
+          "docs/STRUCTURE-INDICATIONS-20261207.md",
+          "docs/research-network.json",
+          "docs/verification/strategy-features-20261111/results.json",
+          "integrations/research/freqtrade.spot.json",
+          "integrations/research/registry.json",
+          "research-data/cts-cross-project-sar-dca-preset.json",
+          "research-data/ctsc-auto-pf-20261122.json",
+          "research-data/ctsc-cross-project-exec-20261207.json",
+          "research-data/ctsc-current-request.json",
+          "research-data/ctsc-exec-cash-signed-20261127.json",
+          "research-data/ctsc-exec-indications-20261122.json",
+          "research-data/ctsc-exec-profiles-20261122.json",
+          "research-data/ctsc-exec-stage-audit-20261122.json",
+          "research-data/ctsc-inverse-five-day-20261122.json",
+          "research-data/ctsc-lastn-core-12-20261207.json",
+          "research-data/ctsc-lastn-exec-short-12-20261207.json",
+          "research-data/ctsc-lastn-exec-wide-12-20261207.json",
+          "research-data/ctsc-lastn-main-short-12-20261207.json",
+          "research-data/ctsc-lastn-real-short-12-20261207.json",
+          "research-data/ctsc-post-base-performing-configs-20261208.json",
+          "research-data/ctsc-signals-request.json",
+          "research-data/ctsc-structure-indications-20261207.json",
+          "research-data/exec-dca-trend-preset.json",
+          "research-data/exec-negatives-relate-auto-preset.json",
+          "research-data/exec-trend-sar-reference.json",
+          "research-data/five-day-run-20261127.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-12#",
+        "sha": "e1a5363db75a8ccf7743b42ed30ba40b408583a3",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/EXEC-INDICATIONS-20261122.md",
+          "docs/POST-BASE-INDICATIONS-20261208.md",
+          "docs/SIGNALS-RESEARCH-20261112.md",
+          "docs/STAGE-PERFORMANCE-20261126.md",
+          "docs/STRUCTURE-INDICATIONS-20261207.md",
+          "docs/ensemble-research.md",
+          "docs/research-network.json",
+          "docs/verification/strategy-features-20261111/results.json",
+          "integrations/research/freqtrade.spot.json",
+          "integrations/research/registry.json",
+          "research-data/CTS-C-Cash-L10-S-2.json",
+          "research-data/CTS-C-Cash-L5-S-1.json",
+          "research-data/all-tight-steps.json",
+          "research-data/cts-cross-project-sar-dca-preset.json",
+          "research-data/ctsc-auto-pf-20261122.json",
+          "research-data/ctsc-cross-project-exec-20261207.json",
+          "research-data/ctsc-current-request.json",
+          "research-data/ctsc-exec-cash-signed-20261127.json",
+          "research-data/ctsc-exec-indications-20261122.json",
+          "research-data/ctsc-exec-profiles-20261122.json",
+          "research-data/ctsc-exec-stage-audit-20261122.json",
+          "research-data/ctsc-inverse-five-day-20261122.json",
+          "research-data/ctsc-lastn-core-12-20261207.json",
+          "research-data/ctsc-lastn-exec-short-12-20261207.json",
+          "research-data/ctsc-lastn-exec-wide-12-20261207.json",
+          "research-data/ctsc-lastn-main-short-12-20261207.json",
+          "research-data/ctsc-lastn-real-short-12-20261207.json",
+          "research-data/ctsc-post-base-performing-configs-20261208.json",
+          "research-data/ctsc-signals-request.json",
+          "research-data/ctsc-structure-indications-20261207.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-DS-N",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "4aea7bb66ef200b419e5c6410a580c1014f64b91",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "871bb847b0197bce48f1e1447315abe9b83df2bd",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-DS",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "9dfb755fb7be5167ff7291d43194b04b6a4a629d",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "829a42da70e7dd6fd3b89690b70ddf203d35fd49",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-G-02",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "8aa92f18c5133fd9c55c1148cb8abe39a5d8f685",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "785832d311518955cb6fb9497deb4d66014adcd6",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/Stable-02",
+        "sha": "7b0828f26f83f9ebf63a3e816df2bccbcec6c8cb",
+        "fetched": true,
+        "shared": "",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-GB",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "fe82c02a7b8ec7606d149131838ddbece6cac4d0",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "docs/signals-integrity-20261107.md",
+          "docs/verification/indication-primitive-speed-20261112.md",
+          "docs/verification/performance-native-x02-20261111.md",
+          "docs/verification/signal-cache-utc-20261114.md",
+          "docs/verification/signals-distance-sweep-20261114/README.md",
+          "docs/verification/signals-distance-sweep-20261114/config.json",
+          "docs/verification/signals-pack-20261114.md",
+          "docs/verification/slow-indications-adaptive-20261115.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "presets/exec-indication-profiles.json",
+          "presets/low-steps-coordination-research.json",
+          "presets/secure-minimal-expanded-research.json",
+          "presets/signals-independent-windows.json",
+          "presets/signals-low-distance-candidates.json",
+          "presets/signals-offline-categories.json",
+          "presets/signals-offline-expanded.json",
+          "presets/signals-offline-research.json",
+          "reports/direct-base-20261127/forward-results.json",
+          "reports/indication-isolation-20261030.md",
+          "reports/indicator_audit.json",
+          "reports/integrated-indication-fee-audit-20261030.json",
+          "reports/integrated-indication-fee-audit-20261030.md",
+          "reports/positive-reference-signals-crosscheck-20261101.json",
+          "reports/signal-history-72h-base-20261030.json",
+          "reports/signal-history-72h-stages-20261030.json",
+          "reports/signal-history-audit-20261030.md",
+          "reports/signal-history-benchmark-20261030.json",
+          "reports/signal-history-benchmark-eight-20261030.json",
+          "reports/signal-history-directional-20261030.json",
+          "reports/signal-history-directional-scratch24-20261030.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-GBA",
+    "branches": 12,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "7d7f8bbbcaefad8a6b562e90e6b0db7fcfc48dc9",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "docs/signals-integrity-20261107.md",
+          "docs/verification/indication-primitive-speed-20261112.md",
+          "docs/verification/performance-native-x02-20261111.md",
+          "docs/verification/signal-cache-utc-20261114.md",
+          "docs/verification/signals-distance-sweep-20261114/README.md",
+          "docs/verification/signals-distance-sweep-20261114/config.json",
+          "docs/verification/signals-pack-20261114.md",
+          "docs/verification/slow-indications-adaptive-20261115.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "presets/exec-indication-profiles.json",
+          "presets/low-steps-coordination-research.json",
+          "presets/secure-minimal-expanded-research.json",
+          "presets/signals-independent-windows.json",
+          "presets/signals-low-distance-candidates.json",
+          "presets/signals-offline-categories.json",
+          "presets/signals-offline-expanded.json",
+          "presets/signals-offline-research.json",
+          "reports/indication-isolation-20261030.md",
+          "reports/indicator_audit.json",
+          "reports/integrated-indication-fee-audit-20261030.json",
+          "reports/integrated-indication-fee-audit-20261030.md",
+          "reports/positive-reference-signals-crosscheck-20261101.json",
+          "reports/signal-history-72h-base-20261030.json",
+          "reports/signal-history-72h-stages-20261030.json",
+          "reports/signal-history-audit-20261030.md",
+          "reports/signal-history-benchmark-20261030.json",
+          "reports/signal-history-benchmark-eight-20261030.json",
+          "reports/signal-history-directional-20261030.json",
+          "reports/signal-history-directional-scratch24-20261030.json",
+          "reports/signal-history-directional-time180-20261030.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-H",
+    "branches": 26,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "b1ab7273edeea34401e902a6c59dcbe1f4b7f62b",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "agents/research-analyst.md",
+          "skills/desk-research-evidence/SKILL.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "db14a218089c54d87b1e525e824a89ddca6550d2",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "agents/research-analyst.md",
+          "skills/desk-research-evidence/SKILL.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-01",
+        "sha": "ab2ba2a937cc7fd1324d7effdf730ca6230302ab",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "agents/research-analyst.md",
+          "skills/desk-research-evidence/SKILL.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-HY3",
+    "branches": 12,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "6ae1b7bb86e9b711a7915e1b303ee437a72f4abc",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "8b9786833416435b1706e13deeeca6274076a900",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "f1ef2109d82912015f5f2f6bb6eee8dbfd2bfe2f",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-K-C",
+    "branches": 12,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "ee5de071800c2f5a3b09cde29840f49f3389522e",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "2bf3eb07378988c1eac65fd3db95dd5115a16f5b",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "7afd132af00d28e9874fe798e318854a6dda9aa4",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-K-N",
+    "branches": 631,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "ac28a3595200209502f50162e420afacb74e2be6",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-09.md",
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-10.md",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.json",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.md",
+          "docs/common-indicators.md",
+          "docs/reports/20260826T220722Z-x02-stability/engine-results.csv",
+          "docs/reports/20260826T220722Z-x02-stability/step-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/engine-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/step-results.csv",
+          "docs/reports/20260913-sol-windows/results.json",
+          "docs/reports/20261021-x01-readonly-replay/RESULTS.md",
+          "docs/reports/20261101-lifecycle-statistics-audit/RESULTS.md",
+          "docs/signal-source-research.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "docs/verification/strategy-stage-performance-20261126.md",
+          "docs/verification/ui-quickstart-indications-20261117.md",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "4031a61a879314b53ca5fce545763cb27795a5d4",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-09.md",
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-10.md",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.json",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.md",
+          "docs/common-indicators.md",
+          "docs/reports/20260826T220722Z-x02-stability/engine-results.csv",
+          "docs/reports/20260826T220722Z-x02-stability/step-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/engine-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/step-results.csv",
+          "docs/reports/20260913-sol-windows/results.json",
+          "docs/reports/20261021-x01-readonly-replay/RESULTS.md",
+          "docs/reports/20261101-lifecycle-statistics-audit/RESULTS.md",
+          "docs/signal-source-research.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "docs/verification/strategy-stage-performance-20261126.md",
+          "docs/verification/ui-quickstart-indications-20261117.md",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "d683fedd2a37d227dd1e471270d5f0182f06237c",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-09.md",
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-10.md",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.json",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.md",
+          "docs/common-indicators.md",
+          "docs/reports/20260826T220722Z-x02-stability/engine-results.csv",
+          "docs/reports/20260826T220722Z-x02-stability/step-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/engine-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/step-results.csv",
+          "docs/reports/20260913-sol-windows/results.json",
+          "docs/reports/20261021-x01-readonly-replay/RESULTS.md",
+          "docs/reports/20261101-lifecycle-statistics-audit/RESULTS.md",
+          "docs/signal-source-research.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "docs/verification/strategy-stage-performance-20261126.md",
+          "docs/verification/ui-quickstart-indications-20261117.md",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-16",
+        "sha": "53c5b7c41bb25b00bec5e41242566932becb8dd3",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-09.md",
+          "PERFORMANCE-VALIDATION-REPORT-2026-08-10.md",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.json",
+          "docs/CTS-K-N-VALIDATION-RESULTS-2026-08-14.md",
+          "docs/common-indicators.md",
+          "docs/reports/20260826T220722Z-x02-stability/engine-results.csv",
+          "docs/reports/20260826T220722Z-x02-stability/step-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/engine-results.csv",
+          "docs/reports/20260826T233006Z-x02-vst-one-hour/step-results.csv",
+          "docs/reports/20260913-sol-windows/results.json",
+          "docs/reports/20261021-x01-readonly-replay/RESULTS.md",
+          "docs/reports/20261101-lifecycle-statistics-audit/RESULTS.md",
+          "docs/signal-source-research.md",
+          "docs/verification/strategy-features-20261111/results.json",
+          "docs/verification/strategy-stage-performance-20261126.md",
+          "docs/verification/ui-quickstart-indications-20261117.md",
+          "shared/cts-indications/README.md",
+          "shared/cts-indications/golden.json",
+          "shared/cts-indications/package.json",
+          "shared/cts-indications/source-manifest.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-K-V",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "36f4e99b74c9b3b3b56af233198bd3dd1b6405e9",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "d3896198850fbcd76c2f4c87a04b59fdf93f1c5d",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "1c9d4275a08e21043dc9f496cbe6c3b38cf895b5",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-K",
+    "branches": 17,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "eaa5607db9290968654e05fe1c65a744a988f32a",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "d3bf9bdbe4067307b5f3253e85a17d24cb8cde39",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "f4d08fadecd5d59cd84be51bc1daaff32d9c90b6",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-M",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "d19be647c76b98ff59a27a54939d6cbaefc0558f",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "2649dfbbfb616a7108f5ce218c898c0e44d7bf60",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-MV",
+    "branches": 12,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "653acaf77faa2b8b480919a5db399faed9d9c186",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "41d9269957a8eb54761a2499d0c54aac8ab92f1e",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-Q-S",
+    "branches": 9,
+    "inspected": []
+  },
+  {
+    "project": "CTS-QP-S",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "590e04ef55472ded909707a77e3b3f7901526ce4",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "5cdeff54f838f4635a0abb638feca215579b9bf3",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-S",
+    "branches": 35,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "a7b0170e063f3caceb33d12b9f45a2cf98827911",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "cc4845205c8ba131890131818bdc8d29f6a9c8b7",
+        "fetched": true,
+        "shared": "",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "a6eaa28d3896908832aee8e734f13ccdf9e2a90c",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-V-A-px",
+    "branches": 34,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "841b48ffea8ca07c542c19f78b1aa3da4db70408",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "TEST_RESULTS_UPDATED.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-V-A",
+    "branches": 9,
+    "inspected": []
+  },
+  {
+    "project": "CTS-V-COM",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "873100b5364b66275f5a5d07a5ce2a7f03085d0e",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "9745401d05923c01d5658feceb4c46dd8928337a",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "54a5373b6c5f6531e710eeee678ec8d1f0c20592",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-V-HY3",
+    "branches": 13,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "952ec424c38f7038dcaa1e1424d7d00e62d50ac9",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "aa77e35092afa031e5b37b22aa87663a6b0313fc",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "b6a988fa5e1a772bc2a972615067416b5ac1b19a",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/stable-1",
+        "sha": "539fc22a97550a056d2afae71b7c8eee927bd814",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "CRITICAL_FIX_INDICATION_DATAFLOW.md",
+          "DRIFTUSDT_EXPECTED_RESULTS.md",
+          "DRIFTUSDT_TEST_PLAN_AND_RESULTS.md",
+          "PERFORMANCE_OPTIMIZATION_SUMMARY.md",
+          "PREHISTORIC_DATA_PROCESSING_RESULTS.md",
+          "PROGRESSIONS_DETAILED_RESULTS_REPORT.md",
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-V-K",
+    "branches": 12,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "5884c9dfca20d67033984b858f37c196d51d9904",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "db46a9ac0f66a72b6fc36c97b0525d4b0bedd344",
+        "fetched": true,
+        "shared": "",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "d2a3a0321f26343583a94b625a8a7e3eff41f2c1",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-V-yd",
+    "branches": 179,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "0aa7159e3e003c034b5279cbad332db950712313",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/codex/post-base-indications-20261208",
+        "sha": "a27b3ae24d31d4e32426d099f13e6d8cfb05ce03",
+        "fetched": true,
+        "shared": "",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "805aa64ba85f697d1ad9688dc8cbecb094fa1585",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "CTS-V",
+    "branches": 9,
+    "inspected": []
+  },
+  {
+    "project": "CTS-VM",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "e2b57af982d62ebdbd1a4734df9a485b81b2fdd8",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md",
+          "scripts/.test-results.json"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "c0a3fc1230755910a7e3abd7d2a06909e6ea3bd0",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md",
+          "scripts/.test-results.json"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "CTS-X",
+    "branches": 66,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "615d24278127674ee9fd1498a44029740efe30a4",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indications-mtf.md",
+          "docs/live-coordination/signals.patch.json",
+          "docs/low-range-research-20261027/5M-BALANCE-CAPS-PROTOCOL.md",
+          "docs/low-range-research-20261027/ACTIVE-EXECUTED-5M-20261028.md",
+          "docs/low-range-research-20261027/BASE60-VALIDATION-8-10-12-20261028.md",
+          "docs/low-range-research-20261027/CONFIG-DIRECTION-HOURS.md",
+          "docs/low-range-research-20261027/EXIT-AND-COHORT-AUDIT.md",
+          "docs/low-range-research-20261027/FIXED-PATH-COST-ANALYSIS.md",
+          "docs/low-range-research-20261027/LAST-N-COST-SENSITIVITY-20261028.md",
+          "docs/low-range-research-20261027/LOW-RANGE-WINDOW-SCREEN-20261028.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-EXPANDED-PROTOCOL.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-PROTOCOL.md",
+          "docs/low-range-research-20261027/MODELED-COST-CEILING-AUDIT.md",
+          "docs/low-range-research-20261027/PAST-MOVE-METHOD.md",
+          "docs/low-range-research-20261027/PROGRESSION-HANDOFF.md",
+          "docs/low-range-research-20261027/PROTOCOL-24H.md",
+          "docs/low-range-research-20261027/PROTOCOL-BREAKOUT-CROSSCHECK.md",
+          "docs/low-range-research-20261027/PROTOCOL-SHORT.md",
+          "docs/low-range-research-20261027/PROTOCOL.md",
+          "docs/low-range-research-20261027/RELATION-LATER-COMPARISON.md",
+          "docs/low-range-research-20261027/SHORT-HANDOFF.md",
+          "docs/low-range-research-20261027/VENUE-ISOLATION-RESEARCH.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "ff91c1edb493f61a63f487aeb2f826d0b2a29065",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indications-mtf.md",
+          "docs/live-coordination/signals.patch.json",
+          "docs/low-range-research-20261027/5M-BALANCE-CAPS-PROTOCOL.md",
+          "docs/low-range-research-20261027/ACTIVE-EXECUTED-5M-20261028.md",
+          "docs/low-range-research-20261027/BASE60-VALIDATION-8-10-12-20261028.md",
+          "docs/low-range-research-20261027/CONFIG-DIRECTION-HOURS.md",
+          "docs/low-range-research-20261027/EXIT-AND-COHORT-AUDIT.md",
+          "docs/low-range-research-20261027/FIXED-PATH-COST-ANALYSIS.md",
+          "docs/low-range-research-20261027/LAST-N-COST-SENSITIVITY-20261028.md",
+          "docs/low-range-research-20261027/LOW-RANGE-WINDOW-SCREEN-20261028.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-EXPANDED-PROTOCOL.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-PROTOCOL.md",
+          "docs/low-range-research-20261027/MODELED-COST-CEILING-AUDIT.md",
+          "docs/low-range-research-20261027/PAST-MOVE-METHOD.md",
+          "docs/low-range-research-20261027/PROGRESSION-HANDOFF.md",
+          "docs/low-range-research-20261027/PROTOCOL-24H.md",
+          "docs/low-range-research-20261027/PROTOCOL-BREAKOUT-CROSSCHECK.md",
+          "docs/low-range-research-20261027/PROTOCOL-SHORT.md",
+          "docs/low-range-research-20261027/PROTOCOL.md",
+          "docs/low-range-research-20261027/RELATION-LATER-COMPARISON.md",
+          "docs/low-range-research-20261027/SHORT-HANDOFF.md",
+          "docs/low-range-research-20261027/VENUE-ISOLATION-RESEARCH.md"
+        ]
+      },
+      {
+        "ref": "refs/heads/Stable-03",
+        "sha": "0517a0d700c4c92194b663019cbc61b35fd229c9",
+        "fetched": true,
+        "shared": "",
+        "evidence": [
+          "docs/bingx-separate-isolated-research-20261027.md",
+          "docs/block-study-results-20261016.md",
+          "docs/exit-policy-study-20261025/RESULTS.md",
+          "docs/expanded-exit-cost-20261025/RESULTS.md",
+          "docs/expanded-exit-net-20261025/RESULTS.md",
+          "docs/expanded-exit-review-20261025/exit-signal-history-parity.json",
+          "docs/expanded-exit-trend-20261025/RESULTS.md",
+          "docs/hourly-evaluation-20261023/signals-memory-replay.json",
+          "docs/indications-mtf.md",
+          "docs/live-coordination/signals.patch.json",
+          "docs/low-range-research-20261027/5M-BALANCE-CAPS-PROTOCOL.md",
+          "docs/low-range-research-20261027/ACTIVE-EXECUTED-5M-20261028.md",
+          "docs/low-range-research-20261027/BASE60-VALIDATION-8-10-12-20261028.md",
+          "docs/low-range-research-20261027/CONFIG-DIRECTION-HOURS.md",
+          "docs/low-range-research-20261027/EXIT-AND-COHORT-AUDIT.md",
+          "docs/low-range-research-20261027/FIXED-PATH-COST-ANALYSIS.md",
+          "docs/low-range-research-20261027/LAST-N-COST-SENSITIVITY-20261028.md",
+          "docs/low-range-research-20261027/LOW-RANGE-WINDOW-SCREEN-20261028.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-EXPANDED-PROTOCOL.md",
+          "docs/low-range-research-20261027/MIXED-EXIT-150H-PROTOCOL.md",
+          "docs/low-range-research-20261027/MODELED-COST-CEILING-AUDIT.md",
+          "docs/low-range-research-20261027/PAST-MOVE-METHOD.md",
+          "docs/low-range-research-20261027/PROGRESSION-HANDOFF.md",
+          "docs/low-range-research-20261027/PROTOCOL-24H.md",
+          "docs/low-range-research-20261027/PROTOCOL-BREAKOUT-CROSSCHECK.md",
+          "docs/low-range-research-20261027/PROTOCOL-SHORT.md",
+          "docs/low-range-research-20261027/PROTOCOL.md",
+          "docs/low-range-research-20261027/RELATION-LATER-COMPARISON.md",
+          "docs/low-range-research-20261027/SHORT-HANDOFF.md",
+          "docs/low-range-research-20261027/VENUE-ISOLATION-RESEARCH.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "Cts-Ntr",
+    "branches": 11,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "6b94fc358f0b73ae99e6b49cfa783d4322490143",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "80265de031b28cfee1937a6727853018294f6f66",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "cts",
+    "branches": 4,
+    "inspected": [
+      {
+        "ref": "refs/heads/codex/cts-wide-post-base-policy-20261218",
+        "sha": "2e41f76abddf438033b26c2c968125ce930f77bc",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      },
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "647927ee571bd81c2bc41a20a5692964835dcd18",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "v0-cts-v3-1-3-75",
+    "branches": 2,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "57860a66151e371426f0fd582be644f92fc602dc",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "v0-cts-v3-1",
+    "branches": 10,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "07dd8665d12aca405e66650a9d7867bfabee7714",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  },
+  {
+    "project": "v0-cts-v3-zw",
+    "branches": 5,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "0c05a8d2c91330c8f6d5a76cd59175b067eec31b",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "v0-cts-v3",
+    "branches": 6,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "30cec92160558dd76d195297ef8f359131cab07f",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": []
+      }
+    ]
+  },
+  {
+    "project": "xai-cts",
+    "branches": 3,
+    "inspected": [
+      {
+        "ref": "refs/heads/cts-trend-breakout-replay-20261208",
+        "sha": "ae8f878ade1f789d5f63b4456f9b24da41f582df",
+        "fetched": true,
+        "shared": "b0d035293b778ce1f58f58b5164c24b6d0bfd628",
+        "evidence": [
+          "docs/ENGINE_INDICATION_STRATEGY_COMPLETE.md",
+          "docs/INDICATION_SYSTEM_COMPLETE_AUDIT.md",
+          "docs/PERFORMANCE_OPTIMIZATION.md"
+        ]
+      }
+    ]
+  }
+]

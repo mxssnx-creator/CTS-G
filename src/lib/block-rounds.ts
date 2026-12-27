@@ -17,7 +17,7 @@ export const ROUND_RATIO_MAX = 2;
 export const ROUND_LEVEL_MAX = 6;
 export const ROUND_PAUSE_MAX = 6;
 export const ROUND_MULT_MAX = 5;
-export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number };
+export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; holdMaxUntilPositive?: boolean };
 export type BlockRoundsConfig = {
   enabled: boolean;
   relations: RoundRelation[];
@@ -76,6 +76,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
         ratio: Math.round(bounded(o.ratio, 0, ROUND_RATIO_MAX, 0) * 10000) / 10000,
         step: o.step === true,
         maxLevel: Math.trunc(bounded(o.maxLevel, 1, ROUND_LEVEL_MAX, 1)),
+        ...(o.holdMaxUntilPositive === true ? { holdMaxUntilPositive: true } : {}),
         pause: Math.trunc(bounded(o.pause, 0, ROUND_PAUSE_MAX, 0)),
       };
     } else counts[String(n)] = { ...OFF };

@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>CTS-G | Stable-03 and Block recovery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1510px;margin:auto;padding:28px 4%}header{background:#102e36;color:white}
+h1{font-size:clamp(28px,4vw,48px);font-weight:550;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:32px 0 6px}p{margin:6px 0 14px;max-width:100ch}header b{letter-spacing:.1em;font-size:12px;color:#8fddc6}
+a,button{color:#126253}button,select,input{font:inherit;background:white;border:1px solid #becbc6;border-radius:5px;padding:8px;max-width:100%}button,select,summary{cursor:pointer}
+.scroll{overflow:auto;max-height:520px;border:1px solid #d5ded9;background:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6ebe7}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#dfe9e5;font-weight:600}
+tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{font-weight:600}details{margin-top:20px;padding:16px;background:white}#summary{border-left:4px solid #bd722b;background:#f7e9d8;padding:16px;margin-bottom:16px}
+</style>
+<header><div><h1>Stable-03 signals and Block recovery</h1>
+<p>25 Binance USD-M symbols · Five 15-day selection and 12-day validation pairs · 2026 UTC</p></div></header>
+<main>
+<h2>Post-Base validation by TP step</h2>
+<p>TP 2–4 coordination screens twelve flow and price-action setups with 5-, 15-, and 30-minute holds. Broad includes follow, reverse and flow-confirmed variants. Micro confirmation evaluates the six original Micro signals at one and five minutes with the branch’s higher-timeframe filter. Commission only applies the 5 bp configured taker rate to each fill’s notional and removes the slippage surcharge. All studies use CTS-G’s Main, Real and Exec rules.</p>
+<label>Signal study <select id="study"><option>Broad</option><option>Micro confirmation</option><option>TP 2–4 coordination</option><option>TP 1–4 commission only</option></select></label>
+<label>Month <select id="month"></select></label>
+<div id="summary"></div>
+<div id="steps"></div>
+<h2>Selected configurations</h2>
+<p>Orders and profit factor for each stage. Drawdown includes open orders. Positive, negative and flat hours cover all 288 hours per period.</p>
+<div id="configs"></div>
+<div id="diagnosticSection" hidden><h2>Isolated diagnostic replays</h2><p>These training-ranked examples are simulated in isolation. Their later orders are excluded from the validated portfolio unless all required stages pass.</p><div id="diagnostics"></div></div>
+<h2>Portfolio results</h2>
+<label>Priority <select id="priority"><option>Lowest TP</option><option>Positive hours</option><option>Micro only</option></select></label>
+<div id="portfolio"></div>
+<h2>Block recovery</h2>
+<p>Higher volume can increase losses. Top hold preserves the approved increase until the same count’s weighted net becomes positive. Manual and Auto comparisons use the same positions as fixed sizing. Axis and live venue fills are outside this comparison.</p>
+<label>Block arm <select id="block"></select></label>
+<div id="arms"></div>
+<div id="counts"></div>
+<h2>Execution cost on TP 1–3</h2>
+<p>Targets and stops stay fixed. Each fee scenario recalculates net returns and admissions. Fixed sizing without a type gate, 15 symbols across 11 validation periods. Costs are hypothetical.</p>
+<div id="costs"></div>
+</main><script>
+const data=__RESULTS__
+const byId=id=>document.getElementById(id)
+const sum=(rows,key)=>rows.reduce((n,row)=>n+Number(row[key]),0)
+const fmt=(x,n=3)=>x===''||x==null?'—':Number(x).toFixed(n)
+function table(id,head,rows){
+ const target=byId(id), holder=document.createElement('div'), t=document.createElement('table')
+ holder.className='scroll'
+ const header=t.createTHead().insertRow()
+ for(const label of head){const col=document.createElement('th');col.textContent=label;header.append(col)}
+ const body=t.createTBody()
+ for(const row of rows){const line=body.insertRow();for(const value of row)line.insertCell().textContent=value}
+ target.replaceChildren(holder);holder.append(t)
+}
+const opts=(id,vs)=>byId(id).replaceChildren(...vs.map(v=>new Option(v)))
+opts('month',['All months',...new Set(data.broad.map(r=>r.month))])
+const methods=new Set(data.blocks.map(r=>r.arm))
+const label=arm=>{
+ if(!arm.includes('/')) return arm
+ const [auto,level,ratio,hold]=arm.split('/')
+ return [auto==='True'?'Auto':'Manual',level+' levels',Math.round(Number(ratio)*100)+'% per level',hold==='True'?'hold top':'standard release'].join(' · ')
+}
+byId('block').replaceChildren(...Array.from(methods,id=>new Option(label(id),id)))
+function render(){
+ const prefix=['broad','confirmed','focused','commission'][byId('study').selectedIndex]
+ const month=byId('month').value, filter=r=>month==='All months'||r.month===month
+ const grid=data[prefix].filter(filter), configs=data[prefix+'Configs'].filter(filter)
+ byId('summary').textContent=sum(grid,'screened')+' tests · '+sum(grid,'training_passes')+' training passes · '+configs.length+' selected · '+sum(grid,'validation_passes')+' validation passes · '+data[prefix+'Portfolios'].filter(r=>filter(r)&&Number(r.positive)===288).length+' portfolio rows with 288 of 288 positive hours'
+ const stepNumbers=[...new Set(grid.map(r=>Number(r.step)))].sort((a,b)=>a-b)
+ table('steps',['TP step','Screened','Training passes','Selected','Validation passes'],stepNumbers.map(step=>{
+ const rows=grid.filter(r=>Number(r.step)===step)
+ return [step,...['screened','training_passes','selected','validation_passes'].map(k=>sum(rows,k))]
+ }))
+ const pair=(r,k)=>r['test_'+k+'_orders']+' / '+fmt(r['test_'+k+'_pf'])
+ const hours=r=>[r.positive,r.negative??'—',r.flat??'—'].join(' / ')
+ table('configs',['Month','Signal','Side','TP step','SL ratio','Hold','Path','Main N / PF','Real N / PF','Exec N / PF','Net','Marked DD','Up / down / flat h','Pass'],configs.map(r=>[r.month,r.signal,r.side==='1'?'Long':'Short',r.step,r.sl_ratio,r.hold,r.path,pair(r,'main'),pair(r,'real'),pair(r,'exec'),fmt(r.test_net,5),fmt(r.marked_dd,5),hours(r),r.passed]))
+ const hasDiagnostics=prefix==='focused'||prefix==='commission'
+ byId('diagnosticSection').hidden=!hasDiagnostics
+ if(hasDiagnostics)table('diagnostics',['Month','Signal','Side','TP','SL ratio','Hold','Path','Failed training stages','Train Main','Train Real','Train Exec','Test Exec','Test net','DD','Up h'],data[prefix+'Diagnostics'].filter(filter).map(r=>[
+  r.month,r.signal,r.side==='1'?'Long':'Short',r.step,r.sl_ratio,r.hold,r.path,r.failed_training_stages||'—',
+  ...['main','real','exec'].map(stage=>r['train_'+stage+'_orders']+' / '+fmt(r['train_'+stage+'_pf'])),pair(r,'exec'),fmt(r.test_net,5),fmt(r.marked_dd,5),r.positive
+ ]))
+ table('portfolio',['Month','Type gate','Sizing','Orders','PF','Net','Marked DD','Up / down / flat h'],data[prefix+'Portfolios'].filter(r=>filter(r)&&r.priority===byId('priority').value).map(r=>[r.month,r.gate,r.sizing,r.orders,fmt(r.pf),fmt(r.net,5),fmt(r.marked_dd,5),hours(r)]))
+ const arm=byId('block').value
+ table('arms',['Month','Arm','Orders','PF','Net','Marked DD','Up / down / flat h','Raised orders','Max multiple'],data.blocks.filter(r=>filter(r)&&(r.arm===arm||r.arm==='Fixed')).map(r=>[r.month,label(r.arm),r.orders,fmt(r.pf),fmt(r.net,5),fmt(r.marked_dd,5),hours(r),r.raised,fmt(r.max_multiple,2)]))
+ table('counts',['Month','Block count','Completed blocks','Recovered','Open deficits','Holding top'],data.counts.filter(r=>filter(r)&&r.arm===arm).map(r=>[r.month,r.count,r.completed_blocks,r.recovered,r.open_deficits,r.held_top]))
+}
+for(const id of ['study','month','priority','block']) byId(id).onchange=render
+const costs=[...new Set(data.cost.map(r=>r.cost))]
+table('costs',['Round-trip cost','Orders','PF','Net','Positive h','Losing h','Flat h'],costs.map(c=>{
+ const rows=data.cost.filter(r=>r.cost===c&&r.type_gate==='No type gate'&&r.sizing==='Fixed')
+ const loss=sum(rows,'losses')
+ return [Math.round(Number(c)*10000)+' bp',sum(rows,'orders'),loss?fmt(sum(rows,'gains')/loss):'—',fmt(sum(rows,'net'),5),...['positive','negative','flat'].map(k=>sum(rows,k))]
+}))
+render()
+</script></html>

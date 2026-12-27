@@ -57,7 +57,7 @@ def signals(data):
         returns = [rows[t][3] / rows[t - 5][3] - 1 for rows in data]
         center = median(returns)
         up = sum(x > 0 for x in returns)
-        breadth = 1 if up >= 11 else -1 if up <= 4 else 0
+        breadth = 1 if 15 * up >= 11 * len(data) else -1 if 15 * up <= 4 * len(data) else 0
         for sym, rows in enumerate(data):
             o, h, l, c, v, b = rows[t]
             if h <= l or not v or (h - l) / c < COST:
@@ -133,9 +133,14 @@ def signals(data):
     return events
 
 
-def bounds(step, ratio):
-    tp = step / 1000 + COST
-    return tp, max(CFG["minStop"], tp * ratio)
+def bounds(step, ratio, *, side=1, cost=COST, exit_fee=0.0):
+    if exit_fee:
+        tp = (step / 1000 + cost + exit_fee) / (1 - side * exit_fee)
+        stop_floor = CFG["minStop"] - COST + cost + exit_fee
+    else:
+        tp = step / 1000 + COST
+        stop_floor = CFG["minStop"]
+    return tp, max(stop_floor, tp * ratio)
 
 
 def floor(step):
@@ -151,9 +156,9 @@ class Grid:
             raise ValueError("Period length")
         i, d = ct.c_int, ct.c_double
         self.bars = (d * len(raw)).from_buffer(raw)
-        self.call = ct.CDLL(str(lib)).screen_hold
+        self.call = ct.CDLL(str(lib)).screen_fees
         ints, doubles = ct.POINTER(i), ct.POINTER(d)
-        self.call.argtypes = [doubles, i, i, ints, i, i, d, d, d, d, ints, i, doubles, i]
+        self.call.argtypes = [doubles, i, i, ints, i, i, d, d, d, d, ints, i, doubles, i, d]
         self.call.restype = None
         specs = [x for path in PATHS.values() for stage in path for x in stage]
         self.paths = (i * len(specs))(*specs)
@@ -163,8 +168,8 @@ class Grid:
         values = array("i", (x for e in events for x in e))
         self.buffer = (ct.c_int * len(values)).from_buffer(values)
 
-    def evaluate(self, side, step, ratio, hold):
-        tp, sl = bounds(step, ratio)
+    def evaluate(self, side, step, ratio, hold, *, cost=COST, exit_fee=0.0):
+        tp, sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)
         self.call(
             self.bars,
             self.symbols,
@@ -174,12 +179,13 @@ class Grid:
             side,
             tp,
             sl,
-            COST,
+            cost,
             floor(step),
             self.paths,
             len(PATHS),
             self.out,
             hold,
+            exit_fee,
         )
         for k, path in enumerate(PATHS):
             stages = []
@@ -189,15 +195,15 @@ class Grid:
             yield path, stages
 
 
-def replay(bars, events, key):
+def replay(bars, events, key, *, cost=COST, exit_fee=0.0):
     name, side, step, ratio, hold, path = key
-    tp, sl = bounds(step, ratio)
+    tp, sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)
     busy = {}
     tape = []
     for entry, sym in events:
         if entry <= busy.get(sym, -1):
             continue
-        end, net, reason = settle(bars[sym], entry, side, tp, sl, hold)
+        end, net, reason = settle(bars[sym], entry, side, tp, sl, hold, cost=cost, exit_fee=exit_fee)
         busy[sym] = end
         tape.append([entry, end, sym, net, reason])
     tape.sort(key=lambda x: (x[1], x[2]))
@@ -220,20 +226,46 @@ def study(job):
     events = signals(data)
     train = [x[1440 : 16 * 1440] for x in data]
     test = [x[16 * 1440 :] for x in data]
+    result = evaluate_month(names, events, train, test, lib)
+    result.update(start=start, month=month, hashes=hashes)
+    (out / (month + ".json")).write_text(json.dumps(result, separators=(",", ":"), allow_nan=False))
+    print(month, sum(len(v) for v in events.values()), flush=True)
+
+
+def evaluate_month(
+    names,
+    events,
+    train,
+    test,
+    lib,
+    *,
+    cost=COST,
+    exit_fee=0.0,
+    steps=None,
+    signal_names=NAMES,
+    ratios=None,
+    holds=None,
+):
+    if steps is None:
+        steps = CFG["steps"]
+    if ratios is None:
+        ratios = CFG["ratios"]
+    if holds is None:
+        holds = CFG["holds"]
     grid = Grid(train, 15, lib)
     rows = defaultdict(list)
-    for i, side in product(range(len(NAMES)), (-1, 1)):
+    for i, side in product(range(len(signal_names)), (-1, 1)):
         entries = split(events[i, side], 1440, 15)
         grid.entries(entries)
-        for step, hold in product(CFG["steps"], CFG["holds"]):
+        for step, hold in product(steps, holds):
             seen = set()
-            for ratio in CFG["ratios"]:
-                sl = bounds(step, ratio)[1]
+            for ratio in ratios:
+                sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)[1]
                 if sl in seen:
                     continue
                 seen.add(sl)
-                for path, stages in grid.evaluate(side, step, ratio, hold):
-                    key = [NAMES[i], side, step, ratio, hold, path]
+                for path, stages in grid.evaluate(side, step, ratio, hold, cost=cost, exit_fee=exit_fee):
+                    key = [signal_names[i], side, step, ratio, hold, path]
                     rows[step].append([key, stages])
     report = []
     for step, gridrows in rows.items():
@@ -247,15 +279,18 @@ def study(job):
         passed = [r for r in ranked if passes(r[1], step)]
 
         def measure(key, days, bars, ev):
-            stages, tape = replay(bars, ev, key)
+            stages, tape = replay(bars, ev, key, cost=cost, exit_fee=exit_fee)
             marks = risk(
-                dict(trades=[[a, b, s, 0, v, r] for a, b, s, v, r, *_ in tape], days=days, configs=[key]), bars
+                dict(trades=[[a, b, s, 0, v, r] for a, b, s, v, r, *_ in tape], days=days, configs=[key]),
+                bars,
+                cost=cost,
+                exit_fee=exit_fee,
             )
             return stages, tape, marks
 
         scored = []
         for key, train_stats in passed:
-            ev = events[NAMES.index(key[0]), key[1]]
+            ev = events[signal_names.index(key[0]), key[1]]
             stages, tape, marks = measure(key, 15, train, split(ev, 1440, 15))
             if stages != train_stats:
                 raise ValueError("Training mismatch")
@@ -270,7 +305,7 @@ def study(job):
         for priority, key, train_stats in sorted(scored, reverse=True):
             if key[0] in {v[0][0] for v in choices}:
                 continue
-            ev = events[NAMES.index(key[0]), key[1]]
+            ev = events[signal_names.index(key[0]), key[1]]
             stages, tape, marks = measure(key, 12, test, split(ev, 16 * 1440, 12))
             choices.append([key, train_stats, stages, passes(stages, step, True), tape, marks, priority])
             if len(choices) >= CFG["maxPerStep"]:
@@ -284,22 +319,9 @@ def study(job):
         trades = [
             [a, b, names[sym], i, v, reason] for i, r in enumerate(chosen) for a, b, sym, v, reason, *_ in r[4]
         ]
-        variants = evaluate(configs, trades, 12, dict(zip(names, test)), floor)
+        variants = evaluate(configs, trades, 12, dict(zip(names, test)), floor, cost=cost, exit_fee=exit_fee)
         portfolios.append([policy, configs, variants])
-    (out / (month + ".json")).write_text(
-        json.dumps(
-            dict(start=start, month=month, steps=report, names=names, hashes=hashes, portfolios=portfolios),
-            separators=(",", ":"),
-            allow_nan=False,
-        )
-    )
-    print(
-        month,
-        len(events),
-        sum(len(v) for v in events.values()),
-        [(s, len(c), sum(r[3] for r in c)) for s, n, p, b, c in report],
-        flush=True,
-    )
+    return dict(steps=report, names=names, portfolios=portfolios)
 
 
 def follow(job):

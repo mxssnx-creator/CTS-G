@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from tp_frequency import CFG, Grid, NAMES, PATHS, ROOT, bounds, replay, signals
 from postbase_study import settle
+from tp_2_4_study import events as coordinated_events
 
 
 class FrequencyTests(unittest.TestCase):
@@ -42,11 +43,25 @@ class FrequencyTests(unittest.TestCase):
                 ratio = CFG["ratios"][step % 5]
                 for hold in CFG["holds"]:
                     side = (-1) ** step
-                    results = dict(grid.evaluate(side, step, ratio, hold))
-                    self.assertEqual(len(results), len(PATHS))
-                    for path, result in results.items():
-                        key = [NAMES[0], side, step, ratio, hold, path]
-                        self.assertEqual(replay(bars, events, key)[0], result)
+                    costs = ((0.0012, 0), (0.0004, 0), (0.0, 0), (0.0005, 0.0005)) if step <= 3 else ((0.0012, 0),)
+                    for cost, exit_fee in costs:
+                        results = dict(grid.evaluate(side, step, ratio, hold, cost=cost, exit_fee=exit_fee))
+                        self.assertEqual(len(results), len(PATHS))
+                        for path, result in results.items():
+                            key = [NAMES[0], side, step, ratio, hold, path]
+                            self.assertEqual(replay(bars, events, key, cost=cost, exit_fee=exit_fee)[0], result)
+
+    def test_commission_uses_fill_notional_for_both_sides(self):
+        for side in (-1, 1):
+            tp, sl = bounds(2, 1.0, side=side, cost=0.0005, exit_fee=0.0005)
+            bar = (100, 101 if side > 0 else 100, 99 if side < 0 else 100, 100)
+            _, net, reason = settle([bar], 0, side, tp, sl, cost=0.0005, exit_fee=0.0005)
+            self.assertEqual(reason, "TP")
+            self.assertAlmostEqual(net, 0.002)
+            bars = [(100, 100.1, 99.9, 100), (100 - side, 101, 99, 100 - side)]
+            _, loss, tag = settle(bars, 0, side, tp, sl, cost=0.0005, exit_fee=0.0005)
+            self.assertEqual(tag, "SL")
+            self.assertAlmostEqual(loss, -0.01 - 0.0005 - 0.0005 * (1 - side * 0.01))
 
     def test_distance_and_hold(self):
         self.assertEqual(bounds(1, 0.5), bounds(1, 1))
@@ -69,6 +84,24 @@ class FrequencyTests(unittest.TestCase):
         self.assertTrue(partial)
         for k in full.keys() | partial.keys():
             self.assertEqual(partial[k], [r for r in full[k] if r[0] < 210])
+
+    def test_tp_2_4_entries_are_causal_and_deduplicated(self):
+        rng = random.Random(3)
+        data = []
+        for _ in range(25):
+            rows = []
+            for t in range(180):
+                o = 100 + rng.uniform(-0.2, 0.2)
+                c = 100 + rng.uniform(-0.2, 0.2)
+                v = rng.choice([1, 1, 1, 5])
+                rows.append((o, max(o, c) + 0.05, min(o, c) - 0.05, c, v, v * rng.random()))
+            data.append(rows)
+        full = coordinated_events(data)
+        partial = coordinated_events([rows[:120] for rows in data])
+        self.assertTrue(partial)
+        for key, entries in full.items():
+            self.assertEqual(len(entries), len(set(entries)))
+            self.assertEqual(partial.get(key, []), [entry for entry in entries if entry[0] < 120])
 
 
 if __name__ == "__main__":

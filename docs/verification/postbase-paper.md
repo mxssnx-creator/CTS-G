@@ -44,3 +44,65 @@ The screen prioritizes positive marked hours within each step, then closed order
 The first January–April sweep informed the addition of ten shock variants. Those months are development data. One-minute entries and exits cannot prove high-frequency execution quality. The 0.12% fee assumption is larger than a step 1 net gain. All screening thresholds and risk rules are research choices.
 
 Across the 11 months, 507,936 configuration tests produced 1,825 training passes. Of the 300 selected paths, seven passed validation. All seven used TP steps 8–14. The same seven were replayed on December 1–12 and 13–24 using the 360 pinned daily archives and November 30 for indicator warmup. No path cleared every stage in either December period. The type filter and sizing defaults remain paper comparisons. No live promotion was supported.
+
+## TP 1–3 cost sensitivity and Axis allocation
+
+Run the following against the same pinned monthly data used by the frequency study.
+
+```sh
+python3 -B scripts/tp_cost_sensitivity.py --data /path/to/archives
+python3 -B scripts/tp_axis_backfill.py --data /path/to/archives
+```
+
+The cost sweep holds candle signals and gross TP and SL prices fixed at the original 12 basis point geometry. Each hypothetical round-trip cost recalculates net returns, stage admission, ranking, type gates and sizing. Each month still selects on days 2–16 and evaluates on days 17–28. See the [per-step counts](../../reports/tp-cost-steps.csv) and [portfolio results](../../reports/tp-cost-portfolios.csv). The 0–8 basis point scenarios are sensitivities. The replay uses the same candle fills across scenarios and has no model for maker fill probability.
+
+The [Axis allocation comparison](../../reports/tp-axis-backfill.csv) uses the original monthly training selections. Both variants cap exposure at three open orders in total and one per symbol. In the fill-unused-slots variant, positions skipped by Axis leave room for other qualifying candidates in the same minute. Type gates still learn from the original ranking's highest-priority candidate for each family, side, minute and symbol. On the lowest-TP-first strategy with Axis plus Auto Block and no type gate, this raised orders from 335 to 563 and positive hours from 161 to 221 of 3,168. Profit factor fell from 0.836 to 0.771, and the worst monthly marked drawdown rose from 0.179 to 0.281 units. The allocation remains a paper comparison.
+
+## Block recovery and CTS branch checks
+
+The Settings panel exposes **Hold top level** per block count. An enabled procedure keeps the approved increase once an entry uses the top step. It keeps that increase even if the latest Auto window subsequently rejects a raise. The procedure releases it after its own weighted net exceeds zero and applies its configured pause. Each Set, lane, relation and count has its own recovery state. Existing maximum-volume caps still apply. The test covers loss, exact breakeven, an Auto rejection, another count and restart. A changed policy gets a distinct recovery book.
+
+Run the 25-symbol comparison with `python3 -B scripts/block_recovery_study.py --data /path/to/archives`. The expanded [archive manifest](../../presets/block-recovery-archives.json) covers ten additional contracts. Five 12-day periods evaluate frozen monthly selections from the earlier 15-symbol study. The three caps on the number of Block steps are 2, 3 and 5. Per-level increases are 5%, 10% and 20%. All six independent counts participate, with maximum combined volume 1.5 times base. Auto uses the last 30 observations, at least 15 and minimum PF 1.15, independently for each count. The comparison includes fixed sizing, manual and Auto raises and the optional top hold. [Portfolio comparison](../../reports/block-recovery-25-symbols.csv) · [Per-count recovery](../../reports/block-recovery-counts.csv).
+
+The [branch inventory](../../reports/cts-stable-branch-inventory.json) records 1,966 advertised heads across 37 sibling projects and the 79 branch tips inspected for post-Base policy, reported indications and shared Trend/Breakout logic. Sixty of those tips use the same Trend/Breakout source blob previously screened. That inventory is a starting point for provenance, since branch names and performance claims do not establish comparability across execution engines.
+
+The shared branch Last-25 policy is reproduced as an extra paper gate after Exec, requiring a full 25 strictly earlier closes from the same Set and the step-specific Exec PF floor. The [CTS-C bracket adaptation](../../reports/cts-c-bracket-adaptation.csv) additionally replays selected 15- and 30-minute exit limits with corresponding CTS-G trend-efficiency, Bollinger and RSI sources. It uses CTS-G candle fills and stage rules. CTS-C's cited evidence is its own replay-candidate manifest, where none of the 39 setups had ten trades in both reported folds. [CTS-C branch report](https://github.com/mxssnx-creator/CTS-C/blob/codex/post-base-indications-20261208/docs/POST-BASE-INDICATIONS-20261208.md).
+
+## CTS-G Stable-03 Micro, Minimal and Short
+
+The study pins `Stable-03` at `f407ffd5c7e6a79e59494f3d8321e2eb1ca47032`. The branch uses six dedicated Micro indicators and its x01 overlay names `confluence-break`, `axis` and `rsimom-10-25`. Branch signal calculations run from the pinned Python and C sources in an isolated temporary directory. The broad study also evaluates reverse direction, compression, activity, relative strength and combinations with the CTS-G flow tape. It uses the current CTS-G target/stop and Main, Real and Exec rules. The branch's own round-trip-cost units and its existing execution defaults do not carry over to CTS-G.
+
+The second study uses the branch's Micro signals in the 1- and 5-minute lanes, requires prior completed 5-, 15- and 60-minute trend agreement, and tests SL ratios 1.5, 2, 2.5 and 3. Both studies use five 15-day selection and 12-day validation pairs with 25 symbols. Each band is represented through its own step rows.
+
+```sh
+git fetch --depth=1 origin Stable-03
+python3 -B scripts/stable03_micro_study.py --data /path/to/archives
+python3 -B scripts/stable03_micro_study.py --data /path/to/archives --confirm-micro
+```
+
+The runner uses NumPy and g++. Public indicator references for the wider CTS-G coordination families cover price-range normalization, money flow and oscillator extremes. [Fidelity ATR](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/average-true-range) · [Fidelity Money Flow Index](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/money-flow-index) · [Fidelity Williams %R](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/williams-r).
+
+The cost sweep covered 96,096 configurations per cost assumption. The fixed-size 15-symbol Micro portfolio had 66 validation orders at PF 0.577 with 12 bp costs, 232 at PF 0.815 with 8 bp, and 1,617 at PF 0.797 with 4 bp. Zero-cost fills reached PF 1.044 with 7,742 orders, including positive returns in eight of the 11 validation periods. Costs affect both admission and fills' net returns, so this is a reselection sensitivity and does not isolate a universal break-even fee.
+
+## Short holds and TP steps 2 through 4
+
+The focused strategy studies twelve completed-bar patterns, including flow continuation, wick absorption, failed sweeps, range expansion and breakout retests. Directional flow uses taker-buy volume. Relative strength and breadth compare simultaneous completed bars. The independent settings grid combines TP steps 2–4 with 5-, 15- and 30-minute holds and four stop ratios from 0.6 to 2.5. Earlier closes qualify the same four Last N, Pause and Next schedules. Each close is counted once per path. The portfolio can hold at most one position per symbol and three overall. This study assumes 12 bp of round-trip cost.
+
+```sh
+python3 -B scripts/tp_2_4_study.py --data /path/to/archives
+python3 -B scripts/render_stable03.py
+```
+
+[Step-level counts](../../reports/tp-2-4-steps.csv) · [Selected configurations](../../reports/tp-2-4-configs.csv) · [Portfolio outcomes](../../reports/tp-2-4-portfolios.csv).
+
+The focused screen tested 17,280 configurations. None met all three training requirements. For the strongest November TP 4 diagnostic, short-side Range expansion with SL ratio 2.5, a 30-minute cap and Steady reached PF 1.356 on 470 training Exec orders. Main PF was 1.014 against a 1.15 minimum. The diagnostic replay retained the same settings for the next 12 days and delivered 224 Exec orders at PF 0.653, with four positive marked hours. It remained outside the qualified portfolio. [Stage-by-stage diagnostics](../../reports/tp-2-4-diagnostics.csv).
+
+## Commission-only Micro replay
+
+Run `python3 -B scripts/tp_2_4_study.py --data /path/to/archives --commission-only` for TP steps 1–4. This uses the taker/taker assumption and 0.0005 per side in `presets/signals-offline-research.json`. Fees apply to each fill's own notional. The target price solves for the requested net TP after both commissions. Open positions reserve entry commission and estimated exit commission at the current mark. No extra slippage is deducted. When the candle opens past a stop, the opening price represents the gap. This is a replay with a configured commission rate. Account-specific rates and actual exchange fills require account data.
+
+The hourly target counts all 288 hours in each 12-day replay. A portfolio row passes the hourly target only when every marked hourly return is strictly positive.
+
+Across 22,320 commission-only tests, one TP 4 configuration advanced from training. June's short Breadth divergence with SL ratio 2.5, 30-minute hold and Pulse recorded 38 isolated validation orders at Exec PF 1.291, with 22 positive, seven losing and 259 flat marked hours. Its validation Main and Real PF were 0.914 and 1.151, below their respective floors of 1.15 and 1.20. No TP 1–3 configuration qualified for validation. No commission-only portfolio had 288 positive hours. [Commission-only stage results](../../reports/tp-commission-configs.csv) · [Interactive comparison](../../reports/stable03-followup.html).
+
+The broad Stable-03 screen covered 297,360 configurations. It selected 48 following 229 training passes, and none of the 48 met all validation requirements. The additional 17,280 higher-timeframe-confirmed Micro configurations had no training pass. See the [Stable-03 step results](../../reports/stable03-steps.csv) and [confirmed Micro steps](../../reports/stable03-confirmed-steps.csv).

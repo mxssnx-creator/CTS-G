@@ -48,6 +48,7 @@ class CountCfg:
     step: bool = False
     max_level: int = 1
     pause: int = 0
+    hold_max: bool = False
 
 
 @dataclass
@@ -65,7 +66,7 @@ class RoundsCfg:
     def to_json(self) -> Dict[str, Any]:
         return {"enabled": self.enabled, "relations": list(self.relations), "maxMult": self.max_mult, "auto": self.auto, "autoN": self.auto_n,
                 "autoMin": self.auto_min, "autoPf": self.auto_pf, "autoRatio": self.auto_ratio,
-                "counts": {str(n): {"on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause} for n, c in sorted(self.counts.items())}}
+                "counts": {str(n): {"on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause, **({"holdMaxUntilPositive": True} if c.hold_max else {})} for n, c in sorted(self.counts.items())}}
 
 
 def _num(v: Any, default: float, lo: float, hi: float) -> float:
@@ -98,7 +99,8 @@ def config_of(raw: Any) -> RoundsCfg:
             if not isinstance(c, dict):
                 continue
             cfg.counts[n] = CountCfg(on=c.get("on") is True, ratio=_num(c.get("ratio"), 0.0, 0.0, RATIO_MAX), step=c.get("step") is True,
-                                     max_level=int(_num(c.get("maxLevel"), 1, 1, LEVEL_MAX)), pause=int(_num(c.get("pause"), 0, 0, PAUSE_MAX)))
+                                     max_level=int(_num(c.get("maxLevel"), 1, 1, LEVEL_MAX)), pause=int(_num(c.get("pause"), 0, 0, PAUSE_MAX)),
+                                     hold_max=c.get("holdMaxUntilPositive") is True)
     return cfg
 
 
@@ -128,6 +130,8 @@ def key_details(key: str) -> Optional[Tuple[str, str, str, str]]:
 def policy_id(cfg: RoundsCfg, count: CountCfg) -> str:
     """Hash the inputs that affect this count's decision, independently of sibling counts."""
     fields = [count.on, count.ratio, count.step, count.max_level, count.pause, cfg.max_mult, cfg.auto]
+    if count.hold_max:
+        fields.append("hold-max-until-positive")
     if cfg.auto:
         fields.extend((cfg.auto_n, cfg.auto_min, cfg.auto_pf, cfg.auto_ratio if not count.ratio else 0.0))
     return sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()[:24]
@@ -156,7 +160,9 @@ def block_done(g: Dict[str, Any], block: Dict[str, Any], c: CountCfg) -> None:
             g["pause"] = c.pause
         return
     g["net"] += weighted
-    if g["net"] >= 0:
+    recovered = g["net"] > 1e-12 if c.hold_max else g["net"] >= 0
+    if recovered:
+        g.pop("heldAdd", None)
         g["level"], g["net"], g["pause"] = 0, 0.0, c.pause
         g["recovered"] = int(g.get("recovered", 0)) + 1
     elif c.step and unit < 0:
@@ -219,6 +225,10 @@ class RoundsBook:
     def requested_add(self, relation: str, key: str, n: int, level: int) -> float:
         if level <= 0:
             return 0.0
+        group = self.groups.get(self.gid(relation, key, n), {})
+        held_add = _num(group.get("heldAdd"), 0.0, 0.0, RATIO_MAX * LEVEL_MAX)
+        if held_add > 0:
+            return held_add
         verdict = self.auto_verdict(relation, key, n)
         return verdict["ratio"] * level if verdict["raises"] else 0.0
 
@@ -256,13 +266,21 @@ class RoundsBook:
             g = self.groups.get(gid)
             if g is None:
                 c = self.cfg.counts[n]
-                g = self.groups[gid] = {**new_group(), "lifecycle": [c.step, c.max_level, c.pause]}
+                lifecycle = [c.step, c.max_level, c.pause]
+                if c.hold_max:
+                    lifecycle.append(True)
+                g = self.groups[gid] = {**new_group(), "lifecycle": lifecycle}
             if not g["open"] or g["open"][-1]["n"] >= n:
                 g["seq"] = int(g.get("seq", 0)) + 1
                 g["open"].append({"id": g["seq"], "n": 0, "closed": 0, "unit": 0.0, "weighted": 0.0})
             g["open"][-1]["n"] += 1
             level = int(g["level"])
-            own = min(self.cfg.max_mult, 1.0 + self.requested_add(rel, keys[rel], n, level))
+            add = self.requested_add(rel, keys[rel], n, level)
+            c = self.cfg.counts[n]
+            top = c.max_level if c.step else 1
+            if c.hold_max and level == top and add > 0:
+                g.setdefault("heldAdd", add)
+            own = min(self.cfg.max_mult, 1.0 + add)
             at.append([gid, g["open"][-1]["id"], level, own])
         if at:
             self.members[pid] = {"mult": multiple, "at": at}
@@ -280,7 +298,7 @@ class RoundsBook:
             if g is None:
                 continue
             lifecycle = g.get("lifecycle")
-            policy_bound = len(item) == 4 and isinstance(lifecycle, list) and len(lifecycle) == 3
+            policy_bound = len(item) == 4 and isinstance(lifecycle, list) and len(lifecycle) in (3, 4)
             if level > 0 and policy_bound:
                 # Unknown outcomes occupy their own place in Last-N; dropping
                 # them would bring an older observation into the window.
@@ -300,7 +318,8 @@ class RoundsBook:
             while g["open"] and g["open"][0]["n"] >= n and g["open"][0]["closed"] >= g["open"][0]["n"]:
                 done = g["open"].pop(0)
                 if policy_bound and int(done.get("scored", 0)) == int(done["n"]):
-                    c = CountCfg(step=lifecycle[0], max_level=lifecycle[1], pause=lifecycle[2])
+                    c = CountCfg(step=lifecycle[0], max_level=lifecycle[1], pause=lifecycle[2],
+                                 hold_max=len(lifecycle) == 4 and lifecycle[3])
                     block_done(g, done, c)
                 else:
                     g["unscoredBlocks"] = int(g.get("unscoredBlocks", 0)) + 1
@@ -371,9 +390,9 @@ class RoundsBook:
             shown = auto_active if g["level"] > 0 else auto_idle
             if len(shown) < limit:
                 shown.append({"set": set_id, "lane": lane, "side": side, "policy": policy, "relation": rel, "key": relation_key,
-                              "count": int(n), **self.auto_verdict(rel, key, int(n))})
+                              "count": int(n), "heldAdd": g.get("heldAdd", 0.0), **self.auto_verdict(rel, key, int(n))})
             if g["level"] > 0 or g["pause"] > 0 or g["open"]:
-                rows.append({"set": set_id, "lane": lane, "side": side, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "net": round(g["net"], 6), "pause": g["pause"],
+                rows.append({"set": set_id, "lane": lane, "side": side, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "heldAdd": g.get("heldAdd", 0.0), "net": round(g["net"], 6), "pause": g["pause"],
                              "blocks": int(g.get("blocks", 0)), "openBlocks": len(g["open"]), "last": g.get("last", [])[-3:]})
         rows.sort(key=lambda r: (-r["level"], r["relation"], r["key"], r["count"]))
         for n in COUNTS:

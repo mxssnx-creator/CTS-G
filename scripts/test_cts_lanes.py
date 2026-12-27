@@ -19,6 +19,12 @@ class Ancestors(unittest.TestCase):
         admitted = allocate(tape, configs, None)
         self.assertEqual([r[0] for r in admitted], [0, 0, 0, 2, 2, 2])
 
+    def test_axis_can_backfill_with_another_set_on_the_same_symbol(self):
+        configs = [["trend/10", 1, 5, 1, "Fast"], ["trend/20", 1, 5, 1, "Fast"]]
+        tape = [[0, 3, symbol, i, 1, "TP"] for i in (0, 1) for symbol in "ABCD"]
+        allowed = allocate(tape, configs, None, tradable={(0, symbol, 1) for symbol in "ABCD"})
+        self.assertEqual([(row[2], row[3]) for row in allowed], [("A", 1), ("B", 1), ("C", 1)])
+
     def test_strictly_prior_and_complete(self):
         rows = [[0, 1, "A", 1, "TP"], [1, 2, "B", 1, "TP"], [2, 3, "C", 1, "TP"], [3, 4, "D", 1, "TP"]]
         self.assertEqual([x[2] for x in advance(rows, (2, 0, 1), 1, True)], ["D"])

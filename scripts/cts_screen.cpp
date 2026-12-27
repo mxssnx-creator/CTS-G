@@ -44,9 +44,9 @@ static Tape advance(const Tape &in, const int *spec, double floor) {
     return out;
 }
 
-extern "C" void screen_hold(const double *bars, int symbols, int days, const int *events,
+extern "C" void screen_fees(const double *bars, int symbols, int days, const int *events,
                        int count, int side, double tp, double sl, double cost, double floor,
-                       const int *paths, int num, double *out, int hold) {
+                       const int *paths, int num, double *out, int hold, double exit_fee) {
     int length=days*1440;
     std::vector<int> busy(symbols,-1);
     Tape base;
@@ -56,19 +56,19 @@ extern "C" void screen_hold(const double *bars, int symbols, int days, const int
         auto rows=bars+sym*length*4;
         double price=rows[entry*4];
         int end=std::min(length-1,entry+hold-1);
-        double net=side*(rows[end*4+3]/price-1)-cost;
+        double gross=side*(rows[end*4+3]/price-1);
         for(int t=entry;t<=end;t++) {
             auto bar=rows+t*4;
             double gap=side*(bar[0]/price-1);
-            if(gap>=tp) net=tp-cost;
-            else if(side*(bar[side>0?2:1]/price-1)<=-sl) net=std::min(-sl,gap)-cost;
-            else if(side*(bar[side>0?1:2]/price-1)>=tp) net=tp-cost;
+            if(gap>=tp) gross=tp;
+            else if(side*(bar[side>0?2:1]/price-1)<=-sl) gross=std::min(-sl,gap);
+            else if(side*(bar[side>0?1:2]/price-1)>=tp) gross=tp;
             else continue;
             end=t;
             break;
         }
         busy[sym]=end;
-        base.push_back({entry,end,sym,net});
+        base.push_back({entry,end,sym,gross-(cost+exit_fee*(1+side*gross))});
     }
     std::sort(base.begin(),base.end(),[](auto a,auto b){
         return std::tie(a.exit,a.sym)<std::tie(b.exit,b.sym);
@@ -81,6 +81,12 @@ extern "C" void screen_hold(const double *bars, int symbols, int days, const int
             score(tape,out);
         }
     }
+}
+
+extern "C" void screen_hold(const double *bars, int symbols, int days, const int *events,
+                       int count, int side, double tp, double sl, double cost, double floor,
+                       const int *paths, int num, double *out, int hold) {
+    screen_fees(bars, symbols, days, events, count, side, tp, sl, cost, floor, paths, num, out, hold, 0);
 }
 
 extern "C" void screen(const double *bars, int symbols, int days, const int *events,

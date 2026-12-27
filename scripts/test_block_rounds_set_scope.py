@@ -27,6 +27,34 @@ class BlockSetScope(unittest.TestCase):
         book.closed(pid, result)
         return mult
 
+    def test_top_level_hold_persists_through_auto_rejection_zero_and_restart(self):
+        cfg = config_of({"enabled": True, "relations": ["set"], "auto": True, "autoN": 2,
+                         "autoMin": 2, "autoPf": 1.15, "maxMult": 1.5,
+                         "counts": {"1": {"on": True, "ratio": 0.25, "step": True, "maxLevel": 2,
+                                          "pause": 1, "holdMaxUntilPositive": True},
+                                    "2": {"on": True, "ratio": 0.1}}})
+        key = keys("a")
+        with tempfile.TemporaryDirectory() as work:
+            path = str(Path(work) / "block.json")
+            book = RoundsBook(path, cfg)
+            self.trade(book, key, "one", -1)
+            self.trade(book, key, "two", -0.8)
+            self.trade(book, key, "three", -1)
+            gid = book.gid("set", key["set"], 1)
+            other = book.gid("set", key["set"], 2)
+            self.assertEqual(book.groups[gid]["heldAdd"], 0.5)
+            self.assertFalse(book.auto_verdict("set", key["set"], 1)["raises"])
+            self.assertNotIn("heldAdd", book.groups[other])
+            book.save()
+            restored = RoundsBook(path, cfg)
+            self.assertEqual(restored.ask(key)[0], 1.5)
+            self.trade(restored, key, "four", 3.5 / 1.5)
+            self.assertEqual(restored.groups[gid]["level"], 2)
+            self.trade(restored, key, "five", 0.1)
+            self.assertNotIn("heldAdd", restored.groups[gid])
+            self.assertEqual(restored.groups[gid]["level"], 0)
+            self.assertEqual(restored.groups[gid]["pause"], 1)
+
     def test_step_relation_never_borrows_sibling_set_or_lane(self):
         book = RoundsBook(cfg=self.config())
         a, b, negative = keys('trend:L:st3:sl1'), keys('trend:L:st3:sl2'), keys('trend:L:st3:sl1', 'neg')

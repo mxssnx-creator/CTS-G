@@ -34,3 +34,10 @@ test("block rounds: Auto per block count, newest 30 results, at least 15 (owner 
   // with Auto every count may raise: the ceiling bounds it
   assert.equal(blockRoundsMax({ ...DEFAULT_BLOCK_ROUNDS, maxMult: 5 }), 5);
 });
+
+test("the top-level recovery option survives a configuration round trip for its own count", () => {
+  const config = blockRoundsOf({ counts: { "2": { holdMaxUntilPositive: true }, "3": { holdMaxUntilPositive: "true" } } });
+  assert.equal(config.counts["2"].holdMaxUntilPositive, true);
+  assert.equal(config.counts["3"].holdMaxUntilPositive, undefined);
+  assert.deepEqual(blockRoundsOf(config), config);
+});
