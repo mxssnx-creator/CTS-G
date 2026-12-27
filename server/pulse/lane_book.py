@@ -153,12 +153,25 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             if cache is not None:
                 cache[(sym, lane)] = ls
         kind = book.get("signal")
-        inds = (f"sig-{kind}",) if kind else book.get("inds") or INDICATIONS
+        screen = book.get("screen")  # (source, name, mode, side): one screened config
+        inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}",) if screen else book.get("inds") or INDICATIONS
         for ind in inds:
             if "+" in ind:  # signals() reads the lane's cache first
                 ls.lanes[lane]._cache[f"sig:{ind}"] = _combo(ls.lanes[lane], ind)
-            for mode in ("follow",) if kind else ("follow", "fade"):
-                if kind:
+            modes = ("follow",) if kind else ("follow", "fade")
+            if screen:
+                modes = ("follow" if screen[2] > 0 else "fade",)
+            for mode in modes:
+                if screen:
+                    source, name, way, only = screen
+                    if source == "own":
+                        idx, d = ls.signals(sc.Stream(name, lane, mode), book["confirm"])
+                    else:
+                        import screen_book
+                        idx, d = screen_book.edges(sym, b, source, name, lane)
+                        d = d * way
+                    idx, d = idx[d == only], d[d == only].astype(np.int8)
+                elif kind:
                     idx, d = signal_edges(sym, b, kind)
                     idx, d = idx[d == book["side"]], d[d == book["side"]]
                 else:

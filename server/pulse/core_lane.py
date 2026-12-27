@@ -14,6 +14,7 @@ import numpy as np
 
 import core_engine as ce
 import lane_book
+import screen_book
 import strategy_core as sc
 
 KLINES = "/openApi/swap/v3/quote/klines"
@@ -57,9 +58,12 @@ class LaneRunner:
         on = cfg.get("relate")  # true, or the lanes it works on
         self.books = [{**b, **self.flags, **({"relate": b["lane"] in on} if isinstance(on, list) else {})}
                       for b in
-                      list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      (list(lane_book.BOOKS) if cfg.get("base", True) else [])
+                      + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
+        if cfg.get("screen"):  # screened TP 2/3 configs: tested without Axis, Block and Relate
+            self.books += screen_book.books(cost)
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -202,7 +206,7 @@ class LaneRunner:
         """The groups ("lane", "micro") whose live results of the last 24 h read
         under the guard PF: no new entries until they age out."""
         held = set()
-        for group in ("lane", "micro"):
+        for group in ("lane", "micro", "screen"):
             nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
                     and group_of(c[1]) == group]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
@@ -216,6 +220,8 @@ class LaneRunner:
 
 def group_of(set_id: str) -> str:
     """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
+    if set_id.startswith(PREFIX + "x:"):
+        return "screen"
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 

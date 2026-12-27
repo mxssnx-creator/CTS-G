@@ -676,6 +676,36 @@ def exchange_limits() -> None:
           and bool(c.STOP_TOO_CLOSE.search("Stop Loss price should be greater than the current price")))
 
 
+def screen_books() -> None:
+    import core_lane
+    import screen_book
+    books = screen_book.books(0.001)
+    check("the screened configs stay at TP steps 2 and 3 with stops up to 4 %", len(books) == 11
+          and {b["steps"][0] for b in books} == {2, 3}
+          and all(sc.ExitSpec(b["steps"][0], b["ratio"], "off", b["hold"]).fracs(0.001)[1] <= 0.04 + 1e-9 for b in books))
+    rng = np.random.default_rng(7)
+    n = 5000
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.002, n)))
+    opened = np.r_[100.0, close[:-1]]
+    b = sc.Bars(np.arange(n, dtype=np.int64) * 60_000, opened, np.maximum(opened, close) * 1.001,
+                np.minimum(opened, close) * 0.999, close, 50 + 100 * rng.random(n))
+    cut = sc.Bars(*[getattr(b, f)[:4400] for f in ("t", "o", "h", "l", "c", "v")])
+    for source, name, lane in (("src", "rsi-momentum:short", 15), ("lib", "ker_n55_t5", 5), ("lib", "emax_n55_t15", 15)):
+        screen_book._STATES.clear()
+        whole = screen_book.edges("A-USDT", b, source, name, lane)
+        screen_book._STATES.clear()
+        part = screen_book.edges("A-USDT", cut, source, name, lane)
+        keep = whole[0] < 4400
+        check(f"a screened {name} signal never depends on later candles", len(part[0]) > 0
+              and np.array_equal(whole[0][keep], part[0]) and np.array_equal(whole[1][keep], part[1]))
+    r = core_lane.LaneRunner(None, lambda *_: None)
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "axis": True, "block": True}}, 0.001)
+    check("the screened configs run alone, without Axis, Block and Relate",
+          len(r.books) == 11 and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
+    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
+          and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
+
+
 def core_ownership() -> None:
     core = cl.CoreLive.__new__(cl.CoreLive)
     core.lots, core.opening = {}, {("A-USDT", "LONG")}
@@ -809,6 +839,7 @@ if __name__ == "__main__":
     core_ownership()
     margin_slot_sizing()
     exchange_limits()
+    screen_books()
     lane_book_parity()
     lane_audit()
     lane_entries()
