@@ -13,8 +13,8 @@ tr:hover td{background:#f2f7f5}.neg{color:#b13524}.pos{color:#057459}summary{fon
 <p>25 Binance USD-M symbols · Five 15-day selection and 12-day validation pairs · 2026 UTC</p></div></header>
 <main>
 <h2>Post-Base validation by TP step</h2>
-<p>TP 2–4 coordination screens twelve flow and price-action setups with 5-, 15-, and 30-minute holds. Broad includes follow, reverse and flow-confirmed variants. Micro confirmation evaluates the six original Micro signals at one and five minutes with the branch’s higher-timeframe filter. Commission only applies the 5 bp configured taker rate to each fill’s notional and removes the slippage surcharge. All studies use CTS-G’s Main, Real and Exec rules.</p>
-<label>Signal study <select id="study"><option>Broad</option><option>Micro confirmation</option><option>TP 2–4 coordination</option><option>TP 1–4 commission only</option></select></label>
+<p>TP 2–4 coordination screens twelve flow and price-action setups with 5-, 15-, and 30-minute holds. Broad includes follow, reverse and flow-confirmed variants. Micro confirmation evaluates the six original Micro signals at one and five minutes with the branch’s higher-timeframe filter. Commission-only runs apply 5 bp taker fees to both fills. Passive-target runs apply 2 bp maker fees to an assumed filled resting TP; entry, stop and time exits pay 5 bp taker. Fee-only runs remove the extra slippage surcharge. The maker-target model does not model queue priority or missed fills. Stable-03 Micro fee runs use the six original pinned 1-minute signals and the same CTS-G Main, Real and Exec rules.</p>
+<label>Signal study <select id="study"><option>Broad</option><option>Micro confirmation</option><option>TP 2–4 coordination</option><option>TP 1–4 commission only</option><option>TP 1–4 passive target</option><option>Stable-03 Micro · taker/taker</option><option>Stable-03 Micro · maker TP</option><option>Stable-03 Micro · taker/taker · wide SL</option><option>Stable-03 Micro · maker TP · wide SL</option></select></label>
 <label>Month <select id="month"></select></label>
 <div id="summary"></div>
 <div id="steps"></div>
@@ -57,7 +57,7 @@ const label=arm=>{
 }
 byId('block').replaceChildren(...Array.from(methods,id=>new Option(label(id),id)))
 function render(){
- const prefix=['broad','confirmed','focused','commission'][byId('study').selectedIndex]
+ const prefix=['broad','confirmed','focused','commission','passive','microCommission','microPassive','microCommissionWide','microPassiveWide'][byId('study').selectedIndex]
  const month=byId('month').value, filter=r=>month==='All months'||r.month===month
  const grid=data[prefix].filter(filter), configs=data[prefix+'Configs'].filter(filter)
  byId('summary').textContent=sum(grid,'screened')+' tests · '+sum(grid,'training_passes')+' training passes · '+configs.length+' selected · '+sum(grid,'validation_passes')+' validation passes · '+data[prefix+'Portfolios'].filter(r=>filter(r)&&Number(r.positive)===288).length+' portfolio rows with 288 of 288 positive hours'
@@ -69,7 +69,7 @@ function render(){
  const pair=(r,k)=>r['test_'+k+'_orders']+' / '+fmt(r['test_'+k+'_pf'])
  const hours=r=>[r.positive,r.negative??'—',r.flat??'—'].join(' / ')
  table('configs',['Month','Signal','Side','TP step','SL ratio','Hold','Path','Main N / PF','Real N / PF','Exec N / PF','Net','Marked DD','Up / down / flat h','Pass'],configs.map(r=>[r.month,r.signal,r.side==='1'?'Long':'Short',r.step,r.sl_ratio,r.hold,r.path,pair(r,'main'),pair(r,'real'),pair(r,'exec'),fmt(r.test_net,5),fmt(r.marked_dd,5),hours(r),r.passed]))
- const hasDiagnostics=prefix==='focused'||prefix==='commission'
+ const hasDiagnostics=prefix==='focused'||prefix==='commission'||prefix==='passive'||prefix==='microCommission'||prefix==='microPassive'||prefix==='microCommissionWide'||prefix==='microPassiveWide'
  byId('diagnosticSection').hidden=!hasDiagnostics
  if(hasDiagnostics)table('diagnostics',['Month','Signal','Side','TP','SL ratio','Hold','Path','Failed training stages','Train Main','Train Real','Train Exec','Test Exec','Test net','DD','Up h'],data[prefix+'Diagnostics'].filter(filter).map(r=>[
   r.month,r.signal,r.side==='1'?'Long':'Short',r.step,r.sl_ratio,r.hold,r.path,r.failed_training_stages||'—',

@@ -79,8 +79,22 @@ def guarded(period):
     )
 
 
-def risk(period, bars, selected=None, *, cost=COST, exit_fee=0.0):
+def risk(
+    period,
+    bars,
+    selected=None,
+    *,
+    cost=COST,
+    exit_fee=0.0,
+    tp_exit_fee=None,
+    stop_exit_fee=None,
+    time_exit_fee=None,
+):
     """Mark each open trade at the minute close, reserving round-trip costs from entry."""
+    tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+    stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+    time_exit_fee = exit_fee if time_exit_fee is None else time_exit_fee
+    open_exit_fee = max(tp_exit_fee, stop_exit_fee, time_exit_fee)
     change = [0.0] * (1440 * period["days"])
     exposure = [0] * len(change)
     for entry, end, symbol, key, net, _, *sizes in period["trades"]:
@@ -92,7 +106,7 @@ def risk(period, bars, selected=None, *, cost=COST, exit_fee=0.0):
         previous = 0.0
         for t in range(entry, end):
             price_ratio = prices[t][3] / price
-            mark = size * (side * (price_ratio - 1) - (cost + exit_fee * price_ratio))
+            mark = size * (side * (price_ratio - 1) - (cost + open_exit_fee * price_ratio))
             change[t] += mark - previous
             previous = mark
         change[end] += net - previous

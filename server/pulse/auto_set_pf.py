@@ -11,18 +11,26 @@ import fastcore
 TRAINING_HOURS = 72
 REFIT_SECONDS = 8 * 3600
 DEFAULT_MIN_ADMITTED = 20
-RATIO_MIN, RATIO_MAX, RATIO_DEFAULT = 1, 10, 4
+RATIO_MIN, RATIO_MAX, RATIO_STEP, RATIO_DEFAULT = 1.0, 10.0, 0.2, 3.0
 STAGE_INCREASE_DEFAULT = 1.0      # factor: every later stage raises the part above 1 by factor x 10 %
 DEFAULT_FALLBACKS = {"minimal": 1.24, "short": 1.42}
 
 
-def ratio_of(value) -> int:
-    """minPfRatio: a whole number 1 .. 10; anything else is off (0). Low = more orders at a lower PF, high = fewer orders at a higher PF."""
+def ratio_of(value) -> float:
+    """minPfRatio: 1.0 .. 10.0 snapped to 0.2; zero or invalid values turn it off.
+
+    The factor scales the per-TP floor (1 + factor / 10 x TP percent) and the
+    Auto coverage weight. The lower default factor favors more qualifying
+    orders while keeping Base, Main, Real and Exec floors related to TP size.
+    """
     try:
         ratio = float(value)
     except (TypeError, ValueError):
         return 0
-    return int(ratio) if ratio == int(ratio if math.isfinite(ratio) else 0) and RATIO_MIN <= ratio <= RATIO_MAX else 0
+    if not math.isfinite(ratio) or not RATIO_MIN <= ratio <= RATIO_MAX:
+        return 0
+    snapped = RATIO_MIN + math.floor((ratio - RATIO_MIN) / RATIO_STEP + 0.5 + 1e-9) * RATIO_STEP
+    return round(min(RATIO_MAX, max(RATIO_MIN, snapped)), 1)
 
 
 def ratio_floor(tp_pct: float, ratio: float) -> float:

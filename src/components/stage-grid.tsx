@@ -2,8 +2,8 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
-  SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
+  hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, SPLIT_BASE_SHORT_COUNTS, SPLIT_SHORT_COUNTS, LAST_COUNTS,
+  LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
 function Choices<T extends string | number>({ label, choices, values, onChange, display }: {
@@ -51,23 +51,25 @@ export function StageGridSettings({ value, onChange }: {
       {value.enabled && (
         <>
           <p className="text-xs text-muted">
-            Every enabled combination gets its own Set at each stage. The Long, Short and Last blocks use distinct earlier closes.
-            Each block uses its minimum or Auto PF. Negative blocks divide losses by gains. The full window must also meet its positive PF floor.
-            Base Short evaluates 6, 9, 12 and 15 samples; Exec ends with the independent Short-20 gate by default.
+            Every enabled combination gets its own Set at each stage. Long, positive Short, negative Short, positive Last and negative Last counts can be configured independently.
+            A count of 0 disables that block. Each enabled block and the full window use this Set&apos;s own minimum or Auto PF.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {
               const options = value[stage];
+              const longModes = "longModes" in options ? options.longModes ?? [] : [];
               return (
                 <section key={stage} className="space-y-2 rounded-md border border-border p-3">
                   <h3 className="text-sm font-medium">{STAGE_LABEL[stage]}</h3>
                   {stage === "base"
                     ? <Choices<number> label="Long" choices={LONG_COUNTS} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
-                    : <Choices label="Long" choices={LONG_MODES} values={value[stage].longModes} onChange={(longModes) => changeStage(stage, { longModes })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
-                  <Choices<number> label="Short" choices={stage === "base" ? BASE_SHORT_COUNTS : stage === "real" || stage === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS} values={options.short} onChange={(short) => changeStage(stage, { short })} />
-                  <Choices label="Short sign" choices={options.short.some((n) => n <= 12) ? SIGN_MODES : ["positive"] as const} values={options.shortModes} onChange={(shortModes) => changeStage(stage, { shortModes })} display={signLabel} />
-                  <Choices<number> label="Last" choices={LAST_COUNTS} values={options.last} onChange={(last) => changeStage(stage, { last })} />
-                  <Choices label="Last sign" choices={SIGN_MODES} values={options.lastModes} onChange={(lastModes) => changeStage(stage, { lastModes })} display={signLabel} />
+                    : options.long
+                      ? <Choices<number> label="Long" choices={LONG_COUNTS} values={options.long} onChange={(long) => changeStage(stage, { long, longModes: [] })} />
+                      : <Choices label="Long" choices={LONG_MODES} values={longModes} onChange={(longModes) => changeStage(stage, { longModes, long: undefined })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
+                  <Choices<number> label="Short positive" choices={stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS} values={options.shortPositive} onChange={(shortPositive) => changeStage(stage, { shortPositive })} />
+                  <Choices<number> label="Short negative" choices={stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS} values={options.shortNegative} onChange={(shortNegative) => changeStage(stage, { shortNegative })} />
+                  <Choices<number> label="Last positive" choices={LAST_COUNTS} values={options.lastPositive} onChange={(lastPositive) => changeStage(stage, { lastPositive })} />
+                  <Choices<number> label="Last negative" choices={LAST_COUNTS} values={options.lastNegative} onChange={(lastNegative) => changeStage(stage, { lastNegative })} />
                 </section>
               );
             })}
@@ -119,10 +121,6 @@ export function ExecEndSettings({ all, value, onAll, onChange }: {
 function pfText(row?: { pf: number | null; gain: number; loss: number }) {
   if (!row) return "—";
   return row.pf?.toFixed(2) ?? (row.gain > 0 && row.loss === 0 ? "No losses" : "—");
-}
-
-function signLabel(mode: string) {
-  return mode === "positive" ? "Positive" : "Negative";
 }
 
 const count = new Intl.NumberFormat();

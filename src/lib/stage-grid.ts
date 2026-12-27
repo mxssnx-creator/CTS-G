@@ -2,28 +2,30 @@ export const STAGE_ORDER = ["base", "main", "real", "exec"] as const;
 export type StageName = (typeof STAGE_ORDER)[number];
 
 export const STAGE_LABEL = { base: "Base", main: "Main", real: "Real", exec: "Exec" } as const;
-export const LONG_COUNTS = [10, 20, 30, 40, 50] as const;
+export const LONG_COUNTS = [10, 12, 16, 20, 30, 40, 50] as const;
 export const BASE_SHORT_COUNTS = [4, 6, 8, 9, 12, 15, 16] as const;
 export const BASE_SHORT_DEFAULT_COUNTS = [6, 9, 12, 15] as const;
 export const SHORT_COUNTS = [4, 8, 12, 16] as const;
 export const LATE_SHORT_COUNTS = [...SHORT_COUNTS, 20, 24, 28, 30] as const;
+export const SPLIT_BASE_SHORT_COUNTS = [0, 4, 5, 6, 8, 9, 12, 15, 16, 20, 24, 28, 30] as const;
+export const SPLIT_SHORT_COUNTS = [0, 4, 5, 8, 12, 16, 20, 24, 28, 30] as const;
 export const EXEC_SHORT_DEFAULT_COUNTS = [20] as const;
-export const LAST_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const LAST_COUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export const SIGN_MODES = ["positive", "negative"] as const;
 export const LONG_MODES = ["none", "inherit"] as const;
 type SignMode = (typeof SIGN_MODES)[number];
 type LongMode = (typeof LONG_MODES)[number];
 
 export type StageWindows = {
-  short: number[];
-  last: number[];
-  shortModes: SignMode[];
-  lastModes: SignMode[];
+  shortPositive: number[];
+  shortNegative: number[];
+  lastPositive: number[];
+  lastNegative: number[];
 };
 export type StageGridConfig = {
   enabled: boolean;
   base: StageWindows & { long: number[] };
-} & Record<Exclude<StageName, "base">, StageWindows & { longModes: LongMode[] }>;
+} & Record<Exclude<StageName, "base">, StageWindows & { long?: number[]; longModes?: LongMode[] }>;
 
 function selected<T>(choices: readonly T[], raw: unknown, defaults: readonly T[] = choices): T[] {
   const valid = Array.isArray(raw) ? choices.filter((choice) => raw.includes(choice)) : [];
@@ -38,18 +40,30 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   }
   function stage(name: StageName): StageWindows {
     const value = inputFor(name);
-    const choices = name === "base" ? BASE_SHORT_COUNTS : name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS;
-    const defaults = name === "base" ? BASE_SHORT_DEFAULT_COUNTS : name === "exec" ? EXEC_SHORT_DEFAULT_COUNTS : choices;
-    const short = selected(choices, value.short, defaults);
+    const legacyChoices = name === "base" ? BASE_SHORT_COUNTS : name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS;
+    const splitChoices = name === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS;
+    const shortDefaults = name === "base" ? BASE_SHORT_DEFAULT_COUNTS : name === "exec" ? EXEC_SHORT_DEFAULT_COUNTS : legacyChoices;
+    const legacyShort = selected(legacyChoices, value.short, shortDefaults);
+    const legacyShortModes = selected(SIGN_MODES, value.shortModes);
+    const legacyLast = selected<number>(LAST_COUNTS, value.last, LAST_COUNTS.slice(1, 6));
+    const legacyLastModes = selected(SIGN_MODES, value.lastModes);
+    const counts = (key: string, choices: readonly number[], legacy: readonly number[], mode: SignMode) => {
+      if (Object.hasOwn(value, key)) return Array.isArray(value[key]) ? choices.filter((n) => (value[key] as unknown[]).includes(n)) : [];
+      const modes = key.startsWith("short") ? legacyShortModes : legacyLastModes;
+      return modes.includes(mode) ? [...legacy] : [];
+    };
     return {
-      short,
-      last: selected<number>(LAST_COUNTS, value.last, LAST_COUNTS.slice(0, 5)),
-      shortModes: selected(SIGN_MODES, value.shortModes),
-      lastModes: selected(SIGN_MODES, value.lastModes),
+      shortPositive: counts("shortPositive", splitChoices, legacyShort, "positive"),
+      shortNegative: counts("shortNegative", splitChoices, legacyShort, "negative"),
+      lastPositive: counts("lastPositive", LAST_COUNTS, legacyLast, "positive"),
+      lastNegative: counts("lastNegative", LAST_COUNTS, legacyLast, "negative"),
     };
   }
   function downstream(name: Exclude<StageName, "base">) {
-    return { ...stage(name), longModes: selected(LONG_MODES, inputFor(name).longModes) };
+    const value = inputFor(name);
+    return Array.isArray(value.long)
+      ? { ...stage(name), long: selected<number>(LONG_COUNTS, value.long), longModes: [] as LongMode[] }
+      : { ...stage(name), longModes: selected(LONG_MODES, value.longModes) };
   }
   return {
     enabled: raw !== false && input.enabled !== false,
@@ -60,9 +74,9 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   };
 }
 
-export const END_WINDOWS = [1, 5, 10, 15, 20, 25, 30] as const;
-export const END_PAUSES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
-export const END_NEXTS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const END_WINDOWS = [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30] as const;
+export const END_PAUSES = [0, 1, 2, 3, 4, 5] as const;
+export const END_NEXTS = [1, 2, 3, 4, 5] as const;
 /** The last evaluation of Exec (server/pulse/exec_lanes.py): every window x pause x next combination is a lane with orders of its own. */
 export type ExecEndConfig = { enabled: boolean; windows: number[]; pause: number[]; next: number[] };
 

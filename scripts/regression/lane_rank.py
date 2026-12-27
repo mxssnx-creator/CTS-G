@@ -180,7 +180,7 @@ def the_axis_block_and_dca_gates_judge_a_sets_stream_at_that_sets_floor():
     def make(linked):
         book = se.SetBook()
         book.load({"positionCostPct": .12, "stagesEnabled": False, "histLookbackAuto": False, "setGateMinTrades": 0, "minPfBySize": False, "minPfByStep": True, "minPfStepAuto": False,
-                   "minPfStepRatio": 0.2, "directionMode": "both", "pauseMode": "off", "setMinPf": 1.25, "setMinStep": 2, "setStepMax": 12,
+                   "minPfRatio": 0, "minPfStepRatio": 0.2, "directionMode": "both", "pauseMode": "off", "setMinPf": 1.25, "setMinStep": 2, "setStepMax": 12,
                    "setSlRatios": [1.0], "trailVariants": [], "stratGeneral": True, "stratIndications": False})
         co = Coordinator()
         co.load({}, {"positionCostPct": .12, "axisLastEnabled": True, "axisPrevEnabled": False, "axisPauseEnabled": False, "axisContEnabled": False, "minPfLinked": linked,

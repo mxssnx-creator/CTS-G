@@ -489,6 +489,34 @@ def ratio_midpoints_match_desk_half_up_normalization():
     return True,"28 midpoint ratios snap half-up identically to desk; extreme finite inputs remain bounded"
 
 
+def per_tp_factor_snaps_by_point_two_and_scales_each_step():
+    import auto_set_pf as ap
+    values = [round(1.0 + .2 * i, 1) for i in range(46)]
+    bad = [v for v in values if ap.ratio_of(v) != v]
+    steps = {step: ap.ratio_floor(step * .1, ap.ratio_of(3.0)) for step in range(1, 16)}
+    want = {step: round(1 + .3 * step * .1, 4) for step in range(1, 16)}
+    snapped = {3.1: ap.ratio_of(3.1), 3.3: ap.ratio_of(3.3), 9.9: ap.ratio_of(9.9)}
+    weights = [ap.ratio_orders_factor(x) for x in (1, 3, 10)]
+    ok = (not bad and ap.RATIO_DEFAULT == 3 and ap.ratio_of(3.1) == 3.2 and ap.ratio_of(3.3) == 3.4
+          and ap.ratio_of(0) == 0 and ap.ratio_of(11) == 0 and steps == want and weights == [.9, .7, 0.0])
+    return ok, f"46 factors 1..10 by 0.2; default 3 gives TP1..15 floors {steps}; coverage weights {weights}; midpoint snaps {snapped}"
+
+
+def all_shipped_connections_load_the_systemwide_factor_default():
+    import glob, json, os
+    from common import PULSE
+    paths = sorted(glob.glob(os.path.join(PULSE, "overlay-*.json")))
+    values = {}
+    for path in paths:
+        b = se.SetBook()
+        b.load(json.load(open(path)))
+        values[os.path.basename(path)] = b.pf_ratio
+    absent = se.SetBook()
+    absent.load({})
+    ok = len(paths) == 6 and set(values.values()) == {3.0} and absent.pf_ratio == 3.0
+    return ok, f"factor default across {len(paths)} shipped connections: {values}; absent-key default: {absent.pf_ratio}"
+
+
 def the_packed_simulator_floors_equal_the_plain_ones():
     """trade_sim installs compact_replay_memory.PackedFloors over stage_eval.AutoFloors; both must learn the same step floors and the same floor of every Set
     (the packed copy once built 4-field rows and every Signals sweep died in apply)."""
@@ -786,6 +814,8 @@ def explicit_window_profiles_own_auto_pf_in_a_mixed_desk():
 
 CHECKS = [("step-pf." + fn.__name__.replace("_", "-"), fn) for fn in (
     explicit_window_profiles_own_auto_pf_in_a_mixed_desk,
+    per_tp_factor_snaps_by_point_two_and_scales_each_step,
+    all_shipped_connections_load_the_systemwide_factor_default,
     ratio_midpoints_match_desk_half_up_normalization,
     auto_wide_steps_use_the_last_table_bucket_but_keep_policy_identity,
     auto_replay_matches_native_boundary_and_complete_tape_identity,

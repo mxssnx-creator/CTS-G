@@ -1,0 +1,12 @@
+{
+  "schema": "cts-g-tp-passive-target-v1",
+  "mode": "offline-only",
+  "entryLiquidity": "taker",
+  "takeProfitLiquidity": "maker-assumed-filled",
+  "stopLiquidity": "taker",
+  "timeExitLiquidity": "taker",
+  "fees": { "maker": 0.0002, "taker": 0.0005 },
+  "slippagePerLeg": 0,
+  "source": "signals-offline-research.json configured fee scenario; not an authenticated account rate",
+  "queueAndMissedLimitFillsModeled": false
+}

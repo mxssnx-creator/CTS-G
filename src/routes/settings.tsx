@@ -76,6 +76,8 @@ import {
   TP_STEP_MIN,
   PF_RATIO_DEFAULT,
   PF_RATIO_MAX,
+  PF_RATIO_MIN,
+  PF_RATIO_STEP,
   minPfRatio,
   holdsByRange,
   manualFloor,
@@ -2756,17 +2758,22 @@ function PfWindowControls({
         on={byStep && overlay.minPfStepAuto !== false}
         onChange={(v) => patch("minPfStepAuto", v)}
       />
-      <Slider
-        label="Min PF ratio 1–10 (0 = off)"
+      <Toggle
+        label="Use per-TP Min PF factor"
+        on={overlay.minPfRatio > 0}
+        onChange={(v) => patch("minPfRatio", v ? PF_RATIO_DEFAULT : 0)}
+      />
+      {overlay.minPfRatio > 0 && <Slider
+        label="Min PF factor 1–10 (step 0.2)"
         value={overlay.minPfRatio}
-        min={0}
+        min={PF_RATIO_MIN}
         max={PF_RATIO_MAX}
-        step={1}
+        step={PF_RATIO_STEP}
         hint={overlay.minPfRatio
           ? `Floors Base / Main / Real / Exec: ${[1, 5, 10, 18].map((k) => `step ${k} ${stageFloors(ratioFloor(k * TP_UNIT_PCT, overlay.minPfRatio), overlay.minPfStageIncrease).map((f) => f.toFixed(2)).join(" / ")}`).join(" · ")}. Lower = more orders at a lower PF, higher = fewer orders at a higher PF; it steers Auto the same way`
           : `PF value against order amount. Off: the ratio below applies. Suggested ${PF_RATIO_DEFAULT}`}
         onChange={(v) => patch("minPfRatio", minPfRatio(v))}
-      />
+      />}
       {overlay.minPfRatio > 0 && <Slider
         label="Min PF: rise per stage (× 10 %)"
         value={overlay.minPfStageIncrease}

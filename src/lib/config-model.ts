@@ -110,8 +110,8 @@ export const PF_TYPE_DEFAULTS = {
   minPfSignals: 2.2,
 } as const;
 export const SL_TP_RATIOS: readonly number[] = protectionPolicy.slTpRatios;
-/** Set grid: SL = TP x ratio, 0.25..2.5 step 0.25 (10 ratios, each one a Set). Matches position_cost.SL_RATIOS. */
-export const SL_SET_RATIOS = SL_TP_RATIOS;
+/** Set grid: the shared 0.25-step ratios plus the engine-supported thin 0.10 / 0.15 / 0.20 ratios. */
+export const SL_SET_RATIOS = [...new Set([0.1, 0.15, 0.2, ...SL_TP_RATIOS])].sort((a, b) => a - b);
 /** Thin SL ratios: a value under the 0.25 grid's first step snaps to 0.1 .. 0.25 by 0.05 (available, no overlay enables it); the rest snaps as before. */
 export function snapSlRatio(v: number): number {
   const first = SL_TP_RATIOS[0];
@@ -161,6 +161,19 @@ export function pfRangeFloorsOf(raw: unknown): Partial<Record<TpRangeId, number>
   }
   return out;
 }
+/** Base-stage PF ceilings for selected TP steps. Values below 1.0 are accepted only here: this cap changes Base qualification and is not the final execution floor. */
+export function basePfByStepOf(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw)) {
+    const step = Number(key);
+    const floor = Number(value);
+    if (/^[1-9]\d*$/.test(key) && Number.isInteger(step) && step <= TP_STEP_MAX && Number.isFinite(floor)) {
+      out[String(step)] = Math.round(Math.max(0.8, Math.min(3, floor)) * 10000) / 10000;
+    }
+  }
+  return out;
+}
 export const TP_RANGES_DEFAULT: Record<TpRangeId, boolean> = { micro: true, minimal: true, short: true, normal: true, long: true, wide: false };
 /** Trailing grid ceiling: arms up to trailStepMax steps (default 22 = 2.2 %, at most 30 = 3.0 %). */
 export const TRAIL_STEP_MAX_DEFAULT = 22;
@@ -204,12 +217,16 @@ export const holdsByRange = (raw: unknown): Partial<Record<TpRangeId, number[]>>
   }
   return out;
 };
-/** minPfRatio (server: auto_set_pf.ratio_of): a whole number 1 .. 10, anything else is off. */
+/** minPfRatio (server: auto_set_pf.ratio_of): factor 1 .. 10 in 0.2 steps; zero is off. */
+export const PF_RATIO_MIN = 1;
 export const PF_RATIO_MAX = 10;
-export const PF_RATIO_DEFAULT = 4;
+export const PF_RATIO_STEP = 0.2;
+export const PF_RATIO_DEFAULT = 3;
 export const minPfRatio = (raw: unknown): number => {
   const v = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
-  return Number.isInteger(v) && v >= 1 && v <= PF_RATIO_MAX ? v : 0;
+  if (!Number.isFinite(v) || v < PF_RATIO_MIN || v > PF_RATIO_MAX) return 0;
+  const snapped = PF_RATIO_MIN + Math.floor((v - PF_RATIO_MIN) / PF_RATIO_STEP + 0.5 + 1e-9) * PF_RATIO_STEP;
+  return Math.round(Math.max(PF_RATIO_MIN, Math.min(PF_RATIO_MAX, snapped)) * 10) / 10;
 };
 /** The Base floor of a TP distance at a ratio (server: auto_set_pf.ratio_floor). */
 export const ratioFloor = (tpPct: number, ratio: number): number =>
@@ -559,6 +576,8 @@ export type PulseOverlay = {
   minPfByStep: boolean;
   /** Explicit TP-range floors override manual and learned per-step floors in every stage. */
   minPfByRange: Partial<Record<TpRangeId, number>>;
+  /** Base-stage-only floor caps per TP step. Below-one values do not carry into Main, Real, or Exec. */
+  baseMinPfByStep: Record<string, number>;
   autoPfDefaultByRange: Partial<Record<TpRangeId, number>>;
   rankByLane: boolean;
   setScratchEnabled: boolean;
@@ -962,6 +981,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   directionMode: "split",
   minPfByStep: true,
   minPfByRange: { micro: MICRO_RANGE_PF_DEFAULT },
+  baseMinPfByStep: {},
   autoPfDefaultByRange: { ...AUTO_PF_DEFAULT_BY_RANGE },
   rankByLane: true,
   setScratchEnabled: false,
@@ -988,7 +1008,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
   minPfAutoOrdersFactor: 0,
-  minPfRatio: 0,
+  minPfRatio: PF_RATIO_DEFAULT,
   minPfStageIncrease: 1,
   tpAddCost: 1,
   pauseScope: "pack",
@@ -1281,6 +1301,7 @@ export type CtsSettings = {
   holdAutoEvery?: number;
   directionMode?: string;
   minPfByStep?: boolean;
+  baseMinPfByStep?: Record<string, unknown>;
   minPfByRange?: Partial<Record<TpRangeId, number>>;
   autoPfDefaultByRange?: Partial<Record<TpRangeId, number>>;
   rankByLane?: boolean;
@@ -1927,6 +1948,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     directionMode: cts.directionMode === "both" ? "both" : "split",
     minPfByStep: bool(cts.minPfByStep, true),
     minPfByRange: pfRangeFloorsOf(cts.minPfByRange ?? DEFAULT_OVERLAY.minPfByRange),
+    baseMinPfByStep: basePfByStepOf(live?.baseMinPfByStep ?? cts.baseMinPfByStep ?? DEFAULT_OVERLAY.baseMinPfByStep),
     autoPfDefaultByRange: pfRangeFloorsOf(live?.autoPfDefaultByRange ?? cts.autoPfDefaultByRange ?? DEFAULT_OVERLAY.autoPfDefaultByRange),
     rankByLane: bool(cts.rankByLane, true),
     setScratchEnabled: bool(cts.setScratchEnabled, false),
@@ -1959,7 +1981,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
-    minPfRatio: minPfRatio(cts.minPfRatio),
+    minPfRatio: minPfRatio(cts.minPfRatio === undefined ? PF_RATIO_DEFAULT : cts.minPfRatio),
     minPfStageIncrease: Math.max(0, Math.min(10, Math.round(num(cts.minPfStageIncrease, 1) * 10) / 10)),
     tpAddCost: cts.tpAddCost === true ? TP_STEP_MAX : Math.max(1, Math.min(TP_STEP_MAX, Math.floor(num(cts.tpAddCost, 1)))),
     pauseScope: cts.pauseScope === "range" ? "range" : "pack",
@@ -2050,6 +2072,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   out.setPriceTrailGaps = priceDistancesOf(out.setPriceTrailGaps, PRICE_TRAIL_GAPS);
   if (out.setTrailingDistance !== "fixed" && out.setTrailingDistance !== "both") out.setTrailingDistance = "dynamic";
   out.minPfByRange = pfRangeFloorsOf(out.minPfByRange);
+  out.baseMinPfByStep = basePfByStepOf(out.baseMinPfByStep);
   for (const key of Object.keys(PF_TYPE_DEFAULTS) as (keyof typeof PF_TYPE_DEFAULTS)[]) {
     out[key] = pfFloor(out[key] == null ? PF_TYPE_DEFAULTS[key] : num(out[key], PF_TYPE_DEFAULTS[key]));
   }
@@ -2141,6 +2164,7 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
   const next: PulseOverlay = {
     ...overlay,
     stageLastN: stageGridOf(overlay.stageLastN),
+    baseMinPfByStep: basePfByStepOf(overlay.baseMinPfByStep),
     execAllSets: overlay.execAllSets,
     execEnd: execEndOf(overlay.execEnd),
     hourSets: hourSetsOf(overlay.hourSets),

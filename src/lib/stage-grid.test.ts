@@ -20,22 +20,26 @@ test("stage settings preserve independent sign and inherited Long selections", (
     exec: { short: [16], shortModes: ["negative"] },
   });
   assert.deepEqual(settings.base.long, [20, 50]);
-  assert.deepEqual(settings.base.shortModes, ["negative"]);
+  assert.deepEqual(settings.base.shortPositive, []);
+  assert.deepEqual(settings.base.shortNegative, [6, 9, 12, 15]);
   assert.deepEqual(settings.main.longModes, ["none"]);
-  assert.deepEqual(settings.main.last, [1, 3]);
-  assert.deepEqual(settings.main.lastModes, ["negative"]);
+  assert.deepEqual(settings.main.lastPositive, []);
+  assert.deepEqual(settings.main.lastNegative, [1, 3]);
   assert.deepEqual(settings.real.longModes, ["inherit"]);
-  assert.deepEqual(settings.exec.shortModes, ["negative"]);
+  assert.deepEqual(settings.exec.shortPositive, []);
+  assert.deepEqual(settings.exec.shortNegative, [16]);
   assert.deepEqual(stageGridOf(settings), settings);
   assert.equal(stageGridOf(false).enabled, false);
 });
 
 test("stage defaults use Base Short 6–15 by three and an Exec Short-20 end gate", () => {
   const settings = stageGridOf({ enabled: true });
-  assert.deepEqual(settings.base.short, [6, 9, 12, 15]);
-  assert.deepEqual(settings.exec.short, [20]);
-  assert.deepEqual(stageGridOf({ base: { short: [4, 8, 16] } }).base.short, [4, 8, 16]);
-  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [20]);
+  assert.deepEqual(settings.base.shortPositive, [6, 9, 12, 15]);
+  assert.deepEqual(settings.base.shortNegative, [6, 9, 12, 15]);
+  assert.deepEqual(settings.exec.shortPositive, [20]);
+  assert.deepEqual(settings.exec.shortNegative, [20]);
+  assert.deepEqual(stageGridOf({ base: { short: [4, 8, 16] } }).base.shortPositive, [4, 8, 16]);
+  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.shortPositive, [20]);
 });
 
 test("Real and Exec support Short through 30, with custom choices preserved", () => {
@@ -43,17 +47,34 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
     real: { short: [8, 28] },
     exec: { short: [4, 20, 24, 28, 30, 32], shortModes: ["positive", "negative"] },
   });
-  assert.deepEqual(settings.real.short, [8, 28]);
-  assert.deepEqual(settings.exec.short, [4, 20, 24, 28, 30]);
-  assert.deepEqual(settings.exec.shortModes, ["positive", "negative"]);
-  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.short, [20]);
-  assert.deepEqual(stageGridOf({ real: { short: [] } }).real.short, [4, 8, 12, 16, 20, 24, 28, 30]);
-  assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.short, [4, 8, 12, 16]);
+  assert.deepEqual(settings.real.shortPositive, [8, 28]);
+  assert.deepEqual(settings.real.shortNegative, [8, 28]);
+  assert.deepEqual(settings.exec.shortPositive, [4, 20, 24, 28, 30]);
+  assert.deepEqual(settings.exec.shortNegative, [4, 20, 24, 28, 30]);
+  assert.deepEqual(stageGridOf({ exec: { short: [] } }).exec.shortPositive, [20]);
+  assert.deepEqual(stageGridOf({ real: { short: [] } }).real.shortPositive, [4, 8, 12, 16, 20, 24, 28, 30]);
+  assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.shortPositive, [4, 8, 12, 16]);
+});
+
+test("stage window signs and independent long ranges survive normalization", () => {
+  const settings = stageGridOf({
+    base: { long: [20, 30], shortPositive: [0, 5], shortNegative: [4, 8], lastPositive: [0, 1, 2, 3, 4, 5, 6], lastNegative: [0, 1, 2, 3, 4, 5, 6] },
+    main: { long: [12, 16], shortPositive: [0, 5], shortNegative: [4, 8], lastPositive: [0, 1, 2, 3, 4, 5, 6], lastNegative: [0, 1, 2, 3, 4, 5, 6] },
+    real: { long: [12, 16], shortPositive: [0, 5], shortNegative: [4, 8], lastPositive: [0, 1, 2, 3, 4, 5, 6], lastNegative: [0, 1, 2, 3, 4, 5, 6] },
+  });
+  assert.deepEqual(settings.base.long, [20, 30]);
+  assert.deepEqual(settings.main.long, [12, 16]);
+  assert.deepEqual(settings.real.long, [12, 16]);
+  assert.deepEqual(settings.main.shortPositive, [0, 5]);
+  assert.deepEqual(settings.main.shortNegative, [4, 8]);
+  assert.deepEqual(settings.main.lastPositive, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(settings.main.lastNegative, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(stageGridOf(settings), settings);
 });
 
 test("Exec End is off without its key and keeps every valid choice", () => {
   assert.deepEqual(execEndOf(undefined), { enabled: false, windows: [20], pause: [0], next: [1] });
-  assert.deepEqual(execEndOf({ enabled: true, windows: [30, 5, 7], pause: [0, 9, 3], next: [] }), { enabled: true, windows: [5, 30], pause: [0, 3], next: [1] });
+  assert.deepEqual(execEndOf({ enabled: true, windows: [6, 5, 7, 1], pause: [0, 6, 3], next: [1, 5, 6] }), { enabled: true, windows: [1, 5, 6], pause: [0, 3], next: [1, 5] });
 });
 
 test("the Block add of the hourly Sets is on unless switched off", () => {

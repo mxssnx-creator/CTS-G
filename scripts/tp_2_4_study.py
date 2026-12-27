@@ -103,7 +103,9 @@ def events(data):
 
 def evaluate(job):
     folder, period, lib, manifest, commission = job
-    entry_fee, exit_fee = commission if commission is not None else (COST, 0.0)
+    entry_fee, tp_exit_fee, stop_exit_fee, time_exit_fee = (
+        commission if commission is not None else (COST, 0.0, 0.0, 0.0)
+    )
     names = sorted(s + "USDT" for s in SYMBOLS + ADDED)
     _, bars, hashes = read_month(folder, period, names, flow=True)
     if any(manifest[name] != digest for name, digest in hashes.items()):
@@ -119,7 +121,9 @@ def evaluate(job):
         validation,
         lib,
         cost=entry_fee,
-        exit_fee=exit_fee,
+        tp_exit_fee=tp_exit_fee,
+        stop_exit_fee=stop_exit_fee,
+        time_exit_fee=time_exit_fee,
         steps=(1, *RULES["steps"]) if commission is not None else RULES["steps"],
         ratios=RULES["ratios"],
         holds=RULES["holds"],
@@ -144,12 +148,35 @@ def evaluate(job):
         )
         key, train_stats = best
         ev = tape[NAMES.index(key[0]), key[1]]
-        train, _ = replay(training, split(ev, 1440, 15), key, cost=entry_fee, exit_fee=exit_fee)
+        train, _ = replay(
+            training,
+            split(ev, 1440, 15),
+            key,
+            cost=entry_fee,
+            tp_exit_fee=tp_exit_fee,
+            stop_exit_fee=stop_exit_fee,
+            time_exit_fee=time_exit_fee,
+        )
         if train != train_stats:
             raise ValueError(f"{period} diagnostic mismatch at TP {step}")
-        test, orders = replay(validation, split(ev, 16 * 1440, 12), key, cost=entry_fee, exit_fee=exit_fee)
+        test, orders = replay(
+            validation,
+            split(ev, 16 * 1440, 12),
+            key,
+            cost=entry_fee,
+            tp_exit_fee=tp_exit_fee,
+            stop_exit_fee=stop_exit_fee,
+            time_exit_fee=time_exit_fee,
+        )
         fills = [[a, b, sym, 0, net, why] for a, b, sym, net, why, *_ in orders]
-        marks = risk(dict(trades=fills, configs=[key], days=12), validation, cost=entry_fee, exit_fee=exit_fee)
+        marks = risk(
+            dict(trades=fills, configs=[key], days=12),
+            validation,
+            cost=entry_fee,
+            tp_exit_fee=tp_exit_fee,
+            stop_exit_fee=stop_exit_fee,
+            time_exit_fee=time_exit_fee,
+        )
         missed = []
         for i, stage in enumerate(("Main", "Real", "Exec"), start=1):
             count, pf, net, wins = train[i]
@@ -209,16 +236,28 @@ def evaluate(job):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument(
+    fee_model = parser.add_mutually_exclusive_group()
+    fee_model.add_argument(
         "--commission-only",
         action="store_true",
-        help="Apply configured taker fees to fill notional and omit the extra slippage allowance",
+        help="Apply configured taker fees to both fills and omit the extra slippage allowance",
+    )
+    fee_model.add_argument(
+        "--passive-target",
+        action="store_true",
+        help="Research a resting maker TP, with taker entry, stop and time exits, and no slippage allowance",
     )
     args = parser.parse_args()
     commission = None
-    if args.commission_only:
-        fees = json.loads((ROOT / "presets/signals-offline-research.json").read_text())["fees"]
-        commission = (fees["taker"], fees["taker"])
+    if args.commission_only or args.passive_target:
+        preset = "tp-passive-target-research.json" if args.passive_target else "signals-offline-research.json"
+        fees = json.loads((ROOT / "presets" / preset).read_text())["fees"]
+        commission = (
+            fees["taker"],
+            fees["maker"] if args.passive_target else fees["taker"],
+            fees["taker"],
+            fees["taker"],
+        )
     manifest = {}
     for file in ("tp-frequency-archives.json", "block-recovery-archives.json"):
         manifest.update(json.loads((ROOT / "presets" / file).read_text()))
@@ -257,7 +296,7 @@ def main():
             ),
         )
     ):
-        prefix = "tp-commission" if args.commission_only else "tp-2-4"
+        prefix = "tp-passive-target" if args.passive_target else "tp-commission" if args.commission_only else "tp-2-4"
         with (ROOT / "reports" / f"{prefix}-{suffix}.csv").open("w", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
             writer.writerow(fields.split(","))

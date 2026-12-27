@@ -3053,7 +3053,7 @@ def an_exit_set_position_never_takes_its_tp_and_a_base_set_always_does():
         cid = cid[:k] + f"{trail.idx:04d}" + cid[k + 4:]
         return (p.parse_track(cid) or {}).get("set_id")
     twins = {"base": by_content(base), "exit": by_content(same)}
-    ok = honor == {"base": True, "exit": False, "trail": not b.exit_sets} and round_trip and twins == {"base": base.id, "exit": same.id}
+    ok = honor == {"base": True, "exit": False, "trail": bool(b.hist_honor_tp)} and round_trip and twins == {"base": base.id, "exit": same.id}
     return ok, f"honours TP {honor} cid round trip={round_trip} twins by content={twins}"
 
 

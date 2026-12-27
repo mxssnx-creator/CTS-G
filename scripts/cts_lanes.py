@@ -48,10 +48,11 @@ def run_path(base, path, step, trace=False):
     return stages, base
 
 
-def passes(stages, step, validation=False):
+def passes(stages, step, validation=False, minimum_pf=None, stage_margin=0.05):
     minimum = DEFAULTS["validationMinimum" if validation else "selectionMinimum"]
+    base_floor = max(1.15, 1 + step * 0.015) if minimum_pf is None else float(minimum_pf)
     for k, (n, pf, net, wins) in enumerate(stages[1:]):
-        if n < minimum[k] or pf is None or pf < round(max(1.15, 1 + step * 0.015) + k * 0.05, 6) or net <= 0:
+        if n < minimum[k] or pf is None or pf < round(base_floor + k * stage_margin, 6) or net <= 0:
             return False
     return True
 

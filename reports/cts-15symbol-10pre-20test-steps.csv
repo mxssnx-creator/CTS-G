@@ -1,0 +1,19 @@
+family,step,screened,training_passes,diagnostic_signal,diagnostic_side,selected_configs,test_stage_passes
+CTS-G active indications,1,2496,0,Flow burst,SHORT,0,0
+CTS-G active indications,2,3120,0,Channel break,SHORT,0,0
+CTS-G active indications,3,3432,0,Channel break,SHORT,0,0
+CTS-G active indications,4,3744,1,Channel break,SHORT,1,0
+CTS-G active indications,5,3744,11,Channel break,SHORT,3,0
+CTS-G active indications,6,3744,28,Channel break,SHORT,5,0
+CTS-G active indications,7,3744,28,Channel break,SHORT,6,0
+CTS-G active indications,8,3744,36,Channel break,SHORT,10,0
+CTS-G active indications,9,4056,44,Flow burst,SHORT,9,0
+CTS-G active indications,10,4368,40,Flow burst,SHORT,8,0
+CTS-G active indications,11,4368,30,Channel break,SHORT,8,0
+CTS-G active indications,12,4368,38,Channel break,SHORT,8,1
+CTS-G active indications,13,4992,51,Channel break,SHORT,11,0
+CTS-G active indications,14,4992,40,Flow burst,SHORT,8,0
+CTS-G active indications,15,4992,36,Flow burst,SHORT,8,0
+Stable-03 Micro,1,1872,0,micro-rsi2@1m:follow,SHORT,0,0
+Stable-03 Micro,2,2304,0,micro-adx7@1m:fade,SHORT,0,0
+Stable-03 Micro,3,2448,0,micro-adx7@1m:fade,SHORT,0,0

@@ -1919,8 +1919,7 @@ def step_grid_pct(tp_pct: float) -> float:
 
 
 def base_pf_by_step_of(raw) -> Dict[int, float]:
-    """baseMinPfByStep {TP step: floor}: the Base-stage floor cap per TP step, each within [1.01, 3.0] (no positive
-    PF gate asks 1 or less); bad entries are dropped."""
+    """baseMinPfByStep {TP step: floor}: the Base-stage floor cap per TP step, each within [0.8, 3.0]; bad entries are dropped."""
     out: Dict[int, float] = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
@@ -1929,7 +1928,7 @@ def base_pf_by_step_of(raw) -> Dict[int, float]:
             except (TypeError, ValueError):
                 continue
             if 1 <= step <= TP_STEP_MAX and math.isfinite(floor):
-                out[step] = round(min(3.0, max(1.01, floor)), 4)
+                out[step] = round(min(3.0, max(0.8, floor)), 4)
     return out
 
 
@@ -3480,9 +3479,9 @@ class SetBook:
         # minPfSetAutoEvery: a Set's own Auto floor is fitted once it has its minimal samples, then re-fitted only after this many new closed samples (0 = every hour)
         self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
-        # minPfRatio (owner 2026-12-24, as in CTS-K-N): 1 .. 10 = PF against order amount, one meaning for the manual floor (1 + ratio / 10 x TP %, every later
-        # stage 10 % x minPfStageIncrease more above 1) and for each Set's own Auto choice. Absent / 0 = the earlier rules.
-        self.pf_ratio = auto_set_pf.ratio_of(ov.get("minPfRatio"))
+        # minPfRatio (owner 2026-12-24, as in CTS-K-N): 1.0 .. 10.0 in 0.2 steps = PF against order amount, one meaning for the manual floor
+        # (1 + ratio / 10 x TP %, every later stage 10 % x minPfStageIncrease more above 1) and for each Set's own Auto choice. Absent = 3.0; 0 = earlier rules.
+        self.pf_ratio = auto_set_pf.ratio_of(ov.get("minPfRatio", auto_set_pf.RATIO_DEFAULT))
         self.pf_stage_increase = (max(0.0, min(10.0, float(num(ov, "minPfStageIncrease", auto_set_pf.STAGE_INCREASE_DEFAULT)))) / 10.0) if self.pf_ratio else 0.0
         own_factor = auto_set_pf.ratio_orders_factor(self.pf_ratio) if self.pf_ratio else 0.0
         self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0)))) or own_factor   # PF vs admitted orders in the Auto choice (0 = tolerance rule)

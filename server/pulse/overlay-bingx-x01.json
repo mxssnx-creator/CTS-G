@@ -11,7 +11,7 @@
   "symbolsAll": true,
   "symbolsDynamic": true,
   "symbolSort": "vol1h",
-  "symbolCap": 120,
+  "symbolCap": 100,
   "slPct": 0.48,
   "tpPct": 0.75,
   "trailArmPct": 0.3,
@@ -51,12 +51,7 @@
   "volWeight": 0.3,
   "minStep": 10,
   "maxStopLossRatio": 1.4,
-  "setSlRatios": [
-    0.5,
-    0.75,
-    1.0,
-    1.25
-  ],
+  "setSlRatios": [0.1, 0.15, 0.2, 0.25, 0.5, 0.75, 1.0, 1.25],
   "trailingMinStep": 6,
   "posCountsVolumeRatio": 0.05,
   "rearrange": true,
@@ -136,7 +131,8 @@
     "exec.batch": true
   },
   "useMaxLeverage": true,
-  "setMinStep": 2,
+  "setMinStep": 1,
+  "tpStepMin": 1,
   "setStepMax": 32,
   "setStepAdapt": false,
   "trailMinStep": 3,
@@ -191,6 +187,7 @@
   "holdAutoMin": 10,
   "directionMode": "split",
   "minPfByStep": true,
+  "baseMinPfByStep": {"1": 0.8, "2": 0.83, "3": 0.86, "4": 0.9},
   "rankByLane": true,
   "setScratchEnabled": false,
   "tpRanges": {
@@ -211,6 +208,7 @@
   "volumeByRange": {},
   "exitSetsByPack": {},
   "minPfStepAuto": true,
+  "minPfRatio": 3,
   "minPfStepRatio": 0.2,
   "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
@@ -246,7 +244,10 @@
   "histLookbackAuto": false,
   "histLookbackMax": 4320,
   "stageLastN": {
-    "enabled": true
+    "enabled": true,
+    "base": {"long": [20, 30], "shortPositive": [0, 5], "shortNegative": [4, 8], "lastPositive": [0, 1, 2, 3, 4, 5, 6], "lastNegative": [0, 1, 2, 3, 4, 5, 6]},
+    "main": {"long": [12, 16], "shortPositive": [0, 5], "shortNegative": [4, 8], "lastPositive": [0, 1, 2, 3, 4, 5, 6], "lastNegative": [0, 1, 2, 3, 4, 5, 6]},
+    "real": {"long": [12, 16], "shortPositive": [0, 5], "shortNegative": [4, 8], "lastPositive": [0, 1, 2, 3, 4, 5, 6], "lastNegative": [0, 1, 2, 3, 4, 5, 6]}
   },
   "stagesEnabled": true,
   "setGateShortN": 25,
@@ -407,27 +408,11 @@
   "minPfByRange": {
     "micro": 1.01
   },
-  "setSlMinRatio": 0.5,
+  "setSlMinRatio": 0,
   "exitSetHoldBars": 720,
   "slRatiosByRange": {
-    "long": [
-      0.2,
-      0.3,
-      0.4,
-      0.5,
-      0.6,
-      0.7,
-      0.8
-    ],
-    "wide": [
-      0.2,
-      0.3,
-      0.4,
-      0.5,
-      0.6,
-      0.7,
-      0.8
-    ]
+    "long": [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+    "wide": [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
   },
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
@@ -778,7 +763,6 @@
   ],
   "exitSets": false,
   "minPfAutoOrdersFactor": 0,
-  "tpStepMin": 5,
   "gateRecovery": true,
   "hourSets": {
     "enabled": true,
@@ -1000,5 +984,6 @@
       }
     ]
   },
-  "execAllSets": true
+  "execAllSets": true,
+  "execEnd": {"enabled": false, "windows": [1, 2, 3, 4, 5, 6], "pause": [1, 2, 3, 4, 5], "next": [1, 2, 3, 4, 5]}
 }

@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CTS-G multi-month walk-forward review</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:1450px;margin:2rem auto;padding:0 1rem;color:#17212b}h1,h2{line-height:1.2}p.note{background:#f2f5f8;padding:1rem;border-left:4px solid #71869b}table{border-collapse:collapse;width:100%;margin:1rem 0 2rem}th,td{border:1px solid #cbd4dd;padding:.5rem;text-align:left;vertical-align:top}th{background:#edf2f6;position:sticky;top:0}section{overflow:auto}td:first-child{white-space:nowrap}code{font-size:.92em}</style>
+<h1>CTS-G multi-month walk-forward review</h1>
+<p class="note">Three independent month files, 10 training days plus 10 held-out days, public Binance USD-M 1m candles, 5 bp taker fee on entry and every exit, zero modeled slippage. Each month has a different archive-backed symbol universe (15, 25, or 30); comparisons across months are not a single pooled 100-symbol test. Positive-hour counts describe the held-out window and do not imply hour-by-hour profitability.</p>
+<h2>Exec End selection and held-out result</h2><section><table><thead><tr><th>Month</th><th>Symbols</th><th>Train choice</th><th>Held-out choice</th><th>End Off</th><th>E1/P0/N1</th><th>Micro trained configs</th></tr></thead><tbody><tr><td>2026-09</td><td>25</td><td>e1-p0-n1</td><td>e1-p0-n1</td><td>343 orders; PF 1.394; net 54.01%; DD 12.44%; positive hours 100/240</td><td>262 orders; PF 1.627; net 61.27%; DD 12.31%; positive hours 91/240</td><td>0</td></tr>
+<tr><td>2026-10</td><td>15</td><td>e1-p0-n1</td><td>off</td><td>228 orders; PF 0.724; net -28.22%; DD 44.22%; positive hours 58/240</td><td>107 orders; PF 0.772; net -11.72%; DD 24.40%; positive hours 28/240</td><td>0</td></tr>
+<tr><td>2026-11</td><td>30</td><td>off</td><td>off</td><td>283 orders; PF 1.137; net 12.95%; DD 11.43%; positive hours 85/240</td><td>136 orders; PF 1.153; net 8.55%; DD 12.73%; positive hours 47/240</td><td>0</td></tr></tbody></table></section>
+<h2>All Exec End settings</h2><section><table><thead><tr><th>Month</th><th>End config</th><th>Train orders</th><th>Train PF</th><th>Train net</th><th>Test orders</th><th>Test PF</th><th>Test net</th><th>Test DD</th><th>Positive hours</th></tr></thead><tbody><tr><td>2026-09</td><td>off</td><td>405</td><td>1.229</td><td>33.74%</td><td>343</td><td>1.394</td><td>54.01%</td><td>12.44%</td><td>100/240</td></tr>
+<tr><td>2026-09</td><td>e1-p0-n1</td><td>291</td><td>1.254</td><td>26.82%</td><td>262</td><td>1.627</td><td>61.27%</td><td>12.31%</td><td>91/240</td></tr>
+<tr><td>2026-09</td><td>e5-p0-n1</td><td>272</td><td>1.186</td><td>19.91%</td><td>197</td><td>1.506</td><td>38.15%</td><td>15.49%</td><td>77/240</td></tr>
+<tr><td>2026-09</td><td>e10-p0-n1</td><td>286</td><td>1.042</td><td>5.09%</td><td>187</td><td>1.422</td><td>30.75%</td><td>19.02%</td><td>75/240</td></tr>
+<tr><td>2026-09</td><td>e20-p0-n1</td><td>281</td><td>1.181</td><td>19.63%</td><td>210</td><td>1.412</td><td>33.47%</td><td>13.71%</td><td>84/240</td></tr>
+<tr><td>2026-09</td><td>e20-p2-n1</td><td>270</td><td>1.208</td><td>21.65%</td><td>215</td><td>1.443</td><td>37.28%</td><td>13.71%</td><td>84/240</td></tr>
+<tr><td>2026-09</td><td>e20-p4-n1</td><td>257</td><td>1.099</td><td>10.27%</td><td>204</td><td>1.332</td><td>27.26%</td><td>16.44%</td><td>82/240</td></tr>
+<tr><td>2026-09</td><td>e20-p2-n2</td><td>273</td><td>1.177</td><td>18.66%</td><td>211</td><td>1.419</td><td>34.05%</td><td>16.44%</td><td>82/240</td></tr>
+<tr><td>2026-10</td><td>off</td><td>298</td><td>1.361</td><td>29.01%</td><td>228</td><td>0.724</td><td>-28.22%</td><td>44.22%</td><td>58/240</td></tr>
+<tr><td>2026-10</td><td>e1-p0-n1</td><td>199</td><td>1.861</td><td>39.09%</td><td>107</td><td>0.772</td><td>-11.72%</td><td>24.40%</td><td>28/240</td></tr>
+<tr><td>2026-10</td><td>e5-p0-n1</td><td>204</td><td>1.630</td><td>32.73%</td><td>58</td><td>0.457</td><td>-20.82%</td><td>24.96%</td><td>18/240</td></tr>
+<tr><td>2026-10</td><td>e10-p0-n1</td><td>203</td><td>1.673</td><td>35.96%</td><td>61</td><td>0.483</td><td>-21.91%</td><td>24.26%</td><td>20/240</td></tr>
+<tr><td>2026-10</td><td>e20-p0-n1</td><td>234</td><td>1.509</td><td>30.95%</td><td>105</td><td>0.726</td><td>-13.81%</td><td>23.47%</td><td>39/240</td></tr>
+<tr><td>2026-10</td><td>e20-p2-n1</td><td>228</td><td>1.544</td><td>32.08%</td><td>99</td><td>0.732</td><td>-12.66%</td><td>23.52%</td><td>37/240</td></tr>
+<tr><td>2026-10</td><td>e20-p4-n1</td><td>214</td><td>1.564</td><td>30.97%</td><td>92</td><td>0.793</td><td>-8.59%</td><td>19.45%</td><td>37/240</td></tr>
+<tr><td>2026-10</td><td>e20-p2-n2</td><td>233</td><td>1.633</td><td>36.18%</td><td>106</td><td>0.667</td><td>-17.03%</td><td>26.79%</td><td>38/240</td></tr>
+<tr><td>2026-11</td><td>off</td><td>277</td><td>1.220</td><td>17.85%</td><td>283</td><td>1.137</td><td>12.95%</td><td>11.43%</td><td>85/240</td></tr>
+<tr><td>2026-11</td><td>e1-p0-n1</td><td>150</td><td>0.966</td><td>-1.97%</td><td>136</td><td>1.153</td><td>8.55%</td><td>12.73%</td><td>47/240</td></tr>
+<tr><td>2026-11</td><td>e5-p0-n1</td><td>166</td><td>0.891</td><td>-7.14%</td><td>99</td><td>1.193</td><td>8.19%</td><td>9.67%</td><td>37/240</td></tr>
+<tr><td>2026-11</td><td>e10-p0-n1</td><td>155</td><td>0.592</td><td>-28.74%</td><td>127</td><td>1.056</td><td>2.78%</td><td>15.91%</td><td>41/240</td></tr>
+<tr><td>2026-11</td><td>e20-p0-n1</td><td>168</td><td>0.869</td><td>-7.89%</td><td>148</td><td>1.255</td><td>12.35%</td><td>14.09%</td><td>55/240</td></tr>
+<tr><td>2026-11</td><td>e20-p2-n1</td><td>163</td><td>0.811</td><td>-11.55%</td><td>135</td><td>1.115</td><td>5.57%</td><td>19.28%</td><td>45/240</td></tr>
+<tr><td>2026-11</td><td>e20-p4-n1</td><td>162</td><td>0.874</td><td>-7.50%</td><td>137</td><td>1.213</td><td>9.73%</td><td>15.12%</td><td>50/240</td></tr>
+<tr><td>2026-11</td><td>e20-p2-n2</td><td>170</td><td>0.839</td><td>-10.11%</td><td>135</td><td>1.115</td><td>5.57%</td><td>19.28%</td><td>45/240</td></tr></tbody></table></section>
+<h2>Micro TP1–3 floor sensitivity</h2><section><table><thead><tr><th>Month</th><th>Gate case</th><th>Step</th><th>PF floor / stage increment</th><th>Training configs passed</th><th>Best base orders</th><th>Best base PF</th><th>Best base net</th><th>Best indication and side</th></tr></thead><tbody><tr><td>2026-09</td><td>research-default</td><td>TP1</td><td>research / +0.05</td><td>0</td><td>15794</td><td>0.389</td><td>-16.309</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>research-default</td><td>TP2</td><td>research / +0.05</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>research-default</td><td>TP3</td><td>research / +0.05</td><td>0</td><td>7684</td><td>0.678</td><td>-7.550</td><td>micro-rsi3@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>15611</td><td>0.390</td><td>-16.337</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>9176</td><td>0.637</td><td>-9.123</td><td>micro-psar-mid@1m:follow SHORT</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>15611</td><td>0.390</td><td>-16.337</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>9176</td><td>0.637</td><td>-9.123</td><td>micro-psar-mid@1m:follow SHORT</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>15611</td><td>0.390</td><td>-16.337</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>9176</td><td>0.637</td><td>-9.123</td><td>micro-psar-mid@1m:follow SHORT</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>15611</td><td>0.390</td><td>-16.337</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>9176</td><td>0.637</td><td>-9.123</td><td>micro-psar-mid@1m:follow SHORT</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-all-stages</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>15611</td><td>0.390</td><td>-16.337</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-all-stages</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>12906</td><td>0.541</td><td>-12.973</td><td>micro-rsi2@1m:fade LONG</td></tr>
+<tr><td>2026-09</td><td>micro-1.01-flat-all-stages</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>9176</td><td>0.637</td><td>-9.123</td><td>micro-psar-mid@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>research-default</td><td>TP1</td><td>research / +0.05</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>research-default</td><td>TP2</td><td>research / +0.05</td><td>0</td><td>4072</td><td>0.603</td><td>-3.632</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>research-default</td><td>TP3</td><td>research / +0.05</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>4229</td><td>0.609</td><td>-3.726</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>4229</td><td>0.609</td><td>-3.726</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>4229</td><td>0.609</td><td>-3.726</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>4229</td><td>0.609</td><td>-3.726</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-all-stages</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>5957</td><td>0.435</td><td>-5.625</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-all-stages</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>4229</td><td>0.609</td><td>-3.726</td><td>micro-rsi2@1m:follow SHORT</td></tr>
+<tr><td>2026-10</td><td>micro-1.01-flat-all-stages</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>3183</td><td>0.701</td><td>-2.553</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>research-default</td><td>TP1</td><td>research / +0.05</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>research-default</td><td>TP2</td><td>research / +0.05</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>research-default</td><td>TP3</td><td>research / +0.05</td><td>0</td><td>7307</td><td>0.723</td><td>-5.444</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.05</td><td>0</td><td>7315</td><td>0.736</td><td>-5.237</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-stage0.05</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-stage0.05</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-stage0.05</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.05</td><td>0</td><td>7315</td><td>0.736</td><td>-5.237</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-stage0.02</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.02</td><td>0</td><td>7307</td><td>0.723</td><td>-5.444</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP1</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP2</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-1.02-1.03-all-stages</td><td>TP3</td><td>1:1.01, 2:1.02, 3:1.03 / +0.00</td><td>0</td><td>7307</td><td>0.723</td><td>-5.444</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-all-stages</td><td>TP1</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>13042</td><td>0.450</td><td>-11.881</td><td>micro-adx7@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-all-stages</td><td>TP2</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>9668</td><td>0.640</td><td>-7.771</td><td>micro-adx5@1m:fade SHORT</td></tr>
+<tr><td>2026-11</td><td>micro-1.01-flat-all-stages</td><td>TP3</td><td>1:1.01, 2:1.01, 3:1.01 / +0.00</td><td>0</td><td>7307</td><td>0.723</td><td>-5.444</td><td>micro-adx7@1m:fade SHORT</td></tr></tbody></table></section>
+<h2>Detailed reports</h2><ul><li>2026-09: <a href="cts-2026-09/cts-25symbol-10day.html">Exec End and four-hour report</a>; <a href="cts-2026-09/micro-gate-sensitivity-25symbol-2026-09.html">Micro gate report</a></li>
+<li>2026-10: <a href="cts-2026-10/cts-15symbol-10day.html">Exec End and four-hour report</a>; <a href="cts-2026-10/micro-gate-sensitivity-15symbol-2026-10.html">Micro gate report</a></li>
+<li>2026-11: <a href="cts-30symbol-10day.html">Exec End and four-hour report</a>; <a href="micro-gate-sensitivity.html">Micro gate report</a></li></ul>
+<p>Selection uses training data only. Exec End is enabled in the month report only when the training rule and held-out rule both pass. No Micro TP1–3 configuration qualified in any listed month, including the lowered floors.</p>

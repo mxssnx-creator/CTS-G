@@ -60,6 +60,28 @@ def settings_are_normalised_and_pause_semantics_hold():
     return ok, f"steps clamped {a['lo']}-{a['hi']}, ratios {a['ratios']}, types {a['kinds']}, pause map {out['pause']} (auto absent, disabled entry skipped)"
 
 
+def shortest_micro_breakouts_expand_as_independent_trend_and_relation_sets():
+    names = ("mbrk_n5_t1", "mbrkv_n5_t1", "brkfollow_n5_t1", "thrust_n5_t1", "ignite_n5_t1",
+             "mbrk_n5_t1@T5", "mbrk_n5_t1@B5", "mbrk_n5_t1@T5@B5", "ignite_n5_t1@T5",
+             "thrust_n5_t1@V", "mbrk_n5_t1@G", "trend_n6_t1@B5")
+    unknown = [name for name in names if not ie.known(name)]
+    b = se.SetBook()
+    b.load(overlay(stratIndications=False, stratGeneral=False, stratShortRange=False, setMinStep=1,
+        setStepMax=4, indicationConfigs=[{"label": "Micro shortest breakout combos", "names": ["mbrk_n5_t1"],
+            "relations": ["", "T5", "B5", "T5@B5"], "stepMin": 1, "stepMax": 4,
+            "slRatios": [0.1, 0.15, 0.25, 0.5], "types": ["base", "exit"], "signalIntervalMinutes": 1}]))
+    sources = {ic.source_name(pack) for pack in b.packs}
+    want = {"extra.mbrk_n5_t1", "extra.mbrk_n5_t1@T5", "extra.mbrk_n5_t1@B5", "extra.mbrk_n5_t1@T5@B5"}
+    configured = [st for st in b.by_idx if st.pack in b.packs]
+    base = [st for st in configured if st.kind == "base"]
+    ok = (not unknown and sources == want and len(base) == 4 * 4 * 2 and len(configured) == 56
+          and {st.step for st in configured} == {1, 2, 3, 4}
+          and {round(st.sl_ratio, 2) for st in configured} == {0.25, 0.5}
+          and {st.kind for st in configured} == {"base", "exit"}
+          and all(b.pack_ranges[st.pack].get("signalIntervalMinutes", 1) == 1 for st in configured))
+    return ok, f"known {len(names)-len(unknown)}/{len(names)} sources; 4 independent related packs; {len(base)} Base TP1-4 Sets at SL 0.25/0.5 plus {len(configured)-len(base)} configured exits; unknown={unknown}"
+
+
 def sets_follow_the_configured_ranges():
     b = se.SetBook()
     b.load(overlay(stratIndications=False, stratGeneral=False, stratShortRange=False, indicationConfigs=[
@@ -128,5 +150,6 @@ def distinct_tape_pools_count_each_tape_once():
 
 CHECKS = [("ranges." + fn.__name__.replace("_", "-"), fn) for fn in (
     expansion_is_the_cross_product_of_known_names, unknown_and_over_bound_combinations_are_dropped_and_listed,
-    settings_are_normalised_and_pause_semantics_hold, sets_follow_the_configured_ranges,
+    settings_are_normalised_and_pause_semantics_hold, shortest_micro_breakouts_expand_as_independent_trend_and_relation_sets,
+    sets_follow_the_configured_ranges,
     configured_indications_replay_and_score_end_to_end, distinct_tape_pools_count_each_tape_once)]

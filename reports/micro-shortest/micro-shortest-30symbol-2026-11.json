@@ -1,0 +1,2586 @@
+{
+  "protocol": {
+    "month": "2026-11",
+    "symbols": [
+      "AAVEUSDT",
+      "ADAUSDT",
+      "APTUSDT",
+      "ARUSDT",
+      "ATOMUSDT",
+      "AVAXUSDT",
+      "BCHUSDT",
+      "BNBUSDT",
+      "BTCUSDT",
+      "DOGEUSDT",
+      "DOTUSDT",
+      "ETCUSDT",
+      "ETHUSDT",
+      "FILUSDT",
+      "HBARUSDT",
+      "INJUSDT",
+      "LINKUSDT",
+      "LTCUSDT",
+      "NEARUSDT",
+      "ONDOUSDT",
+      "OPUSDT",
+      "RUNEUSDT",
+      "SOLUSDT",
+      "SUIUSDT",
+      "TAOUSDT",
+      "TRXUSDT",
+      "UNIUSDT",
+      "WLDUSDT",
+      "XLMUSDT",
+      "XRPUSDT"
+    ],
+    "symbolCount": 30,
+    "warmupDays": 10,
+    "trainingDays": 10,
+    "holdoutDays": 10,
+    "fees": {
+      "entryTakerBps": 5,
+      "tpExitTakerBps": 5,
+      "stopExitTakerBps": 5,
+      "timeExitTakerBps": 5,
+      "slippageBpsPerLeg": 0
+    },
+    "sourceNames": [
+      "mbrk_n5_t1",
+      "mbrkv_n5_t1",
+      "brkfollow_n5_t1",
+      "thrust_n5_t1",
+      "ignite_n5_t1",
+      "mbrk_n5_t1@T5",
+      "mbrk_n5_t1@B5",
+      "mbrk_n5_t1@T5@B5",
+      "ignite_n5_t1@T5",
+      "trend_n6_t1@B5"
+    ],
+    "tpSteps": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "baseMinPfByStep": {
+      "1": 0.8,
+      "2": 0.83,
+      "3": 0.86,
+      "4": 0.9
+    },
+    "factorSweep": [
+      1.0,
+      1.2,
+      1.4,
+      1.6,
+      1.8,
+      2.0,
+      2.2,
+      2.4,
+      2.6,
+      2.8,
+      3.0,
+      3.2,
+      3.4,
+      3.6,
+      3.8,
+      4.0,
+      4.2,
+      4.4,
+      4.6,
+      4.8,
+      5.0,
+      5.2,
+      5.4,
+      5.6,
+      5.8,
+      6.0,
+      6.2,
+      6.4,
+      6.6,
+      6.8,
+      7.0,
+      7.2,
+      7.4,
+      7.6,
+      7.8,
+      8.0,
+      8.2,
+      8.4,
+      8.6,
+      8.8,
+      9.0,
+      9.2,
+      9.4,
+      9.6,
+      9.8,
+      10.0
+    ],
+    "factorDefault": 3.0,
+    "factorObserved": [
+      1.0,
+      1.2,
+      1.4,
+      1.6,
+      1.8,
+      2.0,
+      2.2,
+      2.4,
+      2.6,
+      2.8,
+      3.0,
+      3.2,
+      3.4,
+      3.6,
+      3.8,
+      4.0,
+      4.2,
+      4.4,
+      4.6,
+      4.8,
+      5.0,
+      5.2,
+      5.4,
+      5.6,
+      5.8,
+      6.0,
+      6.2
+    ],
+    "factorInferred": [
+      6.4,
+      6.6,
+      6.8,
+      7.0,
+      7.2,
+      7.4,
+      7.6,
+      7.8,
+      8.0,
+      8.2,
+      8.4,
+      8.6,
+      8.8,
+      9.0,
+      9.2,
+      9.4,
+      9.6,
+      9.8,
+      10.0
+    ],
+    "factorInference": "Factor 1.0, the least restrictive point, produced zero training-selected configs. Every greater factor monotonically raises each TP step Main, Real, and Exec minimum PF while Base caps remain unchanged or rise; therefore no higher factor can select a config. Factor 3.0 is among directly measured points.",
+    "holdoutMaxDrawdownPct": 20,
+    "slRatiosSwept": [
+      0.1,
+      0.2,
+      0.5,
+      1.0
+    ],
+    "holdsSweptMinutes": [
+      5,
+      15,
+      30
+    ],
+    "selection": "factor-specific training selection; holdout read only after selection",
+    "researchBoundary": "This screen uses the shared Fast/Pulse/Steady/Rolling research windows, not the live SetBook lane configurations. It cannot alone authorize a production default.",
+    "archiveSha256": {
+      "AAVEUSDT-1m-2026-11.zip": "2bc4f5af775d05462a9717ba3a67b7e0bd42b42a01b42e391dc1e73536ca7734",
+      "ADAUSDT-1m-2026-11.zip": "072b5f0494546c735e172c560e7c14c63813564c0f5333d7a6b126a5643f97e2",
+      "APTUSDT-1m-2026-11.zip": "9d5ae2ecdbe6703eff8a48d68562f8288a408d1c611449ff7441f47928c9b4c4",
+      "ARUSDT-1m-2026-11.zip": "926f3ee748019c4b5cf8c65ea833e9b3775d1964bf54bdfeb31c3fb9795085b1",
+      "ATOMUSDT-1m-2026-11.zip": "158db52c197be39b1c88bc402fde1416d4fa159de72197ac84b63827ce0e981f",
+      "AVAXUSDT-1m-2026-11.zip": "b97d338c052dc830054454f32f2b3155912a672ba36995d31adfc5a39547c8c4",
+      "BCHUSDT-1m-2026-11.zip": "8c350d3ed018aa9e20099f921c19ba8f029bfb354716bf7a6185add293ea1096",
+      "BNBUSDT-1m-2026-11.zip": "61e0868b470cb2cd1f10c04e911cf9fde53f31fccd602921b3c9513321f1ce09",
+      "BTCUSDT-1m-2026-11.zip": "601a5e0db52ffa41f6738fce8e43c55bf9f2f7dc27b23f2ecc30f49a106c2aba",
+      "DOGEUSDT-1m-2026-11.zip": "1e1a3f4352629917f07cdd23d450340d80376fbfbefb20afce2fbc471f2a3010",
+      "DOTUSDT-1m-2026-11.zip": "6f1249224ff40e634431d0c1255ea5af095c6b50d158da6a4357c4cd97c49b71",
+      "ETCUSDT-1m-2026-11.zip": "e2518c4a2514318ec73aede6ec60c10ef9c7db3ea25fa9533c8c6ae1c216fadb",
+      "ETHUSDT-1m-2026-11.zip": "5eb887fc976aefa7bdffbe2696e31529287ec06e0cf73ea15472c10cac4ea075",
+      "FILUSDT-1m-2026-11.zip": "ab1999bd8461ffda0655050c0656b30d9bd3eb76dcfdfc9fa33f91a57fa193bb",
+      "HBARUSDT-1m-2026-11.zip": "7b549d77db5c95c60a8bdf680b5a4fd05ec46fdb600d6eaa11cda253b3681ddb",
+      "INJUSDT-1m-2026-11.zip": "3e274944bfa25b7fde85cf473cc01749b79e5e3e1ad3064bc9a80e4ee2d384bb",
+      "LINKUSDT-1m-2026-11.zip": "0bc23e8cfed1a3dc54f6f4778c7003d46819748160129d297d955c870097306a",
+      "LTCUSDT-1m-2026-11.zip": "735926a9f1c66f1f89b7a9bff8bdb81f09cf53556a15ac6818cbbc21931f36d1",
+      "NEARUSDT-1m-2026-11.zip": "9cf349df4cd59f9c5e5fc5b0610a31466e14709d0ef7e0b8b6505725bb87395b",
+      "ONDOUSDT-1m-2026-11.zip": "cf3f83d0d80df87de2ce64bab125fa33dd7ab087cbdffd4ca471eb59d26dfda6",
+      "OPUSDT-1m-2026-11.zip": "0c8b63680cf75bdbd19640e91285e73967c09c5866c158a899ab14dda6e78d96",
+      "RUNEUSDT-1m-2026-11.zip": "1a35db679ff0a045eee03dc9b92cc5432880ff498d214700f635f2e818de0261",
+      "SOLUSDT-1m-2026-11.zip": "6b1ab2eb66dc6a549371e61efcb5c4fa32bbb5ea4d2e05da5b17b3c6fbcb2240",
+      "SUIUSDT-1m-2026-11.zip": "2532c0d40e4d82d53cf1d4680040ae3e449e615f9c42892433328efa5e775f3a",
+      "TAOUSDT-1m-2026-11.zip": "f4ea7b33e75d61039133cc2b012bdc9c3fbdbf6ca49ee787474b9eb0eff77d60",
+      "TRXUSDT-1m-2026-11.zip": "2358b73267df3fbc073180af9e5b315df632f11ec901e1bb27e9a1f46f64b165",
+      "UNIUSDT-1m-2026-11.zip": "270efaeb560e2199a3398f0646b4e57f81b63e217a8988a23cb8b6b19b1f2fd0",
+      "WLDUSDT-1m-2026-11.zip": "c3a7cc5f55048fbe5d08c5ea80c59732faac575f6550925b2cead38c16609626",
+      "XLMUSDT-1m-2026-11.zip": "8f74699bb4847315aa3fd8a113615d1350a4aea025fe623a8affe263f47f4d1d",
+      "XRPUSDT-1m-2026-11.zip": "deeaabd1fe5195eb587778062a669472a16c15cc30faf621d9ffedbcedb0f12b"
+    },
+    "elapsedSeconds": null,
+    "factor3MinPfByTpStep": {
+      "1": {
+        "Base": 0.8,
+        "Main": 1.033,
+        "Real": 1.0363,
+        "Exec": 1.0399
+      },
+      "2": {
+        "Base": 0.83,
+        "Main": 1.066,
+        "Real": 1.0726,
+        "Exec": 1.0799
+      },
+      "3": {
+        "Base": 0.86,
+        "Main": 1.099,
+        "Real": 1.1089,
+        "Exec": 1.1198
+      },
+      "4": {
+        "Base": 0.9,
+        "Main": 1.132,
+        "Real": 1.1452,
+        "Exec": 1.1597
+      },
+      "5": {
+        "Base": 1.15,
+        "Main": 1.165,
+        "Real": 1.1815,
+        "Exec": 1.1997
+      },
+      "6": {
+        "Base": 1.18,
+        "Main": 1.198,
+        "Real": 1.2178,
+        "Exec": 1.2396
+      },
+      "7": {
+        "Base": 1.21,
+        "Main": 1.231,
+        "Real": 1.2541,
+        "Exec": 1.2795
+      },
+      "8": {
+        "Base": 1.24,
+        "Main": 1.264,
+        "Real": 1.2904,
+        "Exec": 1.3194
+      },
+      "9": {
+        "Base": 1.27,
+        "Main": 1.297,
+        "Real": 1.3267,
+        "Exec": 1.3594
+      },
+      "10": {
+        "Base": 1.3,
+        "Main": 1.33,
+        "Real": 1.363,
+        "Exec": 1.3993
+      },
+      "11": {
+        "Base": 1.33,
+        "Main": 1.363,
+        "Real": 1.3993,
+        "Exec": 1.4392
+      },
+      "12": {
+        "Base": 1.36,
+        "Main": 1.396,
+        "Real": 1.4356,
+        "Exec": 1.4792
+      },
+      "13": {
+        "Base": 1.39,
+        "Main": 1.429,
+        "Real": 1.4719,
+        "Exec": 1.5191
+      },
+      "14": {
+        "Base": 1.42,
+        "Main": 1.462,
+        "Real": 1.5082,
+        "Exec": 1.559
+      },
+      "15": {
+        "Base": 1.45,
+        "Main": 1.495,
+        "Real": 1.5445,
+        "Exec": 1.5989
+      }
+    }
+  },
+  "factorRows": [
+    {
+      "factor": 1.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 1.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 1.4,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 1.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 1.8,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 2.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 2.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 2.4,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 2.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 2.8,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 3.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 3.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 3.4,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 3.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 3.8,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 4.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 4.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 4.4,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 4.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 4.8,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 5.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 5.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 5.4,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 5.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 5.8,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 6.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 6.2,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 6.4,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 6.6,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 6.8,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 7.0,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 7.2,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 7.4,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 7.6,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 7.8,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 8.0,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 8.2,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 8.4,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 8.6,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 8.8,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 9.0,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 9.2,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 9.4,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 9.6,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 9.8,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    },
+    {
+      "factor": 10.0,
+      "basis": "monotone-inferred-from-empty-factor-1.0",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    }
+  ],
+  "factor3ValidatedConfigs": [],
+  "fourHourRows": [
+    {
+      "day": 1,
+      "bucket": 0,
+      "utcRange": "D1 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 1,
+      "utcRange": "D1 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 2,
+      "utcRange": "D1 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 3,
+      "utcRange": "D1 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 4,
+      "utcRange": "D1 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 5,
+      "utcRange": "D1 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 6,
+      "utcRange": "D2 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 7,
+      "utcRange": "D2 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 8,
+      "utcRange": "D2 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 9,
+      "utcRange": "D2 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 10,
+      "utcRange": "D2 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 11,
+      "utcRange": "D2 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 12,
+      "utcRange": "D3 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 13,
+      "utcRange": "D3 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 14,
+      "utcRange": "D3 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 15,
+      "utcRange": "D3 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 16,
+      "utcRange": "D3 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 17,
+      "utcRange": "D3 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 18,
+      "utcRange": "D4 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 19,
+      "utcRange": "D4 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 20,
+      "utcRange": "D4 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 21,
+      "utcRange": "D4 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 22,
+      "utcRange": "D4 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 23,
+      "utcRange": "D4 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 24,
+      "utcRange": "D5 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 25,
+      "utcRange": "D5 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 26,
+      "utcRange": "D5 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 27,
+      "utcRange": "D5 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 28,
+      "utcRange": "D5 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 29,
+      "utcRange": "D5 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 30,
+      "utcRange": "D6 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 31,
+      "utcRange": "D6 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 32,
+      "utcRange": "D6 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 33,
+      "utcRange": "D6 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 34,
+      "utcRange": "D6 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 35,
+      "utcRange": "D6 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 36,
+      "utcRange": "D7 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 37,
+      "utcRange": "D7 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 38,
+      "utcRange": "D7 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 39,
+      "utcRange": "D7 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 40,
+      "utcRange": "D7 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 41,
+      "utcRange": "D7 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 42,
+      "utcRange": "D8 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 43,
+      "utcRange": "D8 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 44,
+      "utcRange": "D8 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 45,
+      "utcRange": "D8 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 46,
+      "utcRange": "D8 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 47,
+      "utcRange": "D8 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 48,
+      "utcRange": "D9 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 49,
+      "utcRange": "D9 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 50,
+      "utcRange": "D9 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 51,
+      "utcRange": "D9 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 52,
+      "utcRange": "D9 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 53,
+      "utcRange": "D9 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 54,
+      "utcRange": "D10 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 55,
+      "utcRange": "D10 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 56,
+      "utcRange": "D10 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 57,
+      "utcRange": "D10 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 58,
+      "utcRange": "D10 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 59,
+      "utcRange": "D10 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    }
+  ]
+}

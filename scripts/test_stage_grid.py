@@ -281,8 +281,8 @@ class StageGridTest(unittest.TestCase):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         grid = {"stageLastN": {"base": {**small, "long": [10]}, **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}}
         book = se.SetBook()
-        book.load({**grid, "setStepMax": 6, "baseMinPfByStep": {"2": 1.03, "4": 0.5, "x": 2}})
-        self.assertEqual(book.base_pf_by_step, {2: 1.03, 4: 1.01})
+        book.load({**grid, "setStepMax": 6, "baseMinPfByStep": {"1": 0.8, "2": 1.03, "3": 0.85, "4": 0.5, "x": 2}})
+        self.assertEqual(book.base_pf_by_step, {1: 0.8, 2: 1.03, 3: 0.85, 4: 0.8})
         seen = {}
         original = sg.StageHistory.__init__
 
@@ -557,6 +557,7 @@ class StageGridTest(unittest.TestCase):
 
         book = se.SetBook()
         book.load({"stageLastN": {}, "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoScope": "step",
+                   "minPfRatio": 0,
                    "setMinStep": 4, "setStepMax": 4, "stratIndications": False, "setSlRatios": [1.0],
                    "autoPfDefaultByRange": {"minimal": 1.24}})
         base = next(st for st in book.by_idx if st.kind == "base")
@@ -850,6 +851,27 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(sg.StageGrid.from_settings({"real": {"short": [30]}}).options[2].shorts, (30,))
         with self.assertRaises(ValueError):
             sg.StageGrid.from_settings({"main": {"short": [30]}})
+
+    def test_explicit_stage_ranges_are_independent_by_sign_and_stage(self):
+        short = {"shortPositive": [0, 5], "shortNegative": [4, 8],
+                 "lastPositive": [0, 1, 2, 3, 4, 5, 6], "lastNegative": [0, 1, 2, 3, 4, 5, 6]}
+        grid = sg.StageGrid.from_settings({
+            "base": {**short, "long": [20, 30]},
+            "main": {**short, "long": [12, 16]},
+            "real": {**short, "long": [12, 16]},
+            "exec": {"shortPositive": [20], "shortNegative": [], "lastPositive": [1], "lastNegative": []},
+        })
+        base = grid.windows(0, 0)
+        self.assertEqual({w.long for w in base}, {20, 30})
+        self.assertEqual({w.short for w in base if w.short_mode == "positive"}, {0, 5})
+        self.assertEqual({w.short for w in base if w.short_mode == "negative"}, {4, 8})
+        self.assertEqual({w.last for w in base if w.last_mode == "positive"}, set(range(7)))
+        self.assertEqual({w.last for w in base if w.last_mode == "negative"}, set(range(1, 7)))
+        self.assertEqual(len(base), 104)  # zero is one disabled block, not two duplicate sign lanes
+        for depth in (1, 2):
+            self.assertEqual({w.long for w in grid.windows(depth, 20)}, {12, 16})
+            self.assertEqual(len(grid.windows(depth, 20)), 104)
+        self.assertEqual(sg.StageGrid.from_settings(grid.settings()), grid)
 
     @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_floor_is_local_to_parent_window_sign_and_training_prefix(self):
@@ -1361,12 +1383,16 @@ class RatioFloorTests(unittest.TestCase):
 
     def test_the_same_ratio_moves_auto_from_orders_to_pf(self):
         self.assertEqual([auto_set_pf.ratio_orders_factor(r) for r in (1, 4, 7, 10)], [.9, .6, .3, 0.0])
+        self.assertEqual(auto_set_pf.RATIO_DEFAULT, 3.0)
+        self.assertEqual([auto_set_pf.ratio_of(v) for v in (1, 1.2, 3, 3.1, 3.3, 10)], [1, 1.2, 3, 3.2, 3.4, 10])
 
     def test_ladder_equals_cts_k_n(self):
         for (step, ratio), want in self.LADDER.items():
             base = auto_set_pf.ratio_floor(step * .1, ratio)
             self.assertEqual(tuple(sg.stage_floor(base, d, .1) for d in range(4)), want, (step, ratio))
-        self.assertEqual([auto_set_pf.ratio_of(v) for v in (None, 0, "4", 10, 11, 4.5, "x", math.inf)], [0, 0, 4, 10, 0, 0, 0, 0])
+        self.assertEqual([auto_set_pf.ratio_of(v) for v in (None, 0, "4", 10, 11, 4.5, "x", math.inf)], [0, 0, 4, 10, 0, 4.6, 0, 0])
+        self.assertEqual([auto_set_pf.ratio_floor(step * .1, 3.0) for step in range(1, 16)],
+                         [round(1 + .03 * step, 4) for step in range(1, 16)])
         self.assertEqual(sg.stage_floor(1.4, 3, .1, 1.45), 1.45)
         self.assertEqual(sg.stage_floor(1.4, 0, .1, 1.27), 1.4)
 

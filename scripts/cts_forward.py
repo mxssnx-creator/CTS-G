@@ -121,7 +121,20 @@ def allocate(trades, configs, profile, *, tradable=None):
     return chosen
 
 
-def evaluate(configs, trades, days, bars, axis_floor=None, *, cost=COST, exit_fee=0.0, backfill=False):
+def evaluate(
+    configs,
+    trades,
+    days,
+    bars,
+    axis_floor=None,
+    *,
+    cost=COST,
+    exit_fee=0.0,
+    tp_exit_fee=None,
+    stop_exit_fee=None,
+    time_exit_fee=None,
+    backfill=False,
+):
     trades.sort(key=lambda r: (r[0], r[3], r[2]))
     period = dict(
         days=days, configs=[[f"{n}/{path}", s, t, r, None] for n, s, t, r, path in configs], trades=trades
@@ -141,7 +154,15 @@ def evaluate(configs, trades, days, bars, axis_floor=None, *, cost=COST, exit_fe
                 size = sizes[a, s, i][k]
                 if size:
                     fills.append([a, b, s, i, size * v, reason, size])
-            marks = risk({**period, "trades": fills}, bars, cost=cost, exit_fee=exit_fee)
+            marks = risk(
+                {**period, "trades": fills},
+                bars,
+                cost=cost,
+                exit_fee=exit_fee,
+                tp_exit_fee=tp_exit_fee,
+                stop_exit_fee=stop_exit_fee,
+                time_exit_fee=time_exit_fee,
+            )
             if marks["peakOrders"] > 3:
                 raise ValueError("Exposure exceeded")
             variants.append([profile or "No type gate", label, stats([x[4] for x in fills]), marks, fills])

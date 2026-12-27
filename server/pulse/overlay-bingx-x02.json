@@ -338,6 +338,7 @@
   "volumeByRange": {},
   "exitSetsByPack": {},
   "minPfStepAuto": true,
+  "minPfRatio": 3,
   "minPfStepRatio": 0.2,
   "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,

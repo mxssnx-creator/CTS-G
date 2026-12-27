@@ -1934,7 +1934,15 @@ class Pulse:
             if idx < 0:
                 idx = int(getattr(pos, "set_idx", -1))
         pk = str(pack or (set_id or "").split(":", 1)[0])
-        exact_id = bool(set_id) and (pk not in ("indications", "general", "shortrange") or fixed_trail(set_id) or PRICE_STOP_ID.search(set_id))
+        # The compact regular ID stores SL ratio in tenths. Ratios such as
+        # 0.15, 0.25 and 0.75 collide after rounding, so route them through
+        # the existing digest-backed exact Set identity encoding.
+        ratio_match = re.search(r":sl([0-9.]+)", set_id or "")
+        try:
+            ratio_needs_exact_id = bool(ratio_match) and abs(float(ratio_match.group(1)) * 10 - round(float(ratio_match.group(1)) * 10)) > 1e-9
+        except (TypeError, ValueError):
+            ratio_needs_exact_id = False
+        exact_id = bool(set_id) and (pk not in ("indications", "general", "shortrange") or fixed_trail(set_id) or PRICE_STOP_ID.search(set_id) or ratio_needs_exact_id)
         p = "x" if exact_id else "i" if pk.startswith("ind") else "s" if pk.startswith("shortrange") else "g"
         sl, tr, st = "06", "03", "08"
         m = re.search(r":sl([0-9.]+)", set_id or "") or re.search(r":ts([0-9.]+)$", set_id or "")    # a trailing stop family carries its stop ratio here

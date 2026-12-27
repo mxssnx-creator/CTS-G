@@ -1,0 +1,481 @@
+end_policy,window,pause,next,four_hour_bin,orders,wins,losses,PF,net_pct,step_signal_detail
+off,0,0,1,D1 00:00–04:00,0,0,0,,0,{}
+off,0,0,1,D1 04:00–08:00,0,0,0,,0,{}
+off,0,0,1,D1 08:00–12:00,0,0,0,,0,{}
+off,0,0,1,D1 12:00–16:00,0,0,0,,0,{}
+off,0,0,1,D1 16:00–20:00,3,0,3,0.0,-2.967203,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.967203243632652}}"
+off,0,0,1,D1 20:00–24:00,3,1,2,0.190849,-1.695894,"{""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-1.6958944136760798}}"
+off,0,0,1,D2 00:00–04:00,0,0,0,,0,{}
+off,0,0,1,D2 04:00–08:00,0,0,0,,0,{}
+off,0,0,1,D2 08:00–12:00,0,0,0,,0,{}
+off,0,0,1,D2 12:00–16:00,0,0,0,,0,{}
+off,0,0,1,D2 16:00–20:00,0,0,0,,0,{}
+off,0,0,1,D2 20:00–24:00,3,0,3,0.0,-1.026648,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.0266479412794327}}"
+off,0,0,1,D3 00:00–04:00,7,3,4,0.763039,-0.516481,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.9390445199019076},""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.263125474350726},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.4},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.4405620028281037}}"
+off,0,0,1,D3 04:00–08:00,0,0,0,,0,{}
+off,0,0,1,D3 08:00–12:00,0,0,0,,0,{}
+off,0,0,1,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+off,0,0,1,D3 16:00–20:00,0,0,0,,0,{}
+off,0,0,1,D3 20:00–24:00,5,2,3,0.398891,-1.20556,"{""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":5,""wins"":2,""losses"":3,""netPct"":-1.2055602969632886}}"
+off,0,0,1,D4 00:00–04:00,9,3,6,0.590542,-1.04004,"{""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.3600400963799143},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":6,""wins"":3,""losses"":3,""netPct"":0.3000000000000005},""TP10 Breadth shock SHORT; SL 0.8796% (x0.8); TP 1.0995%; Rapid-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.9800000000000003}}"
+off,0,0,1,D4 04:00–08:00,0,0,0,,0,{}
+off,0,0,1,D4 08:00–12:00,3,3,0,99.0,1.958962,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":1.9589620413994946}}"
+off,0,0,1,D4 12:00–16:00,11,7,4,2.833333,3.3,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":9,""wins"":5,""losses"":4,""netPct"":1.2000000000000002}}"
+off,0,0,1,D4 16:00–20:00,9,7,2,9.479241,5.869862,"{""TP11 Breadth pullback SHORT; SL 2.1589% (x1.8); TP 1.1994%; Pulse-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.1},""TP10 Breadth pullback SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rapid-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.7380564696802441},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.531805562380228},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.7000000000000001}}"
+off,0,0,1,D4 20:00–24:00,26,16,10,1.495498,4.813632,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":12,""wins"":8,""losses"":4,""netPct"":4.135259658676125},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":5,""wins"":1,""losses"":4,""netPct"":-1.1},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":7,""wins"":6,""losses"":1,""netPct"":0.77837251769002},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.5000000000000002},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+off,0,0,1,D5 00:00–04:00,10,8,2,2.610166,2.782885,"{""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":2.7828848112912627}}"
+off,0,0,1,D5 04:00–08:00,2,1,1,2.6,0.8,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3}}"
+off,0,0,1,D5 08:00–12:00,3,1,2,1.181422,0.168918,"{""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.6769476634481726},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153},""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.0999999999999999}}"
+off,0,0,1,D5 12:00–16:00,5,3,2,2.834812,2.200626,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1399999999999995},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":1.0606257378984698}}"
+off,0,0,1,D5 16:00–20:00,5,1,4,0.25008,-1.219999,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.0863657391452888},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.1336327923381212}}"
+off,0,0,1,D5 20:00–24:00,5,3,2,2.108131,1.160624,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.009901710542807585},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1507226627607268}}"
+off,0,0,1,D6 00:00–04:00,6,4,2,0.696973,-0.475241,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.5416420850741381},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672}}"
+off,0,0,1,D6 04:00–08:00,6,4,2,4.000052,2.726631,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":3.635491755612163},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.4588611230791316},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+off,0,0,1,D6 08:00–12:00,9,7,2,4.357636,4.438486,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.2000000000000002},""TP10 Breadth pullback SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rapid-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.0907449122728359},""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.3219080583044962},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":3.4696492805755326}}"
+off,0,0,1,D6 12:00–16:00,17,4,13,0.295853,-6.616929,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-6.009574426127856},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.7500000000000001},""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.9000000000000001},""TP10 Breadth pullback SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rapid-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.48015734413943756},""TP7 Shock follow LONG; SL 1.4407% (x1.8); TP 0.8004%; Pulse-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.2724275362318911},""TP11 Breadth pullback SHORT; SL 2.1589% (x1.8); TP 1.1994%; Pulse-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.8759409190371996},""TP10 Breadth shock SHORT; SL 0.8796% (x0.8); TP 1.0995%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.19102483870773326}}"
+off,0,0,1,D6 16:00–20:00,4,3,1,7.266975,2.820139,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.6},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6701386943121248},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+off,0,0,1,D6 20:00–24:00,7,6,1,3.486773,3.63733,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":6,""wins"":5,""losses"":1,""netPct"":3.037329580988129}}"
+off,0,0,1,D7 00:00–04:00,6,1,5,0.013934,-3.567333,"{""TP11 Breadth pullback SHORT; SL 2.1589% (x1.8); TP 1.1994%; Pulse-45"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-2.1677419450262034},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.05040892436535913},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+off,0,0,1,D7 04:00–08:00,5,2,3,0.556977,-0.723154,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":2,""losses"":3,""netPct"":-0.7231537858572886}}"
+off,0,0,1,D7 08:00–12:00,2,0,2,0.0,-0.65,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.1},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+off,0,0,1,D7 12:00–16:00,7,5,2,1.578947,1.1,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.2000000000000002},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.0000000000000002},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":-0.55}}"
+off,0,0,1,D7 16:00–20:00,2,1,1,1.777778,0.35,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+off,0,0,1,D7 20:00–24:00,11,2,9,0.227741,-4.747339,"{""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.1},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8999999999999999},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP9 Shock follow LONG; SL 0.8004% (x0.8); TP 1.0005%; Rolling-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.529892117068995},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.16744640690306997}}"
+off,0,0,1,D8 00:00–04:00,3,0,3,0.0,-1.002537,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.002536669794038}}"
+off,0,0,1,D8 04:00–08:00,4,3,1,1.628925,0.616187,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.6161868120973268}}"
+off,0,0,1,D8 08:00–12:00,2,1,1,0.878411,-0.017897,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012},""TP11 Capitulation SHORT; SL 2.1589% (x1.8); TP 1.1994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.1292971734148166}}"
+off,0,0,1,D8 12:00–16:00,5,5,0,99.0,6.5,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":6.5}}"
+off,0,0,1,D8 16:00–20:00,5,2,3,0.319033,-2.700689,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":4,""wins"":1,""losses"":3,""netPct"":-3.6665621051474835},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9658735795454515}}"
+off,0,0,1,D8 20:00–24:00,7,5,2,1.086185,0.172422,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":1.8618338874128466},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.09058786638192634}}"
+off,0,0,1,D9 00:00–04:00,4,1,3,0.120722,-1.862681,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.25574083838651124},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.1184215045750894}}"
+off,0,0,1,D9 04:00–08:00,7,5,2,2.625907,1.606746,"{""TP13 Failed breakout SHORT; SL 3.4983% (x2.5); TP 1.3993%; Steady-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.9608709206134434},""TP9 Capitulation SHORT; SL 1.1994% (x1.2); TP 0.9995%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":1.66761662106808}}"
+off,0,0,1,D9 08:00–12:00,5,3,2,2.006924,1.354657,"{""TP9 Capitulation SHORT; SL 1.1994% (x1.2); TP 0.9995%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.3999999999999999},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+off,0,0,1,D9 12:00–16:00,3,1,2,0.261433,-0.342407,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.10759321836588043},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+off,0,0,1,D9 16:00–20:00,8,0,8,0.0,-5.101291,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP10 Breadth shock SHORT; SL 0.8796% (x0.8); TP 1.0995%; Rapid-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.367975814238883},""TP9 Capitulation SHORT; SL 1.1994% (x1.2); TP 0.9995%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.3},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.8571363274498616},""TP14 Capitulation SHORT; SL 1.7991% (x1.2); TP 1.4993%; Rapid-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.07617857142856929}}"
+off,0,0,1,D9 20:00–24:00,1,1,0,99.0,0.325871,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.3258706928491953}}"
+off,0,0,1,D10 00:00–04:00,2,2,0,99.0,2.0,"{""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.0000000000000004}}"
+off,0,0,1,D10 04:00–08:00,3,1,2,0.666667,-0.3,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.30000000000000004}}"
+off,0,0,1,D10 08:00–12:00,2,2,0,99.0,2.4,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.4000000000000004}}"
+off,0,0,1,D10 12:00–16:00,14,10,4,4.654563,6.030028,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":3.4800281754742306},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007},""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.0000000000000004},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":5,""wins"":2,""losses"":3,""netPct"":-0.19999999999999984},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":1.2000000000000002}}"
+off,0,0,1,D10 16:00–20:00,9,4,5,0.741184,-1.391782,"{""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":1,""losses"":3,""netPct"":-1.9561296538488988},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.9213601823708117},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":2.485707656612526}}"
+off,0,0,1,D10 20:00–24:00,5,0,5,0.0,-6.279775,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-3.56},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.719774592376615}}"
+e1-p0-n1,1,0,1,D1 00:00–04:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D1 04:00–08:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D1 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D1 12:00–16:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D1 16:00–20:00,3,0,3,0.0,-2.967203,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.967203243632652}}"
+e1-p0-n1,1,0,1,D1 20:00–24:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 00:00–04:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 04:00–08:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 12:00–16:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 16:00–20:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D2 20:00–24:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D3 00:00–04:00,1,0,1,0.0,-0.590441,"{""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5904411764705865}}"
+e1-p0-n1,1,0,1,D3 04:00–08:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D3 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D3 12:00–16:00,3,1,2,0.171771,-0.609116,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.6091162017142915}}"
+e1-p0-n1,1,0,1,D3 16:00–20:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D3 20:00–24:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D4 00:00–04:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D4 04:00–08:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D4 08:00–12:00,3,3,0,99.0,1.958962,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":1.9589620413994946}}"
+e1-p0-n1,1,0,1,D4 12:00–16:00,9,7,2,9.333333,7.5,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":6,""wins"":6,""losses"":0,""netPct"":7.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.30000000000000004}}"
+e1-p0-n1,1,0,1,D4 16:00–20:00,7,5,2,2.845294,3.891255,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.6},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7290180403486584},""TP10 Breadth pullback SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rapid-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.3797272306981014},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.6},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8}}"
+e1-p0-n1,1,0,1,D4 20:00–24:00,19,13,6,1.620183,5.063632,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":12,""wins"":8,""losses"":4,""netPct"":4.135259658676125},""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":5,""wins"":4,""losses"":1,""netPct"":-0.021627482309979795},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.5000000000000002},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e1-p0-n1,1,0,1,D5 00:00–04:00,7,5,2,1.610589,1.141576,"{""TP7 Breadth shock LONG; SL 0.9605% (x1.2); TP 0.8004%; Pulse-12"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":2.0999999999999996},""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":-0.9584241885987252}}"
+e1-p0-n1,1,0,1,D5 04:00–08:00,1,0,1,0.0,-0.818234,"{""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.8182340272792438}}"
+e1-p0-n1,1,0,1,D5 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D5 12:00–16:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D5 16:00–20:00,1,0,1,0.0,-0.803593,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.8035932758537564}}"
+e1-p0-n1,1,0,1,D5 20:00–24:00,2,1,1,4.481241,0.087909,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.08790880500754732}}"
+e1-p0-n1,1,0,1,D6 00:00–04:00,3,2,1,0.195269,-0.511584,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":-0.5115835294462948}}"
+e1-p0-n1,1,0,1,D6 04:00–08:00,6,6,0,99.0,4.850781,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":6,""wins"":6,""losses"":0,""netPct"":4.85078129503929}}"
+e1-p0-n1,1,0,1,D6 08:00–12:00,3,2,1,4.3089,1.742914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7429141119055034}}"
+e1-p0-n1,1,0,1,D6 12:00–16:00,5,0,5,0.0,-7.416575,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-3.350000000000001},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-2.39657523902596},""TP13 Breadth pullback SHORT; SL 1.1194% (x0.8); TP 1.3993%; Rapid-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.22}}"
+e1-p0-n1,1,0,1,D6 16:00–20:00,2,1,1,2.253706,0.723172,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.7231722006913202}}"
+e1-p0-n1,1,0,1,D6 20:00–24:00,2,1,1,0.888785,-0.16267,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.4626704190118707}}"
+e1-p0-n1,1,0,1,D7 00:00–04:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D7 04:00–08:00,2,1,1,1.837978,0.410331,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.41033138401558333}}"
+e1-p0-n1,1,0,1,D7 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D7 12:00–16:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D7 16:00–20:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D7 20:00–24:00,2,0,2,0.0,-1.936243,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5336532507740122},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.4025900277008385}}"
+e1-p0-n1,1,0,1,D8 00:00–04:00,1,1,0,99.0,0.096365,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.09636542239685418}}"
+e1-p0-n1,1,0,1,D8 04:00–08:00,4,3,1,1.628925,0.616187,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.6161868120973268}}"
+e1-p0-n1,1,0,1,D8 08:00–12:00,1,0,1,0.0,-0.147194,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012}}"
+e1-p0-n1,1,0,1,D8 12:00–16:00,1,1,0,99.0,1.3,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3}}"
+e1-p0-n1,1,0,1,D8 16:00–20:00,4,2,2,0.355414,-2.294725,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-3.260598802395199},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9658735795454515}}"
+e1-p0-n1,1,0,1,D8 20:00–24:00,4,3,1,1.853933,1.52,"{""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.5000000000000002},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.7999999999999998},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78}}"
+e1-p0-n1,1,0,1,D9 00:00–04:00,5,3,2,0.564191,-0.899746,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386},""TP13 Failed breakout SHORT; SL 3.4983% (x2.5); TP 1.3993%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.0394366197183011}}"
+e1-p0-n1,1,0,1,D9 04:00–08:00,4,3,1,0.396645,-1.498413,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":0.9850570165792456},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-2.483470325996104}}"
+e1-p0-n1,1,0,1,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e1-p0-n1,1,0,1,D9 12:00–16:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D9 16:00–20:00,2,1,1,0.692308,-0.4,"{""TP9 Capitulation SHORT; SL 1.1994% (x1.2); TP 0.9995%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.3999999999999999}}"
+e1-p0-n1,1,0,1,D9 20:00–24:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D10 00:00–04:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D10 04:00–08:00,3,0,3,0.0,-1.0,"{""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.1},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001}}"
+e1-p0-n1,1,0,1,D10 08:00–12:00,0,0,0,,0,{}
+e1-p0-n1,1,0,1,D10 12:00–16:00,9,5,4,2.362518,2.180028,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.2800281754742304},""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":7,""wins"":3,""losses"":4,""netPct"":-0.09999999999999976}}"
+e1-p0-n1,1,0,1,D10 16:00–20:00,9,6,3,1.455851,1.498485,"{""TP4 Breadth pullback SHORT; SL 1.2494% (x2.5); TP 0.4998%; Rapid-45"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":-1.1213601823708115},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":2.485707656612526},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.13413776944703848}}"
+e1-p0-n1,1,0,1,D10 20:00–24:00,5,0,5,0.0,-5.725936,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-2.0200000000000005},""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.16131140843632258}}"
+e5-p0-n1,5,0,1,D1 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D1 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D1 08:00–12:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D1 12:00–16:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D1 16:00–20:00,3,0,3,0.0,-2.967203,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.967203243632652}}"
+e5-p0-n1,5,0,1,D1 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 08:00–12:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 12:00–16:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 16:00–20:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D2 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 08:00–12:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 12:00–16:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 16:00–20:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D3 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D4 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D4 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D4 08:00–12:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D4 12:00–16:00,3,3,0,99.0,3.9,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":3.9000000000000004}}"
+e5-p0-n1,5,0,1,D4 16:00–20:00,7,4,3,2.077635,2.489681,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":5,""wins"":2,""losses"":3,""netPct"":0.289680851063826},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.5000000000000002},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.7000000000000001}}"
+e5-p0-n1,5,0,1,D4 20:00–24:00,13,8,5,1.256441,2.122652,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":13,""wins"":8,""losses"":5,""netPct"":2.1226517818806316}}"
+e5-p0-n1,5,0,1,D5 00:00–04:00,7,7,0,99.0,4.820073,"{""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":3.5999999999999996},""TP7 Breadth shock LONG; SL 0.9605% (x1.2); TP 0.8004%; Pulse-12"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":0.908865943983912},""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.3112069589422532}}"
+e5-p0-n1,5,0,1,D5 04:00–08:00,2,1,1,2.363636,0.75,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3}}"
+e5-p0-n1,5,0,1,D5 08:00–12:00,2,0,2,0.0,-1.958641,"{""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.9586405768339972}}"
+e5-p0-n1,5,0,1,D5 12:00–16:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D5 16:00–20:00,1,0,1,0.0,-0.803593,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.8035932758537564}}"
+e5-p0-n1,5,0,1,D5 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D6 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D6 04:00–08:00,3,3,0,99.0,1.542827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":1.5428271480030153}}"
+e5-p0-n1,5,0,1,D6 08:00–12:00,4,3,1,6.587085,2.942914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036}}"
+e5-p0-n1,5,0,1,D6 12:00–16:00,4,0,4,0.0,-5.540922,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-3.350000000000001},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.6409221749847456}}"
+e5-p0-n1,5,0,1,D6 16:00–20:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D6 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D7 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D7 04:00–08:00,1,0,1,0.0,-0.437706,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.4377057220708497}}"
+e5-p0-n1,5,0,1,D7 08:00–12:00,1,0,1,0.0,-0.1,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.1}}"
+e5-p0-n1,5,0,1,D7 12:00–16:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D7 16:00–20:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D7 20:00–24:00,2,1,1,0.3125,-1.1,"{""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.1}}"
+e5-p0-n1,5,0,1,D8 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D8 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D8 08:00–12:00,2,1,1,0.878411,-0.017897,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.1292971734148166}}"
+e5-p0-n1,5,0,1,D8 12:00–16:00,5,5,0,99.0,6.5,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":6.5}}"
+e5-p0-n1,5,0,1,D8 16:00–20:00,5,2,3,0.319033,-2.700689,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":4,""wins"":1,""losses"":3,""netPct"":-3.6665621051474835},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9658735795454515}}"
+e5-p0-n1,5,0,1,D8 20:00–24:00,5,4,1,1.045974,0.081834,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":1.8618338874128466},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78}}"
+e5-p0-n1,5,0,1,D9 00:00–04:00,6,3,3,0.490653,-1.209177,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.3488675742461869}}"
+e5-p0-n1,5,0,1,D9 04:00–08:00,5,5,0,99.0,2.241783,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":2.2417833920133625}}"
+e5-p0-n1,5,0,1,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e5-p0-n1,5,0,1,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e5-p0-n1,5,0,1,D9 16:00–20:00,1,0,1,0.0,-0.705019,"{""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7050191493650242}}"
+e5-p0-n1,5,0,1,D9 20:00–24:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D10 00:00–04:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D10 04:00–08:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D10 08:00–12:00,0,0,0,,0,{}
+e5-p0-n1,5,0,1,D10 12:00–16:00,3,2,1,21.094898,2.667266,"{""TP14 Capitulation SHORT; SL 1.7991% (x1.2); TP 1.4993%; Rapid-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.8000000000000003},""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.13273351873057246}}"
+e5-p0-n1,5,0,1,D10 16:00–20:00,2,2,0,99.0,2.0,"{""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":2.0000000000000004}}"
+e5-p0-n1,5,0,1,D10 20:00–24:00,6,0,6,0.0,-8.28752,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-4.040000000000001},""TP10 Capitulation SHORT; SL 1.9790% (x1.8); TP 1.0995%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7028955162904647}}"
+e10-p0-n1,10,0,1,D1 00:00–04:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D1 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D1 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D1 12:00–16:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D1 16:00–20:00,3,0,3,0.0,-2.967203,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.967203243632652}}"
+e10-p0-n1,10,0,1,D1 20:00–24:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 00:00–04:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 12:00–16:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 16:00–20:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D2 20:00–24:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D3 00:00–04:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D3 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D3 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+e10-p0-n1,10,0,1,D3 16:00–20:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D3 20:00–24:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D4 00:00–04:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D4 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D4 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D4 12:00–16:00,8,7,1,19.333333,8.25,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":6.000000000000001},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":0.15000000000000002}}"
+e10-p0-n1,10,0,1,D4 16:00–20:00,6,4,2,4.94561,3.270982,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":2.5},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7290180403486584},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.7000000000000001}}"
+e10-p0-n1,10,0,1,D4 20:00–24:00,14,8,6,1.058552,0.57526,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":14,""wins"":8,""losses"":6,""netPct"":0.5752596586761245}}"
+e10-p0-n1,10,0,1,D5 00:00–04:00,9,8,1,3.83177,3.851207,"{""TP7 Breadth shock LONG; SL 0.9605% (x1.2); TP 0.8004%; Pulse-12"":{""orders"":7,""wins"":7,""losses"":0,""netPct"":4.9},""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.0487930410577468}}"
+e10-p0-n1,10,0,1,D5 04:00–08:00,1,0,1,0.0,-0.5,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e10-p0-n1,10,0,1,D5 08:00–12:00,2,0,2,0.0,-0.931082,"{""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.6769476634481726},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153}}"
+e10-p0-n1,10,0,1,D5 12:00–16:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D5 16:00–20:00,6,4,2,2.825553,2.453662,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":5,""wins"":4,""losses"":1,""netPct"":3.2572550581291746},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.8035932758537564}}"
+e10-p0-n1,10,0,1,D5 20:00–24:00,2,1,1,0.10203,-0.995935,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.11316095293434243},""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.1090960029884211}}"
+e10-p0-n1,10,0,1,D6 00:00–04:00,6,3,3,0.545126,-0.833599,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001}}"
+e10-p0-n1,10,0,1,D6 04:00–08:00,4,4,0,99.0,2.742827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":2.7428271480030153}}"
+e10-p0-n1,10,0,1,D6 08:00–12:00,4,3,1,6.587085,2.942914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036}}"
+e10-p0-n1,10,0,1,D6 12:00–16:00,8,2,6,0.24035,-3.792711,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-3.350000000000001},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.30000000000000004},""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-0.7427108570595019}}"
+e10-p0-n1,10,0,1,D6 16:00–20:00,1,0,1,0.0,-0.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+e10-p0-n1,10,0,1,D6 20:00–24:00,1,1,0,99.0,0.6,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e10-p0-n1,10,0,1,D7 00:00–04:00,2,0,2,0.0,-1.1,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.1}}"
+e10-p0-n1,10,0,1,D7 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D7 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D7 12:00–16:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D7 16:00–20:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D7 20:00–24:00,3,1,2,0.238095,-1.6,"{""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.1},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e10-p0-n1,10,0,1,D8 00:00–04:00,3,0,3,0.0,-1.002537,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.002536669794038}}"
+e10-p0-n1,10,0,1,D8 04:00–08:00,4,3,1,1.628925,0.616187,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.6161868120973268}}"
+e10-p0-n1,10,0,1,D8 08:00–12:00,1,0,1,0.0,-0.147194,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012}}"
+e10-p0-n1,10,0,1,D8 12:00–16:00,1,1,0,99.0,1.3,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.3}}"
+e10-p0-n1,10,0,1,D8 16:00–20:00,4,1,3,0.075493,-3.666562,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":4,""wins"":1,""losses"":3,""netPct"":-3.6665621051474835}}"
+e10-p0-n1,10,0,1,D8 20:00–24:00,6,4,2,1.062881,0.135451,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":4,""losses"":1,""netPct"":1.9154508944748685},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78}}"
+e10-p0-n1,10,0,1,D9 00:00–04:00,4,3,1,1.13627,0.139691,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386}}"
+e10-p0-n1,10,0,1,D9 04:00–08:00,3,1,2,0.02767,-0.960871,"{""TP13 Failed breakout SHORT; SL 3.4983% (x2.5); TP 1.3993%; Steady-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-0.9608709206134434}}"
+e10-p0-n1,10,0,1,D9 08:00–12:00,3,2,1,29.6711,1.739335,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7393349075167213}}"
+e10-p0-n1,10,0,1,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e10-p0-n1,10,0,1,D9 16:00–20:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D9 20:00–24:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D10 00:00–04:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D10 04:00–08:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D10 08:00–12:00,0,0,0,,0,{}
+e10-p0-n1,10,0,1,D10 12:00–16:00,4,2,2,1.25,0.2,"{""TP5 Breadth shock SHORT; SL 0.2999% (x0.5); TP 0.5997%; Rapid-12"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.20000000000000018}}"
+e10-p0-n1,10,0,1,D10 16:00–20:00,2,2,0,99.0,1.185939,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6859387274155573},""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.5000000000000001}}"
+e10-p0-n1,10,0,1,D10 20:00–24:00,6,0,6,0.0,-7.745936,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-4.040000000000001},""TP5 Capitulation SHORT; SL 1.4993% (x2.5); TP 0.5997%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.16131140843632258}}"
+e20-p0-n1,20,0,1,D1 00:00–04:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D1 04:00–08:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D1 08:00–12:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D1 12:00–16:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D1 16:00–20:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D1 20:00–24:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 00:00–04:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 04:00–08:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 08:00–12:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 12:00–16:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 16:00–20:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D2 20:00–24:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D3 00:00–04:00,4,3,1,7.509998,1.628286,"{""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.628286149333677}}"
+e20-p0-n1,20,0,1,D3 04:00–08:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D3 08:00–12:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+e20-p0-n1,20,0,1,D3 16:00–20:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D3 20:00–24:00,3,1,2,2.525674,0.422386,"{""TP14 Breadth pullback SHORT; SL 1.1994% (x0.8); TP 1.4993%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":0.42238569140595733}}"
+e20-p0-n1,20,0,1,D4 00:00–04:00,2,0,2,0.0,-0.36004,"{""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.3600400963799143}}"
+e20-p0-n1,20,0,1,D4 04:00–08:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D4 08:00–12:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D4 12:00–16:00,8,6,2,7.222222,5.6,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.30000000000000004},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":4.500000000000001}}"
+e20-p0-n1,20,0,1,D4 16:00–20:00,7,5,2,2.342281,2.429957,"{""TP15 Breadth pullback SHORT; SL 1.2794% (x0.8); TP 1.5992%; Rapid-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.3018482905982953},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9318055623802284},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8}}"
+e20-p0-n1,20,0,1,D4 20:00–24:00,11,8,3,2.561576,6.34,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":6.839999999999999},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p0-n1,20,0,1,D5 00:00–04:00,10,8,2,2.610166,2.782885,"{""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":2.7828848112912627}}"
+e20-p0-n1,20,0,1,D5 04:00–08:00,1,0,1,0.0,-0.5,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p0-n1,20,0,1,D5 08:00–12:00,3,1,2,1.181422,0.168918,"{""TP13 Capitulation SHORT; SL 3.4983% (x2.5); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.6769476634481726},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153},""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.0999999999999999}}"
+e20-p0-n1,20,0,1,D5 12:00–16:00,3,2,1,2.075472,1.14,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1399999999999995}}"
+e20-p0-n1,20,0,1,D5 16:00–20:00,5,1,4,0.109351,-3.313633,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.1800000000000006},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.1336327923381212}}"
+e20-p0-n1,20,0,1,D5 20:00–24:00,4,3,1,56.496146,1.401397,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.401396879359105}}"
+e20-p0-n1,20,0,1,D6 00:00–04:00,4,3,1,1.071201,0.066401,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672}}"
+e20-p0-n1,20,0,1,D6 04:00–08:00,4,4,0,99.0,2.742827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":2.7428271480030153}}"
+e20-p0-n1,20,0,1,D6 08:00–12:00,5,4,1,7.726177,3.542914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p0-n1,20,0,1,D6 12:00–16:00,13,2,11,0.116947,-9.061081,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":0,""losses"":4,""netPct"":-7.718370301975909},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.7500000000000001},""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-0.7427108570595019}}"
+e20-p0-n1,20,0,1,D6 16:00–20:00,1,0,1,0.0,-0.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+e20-p0-n1,20,0,1,D6 20:00–24:00,1,1,0,99.0,0.6,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p0-n1,20,0,1,D7 00:00–04:00,3,0,3,0.0,-1.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p0-n1,20,0,1,D7 04:00–08:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D7 08:00–12:00,1,0,1,0.0,-0.55,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p0-n1,20,0,1,D7 12:00–16:00,1,1,0,99.0,1.2,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.2000000000000002}}"
+e20-p0-n1,20,0,1,D7 16:00–20:00,1,1,0,99.0,0.24446,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.24446009389670081}}"
+e20-p0-n1,20,0,1,D7 20:00–24:00,5,0,5,0.0,-2.588739,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.0000000000000002},""TP10 Shock follow LONG; SL 0.8804% (x0.8); TP 1.1006%; Rolling-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.588739021128356}}"
+e20-p0-n1,20,0,1,D8 00:00–04:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D8 04:00–08:00,4,3,1,1.628925,0.616187,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.6161868120973268}}"
+e20-p0-n1,20,0,1,D8 08:00–12:00,1,0,1,0.0,-0.147194,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012}}"
+e20-p0-n1,20,0,1,D8 12:00–16:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D8 16:00–20:00,2,2,0,99.0,1.865874,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8999999999999999},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9658735795454515}}"
+e20-p0-n1,20,0,1,D8 20:00–24:00,5,4,1,1.045974,0.081834,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":1.8618338874128466},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78}}"
+e20-p0-n1,20,0,1,D9 00:00–04:00,4,3,1,1.13627,0.139691,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386}}"
+e20-p0-n1,20,0,1,D9 04:00–08:00,5,5,0,99.0,2.266976,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":2.266976013686283}}"
+e20-p0-n1,20,0,1,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e20-p0-n1,20,0,1,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e20-p0-n1,20,0,1,D9 16:00–20:00,4,0,4,0.0,-4.16026,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.6602602833469566}}"
+e20-p0-n1,20,0,1,D9 20:00–24:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D10 00:00–04:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D10 04:00–08:00,3,0,3,0.0,-2.7615,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.761500131403565}}"
+e20-p0-n1,20,0,1,D10 08:00–12:00,0,0,0,,0,{}
+e20-p0-n1,20,0,1,D10 12:00–16:00,3,2,1,18.081341,2.267266,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":2.267266481269428}}"
+e20-p0-n1,20,0,1,D10 16:00–20:00,4,4,0,99.0,3.171646,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.8859387274155575},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.2857076566125258}}"
+e20-p0-n1,20,0,1,D10 20:00–24:00,4,0,4,0.0,-4.24752,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7028955162904647}}"
+e20-p2-n1,20,2,1,D1 00:00–04:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D1 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D1 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D1 12:00–16:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D1 16:00–20:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D1 20:00–24:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 00:00–04:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 12:00–16:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 16:00–20:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D2 20:00–24:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D3 00:00–04:00,4,3,1,7.509998,1.628286,"{""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.628286149333677}}"
+e20-p2-n1,20,2,1,D3 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D3 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+e20-p2-n1,20,2,1,D3 16:00–20:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D3 20:00–24:00,3,1,2,2.525674,0.422386,"{""TP14 Breadth pullback SHORT; SL 1.1994% (x0.8); TP 1.4993%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":0.42238569140595733}}"
+e20-p2-n1,20,2,1,D4 00:00–04:00,2,0,2,0.0,-0.36004,"{""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.3600400963799143}}"
+e20-p2-n1,20,2,1,D4 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D4 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D4 12:00–16:00,8,6,2,7.222222,5.6,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.30000000000000004},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":4.500000000000001}}"
+e20-p2-n1,20,2,1,D4 16:00–20:00,7,5,2,2.342281,2.429957,"{""TP15 Breadth pullback SHORT; SL 1.2794% (x0.8); TP 1.5992%; Rapid-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.3018482905982953},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9318055623802284},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8}}"
+e20-p2-n1,20,2,1,D4 20:00–24:00,11,8,3,2.561576,6.34,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":6.839999999999999},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p2-n1,20,2,1,D5 00:00–04:00,10,8,2,2.610166,2.782885,"{""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":2.7828848112912627}}"
+e20-p2-n1,20,2,1,D5 04:00–08:00,1,0,1,0.0,-0.5,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p2-n1,20,2,1,D5 08:00–12:00,2,1,1,4.328428,0.845866,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153},""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.0999999999999999}}"
+e20-p2-n1,20,2,1,D5 12:00–16:00,3,2,1,2.075472,1.14,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1399999999999995}}"
+e20-p2-n1,20,2,1,D5 16:00–20:00,5,1,4,0.109351,-3.313633,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.1800000000000006},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.1336327923381212}}"
+e20-p2-n1,20,2,1,D5 20:00–24:00,4,3,1,56.496146,1.401397,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.401396879359105}}"
+e20-p2-n1,20,2,1,D6 00:00–04:00,4,3,1,1.071201,0.066401,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672}}"
+e20-p2-n1,20,2,1,D6 04:00–08:00,4,4,0,99.0,2.742827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":2.7428271480030153}}"
+e20-p2-n1,20,2,1,D6 08:00–12:00,5,4,1,7.726177,3.542914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p2-n1,20,2,1,D6 12:00–16:00,13,2,11,0.116947,-9.061081,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":0,""losses"":4,""netPct"":-7.718370301975909},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.7500000000000001},""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-0.7427108570595019}}"
+e20-p2-n1,20,2,1,D6 16:00–20:00,1,0,1,0.0,-0.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+e20-p2-n1,20,2,1,D6 20:00–24:00,1,1,0,99.0,0.6,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p2-n1,20,2,1,D7 00:00–04:00,3,0,3,0.0,-1.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p2-n1,20,2,1,D7 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D7 08:00–12:00,1,0,1,0.0,-0.55,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p2-n1,20,2,1,D7 12:00–16:00,1,1,0,99.0,1.2,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.2000000000000002}}"
+e20-p2-n1,20,2,1,D7 16:00–20:00,1,1,0,99.0,0.24446,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.24446009389670081}}"
+e20-p2-n1,20,2,1,D7 20:00–24:00,5,0,5,0.0,-2.588739,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.0000000000000002},""TP10 Shock follow LONG; SL 0.8804% (x0.8); TP 1.1006%; Rolling-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.588739021128356}}"
+e20-p2-n1,20,2,1,D8 00:00–04:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D8 04:00–08:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D8 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D8 12:00–16:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D8 16:00–20:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D8 20:00–24:00,4,2,2,0.617978,-1.36,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-2.26},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8999999999999999}}"
+e20-p2-n1,20,2,1,D9 00:00–04:00,4,3,1,1.13627,0.139691,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386}}"
+e20-p2-n1,20,2,1,D9 04:00–08:00,5,5,0,99.0,2.266976,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":2.266976013686283}}"
+e20-p2-n1,20,2,1,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e20-p2-n1,20,2,1,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e20-p2-n1,20,2,1,D9 16:00–20:00,4,0,4,0.0,-4.16026,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.6602602833469566}}"
+e20-p2-n1,20,2,1,D9 20:00–24:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D10 00:00–04:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D10 04:00–08:00,3,0,3,0.0,-2.7615,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.761500131403565}}"
+e20-p2-n1,20,2,1,D10 08:00–12:00,0,0,0,,0,{}
+e20-p2-n1,20,2,1,D10 12:00–16:00,1,0,1,0.0,-0.132734,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.13273351873057246}}"
+e20-p2-n1,20,2,1,D10 16:00–20:00,2,2,0,99.0,1.885939,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.8859387274155575}}"
+e20-p2-n1,20,2,1,D10 20:00–24:00,4,0,4,0.0,-4.24752,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7028955162904647}}"
+e20-p4-n1,20,4,1,D1 00:00–04:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D1 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D1 08:00–12:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D1 12:00–16:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D1 16:00–20:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D1 20:00–24:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 00:00–04:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 08:00–12:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 12:00–16:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 16:00–20:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D2 20:00–24:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D3 00:00–04:00,4,3,1,7.509998,1.628286,"{""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.628286149333677}}"
+e20-p4-n1,20,4,1,D3 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D3 08:00–12:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+e20-p4-n1,20,4,1,D3 16:00–20:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D3 20:00–24:00,3,1,2,2.525674,0.422386,"{""TP14 Breadth pullback SHORT; SL 1.1994% (x0.8); TP 1.4993%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":0.42238569140595733}}"
+e20-p4-n1,20,4,1,D4 00:00–04:00,2,0,2,0.0,-0.36004,"{""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.3600400963799143}}"
+e20-p4-n1,20,4,1,D4 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D4 08:00–12:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D4 12:00–16:00,8,6,2,7.222222,5.6,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.30000000000000004},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":4.500000000000001}}"
+e20-p4-n1,20,4,1,D4 16:00–20:00,7,5,2,2.342281,2.429957,"{""TP15 Breadth pullback SHORT; SL 1.2794% (x0.8); TP 1.5992%; Rapid-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.3018482905982953},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9318055623802284},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8}}"
+e20-p4-n1,20,4,1,D4 20:00–24:00,11,8,3,2.561576,6.34,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":6.839999999999999},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p4-n1,20,4,1,D5 00:00–04:00,10,8,2,2.610166,2.782885,"{""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":2.7828848112912627}}"
+e20-p4-n1,20,4,1,D5 04:00–08:00,1,0,1,0.0,-0.5,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p4-n1,20,4,1,D5 08:00–12:00,2,1,1,4.328428,0.845866,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153},""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.0999999999999999}}"
+e20-p4-n1,20,4,1,D5 12:00–16:00,3,2,1,2.075472,1.14,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1399999999999995}}"
+e20-p4-n1,20,4,1,D5 16:00–20:00,5,1,4,0.109351,-3.313633,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.1800000000000006},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.1336327923381212}}"
+e20-p4-n1,20,4,1,D5 20:00–24:00,4,3,1,56.496146,1.401397,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.401396879359105}}"
+e20-p4-n1,20,4,1,D6 00:00–04:00,4,3,1,1.071201,0.066401,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672}}"
+e20-p4-n1,20,4,1,D6 04:00–08:00,4,4,0,99.0,2.742827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":2.7428271480030153}}"
+e20-p4-n1,20,4,1,D6 08:00–12:00,5,4,1,7.726177,3.542914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p4-n1,20,4,1,D6 12:00–16:00,13,2,11,0.116947,-9.061081,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":0,""losses"":4,""netPct"":-7.718370301975909},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.7500000000000001},""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-0.7427108570595019}}"
+e20-p4-n1,20,4,1,D6 16:00–20:00,1,0,1,0.0,-0.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+e20-p4-n1,20,4,1,D6 20:00–24:00,1,1,0,99.0,0.6,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p4-n1,20,4,1,D7 00:00–04:00,3,0,3,0.0,-1.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p4-n1,20,4,1,D7 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D7 08:00–12:00,1,0,1,0.0,-0.55,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p4-n1,20,4,1,D7 12:00–16:00,1,1,0,99.0,1.2,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.2000000000000002}}"
+e20-p4-n1,20,4,1,D7 16:00–20:00,1,1,0,99.0,0.24446,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.24446009389670081}}"
+e20-p4-n1,20,4,1,D7 20:00–24:00,4,0,4,0.0,-2.088739,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP10 Shock follow LONG; SL 0.8804% (x0.8); TP 1.1006%; Rolling-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.588739021128356}}"
+e20-p4-n1,20,4,1,D8 00:00–04:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D8 04:00–08:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D8 08:00–12:00,1,0,1,0.0,-0.147194,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.14719439886057012}}"
+e20-p4-n1,20,4,1,D8 12:00–16:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D8 16:00–20:00,2,2,0,99.0,1.865874,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8999999999999999},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.9658735795454515}}"
+e20-p4-n1,20,4,1,D8 20:00–24:00,5,4,1,1.045974,0.081834,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":1.8618338874128466},""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-1.78}}"
+e20-p4-n1,20,4,1,D9 00:00–04:00,4,3,1,1.13627,0.139691,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386}}"
+e20-p4-n1,20,4,1,D9 04:00–08:00,5,5,0,99.0,2.266976,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":2.266976013686283}}"
+e20-p4-n1,20,4,1,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e20-p4-n1,20,4,1,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e20-p4-n1,20,4,1,D9 16:00–20:00,3,0,3,0.0,-3.66026,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.6602602833469566}}"
+e20-p4-n1,20,4,1,D9 20:00–24:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D10 00:00–04:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D10 04:00–08:00,3,0,3,0.0,-2.7615,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.761500131403565}}"
+e20-p4-n1,20,4,1,D10 08:00–12:00,0,0,0,,0,{}
+e20-p4-n1,20,4,1,D10 12:00–16:00,1,0,1,0.0,-0.132734,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.13273351873057246}}"
+e20-p4-n1,20,4,1,D10 16:00–20:00,2,2,0,99.0,1.885939,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.8859387274155575}}"
+e20-p4-n1,20,4,1,D10 20:00–24:00,4,0,4,0.0,-4.24752,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7028955162904647}}"
+e20-p2-n2,20,2,2,D1 00:00–04:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D1 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D1 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D1 12:00–16:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D1 16:00–20:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D1 20:00–24:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 00:00–04:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 12:00–16:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 16:00–20:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D2 20:00–24:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D3 00:00–04:00,4,3,1,7.509998,1.628286,"{""TP9 Breadth pullback SHORT; SL 0.7996% (x0.8); TP 0.9995%; Rapid-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.628286149333677}}"
+e20-p2-n2,20,2,2,D3 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D3 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D3 12:00–16:00,3,0,3,0.0,-0.732677,"{""TP8 Shock follow LONG; SL 0.7204% (x0.8); TP 0.9005%; Rolling-12"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.24525856848735444},""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.4874183757255757}}"
+e20-p2-n2,20,2,2,D3 16:00–20:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D3 20:00–24:00,3,1,2,2.525674,0.422386,"{""TP14 Breadth pullback SHORT; SL 1.1994% (x0.8); TP 1.4993%; Rapid-45"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":0.42238569140595733}}"
+e20-p2-n2,20,2,2,D4 00:00–04:00,2,0,2,0.0,-0.36004,"{""TP7 Shock flow LONG; SL 2.0010% (x2.5); TP 0.8004%; Rapid-12"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.3600400963799143}}"
+e20-p2-n2,20,2,2,D4 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D4 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D4 12:00–16:00,8,6,2,7.222222,5.6,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":4,""wins"":2,""losses"":2,""netPct"":0.30000000000000004},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":3,""wins"":3,""losses"":0,""netPct"":4.500000000000001}}"
+e20-p2-n2,20,2,2,D4 16:00–20:00,7,5,2,2.342281,2.429957,"{""TP15 Breadth pullback SHORT; SL 1.2794% (x0.8); TP 1.5992%; Rapid-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-1.3018482905982953},""TP15 Shock fade SHORT; SL 1.9190% (x1.2); TP 1.5992%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9318055623802284},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8}}"
+e20-p2-n2,20,2,2,D4 20:00–24:00,11,8,3,2.561576,6.34,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":6.839999999999999},""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p2-n2,20,2,2,D5 00:00–04:00,10,8,2,2.610166,2.782885,"{""TP6 Breadth shock LONG; SL 1.2606% (x1.8); TP 0.7004%; Steady-12"":{""orders"":10,""wins"":8,""losses"":2,""netPct"":2.7828848112912627}}"
+e20-p2-n2,20,2,2,D5 04:00–08:00,1,0,1,0.0,-0.5,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001}}"
+e20-p2-n2,20,2,2,D5 08:00–12:00,2,1,1,4.328428,0.845866,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.2541338582677153},""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.0999999999999999}}"
+e20-p2-n2,20,2,2,D5 12:00–16:00,3,2,1,2.075472,1.14,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.1399999999999995}}"
+e20-p2-n2,20,2,2,D5 16:00–20:00,5,1,4,0.109351,-3.313633,"{""TP11 Cascade LONG; SL 0.9605% (x0.8); TP 1.2006%; Pulse-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.1800000000000006},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":1,""losses"":1,""netPct"":-0.1336327923381212}}"
+e20-p2-n2,20,2,2,D5 20:00–24:00,4,3,1,56.496146,1.401397,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":1.401396879359105}}"
+e20-p2-n2,20,2,2,D6 00:00–04:00,4,3,1,1.071201,0.066401,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.06640140971611672}}"
+e20-p2-n2,20,2,2,D6 04:00–08:00,4,4,0,99.0,2.742827,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":4,""losses"":0,""netPct"":2.7428271480030153}}"
+e20-p2-n2,20,2,2,D6 08:00–12:00,5,4,1,7.726177,3.542914,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":2.9429141119055036},""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p2-n2,20,2,2,D6 12:00–16:00,13,2,11,0.116947,-9.061081,"{""TP6 Shock fade SHORT; SL 0.3498% (x0.5); TP 0.6997%; Rolling-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.35},""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":4,""wins"":0,""losses"":4,""netPct"":-7.718370301975909},""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.7500000000000001},""TP9 Breadth shock LONG; SL 2.5013% (x2.5); TP 1.0005%; Pulse-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-0.7427108570595019}}"
+e20-p2-n2,20,2,2,D6 16:00–20:00,1,0,1,0.0,-0.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.45000000000000007}}"
+e20-p2-n2,20,2,2,D6 20:00–24:00,1,1,0,99.0,0.6,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.6000000000000001}}"
+e20-p2-n2,20,2,2,D7 00:00–04:00,3,0,3,0.0,-1.45,"{""TP6 Capitulation SHORT; SL 0.3498% (x0.5); TP 0.6997%; Pulse-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-0.9000000000000001},""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p2-n2,20,2,2,D7 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D7 08:00–12:00,1,0,1,0.0,-0.55,"{""TP8 Capitulation SHORT; SL 0.4498% (x0.5); TP 0.8996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.55}}"
+e20-p2-n2,20,2,2,D7 12:00–16:00,1,1,0,99.0,1.2,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":1.2000000000000002}}"
+e20-p2-n2,20,2,2,D7 16:00–20:00,1,1,0,99.0,0.24446,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.24446009389670081}}"
+e20-p2-n2,20,2,2,D7 20:00–24:00,5,0,5,0.0,-2.588739,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":2,""wins"":0,""losses"":2,""netPct"":-1.0000000000000002},""TP10 Shock follow LONG; SL 0.8804% (x0.8); TP 1.1006%; Rolling-12"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-1.588739021128356}}"
+e20-p2-n2,20,2,2,D8 00:00–04:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D8 04:00–08:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D8 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D8 12:00–16:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D8 16:00–20:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D8 20:00–24:00,4,2,2,0.617978,-1.36,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":1,""losses"":2,""netPct"":-2.26},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":1,""wins"":1,""losses"":0,""netPct"":0.8999999999999999}}"
+e20-p2-n2,20,2,2,D9 00:00–04:00,4,3,1,1.13627,0.139691,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":4,""wins"":3,""losses"":1,""netPct"":0.13969097565863386}}"
+e20-p2-n2,20,2,2,D9 04:00–08:00,5,5,0,99.0,2.266976,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":5,""wins"":5,""losses"":0,""netPct"":2.266976013686283}}"
+e20-p2-n2,20,2,2,D9 08:00–12:00,3,2,1,39.697688,1.754657,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":1.7546573095151208}}"
+e20-p2-n2,20,2,2,D9 12:00–16:00,3,2,1,15.847776,0.202075,"{""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":2,""losses"":1,""netPct"":0.20207549772654457}}"
+e20-p2-n2,20,2,2,D9 16:00–20:00,4,0,4,0.0,-4.16026,"{""TP7 Capitulation SHORT; SL 0.3998% (x0.5); TP 0.7996%; Rapid-120"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.5000000000000001},""TP9 Failed breakout LONG; SL 2.5013% (x2.5); TP 1.0005%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.6602602833469566}}"
+e20-p2-n2,20,2,2,D9 20:00–24:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D10 00:00–04:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D10 04:00–08:00,3,0,3,0.0,-2.7615,"{""TP13 Shock fade SHORT; SL 1.6792% (x1.2); TP 1.3993%; Rapid-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-2.761500131403565}}"
+e20-p2-n2,20,2,2,D10 08:00–12:00,0,0,0,,0,{}
+e20-p2-n2,20,2,2,D10 12:00–16:00,1,0,1,0.0,-0.132734,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.13273351873057246}}"
+e20-p2-n2,20,2,2,D10 16:00–20:00,2,2,0,99.0,1.885939,"{""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":2,""wins"":2,""losses"":0,""netPct"":1.8859387274155575}}"
+e20-p2-n2,20,2,2,D10 20:00–24:00,4,0,4,0.0,-4.24752,"{""TP12 Failed breakout SHORT; SL 3.2484% (x2.5); TP 1.2994%; Steady-120"":{""orders"":3,""wins"":0,""losses"":3,""netPct"":-3.544624208565234},""TP12 Capitulation SHORT; SL 3.2484% (x2.5); TP 1.2994%; Rolling-45"":{""orders"":1,""wins"":0,""losses"":1,""netPct"":-0.7028955162904647}}"

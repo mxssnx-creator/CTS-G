@@ -106,8 +106,19 @@ def overlay_test() -> None:
     x01 = json.load(open(os.path.join(DIR, "overlay-bingx-x01.json")))
     x02 = json.load(open(os.path.join(DIR, "overlay-bingx-x02.json")))
     rec("isolation-lanes", True, "Gx01 vs Gx02 CID")
-    rec("x01-current-symbol-book", bool(x01.get("symbolsAll")) and int(x01.get("symbolCap") or 0) == 120 and abs(float(x01.get("volumeFactor") or 0) - 0.05) < 1e-9,
+    rec("x01-current-symbol-book", bool(x01.get("symbolsAll")) and int(x01.get("symbolCap") or 0) == 100 and abs(float(x01.get("volumeFactor") or 0) - 0.05) < 1e-9,
         f"all={x01.get('symbolsAll')} cap={x01.get('symbolCap')} volumeFactor={x01.get('volumeFactor')}")
+    rec("x01-thin-sl-ratios-and-tp1-4-base-caps",
+        x01.get("setMinStep") == 1 and x01.get("tpStepMin") == 1 and x01.get("setSlMinRatio") == 0
+        and all(r in (x01.get("setSlRatios") or []) for r in (0.1, 0.15, 0.2))
+        and x01.get("baseMinPfByStep") == {"1": 0.8, "2": 0.83, "3": 0.86, "4": 0.9},
+        f"minStep={x01.get('setMinStep')} tpStepMin={x01.get('tpStepMin')} slMin={x01.get('setSlMinRatio')} ratios={x01.get('setSlRatios')} baseCaps={x01.get('baseMinPfByStep')}")
+    end = x01.get("execEnd") or {}
+    end_lanes = len(end.get("windows") or ()) * len(end.get("pause") or ()) * len(end.get("next") or ())
+    rec("x01-exec-end-150-configurable-lanes-default-off", x01.get("execAllSets") is True and end.get("enabled") is False
+        and end.get("windows") == list(range(1, 7)) and end.get("pause") == list(range(1, 6))
+        and end.get("next") == list(range(1, 6)) and end_lanes == 150,
+        f"execAllSets={x01.get('execAllSets')} enabled={end.get('enabled')} windows={end.get('windows')} pause={end.get('pause')} next={end.get('next')} lanes={end_lanes}")
     rec("x01-multi", int(x01.get("maxOpen") or 0) == 0, f"maxOpen={x01.get('maxOpen')} perGroup={x01.get('maxPerGroup')}")
     rec("x01-block-cap", int(x01.get("blockMaxStack") or 0) == 6, str(x01.get("blockMaxStack")))
     rec("x01-dca-unlim", int(x01.get("dcaMaxSteps") or 0) == 0, str(x01.get("dcaMaxSteps")))

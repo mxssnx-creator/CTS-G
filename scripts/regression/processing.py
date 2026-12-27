@@ -37,7 +37,9 @@ def every_set_processed_full_grid():
     b.replay_all(now=T0)
     p = b.progress
     unscored = [st.id for st in b.by_idx if st.last_error or st.gate_n < 0]
-    ok = p.phase == "ready" and p.ready and p.sets_done == len(b.by_idx) == 1406 and not unscored and p.errors == 0
+    # x01's expanded 0.10 / 0.15 / 0.20 Set SL ratios add 22 configurations
+    # to this shipped-grid fixture; every one must be scored on the full pass.
+    ok = p.phase == "ready" and p.ready and p.sets_done == len(b.by_idx) == 1428 and not unscored and p.errors == 0
     return ok, f"phase={p.phase} sets={len(b.by_idx)} sets_done={p.sets_done} unscored={len(unscored)} errors={p.errors}"
 
 

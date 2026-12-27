@@ -133,10 +133,12 @@ def signals(data):
     return events
 
 
-def bounds(step, ratio, *, side=1, cost=COST, exit_fee=0.0):
-    if exit_fee:
-        tp = (step / 1000 + cost + exit_fee) / (1 - side * exit_fee)
-        stop_floor = CFG["minStop"] - COST + cost + exit_fee
+def bounds(step, ratio, *, side=1, cost=COST, exit_fee=0.0, tp_exit_fee=None, stop_exit_fee=None):
+    tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+    stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+    if cost or tp_exit_fee:
+        tp = (step / 1000 + cost + tp_exit_fee) / (1 - side * tp_exit_fee)
+        stop_floor = CFG["minStop"] - COST + cost + stop_exit_fee
     else:
         tp = step / 1000 + COST
         stop_floor = CFG["minStop"]
@@ -156,9 +158,9 @@ class Grid:
             raise ValueError("Period length")
         i, d = ct.c_int, ct.c_double
         self.bars = (d * len(raw)).from_buffer(raw)
-        self.call = ct.CDLL(str(lib)).screen_fees
+        self.call = ct.CDLL(str(lib)).screen_fee_tiers
         ints, doubles = ct.POINTER(i), ct.POINTER(d)
-        self.call.argtypes = [doubles, i, i, ints, i, i, d, d, d, d, ints, i, doubles, i, d]
+        self.call.argtypes = [doubles, i, i, ints, i, i, d, d, d, d, d, d, d, ints, i, doubles, i, d]
         self.call.restype = None
         specs = [x for path in PATHS.values() for stage in path for x in stage]
         self.paths = (i * len(specs))(*specs)
@@ -168,8 +170,28 @@ class Grid:
         values = array("i", (x for e in events for x in e))
         self.buffer = (ct.c_int * len(values)).from_buffer(values)
 
-    def evaluate(self, side, step, ratio, hold, *, cost=COST, exit_fee=0.0):
-        tp, sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)
+    def evaluate(
+        self,
+        side,
+        step,
+        ratio,
+        hold,
+        *,
+        cost=COST,
+        exit_fee=0.0,
+        tp_exit_fee=None,
+        stop_exit_fee=None,
+        time_exit_fee=None,
+        minimum_pf=None,
+        stage_margin=0.05,
+    ):
+        tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+        stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+        time_exit_fee = exit_fee if time_exit_fee is None else time_exit_fee
+        tp, sl = bounds(
+            step, ratio, side=side, cost=cost, exit_fee=exit_fee,
+            tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee
+        )
         self.call(
             self.bars,
             self.symbols,
@@ -180,12 +202,15 @@ class Grid:
             tp,
             sl,
             cost,
-            floor(step),
+            tp_exit_fee,
+            stop_exit_fee,
+            time_exit_fee,
+            floor(step) if minimum_pf is None else minimum_pf,
             self.paths,
             len(PATHS),
             self.out,
             hold,
-            exit_fee,
+            stage_margin,
         )
         for k, path in enumerate(PATHS):
             stages = []
@@ -195,21 +220,43 @@ class Grid:
             yield path, stages
 
 
-def replay(bars, events, key, *, cost=COST, exit_fee=0.0):
+def replay(
+    bars,
+    events,
+    key,
+    *,
+    cost=COST,
+    exit_fee=0.0,
+    tp_exit_fee=None,
+    stop_exit_fee=None,
+    time_exit_fee=None,
+    minimum_pf=None,
+    stage_margin=0.05,
+):
     name, side, step, ratio, hold, path = key
-    tp, sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)
+    tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+    stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+    time_exit_fee = exit_fee if time_exit_fee is None else time_exit_fee
+    tp, sl = bounds(
+        step, ratio, side=side, cost=cost, exit_fee=exit_fee,
+        tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee
+    )
     busy = {}
     tape = []
     for entry, sym in events:
         if entry <= busy.get(sym, -1):
             continue
-        end, net, reason = settle(bars[sym], entry, side, tp, sl, hold, cost=cost, exit_fee=exit_fee)
+        end, net, reason = settle(
+            bars[sym], entry, side, tp, sl, hold, cost=cost, exit_fee=exit_fee,
+            tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee, time_exit_fee=time_exit_fee
+        )
         busy[sym] = end
         tape.append([entry, end, sym, net, reason])
     tape.sort(key=lambda x: (x[1], x[2]))
     stages = [stats([r[3] for r in tape])]
     for k, spec in enumerate(PATHS[path]):
-        tape = advance(tape, spec, floor(step) + 0.05 * k, True)
+        base_floor = floor(step) if minimum_pf is None else float(minimum_pf)
+        tape = advance(tape, spec, base_floor + stage_margin * k, True)
         stages.append(stats([r[3] for r in tape]))
     return stages, tape
 
@@ -245,26 +292,50 @@ def evaluate_month(
     signal_names=NAMES,
     ratios=None,
     holds=None,
+    tp_exit_fee=None,
+    stop_exit_fee=None,
+    time_exit_fee=None,
+    train_days=15,
+    test_days=12,
+    train_start_day=1,
+    max_per_step=None,
+    build_portfolios=True,
+    min_pf_by_step=None,
+    stage_margin=0.05,
 ):
+    tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+    stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+    time_exit_fee = exit_fee if time_exit_fee is None else time_exit_fee
     if steps is None:
         steps = CFG["steps"]
     if ratios is None:
         ratios = CFG["ratios"]
     if holds is None:
         holds = CFG["holds"]
-    grid = Grid(train, 15, lib)
+    max_per_step = CFG["maxPerStep"] if max_per_step is None else int(max_per_step)
+    min_pf_by_step = {} if min_pf_by_step is None else {int(k): float(v) for k, v in min_pf_by_step.items()}
+    if train_days <= 0 or test_days <= 0 or train_start_day < 0:
+        raise ValueError("Training and test windows must have positive lengths and a nonnegative start day")
+    grid = Grid(train, train_days, lib)
     rows = defaultdict(list)
     for i, side in product(range(len(signal_names)), (-1, 1)):
-        entries = split(events[i, side], 1440, 15)
+        entries = split(events[i, side], train_start_day * 1440, train_days)
         grid.entries(entries)
         for step, hold in product(steps, holds):
             seen = set()
             for ratio in ratios:
-                sl = bounds(step, ratio, side=side, cost=cost, exit_fee=exit_fee)[1]
+                sl = bounds(
+                    step, ratio, side=side, cost=cost, exit_fee=exit_fee,
+                    tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee
+                )[1]
                 if sl in seen:
                     continue
                 seen.add(sl)
-                for path, stages in grid.evaluate(side, step, ratio, hold, cost=cost, exit_fee=exit_fee):
+                for path, stages in grid.evaluate(
+                    side, step, ratio, hold, cost=cost, exit_fee=exit_fee,
+                    tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee, time_exit_fee=time_exit_fee,
+                    minimum_pf=min_pf_by_step.get(step), stage_margin=stage_margin,
+                ):
                     key = [signal_names[i], side, step, ratio, hold, path]
                     rows[step].append([key, stages])
     report = []
@@ -276,22 +347,34 @@ def evaluate_month(
             return min(2, pf) * min(a[3][0], 200) ** 0.5, pf, a[3][0]
 
         ranked = sorted(gridrows, key=rank, reverse=True)
-        passed = [r for r in ranked if passes(r[1], step)]
+        passed = [
+            r for r in ranked
+            if passes(r[1], step, minimum_pf=min_pf_by_step.get(step), stage_margin=stage_margin)
+        ]
 
         def measure(key, days, bars, ev):
-            stages, tape = replay(bars, ev, key, cost=cost, exit_fee=exit_fee)
+            stages, tape = replay(
+                bars, ev, key, cost=cost, exit_fee=exit_fee,
+                tp_exit_fee=tp_exit_fee, stop_exit_fee=stop_exit_fee, time_exit_fee=time_exit_fee,
+                minimum_pf=min_pf_by_step.get(key[2]), stage_margin=stage_margin,
+            )
             marks = risk(
                 dict(trades=[[a, b, s, 0, v, r] for a, b, s, v, r, *_ in tape], days=days, configs=[key]),
                 bars,
                 cost=cost,
                 exit_fee=exit_fee,
+                tp_exit_fee=tp_exit_fee,
+                stop_exit_fee=stop_exit_fee,
+                time_exit_fee=time_exit_fee,
             )
             return stages, tape, marks
 
         scored = []
         for key, train_stats in passed:
             ev = events[signal_names.index(key[0]), key[1]]
-            stages, tape, marks = measure(key, 15, train, split(ev, 1440, 15))
+            stages, tape, marks = measure(
+                key, train_days, train, split(ev, train_start_day * 1440, train_days)
+            )
             if stages != train_stats:
                 raise ValueError("Training mismatch")
             priority = [
@@ -306,22 +389,44 @@ def evaluate_month(
             if key[0] in {v[0][0] for v in choices}:
                 continue
             ev = events[signal_names.index(key[0]), key[1]]
-            stages, tape, marks = measure(key, 12, test, split(ev, 16 * 1440, 12))
-            choices.append([key, train_stats, stages, passes(stages, step, True), tape, marks, priority])
-            if len(choices) >= CFG["maxPerStep"]:
+            test_start_day = train_start_day + train_days
+            stages, tape, marks = measure(
+                key, test_days, test, split(ev, test_start_day * 1440, test_days)
+            )
+            choices.append([key, train_stats, stages, passes(stages, step, True, min_pf_by_step.get(step), stage_margin), tape, marks, priority])
+            if len(choices) >= max_per_step:
                 break
         report.append([step, len(gridrows), len(passed), ranked[0], choices])
     portfolios = []
-    for policy in ("Lowest TP", "Positive hours", "Micro only"):
-        chosen = [r for s, n, p, b, choices in report for r in choices if policy != "Micro only" or s <= 3]
-        chosen.sort(key=lambda r: ([-r[0][2]] if policy == "Lowest TP" else []) + r[6], reverse=True)
-        configs = [[n, side, step, ratio, f"{path}-{hold}"] for (n, side, step, ratio, hold, path), *_ in chosen]
-        trades = [
-            [a, b, names[sym], i, v, reason] for i, r in enumerate(chosen) for a, b, sym, v, reason, *_ in r[4]
-        ]
-        variants = evaluate(configs, trades, 12, dict(zip(names, test)), floor, cost=cost, exit_fee=exit_fee)
-        portfolios.append([policy, configs, variants])
-    return dict(steps=report, names=names, portfolios=portfolios)
+    if build_portfolios:
+        for policy in ("Lowest TP", "Positive hours", "Micro only"):
+            chosen = [r for s, n, p, b, choices in report for r in choices if policy != "Micro only" or s <= 3]
+            chosen.sort(key=lambda r: ([-r[0][2]] if policy == "Lowest TP" else []) + r[6], reverse=True)
+            configs = [[n, side, step, ratio, f"{path}-{hold}"] for (n, side, step, ratio, hold, path), *_ in chosen]
+            trades = [
+                [a, b, names[sym], i, v, reason] for i, r in enumerate(chosen) for a, b, sym, v, reason, *_ in r[4]
+            ]
+            variants = evaluate(
+                configs,
+                trades,
+                test_days,
+                dict(zip(names, test)),
+                lambda step: min_pf_by_step.get(step, floor(step)),
+                cost=cost,
+                exit_fee=exit_fee,
+                tp_exit_fee=tp_exit_fee,
+                stop_exit_fee=stop_exit_fee,
+                time_exit_fee=time_exit_fee,
+            )
+            portfolios.append([policy, configs, variants])
+    return dict(
+        steps=report,
+        names=names,
+        portfolios=portfolios,
+        train_days=train_days,
+        test_days=test_days,
+        train_start_day=train_start_day,
+    )
 
 
 def follow(job):

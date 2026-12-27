@@ -67,9 +67,26 @@ def signals(rows, start):
                 yield i + 1 - start, k, side
 
 
-def settle(rows, entry, side, tp, sl, hold=240, *, cost=COST, exit_fee=0.0):
-    def net(gross):
-        return gross - (cost + exit_fee * (1 + side * gross))
+def settle(
+    rows,
+    entry,
+    side,
+    tp,
+    sl,
+    hold=240,
+    *,
+    cost=COST,
+    exit_fee=0.0,
+    tp_exit_fee=None,
+    stop_exit_fee=None,
+    time_exit_fee=None,
+):
+    tp_exit_fee = exit_fee if tp_exit_fee is None else tp_exit_fee
+    stop_exit_fee = exit_fee if stop_exit_fee is None else stop_exit_fee
+    time_exit_fee = exit_fee if time_exit_fee is None else time_exit_fee
+
+    def net(gross, fee):
+        return gross - (cost + fee * (1 + side * gross))
 
     price = rows[entry][0]
     end = min(entry + hold - 1, len(rows) - 1)
@@ -78,12 +95,13 @@ def settle(rows, entry, side, tp, sl, hold=240, *, cost=COST, exit_fee=0.0):
         adverse, favorable = (l, h) if side > 0 else (h, l)
         gap = side * (o / price - 1)
         if gap >= tp:
-            return t, net(tp), "TP"
+            return t, net(tp, tp_exit_fee), "TP"
         if side * (adverse / price - 1) <= -sl:
-            return t, net(min(-sl, gap)), "SL"
+            return t, net(min(-sl, gap), stop_exit_fee), "SL"
         if side * (favorable / price - 1) >= tp:
-            return t, net(tp), "TP"
-    return end, net(side * (c / price - 1)), "Time" if end == entry + hold - 1 else "End"
+            return t, net(tp, tp_exit_fee), "TP"
+    reason = "Time" if end == entry + hold - 1 else "End"
+    return end, net(side * (c / price - 1), time_exit_fee), reason
 
 
 def stats(nets):

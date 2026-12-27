@@ -266,9 +266,9 @@ def _sig(b, pred=lambda st: True):
 def tp_ranges_switch_only_their_own_steps():
     """Named TP ranges (Micro 2-3, Minimal 4-6, Short 7-12, Normal 13-20, Long 21-32, Wide 33-50): switching one range off removes exactly its
     base and Exit Sets of the general packs and leaves every other Set (other steps, trailing Sets, Short Range) byte-identical; Wide on adds steps
-    33..50 and nothing else; the default is Micro .. Long (the shipped grid 2..32)."""
+    33..50 and nothing else; this range-only fixture explicitly starts at TP2 (x01 itself starts at TP1)."""
     from position_cost import tp_range_of
-    kw = dict(setStepMax=32, stratShortRange=True)
+    kw = dict(setMinStep=2, setStepMax=32, stratShortRange=True)
     ref = _book(**kw)
     off = _book(tpRanges={"short": False}, **kw)
     wide = _book(tpRanges={"wide": True}, **{**kw, "setStepMax": 50})
@@ -366,10 +366,10 @@ def trailing_ranges_and_an_entrys_thin_trailing_range():
                 f"entry arms {x_arms} (general up to {max(g_arms)}, entry without a trailing range up to {max(p_arms)}); trailing in every pack and direction {every} ({len(cats)} packs)")
 
 
-def long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two():
+def long_and_wide_ranges_stop_at_sl_ratio_one_and_x01_starts_at_step_one():
     """slMaxByRange (owner 2026-11-03): the shipped overlays build no base or Exit Set of the Long or Wide TP range above SL ratio 1.0, every other range
-    and every trailing Set is unchanged, and {} builds every ratio again; the minimum TP step is 2 and step-adapt is off in every shipped overlay (on x02
-    it had raised the minimum to 11), so losing live fills never move it."""
+    and every trailing Set is unchanged, and {} builds every ratio again; x01 starts at TP1, other x01-style overlays at TP2 and x02 at TP5; step-adapt is off
+    in every shipped overlay, so losing live fills never move the minimum."""
     import json as _j, os as _o
     from common import ROOT
     from position_cost import tp_range_of
@@ -383,8 +383,17 @@ def long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two():
     kept_ok = all(c_sig[i] == f_sig[i] for i in c_sig)
     files = [_o.path.join(PULSE, f"overlay-{v}-{c}.json") for v in ("bingx", "bybit") for c in ("x01", "x02")] + \
             [_o.path.join(ROOT, "presets", f) for f in ("secure-minimal.json", "secure-minimal-expanded-research.json")]
-    ship = {_o.path.basename(f): (lambda d: (d.get("slMaxByRange"), d.get("setMinStep"), d.get("setStepAdapt")))(_j.load(open(f))) for f in files}
-    ship_ok = all(v[1:] in ((2, False), (5, False) if n == "overlay-bingx-x02.json" else (2, False)) and v[0] in ({"long": 1.0, "wide": 1.0}, {"long": 0.8, "wide": 0.8}, {"long": 1.4, "wide": 1.4}) for n, v in ship.items())   # x01 / x02: the 0.8 SL ceiling (owner 2026-11-13), 1.4 (owner 2026-11-14)
+    ship = {_o.path.basename(f): (lambda d: (d.get("slMaxByRange"), d.get("setMinStep"), d.get("tpStepMin"), d.get("setStepAdapt")))(_j.load(open(f))) for f in files}
+    step_defaults = {
+        "overlay-bingx-x01.json": (1, 1), "overlay-bingx-x02.json": (5, 5),
+        "overlay-bybit-x01.json": (2, 5), "overlay-bybit-x02.json": (2, 5),
+        "secure-minimal.json": (2, 0), "secure-minimal-expanded-research.json": (2, None),
+    }
+    ship_ok = all(
+        v[1:] == (*step_defaults[n], False)
+        and v[0] in ({"long": 1.0, "wide": 1.0}, {"long": 0.8, "wide": 0.8}, {"long": 1.4, "wide": 1.4})
+        for n, v in ship.items()
+    )  # the x01 overlay now sets both minimum-step controls to TP1; other overlays retain their published policies.
     plain = SetBook()
     plain.load({"histEnabled": True})
     eng_ok = plain.step_adapt is False and plain.sl_max_by_range == {"long": 1.0, "wide": 1.0} and plain.min_step == 1
@@ -460,9 +469,15 @@ def x01_runs_the_full_grid_the_replay_measured_best():
     # owner 2026-11-15 ("update min step defaults to make profit", live x02: TP Sets from 2.6 % PF 1.04 on 92 closes, all 0.77 on 264): the general packs' TP Sets start at
     # tpStepMin 26, then 5 (owner 2026-11-15 later, "set min step to 5"), and the trailing arms at trailStepMin 12 (1.2 %); every pack still runs, the trailing stops keep their reference step
     gen = [st.step for st in base if st.pack in ("general", "indications", "trend", "reversion", "flow", "multi", "breakout")]
-    ok = (all_packs <= {st.pack for st in b.by_idx} and gen and min(gen) == 5 and b.tp_step_min == 5 and b.trail_step_min == 12
+    ok = (all_packs <= {st.pack for st in b.by_idx} and gen and min(gen) == 1 and b.tp_step_min == 1 and b.trail_step_min == 12
           and locks and b.trail_min_lock == 0.0 and b._trail_mid_step() == 17)
-    return ok, f"x01 {len(b.by_idx)} Sets, lowest general TP step {min(gen) if gen else None}, trailing reference step {b._trail_mid_step()}, packs {sorted({st.pack for st in b.by_idx})[:8]}, micro Sets {any(st.kind != 'trail' and st.step <= 3 for st in b.by_idx)}, SL ratios {len(ratios)}, smallest trailing lock {min(locks):.2f}, Normal-range Sets {sum(1 for st in base if 13 <= st.step <= 20)}"
+    low_steps = {(st.step, round(st.sl_ratio, 2)) for st in base if st.pack == "general" and st.kind == "base"}
+    distinct_low = [ratio for ratio in b.sl_ratios if 0.25 <= ratio <= 1.4]
+    cost_floor_duplicates = [ratio for ratio in b.sl_ratios if ratio < 0.25]
+    low_grid_ok = (all((step, ratio) in low_steps for step in range(1, 5) for ratio in distinct_low)
+                   and not any((step, ratio) in low_steps for step in range(1, 5) for ratio in cost_floor_duplicates))
+    ok = ok and low_grid_ok
+    return ok, f"x01 {len(b.by_idx)} Sets, lowest general TP step {min(gen) if gen else None}, TP1-4 global ratio cells {low_grid_ok}, trailing reference step {b._trail_mid_step()}, packs {sorted({st.pack for st in b.by_idx})[:8]}, micro Sets {any(st.kind != 'trail' and st.step <= 3 for st in b.by_idx)}, SL ratios {len(ratios)}, smallest trailing lock {min(locks):.2f}, Normal-range Sets {sum(1 for st in base if 13 <= st.step <= 20)}"
 
 
 CHECKS = [
@@ -494,7 +509,7 @@ CHECKS = [
     ("grid.low-sl-ratios-build-only-distinct-stops", low_sl_ratios_build_only_distinct_stops),
     ("grid.trailing-families-are-their-own-sets", trailing_families_are_their_own_sets),
     ("grid.trailing-ranges-and-an-entrys-thin-trailing-range", trailing_ranges_and_an_entrys_thin_trailing_range),
-    ("grid.long-and-wide-ranges-stop-at-sl-ratio-one-and-the-minimum-step-stays-two", long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two),
+    ("grid.long-and-wide-ranges-stop-at-sl-ratio-one-and-x01-starts-at-step-one", long_and_wide_ranges_stop_at_sl_ratio_one_and_x01_starts_at_step_one),
     ("grid.exit-sets-switch-per-pack", exit_sets_switch_per_pack),
     ("grid.shipped-overlays-switch-off-the-indications-exit-sets", shipped_overlays_switch_off_the_indications_exit_sets),
 ]

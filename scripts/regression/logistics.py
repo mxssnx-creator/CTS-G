@@ -16,7 +16,7 @@ from common import PULSE, ROOT, Skip, git, overlay
 X01 = os.path.join(PULSE, "overlay-bingx-x01.json")
 X02 = os.path.join(PULSE, "overlay-bingx-x02.json")
 CONFIG_MODEL = os.path.join(ROOT, "src", "lib", "config-model.ts")
-PIN_WANT = "014d9573f509a090d2aa60fe1eafb9687ad5b900"
+PIN_WANT = "23f131ef19f5116a5a5e705a9e3362b2b918fe9f"
 PIN_BASE = "b3a9ff3c60c72864ac5558f488d7e6991bb31d76"
 RESTORE_PATCH = os.path.join(ROOT, "restore", "pulse_trader.py.patch")
 
@@ -31,6 +31,8 @@ def overlays_share_grid_contract():
                 "setMaxDdtHours": 24}   # owner 2026-10-29: drawdown time 24 h
         if path == X02:            # x02 demo defaults (commit 182bab8): minimum TP step 5, minimum trailing arm 7
             want = {**want, "setMinStep": 5, "trailMinStep": 7}
+        else:
+            want = {**want, "setMinStep": 1}  # owner 2026-12-27: process the lowest TP steps on x01
         bad = {k: ov.get(k) for k, v in want.items() if ov.get(k) != v}
         ok_all = ok_all and not bad
         detail.append(f"{os.path.basename(path)}:{'ok' if not bad else bad}")
@@ -67,6 +69,8 @@ def desk_defaults_equal_shipped_overlay():
     drift = []
     checked = []
     for key in DESK_SHARED_NUMERIC:
+        if key in DESK_DEFAULT_EXCEPTIONS:
+            continue
         m = re.search(r"\b" + key + r":\s*(-?[0-9.]+)", block)
         if not m or key not in shipped:
             continue
@@ -101,7 +105,11 @@ def _ts_default(raw):
 # A desk default that differs from the shipped overlay on purpose. Each one names its decision.
 DESK_DEFAULT_EXCEPTIONS = {
     "symbolsAll": "decision H (answered): the desk pre-load matches the engine absent default (non-wild); the shipped files set true",
-    "symbolCap": "x01 uses 30 symbols by owner request; the shared desk default remains 50",
+    "symbolCap": "x01 uses 100 symbols by owner request; the shared desk default remains 50",
+    "setMinStep": "x01 starts at TP step 1 by owner request; the shared desk default remains 2",
+    "tpStepMin": "x01 starts at TP step 1 by owner request; the shared desk default remains 2",
+    "setSlMinRatio": "x01 enables thin SL ratios from 0.10; other connections retain the 0.50 default",
+    "baseMinPfByStep": "x01 uses Base-only TP 1–4 caps; the shared desk default is empty",
     # owner decision 2026-10-28, x01 only: minimum order size and the drawdown halt off; the desk default keeps the
     # balance-based size and the 18 % halt for every other connection
     "targetNotional": "x01 runs the minimum order size (0.2, raised to the venue minimum); desk default 2.15",

@@ -1,0 +1,19 @@
+family,step,screened,training_passes,diagnostic_signal,diagnostic_side,selected_configs,test_stage_passes
+CTS-G active indications,1,2496,0,Flow burst,SHORT,0,0
+CTS-G active indications,2,3120,0,Range exhaustion,LONG,0,0
+CTS-G active indications,3,3120,0,Range exhaustion,LONG,0,0
+CTS-G active indications,4,3120,0,Trend reset,SHORT,0,0
+CTS-G active indications,5,3120,1,Trend reset,SHORT,1,0
+CTS-G active indications,6,3120,3,Failed breakout,SHORT,1,0
+CTS-G active indications,7,3120,6,Failed breakout,SHORT,2,0
+CTS-G active indications,8,3120,6,Absorption,LONG,2,0
+CTS-G active indications,9,3120,11,Absorption,LONG,5,0
+CTS-G active indications,10,3120,13,Absorption,LONG,4,3
+CTS-G active indications,11,3120,7,Absorption,LONG,3,1
+CTS-G active indications,12,3120,10,Absorption,LONG,5,3
+CTS-G active indications,13,3120,16,Wick trap,LONG,6,3
+CTS-G active indications,14,3120,14,Range exhaustion,LONG,6,2
+CTS-G active indications,15,3120,20,Range exhaustion,LONG,5,3
+Stable-03 Micro,1,1872,0,micro-rsi2@1m:fade,LONG,0,0
+Stable-03 Micro,2,2304,0,micro-rsi2@1m:fade,LONG,0,0
+Stable-03 Micro,3,2304,0,micro-rsi3@1m:fade,LONG,0,0

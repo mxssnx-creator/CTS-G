@@ -1,0 +1,1 @@
+month,signal,side,step,sl_ratio,hold,path,train_exec_orders,train_exec_pf,test_main_orders,test_main_pf,test_real_orders,test_real_pf,test_exec_orders,test_exec_pf,test_net,positive,negative,flat,marked_dd,passed

@@ -115,7 +115,7 @@ def the_event_driven_gate_equals_judging_every_set_every_cycle():
             with open(os.path.join(d, name + ".json"), "w") as f:
                 json.dump([[int((T0 + i * 60) * 1000), *bar] for i, bar in enumerate(synth_bars(7 + k, 1500, vol=.002))], f)
         patch = {"holdEnabled": False, "histLookbackBars": 480, "histLookbackAuto": False, "setStepAdapt": False,
-                 "setMinStep": 4, "setStepMax": 6, "setSlRatios": [1], "stratTrailing": False, "stratSignals": False, "stratShortRange": False,
+                 "minPfRatio": 0, "setMinStep": 4, "setStepMax": 6, "setSlRatios": [1], "stratTrailing": False, "stratSignals": False, "stratShortRange": False,
                  "stratTrend": False, "stratBreakout": False, "stratReversion": False, "stratFlow": False, "stratMulti": False, "exitIgnoreTp": False}
         out = tempfile.mkdtemp(dir=d)
         def start(tag, *extra):
@@ -139,9 +139,9 @@ def the_event_driven_gate_equals_judging_every_set_every_cycle():
                     walk(p, q, f"{path}[{i}]")
             elif isinstance(x, float) and isinstance(y, float):
                 if abs(x - y) > 1e-9 * max(1.0, abs(x)):       # the two add the same terms in another order
-                    bad.append(path)
+                    bad.append((path, x, y))
             elif x != y:
-                bad.append(path)
+                bad.append((path, x, y))
         walk(fast, full)
         walk(fast, forked, "forked")
         judged = sum(r["evaluated"] for r in full["stage_evaluations"] if r["dimension"] == "all")

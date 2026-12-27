@@ -23,5 +23,5 @@ test("Range floors, manual mode and missing-direction evidence remain explicit",
   assert.equal(rows.find(r=>r.step===7&&r.side===1)?.source,"Manual");
   assert.equal(rows.find(r=>r.step===35&&r.side===1)?.evidence, undefined);
   const manual=stepPfRows({...overlay,minPfStepAuto:false,minPfByRange:{}},[evidence(7,1,1.8)]);
-  assert.equal(manual.find(r=>r.step===7&&r.side===1)?.used,1.14);
+  assert.equal(manual.find(r=>r.step===7&&r.side===1)?.used,1.21);
 });

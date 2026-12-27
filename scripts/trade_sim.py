@@ -53,7 +53,10 @@ sys.path.insert(0, os.path.join(HERE, "..", "server", "pulse"))
 
 
 def pf(gp, gl):
-    if gl > 0:
+    # Event-driven and forked gate reducers can leave a sub-roundoff residue
+    # after adding and removing the same window. It is not a measured loss; do
+    # not turn a no-loss sample into a huge finite PF based on that residue.
+    if gl > 1e-15:
         return round(gp / gl, 3)
     return 99.0 if gp > 0 else None
 

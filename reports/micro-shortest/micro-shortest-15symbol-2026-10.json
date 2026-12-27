@@ -1,0 +1,885 @@
+{
+  "protocol": {
+    "month": "2026-10",
+    "symbols": [
+      "AAVEUSDT",
+      "ADAUSDT",
+      "AVAXUSDT",
+      "BCHUSDT",
+      "BNBUSDT",
+      "BTCUSDT",
+      "DOGEUSDT",
+      "DOTUSDT",
+      "ETHUSDT",
+      "LINKUSDT",
+      "LTCUSDT",
+      "NEARUSDT",
+      "SOLUSDT",
+      "SUIUSDT",
+      "XRPUSDT"
+    ],
+    "symbolCount": 15,
+    "warmupDays": 10,
+    "trainingDays": 10,
+    "holdoutDays": 10,
+    "fees": {
+      "entryTakerBps": 5,
+      "tpExitTakerBps": 5,
+      "stopExitTakerBps": 5,
+      "timeExitTakerBps": 5,
+      "slippageBpsPerLeg": 0
+    },
+    "sourceNames": [
+      "mbrk_n5_t1",
+      "mbrkv_n5_t1",
+      "brkfollow_n5_t1",
+      "thrust_n5_t1",
+      "ignite_n5_t1",
+      "mbrk_n5_t1@T5",
+      "mbrk_n5_t1@B5",
+      "mbrk_n5_t1@T5@B5",
+      "ignite_n5_t1@T5",
+      "trend_n6_t1@B5"
+    ],
+    "tpSteps": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "baseMinPfByStep": {
+      "1": 0.8,
+      "2": 0.83,
+      "3": 0.86,
+      "4": 0.9
+    },
+    "factorSweep": [
+      3.0
+    ],
+    "factorDefault": 3.0,
+    "holdoutMaxDrawdownPct": 20.0,
+    "slRatiosSwept": [
+      0.1,
+      0.2,
+      0.5,
+      1.0
+    ],
+    "holdsSweptMinutes": [
+      5,
+      15,
+      30
+    ],
+    "selection": "factor-specific training selection; holdout read only after selection",
+    "researchBoundary": "This screen uses the shared Fast/Pulse/Steady/Rolling research windows, not the live SetBook lane configurations. It cannot alone authorize a production default.",
+    "archiveSha256": {
+      "AAVEUSDT-1m-2026-10.zip": "b1a09c2a39d645fa4c05c1e5f108b3d4560c3c613d86edb158cb6c03f27c49b5",
+      "ADAUSDT-1m-2026-10.zip": "354763961f44bb32ba768f43f62832238c1b6894fae940bf373da76fd4465d8c",
+      "AVAXUSDT-1m-2026-10.zip": "e4f6014b3955f34bb6312dcc7d0d9ea5487335d350a304da9c7dc9ed7a732a73",
+      "BCHUSDT-1m-2026-10.zip": "72dc22c3efedfe101b4405c60590b4a6a7e62e58de09d16758d97be8520c1775",
+      "BNBUSDT-1m-2026-10.zip": "d580a0679729ca1c3decd176696eee73767a524202c62d1cf932298be0ccb357",
+      "BTCUSDT-1m-2026-10.zip": "da3ed73cd4316854f48567321752ddc53f976cc37c9ef1fa57c1230eb0e17fec",
+      "DOGEUSDT-1m-2026-10.zip": "e86ee894adf0a6de2469617ff0f1729355c7fecef03d321c3d733b3983775c65",
+      "DOTUSDT-1m-2026-10.zip": "28a9b76720937a4372cb330c4143f3f34cc8cd7216837c664090ef87eebb84f4",
+      "ETHUSDT-1m-2026-10.zip": "41cd347fd1ed1875a3ba78e245e377626dcd68528f742ba7a72694158967e26f",
+      "LINKUSDT-1m-2026-10.zip": "ada37e6ac2311abb94fa35e7ff871fe83626f6b97692be4e33bb31ecf2260ca8",
+      "LTCUSDT-1m-2026-10.zip": "3e578543f4e91de30ba19231c9ec25c71ce80b6e864beba568fff18755591820",
+      "NEARUSDT-1m-2026-10.zip": "64f1c13f5b420ed237c587f9f85b0343de3ef7dd2867365b04498b9cf7255f75",
+      "SOLUSDT-1m-2026-10.zip": "76ac841e8d854299b8329eca08b530ac10d1135a25206e38deffcb2a2180cd08",
+      "SUIUSDT-1m-2026-10.zip": "0014d5ce723403121e3664fc3733fa7547a266fbb580383b7fb768def9d15763",
+      "XRPUSDT-1m-2026-10.zip": "568d485c03f3a5367e60b828af890a4be5018764926d0651a26291b93e718f65"
+    },
+    "elapsedSeconds": 260.93,
+    "factorInference": "Factor 3.0 was measured directly; no training candidate passed, so no holdout config was available.",
+    "factor3MinPfByTpStep": {
+      "1": {
+        "Base": 0.8,
+        "Main": 1.033,
+        "Real": 1.0363,
+        "Exec": 1.0399
+      },
+      "2": {
+        "Base": 0.83,
+        "Main": 1.066,
+        "Real": 1.0726,
+        "Exec": 1.0799
+      },
+      "3": {
+        "Base": 0.86,
+        "Main": 1.099,
+        "Real": 1.1089,
+        "Exec": 1.1198
+      },
+      "4": {
+        "Base": 0.9,
+        "Main": 1.132,
+        "Real": 1.1452,
+        "Exec": 1.1597
+      },
+      "5": {
+        "Base": 1.15,
+        "Main": 1.165,
+        "Real": 1.1815,
+        "Exec": 1.1997
+      },
+      "6": {
+        "Base": 1.18,
+        "Main": 1.198,
+        "Real": 1.2178,
+        "Exec": 1.2396
+      },
+      "7": {
+        "Base": 1.21,
+        "Main": 1.231,
+        "Real": 1.2541,
+        "Exec": 1.2795
+      },
+      "8": {
+        "Base": 1.24,
+        "Main": 1.264,
+        "Real": 1.2904,
+        "Exec": 1.3194
+      },
+      "9": {
+        "Base": 1.27,
+        "Main": 1.297,
+        "Real": 1.3267,
+        "Exec": 1.3594
+      },
+      "10": {
+        "Base": 1.3,
+        "Main": 1.33,
+        "Real": 1.363,
+        "Exec": 1.3993
+      },
+      "11": {
+        "Base": 1.33,
+        "Main": 1.363,
+        "Real": 1.3993,
+        "Exec": 1.4392
+      },
+      "12": {
+        "Base": 1.36,
+        "Main": 1.396,
+        "Real": 1.4356,
+        "Exec": 1.4792
+      },
+      "13": {
+        "Base": 1.39,
+        "Main": 1.429,
+        "Real": 1.4719,
+        "Exec": 1.5191
+      },
+      "14": {
+        "Base": 1.42,
+        "Main": 1.462,
+        "Real": 1.5082,
+        "Exec": 1.559
+      },
+      "15": {
+        "Base": 1.45,
+        "Main": 1.495,
+        "Real": 1.5445,
+        "Exec": 1.5989
+      }
+    }
+  },
+  "factorRows": [
+    {
+      "factor": 3.0,
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0
+        }
+      }
+    }
+  ],
+  "factor3ValidatedConfigs": [],
+  "fourHourRows": [
+    {
+      "day": 1,
+      "bucket": 0,
+      "utcRange": "D1 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 1,
+      "utcRange": "D1 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 2,
+      "utcRange": "D1 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 3,
+      "utcRange": "D1 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 4,
+      "utcRange": "D1 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 1,
+      "bucket": 5,
+      "utcRange": "D1 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 6,
+      "utcRange": "D2 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 7,
+      "utcRange": "D2 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 8,
+      "utcRange": "D2 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 9,
+      "utcRange": "D2 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 10,
+      "utcRange": "D2 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 2,
+      "bucket": 11,
+      "utcRange": "D2 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 12,
+      "utcRange": "D3 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 13,
+      "utcRange": "D3 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 14,
+      "utcRange": "D3 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 15,
+      "utcRange": "D3 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 16,
+      "utcRange": "D3 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 3,
+      "bucket": 17,
+      "utcRange": "D3 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 18,
+      "utcRange": "D4 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 19,
+      "utcRange": "D4 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 20,
+      "utcRange": "D4 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 21,
+      "utcRange": "D4 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 22,
+      "utcRange": "D4 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 4,
+      "bucket": 23,
+      "utcRange": "D4 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 24,
+      "utcRange": "D5 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 25,
+      "utcRange": "D5 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 26,
+      "utcRange": "D5 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 27,
+      "utcRange": "D5 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 28,
+      "utcRange": "D5 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 5,
+      "bucket": 29,
+      "utcRange": "D5 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 30,
+      "utcRange": "D6 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 31,
+      "utcRange": "D6 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 32,
+      "utcRange": "D6 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 33,
+      "utcRange": "D6 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 34,
+      "utcRange": "D6 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 6,
+      "bucket": 35,
+      "utcRange": "D6 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 36,
+      "utcRange": "D7 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 37,
+      "utcRange": "D7 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 38,
+      "utcRange": "D7 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 39,
+      "utcRange": "D7 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 40,
+      "utcRange": "D7 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 7,
+      "bucket": 41,
+      "utcRange": "D7 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 42,
+      "utcRange": "D8 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 43,
+      "utcRange": "D8 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 44,
+      "utcRange": "D8 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 45,
+      "utcRange": "D8 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 46,
+      "utcRange": "D8 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 8,
+      "bucket": 47,
+      "utcRange": "D8 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 48,
+      "utcRange": "D9 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 49,
+      "utcRange": "D9 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 50,
+      "utcRange": "D9 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 51,
+      "utcRange": "D9 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 52,
+      "utcRange": "D9 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 9,
+      "bucket": 53,
+      "utcRange": "D9 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 54,
+      "utcRange": "D10 00:00\u201304:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 55,
+      "utcRange": "D10 04:00\u201308:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 56,
+      "utcRange": "D10 08:00\u201312:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 57,
+      "utcRange": "D10 12:00\u201316:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 58,
+      "utcRange": "D10 16:00\u201320:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    },
+    {
+      "day": 10,
+      "bucket": 59,
+      "utcRange": "D10 20:00\u201324:00",
+      "orders": null,
+      "wins": null,
+      "losses": null,
+      "pf": null,
+      "netPct": null,
+      "status": "No configuration passed training; holdout not replayed"
+    }
+  ]
+}

@@ -44,9 +44,11 @@ static Tape advance(const Tape &in, const int *spec, double floor) {
     return out;
 }
 
-extern "C" void screen_fees(const double *bars, int symbols, int days, const int *events,
-                       int count, int side, double tp, double sl, double cost, double floor,
-                       const int *paths, int num, double *out, int hold, double exit_fee) {
+extern "C" void screen_fee_tiers(const double *bars, int symbols, int days, const int *events,
+                            int count, int side, double tp, double sl, double entry_fee,
+                            double tp_exit_fee, double stop_exit_fee, double time_exit_fee,
+                            double floor, const int *paths, int num, double *out, int hold,
+                            double stage_margin) {
     int length=days*1440;
     std::vector<int> busy(symbols,-1);
     Tape base;
@@ -57,18 +59,21 @@ extern "C" void screen_fees(const double *bars, int symbols, int days, const int
         double price=rows[entry*4];
         int end=std::min(length-1,entry+hold-1);
         double gross=side*(rows[end*4+3]/price-1);
+        double exit_fee=time_exit_fee;
         for(int t=entry;t<=end;t++) {
             auto bar=rows+t*4;
             double gap=side*(bar[0]/price-1);
-            if(gap>=tp) gross=tp;
-            else if(side*(bar[side>0?2:1]/price-1)<=-sl) gross=std::min(-sl,gap);
-            else if(side*(bar[side>0?1:2]/price-1)>=tp) gross=tp;
+            if(gap>=tp) { gross=tp; exit_fee=tp_exit_fee; }
+            else if(side*(bar[side>0?2:1]/price-1)<=-sl) {
+                gross=std::min(-sl,gap); exit_fee=stop_exit_fee;
+            }
+            else if(side*(bar[side>0?1:2]/price-1)>=tp) { gross=tp; exit_fee=tp_exit_fee; }
             else continue;
             end=t;
             break;
         }
         busy[sym]=end;
-        base.push_back({entry,end,sym,gross-(cost+exit_fee*(1+side*gross))});
+        base.push_back({entry,end,sym,gross-(entry_fee+exit_fee*(1+side*gross))});
     }
     std::sort(base.begin(),base.end(),[](auto a,auto b){
         return std::tie(a.exit,a.sym)<std::tie(b.exit,b.sym);
@@ -77,10 +82,17 @@ extern "C" void screen_fees(const double *bars, int symbols, int days, const int
         score(base,out); out+=4;
         Tape tape;
         for(int level=0;level<3;level++,paths+=3,out+=4) {
-            tape=advance(level?tape:base,paths,floor+level*.05);
+            tape=advance(level?tape:base,paths,floor+level*stage_margin);
             score(tape,out);
         }
     }
+}
+
+extern "C" void screen_fees(const double *bars, int symbols, int days, const int *events,
+                       int count, int side, double tp, double sl, double cost, double floor,
+                       const int *paths, int num, double *out, int hold, double exit_fee) {
+    screen_fee_tiers(bars, symbols, days, events, count, side, tp, sl, cost, exit_fee,
+                     exit_fee, exit_fee, floor, paths, num, out, hold, .05);
 }
 
 extern "C" void screen_hold(const double *bars, int symbols, int days, const int *events,

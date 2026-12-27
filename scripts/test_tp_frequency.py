@@ -8,6 +8,8 @@ from pathlib import Path
 from tp_frequency import CFG, Grid, NAMES, PATHS, ROOT, bounds, replay, signals
 from postbase_study import settle
 from tp_2_4_study import events as coordinated_events
+from cts_lanes import passes
+from stable03_micro_study import candle_offsets
 
 
 class FrequencyTests(unittest.TestCase):
@@ -50,6 +52,13 @@ class FrequencyTests(unittest.TestCase):
                         for path, result in results.items():
                             key = [NAMES[0], side, step, ratio, hold, path]
                             self.assertEqual(replay(bars, events, key, cost=cost, exit_fee=exit_fee)[0], result)
+                    if step <= 3:
+                        low_floor = 1.01 + (step - 1) * 0.01
+                        result = dict(grid.evaluate(side, step, ratio, hold, minimum_pf=low_floor, stage_margin=0.02))
+                        for path, stages in result.items():
+                            key = [NAMES[0], side, step, ratio, hold, path]
+                            expected, _ = replay(bars, events, key, minimum_pf=low_floor, stage_margin=0.02)
+                            self.assertEqual(stages, expected)
 
     def test_commission_uses_fill_notional_for_both_sides(self):
         for side in (-1, 1):
@@ -63,12 +72,76 @@ class FrequencyTests(unittest.TestCase):
             self.assertEqual(tag, "SL")
             self.assertAlmostEqual(loss, -0.01 - 0.0005 - 0.0005 * (1 - side * 0.01))
 
+    def test_passive_target_and_taker_stop_fee_tiers_match_native_replay(self):
+        rng = random.Random(812)
+        bars = []
+        for _ in range(3):
+            series = []
+            price = 100.0
+            for _ in range(1440):
+                opening = price
+                close = opening * (1 + rng.uniform(-0.0025, 0.0025))
+                high = max(opening, close) * (1 + rng.random() * 0.002)
+                low = min(opening, close) * (1 - rng.random() * 0.002)
+                series.append((opening, high, low, close, 1, 1))
+                price = close
+            bars.append(series)
+        events = [(i, s) for i in range(0, 1440, 11) for s in range(3)]
+        fee_tiers = dict(cost=0.0005, tp_exit_fee=0.0002, stop_exit_fee=0.0004, time_exit_fee=0.0008)
+        with tempfile.TemporaryDirectory() as work:
+            lib = Path(work) / "test.so"
+            subprocess.run(
+                [
+                    "g++",
+                    "-std=c++17",
+                    "-O3",
+                    "-shared",
+                    "-fPIC",
+                    "-ffp-contract=off",
+                    ROOT / "scripts/cts_screen.cpp",
+                    "-o",
+                    lib,
+                ],
+                check=True,
+            )
+            grid = Grid(bars, 1, lib)
+            grid.entries(events)
+            for side in (-1, 1):
+                for step in (1, 2, 4):
+                    key = [NAMES[0], side, step, 1.0, 45, "Pulse"]
+                    native = dict(grid.evaluate(side, step, 1.0, 45, **fee_tiers))
+                    python, _ = replay(bars, events, key, **fee_tiers)
+                    self.assertEqual(native["Pulse"], python)
+
+    def test_passive_target_fee_solves_net_tp_distance(self):
+        for side in (-1, 1):
+            tp, _ = bounds(2, 1.0, side=side, cost=0.0005, tp_exit_fee=0.0002, stop_exit_fee=0.0005)
+            row = (100, 100 + 101 * tp, 100 - 101 * tp, 100)
+            _, net, reason = settle(
+                [row], 0, side, tp, 1.0, hold=1, cost=0.0005, tp_exit_fee=0.0002, stop_exit_fee=0.0005
+            )
+            self.assertEqual(reason, "TP")
+            self.assertAlmostEqual(net, 0.002, places=12)
+
     def test_distance_and_hold(self):
         self.assertEqual(bounds(1, 0.5), bounds(1, 1))
         self.assertAlmostEqual(bounds(15, 1.8)[1], 0.0162 * 1.8)
         bars = [(100, 100, 100, 100)] * 240
         for hold in [12, 45, 120, 240]:
             self.assertEqual(settle(bars, 0, 1, 0.01, 0.01, hold)[0], hold - 1)
+
+    def test_micro_gate_floor_and_stage_margin_are_independent(self):
+        stages = [[100, 1.2, 1.0, 55], [100, 1.03, 1.0, 51], [50, 1.05, 0.5, 28], [20, 1.07, 0.2, 11]]
+        self.assertTrue(passes(stages, 1, minimum_pf=1.01, stage_margin=0.02))
+        self.assertFalse(passes(stages, 1, minimum_pf=1.01, stage_margin=0.05))
+
+    def test_stable03_micro_signal_times_remain_candle_offsets(self):
+        epoch_minute = 30_000_000
+        source = {(0, 1): [(9, 2), (1449, 0)]}
+        got = candle_offsets(source)
+        self.assertEqual(got, source)
+        self.assertLess(got[(0, 1)][0][0], 10)
+        self.assertNotEqual(got[(0, 1)][0][0], 9 - epoch_minute)
 
     def test_future_candles_cannot_change_entries(self):
         rng = random.Random(1)

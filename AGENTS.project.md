@@ -6,18 +6,32 @@ all losses. See `docs/verification/block-postbase-20261109.md` for the Block
 floor, partial-fill, fees, notional weighting, lane and fixed-target repairs.
 The 52-case offline sensitivity did not establish a profitable Block preset.
 
-The owner's latest requested x01 settings (2026-11-09) are **80 symbols**
-(`symbolCap: 80`), the **lowest volume factor** (currently `volumeFactor: 0.05`),
-and a **3 USD test account**, with Micro qualification required first. These
-supersede the 2026-11-08 request for 120 symbols and factor 1. They record the
-owner's preference, not an active account balance or a verified running instance.
+The owner's latest requested x01 settings (2026-12-27) are **100 symbols**
+(`symbolCap: 100`) and the **lowest volume factor** (`volumeFactor: 0.05`).
+They supersede the earlier 80-symbol and 120-symbol requests. They record the
+owner's preference, not an active account balance or a verified running
+instance.
+The requested x01 TP grid starts at step 1 (`setMinStep` and `tpStepMin`) and includes thin Set SL ratios 0.10,
+0.15 and 0.20. Base-stage PF caps for TP steps 1–4 are 0.80, 0.83, 0.86 and
+0.90; those caps do not carry into Main, Real or Exec. They are configuration
+choices, not evidence that these steps are profitable.
+The systemwide per-TP minimum-PF factor defaults to 3.0 and accepts 1.0–10.0
+in 0.2 increments. Each floor scales with the TP distance; the same factor
+steers Auto toward a stated balance between PF and admitted-order coverage.
+x01 defines all 150 End / Pause / Next combinations (six End windows × five
+Pause values × five Next values) for each Exec Set, but ships them disabled.
+The 10-day-selection / 20-day-holdout paper runs did not select a lane that
+passed its holdout gate in both the 15-symbol October and 30-symbol November
+samples. Enable only after independent evidence supports it. When enabled,
+each open lane counts as an independent order and contributes volume, so
+aggregate exposure must be checked separately from unique signal count.
 Research tests must distinguish nominal sizing from exchange minimum lots;
 minimum-volume settings alone do not cap notional after venue rounding.
 
-The later request lowers Micro qualification while remaining positive: the
-explicit Micro TP-range default is `minPfByRange.micro: 1.01`. It applies across
-the stage windows when per-step qualification is enabled. This requested
-threshold does not establish profitable subsequent executions.
+The explicit Micro TP-range default remains `minPfByRange.micro: 1.01` for
+later-stage and execution evaluation when per-step qualification is enabled.
+The TP 1–4 Base caps above are separate and may admit Base Sets with PF below
+1.0; post-Base validations and executed results must be reported independently.
 
 Read `CLAUDE.md` for the project's execution, stage, accounting and history
 contracts. Distinguish simulations and paper-stage figures from confirmed

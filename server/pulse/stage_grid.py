@@ -28,8 +28,8 @@ BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
-LAST = tuple(range(1, 11))        # the newest results a window may ask for on their own (owner 2026-12-25: 1-10, was 1-5)
-LAST_DEFAULT = LAST[:5]           # without a list of its own: all ten would be sixteen times the paths of the 1-minute grid
+LAST = tuple(range(0, 11))        # 0 = no Last block; 1-10 are the newest results a window may ask for on their own
+LAST_DEFAULT = tuple(range(1, 6)) # keep the previous default; zero is opt-in as an explicit disabled block
 SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
 BLOCK_NAMES = ("long", "short", "last")
@@ -68,6 +68,32 @@ class StageOptions(NamedTuple):
     short_modes: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class StageOptions:
+    long_modes: tuple[str, ...]
+    long_values: tuple[int, ...]
+    short_positive: tuple[int, ...]
+    short_negative: tuple[int, ...]
+    last_positive: tuple[int, ...]
+    last_negative: tuple[int, ...]
+
+    @property
+    def shorts(self) -> tuple[int, ...]:
+        return tuple(sorted(set(self.short_positive) | set(self.short_negative)))
+
+    @property
+    def lasts(self) -> tuple[int, ...]:
+        return tuple(sorted(set(self.last_positive) | set(self.last_negative)))
+
+    @property
+    def short_modes(self) -> tuple[str, ...]:
+        return tuple(mode for mode, values in (("positive", self.short_positive), ("negative", self.short_negative)) if values)
+
+    @property
+    def last_modes(self) -> tuple[str, ...]:
+        return tuple(mode for mode, values in (("positive", self.last_positive), ("negative", self.last_negative)) if values)
+
+
 @dataclass(frozen=True)
 class StageGrid:
     longs: tuple[int, ...]
@@ -95,6 +121,19 @@ class StageGrid:
                 raise ValueError(f"Invalid {key} choices in stageLastN")
             return tuple(sorted(values))
 
+        def mode_counts(config, key, default):
+            """Independent count set for one sign; zero means that block is off."""
+            values = config.get(key, default)
+            if not isinstance(values, (tuple, list)) or any(type(n) is not int or n < 0 or n > 50 for n in values) or len(set(values)) != len(values):
+                raise ValueError(f"Invalid {key} choices in stageLastN")
+            return tuple(sorted(values))
+
+        def long_values(config, stage):
+            values = config.get("long")
+            if not isinstance(values, (tuple, list)) or not values or any(type(n) is not int or not 1 <= n <= 50 for n in values) or len(set(values)) != len(values):
+                raise ValueError(f"Invalid stageLastN.{stage}.long choices")
+            return tuple(sorted(values))
+
         def modes(config, key, defaults, stage):
             values = config.get(key, defaults)
             if not isinstance(values, (list, tuple)) or not values or any(
@@ -107,31 +146,79 @@ class StageGrid:
         for stage in STAGES:
             config = raw.get(stage, {})
             is_base = stage == "base"
-            if not isinstance(config, dict) or set(config) - {"short", "last", "lastModes", "shortModes", "long" if is_base else "longModes"}:
+            allowed = {"short", "last", "lastModes", "shortModes", "shortPositive", "shortNegative", "lastPositive", "lastNegative"}
+            allowed.add("long" if is_base else "longModes")
+            if not is_base:
+                allowed.add("long")
+            if not isinstance(config, dict) or set(config) - allowed:
                 raise ValueError(f"Invalid stageLastN.{stage} options")
             if is_base:
                 longs = counts(config, "long", BASE_LONG)
-            long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
-            if is_base:
-                shorts = counts(config, "short", BASE_SHORT, BASE_SHORT_DEFAULT)
-            elif stage == "exec":
-                # The terminal short block is the owner's explicit final gate.
-                # Keep the broader supported menu for custom policies, but use
-                # only Short-20 when an enabled grid has no saved choice.
-                shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
+            if is_base or "long" not in config:
+                long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
+                own_longs = ()
             else:
-                shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
-            short_modes = modes(config, "shortModes", SIGN_MODES, stage)
-            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST, LAST_DEFAULT),
-                                       modes(config, "lastModes", SIGN_MODES, stage), short_modes))
+                if "longModes" in config:
+                    raise ValueError(f"stageLastN.{stage} cannot combine long and longModes")
+                long_modes, own_longs = (), long_values(config, stage)
+
+            split_short = any(key in config for key in ("shortPositive", "shortNegative"))
+            split_last = any(key in config for key in ("lastPositive", "lastNegative"))
+            if split_short and ("short" in config or "shortModes" in config):
+                raise ValueError(f"stageLastN.{stage} cannot combine split and shared short settings")
+            if split_last and ("last" in config or "lastModes" in config):
+                raise ValueError(f"stageLastN.{stage} cannot combine split and shared Last settings")
+
+            if split_short:
+                short_pos = mode_counts(config, "shortPositive", ())
+                short_neg = mode_counts(config, "shortNegative", ())
+            else:
+                if is_base:
+                    shorts = counts(config, "short", BASE_SHORT, BASE_SHORT_DEFAULT)
+                elif stage == "exec":
+                    # The terminal short block is the owner's explicit final gate.
+                    # Keep the broader supported menu for custom policies, but use
+                    # only Short-20 when an enabled grid has no saved choice.
+                    shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
+                else:
+                    shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
+                shared_modes = modes(config, "shortModes", SIGN_MODES, stage)
+                short_pos = shorts if "positive" in shared_modes else ()
+                short_neg = shorts if "negative" in shared_modes else ()
+
+            if split_last:
+                last_pos = mode_counts(config, "lastPositive", ())
+                last_neg = mode_counts(config, "lastNegative", ())
+            else:
+                lasts = counts(config, "last", LAST, LAST_DEFAULT)
+                shared_modes = modes(config, "lastModes", SIGN_MODES, stage)
+                last_pos = lasts if "positive" in shared_modes else ()
+                last_neg = lasts if "negative" in shared_modes else ()
+            if not short_pos and not short_neg:
+                raise ValueError(f"stageLastN.{stage} needs at least one short window")
+            if not last_pos and not last_neg:
+                raise ValueError(f"stageLastN.{stage} needs at least one Last window")
+            stages.append(StageOptions(long_modes, own_longs, short_pos, short_neg, last_pos, last_neg))
         return cls(longs, tuple(stages))
 
     @lru_cache(maxsize=128)
     def windows(self, depth: int, base_long: int) -> tuple[Window, ...]:
-        modes, shorts, lasts, last_modes, short_modes = self.options[depth]
-        longs = self.longs if depth == 0 else tuple(base_long if mode == "inherit" else 0 for mode in modes)
+        option = self.options[depth]
+        if depth == 0:
+            longs = self.longs
+        else:
+            inherited = tuple(base_long if mode == "inherit" else 0 for mode in option.long_modes)
+            longs = tuple(sorted(set((*option.long_values, *inherited))))
+        shorts = tuple((n, mode) for mode, values in (("positive", option.short_positive), ("negative", option.short_negative))
+                       for n in values)
+        lasts = tuple((n, mode) for mode, values in (("positive", option.last_positive), ("negative", option.last_negative))
+                      for n in values)
+        # A zero count disables that block, so its sign does not create another
+        # indistinguishable lane or duplicate volume.
+        shorts = tuple(sorted({(n, "positive" if n == 0 else mode) for n, mode in shorts}))
+        lasts = tuple(sorted({(n, "positive" if n == 0 else mode) for n, mode in lasts}))
         return tuple(Window(long, short, last, last_mode, short_mode)
-                     for long, short, last, last_mode, short_mode in product(longs, shorts, lasts, last_modes, short_modes))
+                     for long, (short, short_mode), (last, last_mode) in product(longs, shorts, lasts))
 
     def capacities(self) -> tuple[int, ...]:
         product_so_far = 1
@@ -198,9 +285,10 @@ class StageGrid:
 
     def settings(self) -> dict:
         return {"enabled": True, **{
-            stage: {"short": option.shorts, "last": option.lasts, "lastModes": option.last_modes, "shortModes": option.short_modes,
-                    **({"long": self.longs} if not option.long_modes else {"longModes": option.long_modes})}
-            for stage, option in zip(STAGES, self.options)
+            stage: {"shortPositive": option.short_positive, "shortNegative": option.short_negative,
+                    "lastPositive": option.last_positive, "lastNegative": option.last_negative,
+                    **({"long": self.longs} if depth == 0 else ({"long": option.long_values} if option.long_values else {"longModes": option.long_modes}))}
+            for depth, (stage, option) in enumerate(zip(STAGES, self.options))
         }}
 
 

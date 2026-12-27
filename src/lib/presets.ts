@@ -1,4 +1,5 @@
 import { defaultOverlay, PF_TYPE_DEFAULTS, type PulseOverlay } from "./config-model.ts";
+import { stageGridOf } from "./stage-grid.ts";
 
 /** A conservative starting configuration, not a guarantee of trading results or realized loss. */
 export function secureMinimalPreset(): PulseOverlay {
@@ -52,6 +53,13 @@ export function secureMinimalPreset(): PulseOverlay {
     setMinStep: 2,
     setStepMax: 8,
     setStepAdapt: false,
+    stageLastN: stageGridOf({
+      enabled: true,
+      base: { long: [10, 20, 30, 40, 50], short: [6, 9, 12, 15], last: [1, 2, 3, 4, 5], shortModes: ["positive", "negative"], lastModes: ["positive", "negative"] },
+      main: { short: [4, 8, 12, 16], last: [1, 2, 3, 4, 5], shortModes: ["positive", "negative"], lastModes: ["positive", "negative"], longModes: ["none", "inherit"] },
+      real: { short: [4, 8, 12, 16, 20, 24, 28, 30], last: [1, 2, 3, 4, 5], shortModes: ["positive", "negative"], lastModes: ["positive", "negative"], longModes: ["none", "inherit"] },
+      exec: { short: [20], last: [1, 2, 3, 4, 5], shortModes: ["positive", "negative"], lastModes: ["positive", "negative"], longModes: ["none", "inherit"] },
+    }),
     shortRangeStepMin: 2,
     shortRangeStepMax: 6,
     histLookbackBars: 720,

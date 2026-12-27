@@ -333,7 +333,9 @@ def counts():
 
 @check("lanes-read-closed-orders-only-and-the-kernel-equals-python")
 def causal():
-    rng, lanes = random.Random(11), el.config_of({"enabled": True, "windows": [1, 5, 20], "pause": [0, 1, 4, 8], "next": [1, 2, 8]})
+    # The requested 1-6 last-N x 1-5 Pause x 1-5 Next bank must be usable as
+    # 150 separate lanes in both the native engine and its plain reference.
+    rng, lanes = random.Random(11), el.config_of({"enabled": True, "windows": list(range(1, 7)), "pause": list(range(1, 6)), "next": list(range(1, 6))})
     late = diff = seen = 0
     for _ in range(60):
         e, c, v = _stream(rng, rng.randrange(0, 90))
@@ -349,7 +351,7 @@ def causal():
                 was = k in el.admitted(e, c, v, lane, floor)
                 turned = [x if at < e[k] else -x for at, x in zip(c, v)]             # every result that closes at or after the entry turns
                 late += was != (k in el.admitted(e, c, turned, lane, floor))
-    ok = len(lanes) == 36 and diff == 0 and late == 0 and seen > 100 and not el.config_of({"windows": [5]}) and not el.config_of(None)
+    ok = len(lanes) == 150 and len(set(lanes)) == 150 and diff == 0 and late == 0 and seen > 100 and not el.config_of({"windows": [5]}) and not el.config_of(None)
     return ok, f"{len(lanes)} lanes, {seen} open: kernel and Python differ on {diff} streams; decisions moved by later results {late}; off without the key"
 
 
