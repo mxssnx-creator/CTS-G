@@ -1,0 +1,370 @@
+{
+  "Axis+Block": {
+    "condition": "15m broad rise",
+    "ratio": 0.25,
+    "early": {
+      "standard": {
+        "reference": {
+          "orders": 1000,
+          "reduced": 50,
+          "exposure": 1205.0,
+          "positive": 275,
+          "negative": 233,
+          "zero": 500,
+          "net": -145.857999,
+          "dd": 152.592813,
+          "pf": 0.799803,
+          "worst": -24.141798
+        },
+        "trial": {
+          "orders": 1000,
+          "reduced": 45,
+          "exposure": 1056.6875,
+          "positive": 284,
+          "negative": 224,
+          "zero": 500,
+          "net": -120.042122,
+          "dd": 130.563927,
+          "pf": 0.811451,
+          "worst": -18.723048
+        },
+        "matched": 173,
+        "exposureRatio": 0.876919,
+        "constantScaleDD": 133.81155,
+        "weeklyPositiveDelta": [
+          3,
+          1,
+          1,
+          1,
+          1,
+          2
+        ],
+        "pairedDayInterval": [
+          3.0,
+          16.0
+        ],
+        "rescued": 11,
+        "spoiled": 2,
+        "betterWeeks": 5
+      },
+      "extra5bp": {
+        "reference": {
+          "orders": 1000,
+          "reduced": 49,
+          "exposure": 1205.75,
+          "positive": 272,
+          "negative": 236,
+          "zero": 500,
+          "net": -207.097999,
+          "dd": 213.345313,
+          "pf": 0.726764,
+          "worst": -25.091798
+        },
+        "trial": {
+          "orders": 1000,
+          "reduced": 43,
+          "exposure": 1057.25,
+          "positive": 278,
+          "negative": 230,
+          "zero": 500,
+          "net": -173.151025,
+          "dd": 182.232205,
+          "pf": 0.738438,
+          "worst": -19.541798
+        },
+        "matched": 173,
+        "exposureRatio": 0.87684,
+        "constantScaleDD": 187.069734,
+        "weeklyPositiveDelta": [
+          1,
+          -1,
+          2,
+          1,
+          1,
+          2
+        ],
+        "pairedDayInterval": [
+          0.0,
+          13.0
+        ],
+        "rescued": 11,
+        "spoiled": 5,
+        "betterWeeks": 5
+      }
+    },
+    "later": {
+      "standard": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 43,
+          "exposure": 1431.75,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -1.309617,
+          "dd": 98.469815,
+          "pf": 0.998278,
+          "worst": -13.43004
+        },
+        "trial": {
+          "orders": 1132,
+          "reduced": 40,
+          "exposure": 1236.46875,
+          "positive": 320,
+          "negative": 239,
+          "zero": 449,
+          "net": 7.046442,
+          "dd": 90.041236,
+          "pf": 1.010752,
+          "worst": -13.43004
+        },
+        "matched": 221,
+        "exposureRatio": 0.863607,
+        "constantScaleDD": 85.039182,
+        "weeklyPositiveDelta": [
+          2,
+          2,
+          0,
+          1,
+          0,
+          0
+        ],
+        "pairedDayInterval": [
+          -2.0,
+          12.0
+        ],
+        "rescued": 8,
+        "spoiled": 3,
+        "betterWeeks": 3
+      },
+      "extra5bp": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 42,
+          "exposure": 1432.5,
+          "positive": 312,
+          "negative": 247,
+          "zero": 449,
+          "net": -73.887117,
+          "dd": 126.653983,
+          "pf": 0.906847,
+          "worst": -14.03004
+        },
+        "trial": {
+          "orders": 1132,
+          "reduced": 38,
+          "exposure": 1237.5,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -56.138246,
+          "dd": 112.654674,
+          "pf": 0.917967,
+          "worst": -14.03004
+        },
+        "matched": 221,
+        "exposureRatio": 0.863874,
+        "constantScaleDD": 109.413127,
+        "weeklyPositiveDelta": [
+          1,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "pairedDayInterval": [
+          -3.0,
+          10.0
+        ],
+        "rescued": 6,
+        "spoiled": 3,
+        "betterWeeks": 3
+      }
+    }
+  },
+  "Relate": {
+    "condition": "60m leading in rise",
+    "ratio": 0.25,
+    "early": {
+      "standard": {
+        "reference": {
+          "orders": 1359,
+          "reduced": 63,
+          "exposure": 1388.5,
+          "positive": 315,
+          "negative": 302,
+          "zero": 391,
+          "net": -185.663916,
+          "dd": 195.263335,
+          "pf": 0.773346,
+          "worst": -20.038331
+        },
+        "trial": {
+          "orders": 1359,
+          "reduced": 60,
+          "exposure": 1282.0,
+          "positive": 325,
+          "negative": 292,
+          "zero": 391,
+          "net": -169.835261,
+          "dd": 179.43468,
+          "pf": 0.777629,
+          "worst": -20.038331
+        },
+        "matched": 160,
+        "exposureRatio": 0.923299,
+        "constantScaleDD": 180.286349,
+        "weeklyPositiveDelta": [
+          3,
+          1,
+          2,
+          2,
+          1,
+          1
+        ],
+        "pairedDayInterval": [
+          4.0,
+          17.0
+        ],
+        "rescued": 10,
+        "spoiled": 0,
+        "betterWeeks": 6
+      },
+      "extra5bp": {
+        "reference": {
+          "orders": 1359,
+          "reduced": 60,
+          "exposure": 1390.75,
+          "positive": 304,
+          "negative": 313,
+          "zero": 391,
+          "net": -256.759879,
+          "dd": 265.771798,
+          "pf": 0.700139,
+          "worst": -20.913331
+        },
+        "trial": {
+          "orders": 1359,
+          "reduced": 57,
+          "exposure": 1284.25,
+          "positive": 313,
+          "negative": 304,
+          "zero": 391,
+          "net": -235.606223,
+          "dd": 244.618143,
+          "pf": 0.70488,
+          "worst": -20.913331
+        },
+        "matched": 160,
+        "exposureRatio": 0.923423,
+        "constantScaleDD": 245.419688,
+        "weeklyPositiveDelta": [
+          0,
+          1,
+          2,
+          4,
+          1,
+          1
+        ],
+        "pairedDayInterval": [
+          3.0,
+          16.0
+        ],
+        "rescued": 10,
+        "spoiled": 1,
+        "betterWeeks": 6
+      }
+    },
+    "later": {
+      "standard": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 78,
+          "exposure": 1494.175,
+          "positive": 351,
+          "negative": 283,
+          "zero": 374,
+          "net": 20.027505,
+          "dd": 74.995843,
+          "pf": 1.025582,
+          "worst": -12.95
+        },
+        "trial": {
+          "orders": 1371,
+          "reduced": 75,
+          "exposure": 1334.18125,
+          "positive": 348,
+          "negative": 286,
+          "zero": 374,
+          "net": 26.881685,
+          "dd": 70.148508,
+          "pf": 1.037719,
+          "worst": -12.95
+        },
+        "matched": 205,
+        "exposureRatio": 0.892922,
+        "constantScaleDD": 66.965414,
+        "weeklyPositiveDelta": [
+          0,
+          -2,
+          -1,
+          -1,
+          2,
+          -1
+        ],
+        "pairedDayInterval": [
+          -8.0,
+          2.0
+        ],
+        "rescued": 3,
+        "spoiled": 6,
+        "betterWeeks": 3
+      },
+      "extra5bp": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 76,
+          "exposure": 1495.9,
+          "positive": 341,
+          "negative": 293,
+          "zero": 374,
+          "net": -54.615802,
+          "dd": 103.097521,
+          "pf": 0.933093,
+          "worst": -13.38
+        },
+        "trial": {
+          "orders": 1371,
+          "reduced": 74,
+          "exposure": 1334.93125,
+          "positive": 338,
+          "negative": 296,
+          "zero": 374,
+          "net": -40.817378,
+          "dd": 93.317258,
+          "pf": 0.945069,
+          "worst": -13.38
+        },
+        "matched": 205,
+        "exposureRatio": 0.892393,
+        "constantScaleDD": 92.003545,
+        "weeklyPositiveDelta": [
+          0,
+          -2,
+          -1,
+          -1,
+          2,
+          -1
+        ],
+        "pairedDayInterval": [
+          -8.0,
+          2.0
+        ],
+        "rescued": 3,
+        "spoiled": 6,
+        "betterWeeks": 5
+      }
+    }
+  }
+}
