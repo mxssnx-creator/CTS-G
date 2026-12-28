@@ -5,6 +5,7 @@ import { relateConfigs, type RelateConfig } from "./relate-config.ts";
 import { relationLanesOf, type RelationLanesConfig } from "./relation-lanes.ts";
 import { blockRoundsOf, type BlockRoundsConfig } from "./block-rounds.ts";
 import protectionPolicy from "../../server/pulse/protection-policy.json" with { type: "json" };
+export const DEFAULT_FORCED_SYMBOLS = ["XRP-USDT", "BCH-USDT", "SOL-USDT", "ZEC-USDT", "AAVE-USDT", "BTW-USDT", "SKYAI-USDT", "INJ-USDT", "SUI-USDT", "DOGE-USDT", "ETH-USDT", "WLD-USDT"];
 export const PULSE_SYMBOLS = [
   "SOL-USDT",
   "XRP-USDT",
@@ -283,6 +284,7 @@ export type PulseOverlay = {
   maxPerGroup: number;
   symbolsAll: boolean;
   symbolsDynamic: boolean;
+  forcedSymbols?: string[];
   symbolSort: string;
   symbolCap: number;
   slPct: number;
@@ -559,6 +561,8 @@ export type PulseOverlay = {
   minPfStepAutoTol: number;
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
+  autoMinimalPfFactor: number;
+  axisRecoveryRatio: number;
   minPfAutoOrdersFactor: number;
   /** The lowest floor Auto may choose (1.00 .. 2.00). */
   minPfStepAutoLow: number;
@@ -675,6 +679,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   maxPerGroup: 0,
   symbolsAll: false,
   symbolsDynamic: true,
+  forcedSymbols: [...DEFAULT_FORCED_SYMBOLS],
   symbolSort: "vol1h",
   symbolCap: 50,
   slPct: 0.48,
@@ -912,6 +917,8 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   minPfSetAutoMin: 20,
   minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
+  autoMinimalPfFactor: 1,
+  axisRecoveryRatio: 1.2,
   minPfAutoOrdersFactor: 0,
   minPfStepAutoLow: 1.02,
   minPfStepAutoHigh: 2,
@@ -1219,6 +1226,8 @@ export type CtsSettings = {
   minPfSetAutoMin?: number;
   minPfSetAutoEvery?: number;
   minPfStepAutoTol?: number;
+  autoMinimalPfFactor?: number;
+  axisRecoveryRatio?: number;
   minPfAutoOrdersFactor?: number;
   minPfStepAutoLow?: number;
   minPfStepAutoHigh?: number;
@@ -1861,6 +1870,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
     minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
+    autoMinimalPfFactor: Math.max(.5, Math.min(2, num(live?.autoMinimalPfFactor ?? cts.autoMinimalPfFactor, 1))),
+    axisRecoveryRatio: Math.max(1, Math.min(1.5, num(live?.axisRecoveryRatio ?? cts.axisRecoveryRatio, 1.2))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
     minPfStepAutoLow: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoLow, 1.02) * 100) / 100)),
     minPfStepAutoHigh: Math.max(1, Math.min(2, Math.round(num(cts.minPfStepAutoHigh, 2) * 100) / 100)),
@@ -1958,6 +1969,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   if (live?.symbolsAll != null) out.symbolsAll = bool(live.symbolsAll, out.symbolsAll);
   out.symbolSort = coerceSymbolSort(out.symbolSort ?? live?.symbolSort);
   out.symbolsDynamic = bool(out.symbolsDynamic, true);
+  out.forcedSymbols = Array.isArray(live?.forcedSymbols) ? strList(live.forcedSymbols) : [...DEFAULT_FORCED_SYMBOLS];
   out.symbolCap = Math.max(0, Math.round(num(out.symbolCap, 0)));
   if (out.trailRecalcGive && live?.trailGivePct == null) {
     out.trailGivePct = trailGiveFromArm(out.trailArmPct, out.trailGiveFactor, out.trailGiveMin, out.trailGiveMax);
@@ -2044,6 +2056,8 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
     if (!next.symbols.length) next.symbols = [...PULSE_SYMBOLS];
   }
   next.symbolSort = coerceSymbolSort(next.symbolSort);
+  next.autoMinimalPfFactor = Math.max(.5, Math.min(2, num(next.autoMinimalPfFactor, 1)));
+  next.axisRecoveryRatio = Math.max(1, Math.min(1.5, num(next.axisRecoveryRatio, 1.2)));
   next.symbolsDynamic = next.symbolsDynamic !== false;
   next.symbolCap = Math.max(0, Math.round(Number(next.symbolCap) || 0));
   const steps = Math.max(0, Math.round(Number(next.dcaMaxSteps) || 0));

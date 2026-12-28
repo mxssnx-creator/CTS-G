@@ -2672,6 +2672,7 @@ class SetBook:
         self.step_sl_report: List[Dict[str, Any]] = []
         self.set_floor_auto: Dict[str, float] = {}             # Set id -> its own learned Auto floor (minPfStepAutoScope "set"); absent = the defaults
         self.pf_step_auto_tol = STEP_PF_AUTO_TOL_DEFAULT
+        self.auto_minimal_pf_factor = 1.0
         self.pf_auto_factor = 0.0
         self.step_floor_auto: Dict[Tuple[int, int], float] = {}   # (TP step bucket in 0.1 % units, side) -> the floor the Auto Mode learned (absent: the manual value)
         self.step_floor_report: List[Dict[str, Any]] = []
@@ -2820,7 +2821,7 @@ class SetBook:
                               self.hold_auto_min, self.hold_auto_max,
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
                               self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high,
-                              self.pf_auto_defaults, self.pf_range_floor,
+                              self.pf_auto_defaults, self.pf_range_floor, self.auto_minimal_pf_factor,
                               self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
                               [(st.id, st.tp_pct, self.hold_bars_for(st)) for st in self.by_idx],
                               [self.stage_params(pack) for pack in self.packs]))
@@ -3313,6 +3314,7 @@ class SetBook:
         # minPfSetAutoEvery: a Set's own Auto floor is fitted once it has its minimal samples, then re-fitted only after this many new closed samples (0 = every hour)
         self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
+        self.auto_minimal_pf_factor = max(.5, min(2., float(num(ov, "autoMinimalPfFactor", 1.))))
         self.pf_auto_factor = max(0.0, min(3.0, float(num(ov, "minPfAutoOrdersFactor", 0.0))))   # PF vs admitted orders in the Auto choice (0 = tolerance rule)
         # the lowest floor Auto may choose (minPfStepAutoLow): live x02 2026-11-03 showed Auto at 1.00 for most steps above 1.6 %, under MIN_PF_FLOOR
         self.pf_step_auto_low = max(1.0, min(2.0, float(num(ov, "minPfStepAutoLow", STEP_PF_AUTO_LOW_DEFAULT))))
@@ -5124,7 +5126,7 @@ class SetBook:
         if auto and per_set:
             own = self.set_floor_auto.get(st.id)
             if own is not None:
-                return min(float(own), high), "auto-set"
+                return auto_set_pf.adjusted_floor(own, self.auto_minimal_pf_factor, self.pf_step_auto_low, high), "auto-set"
             if self.stage_grid:
                 return self.grid_auto_fallback(st)
         mine = self.own_manual_floor(st)
@@ -5133,7 +5135,7 @@ class SetBook:
         if auto and not per_set:
             learned = self.step_floor_auto.get((self.auto_step_bucket(st), st.side))
             if learned is not None:
-                return min(float(learned), high), "auto-step"
+                return auto_set_pf.adjusted_floor(learned, self.auto_minimal_pf_factor, self.pf_step_auto_low, high), "auto-step"
         return self.manual_step_floor_for(st), "manual-step"
 
     def grid_auto_fallback(self, st: "SetState") -> Tuple[float, str]:
@@ -5274,7 +5276,7 @@ class SetBook:
         need = max(params.negative_filter["windows"]) if params.negative_filter else 0
         auto = (stage_grid.WindowAuto(self.grid_auto_fallback(st)[0], self.pf_set_auto_min,
                                      tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor,
-                                     self.pf_set_auto_every)
+                                     self.pf_set_auto_every, self.auto_minimal_pf_factor, self.pf_step_auto_low, self.pf_step_auto_high)
                 if self.grid_auto_enabled() else None)
         if st.stage_profile == "stable03":
             prior_risk = risk

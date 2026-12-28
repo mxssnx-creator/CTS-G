@@ -327,8 +327,8 @@ test("DCA auto rungs: fractions of the stop read as the engine reads them, one l
 });
 
 test("individual SL caps keep independent 0.05 increments and ignore invalid steps", () => {
-  const caps = {2: .55, 3: 1.15, 50: 1.4};
-  const source = overlayFromCts(cts({slMaxByStep: {...caps, 1: .9, 51: .8, 4: Infinity}}));
+  const caps = {1: .9, 2: .55, 3: 1.15, 50: 1.4};
+  const source = overlayFromCts(cts({slMaxByStep: {...caps, 0: .9, 51: .8, 4: Infinity}}));
   assert.deepEqual(source.slMaxByStep,caps);
   assert.deepEqual(overlayFromCts(cts(),source).slMaxByStep,caps);
 });
@@ -340,4 +340,16 @@ test("New settings enable parallel profiles and preserve opt-outs", () => {
     assert.deepEqual(overlayFromCts(cts(), syncOverlayFlags(settings)).stageLastN.parallel, []);
   }
   assert.equal(overlayFromCts(cts(), {}).stageLastN.enabled, false);
+});
+
+test("Forced defaults, Axis recovery and Auto Minimal PF Factor survive settings round trips", () => {
+  const x = defaultOverlay();
+  assert.equal(new Set(x.forcedSymbols).size,12);
+  for (const token of ["BCH","XRP","SOL","ZEC"]) assert.ok(x.forcedSymbols?.includes(token+"-USDT"));
+  assert.equal(x.autoMinimalPfFactor,1);
+  assert.equal(x.axisRecoveryRatio,1.2);
+  const updated=syncOverlayFlags(overlayFromCts(cts(),{...x,forcedSymbols:[],axisRecoveryRatio:1.15,autoMinimalPfFactor:1.06}));
+  assert.deepEqual(updated.forcedSymbols,[]);
+  assert.equal(updated.autoMinimalPfFactor,1.06);
+  assert.equal(updated.axisRecoveryRatio,1.15);
 });

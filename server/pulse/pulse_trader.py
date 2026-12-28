@@ -123,6 +123,18 @@ def symbol_rank_key(row: Dict[str, Any], sort: str) -> Tuple[float, float]:
     return (lev, -symbol_metric(row, s))
 
 
+DEFAULT_FORCED_SYMBOLS = ["XRP-USDT", "BCH-USDT", "SOL-USDT", "ZEC-USDT", "AAVE-USDT", "BTW-USDT", "SKYAI-USDT", "INJ-USDT", "SUI-USDT", "DOGE-USDT", "ETH-USDT", "WLD-USDT"]
+
+
+def prioritize_symbols(names, forced):
+    """Only listed and eligible contracts. An empty override disables pinning."""
+    if not isinstance(forced, list) or not forced:
+        return names
+    allowed = set(names)
+    pinned = [s.strip().upper() for s in forced if isinstance(s, str) and s.strip().upper() in allowed]
+    return list(dict.fromkeys(pinned + names))
+
+
 def bootstrap_symbols(names: Sequence[str], open_symbols: Sequence[str], cap: int) -> List[str]:
     """Bound a provisional universe while retaining every symbol with an existing position.
 
@@ -2408,23 +2420,9 @@ class Pulse:
             for s in SYMBOLS:
                 if s not in set(chosen):
                     chosen.append(s)
-        elif cap <= 0:
-            # every ranked name, plus any symbol that still has an open position: a position must keep being managed
-            chosen = list(names) + [s for s in open_syms if s not in set(names)]
         else:
-            chosen = []
-            seen = set()
-            for s in open_syms + names:
-                if s in seen:
-                    continue
-                seen.add(s)
-                chosen.append(s)
-                if len(chosen) >= cap and all(x in seen for x in open_syms):
-                    break
-            for s in open_syms:
-                if s not in seen:
-                    chosen.append(s)
-                    seen.add(s)
+            priority = prioritize_symbols(names, getattr(self, "forced_symbols", DEFAULT_FORCED_SYMBOLS))
+            chosen = bootstrap_symbols(priority, open_syms, cap)
         if not chosen:
             return
         old = list(SYMBOLS)
@@ -4298,6 +4296,9 @@ class Pulse:
                                  getattr(self, "volume_by_pack_kind", {}))*relational_set_factor(getattr(self,"relational_volume_ratios",None),chosen,sym,"axis" if any(ax.enabled for ax in self.coord.axes.values()) else None)
             if exec_lane_id:
                 vm *= exec_axis_vol if core_ok else min(1., exec_axis_vol)
+                if core_ok and any(ax.enabled for ax in self.coord.axes.values()):
+                    vm *= self.executed_core.axis_ratio((chosen.id, exec_lane_id, sym, side),
+                                                        getattr(self, "axis_recovery_ratio", 1.2))
             elif getattr(getattr(self.sets, "axis_sets", None), "enabled", False):
                 vm *= float(self.__dict__.get("axis_vol", {}).get((chosen.id, chosen_lane or "pos"), 1.0))   # the Axis Set's volume ratio to its base Set
             # Block v2 carry (blockCarry, off by default): a Set parent opens at V0 x (1 + the ratios up to the level its relation carries), never above the book
@@ -4406,9 +4407,10 @@ class Pulse:
             identity = {"config": exec_lane_id or chosen.id, "symbol": sym, "side": side,
                         "indication": str(chosen.pack) + ":" + str(chosen.tf),
                         "strategy": str(chosen.kind), "coordination": "Exec" if exec_lane_id else "Main-Real",
-                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane}
+                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane,
+                        "step": self.sets.step_bucket(chosen), "set": chosen.id}
             relate_receipt = relate.decide(identity, time.time(), sl_r, tp_r,
-                qualified=True, base=qty / relate_origin_qty)
+                qualified=True, base=qty / relate_origin_qty, core_qualified=bool(exec_lane_id and core_ok))
             requested = relate_origin_qty * relate_receipt["total"]
             if not core_ok:
                 requested = min(qty, requested)
@@ -5880,7 +5882,9 @@ class Pulse:
         self.strat_general = bool(ov.get("stratGeneral", True))
         self.strat_dca = bool(ov.get("stratDca", ov.get("dcaEnabled", False)))
         self.symbol_sort = coerce_symbol_sort(ov.get("symbolSort") or ov.get("symbolsSort") or "vol1h")
+        self.axis_recovery_ratio = min(1.5, max(1., number(ov.get("axisRecoveryRatio", 1.2)) or 1.))
         self.symbols_dynamic = bool(ov.get("symbolsDynamic", True))
+        self.forced_symbols = ov.get("forcedSymbols", DEFAULT_FORCED_SYMBOLS)
         try:
             self.symbol_cap = max(0, int(ov.get("symbolCap") if ov.get("symbolCap") is not None else 0))
         except Exception:
@@ -5914,6 +5918,8 @@ class Pulse:
                 held = [getattr(p, "symbol", "") for p in self.open.values()]
                 # Before the first ticker response there is no ranked universe.
                 # Do not briefly launch an unbounded wildcard scan in that gap.
+                if self.symbols_dynamic:
+                    names = prioritize_symbols(names, self.forced_symbols)
                 SYMBOLS[:] = bootstrap_symbols(names, held, self.symbol_cap if self.symbols_dynamic else 0)
                 self.contracts.update(extra)
         elif cleaned:
@@ -6183,6 +6189,7 @@ class Pulse:
             "symbolsAll": bool(getattr(self, "overlay_wild", False)),
             "symbolsDynamic": bool(getattr(self, "symbols_dynamic", True)),
             "symbolSort": getattr(self, "symbol_sort", "vol1h"),
+            "forcedSymbols": getattr(self, "forced_symbols", DEFAULT_FORCED_SYMBOLS),
             "symbolCap": int(getattr(self, "symbol_cap", 0) or 0),
         }
 

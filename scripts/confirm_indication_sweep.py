@@ -276,15 +276,15 @@ class PreparedEligibility:
         visible = bisect_left(close, now - params.lookback_s, cutoff, end)
         if end - visible < book.grid_for(st).sample_bounds[0, 0][0]:
             return book.grid_for(st).insufficient(end-visible)
-        bounds = cutoff, end, visible, book.grid_clock_key(params, now, close[visible])
+        bounds = cutoff, end, visible, book.grid_clock_key(params, now, close[visible]), params
         existing = self.verdicts.get(st.idx)
         if existing and existing[0] == bounds:
             return existing[1]
         prepared = self.histories.get(st.idx)
-        if prepared is None or prepared[0] != cutoff:
+        if prepared is None or prepared[0] != (cutoff, params):
             history = book.grid_history(st, closes=close[cutoff:], entries=entry[cutoff:],
                                         nets=[p - tapes.cf for p in gross[cutoff:]], params=params)
-            prepared = cutoff, history
+            prepared = (cutoff, params), history
             self.histories[st.idx] = prepared
         result = first_exec_path(prepared[1], now, whole_tape=True)
         self.verdicts[st.idx] = bounds, result
@@ -346,20 +346,26 @@ def run_case(cases):
                          "closed": len(closed), "open_at_end": opened,
                          "pf": float(gain / loss) if loss else (99.0 if gain > 0 else None),
                          "net_pct": float(sum(closed) * 100)})
+    owners = report["core_by_lane"]
     report["core_results"] = {
+        "executed_owners": len(owners),
+        "qualified_owners": sum(r["passedBoth"] for r in owners),
+        "minimum_closed_per_owner": min((r["closed"] for r in owners), default=0),
         "label": "Core Results · executed, settled positions after Exec",
         "executed_pf": report["pf"],
         "closed_positions": len(trades),
         "minimum_closed_per_independent_set": min((row["closed"] for row in set_rows), default=0),
         "minimum_sample_floor": 20,
-        "all_independent_sets_meet_sample_floor": bool(set_rows) and all(row["closed"] >= 20 for row in set_rows),
+        "all_independent_sets_meet_sample_floor": bool(owners) and all(row["closed"] >= 20 for row in set_rows + owners),
         "sets": set_rows,
     }
     report["stage_checks"] = checked
     report["stage_support"] = {name: 0 for name in STAGES}
     stage_pf = {name: [] for name in STAGES}
     report["stage_samples"] = 0
+    daily_auto = sg.AutoFloors(book,tapes)
     for now in hours[::24]:
+        daily_auto.apply(book,now)
         for st in book.by_idx:
             report["stage_samples"] += 1
             result = sg.grid_at(book, tapes, st, now)

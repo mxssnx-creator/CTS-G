@@ -44,6 +44,11 @@ def step_settlements(sg, book, tapes, hours, trades, *, real_sets=None):
     if not book.stage_grid or hasattr(tapes, 'tape_source'):
         raise ValueError('Entry cohorts require fixed native StageGrid tapes')
     data = Settlements(hours)
+    # Count decisions once per Set/clock even when several symbols enter.
+    # A lane may recur on later clocks. Never treat its repeated tests as orders.
+    active_sets = defaultdict(set)
+    lane_tests = defaultdict(lambda: [0, 0, 0])
+    owners = defaultdict(set)
     end = hours[-1] + 3600
     by_id = {st.id: book.step_bucket(st) for st in book.by_idx}
     # The longest observed duration only bounds the range scan. Future exits
@@ -65,7 +70,15 @@ def step_settlements(sg, book, tapes, hours, trades, *, real_sets=None):
             for i in sorted(indices, key=entries.__getitem__):
                 entry = entries[i]
                 if entry != last:
-                    path = sg.grid_at(book, tapes, st, entry, streams=False).path
+                    result = sg.grid_at(book, tapes, st, entry, streams=False)
+                    path = result.path
+                    for stage, count in zip(sg.STAGES, result.counts):
+                        totals = lane_tests[step, stage]
+                        totals[0] += count.evaluated
+                        totals[1] += count.sample_full
+                        totals[2] += count.qualified
+                    for stage in sg.STAGES[:len(path)]:
+                        active_sets[step, stage].add(st.id)
                     last = entry
                 net = gross[i] - tapes.cf
                 if real_sets is not None and len(path) >= 3:
@@ -76,10 +89,26 @@ def step_settlements(sg, book, tapes, hours, trades, *, real_sets=None):
                 for stage in sg.STAGES[:len(path)]:
                     data.add((step, stage), closes[i], net)
     for row in trades:
-        if hours[0] <= row['t_in'] < end and row['t'] <= end:
-            data.add((by_id[row['set']], 'executed'), row['t'], row['net'])
-    return [data.summary(step, stage) for step in sorted(set(by_id.values()))
-            for stage in (*sg.STAGES, 'executed')]
+        if not row.get('open_at_end') and hours[0] <= row['t_in'] < end and row['t'] <= end:
+            key = by_id[row['set']], 'executed'
+            data.add(key, row['t'], row['net'])
+            active_sets[key].add(row['set'])
+            if row.get('execLaneId'):
+                owners[key].add((row['set'], row['execLaneId'], row['symbol'], row['tr']['dir']))
+    report = []
+    for step in sorted(set(by_id.values())):
+        for stage in (*sg.STAGES, 'executed'):
+            summary = data.summary(step, stage)
+            summary['active_sets'] = len(active_sets[step, stage])
+            if stage == 'executed':
+                summary['distinct_exec_owners'] = len(owners[step, stage])
+            else:
+                reached, full, valid = lane_tests[step, stage]
+                summary.update(lane_checks=reached, full_window_checks=full, valid_checks=valid,
+                               valid_pct_of_full=100*valid/full if full else None)
+            report.append(summary)
+    return report
+
 
 def core_by_lane(trades, real_sets):
     """Report exact executed owners with a separate post-Real Set check."""
@@ -87,6 +116,8 @@ def core_by_lane(trades, real_sets):
     from types import SimpleNamespace
     core = ExecutedCore()
     for i, row in enumerate(trades):
+        if row.get("open_at_end"):
+            continue
         if not row.get("execLaneId"):
             raise ValueError("Missing Exec lane for settled order")
         parent = SimpleNamespace(client_id=i+1, set_id=row["set"], exec_lane_id=row["execLaneId"],

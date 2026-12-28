@@ -12,6 +12,8 @@ class StepSettlementTest(unittest.TestCase):
         trades = [row('a')]*19 + [row('b')]*19
         real = {'s': [42, .20, .15]}
         self.assertFalse(any(x["passedBoth"] for x in core_by_lane(trades, real)))
+        trades.append(dict(row('a'),open_at_end=True))
+        self.assertFalse(any(x["passedBoth"] for x in core_by_lane(trades, real)))
         trades.append(row('a'))
         self.assertEqual([x['lane'] for x in core_by_lane(trades, real) if x['passedBoth']], ['a'])
         self.assertFalse(any(x['passedBoth'] for x in core_by_lane(trades, {'s':[42,.1,.2]})))
@@ -26,7 +28,8 @@ class StepSettlementTest(unittest.TestCase):
         calls = []
         def grid(book, tapes, st, now, streams):
             calls.append(now)
-            return SimpleNamespace(path=('a','b','c','d') if now == 3600 else ('a',))
+            path = ('a','b','c','d') if now == 3600 else ('a',)
+            return SimpleNamespace(path=path,counts=[SimpleNamespace(evaluated=5,sample_full=4,qualified=2) for _ in path])
         sg = SimpleNamespace(AutoFloors=lambda *_: SimpleNamespace(apply=lambda *_: None),
                              grid_at=grid, STAGES=('base','main','real','exec'))
         book = SimpleNamespace(stage_grid=True, step_bucket=lambda st: 4,
@@ -39,6 +42,10 @@ class StepSettlementTest(unittest.TestCase):
         self.assertEqual(calls, [60,120,3600])
         base, main, real, execution, settled = results
         self.assertEqual([r['orders'] for r in results], [4,2,2,2,1])
+        self.assertEqual(base['lane_checks'],15)
+        self.assertEqual(main['lane_checks'],5)
+        self.assertEqual(main['valid_pct_of_full'],50)
+        self.assertEqual(base['active_sets'],1)
         self.assertAlmostEqual(base['pf'], .6)
         self.assertAlmostEqual(base['max_dd_pp'],5.)
         self.assertEqual((base['positive_hours'], base['negative_hours']), (1,1))

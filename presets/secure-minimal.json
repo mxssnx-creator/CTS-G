@@ -1,5 +1,8 @@
 {
   "targetNotional": 2.15,
+  "forcedSymbols": [],
+  "axisRecoveryRatio": 1,
+  "autoMinimalPfFactor": 1,
   "volumeFactor": 1,
   "sizePctOfBalance": 2,
   "strictSizeCap": true,

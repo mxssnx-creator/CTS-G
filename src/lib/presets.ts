@@ -11,6 +11,8 @@ export function secureMinimalPreset(): PulseOverlay {
   }
   return {
     ...defaults,
+    forcedSymbols: [],
+    axisRecoveryRatio: 1,
     ...PF_TYPE_DEFAULTS,
     // the conservative start keeps the earlier packs, no group gate and the wide SL ceiling whatever the desk default is (the desk default follows the x01 instruction of 2026-11-14)
     stratTrend: false,

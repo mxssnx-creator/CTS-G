@@ -7,6 +7,7 @@ export type RelateConfig = {
   trigger: "win" | "every" | "loss";
   /** Active: the first k levels of a run are counted at the base volume, raises start at level k + 1; absent / 0 = off (2026-12-18). */
   active?: number;
+  autoLoss?: boolean;
   /** Only entries of these TP ranges raise and teach the policy; absent = every range (owner 2026-12-18). */
   ranges?: RelateRange[];
   /** The policy's own raised volume must not be in deficit: a deficit pauses its raises until their paper result earned it back (owner 2026-12-18). */
@@ -19,6 +20,12 @@ export const RELATE_RANGES = ["micro", "minimal", "short", "normal", "long", "wi
 export type RelateRange = (typeof RELATE_RANGES)[number];
 export const DEFAULT_RELATE_CONFIG: RelateConfig = { id: "relate-12", enabled: false, steps: 12, ratio: .2,
   mode: "shared", sources: ["config", "symbol"], lastN: 1000, minTrades: 120, minPf: 1.1, maxStack: 2, maxSlRatio: .5, maxLossRun: 0, trigger: "win" };
+
+export const AUTO_LOSS_RELATE: RelateConfig = {
+  ...DEFAULT_RELATE_CONFIG, id: "relate-loss", autoLoss: true, trigger: "loss",
+  sources: ["config"], steps: 5, maxLossRun: 5, minTrades: 200, lastN: 200,
+  maxSlRatio: 1.25, ratio: .4,
+};
 
 /** Invalid policies are refused whole; silently changing a sizing policy would reuse the wrong evidence. */
 export function relateConfigs(raw: unknown): RelateConfig[] {
@@ -55,6 +62,11 @@ export function relateConfigs(raw: unknown): RelateConfig[] {
       if (!c.gate.length) delete c.gate;
     }
     if (c.gatePf !== undefined && c.gatePf !== null && (typeof c.gatePf !== "number" || !Number.isFinite(c.gatePf) || c.gatePf < 1.000001 || c.gatePf > 100)) throw new Error("Invalid Relate gatePf");
+    if (c.autoLoss !== undefined && typeof c.autoLoss !== "boolean") throw new Error("Invalid Relate autoLoss");
+    if (c.autoLoss && (c.trigger !== "loss" || c.sources.some(s => s !== "config") || c.gate?.length || c.guard ||
+      c.minTrades < 200 || c.maxLossRun < 1 || c.maxLossRun > 5 || (c.active ?? 0) >= c.maxLossRun))
+      throw new Error("Auto loss requires the exact config, 200+ samples, 1–5 losses and fewer skipped levels");
+    if (!c.autoLoss) delete c.autoLoss;
     return { ...c, sources: RELATE_SOURCES.filter(s => c.sources.includes(s)) };
   });
 }

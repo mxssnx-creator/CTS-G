@@ -4,7 +4,7 @@ import execIndicationProfiles from "../../presets/exec-indication-profiles.json"
 import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
 import { stepPfRows } from "../lib/step-pf-view.ts";
-import { DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
+import { AUTO_LOSS_RELATE, DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
 import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_LEVEL_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf } from "@/lib/block-rounds";
 import { RELATIONS, RELATION_LABEL, RELATION_MULT_MAX, RELATION_PF_FLOOR, RELATION_RATIO_MAX, RELATION_ROLE, relationLanesOf, relationMultiple } from "@/lib/relation-lanes";
 import { DEFAULT_LAST_N_LANES, WINDOW_GRID_FIELDS, lastNLanes, type LastNLane } from "@/lib/lane-policy";
@@ -55,6 +55,7 @@ import {
   INDICATION_SIGNAL_INTERVALS,
   indicationConfigList,
   MAX_SYMBOLS,
+  DEFAULT_FORCED_SYMBOLS,
   minMode,
   PAUSE_MAX,
   PAUSE_MODES,
@@ -1437,22 +1438,24 @@ function SettingsPage() {
           )}
 
           {section === "block" && (
-            <Card title="Relate strategy" hint="Independent post-Base sizing policies. Twelve winning steps by default; a loss resets its relation. Stops must stay at or below half the TP distance after costs and minimum-distance adjustments.">
+            <Card title="Relate strategy" hint="Auto loss evaluates each Set, symbol, side and lane separately. It requires at least 200 closes and 20 after-loss observations. A sixth consecutive loss blocks increases.">
               {overlay.relateConfigs.map((cfg, index) => {
                 const update = (change: Partial<RelateConfig>) => patch("relateConfigs", overlay.relateConfigs.map((c, i) => i === index ? { ...c, ...change } : c));
                 return <fieldset key={cfg.id} className="mb-5 rounded-xl border border-white/10 p-4">
                   <legend className="px-2 text-sm font-medium">{cfg.id}</legend>
                   <Grid>
                     <Toggle label="Enable policy" on={cfg.enabled} onChange={enabled => update({ enabled })} />
-                    <Num label="Winning steps" value={cfg.steps} min={2} max={15} step={1} onChange={steps => update({ steps })} />
+                    {cfg.autoLoss && <Num label="Active · skip losses" value={cfg.active ?? 0} min={0} max={Math.min(cfg.maxLossRun, cfg.steps) - 1} step={1} onChange={active => update({ active })} />}
+                    <Num label="Maximum consecutive losses" value={cfg.maxLossRun} min={cfg.autoLoss ? (cfg.active ?? 0) + 1 : 0} max={cfg.autoLoss ? 5 : 12} step={1} onChange={maxLossRun => update({ maxLossRun })} />
+                    <Num label={cfg.trigger + " steps"} value={cfg.steps} min={Math.max(2,(cfg.active ?? 0)+1)} max={cfg.autoLoss ? 5 : 15} step={1} onChange={steps => update({ steps })} />
                     <Num label="Increase ratio" value={cfg.ratio} min={.2} max={6} step={.2} onChange={ratio => update({ ratio })} />
-                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={.5} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
+                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={1.25} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
                     <Num label="Policy stack ceiling" value={cfg.maxStack} min={1} max={8} step={.25} hint="Parallel policies share a total 8× ceiling, including Block and DCA." onChange={maxStack => update({ maxStack })} />
                     <Num label="Minimum return PF" value={cfg.minPf} min={1.01} max={10} step={.01} onChange={minPf => update({ minPf })} />
                     <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={1000} step={1} onChange={lastN => update({ lastN })} />
-                    <Num label="Minimum parent closes" value={cfg.minTrades} min={60} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
+                    <Num label="Minimum parent closes" value={cfg.minTrades} min={cfg.autoLoss ? 200 : 5} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
                     <label className="text-sm">Relation combination<select className="mt-1 block w-full rounded border p-2" value={cfg.mode} onChange={e => update({ mode: e.target.value === "additive" ? "additive" : "shared" })}><option value="shared">Shared average</option><option value="additive">Additive</option></select></label>
-                    {RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
+                    {!cfg.autoLoss && RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
                       const sources = on ? [...cfg.sources, source] : cfg.sources.filter(s => s !== source);
                       if (sources.length) update({ sources });
                     }} />)}
@@ -1460,6 +1463,10 @@ function SettingsPage() {
                   {overlay.relateConfigs.length > 1 && <button className="mt-3 text-sm underline" onClick={() => patch("relateConfigs", overlay.relateConfigs.filter((_, i) => i !== index))}>Remove policy</button>}
                 </fieldset>;
               })}
+              <button className="mr-3 rounded border px-3 py-2 text-sm" disabled={overlay.relateConfigs.length >= 12} onClick={() => {
+                let n = 1; while (overlay.relateConfigs.some(c => c.id === `relate-loss-${n}`)) n++;
+                patch("relateConfigs", [...overlay.relateConfigs, { ...structuredClone(AUTO_LOSS_RELATE), id: `relate-loss-${n}` }]);
+              }}>Add Auto loss policy</button>
               <button className="rounded border px-3 py-2 text-sm" disabled={overlay.relateConfigs.length >= 12} onClick={() => {
                 let n = 1; while (overlay.relateConfigs.some(c => c.id === `relate-${n}`)) n++;
                 patch("relateConfigs", [...overlay.relateConfigs, { ...structuredClone(DEFAULT_RELATE_CONFIG), id: `relate-${n}` }]);
@@ -2093,6 +2100,9 @@ function SettingsPage() {
 
           {section === "axes" && (
             <Card title="Coordination · rearrangements · thresholds" hint="CTS Main-stage axes live on pulse">
+              <Num label="Axis recovery volume ratio" value={overlay.axisRecoveryRatio} min={1} max={1.5} step={.05}
+                hint="After one or two losses, requires qualified Core and PF above 1.20 over 20 closes. Three losses reduce size to half. Set 1 to disable."
+                onChange={v => patch("axisRecoveryRatio", v)} />
               <div className="space-y-2">
                 <LiveAxis
                   name="Previous"
@@ -2397,6 +2407,11 @@ function SettingsPage() {
 
           {section === "symbols" && (
             <Card title="Symbols" hint={`Default rank · max leverage then Volatility 1H · cap ${MAX_SYMBOLS > 0 ? MAX_SYMBOLS : "unlimited"}`}>
+              <div className="mb-4 text-sm">
+                <Toggle label="Forced · prioritize in dynamic scan" on={(overlay.forcedSymbols ?? DEFAULT_FORCED_SYMBOLS).length > 0}
+                  onChange={on => patch("forcedSymbols", on ? [...DEFAULT_FORCED_SYMBOLS] : [])} />
+                <p className="mt-1 text-xs opacity-70">{(overlay.forcedSymbols ?? DEFAULT_FORCED_SYMBOLS).join(", ")} · Open positions take priority. Only listed contracts count toward the cap. Entry checks still apply.</p>
+              </div>
               <Toggle
                 label="All USDT-M swaps"
                 on={overlay.symbolsAll || overlay.symbols.includes("*") || overlay.symbols.includes("ALL")}
@@ -2662,6 +2677,9 @@ function PfWindowControls({
         on={byStep && overlay.minPfStepAuto !== false}
         onChange={(v) => patch("minPfStepAuto", v)}
       />
+      <Num label="Auto Minimal PF Factor" value={overlay.autoMinimalPfFactor} min={.5} max={2} step={.01}
+        hint="Multiplies learned PF thresholds within the Auto limits. Manual and warm-up floors stay unchanged. Default 1.00."
+        onChange={v => patch("autoMinimalPfFactor", v)} />
       <Slider
         label="Manual: ratio (floor = 1 + TP% × ratio)"
         value={overlay.minPfStepRatio}

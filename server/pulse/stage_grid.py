@@ -293,6 +293,9 @@ class WindowAuto(NamedTuple):
     tolerance: float
     orders_factor: float
     refit_every: int = 0     # minPfSetAutoEvery: 0 = re-fit every hour; above 0 = only after this many new closed orders of the Set
+    factor: float = 1.
+    low: float = 1.
+    high: float = math.inf
 
 
 @dataclass(slots=True)
@@ -502,7 +505,7 @@ class _Tape:
                 prefix = self.learned_floors[("prefix", stop)] = hashlib.blake2b(array("q", self.ids[:stop]).tobytes(), digest_size=16).digest()
             if self.admitted is not None:
                 prefix = hashlib.blake2b(prefix + array("d", self.admitted[:stop]).tobytes(), digest_size=16).digest()
-            key = size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback
+            key = size, offset, kind, self.owner.floor_offset, prefix, first, stop, fallback, policy
             cached = self.owner.floor_cache.get(key)
             if cached is not None:
                 self.owner.floor_cache.move_to_end(key)
@@ -526,7 +529,7 @@ class _Tape:
                     pairs.append((gain / loss if loss > 0 else math.inf, self.values[i]))
         fit = auto_set_pf.fit(pairs, policy.minimum, fallback, policy.candidates, policy.tolerance,
                               policy.orders_factor)
-        floor = fallback if fit is None else fit
+        floor = fallback if fit is None else auto_set_pf.adjusted_floor(fit, policy.factor, policy.low, policy.high)
         if self.owner.floor_cache is not None:
             self.owner.floor_cache[key] = floor
             self.owner.floor_cache.move_to_end(key)

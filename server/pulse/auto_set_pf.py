@@ -6,6 +6,11 @@ import math
 from array import array
 from typing import Iterable, Iterator, Sequence
 
+def adjusted_floor(learned, factor, low, high):
+    """Apply the multiplier once, exclusively to an actual learned PF."""
+    return min(high, max(low, float(learned) * factor))
+
+
 TRAINING_HOURS = 48
 REFIT_SECONDS = 3600
 DEFAULT_MIN_ADMITTED = 20

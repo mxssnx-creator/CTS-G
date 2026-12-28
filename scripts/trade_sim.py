@@ -565,7 +565,9 @@ def main() -> int:
             pickle.dump(dict(fingerprint=manifest, overlay=overlay, hours=run_hours, rows=rows,
                              axis='overlay' if a.axis_current else 'off'), stream)
     from exec_core import annotate_executions
-    annotate_executions(r for r in rows if "net" in r)
+    axis_high = float(overlay.get("axisRecoveryRatio", 1.2)) if a.axis_current and any(
+        overlay.get("axis" + mode + "Enabled", mode == "Prev") for mode in ("Prev","Last","Cont","Pause")) else 1.
+    annotate_executions((r for r in rows if "net" in r), axis_high=axis_high)
     trades = [r for r in rows if "net" in r and lo <= r["t_in"] < hi]
     open_at_end = [r for r in rows if r.get("open_at_end") and lo <= r["t_in"] < hi]
     by_id = {st.id: st for st in book.by_idx}
