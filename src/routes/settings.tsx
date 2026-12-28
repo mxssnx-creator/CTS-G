@@ -3042,7 +3042,7 @@ function IndicationConfigEditor({
   );
 }
 
-type RoundsAutoRow = { symbol?: string; set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
+type RoundsAutoRow = { waiting?: boolean; effectiveLevel?: number; symbol?: string; set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
 
 /** The live Auto verdict of every block count (execution.blockRounds.auto from the engine): which counts raise now, on what evidence. */
 function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
@@ -3061,7 +3061,8 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
             <th className="pb-2 font-medium">Results</th>
             <th className="pb-2 font-medium">PF of its raises</th>
             <th className="pb-2 font-medium">Decided by</th>
-            <th className="pb-2 font-medium">Raises now</th>
+            <th className="pb-2 font-medium">Eligible</th>
+            <th className="pb-2 font-medium">Block status</th>
             <th className="pb-2 font-medium">Ratio</th>
           </tr>
         </thead>
@@ -3075,6 +3076,7 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
               <td className="py-1">{r.results && r.pf != null ? r.pf.toFixed(3) : "—"}</td>
               <td className="py-1">{r.source}</td>
               <td className={`py-1 ${r.raises ? "text-fg" : "text-muted"}`}>{r.raises ? "yes" : "no"}</td>
+              <td className="py-1">{r.waiting ? "Waiting for closes" : r.effectiveLevel == null ? "—" : r.raises && r.effectiveLevel > 0 && r.ratio > 0 ? `Level ${r.effectiveLevel}` : "Base volume"}</td>
               <td className="py-1">{r.ratio.toFixed(2)}</td>
             </tr>
           ))}

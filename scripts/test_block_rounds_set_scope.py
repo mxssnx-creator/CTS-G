@@ -77,6 +77,30 @@ class BlockSetScope(unittest.TestCase):
                 self.assertEqual(state(btc,2)['seq'],2)
                 self.assertEqual(state(btc,1)['seq'],2)
 
+    def test_restart_waits_only_for_unsettled_full_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self.config('overall')
+            path = str(Path(td) / 'rounds.json')
+            book = RoundsBook(path, cfg)
+            btc = keys('same')
+            book.opened('a', btc)
+            book.opened('b', btc)
+            book.closed('b', -1)
+            book.save()
+            restored = RoundsBook(path, cfg)
+            restored.opened('c', btc)
+            restored.opened('d', keys('same', symbol='ETH-USDT'))
+            def waiting():
+                return {(r['symbol'], r['count']) for r in restored.snapshot()['auto'] if r['waiting']}
+            self.assertEqual(waiting(), {('BTC-USDT', 1), ('BTC-USDT', 2),
+                                         ('BTC-USDT', 3), ('ETH-USDT', 1)})
+            restored.closed('a', -1)
+            self.assertEqual(waiting(), {('BTC-USDT', 3), ('ETH-USDT', 1)})
+            self.assertEqual(restored.ask(btc)[0], 2.5)
+            restored.closed('c', 4)
+            self.assertEqual(waiting(), {('ETH-USDT', 1)})
+            self.assertEqual(restored.ask(btc)[0], 2.5)
+
     def test_partial_delivery_allocates_only_received_extra(self):
         book = RoundsBook(cfg=self.config())
         key = keys('one')

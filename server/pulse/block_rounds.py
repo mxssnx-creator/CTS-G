@@ -408,10 +408,12 @@ class RoundsBook:
             a["raisedNow"] += 1 if g["level"] > 0 else 0
             a["pausedNow"] += 1 if g["pause"] > 0 else 0
             auto_total += 1
-            shown = auto_active if g["level"] > 0 else auto_idle
+            waiting = self._waiting(rel, key, int(n), gid, g)
+            shown = auto_active if g["level"] > 0 or waiting else auto_idle
             if len(shown) < limit:
                 shown.append({"set": set_id, "lane": lane, "side": side, "symbol": symbol, "policy": policy, "relation": rel, "key": relation_key,
-                              "count": int(n), **self.auto_verdict(rel, key, int(n))})
+                              "count": int(n), "waiting": waiting, "effectiveLevel": self._raise_level(g, int(n)),
+                              **self.auto_verdict(rel, key, int(n))})
             if g["level"] > 0 or g["pause"] > 0 or g["open"]:
                 rows.append({"set": set_id, "lane": lane, "side": side, "symbol": symbol, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "net": round(g["net"], 6), "pause": g["pause"],
                              "blocks": int(g.get("blocks", 0)), "openBlocks": len(g["open"]), "skippedOpen": g.get("skippedOpen", 0), "deficitBlocks": g.get("deficitBlocks", 0), "effectiveLevel": self._raise_level(g, int(n)), "last": g.get("last", [])[-3:]})
