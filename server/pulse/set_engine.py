@@ -373,9 +373,9 @@ def clamp_step(v: Any, lo: int = STEP_MIN, hi: int = STEP_MAX) -> int:
 
 
 def step_tp_pct(step: int, cost_pct: float = 0.0) -> float:
-    """TP fraction of a TP step: step x TP_UNIT_PCT of price (step 3 = 0.3 %), whatever PositionCost is (owner 2026-11-02; it was step x PositionCost).
-    The lane never sits under TP_MIN_COSTS x PositionCost (lane_fracs); cost_pct is kept for callers and does not move the step."""
-    return clamp_step(step) * TP_UNIT_PCT / 100.0
+    """Gross target fraction, including one modeled round-trip cost."""
+    return cost_as_frac(cost_pct) + clamp_step(step) * TP_UNIT_PCT / 100.0
+
 
 
 def finite(v: Any, fallback: float = 0.0) -> float:
@@ -1489,6 +1489,7 @@ class SetState:
     trail_give: float
     stage_profile: str = field(default="primary", kw_only=True)
     source_idx: int = field(default=-1, kw_only=True)
+    distance_cost: float = field(default=0.0, kw_only=True)
     micro_sl_floor: Optional[float] = field(default=None, kw_only=True)  # captured absolute price fraction; None retains the legacy global policy
     price_sl_pct: float = field(default=0.0, kw_only=True)
     trail_sl: float = 0.0           # a trailing Set of a trailing stop family (trailSlRatios): initial stop = trail_sl x its arm; 0 = the shipped family (TRAIL_SL_RATIO x the mid-step TP)
@@ -1759,22 +1760,24 @@ def lane_honors_tp(kind: str) -> Optional[bool]:
 
 
 def lane_fracs(st: "SetState", cost_pct: float, floor_steps: Optional[int] = None, *, min_sl_distance_pct: float = MIN_SL_DISTANCE_PCT_DEFAULT) -> Tuple[float, float]:
-    """The SL and TP distances (fractions of the entry) of a Set's lane, as SetLane opens a position: SL = TP x the Set's
-    ratio (TRAIL_SL_RATIO for a trailing Set), never under PositionCost + the minimum steps; TP never under TP_MIN_COSTS x PositionCost.
-    The live trader takes a Set position's levels from here, so live and replay share one formula."""
-    return max(getattr(st, "micro_sl_floor", None) if getattr(st, "micro_sl_floor", None) is not None else sl_floor_frac(cost_pct, min_distance_pct=min_sl_distance_pct), set_stop_base(st)), max(TP_MIN_COSTS * cost_as_frac(cost_pct), st.tp_pct)
+    """Gross levels shared by the live trader and historical lanes."""
+    floor = getattr(st, "micro_sl_floor", None)
+    if floor is None:
+        floor = sl_floor_frac(cost_pct, min_distance_pct=min_sl_distance_pct)
+    return max(floor, set_stop_base(st)), max(cost_as_frac(cost_pct), st.tp_pct)
 
 
 def set_stop_base(st: "SetState") -> float:
-    """A Set's stop distance before the overall minimum stop: SL ratio x TP (base and Exit Sets), TRAIL_SL_RATIO x the mid-step TP (the shipped
-    trailing Sets) or trail_sl x the arm (a trailing stop family, trailSlRatios). The one formula lane_fracs and SetLane read."""
-    price_sl = getattr(st, "price_sl_pct", 0.0)
-    if price_sl:
-        return price_sl / 100.0
+    """Apply the ratio to the step alone, then add cost once."""
+    fee = getattr(st, "distance_cost", 0.0)
+    if getattr(st, "price_sl_pct", 0.0):
+        return fee + st.price_sl_pct / 100.0
     if st.kind == "trail":
-        ts = float(getattr(st, "trail_sl", 0.0) or 0.0)
-        return st.trail_arm / 100.0 * ts if ts > 0 else st.tp_pct * TRAIL_SL_RATIO
-    return st.tp_pct * st.sl_ratio
+        if getattr(st, "trail_sl", 0.0) > 0:
+            return fee + st.trail_arm / 100.0 * st.trail_sl
+        return fee + (st.tp_pct - fee) * TRAIL_SL_RATIO
+    return fee + (st.tp_pct - fee) * st.sl_ratio
+
 
 
 PAUSE_KEY = "@p"                                      # _hist_rows key of a pause reference tape: "<reference set id>@p<minutes>"
@@ -3442,6 +3445,7 @@ class SetBook:
                 st.deact_reason = ""
                 st.evaluated_at = 0.0
             step = st.step if st.kind != "trail" else int(round(st.trail_arm / TP_UNIT_PCT))
+            st.distance_cost = cost_as_frac(self.cost_pct)
             st.micro_sl_floor = self.micro_min_sl_pct / 100.0 if self.micro_min_sl_pct is not None and tp_range_of(step) == "micro" else None
             st.idx = idx
             next_sets[st.id] = st
@@ -3476,7 +3480,7 @@ class SetBook:
             # switch never moves it)
             mid_step = (pack_steps[len(pack_steps) // 2] if pack_steps else 8) if (pack == SHORT_PACK or pr) else self._trail_mid_step()
             trail_stop = max(sl_floor_frac(self.cost_pct, min_distance_pct=self.min_sl_distance_pct),
-                             step_tp_pct(mid_step, self.cost_pct) * TRAIL_SL_RATIO)
+                             cost_as_frac(self.cost_pct) + step_tp_pct(mid_step) * TRAIL_SL_RATIO)
             legacy_trails = pack_trails if trail_stop <= TRAIL_DISTANCE_LIMIT_PCT / 100.0 + 1e-12 else []
             floor_sl = sl_floor_frac(self.cost_pct, min_distance_pct=self.min_sl_distance_pct)
 
@@ -3484,13 +3488,13 @@ class SetBook:
                 return self.micro_min_sl_pct / 100.0 if self.micro_min_sl_pct is not None and tp_range_of(k) == "micro" else floor_sl
 
             def eff_stop(r: float, k: int) -> float:
-                return round(max(stop_floor(k), step_tp_pct(k, self.cost_pct) * r), 12)
+                return round(max(stop_floor(k), cost_as_frac(self.cost_pct) + step_tp_pct(k) * r), 12)
 
             def low_ok(r: float, k: int) -> bool:
                 """A low SL ratio (0.2 / 0.3 / 0.4) builds a Set at step k only when its floored stop differs from every other ratio's there:
                 the overall minimum stop would otherwise make it a copy of another Set."""
                 if self.price_distance_grid:
-                    return r / 100.0 + 1e-12 >= stop_floor(k)
+                    return (self.cost_pct + r) / 100.0 + 1e-12 >= stop_floor(k)
                 if r + 1e-9 >= SL_RATIO_MIN:
                     return True
                 mine = eff_stop(r, k)
@@ -3504,7 +3508,7 @@ class SetBook:
                 if self.price_distance_grid:
                     return low_ok(r, k)
                 cap=self.sl_max_by_step.get(k)
-                if cap is not None and eff_stop(r,k)>step_tp_pct(k,self.cost_pct)*cap+1e-12:
+                if cap is not None and eff_stop(r,k)>cost_as_frac(self.cost_pct)+step_tp_pct(k)*cap+1e-12:
                     return False
                 rng = tp_range_of(k)
                 own = None if pr else sl_by.get(rng)
@@ -3600,11 +3604,11 @@ class SetBook:
                         _put(st)
             # the shipped trailing Sets (initial stop TRAIL_SL_RATIO x the mid-step TP), then each trailing stop family (initial stop r x the arm, trailSlRatios)
             families = ([(p, pack_trails) for p in self.price_sl_distances] if self.price_distance_grid else
-                        [(0.0, legacy_trails)] + [(r, [t for t in pack_trails if t[1] * r <= TRAIL_DISTANCE_LIMIT_PCT + 1e-9]) for r in self.trail_sl_ratios])
+                        [(0.0, legacy_trails)] + [(r, [t for t in pack_trails if self.cost_pct + t[1] * r <= TRAIL_DISTANCE_LIMIT_PCT + 1e-9]) for r in self.trail_sl_ratios])
             tr_i = -1
             for ts, fam in families:
                 for (tkey, arm, give) in fam:
-                    if self.price_distance_grid and ts / 100.0 + 1e-12 < stop_floor(round(arm / TP_UNIT_PCT)):
+                    if self.price_distance_grid and (self.cost_pct + ts) / 100.0 + 1e-12 < stop_floor(round(arm / TP_UNIT_PCT)):
                         continue
                     tr_i += 1
                     sid = (f"{make_trail_id(pack, tkey, side)}:sp{ts:.2f}" if self.price_distance_grid

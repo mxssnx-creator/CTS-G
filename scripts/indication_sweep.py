@@ -63,7 +63,7 @@ class Geometry:
 
 GEOMETRIES = tuple(
     Geometry(step, ratio, hold)
-    for step, hold in ((2, 15), (3, 15), (4, 25), (6, 25), (8, 45), (12, 45),
+    for step, hold in ((1, 15), (2, 15), (3, 15), (4, 25), (6, 25), (8, 45), (12, 45),
                        (14, 90), (20, 90), (24, 180), (32, 180), (40, 360), (50, 360))
     for ratio in (.5, .75, 1.0)
 )
@@ -368,8 +368,9 @@ def screen(calc, candles, signals, begin, end, result, unclosed):
     offsets, index, dirs = events(signals)
     after = end - begin
     for k, g in enumerate(GEOMETRIES):
-        tp = g.step / 1000
-        sl = max(tp * g.ratio, sl_floor_frac(COST_PCT))
+        distance = g.step * TP_UNIT_PCT / 100
+        tp = COST_PCT / 100 + distance
+        sl = max(COST_PCT / 100 + distance * g.ratio, sl_floor_frac(COST_PCT))
         close = np.empty((2, end), np.int32)
         gross = np.empty((2, end), np.float64)
         for i, side in enumerate((1, -1)):
@@ -448,7 +449,7 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=0,
                         help="profiles scored at once (0 sizes accumulators for 1 GiB)")
     parser.add_argument("--full-step-ratio-grid", action="store_true",
-                        help="evaluate every supported TP step 2-50 and all engine SL ratios; use on a frozen finalist roster")
+                        help="evaluate every supported TP step 1-50 and all engine SL ratios; use on a frozen finalist roster")
     parser.add_argument("--symbol", action="append", help="Small smoke test only")
     parser.add_argument("--only", help="Comma-separated source names for a smoke run or a frozen holdout menu")
     parser.add_argument("--relation-roster", type=Path,

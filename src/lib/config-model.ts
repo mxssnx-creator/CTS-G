@@ -135,12 +135,12 @@ export function trailGiveFromArm(arm: number, factor = 1 / 3, gmin = 0.1, gmax =
 
 /** TP grid, owner 2026-11-02: one TP step is an absolute 0.1 % of price (steps 2..32 = 0.2 % .. 3.2 %), not a multiple of PositionCost. Mirrors position_cost.py. */
 export const TP_UNIT_PCT = 0.1;
-export const TP_STEP_MIN = 2;
+export const TP_STEP_MIN = 1;
 export const TP_STEP_MAX = 50;
 export const TP_STEP_DEFAULT_MAX = 32;
 /** Named TP ranges (server: position_cost.TP_RANGES): each a band of TP steps switched on or off on its own (overlay tpRanges). Wide (3.3-5.0 %) is off by default. */
 export const TP_RANGES = [
-  { id: "micro", label: "Micro", lo: 2, hi: 3 },
+  { id: "micro", label: "Micro", lo: 1, hi: 3 },
   { id: "minimal", label: "Minimal", lo: 4, hi: 6 },
   { id: "short", label: "Short", lo: 7, hi: 12 },
   { id: "normal", label: "Medium", lo: 13, hi: 20 },

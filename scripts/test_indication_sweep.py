@@ -23,6 +23,23 @@ from stage_grid import STAGES, StageGrid, StageHistory, WindowAuto
 
 
 class IndicationTimingTests(unittest.TestCase):
+    def test_step_distances_add_cost_once(self):
+        for kind in ('base', 'exit'):
+            for step, ratio, stop in ((1, 1., .0021), (4, .5, .0031), (4, 2., .0091)):
+                case = dict(name='rsi_reclaim_n5_b25_t1', step=step, ratio=ratio,
+                            hold=15, clock=1, kind=kind)
+                book = se.SetBook()
+                book.load(confirm.settings([case], .11))
+                self.assertEqual(len(book.by_idx), 2)
+                for st in book.by_idx:
+                    self.assertEqual(st.kind, kind)
+                    sl, tp = se.lane_fracs(st, .11)
+                    self.assertAlmostEqual(tp, .0011 + step / 1000)
+                    self.assertAlmostEqual(sl, stop)
+                    lane = se.SetLane(st, 'TEST-USDT')
+                    self.assertAlmostEqual(lane.sl_base, stop)
+                    self.assertAlmostEqual(lane.tp_frac, tp)
+
     def test_batch_memory(self):
         from indication_sweep import score_batch_size
         self.assertEqual(score_batch_size(874, 36, 504, 80, 1 << 30), 874)
@@ -47,10 +64,10 @@ class IndicationTimingTests(unittest.TestCase):
         self.assertFalse(signals_for(bars, (probe,)).any())
 
     def test_full_tp_sl_grid_covers_every_supported_step_and_ratio(self):
-        self.assertEqual(len(FULL_GEOMETRIES), 49 * len(SL_RATIOS))
-        self.assertEqual({row.step for row in FULL_GEOMETRIES}, set(range(2, 51)))
+        self.assertEqual(len(FULL_GEOMETRIES), 50 * len(SL_RATIOS))
+        self.assertEqual({row.step for row in FULL_GEOMETRIES}, set(range(1, 51)))
         self.assertEqual({row.ratio for row in FULL_GEOMETRIES}, set(SL_RATIOS))
-        self.assertEqual(len(GEOMETRIES), 36)
+        self.assertEqual(len(GEOMETRIES), 39)
 
     def test_relation_catalogue_expands_frozen_base_and_composite_tactics(self):
         base = next(probe for probe in catalogue() if probe.name == "supertrend")
@@ -182,7 +199,7 @@ class ResearchReplayTests(unittest.TestCase):
         for st in book.by_idx:
             idx = np.empty(len(bars), np.int32)
             gross = np.empty(len(bars), np.float64)
-            self.calc.exits(candles, len(bars), st.tp_pct, st.tp_pct * st.sl_ratio,
+            self.calc.exits(candles, len(bars), st.tp_pct, se.lane_fracs(st, book.cost_pct)[0],
                            st.hold_bars, st.side, idx, gross)
             directions, confidence = [st.side] * len(bars), [1.] * len(bars)
             acc = se.BarIndex(bars)

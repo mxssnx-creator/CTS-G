@@ -420,7 +420,7 @@ function SettingsPage() {
           )}
 
           {section === "risk" && (
-            <Card title="Set grid · SL = TP × ratio" hint="Every ratio below runs as its own Set, for every TP step and pack. Read-only.">
+            <Card title="Set grid · TP and SL include PositionCost" hint="Every ratio below runs as its own Set, for every TP step and pack. Read-only.">
               <div className="flex flex-wrap gap-2 font-mono text-xs">
                 {SL_SET_RATIOS.map((r) => (
                   <span key={r} className="rounded-md border border-border px-2 py-1 text-muted">
@@ -429,7 +429,7 @@ function SettingsPage() {
                 ))}
               </div>
               <p className="font-mono text-xs text-muted">
-                TP = k × {TP_UNIT_PCT}% of price for k = {overlay.setMinStep}–{overlay.setStepMax} ({tpPctOfStep(overlay.setMinStep)}–{tpPctOfStep(overlay.setStepMax)}%); the net at TP is the step minus PositionCost ({overlay.positionCostPct}%), which never lifts or lowers the step. The TP never sits under PositionCost.
+                TP = {overlay.positionCostPct}% + k × {TP_UNIT_PCT}%. SL = {overlay.positionCostPct}% + k × {TP_UNIT_PCT}% × ratio, subject to the minimum stop. A stop also incurs trading costs at settlement.
               </p>
             </Card>
           )}
@@ -797,7 +797,7 @@ function SettingsPage() {
                   min={2}
                   max={TP_STEP_MAX}
                   step={1}
-                  hint={`TP = k × ${TP_UNIT_PCT}% of price, whatever PositionCost is. Default 2 (grid start 0.2%). k = ${overlay.setMinStep} → TP ${tpPctOfStep(overlay.setMinStep).toFixed(1)}%. Losing live fills raise min step.`}
+                  hint={`Step ${overlay.setMinStep} targets ${(overlay.positionCostPct + tpPctOfStep(overlay.setMinStep)).toFixed(3)}% including PositionCost.`}
                   onChange={(v) => patch("setMinStep", Math.max(TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Slider
@@ -806,7 +806,7 @@ function SettingsPage() {
                   min={2}
                   max={TP_STEP_MAX}
                   step={1}
-                  hint={`Upper TP step k. Default ${TP_STEP_DEFAULT_MAX} (${tpPctOfStep(TP_STEP_DEFAULT_MAX).toFixed(1)}%). Range ${TP_STEP_MIN}–${TP_STEP_MAX}.`}
+                  hint={`Upper net TP step k. Default ${TP_STEP_DEFAULT_MAX} (${tpPctOfStep(TP_STEP_DEFAULT_MAX).toFixed(1)}%). Range ${TP_STEP_MIN}–${TP_STEP_MAX}.`}
                   onChange={(v) => patch("setStepMax", Math.max(overlay.setMinStep || TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Toggle
@@ -817,7 +817,7 @@ function SettingsPage() {
                 {TP_RANGES.map((r) => (
                   <Toggle
                     key={r.id}
-                    label={`${r.label} range · TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}%${r.id === "wide" ? " (on extends the grid past Step max to 5.0 %)" : ""}`}
+                    label={`${r.label} range · net TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}%${r.id === "wide" ? " (on extends the grid past Step max to 5.0 %)" : ""}`}
                     on={(overlay.tpRanges ?? {})[r.id] ?? r.id !== "wide"}
                     onChange={(v) => patch("tpRanges", { ...overlay.tpRanges, [r.id]: v })}
                   />

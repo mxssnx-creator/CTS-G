@@ -15,3 +15,18 @@ The highest development admission score per step gives the following holdout res
 |6|reject 2 / 0.5% / 2.5|2.5|0.769|0.867|0.760|1021|209/372|
 
 Zero combinations cleared PF 1 in both periods. None are recommended for Top. Existing coordination settings are unchanged. The separate 874-source study is still in progress.
+
+## Updated cost-inclusive step distances
+
+The table above is the historical comparison at 521a797. Current code adds 11 bp to each price distance. The target is cost plus 10 bp per step. The initial stop is cost plus the ratio times the step distance, subject to its floor. Settlement deducts trading costs once. A stop at a 31 bp adverse price move therefore realizes a 42 bp loss before any additional slippage. Trailing activation and give-back remain separate settings.
+
+The new run adds TP 1 and uses 2,880 combinations per window. No combination reached PF above one on both halves. Selection used the same development ranking independently, so the two tables may select different parameters.
+
+| TP | Rule | SL | Dev PF | Holdout PF | Stress PF | Closes | Positive hours / active |
+|---|---|---:|---:|---:|---:|---:|---:|
+|1|dip 5 / 0.5% / 2.5|2.25|0.334|0.344|0.189|1849|128/470|
+|2|dip 30 / 0.5% / 2.5|2.5|0.519|0.436|0.323|1311|149/425|
+|3|dip 5 / 0.5% / 2.5|2.5|0.609|0.618|0.500|1835|187/467|
+|4|reject 2 / 0.5% / 2.5|2.5|0.705|0.763|0.653|1022|189/372|
+|5|reject 2 / 0.5% / 2.5|2.5|0.761|0.886|0.777|1021|206/373|
+|6|reject 2 / 0.5% / 2.5|2.5|0.823|0.899|0.800|1018|206/371|

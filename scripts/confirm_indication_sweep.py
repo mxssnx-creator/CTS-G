@@ -106,7 +106,7 @@ def settings(cases, cost, stage_policy=None):
         # a TP band off; each research profile still admits only its own step.
         "tpRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
         "trailRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
-        "tpStepMin": 0,
+        "tpStepMin": 0, "setMinStep": 1, "setStepMax": 50,
         "directionMode": "split", "stageLastN": stage_policy or {"enabled": True},
         "holdEnabled": True, "holdAuto": False, "setStepAdapt": False,
         "exitSets": True, "exitIgnoreTp": True, "exitSetsByPack": {},
