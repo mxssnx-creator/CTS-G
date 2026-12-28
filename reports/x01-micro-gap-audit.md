@@ -18,6 +18,12 @@ The first micro blend raises activity by 28% and positive hours by 40, while als
 
 Across all 108 non-baseline variants, the best stress PF is 0.9820: TP 3.5, one micro slot at 25% size, 885 orders, 209 positive hours and 163 negative hours. It still underperforms the baseline stress PF of 0.9847. No micro candidate passes a stress-PF floor of 1, so none is promoted or enabled.
 
+## TP 1–4 six-week screen
+
+The separate `micro_results.csv` in `/workspace/x01-offline.zip` contains 1,953 TP 1–4 signal/exit/Last-N variants. Its screen requires at least 25 closes in each week, PF ≥ 1.10 and stress PF > 1 in every week. Thirty-nine variants pass the first three development weeks; none passes the last three weeks, and none passes both halves.
+
+Ninety-three variants have at least 25 closes in each of the six weeks. The best of them by minimum weekly stress PF has 874 total closes, minimum weekly PF 0.8980 and minimum weekly stress PF 0.7642. Its six weekly stress PFs are 0.9667, 1.9258, 1.8421, 0.7705, 0.7670 and 0.7642. The strong first-half weeks do not persist into the final three weeks. No TP 1–4 candidate from this screen qualifies for a default.
+
 ## Underlying strategy-combination grid
 
 I also replayed the supplied `blend.py` against its `sim_orders.csv`. It evaluates 90 deduplicated strategy-group, slot-cap and sizing combinations. For each same-time/symbol/profile event, the script asserts that the overlapping strategy rows describe the same exit and normalized trade return, then counts that event once.
