@@ -1,0 +1,400 @@
+{
+  "Axis+Block": {
+    "tested": 432,
+    "eligible": 252,
+    "profitable": 0,
+    "rule": [
+      16,
+      60,
+      1,
+      1,
+      12,
+      "extension",
+      0.015
+    ],
+    "calibrationStressPF": [
+      1.5568503735839858,
+      0.909392595577082,
+      0.889296238924368
+    ],
+    "unrestricted": {
+      "added": 262,
+      "displaced": 16,
+      "0": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 43,
+          "exposure": 1431.75,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -1.309617,
+          "dd": 98.469815,
+          "pf": 0.998278
+        },
+        "trial": {
+          "orders": 1378,
+          "reduced": 42,
+          "exposure": 1476.875,
+          "positive": 410,
+          "negative": 308,
+          "zero": 290,
+          "net": 1.434626,
+          "dd": 94.02141,
+          "pf": 1.001815
+        },
+        "flatToWin": 97,
+        "flatToLoss": 63,
+        "winToLoss": 5,
+        "lossToWin": 3
+      },
+      "5": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 42,
+          "exposure": 1432.5,
+          "positive": 312,
+          "negative": 247,
+          "zero": 449,
+          "net": -73.887117,
+          "dd": 126.653983,
+          "pf": 0.906847
+        },
+        "trial": {
+          "orders": 1378,
+          "reduced": 41,
+          "exposure": 1477.625,
+          "positive": 405,
+          "negative": 313,
+          "zero": 290,
+          "net": -73.399124,
+          "dd": 122.829069,
+          "pf": 0.910919
+        },
+        "flatToWin": 96,
+        "flatToLoss": 64,
+        "winToLoss": 5,
+        "lossToWin": 2
+      }
+    },
+    "priorPF": {
+      "added": 164,
+      "displaced": 9,
+      "0": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 43,
+          "exposure": 1431.75,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -1.309617,
+          "dd": 98.469815,
+          "pf": 0.998278
+        },
+        "trial": {
+          "orders": 1287,
+          "reduced": 43,
+          "exposure": 1460.75,
+          "positive": 372,
+          "negative": 282,
+          "zero": 354,
+          "net": 1.912184,
+          "dd": 94.223521,
+          "pf": 1.00246
+        },
+        "flatToWin": 58,
+        "flatToLoss": 38,
+        "winToLoss": 3,
+        "lossToWin": 2
+      },
+      "5": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 42,
+          "exposure": 1432.5,
+          "positive": 312,
+          "negative": 247,
+          "zero": 449,
+          "net": -73.887117,
+          "dd": 126.653983,
+          "pf": 0.906847
+        },
+        "trial": {
+          "orders": 1287,
+          "reduced": 42,
+          "exposure": 1461.5,
+          "positive": 368,
+          "negative": 286,
+          "zero": 354,
+          "net": -72.115316,
+          "dd": 124.254177,
+          "pf": 0.91103
+        },
+        "flatToWin": 57,
+        "flatToLoss": 39,
+        "winToLoss": 3,
+        "lossToWin": 2
+      }
+    },
+    "strict": {
+      "added": 29,
+      "displaced": 2,
+      "0": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 43,
+          "exposure": 1431.75,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -1.309617,
+          "dd": 98.469815,
+          "pf": 0.998278
+        },
+        "trial": {
+          "orders": 1159,
+          "reduced": 43,
+          "exposure": 1436.5,
+          "positive": 322,
+          "negative": 249,
+          "zero": 437,
+          "net": -1.622802,
+          "dd": 99.383087,
+          "pf": 0.997877
+        },
+        "flatToWin": 8,
+        "flatToLoss": 4,
+        "winToLoss": 2,
+        "lossToWin": 1
+      },
+      "5": {
+        "reference": {
+          "orders": 1132,
+          "reduced": 42,
+          "exposure": 1432.5,
+          "positive": 312,
+          "negative": 247,
+          "zero": 449,
+          "net": -73.887117,
+          "dd": 126.653983,
+          "pf": 0.906847
+        },
+        "trial": {
+          "orders": 1159,
+          "reduced": 42,
+          "exposure": 1437.25,
+          "positive": 319,
+          "negative": 252,
+          "zero": 437,
+          "net": -74.437802,
+          "dd": 127.654755,
+          "pf": 0.906603
+        },
+        "flatToWin": 8,
+        "flatToLoss": 4,
+        "winToLoss": 2,
+        "lossToWin": 1
+      }
+    }
+  },
+  "Relate": {
+    "tested": 432,
+    "eligible": 232,
+    "profitable": 0,
+    "rule": [
+      46,
+      60,
+      -1,
+      1,
+      12,
+      "extension",
+      0.015
+    ],
+    "calibrationStressPF": [
+      1.0283571693238949,
+      1.0246934957661855,
+      0.8933564877165004
+    ],
+    "unrestricted": {
+      "added": 91,
+      "displaced": 0,
+      "0": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 78,
+          "exposure": 1494.175,
+          "positive": 351,
+          "negative": 283,
+          "zero": 374,
+          "net": 20.027505,
+          "dd": 74.995843,
+          "pf": 1.025582
+        },
+        "trial": {
+          "orders": 1462,
+          "reduced": 78,
+          "exposure": 1516.925,
+          "positive": 391,
+          "negative": 322,
+          "zero": 295,
+          "net": 19.14907,
+          "dd": 76.506348,
+          "pf": 1.02419
+        },
+        "flatToWin": 41,
+        "flatToLoss": 38,
+        "winToLoss": 1,
+        "lossToWin": 0
+      },
+      "5": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 76,
+          "exposure": 1495.9,
+          "positive": 341,
+          "negative": 293,
+          "zero": 374,
+          "net": -54.615802,
+          "dd": 103.097521,
+          "pf": 0.933093
+        },
+        "trial": {
+          "orders": 1462,
+          "reduced": 76,
+          "exposure": 1518.65,
+          "positive": 377,
+          "negative": 336,
+          "zero": 295,
+          "net": -56.631737,
+          "dd": 105.008025,
+          "pf": 0.931405
+        },
+        "flatToWin": 38,
+        "flatToLoss": 41,
+        "winToLoss": 2,
+        "lossToWin": 0
+      }
+    },
+    "priorPF": {
+      "added": 28,
+      "displaced": 0,
+      "0": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 78,
+          "exposure": 1494.175,
+          "positive": 351,
+          "negative": 283,
+          "zero": 374,
+          "net": 20.027505,
+          "dd": 74.995843,
+          "pf": 1.025582
+        },
+        "trial": {
+          "orders": 1399,
+          "reduced": 78,
+          "exposure": 1501.175,
+          "positive": 367,
+          "negative": 293,
+          "zero": 348,
+          "net": 20.785661,
+          "dd": 74.795948,
+          "pf": 1.026474
+        },
+        "flatToWin": 16,
+        "flatToLoss": 10,
+        "winToLoss": 0,
+        "lossToWin": 0
+      },
+      "5": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 76,
+          "exposure": 1495.9,
+          "positive": 341,
+          "negative": 293,
+          "zero": 374,
+          "net": -54.615802,
+          "dd": 103.097521,
+          "pf": 0.933093
+        },
+        "trial": {
+          "orders": 1399,
+          "reduced": 76,
+          "exposure": 1502.9,
+          "positive": 355,
+          "negative": 305,
+          "zero": 348,
+          "net": -54.207646,
+          "dd": 102.985126,
+          "pf": 0.933787
+        },
+        "flatToWin": 15,
+        "flatToLoss": 11,
+        "winToLoss": 1,
+        "lossToWin": 0
+      }
+    },
+    "strict": {
+      "added": 5,
+      "displaced": 0,
+      "0": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 78,
+          "exposure": 1494.175,
+          "positive": 351,
+          "negative": 283,
+          "zero": 374,
+          "net": 20.027505,
+          "dd": 74.995843,
+          "pf": 1.025582
+        },
+        "trial": {
+          "orders": 1376,
+          "reduced": 78,
+          "exposure": 1495.425,
+          "positive": 354,
+          "negative": 285,
+          "zero": 369,
+          "net": 19.784998,
+          "dd": 74.563351,
+          "pf": 1.025242
+        },
+        "flatToWin": 3,
+        "flatToLoss": 2,
+        "winToLoss": 0,
+        "lossToWin": 0
+      },
+      "5": {
+        "reference": {
+          "orders": 1371,
+          "reduced": 76,
+          "exposure": 1495.9,
+          "positive": 341,
+          "negative": 293,
+          "zero": 374,
+          "net": -54.615802,
+          "dd": 103.097521,
+          "pf": 0.933093
+        },
+        "trial": {
+          "orders": 1376,
+          "reduced": 76,
+          "exposure": 1497.15,
+          "positive": 344,
+          "negative": 295,
+          "zero": 369,
+          "net": -54.920809,
+          "dd": 102.690028,
+          "pf": 0.932799
+        },
+        "flatToWin": 3,
+        "flatToLoss": 2,
+        "winToLoss": 0,
+        "lossToWin": 0
+      }
+    }
+  }
+}
