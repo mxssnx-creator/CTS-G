@@ -106,6 +106,7 @@ def settings(cases, cost, stage_policy=None):
         # a TP band off; each research profile still admits only its own step.
         "tpRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
         "trailRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
+        "slMaxByRange": {}, "minSlDistancePct": .1,
         "tpStepMin": 0, "setMinStep": 1, "setStepMax": 50,
         "directionMode": "split", "stageLastN": stage_policy or {"enabled": True},
         "holdEnabled": True, "holdAuto": False, "setStepAdapt": False,
@@ -118,6 +119,8 @@ def settings(cases, cost, stage_policy=None):
         # A trail-only candidate uses its own arm as the tested TP-range step.
         # Let the engine build that arm above its default 2.2% setting, up to
         # the 3% engine cap, and do not discard it under the separate TP cutoff.
+        out["trailMinStep"] = 2
+        out["trailStepMin"] = min(trail_steps)
         out["trailStepMax"] = max(trail_steps)
         out["setHonorTp"] = False
     return out
@@ -299,8 +302,10 @@ def run_case(cases):
     expected_sets = 0
     for case in cases:
         if case.get("kind", "base") == "trail":
-            arm = int(case["step"]) / 1000
+            arm = int(case["step"]) * TP_UNIT_PCT
             trails = sum(abs(float(row[1]) - arm) < 1e-9 for row in book.trails_built)
+            if not trails:
+                raise ValueError(f"No native trail for step {case['step']}")
             expected_sets += 2 * trails
         else:
             expected_sets += 2
@@ -326,6 +331,8 @@ def run_case(cases):
     trades = [r for r in rows if "net" in r]
     still_open = [r for r in rows if r.get("open_at_end") and r["t_in"] < clock + end * 60]
     report = summarize(trades, still_open, market, clock, begin, end, cost / 100, hours)
+    from step_settlements import step_settlements
+    report["step_settlements"] = step_settlements(sg, book, tapes, hours, trades)
     set_rows = []
     for st in book.by_idx:
         closed = [row["net"] for row in trades if row.get("set") == st.id]

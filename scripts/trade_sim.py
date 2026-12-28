@@ -208,6 +208,8 @@ def main() -> int:
     ap.add_argument("--eval-every", type=int, default=60, help="seconds between the listing's validation samples")
     ap.add_argument("--last-hours", type=int, default=0, help="simulate only the last N hours of the data (a report window)")
     ap.add_argument("--trades", action="store_true", help="print every executed position")
+    ap.add_argument("--step-settlements", action="store_true",
+                    help="report entry-qualified StageGrid cohorts by TP step and actual execution separately")
     ap.add_argument("--stage-details", action="store_true", help="export each hourly last-N stage by type and TP range")
     ap.add_argument("--execution-cache", default="", help="trusted local detailed executed parents, for independent strategy comparisons")
     ap.add_argument("--axis-current", action="store_true", help="apply the overlay's Axis rules to every entry, as live")
@@ -685,6 +687,9 @@ def main() -> int:
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}
+    if a.step_settlements:
+        from step_settlements import step_settlements
+        out["step_settlements"] = step_settlements(sg, book, tapes, run_hours, trades)
     out["signal_coverage"] = [{"pack": pack,
         "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
         "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
