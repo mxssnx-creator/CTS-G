@@ -110,7 +110,7 @@ test('Pause veto uses only the newest streak, reserves its window and never reve
     const a = [...Array(n).fill(sign * 100), ...Array(4).fill(-1), ...Array(10).fill(2)]
     assert.equal(accepted(a).has(id), false)
     a[0] = 0
-    assert.deepEqual(accepted(a).get(id), [24,0])
+    assert.deepEqual(accepted(a).get(id), [20,4])
     assert.equal(accepted(a.slice(0,-1)).has(id), false)
     a[n] = 10
     assert.equal(accepted(a).has(id), false)
@@ -209,13 +209,13 @@ test('Next and Pause are complementary per sign, trigger, duration and parent',(
   }
 })
 
-test('Real checks actual net even for inverse patterns; Main still sees signed evidence',()=>{
+test('Base, Main and Real use actual net for signed validation totals',()=>{
  const check=(depth,values)=>{
    const ids=new Map()
    matchGrid(grids[depth],values.length,i=>values[i],1.05,(p,g,l)=>ids.set(p.id,[g,l]))
    return ids
  }
- assert.equal(check(1,[-2]).has('0/0/-1'),true)
+ assert.equal(check(1,[-2]).has('0/0/-1'),false)
  assert.equal(check(2,[-2]).has('0/0/-1'),false)
  assert.equal(check(2,[-5,1,1,1,1]).has('0/4/-1'),false)
  assert.deepEqual(check(2,[-2,1,1,1,1]).get('0/4/-1'),[4,2])

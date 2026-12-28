@@ -58,3 +58,12 @@ test('streamed candle updates produce source-specific stops, with live PF only o
   assert.equal(next.tracked,1)
   assert.equal(run({time:180001,cancellations:[49]}).tracked,0)
 })
+
+test('fine trailing distances are local and cannot loosen an existing stop',()=>{
+ const narrow=new TrailingStop('long',100,.001,'wide',.75)
+ const usual=new TrailingStop('long',100,.001,'wide')
+ const broad=new TrailingStop('long',100,.001,'wide',1.25)
+ for(const lane of [narrow,usual,broad])lane.advance(candle(0,100,103,99,102))
+ assert.ok(narrow.stop>usual.stop&&usual.stop>broad.stop)
+ assert.throws(()=>new TrailingStop('long',100,.001,'wide',0))
+})

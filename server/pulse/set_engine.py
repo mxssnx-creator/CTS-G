@@ -153,8 +153,8 @@ GENERAL_WINDOW_BARS = 60     # general pack reads the newest 60 one-minute bars
 IND_WINDOW_BARS = 300        # indication pack: 15m lane needs 20 candles = 300 one-minute bars
 DEACT_N_DEFAULT = 25
 PF_N_DEFAULT = 15
-LOOKBACK_DEFAULT = 1920          # 32 h of 1m bars (owner 2026-11-12, defaults-20261112.json: 32 h; 2026-11-02 was 72 h = 4320, before that 1920): the stage context a cold rebuild must replay is 3 x this
-LOOKBACK_MAX = 4320              # three days of completed 1m bars
+LOOKBACK_DEFAULT = 7 * 1440     # completed minutes per stage, not the combined context
+LOOKBACK_MAX = 14 * 1440        # up to 56 days of upstream context with four stages
 LOOKBACK_SAMPLE_TARGET = 12      # collection target, not an extra admission gate
 # dedupe keys kept for live closes: a close re-delivered after this many newer closes is counted again
 LIVE_SEEN_MAX = 20000
@@ -1833,30 +1833,83 @@ def learn_sl_range(by_ratio: Dict[float, Sequence[float]], min_orders: int, tol:
     """The Auto SL range of one TP step (owner 2026-11-14: "auto min and max SL ratios for each step"): over every contiguous interval of the SL ratios present
     (sorted), the nets of its orders pooled; among the intervals with at least `min_orders` orders the best PF, and the WIDEST interval within `tol` of it (the
     most valid Sets at nearly the best PF; ties: the higher PF, then the lower ratios). None when no interval has the orders. Pure: engine and simulator call it."""
-    ratios = sorted(r for r, v in by_ratio.items() if v)
-    if not ratios:
-        return None
-    rows = []
-    for i in range(len(ratios)):
-        g = l_ = 0.0
-        n = 0
-        for j in range(i, len(ratios)):
-            for x in by_ratio[ratios[j]]:
-                if x > 0:
-                    g += x
-                else:
-                    l_ -= x
-                n += 1
-            if n >= min_orders:
-                rows.append((ratios[i], ratios[j], pf_of(g, l_, n), n, j - i))
+    totals = {}
+    for ratio,values in by_ratio.items():
+        gain=loss=0.
+        count=0
+        for v in values:
+            if not math.isfinite(v):
+                raise ValueError("Non-finite SL observation")
+            gain+=max(0.,v)
+            loss+=max(0.,-v)
+            count+=1
+        if count:
+            totals[ratio]=(gain,loss,count)
+    return sl_range_totals(totals,min_orders,tol)
+
+
+def sl_range_totals(totals, min_orders, tol):
+    """Only contiguous, profitable intervals with sufficient closed evidence."""
+    ratios=sorted(totals)
+    rows=[]
+    for i,lo in enumerate(ratios):
+        g=l_=0.
+        n=0
+        for j in range(i,len(ratios)):
+            gain,loss,count=totals[ratios[j]]
+            g+=gain
+            l_+=loss
+            n+=count
+            if n>=min_orders and g>l_:
+                rows.append((lo,ratios[j],pf_of(g,l_,n),n,j-i))
     if not rows:
         return None
     best = max(r[2] for r in rows)
     pick = max((r for r in rows if r[2] + 1e-12 >= best * (1.0 - tol)), key=lambda r: (r[4], r[2], -r[0]))
-    g_all = sum(x for v in by_ratio.values() for x in v if x > 0)
-    l_all = -sum(x for v in by_ratio.values() for x in v if x <= 0)
-    return {"lo": pick[0], "hi": pick[1], "pf": pick[2], "orders": pick[3], "bestPf": best,
-            "ordersAll": sum(len(v) for v in by_ratio.values()), "pfAll": pf_of(g_all, l_all, 1)}
+    g_all=sum(g for g,l,n in totals.values())
+    l_all=sum(l for g,l,n in totals.values())
+    return {"lo":pick[0],"hi":pick[1],"pf":pick[2],"orders":pick[3],"bestPf":best,
+            "ordersAll":sum(n for g,l,n in totals.values()),"pfAll":pf_of(g_all,l_all,1)}
+
+
+def sl_group(st):
+    # A range compares ratios of the same family. Never collapse Wide steps
+    # onto the shared auto-PF table or train a base target on Exit-only trades.
+    return (int(st.step),st.side,st.pack,st.kind)
+
+
+def fit_sl_groups(book, observations):
+    by={}
+    for st,nets in observations:
+        if st.kind=="trail" or getattr(st,"price_sl_pct",0):
+            continue
+        key=sl_group(st)
+        ratio=round(float(st.sl_ratio),4)
+        if ratio in by.get(key,{}):
+            continue
+        g=l=0.
+        n=0
+        for v in nets:
+            if not math.isfinite(v):
+                raise ValueError("Non-finite SL observation")
+            g+=max(0.,v)
+            l+=max(0.,-v)
+            n+=1
+        if n:
+            by.setdefault(key,{})[ratio]=(g,l,n)
+    learned={}
+    report=[]
+    for key,totals in sorted(by.items()):
+        bucket,side,pack,kind=key
+        got=sl_range_totals(totals,book.sl_auto_min,book.sl_auto_tol)
+        if got:
+            learned[key]=(got["lo"],got["hi"])
+        report.append(dict(step=bucket,side=side,pack=pack,kind=kind,tpPct=round(bucket*TP_UNIT_PCT,3),
+            ratios=sorted(totals),lo=got["lo"] if got else None,hi=got["hi"] if got else None,
+            orders=sum(n for g,l,n in totals.values()),pfIn=round(got["pf"],4) if got else None,
+            pfAll=round(got["pfAll"],4) if got else None,source="auto" if got else "manual"))
+    return learned,report
+
 
 
 def auto_evidence_key(exit_t, symbol, gross, entry_t, side) -> tuple:
@@ -2605,7 +2658,7 @@ class SetBook:
         self.sl_auto = False
         self.sl_auto_min = 20
         self.sl_auto_tol = 0.05
-        self.step_sl_auto: Dict[Tuple[int, int], Tuple[float, float]] = {}
+        self.step_sl_auto: Dict[Tuple[int, int, str, str], Tuple[float, float]] = {}
         self.step_sl_report: List[Dict[str, Any]] = []
         self.set_floor_auto: Dict[str, float] = {}             # Set id -> its own learned Auto floor (minPfStepAutoScope "set"); absent = the defaults
         self.pf_step_auto_tol = STEP_PF_AUTO_TOL_DEFAULT
@@ -2633,6 +2686,7 @@ class SetBook:
         self.min_step = STEP_MIN
         self.step_max = STEP_DEFAULT_MAX
         self.step_adapt = False
+        self.sl_max_by_step: Dict[int,float] = {}
         self.sl_max_by_range: Dict[str, float] = dict(SL_MAX_BY_RANGE_DEFAULT)
         self.short_steps: List[int] = list(range(SHORT_STEP_MIN, SHORT_STEP_MAX + 1))
         self.sl_min_steps = SL_MIN_STEPS_DEFAULT  # serialized legacy alias, not an active stop floor
@@ -2977,6 +3031,9 @@ class SetBook:
         # raised the minimum to 11 and removed every Set from 0.2 % to 1.0 %
         self.step_adapt = bool(ov.get("setStepAdapt", False))
         self.sl_max_by_range = sl_max_by_range_of(ov.get("slMaxByRange"))
+        caps=ov.get("slMaxByStep")
+        self.sl_max_by_step={i:float(caps[str(i)]) for i in range(STEP_MIN,STEP_MAX+1)
+            if isinstance(caps,dict) and .05<=finite(caps.get(str(i)),0)<=5}
         self.min_step = self.min_step_cfg
         self.steps = list(range(self.min_step, self.step_max + 1))
         packs = []
@@ -3427,7 +3484,7 @@ class SetBook:
                 if r + 1e-9 >= SL_RATIO_MIN:
                     return True
                 mine = eff_stop(r, k)
-                return all(eff_stop(o, k) != mine for o in pack_ratios if o + 1e-9 >= SL_RATIO_MIN or o < r - 1e-9)
+                return all(eff_stop(o,k)!=mine for o in pack_ratios if sl_allowed(o,k) and (o+1e-9>=SL_RATIO_MIN or o<r-1e-9))
 
             sl_cap = self.sl_max_by_range
 
@@ -3436,6 +3493,9 @@ class SetBook:
             def sl_allowed(r: float, k: int) -> bool:
                 if self.price_distance_grid:
                     return low_ok(r, k)
+                cap=self.sl_max_by_step.get(k)
+                if cap is not None and eff_stop(r,k)>step_tp_pct(k,self.cost_pct)*cap+1e-12:
+                    return False
                 rng = tp_range_of(k)
                 own = None if pr else sl_by.get(rng)
                 if own is not None:
@@ -4671,44 +4731,26 @@ class SetBook:
             self._lookback_progress_count = 0
 
     def _learn_step_sl_ranges(self, tape_order: Sequence[str], learn_before: float) -> None:
-        """slAutoRange: per (TP step bucket, side) the nets of the base / Exit Sets' orders that CLOSED BEFORE `learn_before`, by SL ratio, one Set per
-        distinct tape (the dedup of _learn_step_floors); learn_sl_range picks the range. Writes step_sl_auto and step_sl_report."""
+        """Fit each step, side, pack and kind strictly before the evaluation window."""
         if not self.sl_auto:
-            self.step_sl_auto, self.step_sl_report = {}, []
+            self.step_sl_auto,self.step_sl_report={},[]
             return
-        cf = cost_as_frac(self.cost_pct)
-        until = math.nextafter(float(learn_before), float("-inf"))
-        by: Dict[Tuple[int, int], Dict[float, List[float]]] = {}
-        seen: set = set()
-        for st in self.by_idx:
-            if st.kind == "trail" or st.price_sl_pct:
-                continue
-            rows = self._tape_rows(st.id, tape_order, float("-inf"), until=until)
-            if not rows:
-                continue
-            sig = 0
-            for r in rows:
-                sig = hash((sig, auto_evidence_key(r[0], r[1], r[4], float(r[0]) - float(r[5]), st.side)))
-            if (sig, st.sl_ratio) in seen:
-                continue                       # a copy of a Set already read
-            seen.add((sig, st.sl_ratio))
-            by.setdefault((self.auto_step_bucket(st), st.side), {}).setdefault(round(float(st.sl_ratio), 4), []).extend(finite(r[4]) - cf for r in rows)
-        learned: Dict[Tuple[int, int], Tuple[float, float]] = {}
-        report: List[Dict[str, Any]] = []
-        for (bucket, side), by_ratio in sorted(by.items()):
-            got = learn_sl_range(by_ratio, self.sl_auto_min, self.sl_auto_tol)
-            if got:
-                learned[(bucket, side)] = (got["lo"], got["hi"])
-            report.append({"step": bucket, "side": side, "tpPct": round(bucket * TP_UNIT_PCT, 3), "ratios": sorted(by_ratio),
-                           "lo": got["lo"] if got else None, "hi": got["hi"] if got else None, "orders": sum(len(v) for v in by_ratio.values()),
-                           "pfIn": round(got["pf"], 4) if got else None, "pfAll": round(got["pfAll"], 4) if got else None, "source": "auto" if got else "manual"})
-        self.step_sl_auto, self.step_sl_report = learned, report
+        cf=cost_as_frac(self.cost_pct)
+        until=math.nextafter(float(learn_before),float("-inf"))
+        earliest=learn_before-(self.history_bars()-self.lookback)*BAR_S
+        def observations():
+            for st in self.by_idx:
+                if st.kind=="trail" or st.price_sl_pct:
+                    continue
+                rows=self._tape_rows(st.id,tape_order,earliest,until=until)
+                yield st,(float(r[4])-cf for r in rows)
+        self.step_sl_auto,self.step_sl_report=fit_sl_groups(self,observations())
 
     def sl_auto_allows(self, st: "SetState") -> bool:
         """slAutoRange: is the Set's SL ratio inside its TP step's learned range? Trailing Sets, auto off and a step without a learned range: always."""
         if not getattr(self, "sl_auto", False) or st.kind == "trail" or getattr(st, "price_sl_pct", 0.0):
             return True
-        rng = (getattr(self, "step_sl_auto", None) or {}).get((self.auto_step_bucket(st), st.side))
+        rng = (getattr(self, "step_sl_auto", None) or {}).get(sl_group(st))
         if not rng:
             return True
         return rng[0] - 1e-9 <= float(st.sl_ratio) <= rng[1] + 1e-9
@@ -7130,8 +7172,8 @@ def self_test() -> List[Tuple[str, bool, str]]:
     out.append(("gate-boundary-1.10", okb and abs(pfb - 1.10) < 1e-6, f"pf={pfb} eligible={okb}"))
     okf, pff, nf = _gate(_pf_rows(29, 1.50))
     out.append(("gate-min-30-orders", (not okf) and nf == 29, f"pf={pff} n={nf} eligible={okf}"))
-    gb.lookback_default_ok = (LOOKBACK_DEFAULT == 1920 and SetBook().lookback == 1920)
-    out.append(("lookback-32h-default", gb.lookback_default_ok, f"lookback={SetBook().lookback}"))
+    gb.lookback_default_ok = (LOOKBACK_DEFAULT == 10080 and SetBook().lookback == 10080)
+    out.append(("lookback-7d-default", gb.lookback_default_ok, f"lookback={SetBook().lookback}"))
     # R1: a live close is stored on the replay unit (net fraction), not USDT
     lv = SetBook(); lv.load({**_SELFTEST_PIN, "positionCostPct": 0.15, "setSlRatios": [0.5], "setMinStep": 3, "setStepMax": 3, "stratGeneral": True, "stratIndications": False})
     sl1 = next(iter(lv.by_idx))

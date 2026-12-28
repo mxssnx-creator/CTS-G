@@ -31,7 +31,10 @@ test('direct histories agree with a disjoint independent reference, including op
         const l = part.reduce((s, x) => s + Math.max(-x, 0), 0)
         return part.length === Math.abs(n) && g > l && g >= 1.05 * l
       })
-      if (ok) {
+      const actual=history.slice(p.type==='Last'?0:Math.abs(p.last),offset)
+      const gain=actual.reduce((v,r)=>v+Math.max(0,r),0)
+      const loss=actual.reduce((v,r)=>v+Math.max(0,-r),0)
+      if (ok && gain>loss && gain>=1.05*loss) {
         if (p.type !== 'Last') {
           const sign = Math.sign(p.last)
           let run = 0
@@ -56,4 +59,28 @@ test('direct histories agree with a disjoint independent reference, including op
     if(Math.sign(net)!==Math.sign(history[0])) run=i
     history.unshift(net)
   }
+})
+
+import {batch} from './batch.mjs'
+test('expanded paths emit at most one observed parent at each stage',()=>{
+ const rows=Array.from({length:26},(_,i)=>[i*2,i*2+1,.01])
+ const observed=[[],[],[],[]]
+ const result=batch(rows,[0,0,60],0,1.05,{trace:true,onStage:(d,i)=>observed[d].push(i)})
+ for(const ids of observed)assert.equal(ids.length,new Set(ids).size)
+ assert.deepEqual(observed[3].sort((a,b)=>a-b),result.indices)
+ assert.ok(result.lanes[0].passed>observed[0].length)
+})
+
+import {uniqueStageIds} from './batch.mjs'
+test('compact stage audit agrees with the full grid on all four sets of source IDs',()=>{
+ for(const seed of [0,1,2]){
+   const rows=Array.from({length:53},(_,i)=>[i*2,i*2+1,seed&&(i+seed)%7===0?-.006:.004])
+   const expected=[[],[],[],[]]
+   const reference=batch(rows,[0,20,110],0,1.05,{floorSteps:[0,0,.01,.05],trace:true,
+     edge:{minSamples:12,minPf:1.10},onStage:(d,i)=>expected[d].push(i)})
+   const actual=uniqueStageIds(rows,[1.05,1.05,1.06,1.10])
+   assert.deepEqual(actual,expected.map(ids=>ids.sort((a,b)=>a-b)))
+   assert.deepEqual(actual[3],reference.indices)
+   assert.ok(actual[3].length>0)
+ }
 })

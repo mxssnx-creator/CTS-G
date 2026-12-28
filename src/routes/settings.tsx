@@ -743,7 +743,7 @@ function SettingsPage() {
                   label="Lookback bars"
                   value={overlay.histLookbackBars}
                   min={120}
-                  max={4320}
+                  max={20160}
                   step={60}
                   hint={`${overlay.histLookbackBars} × 1m = ${(overlay.histLookbackBars / 60).toFixed(1)}h`}
                   onChange={(v) => patch("histLookbackBars", v)}
@@ -822,7 +822,7 @@ function SettingsPage() {
                     onChange={(v) => patch("tpRanges", { ...overlay.tpRanges, [r.id]: v })}
                   />
                 ))}
-                {TP_RANGES.filter((r) => r.id === "normal" || r.id === "long" || r.id === "wide").map((r) => (
+                {TP_RANGES.map((r) => (
                   <Slider
                     key={`slmax-${r.id}`}
                     label={`${r.label} range · largest SL ratio (0 = no limit)`}
@@ -839,6 +839,22 @@ function SettingsPage() {
                     }}
                   />
                 ))}
+                <details className="col-span-full">
+                  <summary className="cursor-pointer">Maximum SL/TP by step</summary>
+                  <p className="text-xs text-muted">Zero keeps the range settings. A step ceiling also checks the effective stop after minimum distance. Absolute price and trailing grids keep their own rules.</p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {Array.from({ length: TP_STEP_MAX - TP_STEP_MIN + 1 }, (_, i) => i + TP_STEP_MIN).map((step) => (
+                      <Slider key={step} label={`TP ${step} · ${tpPctOfStep(step).toFixed(1)}%`}
+                        min={0} max={5} step={0.05} value={overlay.slMaxByStep?.[step] ?? 0}
+                        onChange={(v) => {
+                          const next = { ...overlay.slMaxByStep };
+                          if (v < 0.05) delete next[step];
+                          else next[step] = Math.round(v * 100) / 100;
+                          patch("slMaxByStep", next);
+                        }} />
+                    ))}
+                  </div>
+                </details>
                 <div className="col-span-full mt-2 font-mono text-[11px] text-muted">
                   Last N per TP range · each range its own Base / Main / Negative / Real windows (blank = the global window); the Real and Real Neg lanes take their own N
                 </div>
@@ -1087,9 +1103,9 @@ function SettingsPage() {
                   label="Pre-history · max bars"
                   value={overlay.histLookbackMax}
                   min={480}
-                  max={4320}
+                  max={20160}
                   step={240}
-                  hint="the lookback may grow up to this many 1m bars (4,320 = 72 hours)"
+                  hint="the lookback may grow up to this many 1m bars (20,160 = 14 days)"
                   onChange={(v) => patch("histLookbackMax", v)}
                 />
                 <Slider

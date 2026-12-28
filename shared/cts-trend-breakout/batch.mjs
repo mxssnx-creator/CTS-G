@@ -31,6 +31,7 @@ export function batch(tape, fold, cost, floor, policy = {}) {
     // Sum integer path multiplicities first. Apply each measured return once
     // in tape order, matching StageBook without per-lane rounding drift.
     const multiplicity = new Float64Array(raw.length)
+    const seen = policy.onStage ? new Uint8Array(raw.length) : null
     let passed = 0, evaluated = 0, gain = 0, loss = 0, validationGain = 0, validationLoss = 0, filtered = 0
     for (const { ids, weight } of inputs.values()) {
       if (!trace && raw[ids.at(-1)]?.[0] < from) continue
@@ -68,6 +69,7 @@ export function batch(tape, fold, cost, floor, policy = {}) {
           }
         }
         clock = matchGrid(grid, j, i => values[ids[j - 1 - i]], Math.max(depth===2?1.000001:1,floor + steps[depth]), (p, g, l) => {
+          if (seen && !seen[id]) { seen[id]=1; policy.onStage(depth,id) }
           if (measured) {
             passed += weight
             multiplicity[id] += weight
@@ -110,4 +112,48 @@ export function batch(tape, fold, cost, floor, policy = {}) {
   }
   return { floor, lanes, selected: { closes, gain, loss, dd, pf: pf(gain, loss) },
     ...(trace ? { indices } : {}) }
+}
+
+// Unique-source audit only. The full batch above retains path multiplicities.
+// Under an identical edge at every stage, at least minSamples prior parents
+// must exist before a child can consume its first input. Discard shorter
+// histories after counting their current stage and merge identical child tapes.
+export function uniqueStageIds(tape,floors,minSamples=12,minPf=1.1){
+  if(!Number.isSafeInteger(minSamples)||minSamples<12||!Number.isFinite(minPf)||minPf<1||
+    floors.length!==4||!floors.every(x=>Number.isFinite(x)&&x>=1))throw Error('invalid audit policy')
+  const net=tape.map(([t,x,v],i)=>{
+    if(!Number.isSafeInteger(t)||!Number.isSafeInteger(x)||t>x||!Number.isFinite(v)||
+       (i&&t<=tape[i-1][1]))throw Error('invalid non-overlapping parent')
+    return v
+  })
+  const seen=grids.map(()=>new Set()),done=grids.map(()=>new Set())
+  function visit(depth,ids){
+    if(ids.length<=minSamples)return
+    const signature=ids.join(',')
+    if(done[depth].has(signature))return
+    if(done[depth].size<50000)done[depth].add(signature)
+    const children=new Map()
+    let clock=new Map(),run=0,g=0,l=0
+    for(let j=1;j<ids.length;j++){
+      const prior=net[ids[j-1]]
+      if(j>1&&Math.sign(prior)!==Math.sign(net[ids[j-2]]))run=j-1
+      g+=Math.max(0,prior);l+=Math.max(0,-prior)
+      if(j<minSamples||g<=l||g<minPf*l)continue
+      const id=ids[j]
+      if(depth===3&&seen[depth].has(id))continue
+      clock=matchGrid(grids[depth],j,i=>net[ids[j-1-i]],floors[depth],p=>{
+        seen[depth].add(id)
+        if(depth===3)return
+        let child=children.get(p)
+        if(!child){
+          if(ids.length-j<=minSamples)return
+          child=[];children.set(p,child)
+        }
+        child.push(id)
+      },clock,run)
+    }
+    for(const child of children.values())visit(depth+1,child)
+  }
+  visit(0,net.map((_,i)=>i))
+  return seen.map(s=>[...s].sort((a,b)=>a-b))
 }

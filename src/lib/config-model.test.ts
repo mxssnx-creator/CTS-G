@@ -130,18 +130,20 @@ test("PF defaults, saved overrides and an independent reset agree", () => {
   assert.equal(defaultOverlay().symbols.includes("TEST-USDT"), false);
 });
 
-test("pre-history settings retain three days and a separate collection target", () => {
+test("pre-history settings retain two weeks and a separate collection target", () => {
   const defaults = overlayFromCts(cts());
-  assert.equal(defaults.histLookbackBars, 4320, "three days of pre-history by default");
-  assert.equal(defaults.histLookbackMax, 4320);
+  assert.equal(defaults.histLookbackBars, 10080, "seven days of pre-history by default");
+  assert.equal(defaults.histLookbackMax, 20160);
   assert.equal(defaults.histLookbackTargetN, 12);
   assert.equal(defaults.setGateMinTrades, 0, "collection must not add an admission gate");
+  assert.equal(overlayFromCts(cts({histLookbackBars: 30000})).histLookbackBars, 20160);
+  assert.equal(overlayFromCts(cts({histLookbackMax: 30000})).histLookbackMax, 20160);
   const saved = overlayFromCts(cts({ histLookbackBars: 4320, histLookbackMax: 4320, histLookbackTargetN: 30 }));
   assert.equal(saved.histLookbackBars, 4320);
   assert.equal(saved.histLookbackMax, 4320);
   assert.equal(saved.histLookbackTargetN, 30);
-  assert.equal(overlayFromCts(cts({ histLookbackBars: 5000, histLookbackMax: 6000 })).histLookbackBars, 4320);
-  assert.equal(overlayFromCts(cts({ histLookbackMax: 6000 })).histLookbackMax, 4320);
+  assert.equal(overlayFromCts(cts({ histLookbackBars: 5000, histLookbackMax: 6000 })).histLookbackBars, 5000);
+  assert.equal(overlayFromCts(cts({ histLookbackMax: 6000 })).histLookbackMax, 6000);
 });
 
 test("Main long N is independently limited to 1 through 200", () => {
@@ -318,4 +320,11 @@ test("DCA auto rungs: fractions of the stop read as the engine reads them, one l
   assert.equal(overlayFromCts(cts()).dcaAutoMult, 0.5);
   assert.deepEqual(overlayFromCts(cts({ dcaAutoFracs: [0.1, 0.15, 0.2], dcaAutoMult: 9 })).dcaAutoFracs, [0.1, 0.15, 0.2]);
   assert.equal(overlayFromCts(cts({ dcaAutoMult: 9 })).dcaAutoMult, 2);
+});
+
+test("individual SL caps keep independent 0.05 increments and ignore invalid steps", () => {
+  const caps = {2: .55, 3: 1.15, 50: 1.4};
+  const source = overlayFromCts(cts({slMaxByStep: {...caps, 1: .9, 51: .8, 4: Infinity}}));
+  assert.deepEqual(source.slMaxByStep,caps);
+  assert.deepEqual(overlayFromCts(cts(),source).slMaxByStep,caps);
 });

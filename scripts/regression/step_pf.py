@@ -530,7 +530,7 @@ def the_packed_simulator_floors_equal_the_plain_ones():
 
 
 def sl_range_is_the_widest_interval_near_the_best():
-    """learn_sl_range against a plain reading: every contiguous interval of the ratios, its pooled PF, the intervals with enough orders, the widest within tol of
+    """learn_sl_range against a plain reading: every contiguous interval of the ratios, its pooled PF, the profitable intervals with enough orders, the widest within tol of
     the best; None without the orders."""
     import random as _r
     rng = _r.Random(9)
@@ -546,7 +546,7 @@ def sl_range_is_the_widest_interval_near_the_best():
             for j in range(i, len(rs)):
                 xs = [x for r in rs[i:j + 1] for x in by[r]]
                 g, l_ = sum(x for x in xs if x > 0), -sum(x for x in xs if x <= 0)
-                if len(xs) >= mo:
+                if len(xs) >= mo and g > l_:
                     cands.append((rs[i], rs[j], se.pf_of(g, l_, len(xs)), j - i))
         if not cands:
             if got is not None:
@@ -561,7 +561,7 @@ def sl_range_is_the_widest_interval_near_the_best():
 
 
 def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
-    """slAutoRange: stage_eval.AutoFloors (plain and packed) and SetBook._learn_step_sl_ranges learn the same SL range for every (step, side) from the same orders
+    """slAutoRange: stage_eval.AutoFloors (plain and packed) and SetBook._learn_step_sl_ranges learn the same SL range for every (step, side, pack, kind) from the same orders
     closed before the same hour; a base Set outside its step's range is not valid (reason slrange), a trailing Set never is."""
     import json as _json
     import os as _os
@@ -610,8 +610,8 @@ def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
         else:
             _os.environ["STAGE_OVERLAY_PATCH"] = saved
     narrowed = {k: v for k, v in eng.items() if v != (0.5, 1.5)}
-    outside = next((st for st in book.by_idx if st.kind == "base" and (book.auto_step_bucket(st), st.side) in narrowed
-                    and not (narrowed[(book.auto_step_bucket(st), st.side)][0] <= st.sl_ratio <= narrowed[(book.auto_step_bucket(st), st.side)][1])), None)
+    outside = next((st for st in book.by_idx if st.kind == "base" and se.sl_group(st) in narrowed
+                    and not (narrowed[se.sl_group(st)][0] <= st.sl_ratio <= narrowed[se.sl_group(st)][1])), None)
     trail = next((st for st in book.by_idx if st.kind == "trail"), None)
     gate_ok = outside is not None and book.base_validation_reason(outside) == "slrange" and (trail is None or book.sl_auto_allows(trail))
     ok = bool(eng) and sim == eng == packed and gate_ok

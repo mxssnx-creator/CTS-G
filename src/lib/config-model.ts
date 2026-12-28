@@ -539,6 +539,7 @@ export type PulseOverlay = {
   volumeByPackKind: Record<string, number>;
   /** Largest SL ratio per TP range (server: set_engine.SL_MAX_BY_RANGE_DEFAULT: Long and Wide 1.0). */
   slMaxByRange: Record<string, number>;
+  slMaxByStep?: Record<string, number>;
   /** Last-N windows per TP range (server: set_engine.last_n_by_range_of): a range that is absent, or a key that is absent, uses the global window. */
   lastNByRange: Record<string, LastNOverride>;
   /** Exit Sets (no-TP Sets) per indication pack: missing = on. */
@@ -836,7 +837,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   indRewardRisk: 1.8,
   indExtraSources: true,
   histEnabled: true,
-  histLookbackBars: 1920,
+  histLookbackBars: 10080,
   histMinBars: 120,
   histWarmup: 30,
   histRefreshS: 120,
@@ -876,7 +877,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   realStagePaper: true,
   minPfLinked: true,
   histLookbackAuto: false,
-  histLookbackMax: 4320,
+  histLookbackMax: 20160,
   histLookbackTargetN: 12,
   setUseHistoricGate: true,
   holdEnabled: true,
@@ -1201,6 +1202,7 @@ export type CtsSettings = {
   volumeByRange?: Record<string, number>;
   volumeByPackKind?: Record<string, number>;
   slMaxByRange?: Record<string, number>;
+  slMaxByStep?: Record<string, number>;
   lastNByRange?: Record<string, LastNOverride>;
   exitSetsByPack?: Record<string, boolean>;
   trailRanges?: Partial<Record<string, boolean>>;
@@ -1492,6 +1494,13 @@ function slMaxByRangeOf(raw: unknown): Record<string, number> {
   );
 }
 
+function slMaxByStepOf(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([k,v]) =>
+    String(Number(k)) === k && Number.isInteger(Number(k)) && Number(k) >= TP_STEP_MIN &&
+    Number(k) <= TP_STEP_MAX && typeof v === "number" && v >= 0.05 && v <= 5));
+}
+
 export type LastNOverride = { baseLong?: number; baseShort?: number; mainLong?: number; mainShort?: number[]; negWindows?: number[]; realN?: number; realNegN?: number };
 export const LAST_N_FIELDS: { key: keyof LastNOverride; label: string; lo: number; hi: number; list?: boolean }[] = [
   { key: "baseLong", label: "Base long", lo: 1, hi: 200 },
@@ -1760,7 +1769,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     indRewardRisk: num(cts.indRewardRisk, 1.8),
     indExtraSources: bool(cts.indExtraSources, true),
     histEnabled: bool(cts.histEnabled, true),
-    histLookbackBars: Math.max(120, Math.min(4320, Math.round(num(cts.histLookbackBars, 4320)))),
+    histLookbackBars: Math.max(120, Math.min(20160, Math.round(num(cts.histLookbackBars, 10080)))),
     histMinBars: num(cts.histMinBars, 120),
     histWarmup: num(cts.histWarmup, 30),
     histRefreshS: num(cts.histRefreshS, 90),
@@ -1807,7 +1816,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     realStagePaper: bool(cts.realStagePaper, true),
     minPfLinked: bool(cts.minPfLinked, true),
     histLookbackAuto: bool(cts.histLookbackAuto, true),
-    histLookbackMax: Math.max(120, Math.min(4320, Math.round(num(cts.histLookbackMax, 4320)))),
+    histLookbackMax: Math.max(120, Math.min(20160, Math.round(num(cts.histLookbackMax, 20160)))),
     histLookbackTargetN: Math.max(1, Math.min(200, Math.round(num(cts.histLookbackTargetN, 12)))),
     setUseHistoricGate: bool(cts.setUseHistoricGate, true),
     holdEnabled: bool(cts.holdEnabled, true),
@@ -1829,6 +1838,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     volumeByRange: volumeMultsOf(cts.volumeByRange),
     volumeByPackKind: cts.volumeByPackKind && typeof cts.volumeByPackKind === "object" ? volumeMultsOf(cts.volumeByPackKind) : {},
     slMaxByRange: slMaxByRangeOf(cts.slMaxByRange),
+    slMaxByStep: slMaxByStepOf(cts.slMaxByStep),
     lastNByRange: lastNByRangeOf(cts.lastNByRange),
     exitSetsByPack: Object.fromEntries(
       Object.entries(cts.exitSetsByPack && typeof cts.exitSetsByPack === "object" ? cts.exitSetsByPack : {}).filter(([, v]) => typeof v === "boolean"),
@@ -1914,7 +1924,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   };
   out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
   out.stageLastN = stageGridOf(out.stageLastN);
-  out.histLookbackBars = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackBars, 4320))));
+  out.slMaxByStep = slMaxByStepOf(out.slMaxByStep);
+  out.histLookbackBars = Math.max(120, Math.min(20160, Math.round(num(out.histLookbackBars, 10080))));
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
   out.setPriceDistanceGrid = out.setPriceDistanceGrid === true;
@@ -1929,7 +1940,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   out.minPfMinimalN = Math.max(out.minPfMicroN, Math.round(num(out.minPfMinimalN, 10)));
   out.minPfShortN = Math.max(out.minPfMinimalN, Math.round(num(out.minPfShortN, 20)));
   out.minPfMediumN = Math.max(out.minPfShortN, Math.round(num(out.minPfMediumN, 35)));
-  out.histLookbackMax = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackMax, 4320))));
+  out.histLookbackMax = Math.max(120, Math.min(20160, Math.round(num(out.histLookbackMax, 20160))));
   out.histLookbackTargetN = Math.max(1, Math.min(200, Math.round(num(out.histLookbackTargetN, 12))));
   out.slToTpRatio = snapSlToTp(num(out.slToTpRatio, 0.5));
   out.modules = {

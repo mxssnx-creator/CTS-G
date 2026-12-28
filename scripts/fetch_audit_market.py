@@ -77,16 +77,16 @@ def history(symbol, start, end):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", required=True)
-    p.add_argument("--hours", type=int, default=49)
+    p.add_argument("--hours", type=int, default=24*35)
     p.add_argument("--owner-long-window", action="store_true",
-                   help="allow up to 480 h (20 days): only on an explicit owner instruction (2026-12-18: 20 days x 20 symbols)")
+                   help="allow up to 180 days of cached one-minute data")
     universe = p.add_mutually_exclusive_group()
     universe.add_argument("--symbols", default=None)
     universe.add_argument("--top-symbols", type=int, default=None,
                           help="fetch N eligible crypto USDT contracts ranked by public 24h quote volume")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
-    limit = 480 if a.owner_long_window else 72
+    limit = 180*24 if a.owner_long_window else 84*24
     if not 25 <= a.hours <= limit:
         p.error(f"history must be between 25 and {limit} hours")
     target = Path(a.out)

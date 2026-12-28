@@ -280,11 +280,8 @@ def main() -> int:
         stage_index = IndexedStages(sg).install()
     cf = cost_as_frac(book.cost_pct)
     future_tapes = FutureEntryTapes(names, times, shadow, cf)
-    start = max(times[s][0] for s in names) + book.lookback * 60
+    hours = sg.report_grid(book,names,times)
     end = min(times[s][-1] for s in names)
-    hours = complete_report_hours(start,end)
-    if not hours:
-        raise ValueError("No complete report hour remains after prehistory")
     split = hours[len(hours) * 2 // 3]
     lo, hi = (split, hours[-1] + 3600) if a.sealed else (hours[0], split)
     if a.last_hours and not 0 < a.last_hours <= len(hours):
@@ -608,8 +605,12 @@ def main() -> int:
                           "wins": sum(1 for x in tr if x > 0)})
         return out_h
 
+    from hour_guard import native as hourly_guard_report
     core_trades = [r for r in trades if r["coreResults"]["qualified"]]
-    out = {"clock":{"signalSeconds":60,"validationSeconds":args_refresh,
+    available=int((run_hours[0]-max(times[s][0] for s in names))//60)
+    out = {"prehistory":{"availableMinutes":available,"requestedMinutes":book.history_bars(),
+                         "perStageMinutes":book.lookback,"complete":available>=book.history_bars()},
+           "clock":{"signalSeconds":60,"validationSeconds":args_refresh,
                     "tp1to4":"tick bracket crossings when OHLCV matches; otherwise adverse-first 1m",
                     "tickMinutes":{s:sum(hasattr(b,"ticks") for b in bars[s]) for s in names}},
            "coreResults": {"scope": "prior simulated executed parents per Exec lane, symbol and side",
@@ -651,6 +652,7 @@ def main() -> int:
            "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),
            "stage_evaluations": stage_evals,
+           "hour_guard_replay": hourly_guard_report(trades,run_hours),
            "hourly_scope": "entry cohorts: eventual returns grouped by entry hour; not realized hourly results",
            "hourly": hourly(),
            "settled_hourly_scope": "exit bar end: h < exit <= h+1h; held marks excluded; opened includes held entries",

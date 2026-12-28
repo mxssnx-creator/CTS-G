@@ -50,6 +50,23 @@ from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
 OVERLAY = os.path.join(PULSE, "overlay-bingx-x01.json")
 
 
+def report_grid(book,names,times):
+    """Align the three native simulators. Label partial-history fixture runs."""
+    origin=max(times[s][0] for s in names)
+    end=min(times[s][-1] for s in names)+60
+    full=book.history_bars()
+    def grid(n):
+        return list(map(float,range(((int(origin)+n*60+3599)//3600)*3600,
+                                    (int(end)//3600)*3600,3600)))
+    hours=grid(full)
+    if not hours:
+        hours=grid(book.lookback)
+        if not hours:
+            raise ValueError(f"No complete report hour after {book.lookback} history minutes")
+        print(f"WARNING: partial prehistory only. Full stage context requires {full} minutes.",file=sys.stderr)
+    return hours
+
+
 def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
     names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))[:n_symbols]
     bars, times = {}, {}
@@ -923,42 +940,23 @@ class AutoFloors:
             self.sets.append(((book.auto_step_bucket(st), st.side), list(tx), sig, pairs, st.id))
 
     def _apply_sl(self, book, now: float) -> None:
-        """slAutoRange in the simulator: SetBook._learn_step_sl_ranges on the same orders (base / Exit Sets, closed before the evaluation window, one Set per
-        distinct tape and SL ratio), learned every test hour."""
-        hour = int(now // 3600) * 3600.0
-        boundary = hour - book.lookback * se.BAR_S
-        key_now = (hour, book.lookback)
-        if getattr(self, "_sl_last", None) == key_now:
+        """Stream only observations available before the evaluation window."""
+        hour=int(now//3600)*3600.
+        boundary=hour-book.lookback*se.BAR_S
+        earliest=hour-book.history_bars()*se.BAR_S
+        key=(hour,book.lookback,earliest,book.sl_auto_min,book.sl_auto_tol)
+        if getattr(self,"_sl_last",None)==key:
             return
-        self._sl_last = key_now
-        tapes = self.tapes
-        if getattr(self, "_sl_sets", None) is None:
-            rows = []
+        def observations():
             for st in book.by_idx:
-                if st.kind == "trail":
+                if st.kind=="trail" or getattr(st,"price_sl_pct",0):
                     continue
-                tx, te, pp = tapes.by_set[st.idx]
-                symbols = getattr(tapes, "symbols_by_set", {}).get(st.idx) or (f"unknown:{st.id}",) * len(tx)
-                sig, run = [], 0
-                for t_, e_, x_, symbol in zip(tx, te, pp, symbols):
-                    run = hash((run, se.auto_evidence_key(t_, symbol, x_, e_, st.side)))
-                    sig.append(run)
-                rows.append(((book.auto_step_bucket(st), st.side), round(float(st.sl_ratio), 4), list(tx), sig, [x - tapes.cf for x in pp]))
-            self._sl_sets = rows
-        by: Dict[Tuple[int, int], Dict[float, List[float]]] = {}
-        seen: set = set()
-        for key, ratio, tx, sig, nets in self._sl_sets:
-            cut = bisect.bisect_left(tx, boundary)
-            if cut <= 0 or (sig[cut - 1], ratio) in seen:
-                continue
-            seen.add((sig[cut - 1], ratio))
-            by.setdefault(key, {}).setdefault(ratio, []).extend(nets[:cut])
-        learned = {}
-        for key, by_ratio in by.items():
-            got = se.learn_sl_range(by_ratio, book.sl_auto_min, book.sl_auto_tol)
-            if got:
-                learned[key] = (got["lo"], got["hi"])
-        book.step_sl_auto = learned
+                tx,_,pp=self.tapes.by_set[st.idx]
+                a=bisect.bisect_left(tx,earliest)
+                b=bisect.bisect_left(tx,boundary,a)
+                yield st,(pp[i]-self.tapes.cf for i in range(a,b))
+        book.step_sl_auto,book.step_sl_report=se.fit_sl_groups(book,observations())
+        self._sl_last=key
 
     def apply(self, book, now: float) -> bool:
         """Learn before the evaluation window, matching native replay; refresh hourly."""
@@ -1511,9 +1509,7 @@ def main() -> int:
             pickle.dump(shadow, open(a.cache, "wb"))
     book = make_book()
     tapes = Tapes(book, names, times, shadow)
-    start = max(times[s][0] for s in names) + book.lookback * 60
-    end = min(times[s][-1] for s in names)
-    hours = [float(h) for h in range(int(start // 3600 + 1) * 3600, int(end), 3600)]
+    hours = report_grid(book,names,times)
     split = hours[len(hours) * 2 // 3]
     n_chk, bad = self_check(book, tapes, hours)
     print(f"symbols={len(names)} hours={len(hours)} dev<{time.strftime('%m-%d %H:%M', time.gmtime(split))}<=sealed "

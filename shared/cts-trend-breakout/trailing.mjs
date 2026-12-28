@@ -18,11 +18,14 @@ export class TrailingStop {
   #stop = null
   #last = null
   #exit = null
-  constructor(side, entry, cost, name) {
+  constructor(side, entry, cost, name, gapScale = 1) {
     this.#config = trails.find(p => p.name === name)
     if (!this.#config || !['long','short'].includes(side) ||
         !(Number.isFinite(entry) && entry > 0 && Number.isFinite(cost) && cost >= 0))
       throw Error('Invalid trailing settings')
+    if (!Number.isFinite(gapScale) || gapScale < .5 || gapScale > 2) throw Error('Invalid gap scale')
+    if (gapScale!==1) this.#config={...this.#config,gap:this.#config.gap*gapScale,
+      giveback:Math.min(1,this.#config.giveback*gapScale)}
     this.#sign = side === 'long' ? 1 : -1
     this.#entry = entry
     this.#cost = cost
