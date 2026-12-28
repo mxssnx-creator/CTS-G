@@ -27,6 +27,91 @@ class BlockSetScope(unittest.TestCase):
         book.closed(pid, result)
         return mult
 
+    def test_serial_active_independent_recovery(self):
+        for relation in ('set', 'overall'):
+            cfg = self.config(relation)
+            cfg.counts[1].active = 1
+            book = RoundsBook(cfg=cfg)
+            key = keys('one')
+            book.opened('a', key)
+            book.opened('b', key)
+            book.closed('b', -1)
+            book.closed('a', -1)
+            self.assertEqual(book.ask(key)[0], 1.5)
+            self.trade(book, key, 'c', -1)
+            self.assertEqual(book.ask(key)[0], 2.5)
+            book.opened('d', key, 2.5)
+            self.assertEqual(book.ask(key)[0], 1.)
+            book.closed('d', 1)
+            one = book.groups[book.gid(relation, key[relation], 1)]
+            self.assertEqual((one['level'], one['net']), (1, 0.))
+            self.trade(book, key, 'e', .01)
+            self.assertEqual(one['level'], 0)
+            self.assertEqual(book.ask(key)[0], 1.5)
+            self.assertEqual(one['skippedOpen'], 1)
+
+    def test_parallel_counts_wait_only_on_their_own_full_block(self):
+        for relation in ('set','overall','step','symbol','direction','indication','type','symbol+direction'):
+            with self.subTest(relation=relation):
+                cfg = self.config(relation)
+                book = RoundsBook(cfg=cfg)
+                btc, eth = keys('same'), keys('same',symbol='ETH-USDT')
+                book.opened('a',btc)
+                book.opened('b',btc)
+                book.opened('c',btc)
+                book.opened('eth',eth)
+                def state(key,n):
+                    return book.groups[book.gid(relation,key[relation],n)]
+                for n in range(1,7):
+                    self.assertEqual(len(state(btc,n)['open']),1)
+                    self.assertEqual(state(btc,n)['open'][0]['n'],min(3,n))
+                    self.assertEqual(state(eth,n)['open'][0]['n'],1)
+                book.closed('b',-1)
+                self.assertEqual(book.ask(btc)[0],1)
+                book.closed('eth',-1)
+                self.assertEqual(book.ask(eth)[0],2)
+                book.closed('a',-1)
+                self.assertEqual(book.ask(btc)[0],2.5)
+                book.opened('d',btc,2.5)
+                self.assertEqual(state(btc,3)['seq'],1)
+                self.assertEqual(state(btc,2)['seq'],2)
+                self.assertEqual(state(btc,1)['seq'],2)
+
+    def test_restart_waits_only_for_unsettled_full_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = self.config('overall')
+            path = str(Path(td) / 'rounds.json')
+            book = RoundsBook(path, cfg)
+            btc = keys('same')
+            book.opened('a', btc)
+            book.opened('b', btc)
+            book.closed('b', -1)
+            book.save()
+            restored = RoundsBook(path, cfg)
+            restored.opened('c', btc)
+            restored.opened('d', keys('same', symbol='ETH-USDT'))
+            def waiting():
+                return {(r['symbol'], r['count']) for r in restored.snapshot()['auto'] if r['waiting']}
+            self.assertEqual(waiting(), {('BTC-USDT', 1), ('BTC-USDT', 2),
+                                         ('BTC-USDT', 3), ('ETH-USDT', 1)})
+            restored.closed('a', -1)
+            self.assertEqual(waiting(), {('BTC-USDT', 3), ('ETH-USDT', 1)})
+            self.assertEqual(restored.ask(btc)[0], 2.5)
+            restored.closed('c', 4)
+            self.assertEqual(waiting(), {('ETH-USDT', 1)})
+            self.assertEqual(restored.ask(btc)[0], 2.5)
+
+    def test_partial_delivery_allocates_only_received_extra(self):
+        book = RoundsBook(cfg=self.config())
+        key = keys('one')
+        self.trade(book, key, 'a', -1)
+        self.trade(book, key, 'b', -1)
+        book.opened('c', key, 1.3)
+        parts = book.members['c']['at']
+        self.assertAlmostEqual(sum(x[3]-1 for x in parts), .3)
+        self.assertAlmostEqual(parts[0][3], 1.2)
+        self.assertAlmostEqual(parts[1][3], 1.1)
+
     def test_step_relation_never_borrows_sibling_set_or_lane(self):
         book = RoundsBook(cfg=self.config())
         a, b, negative = keys('trend:L:st3:sl1'), keys('trend:L:st3:sl2'), keys('trend:L:st3:sl1', 'neg')
@@ -38,13 +123,14 @@ class BlockSetScope(unittest.TestCase):
         self.assertEqual(book.ask(a)[0], 2.5, 'count two is an independent procedure')
         self.assertEqual(book.ask(b)[0], 1)
 
-    def test_selected_relation_can_share_own_set_across_symbols_without_crossing_sets(self):
+    def test_overall_is_independent_per_symbol_and_set(self):
         book = RoundsBook(cfg=self.config('overall'))
         first = keys('same', symbol='BTC-USDT')
         second = keys('same', symbol='ETH-USDT')
         other = keys('other', symbol='ETH-USDT')
         self.trade(book, first, 'one', -1)
-        self.assertEqual(book.ask(second)[0], 2)
+        self.assertEqual(book.ask(second)[0], 1)
+        self.assertEqual(book.ask(first)[0], 2)
         self.assertEqual(book.ask(other)[0], 1)
 
     def test_scope_coverage_counts_what_is_working_per_set(self):
@@ -55,8 +141,9 @@ class BlockSetScope(unittest.TestCase):
         book.opened('y1', b, 1)                     # ... Set "other" has only an open position
         cov = book.snapshot()['scopeCoverage']
         self.assertEqual((cov['sets'], cov['raisingNow']), (2, 1))
-        self.assertEqual(cov['withBlock'], 1)       # the block completed on the other symbol counts for the Set
-        self.assertEqual(book.ask(a2)[0], 2)
+        self.assertEqual(cov['withBlock'], 1)       # the block completed on BTC counts for the Set
+        self.assertEqual(book.ask(a)[0], 2)
+        self.assertEqual(book.ask(a2)[0], 1)        # but it raises only its own symbol
 
     def test_missing_or_legacy_scope_cannot_create_a_new_pooled_procedure(self):
         book = RoundsBook(cfg=self.config())
@@ -73,7 +160,7 @@ class BlockSetScope(unittest.TestCase):
                 book = RoundsBook(cfg=cfg)
                 a, b = keys('trend:L:st3:sl1'), keys('trend:L:st3:sl2')
                 self.trade(book, a, 'a1', -1)
-                self.trade(book, a, 'a2', .5)
+                self.trade(book, a, 'a2', .51)  # strict recovery requires a positive balance
                 self.trade(book, a, 'a3', -1)
                 self.trade(book, b, 'b1', -1)
                 self.trade(book, b, 'b2', -.5)

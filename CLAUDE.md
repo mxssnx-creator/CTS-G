@@ -2,6 +2,10 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-28, main merged a third time (88 commits); main itself failed 25 regression checks.** Real defects fixed, record in the last section of `docs/verification/merge-audit-20261224.md`:
+  the C walk admitted nothing through a block that is off (size 0, "long only" lanes); the simulator crashed when a tape with the stress test grew; a Set Block lane waited for good for a parent
+  that left without a close record; **an hour bundle opened one volume instead of the volume of all its Sets** (the Executed Core gate reads the lane id, which names the hour, so it could never qualify).
+  The Core gate itself stays for Exec lanes: more than one volume only after 20 own closes at PF 1.05. TP and SL distances are step + PositionCost once (owner); golden and checks follow that.
 - **2026-12-26, main merged again (92 commits).** The C stage walk (`native/ctsfast.c`) and the Python walk both carry the one Base cap: a cap never raises a floor, and a
   **negative** window of the Base tape keeps its own floor (main capped it too). Record: `docs/verification/merge-audit-20261224.md`, last section.
 - **2026-12-26 (newest), owner: "Make ByBit,OrangeX,Pionex fully work.. exchange api, settings , progresses etc fully..".** See "Venues". Nothing was started, and no real-money connection is started without a word from the owner and an own key.

@@ -1,0 +1,251 @@
+{
+  "primary": {
+    "capacity": [
+      445,
+      78765,
+      27804045,
+      2474560005
+    ],
+    "counts": {
+      "base": {
+        "reached": 445,
+        "full": 445,
+        "passed": 60,
+        "memberships": 535,
+        "delayed": 338,
+        "maxSamples": 37,
+        "min20": 3,
+        "distinct": 38,
+        "distinctPF": 1.3032444274748731
+      },
+      "main": {
+        "reached": 10620,
+        "full": 1901,
+        "passed": 437,
+        "memberships": 1201,
+        "delayed": 857,
+        "maxSamples": 17,
+        "min20": 0,
+        "distinct": 17,
+        "distinctPF": 2.476277075083824
+      },
+      "real": {
+        "reached": 154261,
+        "full": 1737,
+        "passed": 528,
+        "memberships": 855,
+        "delayed": 712,
+        "maxSamples": 11,
+        "min20": 0,
+        "distinct": 11,
+        "distinctPF": 3.9303049088675324
+      },
+      "exec": {
+        "reached": 46992,
+        "full": 433,
+        "passed": 118,
+        "memberships": 166,
+        "delayed": 145,
+        "maxSamples": 6,
+        "min20": 0,
+        "distinct": 6,
+        "distinctPF": null
+      }
+    },
+    "selected": [
+      [
+        10,
+        6,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        4,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        4,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        5,
+        2,
+        "positive",
+        "positive"
+      ]
+    ],
+    "openProbe": [
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "activity": {
+    "capacity": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "counts": {
+      "base": {
+        "reached": 1,
+        "full": 1,
+        "passed": 1,
+        "memberships": 37,
+        "delayed": 10,
+        "maxSamples": 37,
+        "min20": 1,
+        "distinct": 37,
+        "distinctPF": 1.1962439948537642
+      },
+      "main": {
+        "reached": 1,
+        "full": 1,
+        "passed": 0,
+        "memberships": 0,
+        "delayed": 0,
+        "maxSamples": 0,
+        "min20": 0,
+        "distinct": 0,
+        "distinctPF": null
+      },
+      "real": {
+        "reached": 0,
+        "full": 0,
+        "passed": 0,
+        "memberships": 0,
+        "delayed": 0,
+        "maxSamples": 0,
+        "min20": 0,
+        "distinct": 0,
+        "distinctPF": null
+      },
+      "exec": {
+        "reached": 0,
+        "full": 0,
+        "passed": 0,
+        "memberships": 0,
+        "delayed": 0,
+        "maxSamples": 0,
+        "min20": 0,
+        "distinct": 0,
+        "distinctPF": null
+      }
+    },
+    "selected": [
+      [
+        10,
+        0,
+        0,
+        "positive",
+        "positive"
+      ]
+    ],
+    "openProbe": [
+      2,
+      0,
+      0,
+      0
+    ]
+  },
+  "stable03": {
+    "capacity": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "counts": {
+      "base": {
+        "reached": 1,
+        "full": 1,
+        "passed": 1,
+        "memberships": 27,
+        "delayed": 8,
+        "maxSamples": 27,
+        "min20": 1,
+        "distinct": 27,
+        "distinctPF": 2.0081569034973152
+      },
+      "main": {
+        "reached": 1,
+        "full": 1,
+        "passed": 1,
+        "memberships": 21,
+        "delayed": 5,
+        "maxSamples": 21,
+        "min20": 1,
+        "distinct": 21,
+        "distinctPF": 2.0030093882246165
+      },
+      "real": {
+        "reached": 1,
+        "full": 1,
+        "passed": 1,
+        "memberships": 14,
+        "delayed": 7,
+        "maxSamples": 14,
+        "min20": 0,
+        "distinct": 14,
+        "distinctPF": 2.452414296854692
+      },
+      "exec": {
+        "reached": 1,
+        "full": 1,
+        "passed": 1,
+        "memberships": 9,
+        "delayed": 3,
+        "maxSamples": 9,
+        "min20": 0,
+        "distinct": 9,
+        "distinctPF": 2.5612896419180773
+      }
+    },
+    "selected": [
+      [
+        12,
+        0,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        4,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        4,
+        0,
+        "positive",
+        "positive"
+      ],
+      [
+        0,
+        5,
+        0,
+        "positive",
+        "positive"
+      ]
+    ],
+    "openProbe": [
+      2,
+      2,
+      2,
+      2
+    ]
+  }
+}

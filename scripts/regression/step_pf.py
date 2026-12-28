@@ -181,8 +181,8 @@ def settings_reach_the_engine_and_the_replay_key():
     on = _book(minPfStepRatio=0.45, minPfStepAutoN=12, minPfStepAutoMin=500)
     bad = _book(minPfStepRatio="x", minPfStepAutoN=999, minPfStepAutoMin=1)
     off = _book(minPfByStep=False, minPfStepAuto=False)
-    ok = (d.pf_by_step and d.pf_step_auto and d.pf_step_ratio == 0.2 and d.pf_step_auto_n == 20
-          and (on.pf_step_ratio, on.pf_step_auto_n, on.pf_step_auto_min) == (0.45, 12, 500)
+    ok = (d.pf_by_step and d.pf_step_auto and d.pf_step_ratio == 0.3 and d.pf_ratio == 4 and d.pf_step_auto_n == 20
+          and (on.pf_step_ratio, on.pf_step_auto_n, on.pf_step_auto_min) == (0.46, 12, 500)
           and (bad.pf_step_ratio, bad.pf_step_auto_n, bad.pf_step_auto_min) == (0.2, 50, 1)
           and not off.pf_by_step and not off.pf_step_auto
           and on._evaluation_config != _book()._evaluation_config)
@@ -201,9 +201,9 @@ def a_half_percent_step_at_ratio_point_two_asks_exactly_1_1():
         st.gate_pf = pf
         verdicts[pf] = bool(b.is_eligible(st))
     floors = {k: round(b.step_floor(v), 6) for k, v in sorted(by.items())}
-    ok = (st.tp_pct == 0.005 and floors == {4: 1.08, 5: 1.1, 6: 1.12} and se.manual_step_floor(0.5, 0.2) == 1.1
+    ok = (abs(st.tp_pct - (0.005 + b.cost_pct / 100)) < 1e-12 and floors == {4: 1.08, 5: 1.1, 6: 1.12} and se.manual_step_floor(0.5, 0.2) == 1.1
           and verdicts == {1.0999: False, 1.1: True, 1.1001: True} and b.floor_for(50, st.pack, st) == 1.1)
-    return ok, f"step 5 = {st.tp_pct * 100:.1f} % TP: floors by step {floors}; gate PF 1.0999 / 1.10 / 1.1001 -> {verdicts}"
+    return ok, f"step 5 plus cost = {st.tp_pct * 100:.3f} % TP: floors by step {floors}; gate PF 1.0999 / 1.10 / 1.1001 -> {verdicts}"
 
 
 
@@ -530,7 +530,7 @@ def the_packed_simulator_floors_equal_the_plain_ones():
 
 
 def sl_range_is_the_widest_interval_near_the_best():
-    """learn_sl_range against a plain reading: every contiguous interval of the ratios, its pooled PF, the intervals with enough orders, the widest within tol of
+    """learn_sl_range against a plain reading: every contiguous interval of the ratios, its pooled PF, the profitable intervals with enough orders, the widest within tol of
     the best; None without the orders."""
     import random as _r
     rng = _r.Random(9)
@@ -546,7 +546,7 @@ def sl_range_is_the_widest_interval_near_the_best():
             for j in range(i, len(rs)):
                 xs = [x for r in rs[i:j + 1] for x in by[r]]
                 g, l_ = sum(x for x in xs if x > 0), -sum(x for x in xs if x <= 0)
-                if len(xs) >= mo:
+                if len(xs) >= mo and g > l_:
                     cands.append((rs[i], rs[j], se.pf_of(g, l_, len(xs)), j - i))
         if not cands:
             if got is not None:
@@ -561,7 +561,7 @@ def sl_range_is_the_widest_interval_near_the_best():
 
 
 def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
-    """slAutoRange: stage_eval.AutoFloors (plain and packed) and SetBook._learn_step_sl_ranges learn the same SL range for every (step, side) from the same orders
+    """slAutoRange: stage_eval.AutoFloors (plain and packed) and SetBook._learn_step_sl_ranges learn the same SL range for every (step, side, pack, kind) from the same orders
     closed before the same hour; a base Set outside its step's range is not valid (reason slrange), a trailing Set never is."""
     import json as _json
     import os as _os
@@ -619,8 +619,8 @@ def the_simulator_learns_the_engines_sl_ranges_and_the_gate_reads_them():
         else:
             _os.environ["STAGE_OVERLAY_PATCH"] = saved
     narrowed = {k: v for k, v in eng.items() if v != (0.5, 1.5)}
-    outside = next((st for st in book.by_idx if st.kind == "base" and (book.auto_step_bucket(st), st.side) in narrowed
-                    and not (narrowed[(book.auto_step_bucket(st), st.side)][0] <= st.sl_ratio <= narrowed[(book.auto_step_bucket(st), st.side)][1])), None)
+    outside = next((st for st in book.by_idx if st.kind == "base" and se.sl_group(st) in narrowed
+                    and not (narrowed[se.sl_group(st)][0] <= st.sl_ratio <= narrowed[se.sl_group(st)][1])), None)
     trail = next((st for st in book.by_idx if st.kind == "trail"), None)
     gate_ok = outside is not None and book.base_validation_reason(outside) == "slrange" and (trail is None or book.sl_auto_allows(trail))
     ok = bool(eng) and sim == eng == packed and gate_ok and bool(short) and short != eng and sim_short == short

@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, manualFloor, minPfRatio, ratioFloor, stageFloors, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, type CtsSettings } from "./config-model.ts";
+import { SIGNAL_RANGES, SIGNAL_SOURCES, indicationConfigList, defaultOverlay, DEFAULT_OVERLAY, manualStepPf, manualFloor, staticMinimalPfRatio, minPfRatio, ratioFloor, stageFloors, overlayFromCts, pfRangeFloorsOf, DEFAULT_SIGNAL_RANGES, signalConfigList, signalFloorsBy, SIGNAL_KEEP, DEFAULT_SIGNAL_SOURCES, stepPfRatio, dcaAutoFracsOf, syncOverlayFlags, PF_TYPE_DEFAULTS, TP_RANGES, type CtsSettings } from "./config-model.ts";
 import { secureMinimalPreset } from "./presets.ts";
 
 const cts = (extra: Record<string, unknown> = {}) => extra as unknown as CtsSettings;
+
+test("the 13 to 20 TP band is presented as Medium", () => {
+  assert.deepEqual(TP_RANGES.find((range) => range.id === "normal"), { id: "normal", label: "Medium", lo: 13, hi: 20 });
+});
 
 test("Settings can render default and legacy signal entries without missing selectors", () => {
   assert.deepEqual(overlayFromCts(cts()).signalConfigs, DEFAULT_OVERLAY.signalConfigs);
@@ -135,18 +139,20 @@ test("PF defaults, saved overrides and an independent reset agree", () => {
   assert.equal(defaultOverlay().symbols.includes("TEST-USDT"), false);
 });
 
-test("pre-history settings retain three days and a separate collection target", () => {
+test("pre-history settings retain two weeks and a separate collection target", () => {
   const defaults = overlayFromCts(cts());
-  assert.equal(defaults.histLookbackBars, 4320, "three days of pre-history by default");
-  assert.equal(defaults.histLookbackMax, 4320);
+  assert.equal(defaults.histLookbackBars, 10080, "seven days of pre-history by default");
+  assert.equal(defaults.histLookbackMax, 20160);
   assert.equal(defaults.histLookbackTargetN, 12);
   assert.equal(defaults.setGateMinTrades, 0, "collection must not add an admission gate");
+  assert.equal(overlayFromCts(cts({histLookbackBars: 30000})).histLookbackBars, 20160);
+  assert.equal(overlayFromCts(cts({histLookbackMax: 30000})).histLookbackMax, 20160);
   const saved = overlayFromCts(cts({ histLookbackBars: 4320, histLookbackMax: 4320, histLookbackTargetN: 30 }));
   assert.equal(saved.histLookbackBars, 4320);
   assert.equal(saved.histLookbackMax, 4320);
   assert.equal(saved.histLookbackTargetN, 30);
-  assert.equal(overlayFromCts(cts({ histLookbackBars: 5000, histLookbackMax: 6000 })).histLookbackBars, 4320);
-  assert.equal(overlayFromCts(cts({ histLookbackMax: 6000 })).histLookbackMax, 4320);
+  assert.equal(overlayFromCts(cts({ histLookbackBars: 5000, histLookbackMax: 6000 })).histLookbackBars, 5000);
+  assert.equal(overlayFromCts(cts({ histLookbackMax: 6000 })).histLookbackMax, 6000);
 });
 
 test("Main long N is independently limited to 1 through 200", () => {
@@ -265,14 +271,14 @@ test("the manual floor per TP step is 1 + TP% x ratio on the 0.1% grid rounded d
 
 test("the TP-step floor settings are on by default, bounded, and survive a settings load", () => {
   const d = overlayFromCts(cts());
-  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.2, 20, 1]);
+  assert.deepEqual([d.minPfByStep, d.minPfStepAuto, d.minPfStepRatio, d.minPfStepAutoN, d.minPfStepAutoMin], [true, true, 0.3, 20, 1]);
   const o = overlayFromCts(cts({ minPfByStep: false, minPfStepAuto: false, minPfStepRatio: 0.45, minPfStepAutoN: 12, minPfStepAutoMin: 500 }));
-  assert.deepEqual([o.minPfByStep, o.minPfStepAuto, o.minPfStepRatio, o.minPfStepAutoN, o.minPfStepAutoMin], [false, false, 0.45, 12, 500]);
+  assert.deepEqual([o.minPfByStep, o.minPfStepAuto, o.minPfStepRatio, o.minPfStepAutoN, o.minPfStepAutoMin], [false, false, 0.46, 12, 500]);
   assert.equal(d.rankByLane, true);
   assert.equal(overlayFromCts(cts({ rankByLane: false })).rankByLane, false);
   const bad = overlayFromCts(cts({ minPfStepRatio: "x", minPfStepAutoN: 999, minPfStepAutoMin: 1 }));
   assert.deepEqual([bad.minPfStepRatio, bad.minPfStepAutoN, bad.minPfStepAutoMin], [0.2, 50, 1]);
-  assert.equal(overlayFromCts(cts({ minPfStepRatio: 1.8 })).minPfStepRatio, 1.5, "the ratio ends at 1.5");
+  assert.equal(overlayFromCts(cts({ minPfStepRatio: 1.8 })).minPfStepRatio, 1, "the static ratio ends at 10");
   assert.equal(overlayFromCts(cts({ minPfStepRatio: 0.01 })).minPfStepRatio, 0.1, "and starts at 0.1");
 });
 
@@ -325,9 +331,36 @@ test("DCA auto rungs: fractions of the stop read as the engine reads them, one l
   assert.equal(overlayFromCts(cts({ dcaAutoMult: 9 })).dcaAutoMult, 2);
 });
 
+test("individual SL caps keep independent 0.05 increments and ignore invalid steps", () => {
+  const caps = {1: .9, 2: .55, 3: 1.15, 50: 1.4};
+  const source = overlayFromCts(cts({slMaxByStep: {...caps, 0: .9, 51: .8, 4: Infinity}}));
+  assert.deepEqual(source.slMaxByStep,caps);
+  assert.deepEqual(overlayFromCts(cts(),source).slMaxByStep,caps);
+});
+
+test("New settings enable parallel profiles and preserve opt-outs", () => {
+  for (const settings of [defaultOverlay(), overlayFromCts(cts())]) {
+    assert.deepEqual(settings.stageLastN.parallel, ["activity", "stable03"]);
+    settings.stageLastN.parallel = [];
+    assert.deepEqual(overlayFromCts(cts(), syncOverlayFlags(settings)).stageLastN.parallel, []);
+  }
+  assert.equal(overlayFromCts(cts(), {}).stageLastN.enabled, false);
+});
+
+test("Forced defaults, Axis recovery and Auto minimal PF Ratio survive settings round trips", () => {
+  const x = defaultOverlay();
+  assert.equal(new Set(x.forcedSymbols).size,12);
+  for (const token of ["BCH","XRP","SOL","ZEC"]) assert.ok(x.forcedSymbols?.includes(token+"-USDT"));
+  assert.equal(x.axisRecoveryRatio,1.2);
+  const updated=syncOverlayFlags(overlayFromCts(cts(),{...x,forcedSymbols:[],axisRecoveryRatio:1.15,minPfRatio:4}));
+  assert.equal(updated.minPfRatio,4);
+  assert.deepEqual(updated.forcedSymbols,[]);
+  assert.equal(updated.axisRecoveryRatio,1.15);
+});
+
 test("minimum PF ratio, target after costs and pause scope load with the engine's bounds", () => {
   const d = overlayFromCts(cts());
-  assert.deepEqual([d.minPfRatio, d.minPfStageIncrease, d.tpAddCost, d.pauseScope, d.pauseLoss, d.pauseLossFixedMin], [0, 1, 1, "pack", "off", 0]);
+  assert.deepEqual([d.minPfRatio, d.minPfStageIncrease, d.tpAddCost, d.pauseScope, d.pauseLoss, d.pauseLossFixedMin], [4, 1, 1, "pack", "off", 0]);
   const o = overlayFromCts(cts({ minPfRatio: 4, minPfStageIncrease: 2, tpAddCost: true, pauseScope: "range", pauseLoss: "fixed", pauseLossFixedMin: 7 }));
   assert.deepEqual([o.minPfRatio, o.minPfStageIncrease, o.tpAddCost, o.pauseScope, o.pauseLoss, o.pauseLossFixedMin], [4, 2, 50, "range", "fixed", 7]);
   for (const bad of [0, 11, 4.5, "x", null]) assert.equal(minPfRatio(bad), 0);
@@ -341,4 +374,14 @@ test("hold defaults and candidates per TP range drop what the engine drops", () 
   assert.deepEqual([d.holdByRange, d.holdCandidatesByRange, d.holdAutoEvery], [{}, {}, 0]);
   const o = overlayFromCts(cts({ holdByRange: { micro: 25, short: 90, bogus: 5, minimal: -4 }, holdCandidatesByRange: { micro: [40, 10, 25, 999999, "x"] }, holdAutoEvery: 25 }));
   assert.deepEqual([o.holdByRange, o.holdCandidatesByRange, o.holdAutoEvery], [{ micro: 25, short: 90 }, { micro: [10, 25, 40] }, 25]);
+});
+
+test("Static Minimal PF Ratio is independent of Auto across all TP steps", () => {
+  assert.deepEqual([undefined, false, "bad", 0, 3.1, 12].map(staticMinimalPfRatio), [3, 3, 3, 1, 3.2, 10]);
+  for (const ratio of [3, 3.2, 1, 10]) for (const auto of [1, 4, 10]) {
+    const o = overlayFromCts(cts(), { staticMinimalPfRatio: ratio, minPfRatio: auto });
+    assert.equal(o.minPfStepRatio, ratio / 10);
+    for (let step = 1; step <= 50; step++)
+      assert.equal(manualFloor(step / 10, o), Number((1 + step * ratio / 100).toFixed(4)));
+  }
 });

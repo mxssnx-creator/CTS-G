@@ -22,12 +22,15 @@ class NativeWorkers(unittest.TestCase):
 
     def signature(self,b):
         return ({s:{k:list(v)for k,v in tapes.items()}for s,tapes in b._hist_rows.items()},
-                [(st.id,st.gate_n,st.gate_pf,st.proc,st.exe,st.deact_reason)for st in b.by_idx])
+                [(st.id,st.gate_n,st.gate_pf,st.proc,st.exe,st.deact_reason)for st in b.by_idx],
+                b._hist_open, [st.exec_grid.open_counts if st.exec_grid else () for st in b.by_idx])
 
     def test_two_workers_equal_native_with_bounded_submissions_and_live_clock(self):
-        for mode in ['off','fixed','auto','hold']:
+        for mode in ['off','fixed','auto','hold','grid']:
             extra=dict(pauseMode='off' if mode=='hold' else mode,holdAuto=mode=='hold',
                        pauseFixedMin=3,pauseCandidates=[2,3],pauseAutoMin=2,pauseAutoMax=8)
+            if mode == 'grid':
+                extra['stageLastN'] = {'parallel': ['activity']}
             reference,actual=self.make(**extra),self.make(**extra)
             reference.replay_all(now=T0)
             workers=ParallelReplay(actual,2)
@@ -38,6 +41,8 @@ class NativeWorkers(unittest.TestCase):
                 self.assertEqual(workers.completed,4)
                 self.assertLessEqual(len(workers.pending),2)
                 self.assertEqual(self.signature(actual),self.signature(reference),mode)
+                if mode == 'grid':
+                    self.assertTrue(any(actual._hist_open.values()))
                 self.assertEqual(actual.pause_now,reference.pause_now)
                 names = set(actual.bars) if mode == 'hold' else set()
                 self.assertEqual(set(reference._hist_inputs), names)

@@ -1,0 +1,103 @@
+{
+  "tested": 256,
+  "eligible": 0,
+  "ranking": {
+    "tested": 35,
+    "eligible": 10,
+    "preference": "net_room",
+    "penalty": 0.05,
+    "train": {
+      "orders": 2395,
+      "pf": 0.8463,
+      "stressPF": 0.7493,
+      "net": -164.6759,
+      "dd": 179.8479,
+      "exposure": 2395.0,
+      "positive": 292,
+      "negative": 344,
+      "zero": 372,
+      "worst": -7.1054,
+      "worstHourUTC": "2026-11-06T14:00:00+00:00",
+      "delayed": 1081
+    },
+    "later": {
+      "orders": 2938,
+      "pf": 0.8948,
+      "stressPF": 0.8026,
+      "net": -150.24,
+      "dd": 172.3845,
+      "exposure": 2938.0,
+      "positive": 293,
+      "negative": 384,
+      "zero": 331,
+      "worst": -9.4616,
+      "worstHourUTC": "2026-12-24T08:00:00+00:00",
+      "delayed": 1462
+    },
+    "improved": true,
+    "viable": false
+  },
+  "rule": [
+    15,
+    0,
+    60
+  ],
+  "trainBase": {
+    "orders": 2397,
+    "pf": 0.8444,
+    "stressPF": 0.7477,
+    "net": -167.1815,
+    "dd": 182.3534,
+    "exposure": 2397.0,
+    "positive": 291,
+    "negative": 345,
+    "zero": 372,
+    "worst": -7.7988,
+    "worstHourUTC": "2026-11-13T07:00:00+00:00",
+    "delayed": 1082
+  },
+  "train": {
+    "orders": 2392,
+    "pf": 0.8441,
+    "stressPF": 0.7476,
+    "net": -167.5628,
+    "dd": 182.7347,
+    "exposure": 2392.0,
+    "positive": 291,
+    "negative": 345,
+    "zero": 372,
+    "worst": -7.7988,
+    "worstHourUTC": "2026-11-13T07:00:00+00:00",
+    "delayed": 1078
+  },
+  "laterBase": {
+    "orders": 2939,
+    "pf": 0.8924,
+    "stressPF": 0.8001,
+    "net": -153.3472,
+    "dd": 175.7271,
+    "exposure": 2939.0,
+    "positive": 291,
+    "negative": 386,
+    "zero": 331,
+    "worst": -9.4616,
+    "worstHourUTC": "2026-12-24T08:00:00+00:00",
+    "delayed": 1463
+  },
+  "later": {
+    "orders": 2930,
+    "pf": 0.8929,
+    "stressPF": 0.8007,
+    "net": -152.714,
+    "dd": 175.0693,
+    "exposure": 2930.0,
+    "positive": 291,
+    "negative": 385,
+    "zero": 332,
+    "worst": -9.4616,
+    "worstHourUTC": "2026-12-24T08:00:00+00:00",
+    "delayed": 1455
+  },
+  "improved": false,
+  "viable": false
+}

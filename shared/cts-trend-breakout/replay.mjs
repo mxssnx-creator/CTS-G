@@ -6,8 +6,8 @@ import { batch as replayStages } from "./batch.mjs"
 import { rangeProfiles, rangeDirection, addToBasket, adaptiveProfiles, controls, adaptiveDirection } from './adaptive.mjs'
 
 const [, , directory, output, mode, suite] = process.argv
-if (!directory || !output || !['archive', 'breadth', '48h', '72h'].includes(mode)) {
-  throw new Error('Usage: node replay.mjs <candle-directory> <result.json> <archive|breadth|48h|72h> [adaptive|staged]')
+if (!directory || !output || !['archive', 'rolling14', 'breadth', '48h', '72h'].includes(mode)) {
+  throw new Error('Usage: node replay.mjs <candle-directory> <result.json> <archive|rolling14|breadth|48h|72h> [adaptive|staged]')
 }
 const minute = 60_000, day = 1440 * minute
 const staged = suite === 'staged'
@@ -111,7 +111,9 @@ for (const file of files) {
     bar.high < Math.max(bar.open, bar.close) || bar.low > Math.min(bar.open, bar.close) ||
     (i > 0 && bar.timestamp !== bars[i - 1].timestamp + minute))) throw Error('Invalid 1-minute candle tape for ' + symbol)
   const o = bars[0].timestamp
-  const folds = mode === '48h' ? [[0, 1440, 2880]] : mode === '72h' ? [[0, 2880, 4320]] : mode === 'archive' ? archiveFolds.map(fold => fold.map(t => (t - o) / minute))
+  if(mode==='rolling14' && bars.length!==14*1440)throw Error('rolling14 needs exactly fourteen days')
+  const folds = mode==='rolling14' ? archiveFolds.map(fold=>fold.map(t=>(t-archiveFolds[0][0])/minute))
+    : mode === '48h' ? [[0, 1440, 2880]] : mode === '72h' ? [[0, 2880, 4320]] : mode === 'archive' ? archiveFolds.map(fold => fold.map(t => (t - o) / minute))
     : [[0, bars.length - 2880, bars.length - 1440], [0, bars.length - 1440, bars.length]]
   if (folds.some(([start,,end]) => start < 0 || end > bars.length)) throw Error('Archive fold outside candle tape for ' + symbol)
   const state = {}

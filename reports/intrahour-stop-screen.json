@@ -1,0 +1,64 @@
+{
+  "window_hours": {
+    "dev": 504,
+    "test": 504
+  },
+  "portfolio": {
+    "strategies": [
+      "Axis+Block",
+      "Relate"
+    ],
+    "open_cap": 8,
+    "cost_stress_additional": 0.05
+  },
+  "baseline": {
+    "dev": {
+      "orders": 822,
+      "positive_hours": 170,
+      "negative_hours": 135,
+      "idle_hours": 199,
+      "pf": 0.9671,
+      "stress_pf": 0.8859,
+      "net": -2.1908,
+      "max_drawdown": 12.1675
+    },
+    "test": {
+      "orders": 792,
+      "positive_hours": 198,
+      "negative_hours": 158,
+      "idle_hours": 148,
+      "pf": 1.0907,
+      "stress_pf": 0.9847,
+      "net": 5.5217,
+      "max_drawdown": 3.53
+    }
+  },
+  "candidate_count": 155,
+  "strict_dev_pass_count": 0,
+  "best_dev_activity_tradeoff": {
+    "rule": {
+      "loss_threshold": 1.47,
+      "trigger": "hourly net < -threshold"
+    },
+    "dev": {
+      "orders": 794,
+      "positive_hours": 171,
+      "negative_hours": 132,
+      "idle_hours": 201,
+      "pf": 0.9605,
+      "stress_pf": 0.88,
+      "net": -2.5461,
+      "max_drawdown": 12.5229
+    },
+    "test": {
+      "orders": 788,
+      "positive_hours": 197,
+      "negative_hours": 157,
+      "idle_hours": 150,
+      "pf": 1.0815,
+      "stress_pf": 0.9761,
+      "net": 4.9468,
+      "max_drawdown": 3.6788
+    }
+  }
+}

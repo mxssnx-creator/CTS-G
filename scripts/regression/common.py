@@ -58,7 +58,8 @@ def synth_bars(seed: int, count: int, start: float = 50.0, drift: float = 0.0, v
 
 
 def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any]:
-    ov = json.load(open(os.path.join(PULSE, name)))
+    with open(os.path.join(PULSE, name)) as source:
+        ov = json.load(source)
     # Historic deterministic fixtures keep their original explicit cost. New policy has separate tests.
     ov["positionCostPct"] = .12
     ov["stageLastN"] = False  # retain the historical stage contract for the frozen fixtures
@@ -79,6 +80,8 @@ def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any
     ov["blockCounts"] = [{"step": 1, "ratio": 1.0, "on": True} for _ in range(3)]
     ov["blockRelations"], ov["blockSkipFirst"], ov["blockMinObservations"] = ["set"], 0, 3
     # x01 (owner 2026-11-04) runs the manual floors 1 + TP % x 0.1 capped at 1.15 (Auto off); fixtures keep the floor rules their checks were written for (Auto on, ratio 0.2, no cap)
+    ov.pop("staticMinimalPfRatio", None)  # exercise legacy manual ratios in these fixtures
+    ov["minPfRatio"], ov["minPfStageIncrease"] = 0, 0
     ov["minPfStepAuto"], ov["minPfStepRatio"], ov["minPfStepAutoHigh"], ov["minPfByRange"] = True, 0.2, 2.0, {}
     ov["stratTrend"], ov["stratBreakout"] = False, False   # fixtures keep the packs their pinned counts were written for (general, indications, Short Range); the shipped x01 / x02 run trend + breakout (owner 2026-11-04)
     # x01 (owner 2026-11-05, disable the non-performers): Micro range, trend pack and Short Range off, five SL ratios dropped, trailing pairs that lock under 0.2 % dropped; fixtures keep the full grid

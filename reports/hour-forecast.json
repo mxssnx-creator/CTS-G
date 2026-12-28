@@ -1,0 +1,1378 @@
+[
+  {
+    "interval": 60,
+    "activeWindows": 677,
+    "model": "trees",
+    "threshold": 0.7,
+    "eligible": 0,
+    "tested": 27,
+    "activeAUC": 0.5043177892918825,
+    "flaggedLoss": 4,
+    "flaggedWin": 1,
+    "trainingReference": {
+      "orders": 1627,
+      "pf": 0.936,
+      "stressPF": 0.8333,
+      "net": -46.3297,
+      "dd": 82.7436,
+      "exposure": 1627.0,
+      "positive": 219,
+      "negative": 220,
+      "zero": 233,
+      "worst": -7.7988,
+      "worstHourUTC": "2026-11-13T07:00:00+00:00"
+    },
+    "training": {
+      "orders": 1466,
+      "pf": 0.9543,
+      "stressPF": 0.8482,
+      "net": -29.1239,
+      "dd": 74.6302,
+      "exposure": 1466.0,
+      "positive": 208,
+      "negative": 195,
+      "zero": 269,
+      "worst": -7.7988,
+      "worstHourUTC": "2026-11-13T07:00:00+00:00"
+    },
+    "reference": {
+      "total": {
+        "orders": 2939,
+        "pf": 0.8924,
+        "stressPF": 0.8001,
+        "net": -153.3472,
+        "dd": 175.7271,
+        "exposure": 2939.0,
+        "positive": 291,
+        "negative": 386,
+        "zero": 331,
+        "worst": -9.4616,
+        "worstHourUTC": "2026-12-24T08:00:00+00:00"
+      },
+      "weeks": [
+        {
+          "orders": 393,
+          "pf": 0.9454,
+          "stressPF": 0.8335,
+          "net": -8.8456,
+          "dd": 26.1321,
+          "exposure": 393.0,
+          "positive": 45,
+          "negative": 66,
+          "zero": 57,
+          "worst": -5.9124,
+          "worstHourUTC": "2026-11-17T15:00:00+00:00"
+        },
+        {
+          "orders": 223,
+          "pf": 0.6723,
+          "stressPF": 0.5822,
+          "net": -31.5904,
+          "dd": 43.1379,
+          "exposure": 223.0,
+          "positive": 31,
+          "negative": 43,
+          "zero": 94,
+          "worst": -7.5807,
+          "worstHourUTC": "2026-11-28T21:00:00+00:00"
+        },
+        {
+          "orders": 584,
+          "pf": 0.9056,
+          "stressPF": 0.8227,
+          "net": -30.2073,
+          "dd": 48.4589,
+          "exposure": 584.0,
+          "positive": 54,
+          "negative": 64,
+          "zero": 50,
+          "worst": -8.6879,
+          "worstHourUTC": "2026-12-05T13:00:00+00:00"
+        },
+        {
+          "orders": 437,
+          "pf": 0.9717,
+          "stressPF": 0.8753,
+          "net": -5.9921,
+          "dd": 32.7232,
+          "exposure": 437.0,
+          "positive": 44,
+          "negative": 61,
+          "zero": 63,
+          "worst": -4.8761,
+          "worstHourUTC": "2026-12-07T16:00:00+00:00"
+        },
+        {
+          "orders": 589,
+          "pf": 0.7732,
+          "stressPF": 0.6775,
+          "net": -57.2424,
+          "dd": 59.1975,
+          "exposure": 589.0,
+          "positive": 57,
+          "negative": 74,
+          "zero": 37,
+          "worst": -7.0464,
+          "worstHourUTC": "2026-12-17T14:00:00+00:00"
+        },
+        {
+          "orders": 713,
+          "pf": 0.9492,
+          "stressPF": 0.8627,
+          "net": -19.4695,
+          "dd": 41.1513,
+          "exposure": 713.0,
+          "positive": 60,
+          "negative": 78,
+          "zero": 30,
+          "worst": -9.4616,
+          "worstHourUTC": "2026-12-24T08:00:00+00:00"
+        }
+      ]
+    },
+    "comparison": {
+      "total": {
+        "orders": 2916,
+        "pf": 0.8968,
+        "stressPF": 0.804,
+        "net": -145.5356,
+        "dd": 172.8474,
+        "exposure": 2916.0,
+        "positive": 292,
+        "negative": 384,
+        "zero": 332,
+        "worst": -8.6879,
+        "worstHourUTC": "2026-12-05T13:00:00+00:00"
+      },
+      "weeks": [
+        {
+          "orders": 393,
+          "pf": 0.9454,
+          "stressPF": 0.8335,
+          "net": -8.8456,
+          "dd": 26.1321,
+          "exposure": 393.0,
+          "positive": 45,
+          "negative": 66,
+          "zero": 57,
+          "worst": -5.9124,
+          "worstHourUTC": "2026-11-17T15:00:00+00:00"
+        },
+        {
+          "orders": 223,
+          "pf": 0.6723,
+          "stressPF": 0.5822,
+          "net": -31.5904,
+          "dd": 43.1379,
+          "exposure": 223.0,
+          "positive": 31,
+          "negative": 43,
+          "zero": 94,
+          "worst": -7.5807,
+          "worstHourUTC": "2026-11-28T21:00:00+00:00"
+        },
+        {
+          "orders": 584,
+          "pf": 0.9056,
+          "stressPF": 0.8227,
+          "net": -30.2073,
+          "dd": 48.4589,
+          "exposure": 584.0,
+          "positive": 54,
+          "negative": 64,
+          "zero": 50,
+          "worst": -8.6879,
+          "worstHourUTC": "2026-12-05T13:00:00+00:00"
+        },
+        {
+          "orders": 437,
+          "pf": 0.9717,
+          "stressPF": 0.8753,
+          "net": -5.9921,
+          "dd": 32.7232,
+          "exposure": 437.0,
+          "positive": 44,
+          "negative": 61,
+          "zero": 63,
+          "worst": -4.8761,
+          "worstHourUTC": "2026-12-07T16:00:00+00:00"
+        },
+        {
+          "orders": 587,
+          "pf": 0.7734,
+          "stressPF": 0.6777,
+          "net": -57.0424,
+          "dd": 58.9975,
+          "exposure": 587.0,
+          "positive": 56,
+          "negative": 74,
+          "zero": 38,
+          "worst": -7.0464,
+          "worstHourUTC": "2026-12-17T14:00:00+00:00"
+        },
+        {
+          "orders": 692,
+          "pf": 0.9679,
+          "stressPF": 0.8799,
+          "net": -11.8579,
+          "dd": 34.1585,
+          "exposure": 692.0,
+          "positive": 62,
+          "negative": 76,
+          "zero": 30,
+          "worst": -7.5671,
+          "worstHourUTC": "2026-12-20T23:00:00+00:00"
+        }
+      ]
+    },
+    "grid": [
+      {
+        "model": "logistic",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 391,
+          "pf": 0.8951,
+          "stressPF": 0.7897,
+          "net": -17.4296,
+          "dd": 37.9847,
+          "exposure": 391.0,
+          "positive": 58,
+          "negative": 66,
+          "zero": 548,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 640,
+          "pf": 0.9311,
+          "stressPF": 0.8209,
+          "net": -18.2371,
+          "dd": 31.643,
+          "exposure": 640.0,
+          "positive": 102,
+          "negative": 108,
+          "zero": 462,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 767,
+          "pf": 0.9435,
+          "stressPF": 0.8307,
+          "net": -17.574,
+          "dd": 34.7684,
+          "exposure": 767.0,
+          "positive": 119,
+          "negative": 127,
+          "zero": 426,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 921,
+          "pf": 0.8964,
+          "stressPF": 0.7933,
+          "net": -41.4641,
+          "dd": 54.5218,
+          "exposure": 921.0,
+          "positive": 138,
+          "negative": 146,
+          "zero": 388,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 1059,
+          "pf": 0.9103,
+          "stressPF": 0.8064,
+          "net": -41.1974,
+          "dd": 63.2431,
+          "exposure": 1059.0,
+          "positive": 160,
+          "negative": 158,
+          "zero": 354,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1171,
+          "pf": 0.9231,
+          "stressPF": 0.8173,
+          "net": -38.6388,
+          "dd": 58.1684,
+          "exposure": 1171.0,
+          "positive": 172,
+          "negative": 171,
+          "zero": 329,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1320,
+          "pf": 0.9442,
+          "stressPF": 0.8379,
+          "net": -31.8035,
+          "dd": 82.8097,
+          "exposure": 1320.0,
+          "positive": 186,
+          "negative": 183,
+          "zero": 303,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1426,
+          "pf": 0.9199,
+          "stressPF": 0.8169,
+          "net": -50.3,
+          "dd": 97.764,
+          "exposure": 1426.0,
+          "positive": 195,
+          "negative": 198,
+          "zero": 279,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1555,
+          "pf": 0.9258,
+          "stressPF": 0.8231,
+          "net": -51.154,
+          "dd": 87.2489,
+          "exposure": 1555.0,
+          "positive": 208,
+          "negative": 213,
+          "zero": 251,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 484,
+          "pf": 1.0262,
+          "stressPF": 0.9131,
+          "net": 5.3728,
+          "dd": 24.6417,
+          "exposure": 484.0,
+          "positive": 71,
+          "negative": 72,
+          "zero": 529,
+          "worst": -5.0,
+          "worstHourUTC": "2026-10-27T05:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 769,
+          "pf": 0.9434,
+          "stressPF": 0.8384,
+          "net": -19.0726,
+          "dd": 31.3051,
+          "exposure": 769.0,
+          "positive": 107,
+          "negative": 121,
+          "zero": 444,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 909,
+          "pf": 0.978,
+          "stressPF": 0.8665,
+          "net": -8.3777,
+          "dd": 27.1522,
+          "exposure": 909.0,
+          "positive": 129,
+          "negative": 135,
+          "zero": 408,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 1047,
+          "pf": 0.9695,
+          "stressPF": 0.8598,
+          "net": -13.5488,
+          "dd": 24.1118,
+          "exposure": 1047.0,
+          "positive": 146,
+          "negative": 153,
+          "zero": 373,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 1164,
+          "pf": 0.9647,
+          "stressPF": 0.8554,
+          "net": -17.4194,
+          "dd": 39.7271,
+          "exposure": 1164.0,
+          "positive": 159,
+          "negative": 163,
+          "zero": 350,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1262,
+          "pf": 0.9546,
+          "stressPF": 0.8467,
+          "net": -24.5136,
+          "dd": 57.9483,
+          "exposure": 1262.0,
+          "positive": 170,
+          "negative": 176,
+          "zero": 326,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1358,
+          "pf": 0.9354,
+          "stressPF": 0.8308,
+          "net": -38.3766,
+          "dd": 70.1792,
+          "exposure": 1358.0,
+          "positive": 185,
+          "negative": 188,
+          "zero": 299,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1466,
+          "pf": 0.9543,
+          "stressPF": 0.8482,
+          "net": -29.1239,
+          "dd": 74.6302,
+          "exposure": 1466.0,
+          "positive": 208,
+          "negative": 195,
+          "zero": 269,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1567,
+          "pf": 0.9342,
+          "stressPF": 0.8314,
+          "net": -45.881,
+          "dd": 83.1315,
+          "exposure": 1567.0,
+          "positive": 214,
+          "negative": 209,
+          "zero": 249,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 335,
+          "pf": 0.8788,
+          "stressPF": 0.7763,
+          "net": -17.5466,
+          "dd": 25.0061,
+          "exposure": 335.0,
+          "positive": 50,
+          "negative": 57,
+          "zero": 565,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 747,
+          "pf": 0.9614,
+          "stressPF": 0.848,
+          "net": -11.7722,
+          "dd": 27.3432,
+          "exposure": 747.0,
+          "positive": 110,
+          "negative": 116,
+          "zero": 446,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 869,
+          "pf": 0.9537,
+          "stressPF": 0.844,
+          "net": -16.8876,
+          "dd": 25.518,
+          "exposure": 869.0,
+          "positive": 132,
+          "negative": 130,
+          "zero": 410,
+          "worst": -5.585,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 1027,
+          "pf": 0.9956,
+          "stressPF": 0.8821,
+          "net": -1.8563,
+          "dd": 29.8045,
+          "exposure": 1027.0,
+          "positive": 150,
+          "negative": 149,
+          "zero": 373,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 1176,
+          "pf": 0.9078,
+          "stressPF": 0.8046,
+          "net": -47.3143,
+          "dd": 57.6287,
+          "exposure": 1176.0,
+          "positive": 161,
+          "negative": 173,
+          "zero": 338,
+          "worst": -5.4881,
+          "worstHourUTC": "2026-11-06T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1329,
+          "pf": 0.9414,
+          "stressPF": 0.835,
+          "net": -33.5887,
+          "dd": 65.1143,
+          "exposure": 1329.0,
+          "positive": 183,
+          "negative": 188,
+          "zero": 301,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1397,
+          "pf": 0.9503,
+          "stressPF": 0.8441,
+          "net": -30.1615,
+          "dd": 76.973,
+          "exposure": 1397.0,
+          "positive": 193,
+          "negative": 193,
+          "zero": 286,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1487,
+          "pf": 0.9365,
+          "stressPF": 0.8322,
+          "net": -41.4527,
+          "dd": 84.7514,
+          "exposure": 1487.0,
+          "positive": 202,
+          "negative": 205,
+          "zero": 265,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1575,
+          "pf": 0.9489,
+          "stressPF": 0.8444,
+          "net": -35.4921,
+          "dd": 80.5689,
+          "exposure": 1575.0,
+          "positive": 215,
+          "negative": 211,
+          "zero": 246,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      }
+    ]
+  },
+  {
+    "interval": 15,
+    "activeWindows": 2725,
+    "model": "average",
+    "threshold": 0.75,
+    "eligible": 0,
+    "tested": 27,
+    "activeAUC": 0.4979709998772296,
+    "flaggedLoss": 8,
+    "flaggedWin": 3,
+    "trainingReference": {
+      "orders": 1627,
+      "pf": 0.936,
+      "stressPF": 0.8333,
+      "net": -46.3297,
+      "dd": 82.7436,
+      "exposure": 1627.0,
+      "positive": 219,
+      "negative": 220,
+      "zero": 233,
+      "worst": -7.7988,
+      "worstHourUTC": "2026-11-13T07:00:00+00:00"
+    },
+    "training": {
+      "orders": 1536,
+      "pf": 0.9358,
+      "stressPF": 0.8322,
+      "net": -43.5164,
+      "dd": 88.3076,
+      "exposure": 1536.0,
+      "positive": 203,
+      "negative": 218,
+      "zero": 251,
+      "worst": -7.7988,
+      "worstHourUTC": "2026-11-13T07:00:00+00:00"
+    },
+    "reference": {
+      "total": {
+        "orders": 2939,
+        "pf": 0.8924,
+        "stressPF": 0.8001,
+        "net": -153.3472,
+        "dd": 175.7271,
+        "exposure": 2939.0,
+        "positive": 291,
+        "negative": 386,
+        "zero": 331,
+        "worst": -9.4616,
+        "worstHourUTC": "2026-12-24T08:00:00+00:00"
+      },
+      "weeks": [
+        {
+          "orders": 393,
+          "pf": 0.9454,
+          "stressPF": 0.8335,
+          "net": -8.8456,
+          "dd": 26.1321,
+          "exposure": 393.0,
+          "positive": 45,
+          "negative": 66,
+          "zero": 57,
+          "worst": -5.9124,
+          "worstHourUTC": "2026-11-17T15:00:00+00:00"
+        },
+        {
+          "orders": 223,
+          "pf": 0.6723,
+          "stressPF": 0.5822,
+          "net": -31.5904,
+          "dd": 43.1379,
+          "exposure": 223.0,
+          "positive": 31,
+          "negative": 43,
+          "zero": 94,
+          "worst": -7.5807,
+          "worstHourUTC": "2026-11-28T21:00:00+00:00"
+        },
+        {
+          "orders": 584,
+          "pf": 0.9056,
+          "stressPF": 0.8227,
+          "net": -30.2073,
+          "dd": 48.4589,
+          "exposure": 584.0,
+          "positive": 54,
+          "negative": 64,
+          "zero": 50,
+          "worst": -8.6879,
+          "worstHourUTC": "2026-12-05T13:00:00+00:00"
+        },
+        {
+          "orders": 437,
+          "pf": 0.9717,
+          "stressPF": 0.8753,
+          "net": -5.9921,
+          "dd": 32.7232,
+          "exposure": 437.0,
+          "positive": 44,
+          "negative": 61,
+          "zero": 63,
+          "worst": -4.8761,
+          "worstHourUTC": "2026-12-07T16:00:00+00:00"
+        },
+        {
+          "orders": 589,
+          "pf": 0.7732,
+          "stressPF": 0.6775,
+          "net": -57.2424,
+          "dd": 59.1975,
+          "exposure": 589.0,
+          "positive": 57,
+          "negative": 74,
+          "zero": 37,
+          "worst": -7.0464,
+          "worstHourUTC": "2026-12-17T14:00:00+00:00"
+        },
+        {
+          "orders": 713,
+          "pf": 0.9492,
+          "stressPF": 0.8627,
+          "net": -19.4695,
+          "dd": 41.1513,
+          "exposure": 713.0,
+          "positive": 60,
+          "negative": 78,
+          "zero": 30,
+          "worst": -9.4616,
+          "worstHourUTC": "2026-12-24T08:00:00+00:00"
+        }
+      ]
+    },
+    "comparison": {
+      "total": {
+        "orders": 2926,
+        "pf": 0.8982,
+        "stressPF": 0.8051,
+        "net": -143.7677,
+        "dd": 164.8654,
+        "exposure": 2926.0,
+        "positive": 288,
+        "negative": 385,
+        "zero": 335,
+        "worst": -9.4616,
+        "worstHourUTC": "2026-12-24T08:00:00+00:00"
+      },
+      "weeks": [
+        {
+          "orders": 392,
+          "pf": 0.9374,
+          "stressPF": 0.8263,
+          "net": -10.1278,
+          "dd": 26.1321,
+          "exposure": 392.0,
+          "positive": 44,
+          "negative": 66,
+          "zero": 58,
+          "worst": -5.9124,
+          "worstHourUTC": "2026-11-17T15:00:00+00:00"
+        },
+        {
+          "orders": 216,
+          "pf": 0.6921,
+          "stressPF": 0.5986,
+          "net": -28.0716,
+          "dd": 43.1379,
+          "exposure": 216.0,
+          "positive": 30,
+          "negative": 43,
+          "zero": 95,
+          "worst": -7.5807,
+          "worstHourUTC": "2026-11-28T21:00:00+00:00"
+        },
+        {
+          "orders": 579,
+          "pf": 0.9267,
+          "stressPF": 0.8415,
+          "net": -22.8643,
+          "dd": 48.4589,
+          "exposure": 579.0,
+          "positive": 53,
+          "negative": 63,
+          "zero": 52,
+          "worst": -8.6879,
+          "worstHourUTC": "2026-12-05T13:00:00+00:00"
+        },
+        {
+          "orders": 437,
+          "pf": 0.9717,
+          "stressPF": 0.8753,
+          "net": -5.9921,
+          "dd": 32.7232,
+          "exposure": 437.0,
+          "positive": 44,
+          "negative": 61,
+          "zero": 63,
+          "worst": -4.8761,
+          "worstHourUTC": "2026-12-07T16:00:00+00:00"
+        },
+        {
+          "orders": 589,
+          "pf": 0.7732,
+          "stressPF": 0.6775,
+          "net": -57.2424,
+          "dd": 59.1975,
+          "exposure": 589.0,
+          "positive": 57,
+          "negative": 74,
+          "zero": 37,
+          "worst": -7.0464,
+          "worstHourUTC": "2026-12-17T14:00:00+00:00"
+        },
+        {
+          "orders": 713,
+          "pf": 0.9492,
+          "stressPF": 0.8627,
+          "net": -19.4695,
+          "dd": 41.1513,
+          "exposure": 713.0,
+          "positive": 60,
+          "negative": 78,
+          "zero": 30,
+          "worst": -9.4616,
+          "worstHourUTC": "2026-12-24T08:00:00+00:00"
+        }
+      ]
+    },
+    "grid": [
+      {
+        "model": "logistic",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 267,
+          "pf": 0.6985,
+          "stressPF": 0.6172,
+          "net": -38.4904,
+          "dd": 44.9981,
+          "exposure": 267.0,
+          "positive": 45,
+          "negative": 65,
+          "zero": 562,
+          "worst": -4.8,
+          "worstHourUTC": "2026-10-23T04:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 549,
+          "pf": 0.8692,
+          "stressPF": 0.7695,
+          "net": -31.8118,
+          "dd": 56.1573,
+          "exposure": 549.0,
+          "positive": 100,
+          "negative": 101,
+          "zero": 471,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 732,
+          "pf": 0.9513,
+          "stressPF": 0.8401,
+          "net": -14.8186,
+          "dd": 54.1136,
+          "exposure": 732.0,
+          "positive": 121,
+          "negative": 125,
+          "zero": 426,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 851,
+          "pf": 0.9348,
+          "stressPF": 0.827,
+          "net": -23.5013,
+          "dd": 57.531,
+          "exposure": 851.0,
+          "positive": 137,
+          "negative": 138,
+          "zero": 397,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 986,
+          "pf": 0.9268,
+          "stressPF": 0.8201,
+          "net": -30.7853,
+          "dd": 56.1392,
+          "exposure": 986.0,
+          "positive": 153,
+          "negative": 160,
+          "zero": 359,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1118,
+          "pf": 0.9525,
+          "stressPF": 0.8426,
+          "net": -22.2738,
+          "dd": 56.8196,
+          "exposure": 1118.0,
+          "positive": 173,
+          "negative": 171,
+          "zero": 328,
+          "worst": -5.0326,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1230,
+          "pf": 0.9247,
+          "stressPF": 0.8183,
+          "net": -39.5377,
+          "dd": 70.9334,
+          "exposure": 1230.0,
+          "positive": 177,
+          "negative": 185,
+          "zero": 310,
+          "worst": -6.0426,
+          "worstHourUTC": "2026-11-10T17:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1308,
+          "pf": 0.9806,
+          "stressPF": 0.869,
+          "net": -10.5986,
+          "dd": 58.7738,
+          "exposure": 1308.0,
+          "positive": 184,
+          "negative": 188,
+          "zero": 300,
+          "worst": -6.0426,
+          "worstHourUTC": "2026-11-10T17:00:00+00:00"
+        }
+      },
+      {
+        "model": "logistic",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1443,
+          "pf": 0.958,
+          "stressPF": 0.8509,
+          "net": -26.1421,
+          "dd": 70.1395,
+          "exposure": 1443.0,
+          "positive": 201,
+          "negative": 203,
+          "zero": 268,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 340,
+          "pf": 1.0154,
+          "stressPF": 0.8947,
+          "net": 2.058,
+          "dd": 21.6508,
+          "exposure": 340.0,
+          "positive": 70,
+          "negative": 54,
+          "zero": 548,
+          "worst": -4.7236,
+          "worstHourUTC": "2026-10-30T01:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 638,
+          "pf": 0.8777,
+          "stressPF": 0.7785,
+          "net": -34.9368,
+          "dd": 39.7619,
+          "exposure": 638.0,
+          "positive": 118,
+          "negative": 104,
+          "zero": 450,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 819,
+          "pf": 0.8626,
+          "stressPF": 0.7647,
+          "net": -50.5791,
+          "dd": 55.4042,
+          "exposure": 819.0,
+          "positive": 129,
+          "negative": 134,
+          "zero": 409,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 1015,
+          "pf": 0.8542,
+          "stressPF": 0.7563,
+          "net": -66.3299,
+          "dd": 70.629,
+          "exposure": 1015.0,
+          "positive": 150,
+          "negative": 163,
+          "zero": 359,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 1176,
+          "pf": 0.8698,
+          "stressPF": 0.7711,
+          "net": -68.6133,
+          "dd": 76.2813,
+          "exposure": 1176.0,
+          "positive": 169,
+          "negative": 181,
+          "zero": 322,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1275,
+          "pf": 0.8954,
+          "stressPF": 0.7943,
+          "net": -59.1104,
+          "dd": 70.7363,
+          "exposure": 1275.0,
+          "positive": 183,
+          "negative": 186,
+          "zero": 303,
+          "worst": -9.3439,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1353,
+          "pf": 0.8906,
+          "stressPF": 0.79,
+          "net": -65.7124,
+          "dd": 77.5547,
+          "exposure": 1353.0,
+          "positive": 183,
+          "negative": 202,
+          "zero": 287,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1427,
+          "pf": 0.9151,
+          "stressPF": 0.8123,
+          "net": -53.2332,
+          "dd": 88.5073,
+          "exposure": 1427.0,
+          "positive": 193,
+          "negative": 202,
+          "zero": 277,
+          "worst": -9.3439,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "trees",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1539,
+          "pf": 0.9173,
+          "stressPF": 0.8156,
+          "net": -56.6508,
+          "dd": 87.6766,
+          "exposure": 1539.0,
+          "positive": 199,
+          "negative": 216,
+          "zero": 257,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.5,
+        "metrics": {
+          "orders": 254,
+          "pf": 0.742,
+          "stressPF": 0.6524,
+          "net": -29.8804,
+          "dd": 32.0467,
+          "exposure": 254.0,
+          "positive": 44,
+          "negative": 55,
+          "zero": 573,
+          "worst": -5.0,
+          "worstHourUTC": "2026-10-27T05:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.55,
+        "metrics": {
+          "orders": 506,
+          "pf": 0.8448,
+          "stressPF": 0.745,
+          "net": -34.2739,
+          "dd": 48.0378,
+          "exposure": 506.0,
+          "positive": 93,
+          "negative": 92,
+          "zero": 487,
+          "worst": -5.0987,
+          "worstHourUTC": "2026-10-29T09:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.575,
+        "metrics": {
+          "orders": 705,
+          "pf": 0.9072,
+          "stressPF": 0.8,
+          "net": -27.5072,
+          "dd": 49.6904,
+          "exposure": 705.0,
+          "positive": 128,
+          "negative": 118,
+          "zero": 426,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.6,
+        "metrics": {
+          "orders": 917,
+          "pf": 0.9416,
+          "stressPF": 0.8316,
+          "net": -22.3716,
+          "dd": 41.4674,
+          "exposure": 917.0,
+          "positive": 152,
+          "negative": 146,
+          "zero": 374,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.625,
+        "metrics": {
+          "orders": 1116,
+          "pf": 0.9019,
+          "stressPF": 0.7966,
+          "net": -46.7009,
+          "dd": 66.4746,
+          "exposure": 1116.0,
+          "positive": 166,
+          "negative": 169,
+          "zero": 337,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.65,
+        "metrics": {
+          "orders": 1245,
+          "pf": 0.9094,
+          "stressPF": 0.8053,
+          "net": -48.8175,
+          "dd": 73.8188,
+          "exposure": 1245.0,
+          "positive": 178,
+          "negative": 184,
+          "zero": 310,
+          "worst": -9.0771,
+          "worstHourUTC": "2026-10-23T14:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.675,
+        "metrics": {
+          "orders": 1335,
+          "pf": 0.9226,
+          "stressPF": 0.8182,
+          "net": -44.935,
+          "dd": 76.1657,
+          "exposure": 1335.0,
+          "positive": 185,
+          "negative": 197,
+          "zero": 290,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.7,
+        "metrics": {
+          "orders": 1423,
+          "pf": 0.9386,
+          "stressPF": 0.8342,
+          "net": -38.3437,
+          "dd": 69.1893,
+          "exposure": 1423.0,
+          "positive": 194,
+          "negative": 209,
+          "zero": 269,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      },
+      {
+        "model": "average",
+        "threshold": 0.75,
+        "metrics": {
+          "orders": 1536,
+          "pf": 0.9358,
+          "stressPF": 0.8322,
+          "net": -43.5164,
+          "dd": 88.3076,
+          "exposure": 1536.0,
+          "positive": 203,
+          "negative": 218,
+          "zero": 251,
+          "worst": -7.7988,
+          "worstHourUTC": "2026-11-13T07:00:00+00:00"
+        }
+      }
+    ]
+  }
+]

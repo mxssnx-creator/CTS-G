@@ -47,3 +47,24 @@ Eight files conflicted. Main's C stage walk, growing histories and minute cache 
 - The secure-minimal preset takes main's values (the desk default it must equal).
 
 Checks: regression 890 pass / 0 fail (305 s); engine test 112 / 112; stage-grid tests 57; typecheck clean. No engine was started, no default changed by this branch.
+
+## Third merge, 2026-12-28 (main at `aa8e019b`, 88 commits)
+
+Four files conflicted. Main itself failed 25 of 887 regression checks and two test scripts; the merge added one failure of its own (fixed).
+
+| Defect | Effect | Check |
+|---|---|---|
+| C walk: a window block that is off (size 0) refused every order | child stages of "long only" lanes empty in C, correct in Python | `native.stage-walk-equals-python`, half its grids now use such lanes (8 of 16 seeds differ without the fix) |
+| C walk: coverage counters of Main / Real / Exec missing | statistics only | same |
+| `_Tape.grow` did not grow the stress sums | the simulator crashed with an IndexError when `stress2bp` is on | `test_extended_history_...`, `replay-provenance.the-event-driven-gate-...` |
+| Set Block takes no new parent while one is pending, but nothing released a parent that left without a close record | Block off for good on that Set, symbol and side | `block_structure.a-lane-never-waits-for-a-parent-that-is-gone` |
+| The Executed Core gate also capped hour bundles; their lane id names the hour | several Sets in one position opened the volume of one, for good | `hour-sets.live-opens-one-position-per-bundle-...` |
+| `stage_eval` needed numpy | JSON replays failed where it is not installed (the CI job) | `test_audit_reporting.py` |
+
+**Expectations updated, not defects:** TP and SL distances are step + PositionCost once (owner, `ade9b79e`): with that one change switched off the old golden matches to the bit, so nothing else moved
+it. Block rounds and Set Block belong to one symbol. An Exec lane opens more than one volume only after its Core qualified. Two fixtures (relation lanes, shared tapes) got other seeds / arms because
+no lane passed, or no tape was shared, on the new distances.
+
+Real's whole-window floor (above 1) exists in Python only: the C walk steps aside when a floor of 1 or less could be asked.
+
+Checks: regression 893 pass / 0 fail, with numpy and without it. No engine was started, no shipped default changed by this branch.

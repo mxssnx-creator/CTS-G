@@ -48,6 +48,7 @@ try:
     import websocket as _ws
 except Exception:
     _ws = None
+import market_store
 
 BASE = "https://open-api.bingx.com"
 WS_URL = "wss://open-api-swap.bingx.com/swap-market"
@@ -64,7 +65,7 @@ LIMITS = {
     "order": (2.4, 5.0),
 }
 
-RATE_CODES = {100410, 100421, 109421, 109429, 100429, 101209}
+RATE_CODES = {418, 429, 100410, 100421, 109421, 109429, 100429, 101209}
 SKIP_API_LOG = {110424, 101204, 100421, 101209, 109429}
 
 
@@ -418,6 +419,8 @@ class FastBingX:
             self.path_cd[path] = time.time() + wait
         else:
             self.path_cd[path] = time.time() + 8.0
+        if "/quote/" in path and getattr(self,"base",None)==BASE:
+            market_store.throttle(body.get("retryAfter") or self.path_cd[path]-time.time())
         self.cooldown_until = max(self.cooldown_until, time.time() + min(wait, 12.0))
         self.err.write("rate-limit", path=path, code=code, msg=msg[:180], wait=round(wait, 2))
 
@@ -470,6 +473,8 @@ class FastBingX:
             if prepared is not None and prepared.url.raw_path == expected:
                 try:
                     response = client.send(prepared)
+                    if response.status_code in (418,429):
+                        return {"code":response.status_code,"retryAfter":response.headers.get("Retry-After"),"error":True}
                     return loads(response.content)
                 except Exception as exc:
                     # A write may have reached the venue. Return its unknown
@@ -486,6 +491,8 @@ class FastBingX:
             with self._opener.open(req, timeout=HTTP_TIMEOUT_S) as resp:
                 return loads(resp.read())
         except urllib.error.HTTPError as e:
+            if e.code in (418,429):
+                return {"code":e.code,"retryAfter":e.headers.get("Retry-After"),"error":True}
             try:
                 return loads(e.read())
             except Exception:
@@ -527,6 +534,8 @@ class FastBingX:
         url = path + (f"?{qs}" if qs else "")
         self.stats["rest"] += 1
         try:
+            if self.base == BASE:
+                market_store.acquire()
             body = self._http("GET", url)
         except Exception as e:
             self.stats["err"] += 1
@@ -679,8 +688,13 @@ class AsyncBridge:
                 url = path + (("?" + qs) if qs else "")
                 t0 = time.perf_counter()
                 try:
+                    if self.base == BASE:
+                        await asyncio.to_thread(market_store.acquire)
                     r = await self.client.get(url)
-                    body = loads(r.content) if r.content else {"code": r.status_code, "error": True}
+                    if r.status_code in (418,429):
+                        body = {"code":r.status_code,"retryAfter":r.headers.get("Retry-After"),"error":True}
+                    else:
+                        body = loads(r.content) if r.content else {"code": r.status_code, "error": True}
                 except Exception as e:
                     return path, extra, {"error": True, "msg": str(e)[:180]}
                 self.lat.append((time.perf_counter() - t0) * 1000)

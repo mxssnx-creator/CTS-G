@@ -162,7 +162,7 @@ def cost_inputs_are_percent_everywhere():
         ("normalize(0) -> explicit zero", normalize_cost_pct(0) == 0),
         ("normalize(nan) -> default", abs(normalize_cost_pct(float("nan")) - .176) < 1e-12),
         ("cost_as_frac(3.0)=0.03", abs(cost_as_frac(3.0) - 0.03) < 1e-12),
-        ("step_tp_pct(2,0.15)=0.20%", abs(step_tp_pct(2, 0.15) - 0.002) < 1e-12 and abs(step_tp_pct(2, 0.04) - 0.002) < 1e-12),
+        ("step_tp_pct(2,0.15)=0.20%+cost", abs(step_tp_pct(2, 0.15) - 0.0035) < 1e-12 and abs(step_tp_pct(2, 0.04) - 0.0024) < 1e-12),
     ]
     bad = [k for k, v in pairs if not v]
     return not bad, f"bad={bad}" if bad else f"{len(pairs)} unit cases"
@@ -201,7 +201,7 @@ def gate_default_is_one_constant():
 
 
 def set_floors_follow_the_configured_cost():
-    """A Set's TP is its step (k x 0.1 %), lifted to PositionCost when the cost is higher; its stop is the ratio x TP, never under PositionCost + one step."""
+    """A Set's TP is its step (k x 0.1 %) plus PositionCost once; its stop is the ratio x the step plus the cost once, never under PositionCost + one step (owner 2026-12-28)."""
     ok_all, detail = True, []
     for cost in (0.04, 0.3):
         b = SetBook()
@@ -215,8 +215,8 @@ def set_floors_follow_the_configured_cost():
         lane.scan(0, 2, bars, [1, 0], [0.9, 0.0], True, cfg, [0])
         o = lane.open
         c = cost / 100.0
-        tp_frac = max(c, 0.002)                          # step 2 = 0.2 %; a PositionCost above that lifts the lane's TP to the cost
-        sl_frac = max(c + .001, 0.002 * 0.5)                # ratio 0.5 x TP, never under PositionCost + one step = 2 x cost
+        tp_frac = c + 0.002                              # step 2 = 0.2 % earned after the cost
+        sl_frac = c + max(.001, 0.002 * 0.5)                # ratio 0.5 x the step, never under one step, plus the cost
         ok = (o is not None and abs(o["tp"] - 100.0 * (1 + tp_frac)) < 1e-9 and abs(o["sl"] - 100.0 * (1 - sl_frac)) < 1e-9)
         ok_all = ok_all and ok
         detail.append(f"cost={cost}: sl={o['sl']:.5f} tp={o['tp']:.5f}" if o else f"cost={cost}: no entry")
@@ -228,8 +228,9 @@ def trail_sets_use_the_named_stop_ratio():
     b.load(overlay(**SMALL))
     tr = next(s for s in b.by_idx if s.kind == "trail")
     lane = SetLane(tr, "X")
-    ok = abs(lane.sl_base - tr.tp_pct * TRAIL_SL_RATIO) < 1e-12
-    return ok, f"trail stop = TP_mid x {TRAIL_SL_RATIO} (family constant)"
+    c = b.cost_pct / 100
+    ok = c > 0 and abs(lane.sl_base - (c + (tr.tp_pct - c) * TRAIL_SL_RATIO)) < 1e-12
+    return ok, f"trail stop = cost + mid step x {TRAIL_SL_RATIO} (family constant)"
 
 
 def lane_records_recomputed_from_prices():

@@ -1,0 +1,2482 @@
+{
+  "markets": [
+    "1000BONK-USDT.bin",
+    "1000PEPE-USDT.bin",
+    "AAVE-USDT.bin",
+    "ADA-USDT.bin",
+    "ARB-USDT.bin",
+    "AVAX-USDT.bin",
+    "BCH-USDT.bin",
+    "BNB-USDT.bin",
+    "BTC-USDT.bin",
+    "BTW-USDT.bin",
+    "DOGE-USDT.bin",
+    "ENA-USDT.bin",
+    "ETH-USDT.bin",
+    "HOME-USDT.bin",
+    "HYPE-USDT.bin",
+    "INJ-USDT.bin",
+    "LINK-USDT.bin",
+    "LTC-USDT.bin",
+    "MAGMA-USDT.bin",
+    "NEAR-USDT.bin",
+    "ONDO-USDT.bin",
+    "OP-USDT.bin",
+    "SKYAI-USDT.bin",
+    "SOL-USDT.bin",
+    "STRK-USDT.bin",
+    "SUI-USDT.bin",
+    "TAO-USDT.bin",
+    "UNI-USDT.bin",
+    "WIF-USDT.bin",
+    "WLD-USDT.bin",
+    "XRP-USDT.bin",
+    "ZEC-USDT.bin"
+  ],
+  "start": 1791133200000,
+  "minutes": 120960,
+  "clocks": {
+    "1": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": true
+    },
+    "2": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": true
+    },
+    "3": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": true
+    },
+    "4": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": true
+    },
+    "5": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": false
+    },
+    "14": {
+      "signalSeconds": 60,
+      "execution": "OHLC",
+      "minuteFallback": false
+    },
+    "15": {
+      "signalSeconds": 300,
+      "execution": "OHLC",
+      "minuteFallback": false
+    },
+    "16": {
+      "signalSeconds": 300,
+      "execution": "OHLC",
+      "minuteFallback": false
+    }
+  },
+  "results": [
+    {
+      "key": "1/5/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/5/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/5/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/5/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/15/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 15,
+        "pf": 0.9446301310601972,
+        "stress": 0.3849838241632335,
+        "positive": 3,
+        "negative": 4,
+        "net": -0.000620333383185458,
+        "dd": 0.004
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/15/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 15,
+        "pf": 0.9446301310601972,
+        "stress": 0.3849838241632335,
+        "positive": 3,
+        "negative": 4,
+        "net": -0.000620333383185458,
+        "dd": 0.004
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/15/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 15,
+        "pf": 0.9446301310601972,
+        "stress": 0.3849838241632335,
+        "positive": 3,
+        "negative": 4,
+        "net": -0.000620333383185458,
+        "dd": 0.004
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/15/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 15,
+        "pf": 0.9446301310601972,
+        "stress": 0.3849838241632335,
+        "positive": 3,
+        "negative": 4,
+        "net": -0.000620333383185458,
+        "dd": 0.004
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/30/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 8,
+        "pf": 0.25,
+        "stress": 0.1111111111111111,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.011999999999999997,
+        "dd": 0.011999999999999997
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/30/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 8,
+        "pf": 0.25,
+        "stress": 0.1111111111111111,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.011999999999999997,
+        "dd": 0.011999999999999997
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/30/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 8,
+        "pf": 0.25,
+        "stress": 0.1111111111111111,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.011999999999999997,
+        "dd": 0.011999999999999997
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "1/30/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 8,
+        "pf": 0.25,
+        "stress": 0.1111111111111111,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.011999999999999997,
+        "dd": 0.011999999999999997
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/5/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 11,
+        "pf": 0.4061697837089714,
+        "stress": 0.2715399419363397,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.014620246018017913,
+        "dd": 0.01881565631009023
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/5/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 11,
+        "pf": 0.4016831162368313,
+        "stress": 0.2686222748596122,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.014895246018017914,
+        "dd": 0.019090656310090232
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/5/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 11,
+        "pf": 0.4061697837089714,
+        "stress": 0.2715399419363397,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.014620246018017913,
+        "dd": 0.01881565631009023
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/5/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 11,
+        "pf": 0.4016831162368313,
+        "stress": 0.2686222748596122,
+        "positive": 1,
+        "negative": 4,
+        "net": -0.014895246018017914,
+        "dd": 0.019090656310090232
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/15/unit",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 70,
+        "pf": 0.6393133810930923,
+        "stress": 0.4188232159796959,
+        "positive": 10,
+        "negative": 20,
+        "net": -0.04346907111792572,
+        "dd": 0.04346907111792572
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/15/axisNet",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 70,
+        "pf": 0.6408757091205557,
+        "stress": 0.41967320475403436,
+        "positive": 10,
+        "negative": 20,
+        "net": -0.04341545476572447,
+        "dd": 0.04341545476572447
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/15/relate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 70,
+        "pf": 0.6393133810930923,
+        "stress": 0.4188232159796959,
+        "positive": 10,
+        "negative": 20,
+        "net": -0.04346907111792572,
+        "dd": 0.04346907111792572
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/15/axisRelate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 70,
+        "pf": 0.6408757091205557,
+        "stress": 0.41967320475403436,
+        "positive": 10,
+        "negative": 20,
+        "net": -0.04341545476572447,
+        "dd": 0.04341545476572447
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/30/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 45,
+        "pf": 0.4838211608164683,
+        "stress": 0.3238545835043213,
+        "positive": 6,
+        "negative": 14,
+        "net": -0.049694120328364226,
+        "dd": 0.049694120328364226
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/30/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 45,
+        "pf": 0.4831384553411981,
+        "stress": 0.32344188457475614,
+        "positive": 6,
+        "negative": 14,
+        "net": -0.05004412032836423,
+        "dd": 0.05004412032836423
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/30/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 45,
+        "pf": 0.4838211608164683,
+        "stress": 0.3238545835043213,
+        "positive": 6,
+        "negative": 14,
+        "net": -0.049694120328364226,
+        "dd": 0.049694120328364226
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "2/30/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 45,
+        "pf": 0.4831384553411981,
+        "stress": 0.32344188457475614,
+        "positive": 6,
+        "negative": 14,
+        "net": -0.05004412032836423,
+        "dd": 0.05004412032836423
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "3/5/unit",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 82,
+        "pf": 0.6836937569094622,
+        "stress": 0.4982338073169862,
+        "positive": 11,
+        "negative": 20,
+        "net": -0.05358081011360898,
+        "dd": 0.08510069691490221
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 7,
+        "pf": 0.8289589761225222,
+        "stress": 0.6070283777143543,
+        "positive": 3,
+        "negative": 1,
+        "net": -0.0023945743342846867,
+        "dd": 0.014
+      }
+    },
+    {
+      "key": "3/5/axisNet",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 82,
+        "pf": 0.6829204500113621,
+        "stress": 0.49804795877922525,
+        "positive": 11,
+        "negative": 20,
+        "net": -0.055589844848865186,
+        "dd": 0.08921172033028774
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 7,
+        "pf": 0.7970923266161203,
+        "stress": 0.5796117529037276,
+        "positive": 3,
+        "negative": 1,
+        "net": -0.0030537604844273897,
+        "dd": 0.015050000000000001
+      }
+    },
+    {
+      "key": "3/5/relate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 82,
+        "pf": 0.6836937569094622,
+        "stress": 0.4982338073169862,
+        "positive": 11,
+        "negative": 20,
+        "net": -0.05358081011360898,
+        "dd": 0.08510069691490221
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 7,
+        "pf": 0.8289589761225222,
+        "stress": 0.6070283777143543,
+        "positive": 3,
+        "negative": 1,
+        "net": -0.0023945743342846867,
+        "dd": 0.014
+      }
+    },
+    {
+      "key": "3/5/axisRelate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 82,
+        "pf": 0.6829204500113621,
+        "stress": 0.49804795877922525,
+        "positive": 11,
+        "negative": 20,
+        "net": -0.055589844848865186,
+        "dd": 0.08921172033028774
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 7,
+        "pf": 0.7970923266161203,
+        "stress": 0.5796117529037276,
+        "positive": 3,
+        "negative": 1,
+        "net": -0.0030537604844273897,
+        "dd": 0.015050000000000001
+      }
+    },
+    {
+      "key": "3/15/unit",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.45985548753739086,
+        "stress": 0.3427028031864715,
+        "positive": 18,
+        "negative": 42,
+        "net": -0.22840283074216922,
+        "dd": 0.23740283074216922
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "3/15/axisNet",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.45899948921684364,
+        "stress": 0.34191247006183273,
+        "positive": 18,
+        "negative": 42,
+        "net": -0.23120185004862578,
+        "dd": 0.24000185004862576
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "3/15/relate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.45985548753739086,
+        "stress": 0.3427028031864715,
+        "positive": 18,
+        "negative": 42,
+        "net": -0.22840283074216922,
+        "dd": 0.23740283074216922
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "3/15/axisRelate",
+      "sets": 64,
+      "qualified": 0,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.45899948921684364,
+        "stress": 0.34191247006183273,
+        "positive": 18,
+        "negative": 42,
+        "net": -0.23120185004862578,
+        "dd": 0.24000185004862576
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 0,
+        "pf": null,
+        "stress": null,
+        "positive": 0,
+        "negative": 0,
+        "net": 0,
+        "dd": 0
+      }
+    },
+    {
+      "key": "3/30/unit",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 183,
+        "pf": 0.5629852916209003,
+        "stress": 0.42816116380958097,
+        "positive": 36,
+        "negative": 58,
+        "net": -0.21694422511721104,
+        "dd": 0.22994422511721105
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0,
+        "stress": 0,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.021,
+        "dd": 0.021
+      }
+    },
+    {
+      "key": "3/30/axisNet",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 183,
+        "pf": 0.5622557641596712,
+        "stress": 0.4275716038304208,
+        "positive": 35,
+        "negative": 59,
+        "net": -0.22280807022325363,
+        "dd": 0.23615807022325364
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 4,
+        "pf": 0,
+        "stress": 0,
+        "positive": 0,
+        "negative": 4,
+        "net": -0.029400000000000003,
+        "dd": 0.029400000000000003
+      }
+    },
+    {
+      "key": "3/30/relate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 183,
+        "pf": 0.5629852916209003,
+        "stress": 0.42816116380958097,
+        "positive": 36,
+        "negative": 58,
+        "net": -0.21694422511721104,
+        "dd": 0.22994422511721105
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0,
+        "stress": 0,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.021,
+        "dd": 0.021
+      }
+    },
+    {
+      "key": "3/30/axisRelate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 183,
+        "pf": 0.5622557641596712,
+        "stress": 0.4275716038304208,
+        "positive": 35,
+        "negative": 59,
+        "net": -0.22280807022325363,
+        "dd": 0.23615807022325364
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 4,
+        "pf": 0,
+        "stress": 0,
+        "positive": 0,
+        "negative": 4,
+        "net": -0.029400000000000003,
+        "dd": 0.029400000000000003
+      }
+    },
+    {
+      "key": "4/5/unit",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 104,
+        "pf": 0.655832612191477,
+        "stress": 0.5143150672074663,
+        "positive": 11,
+        "negative": 28,
+        "net": -0.09516167009687676,
+        "dd": 0.09731965380672764
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 9,
+        "pf": 0.548835217635747,
+        "stress": 0.4423010652144799,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.013152648164460427,
+        "dd": 0.017152648164460427
+      }
+    },
+    {
+      "key": "4/5/axisNet",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 104,
+        "pf": 0.6507585057659997,
+        "stress": 0.5109370579884428,
+        "positive": 11,
+        "negative": 28,
+        "net": -0.1002818300142566,
+        "dd": 0.10250561209509253
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 9,
+        "pf": 0.5258375512139661,
+        "stress": 0.4242083826193131,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.014427648164460426,
+        "dd": 0.018427648164460426
+      }
+    },
+    {
+      "key": "4/5/relate",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 104,
+        "pf": 0.655832612191477,
+        "stress": 0.5143150672074663,
+        "positive": 11,
+        "negative": 28,
+        "net": -0.09516167009687676,
+        "dd": 0.09731965380672764
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 9,
+        "pf": 0.548835217635747,
+        "stress": 0.4423010652144799,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.013152648164460427,
+        "dd": 0.017152648164460427
+      }
+    },
+    {
+      "key": "4/5/axisRelate",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 104,
+        "pf": 0.6507585057659997,
+        "stress": 0.5109370579884428,
+        "positive": 11,
+        "negative": 28,
+        "net": -0.1002818300142566,
+        "dd": 0.10250561209509253
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 9,
+        "pf": 0.5258375512139661,
+        "stress": 0.4242083826193131,
+        "positive": 0,
+        "negative": 3,
+        "net": -0.014427648164460426,
+        "dd": 0.018427648164460426
+      }
+    },
+    {
+      "key": "4/15/unit",
+      "sets": 64,
+      "qualified": 2,
+      "exec": {
+        "ambiguous": 0,
+        "count": 222,
+        "pf": 0.6906587452841272,
+        "stress": 0.5454303595491004,
+        "positive": 28,
+        "negative": 59,
+        "net": -0.18528093641977816,
+        "dd": 0.19278093641977817
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 45,
+        "pf": 0.7584803571641292,
+        "stress": 0.6206678011061061,
+        "positive": 5,
+        "negative": 14,
+        "net": -0.03311627337172452,
+        "dd": 0.07243048434777866
+      }
+    },
+    {
+      "key": "4/15/axisNet",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 222,
+        "pf": 0.6954546850615592,
+        "stress": 0.5495051862372337,
+        "positive": 29,
+        "negative": 58,
+        "net": -0.1874827740330117,
+        "dd": 0.1949827740330117
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 47,
+        "pf": 0.8156989130009039,
+        "stress": 0.6672884421329613,
+        "positive": 6,
+        "negative": 13,
+        "net": -0.026344900552872003,
+        "dd": 0.06727553654963864
+      }
+    },
+    {
+      "key": "4/15/relate",
+      "sets": 64,
+      "qualified": 2,
+      "exec": {
+        "ambiguous": 0,
+        "count": 205,
+        "pf": 0.6378254162711215,
+        "stress": 0.5017563929965121,
+        "positive": 27,
+        "negative": 58,
+        "net": -0.20548089718870713,
+        "dd": 0.21298089718870714
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 28,
+        "pf": 0.49471060472474043,
+        "stress": 0.4041454782784172,
+        "positive": 4,
+        "negative": 13,
+        "net": -0.053316234140653486,
+        "dd": 0.07243048434777866
+      }
+    },
+    {
+      "key": "4/15/axisRelate",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 202,
+        "pf": 0.6371579650624806,
+        "stress": 0.5010780190084604,
+        "positive": 28,
+        "negative": 57,
+        "net": -0.2085127348019406,
+        "dd": 0.2160127348019406
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 27,
+        "pf": 0.5355171750042392,
+        "stress": 0.4368806671769653,
+        "positive": 5,
+        "negative": 11,
+        "net": -0.04737486132180095,
+        "dd": 0.05877553654963863
+      }
+    },
+    {
+      "key": "4/30/unit",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 313,
+        "pf": 0.789896095073449,
+        "stress": 0.6343672139384376,
+        "positive": 59,
+        "negative": 70,
+        "net": -0.1781512547371116,
+        "dd": 0.1861512547371116
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 41,
+        "pf": 0.5514280244468709,
+        "stress": 0.44001397750983906,
+        "positive": 12,
+        "negative": 17,
+        "net": -0.05886320708236078,
+        "dd": 0.05886320708236078
+      }
+    },
+    {
+      "key": "4/30/axisNet",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 313,
+        "pf": 0.7770822774205298,
+        "stress": 0.6245208516780902,
+        "positive": 59,
+        "negative": 70,
+        "net": -0.1998447702869578,
+        "dd": 0.20904477028695778
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 40,
+        "pf": 0.5626880994840773,
+        "stress": 0.4489448028555074,
+        "positive": 12,
+        "negative": 16,
+        "net": -0.059740875299726034,
+        "dd": 0.059740875299726034
+      }
+    },
+    {
+      "key": "4/30/relate",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 311,
+        "pf": 0.7860884985081893,
+        "stress": 0.6313581253559415,
+        "positive": 59,
+        "negative": 70,
+        "net": -0.18116985938827443,
+        "dd": 0.18916985938827444
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 39,
+        "pf": 0.5248710996963306,
+        "stress": 0.41880916860386214,
+        "positive": 12,
+        "negative": 16,
+        "net": -0.061881811733523605,
+        "dd": 0.061881811733523605
+      }
+    },
+    {
+      "key": "4/30/axisRelate",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 311,
+        "pf": 0.7733894494475403,
+        "stress": 0.6215746798261989,
+        "positive": 59,
+        "negative": 70,
+        "net": -0.20295337493812063,
+        "dd": 0.21215337493812064
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 38,
+        "pf": 0.5369109384249751,
+        "stress": 0.42826954313334925,
+        "positive": 12,
+        "negative": 15,
+        "net": -0.06284947995088887,
+        "dd": 0.06284947995088887
+      }
+    },
+    {
+      "key": "5/5/unit",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.9627697479234786,
+        "stress": 0.7893811173891095,
+        "positive": 22,
+        "negative": 24,
+        "net": -0.01524384078994959,
+        "dd": 0.08829852524670571
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 31,
+        "pf": 0.9650009766791305,
+        "stress": 0.8019643018557463,
+        "positive": 3,
+        "negative": 7,
+        "net": -0.003051049697236476,
+        "dd": 0.04305104969723648
+      }
+    },
+    {
+      "key": "5/5/axisNet",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 156,
+        "pf": 0.9452625192521108,
+        "stress": 0.7757883277000907,
+        "positive": 22,
+        "negative": 24,
+        "net": -0.024320793063554363,
+        "dd": 0.09886533119545937
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 31,
+        "pf": 0.7775469748682021,
+        "stress": 0.6475123860194302,
+        "positive": 3,
+        "negative": 8,
+        "net": -0.023644049078812176,
+        "dd": 0.05214404907881218
+      }
+    },
+    {
+      "key": "5/5/relate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 150,
+        "pf": 1.0197816079918605,
+        "stress": 0.8355806779466838,
+        "positive": 22,
+        "negative": 23,
+        "net": 0.008093667938821061,
+        "dd": 0.08958358442924685
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 43,
+        "pf": 1.2426281345015318,
+        "stress": 1.0167554639233147,
+        "positive": 7,
+        "negative": 7,
+        "net": 0.029746959521786125,
+        "dd": 0.03504894504791712
+      }
+    },
+    {
+      "key": "5/5/axisRelate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 150,
+        "pf": 1.0015637419301484,
+        "stress": 0.8218378379787167,
+        "positive": 22,
+        "negative": 23,
+        "net": 0.0006834740438387971,
+        "dd": 0.09995763150061929
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 42,
+        "pf": 1.1845590399907564,
+        "stress": 0.9702130730370633,
+        "positive": 7,
+        "negative": 7,
+        "net": 0.023739793592370675,
+        "dd": 0.042556110977332556
+      }
+    },
+    {
+      "key": "5/15/unit",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 241,
+        "pf": 0.6837859686190615,
+        "stress": 0.5656543048763882,
+        "positive": 32,
+        "negative": 65,
+        "net": -0.254159503437039,
+        "dd": 0.29243235380513166
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 48,
+        "pf": 0.9579258070450283,
+        "stress": 0.8143832035273986,
+        "positive": 5,
+        "negative": 14,
+        "net": -0.006545050150282977,
+        "dd": 0.043977550851938864
+      }
+    },
+    {
+      "key": "5/15/axisNet",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 241,
+        "pf": 0.6901636268715616,
+        "stress": 0.5714973810082324,
+        "positive": 32,
+        "negative": 65,
+        "net": -0.25929993813187674,
+        "dd": 0.30190007353677867
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 48,
+        "pf": 0.9740528890766919,
+        "stress": 0.8277586360632916,
+        "positive": 5,
+        "negative": 14,
+        "net": -0.004398432707908214,
+        "dd": 0.047574183479729686
+      }
+    },
+    {
+      "key": "5/15/relate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 237,
+        "pf": 0.7033811028254697,
+        "stress": 0.58131208067227,
+        "positive": 33,
+        "negative": 63,
+        "net": -0.22965950343703903,
+        "dd": 0.2679323538051317
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 0.84638707583924,
+        "stress": 0.7201809638568621,
+        "positive": 5,
+        "negative": 16,
+        "net": -0.027045050150282968,
+        "dd": 0.05447755085193886
+      }
+    },
+    {
+      "key": "5/15/axisRelate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 221,
+        "pf": 0.7357225393102195,
+        "stress": 0.6063622719398826,
+        "positive": 34,
+        "negative": 59,
+        "net": -0.18987493813187672,
+        "dd": 0.23247507353677865
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 34,
+        "pf": 1.1416393866674812,
+        "stress": 0.9654043617214811,
+        "positive": 5,
+        "negative": 11,
+        "net": 0.015026567292091803,
+        "dd": 0.03950000000000001
+      }
+    },
+    {
+      "key": "5/30/unit",
+      "sets": 64,
+      "qualified": 8,
+      "exec": {
+        "ambiguous": 0,
+        "count": 292,
+        "pf": 0.7726865042554519,
+        "stress": 0.6440552862192255,
+        "positive": 49,
+        "negative": 72,
+        "net": -0.21579879089739398,
+        "dd": 0.2831206222268713
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 35,
+        "pf": 0.9174747887162645,
+        "stress": 0.760390981697738,
+        "positive": 11,
+        "negative": 10,
+        "net": -0.008279984337844062,
+        "dd": 0.030541711326493075
+      }
+    },
+    {
+      "key": "5/30/axisNet",
+      "sets": 64,
+      "qualified": 8,
+      "exec": {
+        "ambiguous": 0,
+        "count": 292,
+        "pf": 0.7752059626945729,
+        "stress": 0.6461223883736631,
+        "positive": 49,
+        "negative": 72,
+        "net": -0.2242791698888836,
+        "dd": 0.2971118676334967
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 36,
+        "pf": 0.848150137942591,
+        "stress": 0.7029309024892476,
+        "positive": 11,
+        "negative": 11,
+        "net": -0.017833958459815866,
+        "dd": 0.042184944496762224
+      }
+    },
+    {
+      "key": "5/30/relate",
+      "sets": 64,
+      "qualified": 8,
+      "exec": {
+        "ambiguous": 0,
+        "count": 292,
+        "pf": 0.7726865042554519,
+        "stress": 0.6440552862192255,
+        "positive": 49,
+        "negative": 72,
+        "net": -0.21579879089739398,
+        "dd": 0.2831206222268713
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 35,
+        "pf": 0.9174747887162645,
+        "stress": 0.760390981697738,
+        "positive": 11,
+        "negative": 10,
+        "net": -0.008279984337844062,
+        "dd": 0.030541711326493075
+      }
+    },
+    {
+      "key": "5/30/axisRelate",
+      "sets": 64,
+      "qualified": 8,
+      "exec": {
+        "ambiguous": 0,
+        "count": 292,
+        "pf": 0.7752059626945729,
+        "stress": 0.6461223883736631,
+        "positive": 49,
+        "negative": 72,
+        "net": -0.2242791698888836,
+        "dd": 0.2971118676334967
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 36,
+        "pf": 0.848150137942591,
+        "stress": 0.7029309024892476,
+        "positive": 11,
+        "negative": 11,
+        "net": -0.017833958459815866,
+        "dd": 0.042184944496762224
+      }
+    },
+    {
+      "key": "14/5/unit",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 277,
+        "pf": 0.931068105103454,
+        "stress": 0.8287739432794766,
+        "positive": 42,
+        "negative": 62,
+        "net": -0.08481093024545458,
+        "dd": 0.17430558552273107
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 0.6834544532383534,
+        "stress": 0.6128359935648465,
+        "positive": 9,
+        "negative": 13,
+        "net": -0.08723112620717333,
+        "dd": 0.1299670887321373
+      }
+    },
+    {
+      "key": "14/5/axisNet",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 277,
+        "pf": 0.9236506602341233,
+        "stress": 0.8229793085842286,
+        "positive": 42,
+        "negative": 62,
+        "net": -0.10194913008574609,
+        "dd": 0.20183283606765817
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 0.5890303733380641,
+        "stress": 0.5298650806282604,
+        "positive": 8,
+        "negative": 15,
+        "net": -0.1431807533303013,
+        "dd": 0.1828016279110246
+      }
+    },
+    {
+      "key": "14/5/relate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 277,
+        "pf": 0.931068105103454,
+        "stress": 0.8287739432794766,
+        "positive": 42,
+        "negative": 62,
+        "net": -0.08481093024545458,
+        "dd": 0.17430558552273107
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 0.6834544532383534,
+        "stress": 0.6128359935648465,
+        "positive": 9,
+        "negative": 13,
+        "net": -0.08723112620717333,
+        "dd": 0.1299670887321373
+      }
+    },
+    {
+      "key": "14/5/axisRelate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 277,
+        "pf": 0.9236506602341233,
+        "stress": 0.8229793085842286,
+        "positive": 42,
+        "negative": 62,
+        "net": -0.10194913008574609,
+        "dd": 0.20183283606765817
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 0.5890303733380641,
+        "stress": 0.5298650806282604,
+        "positive": 8,
+        "negative": 15,
+        "net": -0.1431807533303013,
+        "dd": 0.1828016279110246
+      }
+    },
+    {
+      "key": "14/15/unit",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 393,
+        "pf": 0.7449098031269137,
+        "stress": 0.6731319232028761,
+        "positive": 73,
+        "negative": 91,
+        "net": -0.580897519071907,
+        "dd": 0.8104586769791096
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 41,
+        "pf": 0.7901776492102771,
+        "stress": 0.7054954047223067,
+        "positive": 13,
+        "negative": 12,
+        "net": -0.04321036349923556,
+        "dd": 0.055015838840510464
+      }
+    },
+    {
+      "key": "14/15/axisNet",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 393,
+        "pf": 0.7427112976026886,
+        "stress": 0.6719298689032097,
+        "positive": 73,
+        "negative": 91,
+        "net": -0.6262524274736753,
+        "dd": 0.8668074673117057
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 41,
+        "pf": 0.7817297951525287,
+        "stress": 0.699327279124057,
+        "positive": 13,
+        "negative": 12,
+        "net": -0.04901544810670053,
+        "dd": 0.058305749118636355
+      }
+    },
+    {
+      "key": "14/15/relate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 380,
+        "pf": 0.7609205952316231,
+        "stress": 0.686164357496462,
+        "positive": 72,
+        "negative": 88,
+        "net": -0.509685275057886,
+        "dd": 0.7403129688501988
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 41,
+        "pf": 0.7901776492102771,
+        "stress": 0.7054954047223067,
+        "positive": 13,
+        "negative": 12,
+        "net": -0.04321036349923556,
+        "dd": 0.055015838840510464
+      }
+    },
+    {
+      "key": "14/15/axisRelate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 390,
+        "pf": 0.7472135855675759,
+        "stress": 0.6762157348517367,
+        "positive": 72,
+        "negative": 91,
+        "net": -0.6110923966950168,
+        "dd": 0.8516474365330472
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 41,
+        "pf": 0.7817297951525287,
+        "stress": 0.699327279124057,
+        "positive": 13,
+        "negative": 12,
+        "net": -0.04901544810670053,
+        "dd": 0.058305749118636355
+      }
+    },
+    {
+      "key": "14/30/unit",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 455,
+        "pf": 0.931707371770651,
+        "stress": 0.8573361925602783,
+        "positive": 87,
+        "negative": 92,
+        "net": -0.19473911037992914,
+        "dd": 0.5039740973539021
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 65,
+        "pf": 0.6883904073769593,
+        "stress": 0.6426379125403233,
+        "positive": 15,
+        "negative": 23,
+        "net": -0.18119042012303518,
+        "dd": 0.22545616395378024
+      }
+    },
+    {
+      "key": "14/30/axisNet",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 455,
+        "pf": 0.9341097690403911,
+        "stress": 0.8601135525749423,
+        "positive": 87,
+        "negative": 92,
+        "net": -0.2001911696034085,
+        "dd": 0.5342077048617374
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 67,
+        "pf": 0.6593119871217743,
+        "stress": 0.6159439300672306,
+        "positive": 15,
+        "negative": 24,
+        "net": -0.23167618747326138,
+        "dd": 0.2938506387829426
+      }
+    },
+    {
+      "key": "14/30/relate",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 455,
+        "pf": 0.9329136097489219,
+        "stress": 0.8578861486791446,
+        "positive": 87,
+        "negative": 92,
+        "net": -0.19134055743361456,
+        "dd": 0.5005755444075874
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 68,
+        "pf": 0.6544403660727578,
+        "stress": 0.6103193681989234,
+        "positive": 15,
+        "negative": 24,
+        "net": -0.21135481667175993,
+        "dd": 0.23212056050250499
+      }
+    },
+    {
+      "key": "14/30/axisRelate",
+      "sets": 64,
+      "qualified": 7,
+      "exec": {
+        "ambiguous": 0,
+        "count": 451,
+        "pf": 0.9487270642595439,
+        "stress": 0.8730888925369734,
+        "positive": 86,
+        "negative": 92,
+        "net": -0.15340170375912188,
+        "dd": 0.5308091519154228
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 70,
+        "pf": 0.6307640261284688,
+        "stress": 0.588714052687401,
+        "positive": 15,
+        "negative": 25,
+        "net": -0.2624536437234786,
+        "dd": 0.30112809503315985
+      }
+    },
+    {
+      "key": "15/5/unit",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 179,
+        "pf": 0.5478987399008469,
+        "stress": 0.4860753937484431,
+        "positive": 30,
+        "negative": 53,
+        "net": -0.46884943276811264,
+        "dd": 0.4940865659082896
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0005496194212891688,
+        "dd": 0.0012445346755265412
+      }
+    },
+    {
+      "key": "15/5/axisNet",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 179,
+        "pf": 0.5509965333324224,
+        "stress": 0.4891386131031067,
+        "positive": 30,
+        "negative": 53,
+        "net": -0.48585082979801814,
+        "dd": 0.5142478296925841
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0006045813634180859,
+        "dd": 0.0013689881430791954
+      }
+    },
+    {
+      "key": "15/5/relate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 179,
+        "pf": 0.5478987399008469,
+        "stress": 0.4860753937484431,
+        "positive": 30,
+        "negative": 53,
+        "net": -0.46884943276811264,
+        "dd": 0.4940865659082896
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0005496194212891688,
+        "dd": 0.0012445346755265412
+      }
+    },
+    {
+      "key": "15/5/axisRelate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 179,
+        "pf": 0.5509965333324224,
+        "stress": 0.4891386131031067,
+        "positive": 30,
+        "negative": 53,
+        "net": -0.48585082979801814,
+        "dd": 0.5142478296925841
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0006045813634180859,
+        "dd": 0.0013689881430791954
+      }
+    },
+    {
+      "key": "15/15/unit",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 273,
+        "pf": 0.7547900047032501,
+        "stress": 0.6820602276923166,
+        "positive": 58,
+        "negative": 75,
+        "net": -0.3772989970479207,
+        "dd": 0.5672372642593688
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 73,
+        "pf": 1.015647043714882,
+        "stress": 0.9370568525839866,
+        "positive": 19,
+        "negative": 23,
+        "net": 0.007047721725669177,
+        "dd": 0.1786037417845381
+      }
+    },
+    {
+      "key": "15/15/axisNet",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 273,
+        "pf": 0.7673621115946708,
+        "stress": 0.6941910513846227,
+        "positive": 58,
+        "negative": 75,
+        "net": -0.37726121518797734,
+        "dd": 0.5943132790080443
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 73,
+        "pf": 1.0508480240516254,
+        "stress": 0.9701397569552164,
+        "positive": 19,
+        "negative": 23,
+        "net": 0.02456794529116446,
+        "dd": 0.1875232882656332
+      }
+    },
+    {
+      "key": "15/15/relate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 240,
+        "pf": 0.7803711464094297,
+        "stress": 0.6983408456170844,
+        "positive": 52,
+        "negative": 64,
+        "net": -0.2664563634413562,
+        "dd": 0.479542387033321
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 47,
+        "pf": 1.5768093116305817,
+        "stress": 1.394392625058535,
+        "positive": 14,
+        "negative": 14,
+        "net": 0.08997222853007744,
+        "dd": 0.05765461091283283
+      }
+    },
+    {
+      "key": "15/15/axisRelate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 240,
+        "pf": 0.7932397540883784,
+        "stress": 0.7106235609525752,
+        "positive": 52,
+        "negative": 64,
+        "net": -0.26294234516892084,
+        "dd": 0.5010294474984696
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 47,
+        "pf": 1.6756008325361236,
+        "stress": 1.4843053757151672,
+        "positive": 14,
+        "negative": 14,
+        "net": 0.11096868850806482,
+        "dd": 0.058444613069089574
+      }
+    },
+    {
+      "key": "15/30/unit",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 318,
+        "pf": 0.8029342161337709,
+        "stress": 0.7322788004912981,
+        "positive": 71,
+        "negative": 90,
+        "net": -0.3830615537465263,
+        "dd": 0.5470897409843973
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 21,
+        "pf": 0.35077564589187127,
+        "stress": 0.3226232090046662,
+        "positive": 5,
+        "negative": 13,
+        "net": -0.12498329754079415,
+        "dd": 0.12498329754079415
+      }
+    },
+    {
+      "key": "15/30/axisNet",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 318,
+        "pf": 0.8020119586174197,
+        "stress": 0.7319692462287178,
+        "positive": 71,
+        "negative": 90,
+        "net": -0.40838490403275457,
+        "dd": 0.5722537679323796
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 22,
+        "pf": 0.3050691324230496,
+        "stress": 0.2813375734691267,
+        "positive": 5,
+        "negative": 14,
+        "net": -0.16769008034161717,
+        "dd": 0.16769008034161717
+      }
+    },
+    {
+      "key": "15/30/relate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 318,
+        "pf": 0.8007816668652658,
+        "stress": 0.7298854773372455,
+        "positive": 71,
+        "negative": 90,
+        "net": -0.3898679990706846,
+        "dd": 0.5538961863085556
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 21,
+        "pf": 0.35077564589187127,
+        "stress": 0.3226232090046662,
+        "positive": 5,
+        "negative": 13,
+        "net": -0.12498329754079415,
+        "dd": 0.12498329754079415
+      }
+    },
+    {
+      "key": "15/30/axisRelate",
+      "sets": 64,
+      "qualified": 4,
+      "exec": {
+        "ambiguous": 0,
+        "count": 318,
+        "pf": 0.8001896887120462,
+        "stress": 0.7299383031312898,
+        "positive": 71,
+        "negative": 90,
+        "net": -0.41451070482449703,
+        "dd": 0.5783795687241221
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 22,
+        "pf": 0.3050691324230496,
+        "stress": 0.2813375734691267,
+        "positive": 5,
+        "negative": 14,
+        "net": -0.16769008034161717,
+        "dd": 0.16769008034161717
+      }
+    },
+    {
+      "key": "16/5/unit",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 181,
+        "pf": 0.6052019970468965,
+        "stress": 0.5398241848883525,
+        "positive": 32,
+        "negative": 47,
+        "net": -0.41631974977419395,
+        "dd": 0.4456149032571105
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0005496194212891688,
+        "dd": 0.0012445346755265412
+      }
+    },
+    {
+      "key": "16/5/axisNet",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 181,
+        "pf": 0.6078919710226236,
+        "stress": 0.5426709015632639,
+        "positive": 33,
+        "negative": 46,
+        "net": -0.44185530226764014,
+        "dd": 0.4755447287729942
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0006045813634180859,
+        "dd": 0.0013689881430791954
+      }
+    },
+    {
+      "key": "16/5/relate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 181,
+        "pf": 0.6052019970468965,
+        "stress": 0.5398241848883525,
+        "positive": 32,
+        "negative": 47,
+        "net": -0.41631974977419395,
+        "dd": 0.4456149032571105
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0005496194212891688,
+        "dd": 0.0012445346755265412
+      }
+    },
+    {
+      "key": "16/5/axisRelate",
+      "sets": 64,
+      "qualified": 1,
+      "exec": {
+        "ambiguous": 0,
+        "count": 181,
+        "pf": 0.6078919710226236,
+        "stress": 0.5426709015632639,
+        "positive": 33,
+        "negative": 46,
+        "net": -0.44185530226764014,
+        "dd": 0.4755447287729942
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 3,
+        "pf": 0.5583735575253183,
+        "stress": 0.08683993896937574,
+        "positive": 1,
+        "negative": 1,
+        "net": -0.0006045813634180859,
+        "dd": 0.0013689881430791954
+      }
+    },
+    {
+      "key": "16/15/unit",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 264,
+        "pf": 0.8368372559757922,
+        "stress": 0.7576305161536826,
+        "positive": 58,
+        "negative": 73,
+        "net": -0.23647021409407193,
+        "dd": 0.42853425141296597
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 48,
+        "pf": 1.0566477529173628,
+        "stress": 0.9853198905901995,
+        "positive": 12,
+        "negative": 14,
+        "net": 0.01893810183332094,
+        "dd": 0.05816498745113316
+      }
+    },
+    {
+      "key": "16/15/axisNet",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 264,
+        "pf": 0.8434284310131718,
+        "stress": 0.764132703937384,
+        "positive": 58,
+        "negative": 73,
+        "net": -0.23629103038361182,
+        "dd": 0.44667677915340986
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 50,
+        "pf": 1.1584938068132287,
+        "stress": 1.0803118418811617,
+        "positive": 13,
+        "negative": 14,
+        "net": 0.05509519590976633,
+        "dd": 0.059479989607389906
+      }
+    },
+    {
+      "key": "16/15/relate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 239,
+        "pf": 0.8223044924585389,
+        "stress": 0.7390948422430554,
+        "positive": 54,
+        "negative": 67,
+        "net": -0.2187572206231374,
+        "dd": 0.418034251412966
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 23,
+        "pf": 1.3156802492707769,
+        "stress": 1.2074788512673265,
+        "positive": 7,
+        "negative": 7,
+        "net": 0.03665109530425545,
+        "dd": 0.053164987451133155
+      }
+    },
+    {
+      "key": "16/15/axisRelate",
+      "sets": 64,
+      "qualified": 5,
+      "exec": {
+        "ambiguous": 0,
+        "count": 239,
+        "pf": 0.8255182656257524,
+        "stress": 0.7425488747764261,
+        "positive": 54,
+        "negative": 67,
+        "net": -0.2235252881338879,
+        "dd": 0.4356517791534098
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 25,
+        "pf": 1.5676746273832318,
+        "stress": 1.4401281697226591,
+        "positive": 8,
+        "negative": 7,
+        "net": 0.06786093815949022,
+        "dd": 0.0539549896073899
+      }
+    },
+    {
+      "key": "16/30/unit",
+      "sets": 64,
+      "qualified": 2,
+      "exec": {
+        "ambiguous": 0,
+        "count": 343,
+        "pf": 0.9896108675649719,
+        "stress": 0.9067943402079869,
+        "positive": 74,
+        "negative": 85,
+        "net": -0.02054866714028032,
+        "dd": 0.2920760165811065
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 40,
+        "pf": 0.47691625484974887,
+        "stress": 0.44868603489783343,
+        "positive": 8,
+        "negative": 20,
+        "net": -0.24799928698744286,
+        "dd": 0.2504421498951062
+      }
+    },
+    {
+      "key": "16/30/axisNet",
+      "sets": 64,
+      "qualified": 2,
+      "exec": {
+        "ambiguous": 0,
+        "count": 343,
+        "pf": 0.9940252567494029,
+        "stress": 0.9114714256574709,
+        "positive": 74,
+        "negative": 85,
+        "net": -0.012435652183317861,
+        "dd": 0.3153720728218825
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 42,
+        "pf": 0.46016064703665377,
+        "stress": 0.43244268640118727,
+        "positive": 9,
+        "negative": 21,
+        "net": -0.28423609719831144,
+        "dd": 0.28423609719831144
+      }
+    },
+    {
+      "key": "16/30/relate",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 290,
+        "pf": 1.0055824001547664,
+        "stress": 0.9127462328823882,
+        "positive": 62,
+        "negative": 68,
+        "net": 0.008366816719537665,
+        "dd": 0.22205159571233324
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 20,
+        "pf": 0.3971189449264012,
+        "stress": 0.37228081864425355,
+        "positive": 3,
+        "negative": 12,
+        "net": -0.14368839641717224,
+        "dd": 0.14368839641717224
+      }
+    },
+    {
+      "key": "16/30/axisRelate",
+      "sets": 64,
+      "qualified": 3,
+      "exec": {
+        "ambiguous": 0,
+        "count": 289,
+        "pf": 0.9982771245341273,
+        "stress": 0.9063831556541342,
+        "positive": 61,
+        "negative": 68,
+        "net": -0.002689086699115828,
+        "dd": 0.2350626525265898
+      },
+      "core": {
+        "ambiguous": 0,
+        "count": 21,
+        "pf": 0.42053175825845596,
+        "stress": 0.39308396781835386,
+        "positive": 4,
+        "negative": 12,
+        "net": -0.14719269627043108,
+        "dd": 0.14719269627043108
+      }
+    }
+  ]
+}

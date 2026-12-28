@@ -2,14 +2,14 @@ import { initialRelate, multiplier, settleRelate } from './relate.mjs'
 // Signed, disjoint, newest Last or Pause then Short then Long.
 const shorts = [0, 4, 8, 12, -4, -8]
 const last = [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6]
-const pauses = [1, 2, 3, 4, -1, -2, -3, -4]
+const pauses = [1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6]
 function grid(longs, type) {
-  const values = type === 'Pause' ? pauses : last
+  const values = type !== 'Last' ? pauses : last
   return Object.freeze(longs.flatMap(long => shorts.flatMap(short => values.flatMap(last => {
     const id = [long, short, last].join('/')
-    if (type !== 'Pause') return Object.freeze({ long, short, last, type, id })
+    if (type === 'Last') return Object.freeze({ long, short, last, type, id })
     return [1,2,3,4,5].map(pause => Object.freeze({ long, short, last, type, pause,
-      id: 'Pause/' + id + (pause === 1 ? '' : '/' + pause) }))
+      id: type + '/' + id + (pause === 1 ? '' : '/' + pause) }))
   }))))
 }
 const final = Object.freeze([12, 24].map(long =>
@@ -17,7 +17,7 @@ const final = Object.freeze([12, 24].map(long =>
 const base = [10, 20, 30, 40, 50], child = [0, 12, 24]
 export const originalGrids = Object.freeze([base, child, child].map(x => grid(x, 'Last')).concat([final]))
 export const grids = Object.freeze([base, child, child].map((x, i) =>
-  Object.freeze([...originalGrids[i], ...grid(x, 'Pause')])).concat([final]))
+  Object.freeze([...originalGrids[i], ...grid(x, 'Pause'), ...grid(x, 'Next')])).concat([final]))
 const retention = [68, 42, 42, 24]
 export const stages = ['Base', 'Main', 'Real', 'Final']
 
@@ -26,12 +26,27 @@ export const stages = ['Base', 'Main', 'Real', 'Final']
 const plans = new Map()
 for (const grid of new Set([...originalGrids, ...grids])) {
   const groups = new Map()
+  const paired = new Map()
   for (const p of grid) {
+    // All ten durations share eligibility. Keep five independent countdowns.
+    if (p.type === 'Next') {
+      paired.get([p.last,p.short,p.long].join('/')).next.push(p)
+      continue
+    }
     const key = p.type + p.last
-    if (!groups.has(key)) groups.set(key, { pause: p.type === 'Pause', last: p.last, byShort: new Map() })
+    if (!groups.has(key)) groups.set(key, { pause: p.type !== 'Last', last: p.last, byShort: new Map() })
     const { byShort } = groups.get(key)
     if (!byShort.has(p.short)) byShort.set(p.short, [])
-    byShort.get(p.short).push(p)
+    if (p.type === 'Last') byShort.get(p.short).push(p)
+    else {
+      const key = [p.last,p.short,p.long].join('/')
+      if (!paired.has(key)) {
+        const pair = { long:p.long, pause:[], next:[] }
+        paired.set(key,pair)
+        byShort.get(p.short).push(pair)
+      }
+      paired.get(key).pause.push(p)
+    }
   }
   plans.set(grid, [...groups.values()])
 }
@@ -42,6 +57,7 @@ const zero = [0, 0]
 // One clock per parent snapshot. A run can arm each eligible config once.
 // Copy on first change so idle siblings retain their previous countdown.
 export function matchGrid(grid, count, read, floor, accept, clock = new Map(), runStart = 0) {
+  if(grid===grids[2]||grid===originalGrids[2])floor=Math.max(floor,1.000001)
   let next = clock
   if (grid === final && count < 12) return clock
   const memo = new Map()
@@ -65,7 +81,7 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
     const sign = Math.sign(read(0))
     if (sign) {
       streak = sign
-      for (let i = 1; i < Math.min(count, 4) && Math.sign(read(i)) === sign; i++) streak += sign
+      for (let i = 1; i < Math.min(count, 6) && Math.sign(read(i)) === sign; i++) streak += sign
     }
   }
   for (const { pause, last, byShort } of plans.get(grid)) {
@@ -88,18 +104,31 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
           c = block(offset, p.long)
         }
         if (!c) continue
+        // Signed losses can qualify a pattern, never inflate actual validation PF.
+        // Pause/Next reserve their trigger for the veto, not PF evidence.
+        const evidenceSize=offset+p.long-(pause?n:0)
+        const actual=evidenceSize ? block(pause?n:0,evidenceSize) : null
+        if(evidenceSize&&!actual)continue
+        const gain=actual?actual[0]:a[0]+b[0]+c[0]
+        const loss=actual?actual[1]:a[1]+b[1]+c[1]
         if (pause) {
           const prior = clock.get(p)
           const arm = triggered && prior?.run !== runStart
-          const left = prior?.left || (arm ? p.pause : 0)
-          if (left) {
-            if (next === clock) next = new Map(clock)
-            // A new run during a pause cannot extend that pause.
-            next.set(p, { run: triggered ? runStart : prior.run, left: left - 1 })
-            continue
+          const old = prior?.bits ?? 0
+          let bits = 0
+          for (let d=0; d<5; d++) {
+            const shift = d*3
+            const left = ((old >>> shift) & 7) || (arm ? d+1 : 0)
+            if (left) bits |= (left-1) << shift
+            accept(left ? p.next[d] : p.pause[d], gain, loss)
           }
+          if (arm || bits !== old) {
+            if (next === clock) next = new Map(clock)
+            next.set(p,{run:arm ? runStart : prior.run,bits})
+          }
+          continue
         }
-        accept(p, a[0] + b[0] + c[0], a[1] + b[1] + c[1])
+        accept(p, gain, loss)
       }
     }
   }
@@ -131,7 +160,7 @@ export class StageBook {
     this.#edge = edge && { minSamples: edge.minSamples, minPf: edge.minPf }
     if (!Array.isArray(floors) || floors.length !== 4 ||
       !Array.from(floors).every(x => Number.isFinite(x) && x >= 1)) throw Error('Invalid stage floors')
-    this.#floors = [...floors]
+    this.#floors = [...floors]; this.#floors[2]=Math.max(1.000001,floors[2])
   }
 
   open(id, volume = 1, measured = true) {
@@ -147,7 +176,7 @@ export class StageBook {
     const admitLeaf = (map, prior, weight) => {
       const {state} = prior
       allocated += weight * multiplier(state.plan, state.losses)
-      if (!map.has(prior)) map.set(prior, { state, pending: new Map(prior.pending).set(id,state.losses) })
+      if (!map.has(prior)) map.set(prior, { state, pending: new Map(prior.pending).set(id,{step:state.losses,size:multiplier(state.plan,state.losses)}) })
       return map.get(prior)
     }
     let inputs = new Map()
@@ -217,7 +246,8 @@ export class StageBook {
       if (settled.has(node)) return settled.get(node)
       if (depth === 4) {
         const pending = new Map(node.pending)
-        const state = settleRelate(node.state, pending.get(id), relateReturn)
+        const {step,size} = pending.get(id)
+        const state = settleRelate(node.state, step, relateReturn, size)
         pending.delete(id)
         const next = { pending, state }
         settled.set(node, next)

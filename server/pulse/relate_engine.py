@@ -46,7 +46,7 @@ def clean_configs(raw):
             raise ValueError('Relate policy IDs must be unique nonempty strings')
         ids.add(c['id'])
         if not isinstance(c['enabled'], bool): raise ValueError('Relate enabled must be boolean')
-        for key, lo, hi in [('steps', 2, 15), ('lastN', 10, 250), ('minTrades', 5, 250)]:
+        for key, lo, hi in [('steps', 2, 15), ('lastN', 10, 1000), ('minTrades', 5, 1000)]:
             x=c[key]
             if not finite(x) or x != int(x) or not lo <= x <= hi: raise ValueError('Invalid Relate '+key)
             c[key]=int(x)
@@ -101,6 +101,15 @@ def clean_configs(raw):
             if c.get('gatePf') is not None and (not finite(c['gatePf']) or not 1.000001<=c['gatePf']<=100): raise ValueError('Invalid Relate gatePf')
         else:
             c.pop('gate',None);c.pop('gatePf',None)
+        if 'autoLoss' in c and not isinstance(c['autoLoss'],bool):
+            raise ValueError('Invalid Relate autoLoss')
+        if c.get('autoLoss'):
+            if (c['trigger']!='loss' or c['sources']!=['config'] or c.get('gate') or c.get('guard')
+                    or c['minTrades']<200 or not 1<=c['maxLossRun']<=5
+                    or c.get('active',0)>=c['maxLossRun']):
+                raise ValueError('Auto loss requires exact config, 200+ samples, 1..5 losses and fewer skipped levels')
+        else:
+            c.pop('autoLoss',None)
         result.append(c)
     return result
 
@@ -138,6 +147,12 @@ def identity_keys(x):
     }
 
 
+def scope_key(c, source, keys, identity):
+    if c.get('autoLoss'):
+        return 'config:' + json.dumps([keys['config'], identity.get('set'), identity.get('step')], separators=(',', ':'))
+    return source + ':' + keys[source]
+
+
 def observed(c):
     """The relations a policy records: its sources and its gate relations, in SOURCES order."""
     want=set(c['sources'])|set(c.get('gate') or ())
@@ -166,6 +181,36 @@ def qualifies(s,c):
     cap=c.get('maxLossRun') or 0   # owner 2026-11-25: the longest losing streak inside the last-N window may not exceed `cap` (0 = off)
     if cap and s.get('lossRun',0)>cap: return False
     return s['n']>=c['minTrades'] and not s['unknown'] and (s['state']=='no-loss' or (s['pf'] is not None and s['pf']>=c['minPf']))
+
+
+def loss_decision(rows, c, sl, tp, eligible, base, cap):
+    """Use only the entry-time loss count saved with each settled parent.
+    The fourth column is an observed opportunity in this policy, including
+    unraised warm-up trades. Never infer earlier entry context from exit order.
+    """
+    window = stats([r[1] for r in rows])
+    run = 0
+    for row in reversed(rows):
+        if not finite(row[1]) or row[1] >= 0:
+            break
+        run += 1
+    skip = c.get('active', 0)
+    limit = min(c['steps'], c['maxLossRun'])
+    level = min(run, limit) if eligible and run <= c['maxLossRun'] else 0
+    evidence = stats([r[1] for r in rows if skip < r[3] <= limit])
+    window.update(currentLossRun=run, afterLoss=evidence, effectiveRatio=0.)
+    # Require both a profitable Set and independent evidence for its
+    # after-loss entries. Unverified exits invalidate the complete window.
+    if (level <= skip or not qualifies(window, c)
+            or not qualifies(evidence, {**c, 'minTrades': 20})):
+        return level, 0., window
+    # Scale the configured increment down for wider stops. The historical
+    # edge discounts the size and can never increase the configured ratio.
+    edge = 1. if evidence['state']=='no-loss' else 1. - 1./evidence['pf']
+    ratio = c['ratio'] * min(1., .5 * tp / sl) * edge
+    window['effectiveRatio'] = ratio
+    extra = max(0., min(cap, base * (1. + ratio * (level - skip))) - base)
+    return level, extra, window
 
 
 def stop_within_ratio(sl,tp,ratio):
@@ -210,7 +255,9 @@ def receipt_parts(receipt):
             if not finite(volume) or not 0<volume<=MAX_STACK or not finite(addition) or addition<0 or abs(volume-base-addition)>1e-9:
                 raise ValueError('Invalid Relate funded portion')
             if type(level) is not int or not 0<=level<=c['steps']: raise ValueError('Invalid Relate level')
-            extra+=addition;updates.append((pk,source+':'+keys[source],volume,level,c['lastN']))
+            # A legacy pre-run gate needs its full N closes plus the live run.
+            keep = c['lastN'] + (15 if c['trigger']=='loss' and not c.get('autoLoss') else 0)
+            extra+=addition;updates.append((pk,scope_key(c, source, keys, receipt['identity']),volume,level,keep))
     if abs(base+extra-total)>1e-9: raise ValueError('Relate funded portions do not reconcile')
     return updates
 
@@ -226,7 +273,7 @@ def validate_saved(saved):
         for key,state in book.items():
             if not isinstance(key,str) or not isinstance(state,dict) or not isinstance(state.get('rows'),list): raise ValueError('Invalid Relate relation')
             rows=state['rows'];previous=-math.inf
-            if len(rows)>250: raise ValueError('Relate history exceeds capacity')
+            if len(rows)>1015: raise ValueError('Relate history exceeds capacity')
             for row in rows:
                 if not isinstance(row,list) or len(row)!=4: raise ValueError('Invalid Relate history row')
                 at,r,volume,level=row
@@ -259,7 +306,7 @@ class RelateBook:
     def configure(self, configs):
         self.configs=clean_configs(configs)
 
-    def decide(self, identity, now, sl, tp, *, qualified=False, base=1., total_cap=MAX_STACK):
+    def decide(self, identity, now, sl, tp, *, qualified=False, base=1., total_cap=MAX_STACK, core_qualified=False):
         if not finite(now) or not finite(base) or base<=0 or not finite(total_cap) or total_cap<=0:
             raise ValueError('Invalid Relate decision inputs')
         keys=identity_keys(identity);cap=min(MAX_STACK,total_cap);base=min(base,cap)
@@ -280,9 +327,15 @@ class RelateBook:
                     gate_ok=gate_ok and qualifies(gs,gc)
                     if source not in c['sources']: parts[source]={'level':0,'extra':0.}
             for source in c['sources']:
-                state=book.get(source+':'+keys[source],{})
+                state=book.get(scope_key(c, source, keys, identity),{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
+                if c.get('autoLoss'):
+                    level, extra, diagnostics[source] = loss_decision(rows, c, sl, tp, eligible, base, local_cap)
+                    diagnostics[source]['coreQualified'] = core_qualified is True
+                    parts[source] = {'level':level, 'extra':extra if core_qualified is True else 0.}
+                    continue
                 s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s
+                run = 0
                 if c.get('trigger')=='loss':
                     # trigger 'loss': the relation is qualified on its record BEFORE the current losing run (the run itself is what raises)
                     allr=[r for r in state.get('rows',[]) if r[0]<now and r[1] is not None];run=0
@@ -292,7 +345,11 @@ class RelateBook:
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
                 trig=c.get('trigger','win')
                 won=trig=='every' or (known and prev[1] is not None and (prev[1]<0 if trig=='loss' else prev[1]>0))
-                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
+                # Pre-run PF may qualify the setup, but cannot erase the
+                # current losing streak from the risk limit.
+                within_run = not c.get('maxLossRun') or run <= c['maxLossRun']
+                diagnostics[source]['currentLossRun'] = run if trig=='loss' else None
+                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and within_run and qualifies(s,c) and known and won else 0
                 factor=loss_volume_factor(c,sl,tp,s) if trig=='loss' else None
                 if factor==0.:
                     level=0   # the pre-run streak is longer than this stop can repay: do not raise this candidate
@@ -310,7 +367,7 @@ class RelateBook:
                 else:
                     vol=base
                 parts[source]={'level':level,'extra':max(0.,vol-base)}
-            active=[p for p in parts.values() if p['level']>0]
+            active=[p for p in parts.values() if p['extra']>0]
             divisor=max(1,len(active)) if c['mode']=='shared' else 1
             for p in parts.values(): p['extra']/=divisor
             wanted=sum(p['extra'] for p in parts.values());room=max(0.,local_cap-base)

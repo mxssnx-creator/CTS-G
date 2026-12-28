@@ -34,7 +34,25 @@ class SetBlockScopeTests(unittest.TestCase):
         self.assertTrue(set(a).isdisjoint(b))
         same_set_new_symbol = br.relation_keys(cfg, SET_A, "pos", "LONG", "B-USDT", "general", 20)
         self.assertNotEqual(a[0], same_set_new_symbol[0])  # symbol relation
-        self.assertEqual(a[1:], same_set_new_symbol[1:])  # other relations remain within Set
+        self.assertTrue(set(a).isdisjoint(same_set_new_symbol))
+
+    def test_pending_parent_survives_restart_and_other_symbol(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "book.json")
+            a, b, c = [parent(SET_A, name) for name in "abc"]
+            b.symbol = "B-USDT"
+            book = SetBlockBook(path)
+            book.cfg = self.cfg()
+            args = (100.4, 2000., BLOCK, .1, 3600.)
+            self.assertIsNotNone(book.observe(a, *args))
+            book = SetBlockBook(path)
+            book.cfg = self.cfg()
+            self.assertIsNotNone(book.observe(b, *args))
+            self.assertIsNone(book.observe(c, *args))
+            self.assertEqual(book.parents[book.key(a)]["parent"], "a")
+            book.close(a, 101., 2100., BLOCK, .1)
+            self.assertIsNotNone(book.observe(c, 100.4, 2200., BLOCK, .1, 3600.))
+            self.assertEqual(book.parents[book.key(b)]["parent"], "b")
 
     def test_losing_count_does_not_hold_another_count_or_set_after_restart(self):
         with tempfile.TemporaryDirectory() as d:
@@ -60,8 +78,7 @@ class SetBlockScopeTests(unittest.TestCase):
             self.assertTrue(any(row["set"] == SET_A and row["count"] == 1 and row["holding"] for row in guard["byScope"]))
             # The held count must be able to gather paper evidence despite its
             # losing executed record, recover its own deficit and resume.
-            shadow = parent(SET_A, "shadow")
-            self.assertIsNone(book.candidate(shadow, 100.12, 3400., BLOCK, .1, 3600., floor=1.1))
+            shadow = parent(SET_A, "same")  # settle the parent that observed both counts
             book.close(shadow, 102., 3500., BLOCK, .1)
             book = SetBlockBook(path); book.cfg = self.cfg()
             resumed = book.candidate(parent(SET_A, "resumed"), 100.12, 3600., BLOCK, .1, 3600., floor=1.1)

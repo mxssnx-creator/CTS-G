@@ -5,6 +5,7 @@ import { relateConfigs, type RelateConfig } from "./relate-config.ts";
 import { relationLanesOf, type RelationLanesConfig } from "./relation-lanes.ts";
 import { blockRoundsOf, type BlockRoundsConfig } from "./block-rounds.ts";
 import protectionPolicy from "../../server/pulse/protection-policy.json" with { type: "json" };
+export const DEFAULT_FORCED_SYMBOLS = ["XRP-USDT", "BCH-USDT", "SOL-USDT", "ZEC-USDT", "AAVE-USDT", "BTW-USDT", "SKYAI-USDT", "INJ-USDT", "SUI-USDT", "DOGE-USDT", "ETH-USDT", "WLD-USDT"];
 export const PULSE_SYMBOLS = [
   "SOL-USDT",
   "XRP-USDT",
@@ -143,7 +144,7 @@ export const TP_RANGES = [
   { id: "micro", label: "Micro", lo: 1, hi: 3 },
   { id: "minimal", label: "Minimal", lo: 4, hi: 6 },
   { id: "short", label: "Short", lo: 7, hi: 12 },
-  { id: "normal", label: "Normal", lo: 13, hi: 20 },
+  { id: "normal", label: "Medium", lo: 13, hi: 20 },
   { id: "long", label: "Long", lo: 21, hi: 32 },
   { id: "wide", label: "Wide", lo: 33, hi: 50 },
 ] as const;
@@ -220,9 +221,12 @@ export const stageFloors = (base: number, increase: number): number[] => {
   for (let i = 0; i < 3; i++) out.push(Math.round((1 + (out[i] - 1) * (1 + increase / 10) + Number.EPSILON) * 1e4) / 1e4);
   return out;
 };
-/** The manual floor of a TP step as the engine asks it: minPfRatio when set, else the step ratio. */
-export const manualFloor = (tpPct: number, o: { minPfRatio?: number; minPfStepRatio: number }): number =>
-  o.minPfRatio ? ratioFloor(stepPfGridPct(tpPct), o.minPfRatio) : manualStepPf(tpPct, o.minPfStepRatio);
+export function staticMinimalPfRatio(value: unknown): number {
+  if ((typeof value !== "number" && typeof value !== "string") || String(value).trim() === "" || !Number.isFinite(Number(value))) return 3;
+  return Math.floor(Math.max(1, Math.min(10, Number(value))) * 5 + .5 + 1e-9) / 5;
+}
+export const manualFloor = (tpPct: number, o: { staticMinimalPfRatio?: number; minPfRatio?: number; minPfStepRatio: number }): number =>
+  ratioFloor(tpPct, staticMinimalPfRatio(o.staticMinimalPfRatio ?? o.minPfStepRatio * 10));
 export type DirectionMode = "split" | "both";
 export type PauseMode = "off" | "auto" | "fixed";
 export const PAUSE_MODES: PauseMode[] = ["off", "auto", "fixed"];
@@ -313,6 +317,7 @@ export type PulseOverlay = {
   maxPerGroup: number;
   symbolsAll: boolean;
   symbolsDynamic: boolean;
+  forcedSymbols?: string[];
   symbolSort: string;
   symbolCap: number;
   slPct: number;
@@ -575,6 +580,7 @@ export type PulseOverlay = {
   volumeByPackKind: Record<string, number>;
   /** Largest SL ratio per TP range (server: set_engine.SL_MAX_BY_RANGE_DEFAULT: Long and Wide 1.0). */
   slMaxByRange: Record<string, number>;
+  slMaxByStep?: Record<string, number>;
   /** Last-N windows per TP range (server: set_engine.last_n_by_range_of): a range that is absent, or a key that is absent, uses the global window. */
   lastNByRange: Record<string, LastNOverride>;
   /** Exit Sets (no-TP Sets) per indication pack: missing = on. */
@@ -585,6 +591,7 @@ export type PulseOverlay = {
   /** Per pack or library group ("group:trend", "group:break", ...): the kind order for that pack's signals (server: SetBook.kind_order_for). */
   trailPickByPack: Record<string, TrailPick>;
   minPfStepAuto: boolean;
+  staticMinimalPfRatio: number;
   minPfStepRatio: number;
   minPfStepAutoN: number;
   minPfStepAutoMin: number;
@@ -594,10 +601,11 @@ export type PulseOverlay = {
   minPfStepAutoTol: number;
   /** PF vs admitted orders in the Auto minimum PF (owner 2026-11-15): 0 = the lowest floor within the tolerance of the best PF; above 0 each
    * candidate floor scores PF x (admitted / most admitted) ^ factor and the best score wins (higher = more orders). */
+  axisRecoveryRatio: number;
   minPfAutoOrdersFactor: number;
-  /** PF value against order amount, 1 .. 10 as in CTS-K-N (server: auto_set_pf.ratio_floor): Base floor = 1 + ratio / 10 x TP %; also steers Auto. 0 = off (minPfStepRatio). */
+  /** Auto only. 1 favors order count, 10 prioritizes PF. */
   minPfRatio: number;
-  /** With minPfRatio: every stage after Base asks this factor x 10 % more above 1 than the stage before. */
+  /** Every stage after Base asks this factor x 10 % more above 1 than the stage before. */
   minPfStageIncrease: number;
   /** The TP steps up to this one earn their step after the PositionCost (target = step x 0.1 % + cost). Step 1 always does. */
   tpAddCost: number;
@@ -747,6 +755,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   maxPerGroup: 0,
   symbolsAll: false,
   symbolsDynamic: true,
+  forcedSymbols: [...DEFAULT_FORCED_SYMBOLS],
   symbolSort: "vol1h",
   symbolCap: 50,
   slPct: 0.48,
@@ -909,7 +918,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   indRewardRisk: 1.8,
   indExtraSources: true,
   histEnabled: true,
-  histLookbackBars: 1920,
+  histLookbackBars: 10080,
   histMinBars: 120,
   histWarmup: 30,
   histRefreshS: 120,
@@ -949,7 +958,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   realStagePaper: true,
   minPfLinked: true,
   histLookbackAuto: false,
-  histLookbackMax: 4320,
+  histLookbackMax: 20160,
   histLookbackTargetN: 12,
   setUseHistoricGate: true,
   holdEnabled: true,
@@ -980,15 +989,17 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   trailPick: "after",
   trailPickByPack: {},
   minPfStepAuto: true,
-  minPfStepRatio: STEP_PF_RATIO_DEFAULT,
+  staticMinimalPfRatio: 3,
+  minPfStepRatio: .3,
   minPfStepAutoN: 20,
   minPfStepAutoMin: 1,
   minPfStepAutoScope: "set",
   minPfSetAutoMin: 20,
   minPfSetAutoEvery: 0,
   minPfStepAutoTol: 5,
+  axisRecoveryRatio: 1.2,
   minPfAutoOrdersFactor: 0,
-  minPfRatio: 0,
+  minPfRatio: PF_RATIO_DEFAULT,
   minPfStageIncrease: 1,
   tpAddCost: 1,
   pauseScope: "pack",
@@ -1031,7 +1042,10 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoMin: 20,
   slAutoTol: 5,
   execGateN: 0,
-  stageLastN: stageGridOf(null),
+  stageLastN: stageGridOf({
+    continuous:true, parallel:["activity","stable03"],
+    ...Object.fromEntries(["base","main","real","exec"].map(stage => [stage,{longOnly:true,last:[0,1,2,3,4,5]}])),
+  }),
   execAllSets: true,
   execEnd: execEndOf(null),
   hourSets: { enabled: false },
@@ -1294,12 +1308,14 @@ export type CtsSettings = {
   volumeByRange?: Record<string, number>;
   volumeByPackKind?: Record<string, number>;
   slMaxByRange?: Record<string, number>;
+  slMaxByStep?: Record<string, number>;
   lastNByRange?: Record<string, LastNOverride>;
   exitSetsByPack?: Record<string, boolean>;
   trailRanges?: Partial<Record<string, boolean>>;
   trailPick?: string;
   trailPickByPack?: Record<string, string>;
   minPfStepAuto?: boolean;
+  staticMinimalPfRatio?: number;
   minPfStepRatio?: number;
   minPfStepAutoN?: number;
   minPfStepAutoMin?: number;
@@ -1307,6 +1323,7 @@ export type CtsSettings = {
   minPfSetAutoMin?: number;
   minPfSetAutoEvery?: number;
   minPfStepAutoTol?: number;
+  axisRecoveryRatio?: number;
   minPfAutoOrdersFactor?: number;
   minPfRatio?: number;
   minPfStageIncrease?: number;
@@ -1487,7 +1504,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
     const ratios = (Array.isArray(e.slRatios) ? e.slRatios : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0.05 && x <= 5);
     const types = words(e.types).filter((t) => (SET_TYPES as readonly string[]).includes(t));
     const holdRaw = Math.round(Number(e.holdMinutes));
-    const hold = Number.isFinite(holdRaw) && holdRaw > 0 ? Math.min(720, holdRaw) : 0;
+    const hold = Number.isFinite(holdRaw) && holdRaw > 0 ? Math.max(5, Math.min(720, holdRaw)) : 0;
     return {
       label: String(e.label ?? `signals ${i + 1}`).slice(0, 60),
       enabled: e.enabled !== false,
@@ -1498,7 +1515,7 @@ export function signalConfigList(v: unknown): SignalConfig[] {
       stepMax: hi,
       slRatios: ratios.length ? ratios : [...DEFAULT_SIGNAL_CONFIG.slRatios],
       types: types.length ? types : [...DEFAULT_SIGNAL_CONFIG.types],
-      ...(hold ? { holdMinutes: hold } : {}),
+      ...(hold ? { holdMinutes: Math.max(5, hold) } : {}),
       ...(typeof e.trailTimeExit === "boolean" ? { trailTimeExit: e.trailTimeExit } : {}),
     };
   });
@@ -1565,7 +1582,7 @@ export function indicationConfigList(v: unknown): IndicationConfig[] {
       pause: e.pause === "auto" || e.pause === undefined ? "auto" : pauseMinutes(e.pause, 0),
       ...((INDICATION_SIGNAL_INTERVALS as readonly number[]).includes(interval) && interval > 1
         ? { signalIntervalMinutes: interval } : {}),
-      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: hold } : {}),
+      ...(Number.isInteger(hold) && hold > 0 && hold <= 720 ? { holdMinutes: Math.max(5, hold) } : {}),
       ...trailSpan(e.trailStepMin, e.trailStepMax),
     };
   });
@@ -1597,6 +1614,13 @@ function slMaxByRangeOf(raw: unknown): Record<string, number> {
       .filter(([k, v]) => ids.includes(k) && Number.isFinite(Number(v)) && Number(v) > 0)
       .map(([k, v]) => [k, Math.max(0.2, Math.min(3.5, Number(v)))]),
   );
+}
+
+function slMaxByStepOf(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([k,v]) =>
+    String(Number(k)) === k && Number.isInteger(Number(k)) && Number(k) >= TP_STEP_MIN &&
+    Number(k) <= TP_STEP_MAX && typeof v === "number" && v >= 0.05 && v <= 5));
 }
 
 export type LastNOverride = { baseLong?: number; baseShort?: number; mainLong?: number; mainShort?: number[]; negWindows?: number[]; realN?: number; realNegN?: number };
@@ -1867,7 +1891,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     indRewardRisk: num(cts.indRewardRisk, 1.8),
     indExtraSources: bool(cts.indExtraSources, true),
     histEnabled: bool(cts.histEnabled, true),
-    histLookbackBars: Math.max(120, Math.min(4320, Math.round(num(cts.histLookbackBars, 4320)))),
+    histLookbackBars: Math.max(120, Math.min(20160, Math.round(num(cts.histLookbackBars, 10080)))),
     histMinBars: num(cts.histMinBars, 120),
     histWarmup: num(cts.histWarmup, 30),
     histRefreshS: num(cts.histRefreshS, 90),
@@ -1914,7 +1938,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     realStagePaper: bool(cts.realStagePaper, true),
     minPfLinked: bool(cts.minPfLinked, true),
     histLookbackAuto: bool(cts.histLookbackAuto, true),
-    histLookbackMax: Math.max(120, Math.min(4320, Math.round(num(cts.histLookbackMax, 4320)))),
+    histLookbackMax: Math.max(120, Math.min(20160, Math.round(num(cts.histLookbackMax, 20160)))),
     histLookbackTargetN: Math.max(1, Math.min(200, Math.round(num(cts.histLookbackTargetN, 12)))),
     setUseHistoricGate: bool(cts.setUseHistoricGate, true),
     holdEnabled: bool(cts.holdEnabled, true),
@@ -1939,6 +1963,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     volumeByRange: volumeMultsOf(cts.volumeByRange),
     volumeByPackKind: cts.volumeByPackKind && typeof cts.volumeByPackKind === "object" ? volumeMultsOf(cts.volumeByPackKind) : {},
     slMaxByRange: slMaxByRangeOf(cts.slMaxByRange),
+    slMaxByStep: slMaxByStepOf(cts.slMaxByStep),
     lastNByRange: lastNByRangeOf(cts.lastNByRange),
     exitSetsByPack: Object.fromEntries(
       Object.entries(cts.exitSetsByPack && typeof cts.exitSetsByPack === "object" ? cts.exitSetsByPack : {}).filter(([, v]) => typeof v === "boolean"),
@@ -1951,6 +1976,8 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
       ),
     ) as Record<string, TrailPick>,
     minPfStepAuto: bool(cts.minPfStepAuto, true),
+    staticMinimalPfRatio: staticMinimalPfRatio(live?.staticMinimalPfRatio ?? cts.staticMinimalPfRatio ??
+      (live?.minPfStepRatio != null || cts.minPfStepRatio != null ? 10 * stepPfRatio(live?.minPfStepRatio ?? cts.minPfStepRatio) : 3)),
     minPfStepRatio: stepPfRatio(cts.minPfStepRatio),
     minPfStepAutoN: Math.max(3, Math.min(50, Math.round(num(cts.minPfStepAutoN, 20)))),
     minPfStepAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.minPfStepAutoMin, 1)))),
@@ -1958,8 +1985,9 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     minPfSetAutoMin: Math.max(1, Math.min(100000, Math.round(num(live?.minPfSetAutoMin ?? cts.minPfSetAutoMin, DEFAULT_OVERLAY.minPfSetAutoMin)))),
     minPfSetAutoEvery: Math.max(0, Math.min(100000, Math.round(num(live?.minPfSetAutoEvery ?? cts.minPfSetAutoEvery, 0)))),
     minPfStepAutoTol: Math.max(0, Math.min(50, Math.round(num(cts.minPfStepAutoTol, 5)))),
+    axisRecoveryRatio: Math.max(1, Math.min(1.5, num(live?.axisRecoveryRatio ?? cts.axisRecoveryRatio, 1.2))),
     minPfAutoOrdersFactor: Math.max(0, Math.min(3, Math.round(num(cts.minPfAutoOrdersFactor, 0) * 100) / 100)),
-    minPfRatio: minPfRatio(cts.minPfRatio),
+    minPfRatio: minPfRatio(live?.minPfRatio ?? cts.minPfRatio ?? (live?.minPfAutoOrdersFactor != null || cts.minPfAutoOrdersFactor != null ? 0 : PF_RATIO_DEFAULT)),
     minPfStageIncrease: Math.max(0, Math.min(10, Math.round(num(cts.minPfStageIncrease, 1) * 10) / 10)),
     tpAddCost: cts.tpAddCost === true ? TP_STEP_MAX : Math.max(1, Math.min(TP_STEP_MAX, Math.floor(num(cts.tpAddCost, 1)))),
     pauseScope: cts.pauseScope === "range" ? "range" : "pack",
@@ -2000,7 +2028,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     slAutoRange: bool(cts.slAutoRange, true),
     slAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.slAutoMin, 20)))),
     slAutoTol: Math.max(0, Math.min(50, num(cts.slAutoTol, 5))),
-    stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : undefined)),
+    stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : DEFAULT_OVERLAY.stageLastN)),
     execAllSets: (live?.execAllSets ?? cts.execAllSets) === true,
     execEnd: execEndOf(live?.execEnd ?? cts.execEnd),
     hourSets: hourSetsOf(live?.hourSets ?? cts.hourSets),
@@ -2037,12 +2065,16 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     ...live,
     ...blockAddAutoSettings(live?.blockAddLastN ?? cts.blockAddLastN, live?.blockAddAutoMin ?? cts.blockAddAutoMin),
   };
+  out.staticMinimalPfRatio = staticMinimalPfRatio(out.staticMinimalPfRatio);
+  out.minPfStepRatio = Math.round(out.staticMinimalPfRatio * 10) / 100;
+  out.minPfRatio = minPfRatio(out.minPfRatio);
   out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
   out.stageLastN = stageGridOf(out.stageLastN);
+  out.slMaxByStep = slMaxByStepOf(out.slMaxByStep);
+  out.histLookbackBars = Math.max(120, Math.min(20160, Math.round(num(out.histLookbackBars, 10080))));
   out.execAllSets = out.execAllSets === true;
   out.execEnd = execEndOf(out.execEnd);
   out.hourSets = hourSetsOf(out.hourSets);
-  out.histLookbackBars = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackBars, 4320))));
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
   out.setPriceDistanceGrid = out.setPriceDistanceGrid === true;
@@ -2057,7 +2089,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   out.minPfMinimalN = Math.max(out.minPfMicroN, Math.round(num(out.minPfMinimalN, 10)));
   out.minPfShortN = Math.max(out.minPfMinimalN, Math.round(num(out.minPfShortN, 20)));
   out.minPfMediumN = Math.max(out.minPfShortN, Math.round(num(out.minPfMediumN, 35)));
-  out.histLookbackMax = Math.max(120, Math.min(4320, Math.round(num(out.histLookbackMax, 4320))));
+  out.histLookbackMax = Math.max(120, Math.min(20160, Math.round(num(out.histLookbackMax, 20160))));
   out.histLookbackTargetN = Math.max(1, Math.min(200, Math.round(num(out.histLookbackTargetN, 12))));
   out.slToTpRatio = snapSlToTp(num(out.slToTpRatio, 0.5));
   out.modules = {
@@ -2072,6 +2104,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   if (live?.symbolsAll != null) out.symbolsAll = bool(live.symbolsAll, out.symbolsAll);
   out.symbolSort = coerceSymbolSort(out.symbolSort ?? live?.symbolSort);
   out.symbolsDynamic = bool(out.symbolsDynamic, true);
+  out.forcedSymbols = Array.isArray(live?.forcedSymbols) ? strList(live.forcedSymbols) : [...DEFAULT_FORCED_SYMBOLS];
   out.symbolCap = Math.max(0, Math.round(num(out.symbolCap, 0)));
   if (out.trailRecalcGive && live?.trailGivePct == null) {
     out.trailGivePct = trailGiveFromArm(out.trailArmPct, out.trailGiveFactor, out.trailGiveMin, out.trailGiveMax);
@@ -2161,6 +2194,10 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
     if (!next.symbols.length) next.symbols = [...PULSE_SYMBOLS];
   }
   next.symbolSort = coerceSymbolSort(next.symbolSort);
+  next.minPfRatio = minPfRatio(next.minPfRatio);
+  next.staticMinimalPfRatio = staticMinimalPfRatio(next.staticMinimalPfRatio);
+  next.minPfStepRatio = Math.round(next.staticMinimalPfRatio * 10) / 100;
+  next.axisRecoveryRatio = Math.max(1, Math.min(1.5, num(next.axisRecoveryRatio, 1.2)));
   next.symbolsDynamic = next.symbolsDynamic !== false;
   next.symbolCap = Math.max(0, Math.round(Number(next.symbolCap) || 0));
   const steps = Math.max(0, Math.round(Number(next.dcaMaxSteps) || 0));

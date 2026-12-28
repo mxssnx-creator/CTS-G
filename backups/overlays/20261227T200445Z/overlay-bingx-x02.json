@@ -1,0 +1,4458 @@
+{
+  "targetNotional": 500.0,
+  "volumeFactor": 0.05,
+  "sizePctOfBalance": 0.21,
+  "sizeMaxNotional": 100.0,
+  "maxEntrySlipPct": 0.75,
+  "ddHaltPct": 80,
+  "leverage": 150,
+  "maxOpen": 0,
+  "maxPerGroup": 0,
+  "symbolsAll": false,
+  "symbolsDynamic": false,
+  "symbolSort": "vol1h",
+  "symbolCap": 120,
+  "slPct": 0.48,
+  "tpPct": 0.75,
+  "trailArmPct": 0.3,
+  "trailGivePct": 0.1,
+  "timeStopS": 21600,
+  "scratchS": 600,
+  "scratchMinPct": 0.16,
+  "scanS": 0.25,
+  "cooldownS": 3,
+  "staggerS": 0.12,
+  "controlOrders": true,
+  "blockEnabled": true,
+  "blockMaxStack": 6,
+  "blockVolumeRatio": 1,
+  "blockProfitFactorRatio": 0.8,
+  "blockPauseCountRatio": 1,
+  "blockActiveLive": true,
+  "blockActiveReal": true,
+  "dcaEnabled": false,
+  "dcaAuto": false,
+  "dcaOnSets": false,
+  "dcaOnAxis": false,
+  "dcaMaxExposureX": 0,
+  "symbols": [
+    "10000SATS-USDT",
+    "1000BONK-USDT",
+    "1000PEPE-USDT",
+    "1INCH-USDT",
+    "4-USDT",
+    "AAVE-USDT",
+    "ADA-USDT",
+    "AERO-USDT",
+    "AIN-USDT",
+    "ALGO-USDT",
+    "ALLO-USDT",
+    "APE-USDT",
+    "APT-USDT",
+    "ARB-USDT",
+    "ARPA-USDT",
+    "ASTER-USDT",
+    "ATH-USDT",
+    "ATOM-USDT",
+    "AUCTION-USDT",
+    "AVAX-USDT",
+    "BABY-USDT",
+    "BANANA-USDT",
+    "BANK-USDT",
+    "BCH-USDT",
+    "BEAT-USDT",
+    "BLESS-USDT",
+    "BLUR-USDT",
+    "BNB-USDT",
+    "BOME-USDT",
+    "BTC-USDT",
+    "BTW-USDT",
+    "CATI-USDT",
+    "CFX-USDT",
+    "CLO-USDT",
+    "COMP-USDT",
+    "CRV-USDT",
+    "DASH-USDT",
+    "DIA-USDT",
+    "DOGE-USDT",
+    "DOT-USDT",
+    "DYDX-USDT",
+    "DYM-USDT",
+    "ENA-USDT",
+    "ENS-USDT",
+    "ENSO-USDT",
+    "ESPORTS-USDT",
+    "ETC-USDT",
+    "ETH-USDT",
+    "ETHFI-USDT",
+    "EVAA-USDT",
+    "FARTCOIN-USDT",
+    "FET-USDT",
+    "FIL-USDT",
+    "FLOKI-USDT",
+    "GALA-USDT",
+    "HBAR-USDT",
+    "HOME-USDT",
+    "HYPE-USDT",
+    "ICNT-USDT",
+    "IMX-USDT",
+    "INIT-USDT",
+    "INJ-USDT",
+    "JASMY-USDT",
+    "JTO-USDT",
+    "JUP-USDT",
+    "KAS-USDT",
+    "KERNEL-USDT",
+    "KOMA-USDT",
+    "LAB-USDT",
+    "LDO-USDT",
+    "LIGHTER-USDT",
+    "LINK-USDT",
+    "LTC-USDT",
+    "MEW-USDT",
+    "MMT-USDT",
+    "MNT-USDT",
+    "NEAR-USDT",
+    "NOT-USDT",
+    "ON-USDT",
+    "ONDO-USDT",
+    "OP-USDT",
+    "ORDI-USDT",
+    "PENDLE-USDT",
+    "PEOPLE-USDT",
+    "POWER-USDT",
+    "PUMP-USDT",
+    "QNT-USDT",
+    "RAY-USDT",
+    "RENDER-USDT",
+    "RIVER-USDT",
+    "RUNE-USDT",
+    "SEI-USDT",
+    "SKYAI-USDT",
+    "SOL-USDT",
+    "STRK-USDT",
+    "STX-USDT",
+    "SUI-USDT",
+    "SUPER-USDT",
+    "TAO-USDT",
+    "TIA-USDT",
+    "TRB-USDT",
+    "TRUMPSOL-USDT",
+    "TRX-USDT",
+    "TURBO-USDT",
+    "UNI-USDT",
+    "USELESS-USDT",
+    "VELVET-USDT",
+    "VIRTUAL-USDT",
+    "VVV-USDT",
+    "WIF-USDT",
+    "WLD-USDT",
+    "WLFI-USDT",
+    "XAUT-USDT",
+    "XLM-USDT",
+    "XMR-USDT",
+    "XPL-USDT",
+    "XRP-USDT",
+    "ZEC-USDT",
+    "ZIL-USDT",
+    "ZRO-USDT"
+  ],
+  "axisPrevEnabled": true,
+  "axisPrevMaxWindow": 4,
+  "axisLastEnabled": false,
+  "axisLastMaxWindow": 4,
+  "axisContEnabled": false,
+  "axisContMaxWindow": 8,
+  "axisPauseEnabled": false,
+  "axisPauseMaxWindow": 8,
+  "minPf": 1.25,
+  "noise": 0.05,
+  "volWeight": 0.3,
+  "minStep": 10,
+  "maxStopLossRatio": 1.4,
+  "setSlRatios": [
+    0.5,
+    0.75,
+    1.0,
+    1.25
+  ],
+  "trailingMinStep": 6,
+  "posCountsVolumeRatio": 0.05,
+  "rearrange": true,
+  "rearrangeGap": 0.22,
+  "positionCostPct": 0.12,
+  "pfWindow": 8,
+  "setPfWindow": 8,
+  "exitPfWindow": 8,
+  "slMinPct": 0.2,
+  "slMaxPct": 15.75,
+  "tpMinPct": 0.35,
+  "tpMaxPct": 4.5,
+  "tpCostRatio": 5,
+  "slToTpRatio": 0.5,
+  "slToTpRatios": [
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    2.25,
+    2.5
+  ],
+  "slToTpAuto": true,
+  "slToTpRecalcN": 16,
+  "slToTpRecalcEvery": 16,
+  "trailAuto": true,
+  "trailRecalcN": 16,
+  "trailRecalcEvery": 16,
+  "trailArmMin": 0.3,
+  "trailArmMax": 1.5,
+  "trailGiveMin": 0.1,
+  "trailGiveMax": 0.5,
+  "trailGiveFactor": 0.3333333333333333,
+  "trailRecalcGive": true,
+  "tf1m": true,
+  "tf5m": true,
+  "tf15m": true,
+  "tfCombined": true,
+  "tfMinAgree": 2,
+  "indEnabled": true,
+  "indMinSources": 3,
+  "indMinAgreement": 0.6,
+  "indMinConfidence": 0.6,
+  "indMinStrength": 0.2,
+  "indStopMinPct": 0.2,
+  "indStopMaxPct": 1.5,
+  "indAtrMult": 0.85,
+  "indRewardRisk": 1.8,
+  "indExtraSources": true,
+  "modules": {
+    "core.engine": true,
+    "core.watchdog": true,
+    "core.load": true,
+    "feed.ws": true,
+    "feed.rest": true,
+    "exchange.bingx": true,
+    "strategy.block": true,
+    "strategy.trailing": true,
+    "strategy.dca": false,
+    "strategy.indications": true,
+    "strategy.coord": true,
+    "feed.signals": true,
+    "feed.tf1m": true,
+    "feed.tf5m": true,
+    "feed.tf15m": true,
+    "feed.tfCombined": true,
+    "strategy.rearrange": true,
+    "risk.equityFloor": true,
+    "risk.notionalCap": true,
+    "risk.slTpRatios": true,
+    "strategy.trailRecalc": true,
+    "exec.controls": true,
+    "exec.batch": true
+  },
+  "useMaxLeverage": true,
+  "setMinStep": 5,
+  "setStepMax": 32,
+  "setStepAdapt": false,
+  "trailMinStep": 7,
+  "histLookbackBars": 1920,
+  "histRefreshS": 120,
+  "exitRevOn": false,
+  "exitMinHoldS": 45,
+  "exitIgnoreTp": true,
+  "exitBestOf": true,
+  "exitTimeOn": false,
+  "dcaMaxSteps": 0,
+  "dcaCooldownSeconds": 30,
+  "dcaBreakevenProfitPct": 0.2,
+  "dcaTakeProfitMode": "average",
+  "dcaStepDistancesPct": [
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "dcaStepVolumeMultipliers": [
+    1.5,
+    2,
+    2.3,
+    2.5
+  ],
+  "dcaAutoDeact": true,
+  "dcaMinPf": 1.25,
+  "stratDca": false,
+  "indTypeState": true,
+  "indTypeDirection": true,
+  "indTypeMove": true,
+  "indTypeActive": true,
+  "indTypeCommon": true,
+  "indTypeSignals": true,
+  "setUseHistoricGate": true,
+  "setMinPf": 1.25,
+  "setEntryConf": 0.58,
+  "setGateWindow": 50,
+  "setGateMinTrades": 0,
+  "setMaxDdtHours": 24,
+  "loadPartial": true,
+  "exitMinPf": 1.25,
+  "stratShortRange": false,
+  "shortRangeStepMin": 5,
+  "shortRangeStepMax": 6,
+  "trailMinSteps": 2,
+  "shortRangeMinPf": 1.1,
+  "holdEnabled": true,
+  "holdAuto": false,
+  "holdAutoMax": 50,
+  "holdAutoMin": 10,
+  "directionMode": "split",
+  "minPfByStep": true,
+  "rankByLane": true,
+  "setScratchEnabled": false,
+  "tpRanges": {
+    "micro": true,
+    "minimal": true,
+    "short": true,
+    "normal": true,
+    "long": true,
+    "wide": false
+  },
+  "trailRanges": {
+    "micro": true,
+    "minimal": true,
+    "short": true,
+    "normal": true,
+    "long": true,
+    "wide": false
+  },
+  "trailStepMax": 22,
+  "trailSlRatios": [],
+  "volumeByPack": {},
+  "volumeByKind": {
+    "trail": 2.0,
+    "exit": 0.5
+  },
+  "volumeByRange": {},
+  "exitSetsByPack": {},
+  "minPfStepAuto": true,
+  "minPfStepRatio": 0.2,
+  "minPfStepAutoN": 20,
+  "minPfStepAutoMin": 1,
+  "minPfStepAutoTol": 5,
+  "pauseMode": "auto",
+  "pauseFixedMin": 10,
+  "pauseCandidates": [
+    2,
+    3,
+    5,
+    8,
+    12,
+    20,
+    30,
+    45,
+    60
+  ],
+  "pauseAutoMax": 200,
+  "pauseAutoMin": 30,
+  "pausePack": {},
+  "indicationConfigs": [],
+  "windowsLinked": true,
+  "mainEvalPosCount": 20,
+  "realEvalPosCount": 15,
+  "prevPosMinCount": 8,
+  "prevPosWindow": 25,
+  "exitMinSamples": 8,
+  "blockMinSamples": 8,
+  "blockWindow": 25,
+  "mainGateEnabled": true,
+  "mainGateN": 25,
+  "minPfLinked": true,
+  "histLookbackAuto": false,
+  "histLookbackMax": 4320,
+  "stageLastN": {
+    "enabled": true
+  },
+  "stagesEnabled": true,
+  "setGateShortN": 25,
+  "setGateShortMaxRatio": 0.5,
+  "setGateMinN": 0,
+  "setGateMinMode": "positive",
+  "mainShortMaxRatio": 0.5,
+  "mainShortEnabled": true,
+  "mainShortWindows": [
+    5,
+    10,
+    15
+  ],
+  "mainShortMin": 1,
+  "mainShortMargin": 1.02,
+  "mainMinN": 0,
+  "mainMinMode": "positive",
+  "mainNegEnabled": true,
+  "mainNegWindows": [
+    5,
+    10
+  ],
+  "realGateEnabled": true,
+  "realGateN": 20,
+  "realStagePaper": true,
+  "ddHaltBasis": "session",
+  "minPfBySize": true,
+  "minPfMicro": 1.02,
+  "minPfMinimal": 1.1,
+  "minPfShort": 1.15,
+  "minPfMedium": 1.25,
+  "minPfLong": 1.5,
+  "minPfSignals": 2.2,
+  "minPfMicroN": 5,
+  "minPfMinimalN": 10,
+  "minPfShortN": 20,
+  "minPfMediumN": 35,
+  "volumeByPackKind": {},
+  "slMaxByRange": {
+    "long": 1.4,
+    "wide": 1.4
+  },
+  "leverageStopCap": false,
+  "groupGate": true,
+  "groupGateSide": true,
+  "groupGateN": 3,
+  "groupGatePf": 1.0,
+  "groupGateHours": 6,
+  "groupGateMin": 1,
+  "configGate": true,
+  "configGateN": 5,
+  "configGatePf": 1.0,
+  "configGateHours": 24,
+  "configGateMin": 1,
+  "stratBlock": true,
+  "blockCounts": [
+    {
+      "step": 3,
+      "ratio": 1.0,
+      "on": true
+    },
+    {
+      "step": 3,
+      "ratio": 1.0,
+      "on": true
+    },
+    {
+      "step": 3,
+      "ratio": 1.0,
+      "on": true
+    }
+  ],
+  "blockStackType": "additive",
+  "blockSharedTotal": 1.0,
+  "blockMinObservations": 1,
+  "blockRelations": [
+    "symbol",
+    "step"
+  ],
+  "blockCarry": false,
+  "blockPauseSteps": 1,
+  "blockSkipFirst": 1,
+  "blockGuard": true,
+  "blockAddLastN": 0,
+  "blockAddAutoMin": 15,
+  "blockTargetShare": 0.5,
+  "blockKinds": [
+    "base",
+    "trail"
+  ],
+  "blockRounds": {
+    "enabled": true,
+    "relations": [
+      "step"
+    ],
+    "maxMult": 4.0,
+    "auto": true,
+    "autoN": 30,
+    "autoMin": 15,
+    "autoPf": 1.0,
+    "autoRatio": 1.0,
+    "counts": {
+      "1": {
+        "on": true,
+        "ratio": 1.0,
+        "step": true,
+        "maxLevel": 3,
+        "pause": 0
+      },
+      "2": {
+        "on": true,
+        "ratio": 1.0,
+        "step": true,
+        "maxLevel": 3,
+        "pause": 0
+      },
+      "3": {
+        "on": false,
+        "ratio": 0.0,
+        "step": false,
+        "maxLevel": 1,
+        "pause": 0
+      },
+      "4": {
+        "on": false,
+        "ratio": 0.0,
+        "step": false,
+        "maxLevel": 1,
+        "pause": 0
+      },
+      "5": {
+        "on": false,
+        "ratio": 0.0,
+        "step": false,
+        "maxLevel": 1,
+        "pause": 0
+      },
+      "6": {
+        "on": false,
+        "ratio": 0.0,
+        "step": false,
+        "maxLevel": 1,
+        "pause": 0
+      }
+    }
+  },
+  "stratTrend": false,
+  "stratBreakout": false,
+  "stratReversion": false,
+  "stratFlow": false,
+  "stratMulti": false,
+  "blockRiskPctOfBalance": 0,
+  "minPfStepAutoHigh": 1.27,
+  "manualCloseRestMin": 240,
+  "slippageAllowancePct": 0.02,
+  "makerFeeRate": 0.0002,
+  "takerFeeRate": 0.0005,
+  "slippageFeeRatio": 0.2,
+  "minSlDistancePct": 0.3,
+  "minPfByRange": {
+    "micro": 1.01
+  },
+  "setSlMinRatio": 0.5,
+  "exitSetHoldBars": 720,
+  "slRatiosByRange": {
+    "long": [
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8
+    ],
+    "wide": [
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8
+    ]
+  },
+  "replayWorkers": 3,
+  "signalCachePath": "/opt/grok-x01-pulse/signal-cache-bingx-x02.pkl",
+  "minPfStepAutoScope": "set",
+  "minPfSetAutoMin": 20,
+  "minPfSetAutoEvery": 0,
+  "autoPfDefaultByRange": {
+    "minimal": 1.24,
+    "short": 1.42
+  },
+  "stratSignals": false,
+  "signalConfigs": [
+    {
+      "label": "1m short base+trail: ema-cross, bb-bounce, ema-trend",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "1m medium base+trail: bb-bounce, ema-trend",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m medium trail: ema-cross, macd-cross",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m short base+trail: macd-cross, ema-trend",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "macd-cross",
+        "ema-trend"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m short trail: bb-bounce",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m short base: ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "ema-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "5m medium base+trail: macd-cross, ema-cross",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium base: bb-bounce",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base"
+      ],
+      "sources": [
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "5m medium trail: ema-trend",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "15m short trail: macd-cross, bb-bounce, ema-cross",
+      "timeframes": [
+        15
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-cross",
+        "macd-cross",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m short trail: macd-cross",
+      "timeframes": [
+        30
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "macd-cross"
+      ],
+      "ranges": [
+        "short"
+      ]
+    },
+    {
+      "label": "30m medium trail: bb-bounce, ema-trend",
+      "timeframes": [
+        30
+      ],
+      "stepMin": 6,
+      "stepMax": 15,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "trail"
+      ],
+      "sources": [
+        "ema-trend",
+        "bb-bounce"
+      ],
+      "ranges": [
+        "medium"
+      ]
+    },
+    {
+      "label": "1m long base+trail: ema-trend (post-Base on)",
+      "timeframes": [
+        1
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "ema-trend"
+      ],
+      "ranges": [
+        "long"
+      ]
+    },
+    {
+      "label": "5m long base+trail: trend-reversal x3 (post-Base on)",
+      "timeframes": [
+        5
+      ],
+      "stepMin": 5,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ],
+      "sources": [
+        "trend-reversal-structure",
+        "trend-reversal-pullback",
+        "trend-reversal-confluence"
+      ],
+      "ranges": [
+        "long"
+      ]
+    }
+  ],
+  "minPfStepAutoLow": 1.02,
+  "slAutoRange": true,
+  "slAutoMin": 20,
+  "slAutoTol": 5,
+  "trailStepMin": 7,
+  "overallFromOrderRanges": true,
+  "ownedQuantityControls": true,
+  "scanWorkers": 3,
+  "trailTimeExit": true,
+  "exitSets": false,
+  "minPfAutoOrdersFactor": 0,
+  "tpStepMin": 5,
+  "gateRecovery": true,
+  "stratGeneral": false,
+  "stratIndications": false,
+  "execAllSets": true,
+  "hourSets": {
+    "enabled": true,
+    "auto": {
+      "days": 30,
+      "best": 1,
+      "atLeast": 1.0
+    },
+    "lanes": [
+      [
+        {
+          "n": 10,
+          "atLeast": 1,
+          "by": "side"
+        }
+      ],
+      [
+        {
+          "n": 5,
+          "below": 1,
+          "by": "all"
+        }
+      ],
+      [
+        {
+          "n": 30,
+          "below": 1
+        }
+      ]
+    ],
+    "paths": [
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 60,
+            "atLeast": 1,
+            "by": "symbol"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 10,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 10,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 60,
+            "atLeast": 1,
+            "by": "symbol"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 30,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 20,
+            "below": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 20,
+            "below": 1,
+            "by": "signal+side"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 10,
+            "below": 1,
+            "by": "signal+side"
+          }
+        ],
+        [
+          {
+            "n": 60,
+            "atLeast": 1,
+            "by": "stop+side"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 15,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 10,
+            "below": 1,
+            "by": "all",
+            "pause": 50,
+            "next": 12
+          }
+        ],
+        [
+          {
+            "n": 60,
+            "atLeast": 1,
+            "by": "symbol"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 20,
+            "below": 1,
+            "by": "signal+side"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "atLeast": 1,
+            "by": "side",
+            "pause": 12,
+            "next": 2
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 15,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "atLeast": 1,
+            "by": "side",
+            "pause": 50,
+            "next": 12
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "all"
+          }
+        ],
+        [
+          {
+            "n": 60,
+            "atLeast": 1,
+            "by": "symbol"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "atLeast": 1,
+            "by": "side",
+            "pause": 5,
+            "next": 2
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 20,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 20,
+            "below": 1,
+            "by": "signal+side"
+          }
+        ],
+        [
+          {
+            "n": 30,
+            "below": 1,
+            "pause": 50,
+            "next": 1
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 1,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 2,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 3,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 4,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 6,
+            "below": 1,
+            "by": "all"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 1,
+            "below": 1,
+            "by": "side"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 2,
+            "below": 1,
+            "by": "side"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 3,
+            "below": 1,
+            "by": "side"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 4,
+            "below": 1,
+            "by": "side"
+          }
+        ]
+      ],
+      [
+        [
+          {
+            "n": 10,
+            "atLeast": 1,
+            "by": "side"
+          }
+        ],
+        [
+          {
+            "n": 5,
+            "below": 1,
+            "by": "side"
+          }
+        ]
+      ]
+    ],
+    "pretest": {
+      "days": 10,
+      "atLeast": 1.0
+    },
+    "indications": {
+      "direction": [
+        "medium"
+      ],
+      "move": true,
+      "active": true,
+      "channel": true,
+      "rsi": true,
+      "turn": true,
+      "ema-cross": true,
+      "macd-cross": [
+        "medium",
+        "long"
+      ],
+      "ema-trend": true,
+      "rsi-momentum": true,
+      "donchian": true,
+      "obv-trend": true,
+      "wick-reject": true,
+      "act-breakout": true,
+      "conf-breakout": true,
+      "trend-eff": true
+    },
+    "signalsOff": [],
+    "groups": {
+      "signals": {
+        "lanes": [
+          [
+            {
+              "n": 80,
+              "atLeast": 1.2,
+              "by": "signal+side"
+            }
+          ],
+          [
+            {
+              "n": 10,
+              "below": 1
+            }
+          ]
+        ],
+        "paths": [
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "next": 5
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 40,
+                "atLeast": 1.5,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 160,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "pause": 50,
+                "next": 12
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "pause": 50,
+                "next": 12
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "pause": 50,
+                "next": 12
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "next": 5
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "next": 5
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "next": 5
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 12,
+                "next": 2
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 12,
+                "next": 2
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.2,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side",
+                "pause": 12,
+                "next": 2
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 80,
+                "atLeast": 1.35,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ]
+        ],
+        "pretest": {
+          "days": 5,
+          "atLeast": 1.5
+        },
+        "stops": [
+          5,
+          8,
+          12
+        ],
+        "ranges": {
+          "short": {},
+          "medium": {},
+          "long": {}
+        },
+        "carry": true
+      },
+      "indications": {
+        "pretest": {
+          "days": 5,
+          "atLeast": 1.0
+        },
+        "lanes": [
+          [
+            {
+              "n": 10,
+              "atLeast": 1,
+              "by": "side"
+            }
+          ],
+          [
+            {
+              "n": 5,
+              "below": 1,
+              "by": "all"
+            }
+          ],
+          [
+            {
+              "n": 30,
+              "below": 1
+            }
+          ]
+        ],
+        "paths": [
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1,
+                "by": "symbol"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1,
+                "by": "symbol"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 30,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "below": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1,
+                "by": "stop+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 15,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "all",
+                "pause": 50,
+                "next": 12
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1,
+                "by": "symbol"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "atLeast": 1,
+                "by": "side",
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 15,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "atLeast": 1,
+                "by": "side",
+                "pause": 50,
+                "next": 12
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "all"
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1,
+                "by": "symbol"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "atLeast": 1,
+                "by": "side",
+                "pause": 5,
+                "next": 2
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 20,
+                "below": 1,
+                "by": "signal+side"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1,
+                "pause": 50,
+                "next": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1,
+                "by": "side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ]
+        ]
+      },
+      "shock": {
+        "pretest": null
+      }
+    },
+    "trail": {
+      "from": 1,
+      "tightFrom": 3,
+      "tight": 0.5
+    },
+    "paperOnly": [
+      "hour-ema-cross-short",
+      "hour-ema-cross-medium",
+      "hour-ema-trend-medium",
+      "hour-ema-trend-long",
+      "hour-wick-reject-short",
+      "hour-wick-reject-medium",
+      "hour-wick-reject-long"
+    ],
+    "carry": true,
+    "frames": [
+      {
+        "tf": 1,
+        "stops": [
+          5,
+          8,
+          12
+        ],
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          10
+        ],
+        "slRatios": [
+          2,
+          3,
+          4
+        ],
+        "slMaxByStep": [
+          [
+            6,
+            4
+          ],
+          [
+            12,
+            2
+          ],
+          [
+            100,
+            1
+          ]
+        ],
+        "micro": {
+          "stops": [
+            2,
+            3
+          ]
+        },
+        "climax": {
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "trade": [
+            3,
+            4,
+            5
+          ],
+          "ratio": 16,
+          "fall": 3,
+          "volume": 30
+        },
+        "volumes": [
+          8,
+          15
+        ],
+        "modes": [
+          "follow",
+          "fade"
+        ],
+        "block": false,
+        "lanes": [
+          [
+            {
+              "n": 10,
+              "atLeast": 1.2,
+              "by": "signal+side"
+            }
+          ]
+        ],
+        "days": 14,
+        "stopVolumes": [
+          250,
+          500
+        ],
+        "stopModes": [
+          "follow"
+        ],
+        "hold": 48,
+        "paths": [
+          [
+            [
+              {
+                "n": 50,
+                "atLeast": 1.5,
+                "by": "stop+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 50,
+                "atLeast": 1.2,
+                "by": "stop+side",
+                "pause": 12,
+                "next": 2
+              }
+            ]
+          ]
+        ],
+        "groups": {
+          "climax": {
+            "lanes": [
+              [
+                {
+                  "n": 3,
+                  "atLeast": 1.0,
+                  "by": "step+side"
+                }
+              ]
+            ]
+          },
+          "micro": {
+            "lanes": [
+              [
+                {
+                  "n": 1000,
+                  "atLeast": 1.0,
+                  "by": "all"
+                }
+              ],
+              [
+                {
+                  "n": 300,
+                  "atLeast": 2.0,
+                  "by": "symbol"
+                }
+              ],
+              [
+                {
+                  "n": 5,
+                  "below": 1,
+                  "by": "set"
+                }
+              ],
+              [
+                {
+                  "n": 10,
+                  "below": 1,
+                  "by": "symbol+side"
+                }
+              ]
+            ],
+            "paths": [
+              [
+                [
+                  {
+                    "n": 1000,
+                    "atLeast": 1.0,
+                    "by": "all"
+                  }
+                ],
+                [
+                  {
+                    "n": 300,
+                    "atLeast": 2.0,
+                    "by": "symbol"
+                  }
+                ],
+                [
+                  {
+                    "n": 10,
+                    "below": 1,
+                    "by": "signal+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 5,
+                    "below": 1,
+                    "by": "symbol+side"
+                  }
+                ]
+              ]
+            ],
+            "relate": {
+              "by": "set",
+              "ratios": [
+                0.25,
+                0.5,
+                1,
+                1.5
+              ],
+              "active": 0,
+              "steps": 2,
+              "last": 100,
+              "auto": true
+            },
+            "overall": {
+              "raise": [
+                "type"
+              ],
+              "levels": 2,
+              "last": 30
+            }
+          },
+          "steps": {
+            "pretest": {
+              "days": 5,
+              "atLeast": 1.0
+            },
+            "lanes": [
+              [
+                {
+                  "n": 6000,
+                  "atLeast": 1.5,
+                  "by": "exit+side"
+                }
+              ],
+              [
+                {
+                  "n": 1000,
+                  "atLeast": 1.2,
+                  "by": "side"
+                }
+              ],
+              [
+                {
+                  "n": 1000,
+                  "atLeast": 1.2,
+                  "by": "exit+side"
+                }
+              ]
+            ]
+          },
+          "shock": {
+            "stops": [
+              30
+            ]
+          }
+        }
+      },
+      {
+        "tf": 5,
+        "stops": [
+          5,
+          8,
+          12
+        ],
+        "volumes": [
+          60,
+          120,
+          240
+        ],
+        "hold": 96,
+        "lanes": [
+          [
+            {
+              "n": 10,
+              "below": 1,
+              "by": "symbol"
+            }
+          ]
+        ],
+        "paths": [
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1.5,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 200,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "tf": 30,
+        "days": 120,
+        "stops": [],
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          8,
+          12,
+          18,
+          25,
+          35,
+          50,
+          75,
+          100
+        ],
+        "slRatios": [
+          1,
+          2
+        ],
+        "slMaxByStep": [
+          [
+            6,
+            4
+          ],
+          [
+            12,
+            2
+          ],
+          [
+            100,
+            1
+          ]
+        ],
+        "volumes": [
+          3,
+          5,
+          8,
+          15
+        ],
+        "modes": [
+          "follow",
+          "fade"
+        ],
+        "block": false,
+        "lanes": [
+          [
+            {
+              "n": 3000,
+              "atLeast": 1.4,
+              "by": "step+side"
+            }
+          ],
+          [
+            {
+              "n": 1500,
+              "atLeast": 1.2,
+              "by": "side"
+            }
+          ]
+        ],
+        "paths": [
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 1000,
+                "atLeast": 1.2,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "exit+side"
+              }
+            ],
+            [
+              {
+                "n": 200,
+                "below": 1,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 1,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 2,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 3,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 4,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 5,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 6,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 7,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 8,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 9,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 3000,
+                "atLeast": 1.4,
+                "by": "step+side"
+              }
+            ],
+            [
+              {
+                "n": 10,
+                "below": 1,
+                "by": "exit+side"
+              }
+            ]
+          ]
+        ],
+        "tradeSteps": [
+          50,
+          75,
+          100
+        ]
+      }
+    ]
+  }
+}

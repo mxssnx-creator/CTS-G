@@ -15,7 +15,7 @@ const tables = relatePlans.map(p => Array.from({length: 28}, (_, i) => multiplie
 // sacrifice over 40% of orders or more than double initial notional.
 export function chooseRelate(history) {
   const n = history.length
-  if (n < 12) return unitPlan
+  if (n < 60) return unitPlan
   let best = unitPlan, score = 0
   let baseGain = 0, baseLoss = 0, equity = 0, peak = 0, baseDD = 0
   for (const { net } of history) {
@@ -53,41 +53,32 @@ export function chooseRelate(history) {
   return best
 }
 
-export const initialRelate = Object.freeze({ losses: 0, history: Object.freeze([]),
+export const initialRelate = Object.freeze({ balance: 0, losses: 0, history: Object.freeze([]),
   plan: unitPlan, since: 0 })
-export function settleRelate(state, step, net) {
-  if (!Number.isFinite(net) || !Number.isSafeInteger(step) || step < 0) throw Error('Invalid Relate close')
-  const history = state.history.slice(-35)
+export function settleRelate(state, step, net, size = multiplier(state.plan, step)) {
+  if (!Number.isFinite(size) || size < 0 || size > 2 || !Number.isFinite(net) || !Number.isSafeInteger(step) || step < 0) throw Error('Invalid Relate close')
+  const history = state.history.slice(-249)
   history.push({step, net})
-  const losses = net > 0 ? 0 : state.losses + Number(net < 0)
-  // Freeze settings for a complete loss cycle. Flats leave the streak intact.
-  const review = net > 0 && state.since >= 11
-  return { losses, history, since: review ? 0 : state.since + 1,
+  const balance = (state.balance ?? 0) + net * size
+  // Active shadow skips train the trigger but cannot pay down funded losses.
+  const recovered = balance > 0 || (!size && balance === 0 && net > 0)
+  const losses = recovered ? 0 : state.losses + Number(net < 0)
+  const review = recovered && state.since >= 59
+  return { balance: recovered ? 0 : balance, losses, history, since: review ? 0 : state.since + 1,
     plan: review ? chooseRelate(history) : state.plan }
 }
 
 // Equivalent fast path for chronological non-overlapping replay.
 export function accumulateLane(ids, weight, outcomes, additions, audit) {
-  if (ids.length <= 12) return
-  const history = []
-  let step = 0, plan = unitPlan, since = 0
-  for (let j = 0; j < ids.length; j++) {
-    const i = ids[j], net = outcomes[i]
+  if (ids.length <= 60) return
+  let state = initialRelate
+  for (const i of ids) {
+    const {plan,losses:step}=state
+    const size=multiplier(plan,step)
     if (plan.ratio) {
-      const size = multiplier(plan, step)
-      additions[i] += weight * (size - 1)
-      if (audit) audit(i, plan, step, size, weight)
+      additions[i]+=weight*(size-1)
+      if (audit) audit(i,plan,step,size,weight)
     }
-    history.push({step,net})
-    if (history.length > 36) history.shift()
-    since++
-    if (net < 0) step++
-    if (net > 0) {
-      step = 0
-      if (since >= 12 && j + 1 < ids.length) {
-        plan = chooseRelate(history)
-        since = 0
-      }
-    }
+    state=settleRelate(state,step,outcomes[i],size)
   }
 }

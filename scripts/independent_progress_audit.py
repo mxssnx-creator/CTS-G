@@ -5,7 +5,7 @@ The engine produces, for every Set, its orders (entry bar, exit bar, gross resul
 written rules, in plain loops, without set_engine.stage_chain / SetLane / prefix sums:
 
   1  MARKET TRUTH. For a sample of Sets (base and Exit Sets, both directions) every order is replayed from the bars: the entry is the close of the entry bar, the
-     stop and target sit at the Set's distances (TP = step x 0.1 %, SL = ratio x TP, never under (1 + slMinSteps) x PositionCost; an Exit Set has no target), the
+     stop and target sit at the Set's distances (TP and SL add one cost to the step and ratio-scaled step respectively; an Exit Set has no target), the
      exit is the first bar that touches the stop (stop first when one bar touches both), then the target, then the time exit, then the scratch exit. The exit bar,
      the reason and the gross result must equal the engine's order, and a Set's next order must not start before the previous one closed.
   2  THE GATE LADDER, one gate at a time, on a plain chain (main_stage_audit.naive_chain): the Base tape, + Base long window, + the other Base windows, + the
@@ -71,8 +71,11 @@ def expected_exit(bars: Sequence[Sequence[float]], ei: int, side: int, honor_tp:
 
 def verify_set(st, trades, bars, cfg, cost_pct: float, sl_min_steps: int, cap: int) -> Dict[str, Any]:
     cost = cost_pct / 100.0
-    tp_frac = max(1.0 * cost, st.step * 0.1 / 100.0)
-    sl_frac = max((1 + sl_min_steps) * cost, st.sl_ratio * (st.step * 0.1 / 100.0))
+    tp_frac = cost + st.step * 0.1 / 100.0
+    floor = st.micro_sl_floor
+    if floor is None:
+        floor = cost + cfg.get("min_sl_distance_pct", .1) / 100
+    sl_frac = max(floor, cost + (st.price_sl_pct or st.sl_ratio * st.step * .1) / 100)
     honor = st.kind == "base"
     checked = bad = overlap = 0
     reasons: Dict[str, int] = defaultdict(int)

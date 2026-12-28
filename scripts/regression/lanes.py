@@ -487,6 +487,7 @@ def per_step_hold_time_is_the_same_in_replay_and_live():
     step = int(st0.step)
     out, bad = {}, []
     for hold in (3, 12, 30):
+        effective = max(5, hold)  # manual per-step holds are clamped to the supported 5-minute minimum
         on = [False] * 12
         mins = [10] * 12
         on[step - 1], mins[step - 1] = True, hold
@@ -498,7 +499,7 @@ def per_step_hold_time_is_the_same_in_replay_and_live():
             (rsl, rtp), rep = replay(b, st, bars, 5, d)
             lv, liv, _ = live(_book(**kw), st, bars, 5, d, others=False)
             ok = rep is not None and liv is not None and rep["reason"] == "time" and liv[0] == "time" and liv[1] == rep["exit_i"] \
-                and rep["exit_i"] - 5 == hold and st.hold_bars == hold
+                and rep["exit_i"] - 5 == effective and st.hold_bars == effective
             out[f"{hold}{'+' if d > 0 else '-'}"] = (rep and rep["exit_i"] - 5, liv and liv[1] - 5)
             if not ok:
                 bad.append((hold, d, rep and (rep["reason"], rep["exit_i"]), liv and liv[:2], st.hold_bars))

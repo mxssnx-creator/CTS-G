@@ -385,7 +385,7 @@ def a_set_verdict_ignores_every_other_set():
 def every_tp_range_builds_replays_and_exits_at_its_own_target():
     """Owner 2026-11-03: every TP step range works. With Micro .. Wide on (Long / Wide at SL ratio 1.0 at most, as shipped), both packs build base Sets in every
     range; the replay gives every range orders, the base Sets of every range leave by their own target, and every target exit sits exactly at +TP =
-    step x 0.1 % (every stop at -SL), Wide included (3.3 .. 5.0 %); the shipped overlays switch every range on (x01 without Normal, owner 2026-11-04; the Micro range was switched off on 2026-11-05 and is back on since the 2026-11-06 replay)."""
+    step x 0.1 % + PositionCost (every stop at -SL), Wide included (3.3 .. 5.0 %); the shipped overlays switch every range on (x01 without Normal, owner 2026-11-04; the Micro range was switched off on 2026-11-05 and is back on since the 2026-11-06 replay)."""
     import json as _j, os as _o
     from position_cost import cost_as_frac, tp_range_of
     from common import PULSE
@@ -404,7 +404,7 @@ def every_tp_range_builds_replays_and_exits_at_its_own_target():
         built.setdefault((st.pack, rng), 0)
         built[(st.pack, rng)] += 1
         sl_f, tp_f = se.lane_fracs(st, b.cost_pct, b.sl_min_steps)
-        assert abs(tp_f - st.step * 0.001) < 1e-12, st.id
+        assert abs(tp_f - st.step * 0.001 - b.cost_pct / 100) < 1e-12, st.id
         for r in st.hist:
             orders[rng] = orders.get(rng, 0) + 1
             why = str(r.get("reason") or "").split(":")[0]
@@ -875,6 +875,40 @@ def the_execution_window_is_the_last_step_of_real():
     return ok, f"off pos={off['pos']}; exec 10 pos={out[10]['pos']} pf={out[10]['exec_pf']}; exec 15 pos={out[15]['pos']}; exec 20/25/30/35 pos={[out[n]['pos'] for n in (20, 25, 30, 35)]}"
 
 
+def continuous_stage_progress_accepts_already_open_positions():
+    """Once the current Base -> Main -> Real -> Exec path qualifies, continuous mode carries
+    all open positions through that path immediately. The same-time close is excluded from
+    the qualification sample; entry-time mode keeps its older, sequential admission behavior."""
+    from stage_grid import StageGrid, StageHistory
+    common = {
+        "base": {"long": [10], "short": [0], "last": [0]},
+        "main": {"longModes": ["inherit"], "short": [0], "last": [0]},
+        "real": {"longModes": ["inherit"], "short": [0], "last": [0]},
+        "exec": {"longModes": ["inherit"], "short": [0], "last": [0]},
+    }
+    closes = [60.0 * i for i in range(1, 81)]
+    entries = [t - 50.0 for t in closes]
+    nets = [0.01] * len(closes)
+    now = closes[-1] + 1.0
+    # A large same-clock loss would fail the last-N sample if it were admitted early.
+    closes.append(now)
+    entries.append(now - 60.0)
+    nets.append(-1.0)
+    open_entries = [300.0, 600.0, now]
+    outcomes = {}
+    for continuous in (False, True):
+        grid = StageGrid.from_settings({"enabled": True, "continuous": continuous, **common})
+        history = StageHistory(grid, closes, entries, nets, 100000.0, lambda _n: 1.02)
+        result = history.evaluate(now, streams=True)
+        accepted = history.open_progress(result.path, open_entries, now)
+        outcomes[continuous] = (len(result.path), tuple(x.qualified for x in result.counts), tuple(x.orders for x in result.counts), accepted)
+    legacy, live = outcomes[False], outcomes[True]
+    ok = (legacy[:3] == live[:3] == (4, (1, 1, 1, 1), (10, 10, 10, 10))
+          and legacy[3] == (1, 1, 1, 1) and live[3] == (3, 3, 3, 3))
+    return ok, f"path stages / qualified / samples / accepted opens: entry-time={legacy}; continuous={live}; same-time close excluded"
+
+
+
 def the_whole_window_asks_the_floor_and_its_parts_only_the_block_pf():
     """stageBlockPf against a plain reading (loops, no prefix sums) through all four stages: a lane passes when its whole window reads the Set's floor and each part
     (last, short, long) the block PF; every stage judges only its own Set, the orders opened while the lane before passed. With and without the learned floors, one
@@ -960,6 +994,7 @@ def the_longest_drawdown_time_is_each_tp_steps_own():
 
 
 CHECKS = [
+    ("stages.continuous-stage-progress-accepts-already-open-positions", continuous_stage_progress_accepts_already_open_positions),
     ("stages.the-longest-drawdown-time-is-each-tp-steps-own", the_longest_drawdown_time_is_each_tp_steps_own),
     ("stages.the-whole-window-asks-the-floor-and-its-parts-only-the-block-pf", the_whole_window_asks_the_floor_and_its_parts_only_the_block_pf),
     ("stages.the-execution-window-is-the-last-step-of-real", the_execution_window_is_the_last_step_of_real),

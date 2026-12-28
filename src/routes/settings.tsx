@@ -4,7 +4,7 @@ import execIndicationProfiles from "../../presets/exec-indication-profiles.json"
 import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
 import { stepPfRows } from "../lib/step-pf-view.ts";
-import { DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
+import { AUTO_LOSS_RELATE, DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
 import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_LEVEL_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf } from "@/lib/block-rounds";
 import { RELATIONS, RELATION_LABEL, RELATION_MULT_MAX, RELATION_PF_FLOOR, RELATION_RATIO_MAX, RELATION_ROLE, relationLanesOf, relationMultiple } from "@/lib/relation-lanes";
 import { DEFAULT_LAST_N_LANES, WINDOW_GRID_FIELDS, lastNLanes, type LastNLane } from "@/lib/lane-policy";
@@ -56,16 +56,12 @@ import {
   INDICATION_SIGNAL_INTERVALS,
   indicationConfigList,
   MAX_SYMBOLS,
+  DEFAULT_FORCED_SYMBOLS,
   minMode,
   PAUSE_MAX,
   PAUSE_MODES,
   SET_TYPES,
-  STEP_PF_RATIO_DEFAULT,
-  STEP_PF_RATIO_MAX,
-  STEP_PF_RATIO_MIN,
-  STEP_PF_RATIO_STEP,
-  manualStepPf,
-  stepPfRatio,
+  staticMinimalPfRatio,
   TP_RANGES,
   LAST_N_FIELDS,
   lastNByRangeOf,
@@ -428,7 +424,7 @@ function SettingsPage() {
           )}
 
           {section === "risk" && (
-            <Card title="Set grid · SL = TP × ratio" hint="Every ratio below runs as its own Set, for every TP step and pack. Read-only.">
+            <Card title="Set grid · TP and SL include PositionCost" hint="Every ratio below runs as its own Set, for every TP step and pack. Read-only.">
               <div className="flex flex-wrap gap-2 font-mono text-xs">
                 {SL_SET_RATIOS.map((r) => (
                   <span key={r} className="rounded-md border border-border px-2 py-1 text-muted">
@@ -437,7 +433,7 @@ function SettingsPage() {
                 ))}
               </div>
               <p className="font-mono text-xs text-muted">
-                TP = k × {TP_UNIT_PCT}% of price for k = {overlay.setMinStep}–{overlay.setStepMax} ({tpPctOfStep(overlay.setMinStep)}–{tpPctOfStep(overlay.setStepMax)}%); the net at TP is the step minus PositionCost ({overlay.positionCostPct}%), which never lifts or lowers the step. The TP never sits under PositionCost.
+                TP = {overlay.positionCostPct}% + k × {TP_UNIT_PCT}%. SL = {overlay.positionCostPct}% + k × {TP_UNIT_PCT}% × ratio, subject to the minimum stop. A stop also incurs trading costs at settlement.
               </p>
             </Card>
           )}
@@ -704,7 +700,7 @@ function SettingsPage() {
           {section === "sets" && (
             <Card
               title="Hold time per step"
-              hint="Hold time on: positions leave on a time exit of their own. Auto Mode picks it for every Set (pack × range × step, trailing pair) from that Set's own last orders (as many as it has, at most the limit); a step with its manual hold on keeps the manual value. Steps 1–5: 1–50 min; steps 6–12: 30–350 min. Replay and live use the same hold."
+              hint="Hold time on: positions leave on a time exit of their own. Auto Mode picks it for every Set (pack × range × step, trailing pair) from that Set's own last orders (as many as it has, at most the limit); a step with its manual hold on keeps the manual value. Steps 1–5 allow 5–50 minutes and steps 6–12 allow 5–350 minutes. Replay and live use the same hold."
             >
               <Grid>
                 <Toggle label="Hold time" on={overlay.holdEnabled !== false} onChange={(v) => patch("holdEnabled", v)} />
@@ -754,7 +750,7 @@ function SettingsPage() {
               <div className="grid gap-2 sm:grid-cols-2" data-testid="step-hold">
                 {Array.from({ length: 12 }, (_, i) => {
                   const step = i + 1;
-                  const [lo, hi] = step <= 5 ? [1, 50] : [30, 350];
+                  const [lo, hi] = step <= 5 ? [5, 50] : [5, 350];
                   const on = overlay.stepHoldOn?.[i] === true;
                   const raw = Number(overlay.stepHoldMin?.[i] ?? lo);
                   const minutes = Math.max(lo, Math.min(hi, Math.round(raw)));
@@ -808,7 +804,7 @@ function SettingsPage() {
                   label="Lookback bars"
                   value={overlay.histLookbackBars}
                   min={120}
-                  max={4320}
+                  max={20160}
                   step={60}
                   hint={`${overlay.histLookbackBars} × 1m = ${(overlay.histLookbackBars / 60).toFixed(1)}h`}
                   onChange={(v) => patch("histLookbackBars", v)}
@@ -862,7 +858,7 @@ function SettingsPage() {
                   min={TP_STEP_MIN}
                   max={TP_STEP_MAX}
                   step={1}
-                  hint={`TP = k × ${TP_UNIT_PCT}% of price, whatever PositionCost is. Default 2 (grid start 0.2%). k = ${overlay.setMinStep} → TP ${tpPctOfStep(overlay.setMinStep).toFixed(1)}%. Losing live fills raise min step.`}
+                  hint={`Step ${overlay.setMinStep} targets ${(overlay.positionCostPct + tpPctOfStep(overlay.setMinStep)).toFixed(3)}% including PositionCost.`}
                   onChange={(v) => patch("setMinStep", Math.max(TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Slider
@@ -880,7 +876,7 @@ function SettingsPage() {
                   min={2}
                   max={TP_STEP_MAX}
                   step={1}
-                  hint={`Upper TP step k. Default ${TP_STEP_DEFAULT_MAX} (${tpPctOfStep(TP_STEP_DEFAULT_MAX).toFixed(1)}%). Range ${TP_STEP_MIN}–${TP_STEP_MAX}.`}
+                  hint={`Upper net TP step k. Default ${TP_STEP_DEFAULT_MAX} (${tpPctOfStep(TP_STEP_DEFAULT_MAX).toFixed(1)}%). Range ${TP_STEP_MIN}–${TP_STEP_MAX}.`}
                   onChange={(v) => patch("setStepMax", Math.max(overlay.setMinStep || TP_STEP_MIN, Math.min(TP_STEP_MAX, Math.round(v))))}
                 />
                 <Toggle
@@ -891,12 +887,12 @@ function SettingsPage() {
                 {TP_RANGES.map((r) => (
                   <Toggle
                     key={r.id}
-                    label={`${r.label} range · TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}%${r.id === "wide" ? " (on extends the grid past Step max to 5.0 %)" : ""}`}
+                    label={`${r.label} range · net TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}%${r.id === "wide" ? " (on extends the grid past Step max to 5.0 %)" : ""}`}
                     on={(overlay.tpRanges ?? {})[r.id] ?? r.id !== "wide"}
                     onChange={(v) => patch("tpRanges", { ...overlay.tpRanges, [r.id]: v })}
                   />
                 ))}
-                {TP_RANGES.filter((r) => r.id === "normal" || r.id === "long" || r.id === "wide").map((r) => (
+                {TP_RANGES.map((r) => (
                   <Slider
                     key={`slmax-${r.id}`}
                     label={`${r.label} range · largest SL ratio (0 = no limit)`}
@@ -904,7 +900,7 @@ function SettingsPage() {
                     min={0}
                     max={3.5}
                     step={0.25}
-                    hint={`Sets of TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}% are built only with SL ratio up to this. Default: Long and Wide 1.0, Normal none.`}
+                    hint={`Sets of TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}% are built only with SL ratio up to this. Default: Long and Wide 1.0, Medium none.`}
                     onChange={(v) => {
                       const next = { ...(overlay.slMaxByRange ?? {}) };
                       if (v < 0.2) delete next[r.id];
@@ -913,6 +909,22 @@ function SettingsPage() {
                     }}
                   />
                 ))}
+                <details className="col-span-full">
+                  <summary className="cursor-pointer">Maximum SL/TP by step</summary>
+                  <p className="text-xs text-muted">Zero keeps the range settings. A step ceiling also checks the effective stop after minimum distance. Absolute price and trailing grids keep their own rules.</p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {Array.from({ length: TP_STEP_MAX - TP_STEP_MIN + 1 }, (_, i) => i + TP_STEP_MIN).map((step) => (
+                      <Slider key={step} label={`TP ${step} · ${tpPctOfStep(step).toFixed(1)}%`}
+                        min={0} max={5} step={0.05} value={overlay.slMaxByStep?.[step] ?? 0}
+                        onChange={(v) => {
+                          const next = { ...overlay.slMaxByStep };
+                          if (v < 0.05) delete next[step];
+                          else next[step] = Math.round(v * 100) / 100;
+                          patch("slMaxByStep", next);
+                        }} />
+                    ))}
+                  </div>
+                </details>
                 <div className="col-span-full mt-2 font-mono text-[11px] text-muted">
                   Last N per TP range · each range its own Base / Main / Negative / Real windows (blank = the global window); the Real and Real Neg lanes take their own N
                 </div>
@@ -1161,9 +1173,9 @@ function SettingsPage() {
                   label="Pre-history · max bars"
                   value={overlay.histLookbackMax}
                   min={480}
-                  max={4320}
+                  max={20160}
                   step={240}
-                  hint="the lookback may grow up to this many 1m bars (4,320 = 72 hours)"
+                  hint="the lookback may grow up to this many 1m bars (20,160 = 14 days)"
                   onChange={(v) => patch("histLookbackMax", v)}
                 />
                 <Slider
@@ -1474,6 +1486,7 @@ function SettingsPage() {
                             <th className="pb-2 font-medium">Step</th>
                             <th className="pb-2 font-medium">Top level</th>
                             <th className="pb-2 font-medium">Pause (blocks)</th>
+                            <th className="pb-2 font-medium">Active · skip deficit blocks</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1487,6 +1500,7 @@ function SettingsPage() {
                                 <td className="py-1.5"><Toggle label={`Count ${n} step`} on={c.step} onChange={(step) => setCount(n, { step })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} top level`} value={c.maxLevel} min={1} max={ROUND_LEVEL_MAX} step={1} onChange={(maxLevel) => setCount(n, { maxLevel })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
+                                <td><Num label={`Count ${n} active skip`} value={c.active ?? 0} min={0} max={5} step={1} onChange={(active) => setCount(n, { active })} /></td>
                               </tr>
                             );
                           })}
@@ -1495,7 +1509,7 @@ function SettingsPage() {
                     </div>
                     <BlockRoundsAutoTable stats={stats ?? null} />
                     <p className="mt-3 text-xs opacity-70">
-                      Largest multiple of one entry with these settings: ×{blockRoundsMax(cfg).toFixed(2)}. A count that does not raise still forms its blocks and keeps its record.
+                      Largest multiple of one entry with these settings: ×{blockRoundsMax(cfg).toFixed(2)}. Counts run in parallel per symbol, Set and relation. Each full block waits for all its closes before starting another.
                       Historical results for the former pooled scope do not establish performance for these independent Set-level procedures. A raise changes monetary exposure and can change monetary PF.
                     </p>
                   </div>
@@ -1505,13 +1519,20 @@ function SettingsPage() {
           )}
 
           {section === "block" && (
-            <Card title="Relate strategy" hint="Each config Set keeps its own record. After a losing close, the next position of that Set is the previous volume × N (default 2.5). Each further loss multiplies again until a win returns the next position to the base volume. N shrinks when the stop is wide (down to 1.25), and a loss streak longer than that stop can repay stays at the base size.">
+            <Card title="Relate strategy" hint="Auto loss evaluates each Set, symbol, side and lane separately. It requires at least 200 closes and 20 after-loss observations. A sixth consecutive loss blocks increases.">
               {overlay.relateConfigs.map((cfg, index) => {
                 const update = (change: Partial<RelateConfig>) => patch("relateConfigs", overlay.relateConfigs.map((c, i) => i === index ? { ...c, ...change } : c));
                 return <fieldset key={cfg.id} className="mb-5 rounded-xl border border-white/10 p-4">
                   <legend className="px-2 text-sm font-medium">{cfg.id}</legend>
                   <Grid>
                     <Toggle label="Enable policy" on={cfg.enabled} onChange={enabled => update({ enabled })} />
+                    {cfg.autoLoss ? <>
+                    {cfg.autoLoss && <Num label="Active · skip losses" value={cfg.active ?? 0} min={0} max={Math.min(cfg.maxLossRun, cfg.steps) - 1} step={1} onChange={active => update({ active })} />}
+                    <Num label="Maximum consecutive losses" value={cfg.maxLossRun} min={cfg.autoLoss ? (cfg.active ?? 0) + 1 : 0} max={cfg.autoLoss ? 5 : 12} step={1} onChange={maxLossRun => update({ maxLossRun })} />
+                    <Num label={cfg.trigger + " steps"} value={cfg.steps} min={Math.max(2,(cfg.active ?? 0)+1)} max={cfg.autoLoss ? 5 : 15} step={1} onChange={steps => update({ steps })} />
+                    <Num label="Increase ratio" value={cfg.ratio} min={.2} max={6} step={.2} onChange={ratio => update({ ratio })} />
+                    <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={1.25} step={.01} onChange={maxSlRatio => update({ maxSlRatio })} />
+                    </> : <>
                     <label className="text-sm">Trigger
                       <select className="mt-1 block w-full rounded border p-2" value={cfg.trigger} onChange={e => {
                         const trigger = e.target.value === "win" || e.target.value === "every" ? e.target.value : "loss";
@@ -1533,12 +1554,13 @@ function SettingsPage() {
                     <Num label="Maximum SL / TP" value={cfg.maxSlRatio} min={.01} max={1.25} step={.01}
                       hint="A wider stop is not raised. On a loss policy the factor is min(N, max(1.25, TP/SL))."
                       onChange={maxSlRatio => update({ maxSlRatio })} />
+                    </>}
                     <Num label="Policy stack ceiling" value={cfg.maxStack} min={1} max={8} step={.25} hint="Parallel policies share a total 8× ceiling, including Block and DCA." onChange={maxStack => update({ maxStack })} />
                     <Num label="Minimum return PF" value={cfg.minPf} min={1.01} max={10} step={.01} onChange={minPf => update({ minPf })} />
-                    <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={250} step={1} onChange={lastN => update({ lastN })} />
-                    <Num label="Minimum parent closes" value={cfg.minTrades} min={60} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
+                    <Num label="Last-N parent closes" value={cfg.lastN} min={cfg.minTrades} max={1000} step={1} onChange={lastN => update({ lastN })} />
+                    <Num label="Minimum parent closes" value={cfg.minTrades} min={cfg.autoLoss ? 200 : 5} max={cfg.lastN} step={1} onChange={minTrades => update({ minTrades })} />
                     <label className="text-sm">Relation combination<select className="mt-1 block w-full rounded border p-2" value={cfg.mode} onChange={e => update({ mode: e.target.value === "additive" ? "additive" : "shared" })}><option value="shared">Shared average</option><option value="additive">Additive</option></select></label>
-                    {RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
+                    {!cfg.autoLoss && RELATE_SOURCES.map(source => <Toggle key={source} label={source} on={cfg.sources.includes(source)} onChange={on => {
                       const sources = on ? [...cfg.sources, source] : cfg.sources.filter(s => s !== source);
                       if (sources.length) update({ sources });
                     }} />)}
@@ -1546,6 +1568,10 @@ function SettingsPage() {
                   {overlay.relateConfigs.length > 1 && <button className="mt-3 text-sm underline" onClick={() => patch("relateConfigs", overlay.relateConfigs.filter((_, i) => i !== index))}>Remove policy</button>}
                 </fieldset>;
               })}
+              <button className="mr-3 rounded border px-3 py-2 text-sm" disabled={overlay.relateConfigs.length >= 12} onClick={() => {
+                let n = 1; while (overlay.relateConfigs.some(c => c.id === `relate-loss-${n}`)) n++;
+                patch("relateConfigs", [...overlay.relateConfigs, { ...structuredClone(AUTO_LOSS_RELATE), id: `relate-loss-${n}` }]);
+              }}>Add Auto loss policy</button>
               <button className="rounded border px-3 py-2 text-sm" disabled={overlay.relateConfigs.length >= 12} onClick={() => {
                 let n = 1; while (overlay.relateConfigs.some(c => c.id === `relate-${n}`)) n++;
                 patch("relateConfigs", [...overlay.relateConfigs, { ...structuredClone(DEFAULT_RELATE_CONFIG), id: `relate-${n}` }]);
@@ -2179,6 +2205,9 @@ function SettingsPage() {
 
           {section === "axes" && (
             <Card title="Coordination · rearrangements · thresholds" hint="CTS Main-stage axes live on pulse">
+              <Num label="Axis recovery volume ratio" value={overlay.axisRecoveryRatio} min={1} max={1.5} step={.05}
+                hint="After one or two losses, requires qualified Core and PF above 1.20 over 20 closes. Three losses reduce size to half. Set 1 to disable."
+                onChange={v => patch("axisRecoveryRatio", v)} />
               <div className="space-y-2">
                 <LiveAxis
                   name="Previous"
@@ -2480,7 +2509,7 @@ function SettingsPage() {
                 <Num label="Cycle s" value={overlay.scanS} min={0.2} max={8} step={0.05} onChange={(v) => patch("scanS", v)} />
                 <Num label="Cooldown s" value={overlay.cooldownS} min={0} max={60} step={1} onChange={(v) => patch("cooldownS", v)} />
                 <Num label="Stagger s" value={overlay.staggerS} min={0.05} max={5} step={0.01} onChange={(v) => patch("staggerS", v)} />
-                <Num label="Max hold s" value={overlay.timeStopS} min={60} max={21600} step={60} hint="hard cap 6h" onChange={(v) => patch("timeStopS", v)} />
+                <Num label="Max hold s" value={overlay.timeStopS} min={300} max={21600} step={60} hint="hard cap 6h" onChange={(v) => patch("timeStopS", v)} />
                 <Num label="Scratch s" value={overlay.scratchS} min={20} max={1800} step={5} onChange={(v) => patch("scratchS", v)} />
                 <Num label="Scratch min %" value={overlay.scratchMinPct} min={0.05} max={1} step={0.01} onChange={(v) => patch("scratchMinPct", v)} />
               </Grid>
@@ -2489,6 +2518,11 @@ function SettingsPage() {
 
           {section === "symbols" && (
             <Card title="Symbols" hint={`Default rank · max leverage then Volatility 1H · cap ${MAX_SYMBOLS > 0 ? MAX_SYMBOLS : "unlimited"}`}>
+              <div className="mb-4 text-sm">
+                <Toggle label="Forced · prioritize in dynamic scan" on={(overlay.forcedSymbols ?? DEFAULT_FORCED_SYMBOLS).length > 0}
+                  onChange={on => patch("forcedSymbols", on ? [...DEFAULT_FORCED_SYMBOLS] : [])} />
+                <p className="mt-1 text-xs opacity-70">{(overlay.forcedSymbols ?? DEFAULT_FORCED_SYMBOLS).join(", ")} · Open positions take priority. Only listed contracts count toward the cap. Entry checks still apply.</p>
+              </div>
               <Toggle
                 label="All USDT-M swaps"
                 on={overlay.symbolsAll || overlay.symbols.includes("*") || overlay.symbols.includes("ALL")}
@@ -2601,16 +2635,17 @@ function StepPfTable({ overlay, stats }: { overlay: PulseOverlay; stats: LiveSta
   return (
     <details className="col-span-full rounded-lg border border-border bg-bg2 px-3 py-2" data-testid="step-pf-table">
       <summary className="cursor-pointer font-mono text-xs text-muted">
-        Shared PF by TP step and direction (0.2–5.0%) · targets above 3.5% use the final Auto bucket
+        Shared PF by TP step and direction (0.1–5.0%) · targets above 3.5% use the final Auto bucket
       </summary>
-      <p className="mt-2 text-xs text-muted">Each direction keeps its own learned evidence. A range override replaces Auto; config-specific step and SL-ratio overrides take precedence within their own lanes.</p>
+      <p className="mt-2 text-xs text-muted">Each direction keeps its own learned evidence. This shared table shows range overrides before pooled Auto. Independent Sets use their own learned PF first, then their configured fallback.</p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left font-mono text-xs">
           <thead className="text-muted">
             <tr>
               <th className="py-1">TP</th>
               <th>Direction</th>
-              <th>Manual</th>
+              <th>Static</th>
+              <th>Fallback</th>
               <th>Auto</th>
               <th>Used</th>
               <th>Source</th>
@@ -2621,12 +2656,13 @@ function StepPfTable({ overlay, stats }: { overlay: PulseOverlay; stats: LiveSta
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ step, tp, side, manual, used, source, evidence: r }) => {
+            {rows.map(({ step, tp, side, manual, fallback, used, source, evidence: r }) => {
               return (
                 <tr key={`${step}:${side}`} className="border-t border-border">
                   <td className="py-0.5">{tp.toFixed(1)}%</td>
                   <td>{side > 0 ? "Long" : side < 0 ? "Short" : "Both"}</td>
-                  <td>{manual.toFixed(2)}</td>
+                  <td>{manual.toFixed(3)}</td>
+                  <td>{fallback.toFixed(3)}</td>
                   <td>{r?.auto != null ? r.auto.toFixed(2) : "–"}</td>
                   <td>{used.toFixed(3)}</td>
                   <td>{source}</td>
@@ -2750,38 +2786,30 @@ function PfWindowControls({
         onChange={(v) => patch("setScratchEnabled", v)}
       />
       <Toggle
-        label={overlay.stageLastN.enabled ? "Auto PF · independent Stage and Last-N windows" : "Auto: learn the best floor for every step 0.2–3.5%"}
+        label={overlay.stageLastN.enabled ? "Auto PF · independent Stage and Last-N windows" : "Auto: learn the best floor for every step 0.1–3.5%"}
         on={byStep && overlay.minPfStepAuto !== false}
         onChange={(v) => patch("minPfStepAuto", v)}
       />
       <Slider
-        label="Min PF ratio 1–10 (0 = off)"
-        value={overlay.minPfRatio}
-        min={0}
-        max={PF_RATIO_MAX}
-        step={1}
-        hint={overlay.minPfRatio
-          ? `Floors Base / Main / Real / Exec: ${[1, 5, 10, 18].map((k) => `step ${k} ${stageFloors(ratioFloor(k * TP_UNIT_PCT, overlay.minPfRatio), overlay.minPfStageIncrease).map((f) => f.toFixed(2)).join(" / ")}`).join(" · ")}. Lower = more orders at a lower PF, higher = fewer orders at a higher PF; it steers Auto the same way`
-          : `PF value against order amount. Off: the ratio below applies. Suggested ${PF_RATIO_DEFAULT}`}
-        onChange={(v) => patch("minPfRatio", minPfRatio(v))}
+        label="Static Minimal PF Ratio"
+        value={overlay.staticMinimalPfRatio}
+        min={1} max={10} step={0.2}
+        hint={`Base PF = 1 + TP% × ratio / 10. Before limits: ${[1, 2, 5, 10, 20, 50].map(k => `TP ${k} → ${ratioFloor(k * TP_UNIT_PCT, overlay.staticMinimalPfRatio).toFixed(3)}`).join(" · ")}`}
+        onChange={v => patch("staticMinimalPfRatio", staticMinimalPfRatio(v))}
       />
-      {overlay.minPfRatio > 0 && <Slider
+      <Slider
+        label="Auto minimal PF Ratio"
+        value={overlay.minPfRatio}
+        min={0} max={PF_RATIO_MAX} step={1}
+        hint={overlay.minPfRatio ? `Higher ratios favor PF over order count. Admitted share exponent ${((10-overlay.minPfRatio)/10).toFixed(1)}. Default ${PF_RATIO_DEFAULT}.` : "Use the custom order weight below."}
+        onChange={v => patch("minPfRatio", minPfRatio(v))}
+      />
+      <Slider
         label="Min PF: rise per stage (× 10 %)"
         value={overlay.minPfStageIncrease}
-        min={0}
-        max={10}
-        step={0.1}
-        hint="Main, Real and Exec each ask this much more above 1 than the stage before (1 = 10 %)"
-        onChange={(v) => patch("minPfStageIncrease", Math.max(0, Math.min(10, Math.round(v * 10) / 10)))}
-      />}
-      <Slider
-        label="Manual: ratio (floor = 1 + TP% × ratio)"
-        value={overlay.minPfStepRatio}
-        min={STEP_PF_RATIO_MIN}
-        max={STEP_PF_RATIO_MAX}
-        step={STEP_PF_RATIO_STEP}
-        hint={`0.2% → ${manualStepPf(0.2, overlay.minPfStepRatio).toFixed(2)} · 1.0% → ${manualStepPf(1, overlay.minPfStepRatio).toFixed(2)} · 3.5% → ${manualStepPf(3.5, overlay.minPfStepRatio).toFixed(2)}. A TP between two grid values uses the lower one. Default ${STEP_PF_RATIO_DEFAULT}; also the fallback of Auto`}
-        onChange={(v) => patch("minPfStepRatio", stepPfRatio(v))}
+        min={0} max={10} step={0.1}
+        hint={`TP 2 before limits · Base / Main / Real / Exec: ${stageFloors(ratioFloor(.2, overlay.staticMinimalPfRatio), overlay.minPfStageIncrease).map(f=>f.toFixed(4)).join(" / ")}`}
+        onChange={v => patch("minPfStageIncrease", Math.max(0, Math.min(10, Math.round(v * 10) / 10)))}
       />
       <Slider
         label="Auto: last N orders selected on"
@@ -2827,7 +2855,7 @@ function PfWindowControls({
         hint="each Set fits its own floor once it has its minimal samples, then pauses until this many new closed samples exist (fewer fits, same causal rule)"
         onChange={(v) => patch("minPfSetAutoEvery", v)}
       />
-      <Slider
+      {overlay.minPfRatio === 0 && <Slider
         label="Auto: relation factor PF vs orders"
         value={overlay.minPfAutoOrdersFactor ?? 0}
         min={0}
@@ -2835,7 +2863,7 @@ function PfWindowControls({
         step={0.05}
         hint={overlay.stageLastN.enabled ? "Higher values favour candidates that keep more of the Set's own observations. At 0, Auto scores the weaker of the two historical periods." : "0 selects the lowest floor within the tolerance of the best PF. Higher values favour more orders."}
         onChange={(v) => patch("minPfAutoOrdersFactor", Math.max(0, Math.min(3, Math.round(v * 100) / 100)))}
-      />
+      />}
       <Slider
         label="Auto: tolerance to the best PF (%)"
         value={overlay.minPfStepAutoTol}
@@ -2888,7 +2916,7 @@ function PfWindowControls({
           ["Micro", "minPfMicro", "minPfMicroN"],
           ["Minimal", "minPfMinimal", "minPfMinimalN"],
           ["Short", "minPfShort", "minPfShortN"],
-          ["Normal", "minPfMedium", "minPfMediumN"],
+          ["Medium", "minPfMedium", "minPfMediumN"],
         ] as const
       ).map(([name, pfKey, nKey]) => (
         <div key={pfKey} className="contents">
@@ -3086,7 +3114,7 @@ function IndicationConfigEditor({
               </select>
             </label>
             <CsvField label="Hold limit (minutes)" value={e.holdMinutes === undefined ? "" : String(e.holdMinutes)}
-              hint="1–720, blank uses the Set's hold settings" onCommit={(text) => set(i, { holdMinutes: Number(text) })} />
+              hint="5–720, blank uses the Set's hold settings" onCommit={(text) => set(i, { holdMinutes: Number(text) })} />
             <CsvField label="Relations" value={e.relations.join(", ")} hint="empty = none; trend T5 / B15 / M30; RSI regime RS5 / rs5 (dip); drawdown DR240 / dr240; recovery RC240 / rc240; VWAP VW240 / vw240; past PR480 / YD1440; average MA60 / ma60; I inverts. Upper case with the direction, lower case against it." onCommit={(t) => set(i, { relations: t.split(",").map((x) => x.trim()) })} />
             <CsvField label="SL ratios" value={e.slRatios.join(", ")} hint="0.25–3.5" onCommit={(t) => set(i, { slRatios: t.split(/[,;\s]+/).map(Number) })} />
             <Slider label="TP step from" value={e.stepMin} min={TP_STEP_MIN} max={TP_STEP_MAX} step={1} hint={`${tpPctOfStep(e.stepMin).toFixed(1)}%`} onChange={(v) => set(i, { stepMin: v, stepMax: Math.max(v, e.stepMax) })} />
@@ -3154,7 +3182,7 @@ function IndicationConfigEditor({
   );
 }
 
-type RoundsAutoRow = { set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
+type RoundsAutoRow = { waiting?: boolean; effectiveLevel?: number; symbol?: string; set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
 
 /** The live Auto verdict of every block count (execution.blockRounds.auto from the engine): which counts raise now, on what evidence. */
 function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
@@ -3167,26 +3195,28 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
       <table className="w-full min-w-[740px] text-left text-sm">
         <thead className="font-mono text-[11px] text-muted">
           <tr>
-            <th className="pb-2 font-medium">Set / lane / side</th>
+            <th className="pb-2 font-medium">Symbol / Set / lane / side</th>
             <th className="pb-2 font-medium">Relation / group</th>
             <th className="pb-2 font-medium">Count</th>
             <th className="pb-2 font-medium">Results</th>
             <th className="pb-2 font-medium">PF of its raises</th>
             <th className="pb-2 font-medium">Decided by</th>
-            <th className="pb-2 font-medium">Raises now</th>
+            <th className="pb-2 font-medium">Eligible</th>
+            <th className="pb-2 font-medium">Block status</th>
             <th className="pb-2 font-medium">Ratio</th>
           </tr>
         </thead>
         <tbody>
           {raw.map((r) => (
-            <tr key={JSON.stringify([r.set, r.lane, r.side, r.policy, r.relation, r.key, r.count])} className="border-t border-border font-mono tabular-nums">
-              <td className="py-1">{r.set ?? "legacy scope"} / {r.lane ?? "—"} / {r.side ?? "—"}</td>
+            <tr key={JSON.stringify([r.symbol, r.set, r.lane, r.side, r.policy, r.relation, r.key, r.count])} className="border-t border-border font-mono tabular-nums">
+              <td className="py-1">{r.symbol ?? "—"} / {r.set ?? "legacy scope"} / {r.lane ?? "—"} / {r.side ?? "—"}</td>
               <td className="py-1">{r.relation} / {r.key ?? "—"}</td>
               <td className="py-1">{r.count}</td>
               <td className="py-1">{r.results}</td>
               <td className="py-1">{r.results && r.pf != null ? r.pf.toFixed(3) : "—"}</td>
               <td className="py-1">{r.source}</td>
               <td className={`py-1 ${r.raises ? "text-fg" : "text-muted"}`}>{r.raises ? "yes" : "no"}</td>
+              <td className="py-1">{r.waiting ? "Waiting for closes" : r.effectiveLevel == null ? "—" : r.raises && r.effectiveLevel > 0 && r.ratio > 0 ? `Level ${r.effectiveLevel}` : "Base volume"}</td>
               <td className="py-1">{r.ratio.toFixed(2)}</td>
             </tr>
           ))}

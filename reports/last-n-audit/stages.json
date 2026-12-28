@@ -1,0 +1,1187 @@
+{
+  "sets": 256,
+  "support": {
+    "reference/short5": {
+      "reached": 1122,
+      "full": 744,
+      "passed": 330,
+      "setsReached": 80,
+      "setsFull": 48,
+      "setsPassed": 36,
+      "maxPrior": 64
+    },
+    "reference/short10": {
+      "reached": 1122,
+      "full": 501,
+      "passed": 211,
+      "setsReached": 80,
+      "setsFull": 30,
+      "setsPassed": 25,
+      "maxPrior": 64
+    },
+    "reference/short15": {
+      "reached": 1122,
+      "full": 309,
+      "passed": 117,
+      "setsReached": 80,
+      "setsFull": 17,
+      "setsPassed": 13,
+      "maxPrior": 64
+    },
+    "reference/short20": {
+      "reached": 1122,
+      "full": 200,
+      "passed": 89,
+      "setsReached": 80,
+      "setsFull": 9,
+      "setsPassed": 7,
+      "maxPrior": 64
+    },
+    "reference/long10": {
+      "reached": 1122,
+      "full": 501,
+      "passed": 211,
+      "setsReached": 80,
+      "setsFull": 30,
+      "setsPassed": 25,
+      "maxPrior": 64
+    },
+    "cost2bp/short5": {
+      "reached": 529,
+      "full": 282,
+      "passed": 130,
+      "setsReached": 55,
+      "setsFull": 28,
+      "setsPassed": 22,
+      "maxPrior": 41
+    },
+    "cost2bp/short10": {
+      "reached": 529,
+      "full": 135,
+      "passed": 65,
+      "setsReached": 55,
+      "setsFull": 16,
+      "setsPassed": 13,
+      "maxPrior": 41
+    },
+    "cost2bp/short15": {
+      "reached": 529,
+      "full": 73,
+      "passed": 31,
+      "setsReached": 55,
+      "setsFull": 5,
+      "setsPassed": 4,
+      "maxPrior": 41
+    },
+    "cost2bp/short20": {
+      "reached": 529,
+      "full": 41,
+      "passed": 16,
+      "setsReached": 55,
+      "setsFull": 4,
+      "setsPassed": 3,
+      "maxPrior": 41
+    },
+    "cost2bp/long10": {
+      "reached": 529,
+      "full": 135,
+      "passed": 65,
+      "setsReached": 55,
+      "setsFull": 16,
+      "setsPassed": 13,
+      "maxPrior": 41
+    },
+    "halves/short5": {
+      "reached": 406,
+      "full": 215,
+      "passed": 127,
+      "setsReached": 46,
+      "setsFull": 20,
+      "setsPassed": 17,
+      "maxPrior": 34
+    },
+    "halves/short10": {
+      "reached": 406,
+      "full": 113,
+      "passed": 84,
+      "setsReached": 46,
+      "setsFull": 13,
+      "setsPassed": 12,
+      "maxPrior": 34
+    },
+    "halves/short15": {
+      "reached": 406,
+      "full": 65,
+      "passed": 40,
+      "setsReached": 46,
+      "setsFull": 5,
+      "setsPassed": 5,
+      "maxPrior": 34
+    },
+    "halves/short20": {
+      "reached": 406,
+      "full": 42,
+      "passed": 24,
+      "setsReached": 46,
+      "setsFull": 4,
+      "setsPassed": 4,
+      "maxPrior": 34
+    },
+    "halves/long10": {
+      "reached": 406,
+      "full": 113,
+      "passed": 84,
+      "setsReached": 46,
+      "setsFull": 13,
+      "setsPassed": 12,
+      "maxPrior": 34
+    },
+    "combined/short5": {
+      "reached": 188,
+      "full": 95,
+      "passed": 66,
+      "setsReached": 20,
+      "setsFull": 9,
+      "setsPassed": 9,
+      "maxPrior": 29
+    },
+    "combined/short10": {
+      "reached": 188,
+      "full": 50,
+      "passed": 36,
+      "setsReached": 20,
+      "setsFull": 8,
+      "setsPassed": 8,
+      "maxPrior": 29
+    },
+    "combined/short15": {
+      "reached": 188,
+      "full": 24,
+      "passed": 15,
+      "setsReached": 20,
+      "setsFull": 2,
+      "setsPassed": 2,
+      "maxPrior": 29
+    },
+    "combined/short20": {
+      "reached": 188,
+      "full": 12,
+      "passed": 10,
+      "setsReached": 20,
+      "setsFull": 2,
+      "setsPassed": 1,
+      "maxPrior": 29
+    },
+    "combined/long10": {
+      "reached": 188,
+      "full": 50,
+      "passed": 36,
+      "setsReached": 20,
+      "setsFull": 8,
+      "setsPassed": 8,
+      "maxPrior": 29
+    }
+  },
+  "results": {
+    "reference/short5": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 6743,
+        "pf": 0.5287426285390124,
+        "net": -7.4622718762419655,
+        "positive": 120,
+        "negative": 606,
+        "hourlyDD": 7.462271876242129
+      },
+      "real": {
+        "n": 1122,
+        "pf": 0.6521363150020315,
+        "net": -0.9808085809682141,
+        "positive": 63,
+        "negative": 163,
+        "hourlyDD": 0.9808085809682119
+      },
+      "exec": {
+        "n": 330,
+        "pf": 0.5528555460494048,
+        "net": -0.41813500965999995,
+        "positive": 22,
+        "negative": 73,
+        "hourlyDD": 0.4181350096600016
+      },
+      "end": {
+        "n": 52,
+        "pf": 0.40803002438276637,
+        "net": -0.11095852412442922,
+        "positive": 2,
+        "negative": 16,
+        "hourlyDD": 0.11095852412442916
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "reference/short10": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 6743,
+        "pf": 0.5287426285390124,
+        "net": -7.4622718762419655,
+        "positive": 120,
+        "negative": 606,
+        "hourlyDD": 7.462271876242129
+      },
+      "real": {
+        "n": 1122,
+        "pf": 0.6521363150020315,
+        "net": -0.9808085809682141,
+        "positive": 63,
+        "negative": 163,
+        "hourlyDD": 0.9808085809682119
+      },
+      "exec": {
+        "n": 211,
+        "pf": 0.5860086953666226,
+        "net": -0.24291454248461314,
+        "positive": 14,
+        "negative": 44,
+        "hourlyDD": 0.2535623145634688
+      },
+      "end": {
+        "n": 36,
+        "pf": 0.5014046256682342,
+        "net": -0.06054565817860311,
+        "positive": 1,
+        "negative": 9,
+        "hourlyDD": 0.06492082783681803
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "reference/short15": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 6743,
+        "pf": 0.5287426285390124,
+        "net": -7.4622718762419655,
+        "positive": 120,
+        "negative": 606,
+        "hourlyDD": 7.462271876242129
+      },
+      "real": {
+        "n": 1122,
+        "pf": 0.6521363150020315,
+        "net": -0.9808085809682141,
+        "positive": 63,
+        "negative": 163,
+        "hourlyDD": 0.9808085809682119
+      },
+      "exec": {
+        "n": 117,
+        "pf": 0.5793948695007155,
+        "net": -0.14300200229578394,
+        "positive": 7,
+        "negative": 27,
+        "hourlyDD": 0.15409710664606308
+      },
+      "end": {
+        "n": 17,
+        "pf": 0.5716082841304696,
+        "net": -0.026980192903892558,
+        "positive": 1,
+        "negative": 5,
+        "hourlyDD": 0.034980192903892565
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "reference/short20": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 6743,
+        "pf": 0.5287426285390124,
+        "net": -7.4622718762419655,
+        "positive": 120,
+        "negative": 606,
+        "hourlyDD": 7.462271876242129
+      },
+      "real": {
+        "n": 1122,
+        "pf": 0.6521363150020315,
+        "net": -0.9808085809682141,
+        "positive": 63,
+        "negative": 163,
+        "hourlyDD": 0.9808085809682119
+      },
+      "exec": {
+        "n": 89,
+        "pf": 0.6442202164768173,
+        "net": -0.09027859632721505,
+        "positive": 6,
+        "negative": 21,
+        "hourlyDD": 0.09815376598542995
+      },
+      "end": {
+        "n": 14,
+        "pf": 0.6274509803921569,
+        "net": -0.019000000000000003,
+        "positive": 1,
+        "negative": 2,
+        "hourlyDD": 0.019000000000000003
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "reference/long10": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 6743,
+        "pf": 0.5287426285390124,
+        "net": -7.4622718762419655,
+        "positive": 120,
+        "negative": 606,
+        "hourlyDD": 7.462271876242129
+      },
+      "real": {
+        "n": 1122,
+        "pf": 0.6521363150020315,
+        "net": -0.9808085809682141,
+        "positive": 63,
+        "negative": 163,
+        "hourlyDD": 0.9808085809682119
+      },
+      "exec": {
+        "n": 211,
+        "pf": 0.5860086953666226,
+        "net": -0.24291454248461314,
+        "positive": 14,
+        "negative": 44,
+        "hourlyDD": 0.2535623145634688
+      },
+      "end": {
+        "n": 36,
+        "pf": 0.5014046256682342,
+        "net": -0.06054565817860311,
+        "positive": 1,
+        "negative": 9,
+        "hourlyDD": 0.06492082783681803
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "cost2bp/short5": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 3643,
+        "pf": 0.5639015165210739,
+        "net": -3.768033694841378,
+        "positive": 88,
+        "negative": 404,
+        "hourlyDD": 3.7680336948414728
+      },
+      "real": {
+        "n": 529,
+        "pf": 0.6853891319357215,
+        "net": -0.4033201315100452,
+        "positive": 33,
+        "negative": 79,
+        "hourlyDD": 0.4033201315100516
+      },
+      "exec": {
+        "n": 130,
+        "pf": 0.4872456789935245,
+        "net": -0.20312698392334175,
+        "positive": 6,
+        "negative": 33,
+        "hourlyDD": 0.20312698392334166
+      },
+      "end": {
+        "n": 10,
+        "pf": 0.17481059397367632,
+        "net": -0.03776381681538518,
+        "positive": 0,
+        "negative": 5,
+        "hourlyDD": 0.03776381681538518
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "cost2bp/short10": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 3643,
+        "pf": 0.5639015165210739,
+        "net": -3.768033694841378,
+        "positive": 88,
+        "negative": 404,
+        "hourlyDD": 3.7680336948414728
+      },
+      "real": {
+        "n": 529,
+        "pf": 0.6853891319357215,
+        "net": -0.4033201315100452,
+        "positive": 33,
+        "negative": 79,
+        "hourlyDD": 0.4033201315100516
+      },
+      "exec": {
+        "n": 65,
+        "pf": 0.675590059798608,
+        "net": -0.057568423991821965,
+        "positive": 5,
+        "negative": 12,
+        "hourlyDD": 0.0749891193990088
+      },
+      "end": {
+        "n": 12,
+        "pf": 0.9538461538461538,
+        "net": -0.0015000000000000013,
+        "positive": 2,
+        "negative": 3,
+        "hourlyDD": 0.0155
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "cost2bp/short15": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 3643,
+        "pf": 0.5639015165210739,
+        "net": -3.768033694841378,
+        "positive": 88,
+        "negative": 404,
+        "hourlyDD": 3.7680336948414728
+      },
+      "real": {
+        "n": 529,
+        "pf": 0.6853891319357215,
+        "net": -0.4033201315100452,
+        "positive": 33,
+        "negative": 79,
+        "hourlyDD": 0.4033201315100516
+      },
+      "exec": {
+        "n": 31,
+        "pf": 0.663340599321246,
+        "net": -0.029436228175009488,
+        "positive": 2,
+        "negative": 6,
+        "hourlyDD": 0.040311397833224426
+      },
+      "end": {
+        "n": 5,
+        "pf": 0.3555555555555555,
+        "net": -0.014500000000000002,
+        "positive": 0,
+        "negative": 3,
+        "hourlyDD": 0.014500000000000002
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "cost2bp/short20": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 3643,
+        "pf": 0.5639015165210739,
+        "net": -3.768033694841378,
+        "positive": 88,
+        "negative": 404,
+        "hourlyDD": 3.7680336948414728
+      },
+      "real": {
+        "n": 529,
+        "pf": 0.6853891319357215,
+        "net": -0.4033201315100452,
+        "positive": 33,
+        "negative": 79,
+        "hourlyDD": 0.4033201315100516
+      },
+      "exec": {
+        "n": 16,
+        "pf": 0.5348153632207143,
+        "net": -0.026963929482718564,
+        "positive": 1,
+        "negative": 6,
+        "hourlyDD": 0.028500000000000004
+      },
+      "end": {
+        "n": 1,
+        "pf": 0.0,
+        "net": -0.0085,
+        "positive": 0,
+        "negative": 1,
+        "hourlyDD": 0.0085
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "cost2bp/long10": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 3643,
+        "pf": 0.5639015165210739,
+        "net": -3.768033694841378,
+        "positive": 88,
+        "negative": 404,
+        "hourlyDD": 3.7680336948414728
+      },
+      "real": {
+        "n": 529,
+        "pf": 0.6853891319357215,
+        "net": -0.4033201315100452,
+        "positive": 33,
+        "negative": 79,
+        "hourlyDD": 0.4033201315100516
+      },
+      "exec": {
+        "n": 65,
+        "pf": 0.675590059798608,
+        "net": -0.057568423991821965,
+        "positive": 5,
+        "negative": 12,
+        "hourlyDD": 0.0749891193990088
+      },
+      "end": {
+        "n": 12,
+        "pf": 0.9538461538461538,
+        "net": -0.0015000000000000013,
+        "positive": 2,
+        "negative": 3,
+        "hourlyDD": 0.0155
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "halves/short5": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 2747,
+        "pf": 0.5660051648739515,
+        "net": -2.7554828098545228,
+        "positive": 130,
+        "negative": 364,
+        "hourlyDD": 2.7554828098545725
+      },
+      "real": {
+        "n": 406,
+        "pf": 0.685068208440948,
+        "net": -0.31533963324757663,
+        "positive": 32,
+        "negative": 80,
+        "hourlyDD": 0.31533963324757863
+      },
+      "exec": {
+        "n": 127,
+        "pf": 0.7548460783535447,
+        "net": -0.07379107796500015,
+        "positive": 13,
+        "negative": 24,
+        "hourlyDD": 0.0941623035637055
+      },
+      "end": {
+        "n": 16,
+        "pf": 0.3762596986530992,
+        "net": -0.03978573120085157,
+        "positive": 1,
+        "negative": 6,
+        "hourlyDD": 0.046000000000000006
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "halves/short10": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 2747,
+        "pf": 0.5660051648739515,
+        "net": -2.7554828098545228,
+        "positive": 130,
+        "negative": 364,
+        "hourlyDD": 2.7554828098545725
+      },
+      "real": {
+        "n": 406,
+        "pf": 0.685068208440948,
+        "net": -0.31533963324757663,
+        "positive": 32,
+        "negative": 80,
+        "hourlyDD": 0.31533963324757863
+      },
+      "exec": {
+        "n": 84,
+        "pf": 0.6184588823700966,
+        "net": -0.09119972228227222,
+        "positive": 9,
+        "negative": 21,
+        "hourlyDD": 0.11691399108142064
+      },
+      "end": {
+        "n": 11,
+        "pf": 0.6767439578768367,
+        "net": -0.011463929482718564,
+        "positive": 1,
+        "negative": 2,
+        "hourlyDD": 0.018000000000000002
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "halves/short15": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 2747,
+        "pf": 0.5660051648739515,
+        "net": -2.7554828098545228,
+        "positive": 130,
+        "negative": 364,
+        "hourlyDD": 2.7554828098545725
+      },
+      "real": {
+        "n": 406,
+        "pf": 0.685068208440948,
+        "net": -0.31533963324757663,
+        "positive": 32,
+        "negative": 80,
+        "hourlyDD": 0.31533963324757863
+      },
+      "exec": {
+        "n": 40,
+        "pf": 0.6836858091855855,
+        "net": -0.03840079388055542,
+        "positive": 4,
+        "negative": 12,
+        "hourlyDD": 0.051615062679703866
+      },
+      "end": {
+        "n": 4,
+        "pf": 0.47058823529411764,
+        "net": -0.009000000000000001,
+        "positive": 0,
+        "negative": 2,
+        "hourlyDD": 0.009000000000000001
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "halves/short20": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 2747,
+        "pf": 0.5660051648739515,
+        "net": -2.7554828098545228,
+        "positive": 130,
+        "negative": 364,
+        "hourlyDD": 2.7554828098545725
+      },
+      "real": {
+        "n": 406,
+        "pf": 0.685068208440948,
+        "net": -0.31533963324757663,
+        "positive": 32,
+        "negative": 80,
+        "hourlyDD": 0.31533963324757863
+      },
+      "exec": {
+        "n": 24,
+        "pf": 0.3617556369849302,
+        "net": -0.07057187756183134,
+        "positive": 3,
+        "negative": 8,
+        "hourlyDD": 0.07457187756183131
+      },
+      "end": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "halves/long10": {
+      "base": {
+        "n": 56298,
+        "pf": 0.4505354098372486,
+        "net": -62.924262869189334,
+        "positive": 46,
+        "negative": 959,
+        "hourlyDD": 62.92426286918619
+      },
+      "main": {
+        "n": 2747,
+        "pf": 0.5660051648739515,
+        "net": -2.7554828098545228,
+        "positive": 130,
+        "negative": 364,
+        "hourlyDD": 2.7554828098545725
+      },
+      "real": {
+        "n": 406,
+        "pf": 0.685068208440948,
+        "net": -0.31533963324757663,
+        "positive": 32,
+        "negative": 80,
+        "hourlyDD": 0.31533963324757863
+      },
+      "exec": {
+        "n": 84,
+        "pf": 0.6184588823700966,
+        "net": -0.09119972228227222,
+        "positive": 9,
+        "negative": 21,
+        "hourlyDD": 0.11691399108142064
+      },
+      "end": {
+        "n": 11,
+        "pf": 0.6767439578768367,
+        "net": -0.011463929482718564,
+        "positive": 1,
+        "negative": 2,
+        "hourlyDD": 0.018000000000000002
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "combined/short5": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 1579,
+        "pf": 0.5608769950808231,
+        "net": -1.7031028813545883,
+        "positive": 81,
+        "negative": 258,
+        "hourlyDD": 1.7031028813545719
+      },
+      "real": {
+        "n": 188,
+        "pf": 0.802818144260156,
+        "net": -0.08502322647595428,
+        "positive": 17,
+        "negative": 31,
+        "hourlyDD": 0.12359103338749367
+      },
+      "exec": {
+        "n": 66,
+        "pf": 0.8771574651851215,
+        "net": -0.01849066327671825,
+        "positive": 6,
+        "negative": 11,
+        "hourlyDD": 0.039829762417651765
+      },
+      "end": {
+        "n": 9,
+        "pf": 1.6470588235294117,
+        "net": 0.011,
+        "positive": 1,
+        "negative": 1,
+        "hourlyDD": 0.0045000000000000005
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "combined/short10": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 1579,
+        "pf": 0.5608769950808231,
+        "net": -1.7031028813545883,
+        "positive": 81,
+        "negative": 258,
+        "hourlyDD": 1.7031028813545719
+      },
+      "real": {
+        "n": 188,
+        "pf": 0.802818144260156,
+        "net": -0.08502322647595428,
+        "positive": 17,
+        "negative": 31,
+        "hourlyDD": 0.12359103338749367
+      },
+      "exec": {
+        "n": 36,
+        "pf": 0.6511910831571716,
+        "net": -0.034817091605217204,
+        "positive": 3,
+        "negative": 9,
+        "hourlyDD": 0.049156190746150706
+      },
+      "end": {
+        "n": 7,
+        "pf": 0.6274509803921569,
+        "net": -0.009500000000000001,
+        "positive": 1,
+        "negative": 1,
+        "hourlyDD": 0.013000000000000001
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "combined/short15": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 1579,
+        "pf": 0.5608769950808231,
+        "net": -1.7031028813545883,
+        "positive": 81,
+        "negative": 258,
+        "hourlyDD": 1.7031028813545719
+      },
+      "real": {
+        "n": 188,
+        "pf": 0.802818144260156,
+        "net": -0.08502322647595428,
+        "positive": 17,
+        "negative": 31,
+        "hourlyDD": 0.12359103338749367
+      },
+      "exec": {
+        "n": 15,
+        "pf": 1.0825892857142878,
+        "net": 0.0030515463917526464,
+        "positive": 2,
+        "negative": 3,
+        "hourlyDD": 0.013000000000000001
+      },
+      "end": {
+        "n": 6,
+        "pf": 0.47058823529411764,
+        "net": -0.013500000000000002,
+        "positive": 0,
+        "negative": 2,
+        "hourlyDD": 0.013500000000000002
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "combined/short20": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 1579,
+        "pf": 0.5608769950808231,
+        "net": -1.7031028813545883,
+        "positive": 81,
+        "negative": 258,
+        "hourlyDD": 1.7031028813545719
+      },
+      "real": {
+        "n": 188,
+        "pf": 0.802818144260156,
+        "net": -0.08502322647595428,
+        "positive": 17,
+        "negative": 31,
+        "hourlyDD": 0.12359103338749367
+      },
+      "exec": {
+        "n": 10,
+        "pf": 1.0980392156862744,
+        "net": 0.0024999999999999988,
+        "positive": 1,
+        "negative": 1,
+        "hourlyDD": 0.013000000000000001
+      },
+      "end": {
+        "n": 2,
+        "pf": 0.0,
+        "net": -0.017,
+        "positive": 0,
+        "negative": 1,
+        "hourlyDD": 0.017
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    },
+    "combined/long10": {
+      "base": {
+        "n": 37248,
+        "pf": 0.47177526005636755,
+        "net": -41.513215950163705,
+        "positive": 69,
+        "negative": 925,
+        "hourlyDD": 41.53071595016784
+      },
+      "main": {
+        "n": 1579,
+        "pf": 0.5608769950808231,
+        "net": -1.7031028813545883,
+        "positive": 81,
+        "negative": 258,
+        "hourlyDD": 1.7031028813545719
+      },
+      "real": {
+        "n": 188,
+        "pf": 0.802818144260156,
+        "net": -0.08502322647595428,
+        "positive": 17,
+        "negative": 31,
+        "hourlyDD": 0.12359103338749367
+      },
+      "exec": {
+        "n": 36,
+        "pf": 0.6511910831571716,
+        "net": -0.034817091605217204,
+        "positive": 3,
+        "negative": 9,
+        "hourlyDD": 0.049156190746150706
+      },
+      "end": {
+        "n": 7,
+        "pf": 0.6274509803921569,
+        "net": -0.009500000000000001,
+        "positive": 1,
+        "negative": 1,
+        "hourlyDD": 0.013000000000000001
+      },
+      "core": {
+        "n": 0,
+        "pf": null,
+        "net": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "hourlyDD": 0.0
+      }
+    }
+  }
+}

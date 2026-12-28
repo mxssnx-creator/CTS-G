@@ -1,0 +1,524 @@
+{
+  "Stable-03#": {
+    "minStep": 3,
+    "results": [
+      {
+        "tp": 0.0045000000000000005,
+        "step": 3,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 11268,
+            "pf": 0.9800645103674084,
+            "positive": 387,
+            "negative": 285
+          },
+          "net": {
+            "n": 11268,
+            "pf": 0.35970394891840934,
+            "positive": 46,
+            "negative": 626
+          },
+          "Base": {
+            "n": 926,
+            "pf": 0.3748936128911011,
+            "positive": 83,
+            "negative": 206
+          },
+          "Main": {
+            "n": 148,
+            "pf": 0.4148846421298114,
+            "positive": 26,
+            "negative": 45
+          },
+          "Real": {
+            "n": 18,
+            "pf": 0.5376745108483475,
+            "positive": 4,
+            "negative": 8
+          },
+          "Final": {
+            "n": 3,
+            "pf": 0.0,
+            "positive": 0,
+            "negative": 3
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.006,
+        "step": 4,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 10379,
+            "pf": 0.9892047197763393,
+            "positive": 392,
+            "negative": 280
+          },
+          "net": {
+            "n": 10379,
+            "pf": 0.38240782083021324,
+            "positive": 63,
+            "negative": 609
+          },
+          "Base": {
+            "n": 1028,
+            "pf": 0.43541393540891354,
+            "positive": 80,
+            "negative": 224
+          },
+          "Main": {
+            "n": 209,
+            "pf": 0.5292796711363051,
+            "positive": 37,
+            "negative": 57
+          },
+          "Real": {
+            "n": 53,
+            "pf": 0.4162095811335433,
+            "positive": 11,
+            "negative": 19
+          },
+          "Final": {
+            "n": 9,
+            "pf": 0.10596837294445231,
+            "positive": 2,
+            "negative": 5
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.0075,
+        "step": 5,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 9988,
+            "pf": 0.9822949180056897,
+            "positive": 392,
+            "negative": 280
+          },
+          "net": {
+            "n": 9988,
+            "pf": 0.38095668815153316,
+            "positive": 65,
+            "negative": 607
+          },
+          "Base": {
+            "n": 1105,
+            "pf": 0.48429099007243853,
+            "positive": 95,
+            "negative": 221
+          },
+          "Main": {
+            "n": 235,
+            "pf": 0.5006070450381197,
+            "positive": 36,
+            "negative": 71
+          },
+          "Real": {
+            "n": 59,
+            "pf": 0.4106374661956139,
+            "positive": 13,
+            "negative": 21
+          },
+          "Final": {
+            "n": 13,
+            "pf": 0.18202495234550578,
+            "positive": 2,
+            "negative": 7
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.0045,
+        "step": null,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 11268,
+            "pf": 0.9800645103674084,
+            "positive": 387,
+            "negative": 285
+          },
+          "net": {
+            "n": 11268,
+            "pf": 0.35970394891840934,
+            "positive": 46,
+            "negative": 626
+          },
+          "Base": {
+            "n": 926,
+            "pf": 0.3748936128911011,
+            "positive": 83,
+            "negative": 206
+          },
+          "Main": {
+            "n": 148,
+            "pf": 0.4148846421298114,
+            "positive": 26,
+            "negative": 45
+          },
+          "Real": {
+            "n": 18,
+            "pf": 0.5376745108483475,
+            "positive": 4,
+            "negative": 8
+          },
+          "Final": {
+            "n": 3,
+            "pf": 0.0,
+            "positive": 0,
+            "negative": 3
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      }
+    ]
+  },
+  "Stable-20, Stable-21, Stable-22": {
+    "minStep": 2,
+    "results": [
+      {
+        "tp": 0.0030000000000000005,
+        "step": 3,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 14140,
+            "pf": 0.9646638746985234,
+            "positive": 366,
+            "negative": 306
+          },
+          "net": {
+            "n": 14140,
+            "pf": 0.28671009324937025,
+            "positive": 30,
+            "negative": 642
+          },
+          "Base": {
+            "n": 605,
+            "pf": 0.3032707871488412,
+            "positive": 60,
+            "negative": 165
+          },
+          "Main": {
+            "n": 72,
+            "pf": 0.2991868819643295,
+            "positive": 10,
+            "negative": 30
+          },
+          "Real": {
+            "n": 7,
+            "pf": 0.33333333333334303,
+            "positive": 1,
+            "negative": 2
+          },
+          "Final": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.004,
+        "step": 4,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 11866,
+            "pf": 0.9796691966371569,
+            "positive": 392,
+            "negative": 280
+          },
+          "net": {
+            "n": 11866,
+            "pf": 0.34687195440446894,
+            "positive": 39,
+            "negative": 633
+          },
+          "Base": {
+            "n": 898,
+            "pf": 0.39070953539185727,
+            "positive": 82,
+            "negative": 195
+          },
+          "Main": {
+            "n": 172,
+            "pf": 0.4482848910215106,
+            "positive": 30,
+            "negative": 47
+          },
+          "Real": {
+            "n": 37,
+            "pf": 0.5037999171790548,
+            "positive": 9,
+            "negative": 12
+          },
+          "Final": {
+            "n": 3,
+            "pf": 0.0,
+            "positive": 0,
+            "negative": 2
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.005,
+        "step": 5,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 10868,
+            "pf": 0.978390179350691,
+            "positive": 387,
+            "negative": 285
+          },
+          "net": {
+            "n": 10868,
+            "pf": 0.3691556118218308,
+            "positive": 58,
+            "negative": 614
+          },
+          "Base": {
+            "n": 974,
+            "pf": 0.4322555494283596,
+            "positive": 80,
+            "negative": 211
+          },
+          "Main": {
+            "n": 185,
+            "pf": 0.49779721604659055,
+            "positive": 34,
+            "negative": 51
+          },
+          "Real": {
+            "n": 44,
+            "pf": 0.5441599684970514,
+            "positive": 9,
+            "negative": 17
+          },
+          "Final": {
+            "n": 13,
+            "pf": 0.22370466264063593,
+            "positive": 1,
+            "negative": 7
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      },
+      {
+        "tp": 0.0045,
+        "step": null,
+        "closedPerLane": {
+          "BCH-1": 0,
+          "BCH1": 0,
+          "BTC-1": 0,
+          "BTC1": 0,
+          "ETH-1": 0,
+          "ETH1": 0,
+          "XRP-1": 0,
+          "XRP1": 0
+        },
+        "stages": {
+          "gross": {
+            "n": 11268,
+            "pf": 0.9800645103674084,
+            "positive": 387,
+            "negative": 285
+          },
+          "net": {
+            "n": 11268,
+            "pf": 0.35970394891840934,
+            "positive": 46,
+            "negative": 626
+          },
+          "Base": {
+            "n": 926,
+            "pf": 0.3748936128911011,
+            "positive": 83,
+            "negative": 206
+          },
+          "Main": {
+            "n": 148,
+            "pf": 0.4148846421298114,
+            "positive": 26,
+            "negative": 45
+          },
+          "Real": {
+            "n": 18,
+            "pf": 0.5376745108483475,
+            "positive": 4,
+            "negative": 8
+          },
+          "Final": {
+            "n": 3,
+            "pf": 0.0,
+            "positive": 0,
+            "negative": 3
+          },
+          "End": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          },
+          "Core": {
+            "n": 0,
+            "pf": null,
+            "positive": 0,
+            "negative": 0
+          }
+        }
+      }
+    ]
+  }
+}

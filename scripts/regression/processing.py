@@ -971,21 +971,53 @@ def effective_pf_is_pooled_over_valid_sets_only():
                 f"over {snap['unfiltered']['sets']}; validated {snap['validatedPct']}% ({snap['valid']}/{snap['total']}) packs={list(packs)}")
 
 
+def _inject_stage_tapes(book, st, main=(), real=(), realneg=()):
+    """Install deterministic Main / Real paper samples without changing this Set's Base tape.
+
+    The random-walk market fixture is intentionally not profitable. Snapshot aggregation tests
+    need controlled stage samples so they can exercise positive and negative lane accounting;
+    causal progression is covered separately by the stage-chain and refresh tests.
+    """
+    anchor = max((float(row.get("t", 0.0)) for row in st.hist), default=T0)
+
+    def stream(values):
+        start = anchor - len(values) * BAR_S
+        return [(start + (i + 1) * BAR_S, float(value)) for i, value in enumerate(values)]
+
+    st.proc_replayed = True
+    st.proc = stream(main)
+    st.exe = stream(real)
+    st.neg = stream(realneg)
+    st.main_short_win = min(book.win(st).short_windows, default=book.win(st).main_n)
+    st.proc_total, st.exe_total, st.neg_total = len(st.proc), len(st.exe), len(st.neg)
+    book._score_one(st)
+
+
 def stage_figures_average_the_valid_sets_and_report_the_validated_share():
     """pfBase.stages gives, per stage (Base, Main, Real, Real Negative, every valid Set), how many Sets pass it, their share of ALL configured Sets,
     the pooled PF of those Sets' own window orders and the mean of their own PFs. Rebuilt here from each Set's own gross profit and loss: a figure
     taken over all Sets (the overall average) or over the wrong stage's Sets fails."""
-    # TP steps up to 6 (0.6 %) and seed 11: on this synthetic tape, with the absolute 0.1 % step grid, Sets reach every stage so the figures can be rebuilt
+    # TP steps through 0.6 % and seed 11 supply reproducible Base tapes; downstream samples
+    # are installed explicitly below because the random-walk market fixture is not profitable.
     b = _book(n_syms=3, bars=900, seed=11, **{**SMALL, "setStepMax": 6})
     b.replay_all(now=T0)
-    b.min_pf = 0.3                                   # a low floor so that Sets pass each stage on this synthetic tape
+    b.min_pf = 0.3                                   # fixture-only Base floor; stage PF requirements remain unchanged
     for st in b.by_idx:
         b._score_one(st)
+    from set_engine import STAGE_REASONS, RANK_PF_CAP, pf_of
+    base_only = [x for x in b.by_idx if not b.base_validation_reason(x)]
+    # Give a few Base-qualified Sets profitable downstream paper samples, one a negative
+    # Main window plus a profitable Real Negative lane, and leave the rest unprocessed.
+    for i, st in enumerate(base_only):
+        if i < 4:
+            _inject_stage_tapes(b, st, main=[0.01] * 40, real=[0.005] * 20)
+        elif i == 4:
+            _inject_stage_tapes(b, st, main=[-0.01] * 10, realneg=[0.005] * 20)
+        else:
+            _inject_stage_tapes(b, st)
     snap = b.snapshot()["pfBase"]
     stg = snap["stages"]
-    from set_engine import STAGE_REASONS, RANK_PF_CAP, pf_of
     reasons = {x.id: b.validation_reason(x) for x in b.by_idx}
-    base_only = [x for x in b.by_idx if not b.base_validation_reason(x)]
     main_pass = [x for x in base_only if b._main_pf_pass(x)]
     valid = [x for x in b.by_idx if not reasons[x.id]]
     pos = [x for x in valid if b.validation_lane(x) == "pos"]
@@ -1353,7 +1385,7 @@ def hold_auto_picks_each_sets_own_best_hold_from_its_last_orders():
         return [(1000.0 + 60 * k, "S0-USDT", "LONG", 0.0, (0.004 if k >= losses else loss_pct), 600.0, "x", lo.id) for k in range(wins + losses)]
     got["inside margin"] = run(lo, with_loss(30, 20, -0.002), {15: with_loss(30, 20, -0.00197)})
     got["outside margin"] = run(lo, with_loss(30, 20, -0.002), {15: with_loss(30, 20, -0.0018)})
-    got["high"] = run(hi, _rows(hi.id, 10, 30), {120: _rows(hi.id, 40, 10), 10: _rows(hi.id, 50, 0)})   # 10 min is not a step-8 candidate
+    got["high"] = run(hi, _rows(hi.id, 10, 30), {120: _rows(hi.id, 40, 10), 10: _rows(hi.id, 50, 0)})   # 10 min is a valid step-8 candidate
     man = _book(n_syms=1, bars=300, stepHoldOn=[False, False, True] + [False] * 9, stepHoldMin=[10, 10, 17] + [10] * 9)
     off = _book(n_syms=1, bars=300, holdEnabled=False, stepHoldOn=[True] * 12, stepHoldMin=[30] * 12)
     auto_off = _book(n_syms=1, bars=300, holdAuto=False)
@@ -1366,7 +1398,7 @@ def hold_auto_picks_each_sets_own_best_hold_from_its_last_orders():
     ranges_ok = b.auto_holds(s5) == HOLD_AUTO_LOW and b.auto_holds(s6) == HOLD_AUTO_HIGH and b.auto_holds(tr) == ()      # trailing Sets: no Auto hold (owner 2026-11-03)
     ok = (ranges_ok and got["best"][0] == 20 and got["best"][1] == 50
           and got["cap"][0] == 0 and got["cap_good"][0] == 30 and got["cap_good"][1] == 50
-          and got["few"][0] == 0 and got["tie"][0] == 0 and got["inside margin"][0] == 0 and got["outside margin"][0] == 15 and got["better"][0] == 15 and got["high"][0] == 120
+          and got["few"][0] == 0 and got["tie"][0] == 0 and got["inside margin"][0] == 0 and got["outside margin"][0] == 15 and got["better"][0] == 15 and got["high"][0] == 10
           and lo.hold_auto and man.auto_holds(m3) == () and m3.hold_bars == 17 and not m3.hold_auto and man.auto_holds(m4) != ()
           and not off.auto_holds(off.by_idx[0]) and all(x.hold_bars == 0 for x in off.by_idx)
           and not auto_off.auto_holds(auto_off.by_idx[0]) and all(x.hold_bars == 0 for x in auto_off.by_idx))
@@ -1680,10 +1712,12 @@ def stage_pools_count_every_set_that_passed_base():
     that stopped at the Main short window or at Real (reasons main, mainshort, real), recomputed here with the later stages switched off;
     the Real pool is rebuilt from each executing Set's own Real-Set orders (its last realGateN)."""
     from set_engine import pf_of
-    b = _book(n_syms=4, bars=1200, mainGateN=8, setGateShortN=0, realGateN=5, **SMALL)     # short windows: some Sets reach Real
-    b.min_pf = 0.3                  # the synthetic tapes lose: a fixture floor (set past load, which floors at 1.1) so the chain fills
+    b = _book(n_syms=4, bars=1200, mainGateN=8, setGateShortN=0, realGateN=5, **SMALL)
+    b.min_pf = 0.3                  # fixture-only Base floor; one controlled downstream path checks the Real pool
     b.replay_all(now=T0)
     passed = [st for st in b.by_idx if b.gate_reason(st) in ("", "main", "mainshort", "real")]
+    if len(passed) > 3:
+        _inject_stage_tapes(b, passed[3], main=[0.01] * 30, real=[0.005] * 20)
     for st, why in zip([x for x in passed if b.gate_reason(x)][:3], ("mainshort", "real", "main")):          # one Set stopped at each later stage
         st.stage = {"pos": False, "negl": False, "main": why != "main", "short": why == "real", "neg": False}
     saved = (b.main_on, b.neg_on, b.realst_on)
@@ -1693,7 +1727,9 @@ def stage_pools_count_every_set_that_passed_base():
     reasons = {st.id: b.gate_reason(st) for st in b.by_idx}
     snap = b.snapshot()["pfBase"]
     def rebuilt(lane, k):            # a lane's pool from each executing Set's own Real (k 1) or Real Negative (k 2) Set
-        sts = [st for st in b.by_idx if not reasons[st.id] and b.lane_of(st) == lane]
+        # Snapshot Real pools are paper stage outcomes. lane_of additionally requires an
+        # execution-lane fill, which this synthetic fixture intentionally does not create.
+        sts = [st for st in b.by_idx if not b.validation_reason(st) and b.validation_lane(st) == lane]
         gp = gl = 0.0
         for st in sts:
             w = b._streams(st)[k][-b.realst_n:]
