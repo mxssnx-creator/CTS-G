@@ -34,13 +34,21 @@ def runs(path):
     yield from np.split(rows,np.flatnonzero(breaks)+1)
 
 
-def entries(t,p,q,ms):
+def entries(t,p,q,ms,*,signal_clock=False):
     clock=t//ms
     i=np.r_[0,np.flatnonzero(np.diff(clock))+1]
+    if len(i)<25:
+        return np.empty(0,dtype=np.int64), np.empty(0,dtype=float)
     bars=clock[i]
     # Drop partial edges. One extra interval of latency after a completed signal.
-    k=np.arange(26,len(i)-1)
-    k=k[bars[k]-bars[k-25]==25]
+    if signal_clock:
+        # Require continuity only through the completed signal bar. Whether
+        # subsequent bars trade is unknown when a delayed order is scheduled.
+        j=np.arange(24,len(i))
+        k=j[bars[j]-bars[j-23]==23]+2
+    else:
+        k=np.arange(26,len(i)-1)
+        k=k[bars[k]-bars[k-25]==25]
     o=p[i]
     c=p[np.r_[i[1:],len(p)]-1]
     h=np.maximum.reduceat(p,i)
@@ -62,6 +70,8 @@ def entries(t,p,q,ms):
     lo=prior(l,20)[k-22].min(axis=1)
     hi=prior(h,20)[k-22].max(axis=1)
     ok|=((l[j]<lo)&(c[j]>lo)&(d==1))|((h[j]>hi)&(c[j]<hi)&(d==-1))
+    if signal_clock:
+        return (bars[j[ok]]+1)*ms,d[ok]
     return i[k[ok]],d[ok]
 
 
