@@ -49,3 +49,26 @@ test("Real and Exec support Short through 30, with custom choices preserved", ()
   assert.deepEqual(stageGridOf({ real: { short: [] } }).real.short, [4, 8, 12, 16, 20, 24, 28, 30]);
   assert.deepEqual(stageGridOf({ exec: { short: [4, 8, 12, 16] } }).exec.short, [4, 8, 12, 16]);
 });
+
+test("Long-only and independent Exec menus survive serialization", () => {
+  const grid = stageGridOf({exec: {short: [0,5,10,15,20], last:[0,6]}, main:{short:[0],last:[0],longModes:["none"]}});
+  assert.equal(grid.base.longOnly, true);
+  assert.deepEqual(grid.exec.short, [0,5,10,15,20]);
+  assert.deepEqual(grid.exec.last, [0,6]);
+  assert.ok(grid.main.longModes.includes("inherit"));
+  assert.deepEqual(stageGridOf(JSON.parse(JSON.stringify(grid))),grid);
+});
+
+test("zero Base Long stays disabled with active Short and Last", () => {
+  const grid=stageGridOf({base:{long:[0],short:[6],last:[2]}});
+  assert.deepEqual(grid.base.long,[0]);
+  assert.deepEqual(stageGridOf(grid),grid);
+});
+
+test("stress and split filters stay opt-in", () => {
+  assert.equal(stageGridOf({}).stress2bp,false);
+  assert.equal(stageGridOf({}).mainHalves,false);
+  const a=stageGridOf({stress2bp:true,mainHalves:true});
+  assert.ok(a.stress2bp && a.mainHalves);
+  assert.deepEqual(stageGridOf(a),a);
+});

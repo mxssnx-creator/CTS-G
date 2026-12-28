@@ -55,7 +55,8 @@ def synth_bars(seed: int, count: int, start: float = 50.0, drift: float = 0.0, v
 
 
 def overlay(name: str = "overlay-bingx-x01.json", **extra: Any) -> Dict[str, Any]:
-    ov = json.load(open(os.path.join(PULSE, name)))
+    with open(os.path.join(PULSE, name)) as source:
+        ov = json.load(source)
     # Historic deterministic fixtures keep their original explicit cost. New policy has separate tests.
     ov["positionCostPct"] = .12
     ov["stageLastN"] = False  # retain the historical stage contract for the frozen fixtures

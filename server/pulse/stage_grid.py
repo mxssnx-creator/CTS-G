@@ -27,6 +27,7 @@ BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
+EXEC_CHOICES = tuple(sorted((*LATE_SHORT, 5, 10, 15)))
 LAST = (1, 2, 3, 4, 5)
 SIGN_MODES = ("positive", "negative")
 NEG_EPS = 1e-12
@@ -64,12 +65,15 @@ class StageOptions(NamedTuple):
     lasts: tuple[int, ...]
     last_modes: tuple[str, ...]
     short_modes: tuple[str, ...]
+    long_only: bool = False
 
 
 @dataclass(frozen=True)
 class StageGrid:
     longs: tuple[int, ...]
     options: tuple[StageOptions, ...]
+    stress_2bp: bool = False
+    main_halves: bool = False
 
     @classmethod
     def from_settings(cls, raw) -> StageGrid | None:
@@ -82,7 +86,9 @@ class StageGrid:
             raise ValueError("stageLastN.enabled must be a boolean")
         if not enabled:
             return None
-        if set(raw) - {"enabled", *STAGES}:
+        if any(type(raw.get(k, False)) is not bool for k in ("stress2bp","mainHalves")):
+            raise ValueError("Invalid stage tactic")
+        if set(raw) - {"enabled", "stress2bp", "mainHalves", *STAGES}:
             raise ValueError("Unknown stageLastN field")
 
         def counts(config, key, choices, defaults=None):
@@ -105,38 +111,59 @@ class StageGrid:
         for stage in STAGES:
             config = raw.get(stage, {})
             is_base = stage == "base"
-            if not isinstance(config, dict) or set(config) - {"short", "last", "lastModes", "shortModes", "long" if is_base else "longModes"}:
+            if not isinstance(config, dict) or set(config) - {"longOnly", "short", "last", "lastModes", "shortModes", "long" if is_base else "longModes"}:
                 raise ValueError(f"Invalid stageLastN.{stage} options")
             if is_base:
-                longs = counts(config, "long", BASE_LONG)
+                longs = counts(config, "long", (0,*BASE_LONG), BASE_LONG)
             long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
+            long_only = config.get("longOnly", not config)
+            if type(long_only) is not bool:
+                raise ValueError("Invalid longOnly option")
             if is_base:
-                shorts = counts(config, "short", BASE_SHORT, BASE_SHORT_DEFAULT)
+                shorts = counts(config, "short", (0,*BASE_SHORT), BASE_SHORT_DEFAULT)
             elif stage == "exec":
                 # The terminal short block is the owner's explicit final gate.
                 # Keep the broader supported menu for custom policies, but use
                 # only Short-20 when an enabled grid has no saved choice.
-                shorts = counts(config, "short", LATE_SHORT, EXEC_SHORT)
+                shorts = counts(config, "short", (0,*EXEC_CHOICES), EXEC_SHORT)
             else:
-                shorts = counts(config, "short", LATE_SHORT if stage == "real" else SHORT)
+                choices = LATE_SHORT if stage == "real" else SHORT
+                shorts = counts(config, "short", (0,*choices), choices)
             short_modes = modes(config, "shortModes", SIGN_MODES, stage)
-            stages.append(StageOptions(long_modes, shorts, counts(config, "last", LAST),
-                                       modes(config, "lastModes", SIGN_MODES, stage), short_modes))
-        return cls(longs, tuple(stages))
+            lasts = counts(config, "last", (0,*LAST,6), LAST)
+            if shorts == lasts == (0,) and (long_modes == ("none",) or longs == (0,)):
+                raise ValueError("A stage needs at least one active window")
+            stages.append(StageOptions(long_modes, shorts, lasts,
+                                       modes(config, "lastModes", SIGN_MODES, stage), short_modes, long_only))
+        return cls(longs, tuple(stages), raw.get("stress2bp",False), raw.get("mainHalves",False))
 
     @lru_cache(maxsize=128)
     def windows(self, depth: int, base_long: int) -> tuple[Window, ...]:
-        modes, shorts, lasts, last_modes, short_modes = self.options[depth]
-        longs = self.longs if depth == 0 else tuple(base_long if mode == "inherit" else 0 for mode in modes)
-        return tuple(Window(long, short, last, last_mode, short_mode)
-                     for long, short, last, last_mode, short_mode in product(longs, shorts, lasts, last_modes, short_modes))
+        modes, shorts, lasts, last_modes, short_modes, long_only = self.options[depth]
+        longs = self.longs if depth == 0 else tuple(dict.fromkeys(base_long if mode == "inherit" else 0 for mode in modes))
+        # Disabled blocks have exactly one identity and consume no evidence.
+        # Custom menus keep their explicit choices. Never admit 0/0/0.
+        windows = [Window(long, short, last, lm, sm)
+                   for long, short, last in product(longs, shorts, lasts)
+                   if long or short or last
+                   for lm in (last_modes if last else ("positive",))
+                   for sm in (short_modes if short else ("positive",))]
+        if long_only and not (0 in shorts and 0 in lasts):
+            windows.extend(Window(n, 0, 0, "positive", "positive") for n in longs if n)
+        return tuple(windows)
 
     def capacities(self) -> tuple[int, ...]:
-        product_so_far = 1
-        counts = []
-        for depth in range(len(STAGES)):
-            product_so_far *= len(self.windows(depth, self.longs[0] if depth else 0))
-            counts.append(product_so_far)
+        # Inheriting zero and choosing None are the same lane. Count
+        # downstream paths per distinct Base Long instead of multiplying by
+        # a representative parent whose Long may be disabled.
+        parents = {n: 0 for n in self.longs}
+        for window in self.windows(0, 0):
+            parents[window.long] += 1
+        counts = [sum(parents.values())]
+        for depth in range(1, len(STAGES)):
+            for n in parents:
+                parents[n] *= len(self.windows(depth, n))
+            counts.append(sum(parents.values()))
         return tuple(counts)
 
     @cached_property
@@ -149,14 +176,14 @@ class StageGrid:
         bounds = {}
         for key, choices in self.rules.items():
             sizes = [window.need for window in choices]
-            bounds[key] = min(sizes), max(sizes)
+            bounds[key] = (min(sizes), max(sizes)) if sizes else (0, 0)
         return bounds
 
     @cached_property
     def floor_sizes(self) -> frozenset[int]:
         sizes = {n for options in self.options for n in (*options.shorts, *options.lasts)}
         sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
-        return frozenset(sizes.union(self.longs))
+        return frozenset(sizes.union(self.longs) - {0})
 
     def insufficient(self) -> GridResult:
         return GridResult((StageCount(evaluated=len(self.rules[0, 0])), *(StageCount() for _ in STAGES[1:])))
@@ -182,8 +209,8 @@ class StageGrid:
         return tuple(out)
 
     def settings(self) -> dict:
-        return {"enabled": True, **{
-            stage: {"short": option.shorts, "last": option.lasts, "lastModes": option.last_modes, "shortModes": option.short_modes,
+        return {"enabled": True, "stress2bp": self.stress_2bp, "mainHalves": self.main_halves, **{
+            stage: {"longOnly": option.long_only, "short": option.shorts, "last": option.lasts, "lastModes": option.last_modes, "shortModes": option.short_modes,
                     **({"long": self.longs} if not option.long_modes else {"longModes": option.long_modes})}
             for stage, option in zip(STAGES, self.options)
         }}
@@ -313,7 +340,7 @@ BaseRisk = Callable[[Sequence[float], Sequence[float], Sequence[float], Sequence
 class _Tape:
     """An immutable history along one parent. Windows share its cumulative gains and losses."""
     __slots__ = ("ids", "times", "values", "gains", "losses", "decisions", "owner", "masks", "sign", "numeric",
-                 "learned_floors", "neg_n", "pos_n", "base_cap")
+                 "learned_floors", "neg_n", "pos_n", "base_cap", "stress")
 
     def __init__(self, owner: StageHistory, ids: Sequence[int], base_cap: float | None = None) -> None:
         self.owner, self.ids = weakref.proxy(owner), ids
@@ -334,6 +361,14 @@ class _Tape:
             -1 if values and all(v < -NEG_EPS for v in values) else 0
         )
         self.decisions = None
+        # Stress is an extra admission test only. Report and learn original net.
+        self.stress = None
+        if owner.grid.stress_2bp:
+            g, l = [0.], [0.]
+            for v in values:
+                g.append(g[-1] + max(v-.0002, 0.))
+                l.append(l[-1] + max(.0002-v, 0.))
+            self.stress = (np.asarray(g), np.asarray(l)) if np is not None else (g,l)
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
@@ -456,6 +491,17 @@ class _Tape:
         return list(zip(ratios.tolist(), (self.values[i] for i in included[qualified])))
 
     def test(self, size: int, end: int, kind: str, entry: float, offset: int = 0) -> Evidence | None:
+        if self.stress is not None and kind != "negative":
+            g, l = self.stress
+            gain = g[end] - g[end-size]
+            loss = l[end] - l[end-size]
+            threshold = self.floor(size, offset, kind, entry)
+            if math.isclose(gain, loss * threshold, rel_tol=1e-8, abs_tol=1e-12):
+                block = self.values[end-size:end]
+                gain = math.fsum(max(v-.0002,0.) for v in block)
+                loss = math.fsum(max(.0002-v,0.) for v in block)
+            if gain <= 0 or gain < loss * threshold:
+                return None
         evidence = self.evidence(size, end)
         gain, loss = evidence.gain, evidence.loss
         if kind in SIGN_MODES:
@@ -504,6 +550,8 @@ class _Tape:
                   or self.sign < 0 and kind == "negative")
         if self.sign and not always and kind not in ("risk",):
             return 0
+        if self.stress is not None and kind != "negative":
+            always = False
         if always:
             # With a uniform sign the only remaining test is having all of the
             # disjoint blocks. Every equivalent mask reuses one count query.
@@ -574,6 +622,12 @@ class _Tape:
             borderline = np.abs(margin) <= 1e-8 * np.maximum(gain, threshold)
         borderline |= ((loss <= 1e-10 * losses[right]) & (losses[right] > 0)
                        | (gain <= 1e-10 * gains[right]) & (gains[right] > 0))
+        if self.stress is not None and kind != "negative":
+            g, l = self.stress
+            gp, gl = g[right]-g[left], l[right]-l[left]
+            target = gl*floors
+            good &= (gp > 0) & (gp >= target)
+            borderline |= np.isclose(gp,target,rtol=1e-8,atol=1e-12)
         verify = (good | borderline) if kind == "risk" and self.owner.base_risk else borderline
         for j in np.flatnonzero(verify):
             row = self.ids[rows[j]]
@@ -594,9 +648,18 @@ class _Tape:
                 and self.test(w.need, end, "real_pf" if depth == 2 else "pf", now) is not None)
 
     def child_mask(self, w: Window, depth: int) -> int:
-        mask = self.mask(w.last, 0, w.last_mode) & self.mask(w.short, w.last, "pf" if w.short_mode == "positive" else "negative")
-        if mask and w.long:
-            mask &= self.mask(w.long, w.last + w.short, "risk" if depth == 0 else "pf")
+        # The same disjoint offsets drive historical and current decisions.
+        # A disabled block cannot ask for a mask, learned floor or sample.
+        mask = None
+        for size, offset, kind in window_blocks(w, depth):
+            if not size:
+                continue
+            block = self.mask(size, offset, kind)
+            mask = block if mask is None else mask & block
+            if not mask:
+                return 0
+        if mask is None:
+            return 0
         if mask:
             mask &= self.mask(w.need, 0, "real_pf" if depth == 2 else "pf")
         if mask and depth == 1 and self.owner.main_filter:
@@ -605,9 +668,9 @@ class _Tape:
 
 
 def window_blocks(w: Window, depth: int) -> tuple:
-    return ((w.last, 0, w.last_mode),
+    return ((w.long, w.short + w.last, "risk" if depth == 0 else "pf"),
             (w.short, w.last, "pf" if w.short_mode == "positive" else "negative"),
-            (w.long, w.short + w.last, "risk" if depth == 0 else "pf"))
+            (w.last, 0, w.last_mode))
 
 
 class StageHistory:
@@ -628,7 +691,15 @@ class StageHistory:
         self.floor_offset = floor_offset
         self.base_floor_cap = base_floor_cap
         self._entry_floors = None
-        self.main_filter, self.filter_need = main_filter, filter_need
+        if grid.main_halves:
+            cost = .0002 if grid.stress_2bp else 0.
+            def halves(values):
+                return (len(values) >= 10 and math.fsum(values[-10:-5]) > 5*cost
+                        and math.fsum(values[-5:]) > 5*cost
+                        and (main_filter is None or main_filter(values[-filter_need:])))
+            self.main_filter, self.filter_need = halves, max(10,filter_need)
+        else:
+            self.main_filter, self.filter_need = main_filter, filter_need
         self._root: _Tape | None = None
         self._decision: tuple[float, _Tape] | None = None
         self._views: OrderedDict[Sequence[int], _Tape] = OrderedDict()
@@ -752,7 +823,7 @@ class StageHistory:
         evidence, floors = [], []
         for depth, w in enumerate(path):
             _, end = tape.indices(now)
-            blocks = tuple(reversed(window_blocks(w, depth)))
+            blocks = window_blocks(w, depth)
             evidence.append(tuple(tape.evidence(n, end - offset) if n else Evidence() for n, offset, _ in blocks))
             floors.append((*tuple(tape.floor(n, offset, kind, now) if n else 0.0 for n, offset, kind in blocks),
                            tape.floor(w.need, 0, "real_pf" if depth == 2 else "pf", now)))
@@ -799,6 +870,8 @@ class StageHistory:
             counts = tuple(StageCount() for _ in STAGES[depth:])
             tally = counts[0]
             choices = self.grid.rules[depth, base_long]
+            if not choices:
+                return GridResult(counts)
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start

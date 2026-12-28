@@ -203,7 +203,7 @@ def first_exec_path(history, now, *, whole_tape=False):
                 continue
             if any(n and evidence(n, offset, kind) is None for n, offset, kind in window_blocks(window, depth)):
                 continue
-            total = evidence(window.need, 0, "pf")
+            total = evidence(window.need, 0, "real_pf" if depth == 2 else "pf")
             if total is None:
                 continue
             if depth == stages - 1:

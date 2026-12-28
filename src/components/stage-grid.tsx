@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type StageGridConfig, type StageName, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  type StageGridConfig, type StageName, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, EXEC_SHORT_COUNTS, LAST_COUNTS,
   SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -52,8 +52,16 @@ export function StageGridSettings({ value, onChange }: {
           <p className="text-xs text-muted">
             Every enabled combination gets its own Set at each stage. The Long, Short and Last blocks use distinct earlier closes.
             Each block uses its minimum or Auto PF. Negative blocks divide losses by gains. The full window must also meet its positive PF floor.
-            Base Short evaluates 6, 9, 12 and 15 samples; Exec ends with the independent Short-20 gate by default.
+            Zero disables a block. Long-only lanes use the inherited Long and still require the total PF floor.
           </p>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={value.stress2bp} onChange={(e) => onChange({...value,stress2bp:e.target.checked})} />
+            Require positive PF checks to pass with 2 extra basis points of cost
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={value.mainHalves} onChange={(e) => onChange({...value,mainHalves:e.target.checked})} />
+            Require two profitable groups of five settled Base trades before Main
+          </label>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {
               const options = value[stage];
@@ -61,12 +69,16 @@ export function StageGridSettings({ value, onChange }: {
                 <section key={stage} className="space-y-2 rounded-md border border-border p-3">
                   <h3 className="text-sm font-medium">{STAGE_LABEL[stage]}</h3>
                   {stage === "base"
-                    ? <Choices<number> label="Long" choices={LONG_COUNTS} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
+                    ? <Choices<number> label="Long" choices={[0,...LONG_COUNTS]} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
                     : <Choices label="Long" choices={LONG_MODES} values={value[stage].longModes} onChange={(longModes) => changeStage(stage, { longModes })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
-                  <Choices<number> label="Short" choices={stage === "base" ? BASE_SHORT_COUNTS : stage === "real" || stage === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS} values={options.short} onChange={(short) => changeStage(stage, { short })} />
-                  <Choices label="Short sign" choices={options.short.some((n) => n <= 12) ? SIGN_MODES : ["positive"] as const} values={options.shortModes} onChange={(shortModes) => changeStage(stage, { shortModes })} display={signLabel} />
-                  <Choices<number> label="Last" choices={LAST_COUNTS} values={options.last} onChange={(last) => changeStage(stage, { last })} />
-                  <Choices label="Last sign" choices={SIGN_MODES} values={options.lastModes} onChange={(lastModes) => changeStage(stage, { lastModes })} display={signLabel} />
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={options.longOnly} onChange={(e) => changeStage(stage, {longOnly:e.target.checked})} />
+                    Add Long / 0 / 0 for each active Long
+                  </label>
+                  <Choices<number> label="Short" choices={[0,...(stage === "base" ? BASE_SHORT_COUNTS : stage === "exec" ? EXEC_SHORT_COUNTS : stage === "real" ? LATE_SHORT_COUNTS : SHORT_COUNTS)]} values={options.short} onChange={(short) => changeStage(stage, { short })} />
+                  {options.short.some(Boolean) && <Choices label="Short sign" choices={SIGN_MODES} values={options.shortModes} onChange={(shortModes) => changeStage(stage, { shortModes })} display={signLabel} />}
+                  <Choices<number> label="Last" choices={[0,...LAST_COUNTS,6]} values={options.last} onChange={(last) => changeStage(stage, { last })} />
+                  {options.last.some(Boolean) && <Choices label="Last sign" choices={SIGN_MODES} values={options.lastModes} onChange={(lastModes) => changeStage(stage, { lastModes })} display={signLabel} />}
                 </section>
               );
             })}

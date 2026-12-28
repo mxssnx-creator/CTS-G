@@ -31,9 +31,9 @@ def plain(grid, rows, now, lookback, floor):
         seen = [rows[i][2] for i in tape if decision - lookback <= rows[i][0] < decision]
         if len(seen) < w.need:
             return False, None
-        long = seen[-w.need:-w.short - w.last] if w.long else []
-        short = seen[-w.short - w.last:-w.last]
-        last = seen[-w.last:]
+        long = seen[-w.need:len(seen)-w.short-w.last] if w.long else []
+        short = seen[len(seen)-w.short-w.last:len(seen)-w.last]
+        last = seen[-w.last:] if w.last else []
 
         def meets_floor(block, negative=False):
             gain = math.fsum(x for x in block if x > 0)
@@ -46,11 +46,11 @@ def plain(grid, rows, now, lookback, floor):
         if long and not meets_floor(long):
             return True, None
         negative_short = w.short_mode == "negative"
-        if not meets_floor(short, negative_short) or (negative_short and math.fsum(short) >= -1e-12):
+        if short and not meets_floor(short, negative_short) or (negative_short and math.fsum(short) >= -1e-12):
             return True, None
         net = math.fsum(last)
         negative_last = w.last_mode == "negative"
-        if (not meets_floor(last, negative_last) or
+        if last and (not meets_floor(last, negative_last) or
                 not (net < -1e-12 if negative_last else net > 1e-12)):
             return True, None
         values = long + short + last
@@ -799,23 +799,103 @@ class StageGridTest(unittest.TestCase):
             if new.ready:
                 self.assertEqual(bounded.active_real(new.path, now, 14), full.active_real(old.path, now, 14))
 
+    def test_all_seven_nonempty_window_shapes_against_sequential_oracle(self):
+        for bits in range(1,8):
+            long,short,last=(10 if bits&4 else 0,4 if bits&2 else 0,2 if bits&1 else 0)
+            raw={s:dict(short=[short],last=[last],shortModes=["positive"],lastModes=["positive"])
+                 for s in sg.STAGES}
+            raw["base"]["long"]=[long]
+            for s in sg.STAGES[1:]:
+                raw[s]["longModes"]=["inherit"]
+            grid=sg.StageGrid.from_settings(raw)
+            rows=[(2*i+1,2*i,(-.004 if i%7==1 else .01+i*.00001)) for i in range(180)]
+            hist=sg.StageHistory(grid,*zip(*rows),300,lambda n:1.05)
+            self.assertNotIn(0,hist.floors)
+            for now in (100,319,350):
+                _,paths=plain(grid,rows,now,300,1.05)
+                result=hist.evaluate(now,streams=True)
+                self.assertEqual(result.ready,any(len(k)==4 for k in paths))
+                for i,stream in enumerate(result.streams,1):
+                    self.assertEqual(stream,paths[result.path[:i]])
+                for i,blocks in enumerate(result.selected_blocks):
+                    vals=[r[2] for r in (rows if not i else paths[result.path[:i]]) if now-300<=r[0]<now]
+                    vals=vals[-(long+short+last):]
+                    for n,ev in zip((long,short,last),blocks):
+                        self.assertEqual(ev.count,n)
+                        self.assertAlmostEqual(ev.gain-ev.loss,math.fsum(vals[:n]))
+                        vals=vals[n:]
+                    self.assertFalse(vals)
+
+    def test_mixed_long_menu_count_and_identity(self):
+        g=sg.StageGrid.from_settings(dict(base=dict(long=[0,10],short=[4],last=[0])))
+        self.assertEqual(len(g.windows(1,0)),len(set(g.windows(1,0))))
+        self.assertEqual(g.capacities()[1],2*(len(g.windows(1,0))+len(g.windows(1,10))))
+        self.assertFalse(any(w.need==0 for opts in g.rules.values() for w in opts))
+
+    def test_tactics_keep_original_returns_and_strict_earlier_closes(self):
+        raw={s:dict(short=[0],last=[0]) for s in sg.STAGES}
+        raw["base"]["long"]=[10]
+        for extra in (False,True):
+            grid=sg.StageGrid.from_settings(dict(raw,stress2bp=extra,mainHalves=True))
+            self.assertEqual(sg.StageGrid.from_settings(grid.settings()),grid)
+            rows=[(2*i+1,2*i,.0001 if i<100 else .001) for i in range(180)]
+            hist=sg.StageHistory(grid,*zip(*rows),10000,lambda _:1.05)
+            self.assertEqual(hist.evaluate(200).ready,not extra)
+            self.assertTrue(hist.evaluate(360).ready)
+            self.assertFalse(hist.main_filter([.001]*5+[-.0001]*5))
+            self.assertFalse(hist.main_filter([.001]*9))
+            self.assertEqual(hist.main_filter([.0001]*10),not extra)
+            w=grid.windows(0,0)[0]
+            m=hist.root.child_mask(w,0)
+            for i,r in enumerate(rows):
+                self.assertEqual(bool((m>>i)&1),hist.root.passes(w,0,r[1]))
+            self.assertAlmostEqual(hist.evaluate(360,streams=True).selected_evidence[0].gain,.01)
+
+    def test_long_only_identity_and_memberships(self):
+        for size in (10,20,30,40,50):
+            cfg={stage:dict(short=[0],last=[0]) for stage in sg.STAGES}
+            cfg["base"]["long"]=[size]
+            grid=sg.StageGrid.from_settings(cfg)
+            self.assertEqual(grid.capacities(),(1,1,1,1))
+            rows=[(2*i+1,2*i,.01 if i%5 else -.003) for i in range(4*size+3)]
+            hist=sg.StageHistory(grid,*zip(*rows),10000,lambda n:1.05)
+            self.assertFalse(hist.evaluate(8*size-1).ready)
+            result=hist.evaluate(8*size,streams=True)
+            self.assertTrue(result.ready)
+            self.assertEqual(grid.path("abc",sg.lane_id("abc",result.path)),result.path)
+            self.assertEqual(hist.stream_ids(result.path,0,10000),
+                             tuple(tuple(range(size*k,len(rows))) for k in (1,2,3,4)))
+            for w in result.path:
+                self.assertEqual((w.long,w.short,w.last),(size,0,0))
+            self.assertTrue(all(c.qualified==1 and c.orders==size for c in result.counts))
+
+    def test_zero_and_active_blocks(self):
+        with self.assertRaises(ValueError):
+            sg.StageGrid.from_settings({"main":dict(longModes=["none"],short=[0],last=[0])})
+        g=sg.StageGrid.from_settings({"exec":dict(short=[0,5,10,15,20],last=[0,6])})
+        windows=g.windows(3,10)
+        self.assertEqual(len(windows),len(set(windows)))
+        self.assertTrue(all(w.need>0 for w in windows))
+        self.assertEqual({w.short for w in windows},{0,5,10,15,20})
+        self.assertEqual(sum(w.short==w.last==0 for w in windows),1)
+
     def test_default_paths_and_signed_windows(self):
         grid = sg.StageGrid.from_settings({})
         self.assertEqual(grid.options[0].shorts, (6, 9, 12, 15))
         self.assertEqual(sg.StageGrid.from_settings({"base": {"short": [4, 8, 16]}}).options[0].shorts,
                          (4, 8, 16))
         self.assertEqual(grid.options[-1].shorts, (20,))
-        self.assertEqual(grid.capacities(), (400, 64000, 20480000, 819200000))
+        self.assertEqual(grid.capacities(), (405, 65205, 20930805, 858163005))
         for depth in range(4):
             choices = grid.windows(depth, 30)
             self.assertEqual({(w.last, w.last_mode) for w in choices},
-                             {(size, sign) for size in (1, 2, 3, 4, 5) for sign in ("positive", "negative")})
+                             {(0,"positive")} | {(size, sign) for size in (1, 2, 3, 4, 5) for sign in ("positive", "negative")})
             shorts = (sg.BASE_SHORT_DEFAULT if depth == 0 else sg.SHORT if depth == 1
                       else sg.LATE_SHORT if depth == 2 else sg.EXEC_SHORT)
             self.assertEqual({w.short for w in choices if w.short_mode == "negative"},
                              set(shorts))
             self.assertEqual({w.short for w in choices if w.short_mode == "positive"},
-                             set(shorts))
+                             {0, *shorts})
             if depth:
                 self.assertEqual({w.long for w in choices}, {0, 30})
         grid_setting = grid.settings()

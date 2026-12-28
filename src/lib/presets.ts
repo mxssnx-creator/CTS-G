@@ -2,8 +2,10 @@ import { defaultOverlay, PF_TYPE_DEFAULTS, type PulseOverlay } from "./config-mo
 
 /** A conservative starting configuration, not a guarantee of trading results or realized loss. */
 export function secureMinimalPreset(): PulseOverlay {
+  const defaults = defaultOverlay();
+  for (const stage of ["base","main","real","exec"] as const) defaults.stageLastN[stage].longOnly = false;
   return {
-    ...defaultOverlay(),
+    ...defaults,
     ...PF_TYPE_DEFAULTS,
     // the conservative start keeps the earlier packs, no group gate and the wide SL ceiling whatever the desk default is (the desk default follows the x01 instruction of 2026-11-14)
     stratTrend: false,
