@@ -25,7 +25,7 @@ near the end may contain fewer than N completed trades. They are shadow-tape
 statistics, not the PF of executed portfolio positions.
 
 usage: trade_sim.py --data DIR --cache shadow.pkl [--symbols 20] [--out FILE] [--sealed | --last-hours 12] [--patch JSON]
-                    [--refresh 0] [--eval-every 600] [--trades]
+                    [--refresh 0] [--eval-every 60] [--trades]
 """
 from __future__ import annotations
 
@@ -205,7 +205,7 @@ def main() -> int:
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
     ap.add_argument("--refresh", type=int, default=0, help="seconds between gate evaluations of the execution; 0 = per order")
-    ap.add_argument("--eval-every", type=int, default=600, help="seconds between the listing's validation samples")
+    ap.add_argument("--eval-every", type=int, default=60, help="seconds between the listing's validation samples")
     ap.add_argument("--last-hours", type=int, default=0, help="simulate only the last N hours of the data (a report window)")
     ap.add_argument("--trades", action="store_true", help="print every executed position")
     ap.add_argument("--stage-details", action="store_true", help="export each hourly last-N stage by type and TP range")
@@ -254,6 +254,9 @@ def main() -> int:
         print('Checking saved replay provenance', flush=True)
         shadow = replay_cache.load(a.cache, manifest)
     else:
+        if not os.environ.get("STAGE_SYMBOL_CHECKPOINT_DIR"):
+            os.environ["STAGE_SYMBOL_CHECKPOINT_DIR"]=os.path.join(os.path.dirname(os.path.abspath(a.cache)), ".cts-shadow")
+            os.environ["STAGE_AUTO_PARTS"]="1"
         shadow = sg.build(names, bars, times, a.jobs)
         if replay_cache.fingerprint(a.data, names, overlay, sg.PULSE, sg.__file__) != manifest:
             raise ValueError("replay inputs changed during cache generation")
@@ -606,7 +609,10 @@ def main() -> int:
         return out_h
 
     core_trades = [r for r in trades if r["coreResults"]["qualified"]]
-    out = {"coreResults": {"scope": "prior simulated executed parents per Exec lane, symbol and side",
+    out = {"clock":{"signalSeconds":60,"validationSeconds":args_refresh,
+                    "tp1to4":"tick bracket crossings when OHLCV matches; otherwise adverse-first 1m",
+                    "tickMinutes":{s:sum(hasattr(b,"ticks") for b in bars[s]) for s in names}},
+           "coreResults": {"scope": "prior simulated executed parents per Exec lane, symbol and side",
                           "orders": len(core_trades), "minTrades": 20, "minPF": 1.05,
                           "pf": acc_pf([r["net"] * r.get("vol", 1.0) for r in core_trades])},
            "window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),

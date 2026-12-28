@@ -56,8 +56,15 @@ def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[
     for s in names:
         rows = json.load(open(os.path.join(data_dir, s + ".json")))
         rows.sort(key=lambda r: r[0])
+        if not rows or any(len(r)<6 or r[0]%60000 or r[0]!=rows[0][0]+i*60000
+                           or not all(math.isfinite(float(x)) for x in r[:6])
+                           or not (0<float(r[3])<=min(float(r[1]),float(r[4]))<=max(float(r[1]),float(r[4]))<=float(r[2]))
+                           or float(r[5])<0 for i,r in enumerate(rows)):
+            raise ValueError(f"{s}: invalid or discontinuous 1m history")
         times[s] = [int(r[0]) // 1000 for r in rows]
         bars[s] = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
+        from market_store import attach_ticks
+        attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
     return names, bars, times
 
 
@@ -171,15 +178,27 @@ def build(names, bars, times, jobs: int):
         from pathlib import Path
         engine = {p.name: replay_cache.file_sha(p) for p in sorted(Path(PULSE).glob('*.py'))}
         assets = Path(PULSE).resolve().parents[1]/'shared/cts-indications'
-        identity = dict(input=hashlib.sha256(pickle.dumps((names,bars,times),protocol=5)).hexdigest(),
+        # Hash one market at a time. Avoid a full-universe pickle in memory.
+        hashes = {s:hashlib.sha256(pickle.dumps((bars[s],times[s]),protocol=5)).hexdigest() for s in names}
+        peers = se._ported_pack_sources(make_book().packs)
+        identity = dict(input=hashes,
                         settings=replay_overlay(),engine=engine,simulator=replay_cache.file_sha(__file__),
                         assets={str(p.relative_to(assets)):replay_cache.file_sha(p) for p in sorted(assets.rglob('*'))
                                 if p.is_file() and p.suffix in ('.ts','.json')})
+        if os.environ.get("STAGE_AUTO_PARTS")=="1":
+            identities={s:dict(identity,input=hashes if peers else {s:hashes[s]}) for s in names}
+            def part_path(s):
+                digest=hashlib.sha256(json.dumps(identities[s],sort_keys=True).encode()).hexdigest()
+                return os.path.join(checkpoints,digest+".pkl.gz")
+        else:
+            identities={s:identity for s in names}
+            def part_path(s):
+                return os.path.join(checkpoints,s+('.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS')=='1' else '.pkl'))
         os.makedirs(checkpoints,exist_ok=True)
         for symbol in names:
-            path=os.path.join(checkpoints,symbol+('.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS') == '1' else '.pkl'))
+            path=part_path(symbol)
             if os.path.isfile(path):
-                part = {symbol: replay_cache.load(path,identity)}
+                part = {symbol: replay_cache.load(path,identities[symbol])}
                 compact_shadow(part)
                 out[symbol] = part[symbol]
                 print(f"shadow checkpoint {len(out)}/{len(names)} {symbol}",flush=True)
@@ -201,8 +220,7 @@ def build(names, bars, times, jobs: int):
                 compact_shadow(part)
                 out[s] = part[s]
                 if checkpoints:
-                    suffix = '.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS') == '1' else '.pkl'
-                    replay_cache.save(os.path.join(checkpoints,s+suffix),out[s],identity)
+                    replay_cache.save(part_path(s),out[s],identities[s])
                 print(f"shadow {len(out)}/{len(names)} {s}", flush=True)
                 submit_next()
     return out

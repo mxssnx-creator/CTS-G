@@ -6,11 +6,16 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import sys
 import math
+import urllib.error
 from pathlib import Path
 import time
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"server"/"pulse"))
+import market_store
 
 BASE = "https://open-api.bingx.com"
 SYMBOLS = "BTC,ETH,SOL,XRP,BNB,DOGE,ADA,AVAX,LINK,DOT,BCH,LTC"
@@ -45,12 +50,20 @@ def select_universe(tickers, contracts, limit=200):
 def get(path, **params):
     url = BASE + path + ("?" + urllib.parse.urlencode(params) if params else "")
     for attempt in range(4):
+        market_store.acquire()
         try:
             with urllib.request.urlopen(url, timeout=25) as response:
                 value = json.load(response)
+            if int(value.get("code", -1)) in market_store.RATE_CODES:
+                market_store.throttle()
+                raise TimeoutError("BingX public rate limit")
             if int(value.get("code", -1)) != 0:
                 raise ValueError(f"exchange code {value.get('code')}")
             return value["data"]
+        except urllib.error.HTTPError as error:
+            if error.code in (418,429):
+                market_store.throttle(error.headers.get("Retry-After"))
+            raise
         except Exception:
             if attempt == 3:
                 raise
@@ -58,26 +71,7 @@ def get(path, **params):
 
 
 def history(symbol, start, end):
-    found = {}
-    cursor = start
-    while cursor < end:
-        stop = min(end, cursor + 1000 * 60000)
-        rows = get("/openApi/swap/v2/quote/klines", symbol=symbol, interval="1m",
-                   startTime=cursor, endTime=stop - 1, limit=1000)
-        for r in rows:
-            t = int(r["time"])
-            if start <= t < end:
-                found[t] = [t] + [float(r[k]) for k in ("open", "high", "low", "close", "volume")]
-        cursor = stop
-    result = [found[t] for t in sorted(found)]
-    expected = list(range(start, end, 60000))
-    if [r[0] for r in result] != expected:
-        raise ValueError(f"{symbol}: incomplete minute series ({len(result)}/{len(expected)})")
-    for r in result:
-        _, o, h, l, c, v = r
-        if not all(math.isfinite(x) for x in r) or min(o, h, l, c) <= 0 or v < 0 or not l <= min(o, c) <= max(o, c) <= h:
-            raise ValueError(f"{symbol}: invalid OHLCV row")
-    return result
+    return market_store.history(symbol,start,end,get)
 
 
 def main():

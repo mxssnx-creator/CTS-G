@@ -57,6 +57,7 @@ const zero = [0, 0]
 // One clock per parent snapshot. A run can arm each eligible config once.
 // Copy on first change so idle siblings retain their previous countdown.
 export function matchGrid(grid, count, read, floor, accept, clock = new Map(), runStart = 0) {
+  const real=grid===grids[2]||grid===originalGrids[2]
   let next = clock
   if (grid === final && count < 12) return clock
   const memo = new Map()
@@ -97,6 +98,13 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
         if (count < offset + p.long) break
         const c = block(offset, p.long)
         if (!c) continue
+        // Signed losses can qualify a pattern, never a losing Real window.
+        // Pause/Next reserve their trigger for the veto, not PF evidence.
+        const evidenceSize=offset+p.long-(pause?n:0)
+        const actual=real&&evidenceSize ? block(pause?n:0,evidenceSize) : null
+        if(real&&evidenceSize&&!actual)continue
+        const gain=actual?actual[0]:a[0]+b[0]+c[0]
+        const loss=actual?actual[1]:a[1]+b[1]+c[1]
         if (pause) {
           const prior = clock.get(p)
           const arm = triggered && prior?.run !== runStart
@@ -106,7 +114,7 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
             const shift = d*3
             const left = ((old >>> shift) & 7) || (arm ? d+1 : 0)
             if (left) bits |= (left-1) << shift
-            accept(left ? p.next[d] : p.pause[d], a[0]+b[0]+c[0], a[1]+b[1]+c[1])
+            accept(left ? p.next[d] : p.pause[d], gain, loss)
           }
           if (arm || bits !== old) {
             if (next === clock) next = new Map(clock)
@@ -114,7 +122,7 @@ export function matchGrid(grid, count, read, floor, accept, clock = new Map(), r
           }
           continue
         }
-        accept(p, a[0] + b[0] + c[0], a[1] + b[1] + c[1])
+        accept(p, gain, loss)
       }
     }
   }

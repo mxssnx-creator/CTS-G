@@ -68,3 +68,26 @@ test('Exec End rejects do not train Executed PF and Axis+Relate preserves the en
  }
  assert.equal(m.core(meta).executed.closed,21)
 })
+
+test('trade ordering resolves two-sided bars and preserves conservative tied events',()=>{
+ for(const [a,b,positive] of [[21000,22000,true],[21000,21000,false],[22000,21000,false]]){
+   const out=[],s='BTC-USDT',series=new TenSeconds(s,x=>out.push(x),true)
+   series.ingest([[1,100],[11000,100],[20000,100],[a,101],[b,99],[34000,100]].map(([T,p])=>({T,p,s,q:1})))
+   const r=replayTen(out,1,1,300,()=>1).rows[0]
+   assert.equal(r.v>0,positive)
+   assert.equal(r.ambiguous,a===b)
+   assert.equal(r.exit,Math.min(a,b))
+ }
+})
+
+import {clock,fiveMinutes} from './replay-clock.mjs'
+test('clock boundaries and five-minute groups',()=>{
+ assert.equal(clock(4,true).execution,'ticks')
+ assert.equal(clock(4).minuteFallback,true)
+ for(const i of [5,14])assert.equal(clock(i,true).signalSeconds,60)
+ assert.equal(clock(15,true).signalSeconds,300)
+ const a=[0,1,2,3,4].flatMap(i=>[i*60000,10,12+i,10-i,10+i,1])
+ assert.deepEqual([...fiveMinutes(a)],[0,10,16,6,14,5])
+ a[6]=240000
+ assert.throws(()=>fiveMinutes(a))
+})

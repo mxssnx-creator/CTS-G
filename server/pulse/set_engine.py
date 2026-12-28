@@ -1391,6 +1391,16 @@ def stop_gap_price(side: int, stop: float, open_price: float) -> float:
     return min(stop, open_price) if side > 0 else max(stop, open_price)
 
 
+def micro_exit(bar,side,stop,tp,honor):
+    # First observed crossing. Same millisecond is unresolved: adverse first.
+    for _,lo,hi in bar.ticks:
+        if (lo<=stop if side>0 else hi>=stop):
+            return "sl",lo if side>0 else hi
+        if honor and (hi>=tp if side>0 else lo<=tp):
+            return "tp",tp
+    raise ValueError("Tick tape contradicts OHLC bracket")
+
+
 def hit_exit(
     side: int,
     entry: float,
@@ -1922,12 +1932,13 @@ def rest_after(cooldown: int, pause: int, win: bool) -> int:
 class SetLane:
     """One (Set, symbol) trade state machine. The only implementation of the bar loop: the engine
     replay (SetBook._replay_symbol) and the streaming simulator both call step()."""
-    __slots__ = ("st", "symbol", "sid", "open", "cool", "use_trail", "fixed_gap", "arm", "give", "sl_base", "sl_floor", "tp_frac", "hold", "honor", "pause")
+    __slots__ = ("st", "symbol", "sid", "micro_ticks", "open", "cool", "use_trail", "fixed_gap", "arm", "give", "sl_base", "sl_floor", "tp_frac", "hold", "honor", "pause")
 
     def __init__(self, st: "SetState", symbol: str) -> None:
         self.st = st
         self.symbol = symbol
         self.sid = st.id
+        self.micro_ticks = 1 <= (getattr(st,"step",0) or 0) <= 4
         self.open: Optional[Dict[str, Any]] = None
         self.cool = 0
         self.use_trail = st.kind == "trail"
@@ -1956,6 +1967,10 @@ class SetLane:
             # OHLC does not tell us whether this candle's high came before its low.
             # Test only the stop already active at the start of the candle.
             why, px = hit_exit(side, entry, o["sl"], o["tp"], o.get("trail"), bar, ignore_tp=not honor)
+            if why and self.micro_ticks and hasattr(bar,"ticks"):
+                trail=o.get("trail")
+                stop=o["sl"] if trail is None else (max if side>0 else min)(o["sl"],trail)
+                why,px=micro_exit(bar,side,stop,o["tp"],honor)
             if why is None:
                 if self.use_trail:
                     if side > 0:
@@ -2120,7 +2135,9 @@ class SetLane:
                     # a trailing lane reached its arm at bar `end`: the walk below takes over from that bar
                 else:
                     close = acc.close[j]
-                    if j == j_sl:
+                    if (j==j_sl or j==j_tp) and self.micro_ticks and hasattr(bars[j],"ticks"):
+                        why,px=micro_exit(bars[j],side,sl,tp,honor_tp)
+                    elif j == j_sl:
                         why, px = "sl", stop_gap_price(side, sl, float(bars[j][0]))
                     elif j == j_tp:
                         why, px = "tp", tp
@@ -2169,6 +2186,8 @@ class SetLane:
                             why, px = "sl", stop_gap_price(side, stop, float(bars[i][0]))
                         elif honor_tp and low <= tp:
                             why, px = "tp", tp
+                    if why and self.micro_ticks and hasattr(bar,"ticks"):
+                        why,px=micro_exit(bar,side,stop,tp,honor_tp)
                     if why is None:
                         if use_trail:
                             if side > 0:

@@ -8314,7 +8314,14 @@ class Pulse:
         all_names = list(dict.fromkeys(symbols if symbols is not None else SYMBOLS))
         refreshed: set[str] = set()
 
+        boundary = int(time.time()//60)*60000
+        use_store = isinstance(self.api,FastBingX) and getattr(self.api,"base","")=="https://open-api.bingx.com"
+
         def _gather(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
+            if use_store and batch:
+                from market_store import closed_page
+                with ThreadPoolExecutor(max_workers=min(4,len(batch))) as pool:
+                    return list(pool.map(lambda item: closed_page(self.api,*item,boundary),batch))
             if hasattr(self.api, "gather_public"):
                 replies = self.api.gather_public(batch, timeout=6.0)
                 # Large history pages can exceed the fast async client's

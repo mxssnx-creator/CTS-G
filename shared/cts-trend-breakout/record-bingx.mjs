@@ -3,7 +3,7 @@ import {gunzipSync} from 'node:zlib'
 import {TenSeconds} from './ten-seconds.mjs'
 const symbol=process.argv[2]
 if(!/^[A-Z0-9]+-USDT$/.test(symbol))throw Error('Expected BTC-USDT or another linear symbol')
-const stream=new TenSeconds(symbol,b=>console.log(JSON.stringify(b)))
+const stream=new TenSeconds(symbol,b=>console.log(JSON.stringify(b)),true)
 const ws=new WebSocket('wss://open-api-swap.bingx.com/swap-market')
 ws.binaryType='arraybuffer'
 const topic=symbol+'@trade'

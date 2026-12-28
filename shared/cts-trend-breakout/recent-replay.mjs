@@ -7,7 +7,7 @@ for(const line of readFileSync(process.argv[2],'utf8').trim().split('\n')){
  const stream=new TenSeconds(s,b=>{
    if(b.gap)parts.push([])
    parts.at(-1).push({...b,symbol:s})
- })
+ },true)
  stream.ingest(trades)
  coverage.push({s,first:trades[0].T,last:trades.at(-1).T,ticks:trades.length,windows:parts.map(x=>x.length)})
  for(const part of parts)for(const step of [1,2,3,4]){
@@ -22,4 +22,4 @@ for(const line of readFileSync(process.argv[2],'utf8').trim().split('\n')){
    if(result.unresolved)a.unresolved++
  }
 }
-console.log(JSON.stringify({coverage,results:[...sets].map(([step,a])=>({step,unresolved:a.unresolved,...statsTP(a.rows)}))},null,2))
+console.log(JSON.stringify({signalSeconds:10,execution:"trade ticks; adverse stop on same millisecond",coverage,results:[...sets].map(([step,a])=>({step,unresolved:a.unresolved,...statsTP(a.rows)}))},null,2))

@@ -208,3 +208,15 @@ test('Next and Pause are complementary per sign, trigger, duration and parent',(
     }
   }
 })
+
+test('Real checks actual net even for inverse patterns; Main still sees signed evidence',()=>{
+ const check=(depth,values)=>{
+   const ids=new Map()
+   matchGrid(grids[depth],values.length,i=>values[i],1.05,(p,g,l)=>ids.set(p.id,[g,l]))
+   return ids
+ }
+ assert.equal(check(1,[-2]).has('0/0/-1'),true)
+ assert.equal(check(2,[-2]).has('0/0/-1'),false)
+ assert.equal(check(2,[-5,1,1,1,1]).has('0/4/-1'),false)
+ assert.deepEqual(check(2,[-2,1,1,1,1]).get('0/4/-1'),[4,2])
+})

@@ -24,6 +24,8 @@ def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
     source_assets = {str(path.relative_to(assets)): file_sha(path) for path in sorted(assets.rglob("*"))
                      if path.is_file() and path.suffix in (".ts", ".json")}
     return {"version": 1,
+            "ticks": {s:file_sha(Path(data_dir)/(s+".ticks.ndjson")) for s in names
+                      if (Path(data_dir)/(s+".ticks.ndjson")).is_file()},
             "markets": {name: file_sha(os.path.join(data_dir, name + ".json")) for name in names},
             # the profit group gate (groupGate*), the relation lanes (relationLanes) the lane order (laneOrder) the basis of the last-N windows (lastNBasis), the Block rounds (blockRounds) the disjoint Axis rule (axisDisjoint, axisLastOutcome) and the Axis on the Exec pick (axisOnExec) act on the scoring or at entry time and change no tape:
             # arms that differ in them share one cache
