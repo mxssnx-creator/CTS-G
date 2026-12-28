@@ -304,6 +304,8 @@ def main() -> int:
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
                 ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}"),
                 ("step", f"trail/{st.trail_key}" if st.kind == "trail" else f"{st.kind}/step {st.step:02d}")]
+        keys.append(("profile",st.stage_profile))
+        keys.append(("profileStep",f"{st.stage_profile}/{st.kind}/{book.step_bucket(st)}"))
         if st.kind != "trail":
             sl = f"{st.price_sl_pct:.2f}%" if st.price_sl_pct else f"{st.sl_ratio:.2f}"
             keys.append(("sl", f"{st.pack}/{st.kind}/sl {sl}"))
@@ -340,7 +342,7 @@ def main() -> int:
                         if not lane.evaluated:
                             continue
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step", "profile", "profileStep"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += lane.evaluated
@@ -375,7 +377,7 @@ def main() -> int:
                             continue
                         passed, gain, loss, count = value
                         for dimension, group in keys:
-                            if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
+                            if dimension not in ("all", "indication", "type", "tprange", "side", "step", "profile", "profileStep"):
                                 continue
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += 1

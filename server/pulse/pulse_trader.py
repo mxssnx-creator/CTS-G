@@ -232,7 +232,7 @@ def set_kind_of(set_id: str) -> str:
 
 def side_of_set_id(set_id: str) -> int:
     """The trade direction a Set id names: "<pack>:L:1m:..." long (+1), "<pack>:S:1m:..." short (-1), a Set that trades both 0."""
-    m = re.match(r"^[^:]+:([LS]):1m:", str(set_id or ""))
+    m = re.match(r"^[^:]+:([LS]):(?:(?:activity|stable03):)?1m:", str(set_id or ""))
     return 0 if not m else (1 if m.group(1) == "L" else -1)
 
 

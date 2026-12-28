@@ -1487,6 +1487,8 @@ class SetState:
     trail_key: str
     trail_arm: float
     trail_give: float
+    stage_profile: str = field(default="primary", kw_only=True)
+    source_idx: int = field(default=-1, kw_only=True)
     micro_sl_floor: Optional[float] = field(default=None, kw_only=True)  # captured absolute price fraction; None retains the legacy global policy
     price_sl_pct: float = field(default=0.0, kw_only=True)
     trail_sl: float = 0.0           # a trailing Set of a trailing stop family (trailSlRatios): initial stop = trail_sl x its arm; 0 = the shipped family (TRAIL_SL_RATIO x the mid-step TP)
@@ -1875,7 +1877,7 @@ def sl_range_totals(totals, min_orders, tol):
 def sl_group(st):
     # A range compares ratios of the same family. Never collapse Wide steps
     # onto the shared auto-PF table or train a base target on Exit-only trades.
-    return (int(st.step),st.side,st.pack,st.kind)
+    return (int(st.step),st.side,st.pack,st.kind,getattr(st,"stage_profile","primary"))
 
 
 def fit_sl_groups(book, observations):
@@ -1900,11 +1902,11 @@ def fit_sl_groups(book, observations):
     learned={}
     report=[]
     for key,totals in sorted(by.items()):
-        bucket,side,pack,kind=key
+        bucket,side,pack,kind,profile=key
         got=sl_range_totals(totals,book.sl_auto_min,book.sl_auto_tol)
         if got:
             learned[key]=(got["lo"],got["hi"])
-        report.append(dict(step=bucket,side=side,pack=pack,kind=kind,tpPct=round(bucket*TP_UNIT_PCT,3),
+        report.append(dict(step=bucket,side=side,pack=pack,kind=kind,profile=profile,tpPct=round(bucket*TP_UNIT_PCT,3),
             ratios=sorted(totals),lo=got["lo"] if got else None,hi=got["hi"] if got else None,
             orders=sum(n for g,l,n in totals.values()),pfIn=round(got["pf"],4) if got else None,
             pfAll=round(got["pfAll"],4) if got else None,source="auto" if got else "manual"))
@@ -2551,6 +2553,7 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
 class SetBook:
     def __init__(self) -> None:
         self.stage_grid: Optional[stage_grid.StageGrid] = None
+        self.stage_profiles = {}
         self._exec_candidates: Dict[Tuple[str, str], Dict[str, SetState]] = {}
         self._held_exec_paths: Dict[str, Dict[str, int]] = {}
         self.enabled = True
@@ -2797,6 +2800,7 @@ class SetBook:
                         raise ValueError("Last-N window choice exceeds this parent's configured short/long ratio")
         with self._lock:
             previous = getattr(self, "_evaluation_config", None)
+            self.stage_profiles = stage_windows.profiles() if stage_windows else {}
             self.stage_grid = stage_windows
             self._load(ov, cts, prepared)
             signature = repr((self.stage_grid, self.ind_settings, self.cost_pct, self.entry_conf, self.cooldown_bars,
@@ -3633,6 +3637,26 @@ class SetBook:
         # Preserve legacy indexes when adding a second distance mode to an existing grid.
         for st in fixed_sets:
             _put(st)
+        # Append independent state only after primary indices are final.
+        # Keep the trailing/Exit/step suffix intact for parsers and grouping.
+        originals = tuple(by_idx)
+        for profile in self.stage_profiles:
+            if profile == "primary":
+                continue
+            for src in originals:
+                sid = src.id.replace(":1m:", f":{profile}:1m:", 1)
+                if sid == src.id or sid in next_sets:
+                    raise ValueError("ambiguous stage identity")
+                st = keep.get(sid)
+                if st is None:
+                    st = SetState(sid, src.pack, src.tf, src.sl_ratio, src.trail_key,
+                                  src.trail_arm, src.trail_give, stage_profile=profile)
+                st.source_idx = src.idx
+                for attr in ("step", "side", "kind", "tp_pct", "sl_ratio", "trail_arm",
+                             "trail_give", "trail_sl", "price_sl_pct", "pack_i", "sl_i", "tr_i", "step_i"):
+                    setattr(st, attr, getattr(src, attr))
+                st.locked = src.locked or bool(self.locks.get(sid))
+                _put(st)
         built_trail_keys = {st.trail_key for st in by_idx if st.kind == "trail"}
         self.trails_built = [t for t in self.trails if t[0] in built_trail_keys]
         gone = {sid: st for sid, st in keep.items() if sid not in next_sets}
@@ -4525,7 +4549,7 @@ class SetBook:
                 first_visible = min(first_visible, cols.t[c])
         # The same boundary sums on unchanged, ordered columns mean the same
         # membership: a moving boundary crosses rows in one direction only.
-        clock = self.grid_clock_key(params, now, first_visible) if held_paths or right - gate >= self.stage_grid.sample_bounds[0, 0][0] else None
+        clock = self.grid_clock_key(params, now, first_visible) if held_paths or right - gate >= self.grid_for(st).sample_bounds[0, 0][0] else None
         return (left, shown, gate, right, clock, params.lookback_s, params.floor, params.size_floors, params.long_floor, held_paths)
 
     def _replay_symbol(self, symbol: str, hist: Dict[str, List[Dict[str, Any]]], now: float, on_step: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
@@ -4593,6 +4617,15 @@ class SetBook:
             if st.pack not in self.packs or not self.symbol_allows(st.pack, symbol):
                 continue
             holds = self.auto_holds(st)
+            if st.source_idx >= 0 and not holds:
+                parent = self.by_idx[st.source_idx]
+                if (parent.hold_bars == st.hold_bars and not self.auto_holds(parent)
+                        and not hist.get(st.id) and parent.id in hist
+                        and all(r.get("symbol")==symbol for r in hist[parent.id])):
+                    hist[st.id] = [dict(r,set_id=st.id) for r in hist[parent.id]]
+                    if hist[st.id]:
+                        tape_alias[st.id] = tape_alias.get(parent.id,parent.id)
+                    continue
             for h in (0,) + holds if holds else (None,):
                 lane = SetLane(st, symbol)
                 sel_pause = self._lane_pause(lane, st.pack, pause_plan, st.side)
@@ -5141,7 +5174,7 @@ class SetBook:
         return StageParams(base_long=w.base_long, base_short=w.base_short, base_min_n=self.base_min_n, base_min_positive=self.base_min_positive,
                            gate_min=min(self.gate_min, w.base_long),
                            floor=step_floor if by_step else (self.signal_min_pf if is_signal_pack(pack) else self.pack_min_pf.get(pack, self.min_pf)),
-                           max_dd_s=self.max_dd_s, lookback_s=self._evidence_lookback() * BAR_S,
+                           max_dd_s=self.max_dd_s, lookback_s=(min(480,self._evidence_lookback()) if getattr(st,"stage_profile",None)=="stable03" else self._evidence_lookback()) * BAR_S,
                            size_floors=self.size_floors if self.pf_by_size and not by_step and not is_signal_pack(pack) else (), long_floor=self.size_long_pf,
                            consistency=self.consistency_pf, main_on=self.main_on, main_n=w.main_n, short_on=self.short_on,
                            short_windows=w.short_windows, short_min=self.short_min, short_margin=self.short_margin,
@@ -5182,6 +5215,9 @@ class SetBook:
     def _processed_of(self, st: SetState, full: Sequence[tuple]) -> List[Tuple[float, float]]:
         return self._chain_of(st, full)["main"]
 
+    def grid_for(self, st):
+        return self.stage_profiles.get(getattr(st,"stage_profile","primary"),self.stage_grid)
+
     def grid_history(self, st: SetState, rows: Sequence[tuple] = (), *,
                      closes: Sequence[float] = (), entries: Sequence[float] = (),
                      nets: Sequence[float] = (), params: StageParams | None = None,
@@ -5207,7 +5243,19 @@ class SetBook:
                                      tuple(self.step_auto_candidates()), self.pf_step_auto_tol, self.pf_auto_factor,
                                      self.pf_set_auto_every)
                 if self.grid_auto_enabled() else None)
-        return stage_grid.StageHistory(self.stage_grid, closes, entries, nets, params.lookback_s,
+        if st.stage_profile == "stable03":
+            prior_risk = risk
+            cost = cost_as_frac(self.cost_pct)
+            def risk(times, values, gains, losses, decision, end, begin):
+                if prior_risk and not prior_risk(times,values,gains,losses,decision,end,begin):
+                    return False
+                start = max(end-15,bisect.bisect_left(times,decision-min(480*BAR_S,params.lookback_s),0,end))
+                if end-start < 12 or cost <= 0:
+                    return False
+                # Stable-03# Tier 1. Already net of fees, no second deduction.
+                score = 1. + .1 * math.fsum(v/cost for v in values[start:end]) / (end-start)
+                return round(score,4) >= 1.27
+        return stage_grid.StageHistory(self.grid_for(st), closes, entries, nets, params.lookback_s,
                                        params.floor_for, risk, main_filter, need, window_auto=auto,
                                        floor_cache=floor_cache, floor_offset=floor_offset,
                                        base_floor_cap=self.base_pf_by_step.get(self.step_bucket(st)))
@@ -5709,6 +5757,7 @@ class SetBook:
     def coord_vars(self, st: SetState) -> Dict[str, Any]:
         return {
             "idx": st.idx,
+            "stageProfile": st.stage_profile,
             "kind": st.kind,
             "id": st.id,
             "pack": st.pack,
@@ -5896,7 +5945,7 @@ class SetBook:
     def pause_refs(self, pack: str, side: int = 0) -> List["SetState"]:
         """The reference Sets of an indication's pause Auto Mode: base Sets (SL ratio 1.0 and 2.0, TP step 3 / 6 / 10 / 16, the nearest the grid has).
         Pause is a property of the indication on a symbol, so it is judged on a few representative Sets pooled, never on one Set's own tape."""
-        cands = [st for st in self.by_idx if st.pack == pack and st.kind == "base" and st.side == int(side or 0)]
+        cands = [st for st in self.by_idx if st.source_idx < 0 and st.pack == pack and st.kind == "base" and st.side == int(side or 0)]
         if not cands:
             return []
         out: List[SetState] = []
@@ -6132,7 +6181,7 @@ class SetBook:
         """The Set's relation cell (indication, direction, type, TP range, step): every relation lane it belongs to is a projection of it."""
         cell = relation_lanes.cell_of(st.pack, st.side, st.kind, st.step, self.step_bucket(st), st.trail_arm)
         policy = (self.pack_ranges.get(st.pack) or {}).get("lanePolicy") or {}
-        return (*cell, st.id) if policy.get("windowPath") else cell
+        return (*cell, st.id) if len(self.stage_profiles)>1 or policy.get("windowPath") else cell
 
     def relation_mult(self, st: Optional[SetState], lane: str = "pos") -> Tuple[float, List[str]]:
         """(volume multiple, the relations behind it) for an entry under this Set and lane: 1 + the ratios of the Set's relation lanes that pass now, at most
@@ -6559,11 +6608,16 @@ class SetBook:
                 post[i] += evidence
             if self.sl_auto_allows(st):
                 validated_base += st.exec_grid.validated_base
-        return {"config": self.stage_grid.settings(), "baseSets": len(self.by_idx),
+        counts = defaultdict(int)
+        for st in self.by_idx:
+            counts[st.stage_profile] += 1
+        capacities = [sum(n*self.stage_profiles[k].capacities()[depth] for k,n in counts.items())
+                      for depth in range(len(stage_grid.STAGES))]
+        return {"config": self.stage_grid.settings(), "baseSets": len(self.by_idx), "profiles": dict(counts),
                 "validatedBase": validated_base.report(),
                 "postStages": {name: evidence.report() for name, evidence in zip(stage_grid.STAGES, post)},
-                "stages": {name: total.report(capacity * len(self.by_idx))
-                           for name, total, capacity in zip(stage_grid.STAGES, totals, self.stage_grid.capacities())}}
+                "stages": {name: total.report(capacity)
+                           for name, total, capacity in zip(stage_grid.STAGES, totals, capacities)}}
 
     def _snapshot(self) -> Dict[str, Any]:
         rows = []
@@ -6602,7 +6656,7 @@ class SetBook:
                     # (opened while Base and Main passed)
                     "mainId": st.id + MAIN_SUFFIX,
                 **({"execId": self.exec_lane_id(st),
-                    "stageGrid": st.exec_grid.report(self.stage_grid, st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
+                    "stageGrid": st.exec_grid.report(self.grid_for(st), st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
                     "mainN": int(st.proc_total),
                     "mainPf": round(st.main_pf, 4),
                     "mainLastN": st.main_n,
@@ -6693,7 +6747,7 @@ class SetBook:
                 "sd": st.side,
                 "mainId": st.id + MAIN_SUFFIX,
                 **({"execId": self.exec_lane_id(st),
-                    "stageGrid": st.exec_grid.report(self.stage_grid, st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
+                    "stageGrid": st.exec_grid.report(self.grid_for(st), st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
                 "mainN": int(st.proc_total),
                 "mainWindowN": int(st.main_n),
                 "mainPf": round(st.main_pf, 4),

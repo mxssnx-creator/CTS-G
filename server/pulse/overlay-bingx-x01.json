@@ -247,6 +247,7 @@
   "histLookbackMax": 20160,
   "stageLastN": {
     "enabled": true,
+    "parallel": ["activity", "stable03"],
     "stress2bp": true,
     "stressBps": 2,
     "mainHalves": true,

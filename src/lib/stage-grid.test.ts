@@ -80,3 +80,11 @@ test("filter settings round-trip without changing Exec windows", () => {
   assert.deepEqual(x.exec.short,[5,20]);
   assert.deepEqual(stageGridOf(x),x);
 });
+
+test("parallel profiles round-trip and explicit opt-out survives", () => {
+  const x = stageGridOf({parallel:["activity","activity","stable03","bad"],base:{long:[0,12]}});
+  assert.deepEqual(x.parallel,["activity","stable03"]);
+  assert.deepEqual(x.base.long,[0,12]);
+  assert.deepEqual(stageGridOf(x),x);
+  assert.deepEqual(stageGridOf({...x,parallel:[]}).parallel,[]);
+});

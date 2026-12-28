@@ -1,8 +1,8 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type StageGridConfig, type StageName, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, EXEC_SHORT_COUNTS, LAST_COUNTS,
-  SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
+  type StageGridConfig, type StageName, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, EXEC_SHORT_COUNTS, LAST_COUNTS,
+  SIGN_MODES, LONG_MODES, STAGE_PROFILES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
 function Choices<T extends string | number>({ label, choices, values, onChange, display }: {
@@ -49,6 +49,20 @@ export function StageGridSettings({ value, onChange }: {
       </label>
       {value.enabled && (
         <>
+          <fieldset className="space-y-2 rounded-md border border-border p-3">
+            <legend>Additional parallel stage profiles</legend>
+            {STAGE_PROFILES.map(name => (
+              <label key={name} className="flex items-start gap-2 text-xs">
+                <input type="checkbox" checked={value.parallel.includes(name)}
+                  onChange={e => onChange({...value,parallel:e.target.checked
+                    ? [...value.parallel,name] : value.parallel.filter(k => k!==name)})} />
+                {name === "activity"
+                  ? "Higher activity · 0.5 bp · 4 + 4 · Base Long 10 → Main Short 4 → Real Short 4 → Exec Short 5"
+                  : "Stable-03# · cost score ≥ 1.27 on 12–15 closes · Base Long 12 → Main Short 4 → Real Short 4 → Exec Short 5"}
+              </label>
+            ))}
+            <p className="text-xs text-muted">Each profile has its own Set per target. The controls below edit the primary profile. Shared order and risk limits still apply.</p>
+          </fieldset>
           <p className="text-xs text-muted">
             Every enabled combination gets its own Set at each stage. The Long, Short and Last blocks use distinct earlier closes.
             Each block uses its minimum or Auto PF. Negative blocks divide losses by gains. The full window must also meet its positive PF floor.
@@ -85,7 +99,7 @@ export function StageGridSettings({ value, onChange }: {
                 <section key={stage} className="space-y-2 rounded-md border border-border p-3">
                   <h3 className="text-sm font-medium">{STAGE_LABEL[stage]}</h3>
                   {stage === "base"
-                    ? <Choices<number> label="Long" choices={[0,...LONG_COUNTS]} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
+                    ? <Choices<number> label="Long" choices={[0,10,12,20,30,40,50]} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
                     : <Choices label="Long" choices={LONG_MODES} values={value[stage].longModes} onChange={(longModes) => changeStage(stage, { longModes })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
                   <label className="flex items-center gap-2 text-xs">
                     <input type="checkbox" checked={options.longOnly} onChange={(e) => changeStage(stage, {longOnly:e.target.checked})} />
@@ -120,6 +134,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
     <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label="Independent Last-N stages">
       <div>
         <h2 className="text-sm font-semibold">Base → Main → Real → Exec → Live</h2>
+        {grid.profiles && <p className="text-xs">{Object.entries(grid.profiles).map(([k,n]) => k+" "+count.format(n)).join(" · ")}</p>}
         <p className="text-xs text-muted">{count.format(grid.baseSets)} Base Sets · sample coverage among reached lanes. Each lane counts its own slots. The same close may support several lanes.</p>
       </div>
       <div className="overflow-x-auto">

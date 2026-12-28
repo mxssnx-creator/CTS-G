@@ -3,6 +3,7 @@ import { defaultOverlay, PF_TYPE_DEFAULTS, type PulseOverlay } from "./config-mo
 /** A conservative starting configuration, not a guarantee of trading results or realized loss. */
 export function secureMinimalPreset(): PulseOverlay {
   const defaults = defaultOverlay();
+  defaults.stageLastN.parallel = [];
   for (const stage of ["base","main","real","exec"] as const) defaults.stageLastN[stage].longOnly = false;
   return {
     ...defaults,

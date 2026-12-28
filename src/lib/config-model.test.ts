@@ -328,3 +328,12 @@ test("individual SL caps keep independent 0.05 increments and ignore invalid ste
   assert.deepEqual(source.slMaxByStep,caps);
   assert.deepEqual(overlayFromCts(cts(),source).slMaxByStep,caps);
 });
+
+test("New settings enable parallel profiles and preserve opt-outs", () => {
+  for (const settings of [defaultOverlay(), overlayFromCts(cts())]) {
+    assert.deepEqual(settings.stageLastN.parallel, ["activity", "stable03"]);
+    settings.stageLastN.parallel = [];
+    assert.deepEqual(overlayFromCts(cts(), syncOverlayFlags(settings)).stageLastN.parallel, []);
+  }
+  assert.equal(overlayFromCts(cts(), {}).stageLastN.enabled, false);
+});

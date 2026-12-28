@@ -950,7 +950,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoMin: 20,
   slAutoTol: 5,
   execGateN: 0,
-  stageLastN: stageGridOf(null),
+  stageLastN: stageGridOf({parallel:["activity","stable03"]}),
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   setPriceDistanceGrid: false,
   setPriceSlDistances: PRICE_SL_DISTANCES,
@@ -1894,7 +1894,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     slAutoRange: bool(cts.slAutoRange, true),
     slAutoMin: Math.max(1, Math.min(100000, Math.round(num(cts.slAutoMin, 20)))),
     slAutoTol: Math.max(0, Math.min(50, num(cts.slAutoTol, 5))),
-    stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : undefined)),
+    stageLastN: stageGridOf(live?.stageLastN ?? cts.stageLastN ?? (live ? false : DEFAULT_OVERLAY.stageLastN)),
     execGateN: Math.max(0, Math.min(200, Math.round(num(cts.execGateN, 0)))),
     slRatiosByRange: ((raw: unknown): Record<string, number[]> => {
       if (!raw || typeof raw !== "object") return { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] };

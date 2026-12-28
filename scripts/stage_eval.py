@@ -89,14 +89,16 @@ def replay_overlay():
     """Resolve immutable replay fee evidence through Pulse's own fee model."""
     from fee_policy import cost_policy
     from execution_cost import FeeSchedule, fee_rate
-    ov = json.load(open(OVERLAY))
+    with open(OVERLAY) as f:
+        ov = json.load(f)
     patch = json.loads(os.environ.get("STAGE_OVERLAY_PATCH") or "{}")
     ov.update(patch)
     schedule = FeeSchedule()
     contracts, now = {}, 0
     snapshot_path = os.environ.get("STAGE_FEE_SNAPSHOT")
     if snapshot_path:
-        snapshot = json.load(open(snapshot_path))
+        with open(snapshot_path) as f:
+            snapshot = json.load(f)
         now = float(snapshot["asOf"])
         contracts = {s: None for s in snapshot["selectedSymbols"]}
         for symbol, row in snapshot.get("symbols", {}).items():
@@ -164,6 +166,9 @@ def _symbol_job(args):
     # the rest after a winning close (overlay pauseMode / pausePack): the engine's own plan, chosen only from earlier results
     plan = b._pause_plan(s, bars, float(t0), warm, len(bars), cfg, dirs, confs, cands, acc)
     for st in b.by_idx:
+        if st.source_idx >= 0 and st.hold_bars == b.by_idx[st.source_idx].hold_bars:
+            out[st.idx] = out[st.source_idx]
+            continue
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
@@ -284,6 +289,13 @@ class Tapes:
         self.by_set: Dict[int, Tuple[array, array, array]] = {}
         self.symbols_by_set: Dict[int, Tuple[str, ...]] = {}
         for st in book.by_idx:
+            src = getattr(st,"source_idx",-1)
+            if src >= 0 and all(shadow[s][3][st.idx] is shadow[s][3][src] for s in names):
+                # Raw observations are read-only. Policies, scores, decisions and
+                # subsequent settlements remain keyed by their own exact Set.
+                self.by_set[st.idx] = self.by_set[src]
+                self.symbols_by_set[st.idx] = self.symbols_by_set[src]
+                continue
             rows = []
             for s in names:
                 ent, ex, pp = shadow[s][3][st.idx]
@@ -372,7 +384,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     columns = source.by_set[st.idx]
     close, entry, gross = columns
     cache = tapes.__dict__.setdefault("_exec_grid_query", {})
-    grid = book.stage_grid
+    grid = book.grid_for(st)
     policy = (grid, params, tapes.cf, book._evaluation_config)
     item = cache.get(st.idx)
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)

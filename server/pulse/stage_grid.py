@@ -76,6 +76,7 @@ class StageGrid:
     main_halves: bool = False
     stress_bps: float = 2.
     half_size: int = 5
+    parallel: tuple[str, ...] = ()
 
     @property
     def stress_cost(self):
@@ -98,7 +99,11 @@ class StageGrid:
         half = raw.get("mainHalfSize",5)
         if type(bp) not in (int,float) or bp not in (.5,1.,1.5,2.) or type(half) is not int or half not in (2,3,4,5):
             raise ValueError("Invalid stage filter parameters")
-        if set(raw) - {"enabled", "stress2bp", "mainHalves", "stressBps", "mainHalfSize", *STAGES}:
+        profiles = raw.get("parallel", ())
+        if (not isinstance(profiles,(tuple,list)) or
+                any(k not in ("activity","stable03") for k in profiles) or len(set(profiles))!=len(profiles)):
+            raise ValueError("Invalid parallel stage profiles")
+        if set(raw) - {"parallel", "enabled", "stress2bp", "mainHalves", "stressBps", "mainHalfSize", *STAGES}:
             raise ValueError("Unknown stageLastN field")
 
         def counts(config, key, choices, defaults=None):
@@ -124,7 +129,7 @@ class StageGrid:
             if not isinstance(config, dict) or set(config) - {"longOnly", "short", "last", "lastModes", "shortModes", "long" if is_base else "longModes"}:
                 raise ValueError(f"Invalid stageLastN.{stage} options")
             if is_base:
-                longs = counts(config, "long", (0,*BASE_LONG), BASE_LONG)
+                longs = counts(config, "long", (0,12,*BASE_LONG), BASE_LONG)
             long_modes = () if is_base else modes(config, "longModes", ("none", "inherit"), stage)
             long_only = config.get("longOnly", not config)
             if type(long_only) is not bool:
@@ -145,7 +150,22 @@ class StageGrid:
                 raise ValueError("A stage needs at least one active window")
             stages.append(StageOptions(long_modes, shorts, lasts,
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes, long_only))
-        return cls(longs, tuple(stages), raw.get("stress2bp",False), raw.get("mainHalves",False),float(bp),half)
+        return cls(longs, tuple(stages), raw.get("stress2bp",False), raw.get("mainHalves",False),float(bp),half,tuple(profiles))
+
+    def profiles(self):
+        """One primary policy and at most one copy of each fixed comparison."""
+        out = {"primary": self}
+        for name in self.parallel:
+            # Stable-03# used 12..15 closes. Long 12 is the minimum
+            # support. Its variable-length cost gate runs in grid_history.
+            base = 10 if name == "activity" else 12
+            child = dict(short=[4],last=[0],shortModes=["positive"],longModes=["none"])
+            out[name] = StageGrid.from_settings(dict(
+                base=dict(long=[base],short=[0],last=[0]),main=child,real=child,
+                exec=dict(child,short=[5]),stress2bp=name=="activity",
+                stressBps=.5 if name=="activity" else 2,
+                mainHalves=name=="activity",mainHalfSize=4 if name=="activity" else 5))
+        return out
 
     @lru_cache(maxsize=128)
     def windows(self, depth: int, base_long: int) -> tuple[Window, ...]:
@@ -229,7 +249,7 @@ class StageGrid:
         return tuple(out)
 
     def settings(self) -> dict:
-        return {"enabled": True, "stress2bp": self.stress_2bp, "mainHalves": self.main_halves,
+        return {"enabled": True, "parallel": list(self.parallel), "stress2bp": self.stress_2bp, "mainHalves": self.main_halves,
                 "stressBps": self.stress_bps, "mainHalfSize": self.half_size, **{
             stage: {"longOnly": option.long_only, "short": option.shorts, "last": option.lasts, "lastModes": option.last_modes, "shortModes": option.short_modes,
                     **({"long": self.longs} if not option.long_modes else {"longModes": option.long_modes})}

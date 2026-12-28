@@ -22,7 +22,9 @@ export type StageWindows = {
   shortModes: SignMode[];
   lastModes: SignMode[];
 };
+export const STAGE_PROFILES = ["activity","stable03"] as const;
 export type StageGridConfig = {
+  parallel: (typeof STAGE_PROFILES)[number][];
   stress2bp: boolean;
   stressBps: number;
   mainHalfSize: number;
@@ -62,12 +64,13 @@ export function stageGridOf(raw: unknown): StageGridConfig {
     return { ...options, longModes };
   }
   const base = stage("base");
-  const long = selected<number>([0,...LONG_COUNTS], inputFor("base").long, LONG_COUNTS);
+  const long = selected<number>([0,10,12,20,30,40,50], inputFor("base").long, LONG_COUNTS);
   const children = {main: downstream("main"), real: downstream("real"), exec: downstream("exec")};
   if (!long.some(Boolean) && [base,...Object.values(children)].some(s => !s.short.some(Boolean) && !s.last.some(Boolean))) {
     long.push(LONG_COUNTS[0]);
   }
   return {
+    parallel: selected(STAGE_PROFILES, input.parallel, []),
     stress2bp: input.stress2bp === true,
     stressBps: [0.5,1,1.5,2].find(x => x === input.stressBps) ?? 2,
     mainHalfSize: [2,3,4,5].find(x => x === input.mainHalfSize) ?? 5,
@@ -97,6 +100,7 @@ export type StageGridFigures = {
 };
 type StageEvidence = Pick<StageGridFigures, "orders" | "gain" | "loss" | "pf">;
 export type StageGridReport = {
+  profiles?: Record<string,number>;
   baseSets: number;
   stages: Record<StageName, StageGridFigures>;
   postStages?: Record<StageName, StageEvidence>;
