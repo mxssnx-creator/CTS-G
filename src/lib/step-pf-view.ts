@@ -12,13 +12,19 @@ export function stepPfRows(overlay: PulseOverlay, learned: LearnedStep[] = []) {
     const bucket = Math.min(step, Math.round(STEP_PF_TP_MAX / TP_UNIT_PCT));
     const manual = manualFloor(tp, overlay);
     const range = TP_RANGES.find(range => step >= range.lo && step <= range.hi);
+    const rangeFloor = range && overlay.minPfByRange?.[range.id];
+    const rangeDefault = range && overlay.autoPfDefaultByRange?.[range.id];
+    const high = Math.max(overlay.minPfStepAutoLow, overlay.minPfStepAutoHigh);
+    const staticFloor = Math.min(high, Math.max(overlay.stageBlockPf ? overlay.minPfStepAutoLow : 1, manual));
+    const fallback = rangeFloor ?? (overlay.stageLastN.enabled && overlay.minPfStepAuto && rangeDefault != null
+      ? Math.min(high, Math.max(overlay.minPfStepAutoLow, rangeDefault)) : staticFloor);
     for (const side of sides) {
       const evidence = byKey.get(`${bucket}:${side}`);
-      const rangeFloor = range && overlay.minPfByRange?.[range.id];
-      const source = rangeFloor != null ? "Range override" : overlay.minPfStepAuto !== false && evidence?.auto != null ? "Auto" : "Manual";
-      const used = rangeFloor ?? Math.min(overlay.minPfStepAutoHigh,
-        overlay.minPfStepAuto !== false && evidence?.auto != null ? evidence.auto : Math.max(overlay.stageBlockPf ? overlay.minPfStepAutoLow : 1, manual));
-      rows.push({ step, tp, bucket, side, manual, used, source, evidence });
+      const auto = overlay.minPfStepAuto ? evidence?.auto : undefined;
+      const source = rangeFloor != null ? "Range override" : auto != null ? "Auto" :
+        overlay.stageLastN.enabled && overlay.minPfStepAuto && rangeDefault != null ? "Auto fallback" : "Manual";
+      const used = rangeFloor ?? (auto != null ? Math.min(high, auto) : fallback);
+      rows.push({ step, tp, bucket, side, manual, fallback, used, source, evidence });
     }
   }
   return rows;

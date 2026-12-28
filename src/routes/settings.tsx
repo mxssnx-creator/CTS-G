@@ -2644,7 +2644,8 @@ function StepPfTable({ overlay, stats }: { overlay: PulseOverlay; stats: LiveSta
             <tr>
               <th className="py-1">TP</th>
               <th>Direction</th>
-              <th>Manual</th>
+              <th>Static</th>
+              <th>Fallback</th>
               <th>Auto</th>
               <th>Used</th>
               <th>Source</th>
@@ -2655,12 +2656,13 @@ function StepPfTable({ overlay, stats }: { overlay: PulseOverlay; stats: LiveSta
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ step, tp, side, manual, used, source, evidence: r }) => {
+            {rows.map(({ step, tp, side, manual, fallback, used, source, evidence: r }) => {
               return (
                 <tr key={`${step}:${side}`} className="border-t border-border">
                   <td className="py-0.5">{tp.toFixed(1)}%</td>
                   <td>{side > 0 ? "Long" : side < 0 ? "Short" : "Both"}</td>
-                  <td>{manual.toFixed(2)}</td>
+                  <td>{manual.toFixed(3)}</td>
+                  <td>{fallback.toFixed(3)}</td>
                   <td>{r?.auto != null ? r.auto.toFixed(2) : "–"}</td>
                   <td>{used.toFixed(3)}</td>
                   <td>{source}</td>

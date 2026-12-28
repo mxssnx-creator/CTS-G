@@ -20,8 +20,19 @@ test("Range floors, manual mode and missing-direction evidence remain explicit",
   assert.deepEqual(rows.filter(r=>r.step===50).map(r=>r.used),[1.45,1.45]);
   assert.deepEqual(rows.filter(r=>r.step===50).map(r=>r.source),["Range override","Range override"]);
   assert.equal(rows.find(r=>r.step===7&&r.side===-1)?.source,"Auto");
-  assert.equal(rows.find(r=>r.step===7&&r.side===1)?.source,"Manual");
+  assert.equal(rows.find(r=>r.step===7&&r.side===1)?.source,"Auto fallback");
   assert.equal(rows.find(r=>r.step===35&&r.side===1)?.evidence, undefined);
   const manual=stepPfRows({...overlay,minPfStepAuto:false,minPfByRange:{}},[evidence(7,1,1.8)]);
   assert.equal(manual.find(r=>r.step===7&&r.side===1)?.used,1.21);
+});
+
+test("Static ladder and independent Set fallback remain distinct on x01", () => {
+  const d = defaultOverlay();
+  const o = {...d, stageLastN: {...d.stageLastN, enabled:true}, minPfStepAuto:true,
+    minPfStepAutoHigh:1.27, minPfByRange:{micro:1.01}, staticMinimalPfRatio:3};
+  const rows = stepPfRows(o);
+  for (const [step, raw, fallback] of [[1,1.03,1.01],[4,1.12,1.24],[7,1.21,1.27],[50,2.5,1.27]]) {
+    const row = rows.find(r=>r.step===step);
+    assert.deepEqual([row?.manual, row?.fallback, row?.used], [raw, fallback, fallback]);
+  }
 });

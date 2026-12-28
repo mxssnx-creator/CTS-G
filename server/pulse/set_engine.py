@@ -2870,7 +2870,8 @@ class SetBook:
         self.rank_by_lane = True                      # the choice among valid Sets reads the lane's own (Real / Real Negative) Set, not the raw Base tape
         self.pf_by_step = True                        # one min PF per TP step for every window and stage (replaces the window-size classes)
         self.pf_step_auto = True
-        self.pf_step_ratio = STEP_PF_RATIO_DEFAULT
+        self.static_pf_ratio = auto_set_pf.STATIC_RATIO_DEFAULT
+        self.pf_step_ratio = self.static_pf_ratio / 10
         self.pf_step_auto_n = STEP_PF_AUTO_N_DEFAULT
         self.pf_step_auto_min = STEP_PF_AUTO_MIN_DEFAULT
         self.pf_set_auto = True
@@ -2883,9 +2884,9 @@ class SetBook:
         self.step_sl_report: List[Dict[str, Any]] = []
         self.set_floor_auto: Dict[str, float] = {}             # Set id -> its own learned Auto floor (minPfStepAutoScope "set"); absent = the defaults
         self.pf_step_auto_tol = STEP_PF_AUTO_TOL_DEFAULT
-        self.pf_auto_factor = 0.0
-        self.static_pf_ratio = 3.
-        self.pf_ratio, self.pf_stage_increase = 0, 0.0
+        self.pf_ratio = auto_set_pf.RATIO_DEFAULT
+        self.pf_auto_factor = auto_set_pf.ratio_orders_factor(self.pf_ratio)
+        self.pf_stage_increase = auto_set_pf.STAGE_INCREASE_DEFAULT / 10
         self.step_floor_auto: Dict[Tuple[int, int], float] = {}   # (TP step bucket in 0.1 % units, side) -> the floor the Auto Mode learned (absent: the manual value)
         self.step_floor_report: List[Dict[str, Any]] = []
         self._manual_floor_cache: Dict[Tuple[int, float], float] = {}
@@ -3571,7 +3572,7 @@ class SetBook:
         self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
         # Preserve explicitly saved legacy manual ratios on desks not migrated yet.
-        legacy = self.pf_step_ratio * 10 if 'minPfStepRatio' in ov else 3.
+        legacy = self.pf_step_ratio * 10 if 'minPfStepRatio' in ov else auto_set_pf.STATIC_RATIO_DEFAULT
         self.static_pf_ratio = auto_set_pf.static_ratio(ov.get("staticMinimalPfRatio", legacy))
         self.pf_step_ratio = round(self.static_pf_ratio / 10, 2)
         self.pf_ratio = auto_set_pf.ratio_of(ov.get("minPfRatio", 0 if "minPfAutoOrdersFactor" in ov else auto_set_pf.RATIO_DEFAULT))
