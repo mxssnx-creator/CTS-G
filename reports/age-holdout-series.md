@@ -53,4 +53,4 @@ Keine kombinierte TP-Stufe hielt PF 1 über alle vier Zeiträume. TP 5, 8 und 17
 
 Für TP 30 Short wurden Symbole ausschließlich nach den April–September-Ergebnissen sortiert. Top 16 erreichte in Oktober–Dezember PF 1,2606 aus 241 Orders. Dieselbe Auswahl fiel in Januar–März auf 0,7939 aus 220 Orders. Top 3 lag mit 41 Orders bei 0,9888. Keine gefrorene Auswahl hielt PF 1 über beide späteren Testfenster.
 
-[Alle isolierten TP-Werte](isolated-tp.md) · [Symbolauswahl](tp30-symbol-screen.md) · [Januar–März-Daten](age-holdout-jan-mar.json) · [SHA-256-Manifest für 324 Archive](market-data-manifest.csv)
+[Alle isolierten TP-Werte](isolated-tp.md) · [Rollierender TP-Test über vier Quartale](rolling-target-four-quarter.md) · [Symbolauswahl](tp30-symbol-screen.md) · [Januar–März-Daten](age-holdout-jan-mar.json) · [SHA-256-Manifest für 324 Archive](market-data-manifest.csv)
