@@ -38,7 +38,7 @@ def sensitivity(control,origin):
     def panel(begin,length):
         scaled = weighted(control,origin,begin,30,.25,length)
         base = measure(control,origin,begin,length)
-        equal = weighted(control,origin,begin,0,scaled['exposure']/base['orders'],length)
+        equal = weighted(control,origin,begin,0,scaled['exposure']/base['orders'] if base['orders'] else 0.,length)
         return dict(base=base,scaled=scaled,equal=equal)
     return dict(first=panel(0,CUT),later=panel(CUT,CUT),
                 weeks=[panel(i,CUT//6) for i in range(0,2*CUT,CUT//6)])
