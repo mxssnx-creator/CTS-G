@@ -383,7 +383,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     visible = bisect.bisect_left(close, now - params.lookback_s, cutoff, end)
     if end - visible < grid.sample_bounds[0, 0][0]:
         cache.pop(st.idx, None)
-        return grid.insufficient()
+        return grid.insufficient(end-visible)
     if source is tapes:
         clock = book.grid_clock_key(params, now, close[visible])
     else:

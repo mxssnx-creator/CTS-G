@@ -1,0 +1,155 @@
+{
+  "count": {
+    "prehistory": {
+      "availableMinutes": 300,
+      "requestedMinutes": 2970,
+      "perStageMinutes": 120,
+      "complete": false
+    },
+    "sets": 6668,
+    "stages": {
+      "base": {
+        "evaluated": 162032400,
+        "requested_orders": 7021404000,
+        "available_orders": 204415428,
+        "samples_full": 35041,
+        "passed": 5957,
+        "clocks": 60,
+        "max_usable": 30,
+        "min_missing": 0
+      },
+      "main": {
+        "evaluated": 959077,
+        "requested_orders": 17469260,
+        "available_orders": 4689591,
+        "samples_full": 86193,
+        "passed": 20644,
+        "clocks": 58,
+        "max_usable": 25,
+        "min_missing": 0
+      },
+      "real": {
+        "evaluated": 6626724,
+        "requested_orders": 173262520,
+        "available_orders": 9238562,
+        "samples_full": 35848,
+        "passed": 8868,
+        "clocks": 41,
+        "max_usable": 15,
+        "min_missing": 0
+      },
+      "exec": {
+        "evaluated": 363588,
+        "requested_orders": 10033440,
+        "available_orders": 317340,
+        "samples_full": 0,
+        "passed": 0,
+        "clocks": 30,
+        "max_usable": 5,
+        "min_missing": 5
+      }
+    }
+  },
+  "exec": {
+    "prehistory": {
+      "availableMinutes": 300,
+      "requestedMinutes": 2970,
+      "perStageMinutes": 120,
+      "complete": false
+    },
+    "sets": 6668,
+    "stages": {
+      "base": {
+        "evaluated": 162032400,
+        "requested_orders": 7021404000,
+        "available_orders": 204415428,
+        "samples_full": 35041,
+        "passed": 5957,
+        "clocks": 60,
+        "max_usable": 30,
+        "min_missing": 0
+      },
+      "main": {
+        "evaluated": 959077,
+        "requested_orders": 17469260,
+        "available_orders": 4689591,
+        "samples_full": 86193,
+        "passed": 20644,
+        "clocks": 58,
+        "max_usable": 25,
+        "min_missing": 0
+      },
+      "real": {
+        "evaluated": 6626724,
+        "requested_orders": 173262520,
+        "available_orders": 9238562,
+        "samples_full": 35848,
+        "passed": 8868,
+        "clocks": 41,
+        "max_usable": 15,
+        "min_missing": 0
+      },
+      "exec": {
+        "evaluated": 35472,
+        "requested_orders": 443400,
+        "available_orders": 30960,
+        "samples_full": 460,
+        "passed": 460,
+        "clocks": 30,
+        "max_usable": 5,
+        "min_missing": 0
+      }
+    }
+  },
+  "deeper": {
+    "prehistory": {
+      "availableMinutes": 300,
+      "requestedMinutes": 2970,
+      "perStageMinutes": 300,
+      "complete": false
+    },
+    "sets": 6668,
+    "stages": {
+      "base": {
+        "evaluated": 2700540,
+        "requested_orders": 117023400,
+        "available_orders": 15809038,
+        "samples_full": 41086,
+        "passed": 890,
+        "clocks": 1,
+        "max_usable": 63,
+        "min_missing": 0
+      },
+      "main": {
+        "evaluated": 143290,
+        "requested_orders": 2781890,
+        "available_orders": 328161,
+        "samples_full": 3737,
+        "passed": 930,
+        "clocks": 1,
+        "max_usable": 20,
+        "min_missing": 0
+      },
+      "real": {
+        "evaluated": 298530,
+        "requested_orders": 7833500,
+        "available_orders": 491413,
+        "samples_full": 1696,
+        "passed": 436,
+        "clocks": 1,
+        "max_usable": 11,
+        "min_missing": 0
+      },
+      "exec": {
+        "evaluated": 1744,
+        "requested_orders": 21800,
+        "available_orders": 1584,
+        "samples_full": 0,
+        "passed": 0,
+        "clocks": 1,
+        "max_usable": 2,
+        "min_missing": 3
+      }
+    }
+  }
+}

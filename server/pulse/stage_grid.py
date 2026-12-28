@@ -185,8 +185,18 @@ class StageGrid:
         sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
         return frozenset(sizes.union(self.longs) - {0})
 
-    def insufficient(self) -> GridResult:
-        return GridResult((StageCount(evaluated=len(self.rules[0, 0])), *(StageCount() for _ in STAGES[1:])))
+    @lru_cache(maxsize=16384)
+    def coverage(self, depth: int, long: int, usable: int):
+        # Counts are lane slots, never an Executed PF sample pool.
+        windows = self.rules[depth,long]
+        requested = sum(w.need for w in windows)
+        available = sum(min(w.need,usable) for w in windows)
+        return requested,available
+
+    def insufficient(self, visible=0) -> GridResult:
+        first = StageCount(evaluated=len(self.rules[0, 0]))
+        first.observe(self,0,0,visible)
+        return GridResult((first, *(StageCount() for _ in STAGES[1:])))
 
     def path(self, base_id: str, identity: str) -> Path:
         prefix = base_id + "/"
@@ -264,7 +274,23 @@ class StageCount:
     gain: float = 0.0
     loss: float = 0.0
 
+    requested: int = 0
+    available: int = 0
+    max_usable: int = 0
+    min_missing: int | None = None
+
+    def observe(self, grid, depth, long, size):
+        smallest, largest = grid.sample_bounds[depth,long]
+        self.max_usable = min(size,largest)
+        self.min_missing = max(0,smallest-size)
+        self.requested,self.available = grid.coverage(depth,long,self.max_usable)
+
     def add(self, other: StageCount, copies: int = 1) -> None:
+        self.requested += other.requested * copies
+        self.available += other.available * copies
+        self.max_usable = max(self.max_usable,other.max_usable)
+        if other.min_missing is not None:
+            self.min_missing = other.min_missing if self.min_missing is None else min(self.min_missing,other.min_missing)
         self.evaluated += other.evaluated * copies
         self.sample_full += other.sample_full * copies
         self.qualified += other.qualified * copies
@@ -276,6 +302,8 @@ class StageCount:
 
     def report(self, total: int) -> dict:
         return {"configured": total, "evaluated": self.evaluated, "sampleFull": self.sample_full,
+                "requestedSlots": self.requested, "availableSlots": self.available,
+                "maxUsable": self.max_usable, "minMissing": self.min_missing,
                 "qualified": self.qualified, "negativeShort": self.negative_short, "negativeLast": self.negative_last,
                 "samplePct": round(100 * self.sample_full / self.evaluated, 2) if self.evaluated else 0,
                 **Evidence(self.orders, self.gain, self.loss).report()}
@@ -854,8 +882,9 @@ class StageHistory:
 
     def evaluate(self, now: float, *, streams: bool = False, limit: int | None = None) -> GridResult:
         right = bisect_left(self.closes, now)
-        if right - bisect_left(self.closes, now - self.lookback, 0, right) < self.grid.sample_bounds[0, 0][0]:
-            return self.grid.insufficient()
+        visible = right - bisect_left(self.closes, now - self.lookback, 0, right)
+        if visible < self.grid.sample_bounds[0, 0][0]:
+            return self.grid.insufficient(visible)
         validated_base_mask = 0
         root = self._decision_tape(now)
         bounds = self.grid.sample_bounds
@@ -875,6 +904,7 @@ class StageHistory:
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start
+            tally.observe(self.grid,depth,base_long,size)
             if size < bounds[depth, base_long][0]:
                 return GridResult(counts)
             results: dict[tuple[int, int, str], Evidence | None] = {}

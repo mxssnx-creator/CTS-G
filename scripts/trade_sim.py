@@ -345,6 +345,11 @@ def main() -> int:
                             sr = stage_rows[(dimension, group, stage)]
                             sr["evaluated"] += lane.evaluated
                             sr["passed"] += lane.qualified
+                            sr["requested_orders"] += lane.requested
+                            sr["available_orders"] += lane.available
+                            sr["max_usable"] = max(sr["max_usable"],lane.max_usable)
+                            if lane.min_missing is not None:
+                                sr["min_missing"] = min(sr.get("min_missing",lane.min_missing),lane.min_missing)
                             sr["samples_full"] += lane.sample_full
                             sr["samples_insufficient"] += lane.evaluated - lane.sample_full
                             sr["gp"] += lane.gain
@@ -436,6 +441,8 @@ def main() -> int:
                                     "enough_samples_pct": round(100 * sr["samples_full"] / sr["evaluated"], 3),
                                     "requested_orders": int(sr["requested_orders"]),
                                     "available_orders": int(sr["available_orders"]),
+                                    **({"min_missing":sr.get("min_missing"),"max_usable":int(sr["max_usable"])}
+                                       if book.stage_grid else {}),
                                     **({"post_paper": sg.se.stage_grid.Evidence(
                                         int(sr["post_orders"]), sr["post_gp"], sr["post_gl"]).report()}
                                        if book.stage_grid else {}),
@@ -649,7 +656,7 @@ def main() -> int:
            "sides": [summary(k) for k in sorted(groups) if k[0] == "side"],
            "steps": [summary(k) for k in sorted(groups) if k[0] == "step"],
            "evaluations": evals,
-           "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
+           "sample_scope": ("Requested and available orders are summed lane slots, never independent fills. Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),
            "stage_evaluations": stage_evals,
            "hour_guard_replay": hourly_guard_report(trades,run_hours),

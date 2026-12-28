@@ -73,6 +73,7 @@ def audit(data):
     grid=sg.StageGrid.from_settings(options)
     prefix=tuple(grid.windows(k,10)[0] for k in range(3))
     stats=defaultdict(lambda:defaultdict(Stats))
+    support=defaultdict(lambda:dict(reached=0,full=0,passed=0,setsReached=0,setsFull=0,setsPassed=0,maxPrior=0))
     count=0
     for key,rows in data:
         if not rows:
@@ -95,11 +96,35 @@ def audit(data):
                     result[stage].add(rows,parent.ids)
                 real=parents[-1]
                 ids=hist.child(real,real.child_mask(w,3)).ids
+                # Independent binary searches on the exact Real parent. Check
+                # every positive terminal decision using sums of raw net.
+                prior=np.asarray(real.times)
+                candidates=[i for i in real.ids if t[i]>=CUT]
+                windows=support[label]
+                full=passed=0
+                for i in candidates:
+                    begin=prior.searchsorted(t[i]-10080)
+                    end=prior.searchsorted(t[i])
+                    windows['maxPrior']=max(windows['maxPrior'],int(end-begin))
+                    if end-begin<w.need:
+                        continue
+                    full+=1
+                    values=real.values[end-w.need:end]
+                    if accepted(values,1.05) and (not policy.stress_2bp or accepted([v-.0002 for v in values],1.05)):
+                        passed+=1
+                if passed!=sum(t[i]>=CUT for i in ids):
+                    raise AssertionError((key,label,passed,len(ids)))
+                windows['reached']+=len(candidates)
+                windows['full']+=full
+                windows['passed']+=passed
+                windows['setsReached']+=bool(candidates)
+                windows['setsFull']+=full>0
+                windows['setsPassed']+=passed>0
                 result['exec'].add(rows,ids)
                 end,core=qualify(ids,net)
                 result['end'].add(rows,end)
                 result['core'].add(rows,core)
-    return dict(sets=count,results={label:{k:v.report() for k,v in row.items()} for label,row in stats.items()})
+    return dict(sets=count,support=support,results={label:{k:v.report() for k,v in row.items()} for label,row in stats.items()})
 
 
 if __name__=='__main__':

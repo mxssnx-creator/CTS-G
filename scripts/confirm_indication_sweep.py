@@ -243,7 +243,7 @@ class PreparedEligibility:
         end = bisect_left(close, now)
         visible = bisect_left(close, now - params.lookback_s, cutoff, end)
         if end - visible < book.stage_grid.sample_bounds[0, 0][0]:
-            return book.stage_grid.insufficient()
+            return book.stage_grid.insufficient(end-visible)
         bounds = cutoff, end, visible, book.grid_clock_key(params, now, close[visible])
         existing = self.verdicts.get(st.idx)
         if existing and existing[0] == bounds:

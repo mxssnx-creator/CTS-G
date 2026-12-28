@@ -104,13 +104,13 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
     <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label="Independent Last-N stages">
       <div>
         <h2 className="text-sm font-semibold">Base → Main → Real → Exec → Live</h2>
-        <p className="text-xs text-muted">{count.format(grid.baseSets)} Base Sets · sample coverage among reached lanes</p>
+        <p className="text-xs text-muted">{count.format(grid.baseSets)} Base Sets · sample coverage among reached lanes. Each lane counts its own slots. The same close may support several lanes.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[37rem] text-left text-xs">
           <thead className="text-muted">
             <tr>
-              {["Stage", "Configured lanes", "Reached", "Full samples", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
+              {["Stage", "Configured lanes", "Reached", "Full samples", "Usable slots / requested", "Most usable in one lane", "Fewest missing", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
                 <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
               ))}
             </tr>
@@ -125,6 +125,9 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
                   <td className="px-2 text-right">{count.format(row.configured)}</td>
                   <td className="px-2 text-right">{count.format(row.evaluated)}</td>
                   <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.availableSlots != null && row.requestedSlots != null ? count.format(row.availableSlots) + " / " + count.format(row.requestedSlots) : "—"}</td>
+                  <td className="px-2 text-right">{row.evaluated && row.maxUsable != null ? count.format(row.maxUsable) : "—"}</td>
+                  <td className="px-2 text-right">{row.minMissing == null ? "—" : count.format(row.minMissing)}</td>
                   <td className="px-2 text-right">
                     {count.format(row.qualified)}
                     {row.negativeShort != null && row.negativeLast != null && (

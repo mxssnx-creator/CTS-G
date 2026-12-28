@@ -1,5 +1,187 @@
 {
   "sets": 256,
+  "support": {
+    "reference/short5": {
+      "reached": 1122,
+      "full": 744,
+      "passed": 330,
+      "setsReached": 80,
+      "setsFull": 48,
+      "setsPassed": 36,
+      "maxPrior": 64
+    },
+    "reference/short10": {
+      "reached": 1122,
+      "full": 501,
+      "passed": 211,
+      "setsReached": 80,
+      "setsFull": 30,
+      "setsPassed": 25,
+      "maxPrior": 64
+    },
+    "reference/short15": {
+      "reached": 1122,
+      "full": 309,
+      "passed": 117,
+      "setsReached": 80,
+      "setsFull": 17,
+      "setsPassed": 13,
+      "maxPrior": 64
+    },
+    "reference/short20": {
+      "reached": 1122,
+      "full": 200,
+      "passed": 89,
+      "setsReached": 80,
+      "setsFull": 9,
+      "setsPassed": 7,
+      "maxPrior": 64
+    },
+    "reference/long10": {
+      "reached": 1122,
+      "full": 501,
+      "passed": 211,
+      "setsReached": 80,
+      "setsFull": 30,
+      "setsPassed": 25,
+      "maxPrior": 64
+    },
+    "cost2bp/short5": {
+      "reached": 529,
+      "full": 282,
+      "passed": 130,
+      "setsReached": 55,
+      "setsFull": 28,
+      "setsPassed": 22,
+      "maxPrior": 41
+    },
+    "cost2bp/short10": {
+      "reached": 529,
+      "full": 135,
+      "passed": 65,
+      "setsReached": 55,
+      "setsFull": 16,
+      "setsPassed": 13,
+      "maxPrior": 41
+    },
+    "cost2bp/short15": {
+      "reached": 529,
+      "full": 73,
+      "passed": 31,
+      "setsReached": 55,
+      "setsFull": 5,
+      "setsPassed": 4,
+      "maxPrior": 41
+    },
+    "cost2bp/short20": {
+      "reached": 529,
+      "full": 41,
+      "passed": 16,
+      "setsReached": 55,
+      "setsFull": 4,
+      "setsPassed": 3,
+      "maxPrior": 41
+    },
+    "cost2bp/long10": {
+      "reached": 529,
+      "full": 135,
+      "passed": 65,
+      "setsReached": 55,
+      "setsFull": 16,
+      "setsPassed": 13,
+      "maxPrior": 41
+    },
+    "halves/short5": {
+      "reached": 406,
+      "full": 215,
+      "passed": 127,
+      "setsReached": 46,
+      "setsFull": 20,
+      "setsPassed": 17,
+      "maxPrior": 34
+    },
+    "halves/short10": {
+      "reached": 406,
+      "full": 113,
+      "passed": 84,
+      "setsReached": 46,
+      "setsFull": 13,
+      "setsPassed": 12,
+      "maxPrior": 34
+    },
+    "halves/short15": {
+      "reached": 406,
+      "full": 65,
+      "passed": 40,
+      "setsReached": 46,
+      "setsFull": 5,
+      "setsPassed": 5,
+      "maxPrior": 34
+    },
+    "halves/short20": {
+      "reached": 406,
+      "full": 42,
+      "passed": 24,
+      "setsReached": 46,
+      "setsFull": 4,
+      "setsPassed": 4,
+      "maxPrior": 34
+    },
+    "halves/long10": {
+      "reached": 406,
+      "full": 113,
+      "passed": 84,
+      "setsReached": 46,
+      "setsFull": 13,
+      "setsPassed": 12,
+      "maxPrior": 34
+    },
+    "combined/short5": {
+      "reached": 188,
+      "full": 95,
+      "passed": 66,
+      "setsReached": 20,
+      "setsFull": 9,
+      "setsPassed": 9,
+      "maxPrior": 29
+    },
+    "combined/short10": {
+      "reached": 188,
+      "full": 50,
+      "passed": 36,
+      "setsReached": 20,
+      "setsFull": 8,
+      "setsPassed": 8,
+      "maxPrior": 29
+    },
+    "combined/short15": {
+      "reached": 188,
+      "full": 24,
+      "passed": 15,
+      "setsReached": 20,
+      "setsFull": 2,
+      "setsPassed": 2,
+      "maxPrior": 29
+    },
+    "combined/short20": {
+      "reached": 188,
+      "full": 12,
+      "passed": 10,
+      "setsReached": 20,
+      "setsFull": 2,
+      "setsPassed": 1,
+      "maxPrior": 29
+    },
+    "combined/long10": {
+      "reached": 188,
+      "full": 50,
+      "passed": 36,
+      "setsReached": 20,
+      "setsFull": 8,
+      "setsPassed": 8,
+      "maxPrior": 29
+    }
+  },
   "results": {
     "reference/short5": {
       "base": {

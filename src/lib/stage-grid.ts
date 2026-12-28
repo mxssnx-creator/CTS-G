@@ -78,6 +78,10 @@ export type StageGridFigures = {
   configured: number;
   evaluated: number;
   sampleFull: number;
+  requestedSlots?: number;
+  availableSlots?: number;
+  maxUsable?: number;
+  minMissing?: number | null;
   qualified: number;
   negativeShort?: number;
   negativeLast?: number;

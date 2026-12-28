@@ -54,3 +54,13 @@ Run `python scripts/tick_stress.py DIRECTORY` on public BingX snapshots from rec
 * [Binance futures March 2, 2025](futures-0302.json) has 14,643,128 aggregate prints on ten symbols.
 
 All measured TP 1–4 probes on these clocks remained below PF 1. The experimental step labels 1–4 correspond to native gross steps 2–5.
+
+## Exec sample audit
+
+[Native coverage](native-coverage.json) shows requested and usable sample slots summed over reached lanes, the highest usable count of any one lane and the smallest shortfall. No lane borrows another's samples. The dashboard now exposes these quantities. Prior simulator reports incorrectly left both slot fields at zero for the grid. Existing full-window and qualification counters were separate.
+
+* `count` is the Long-only expansion with the historical Short 20 plus Last menu and 60 evaluation clocks. The maximum usable support was five Real outcomes for a single Exec lane. At least five more were required by the closest eligible Long-only lane.
+* `exec` holds the same 60 clocks, Base, Main and Real fixed. The isolated Exec menu uses positive Short 5, 10, 15 or 20 alone. All 460 full evaluations passed. Only Short 5 had enough evidence. There were zero executed orders. Counts include repeated checks and shared parent histories.
+* `deeper` tests the 300-minute lookback at just the first reporting clock. Maximum Exec support there was two, as at the matching 120-minute clock. None of these short runs had full warmup.
+
+The 84-day replay separately checked each terminal gate against binary searches and direct return sums on that exact Real parent. Among 1,122 reference Real observations in the later 42 days, 744 had five earlier closes within seven days, 501 had ten, 309 had fifteen and 200 had twenty. Only 48, 30, 17 and 9 of 256 streams respectively reached these sample sizes. The counts for five with both filters were 95 of 188 across nine streams. See the support field in stages.json. The path expansion tests compare explicit enumeration to compact scalar and vectorized masks, including overlapping positions and tied timestamps.
