@@ -59,7 +59,11 @@ class IndicationTimingTests(unittest.TestCase):
 
     def test_adx_relation_uses_raw_window(self):
         base = next(p for p in catalogue() if p.name == "adx_onset_n14_a18_t1")
-        probe = relation_catalogue((base,), [{"name":base.name}])[0]
+        import indication_extra as ix
+        import indication_rel
+        with (patch.dict(ix.THIN_INDICATOR_SETTINGS), patch.dict(ix.INDICATORS),
+              patch.dict(ix.WINDOWS), patch.dict(indication_rel._cache)):
+            probe = relation_catalogue((base,), [{"name":base.name}])[0]
         bars = np.tile([100.,101.,99.,100.,1.], (400,1))
         self.assertFalse(signals_for(bars, (probe,)).any())
 

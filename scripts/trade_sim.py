@@ -688,8 +688,11 @@ def main() -> int:
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}
     if a.step_settlements:
-        from step_settlements import step_settlements
-        out["step_settlements"] = step_settlements(sg, book, tapes, run_hours, trades)
+        from step_settlements import step_settlements, core_by_lane
+        real_sets = {}
+        out["step_settlements"] = step_settlements(sg, book, tapes, run_hours, trades, real_sets=real_sets)
+        out["core_by_lane"] = core_by_lane(trades, real_sets)
+        out["post_real_by_set"] = real_sets
     out["signal_coverage"] = [{"pack": pack,
         "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
         "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),

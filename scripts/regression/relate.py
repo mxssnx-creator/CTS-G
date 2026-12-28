@@ -532,3 +532,18 @@ def active_skips_the_first_levels_and_raises_from_level_k_plus_one():
 
 
 CHECKS.append(('relate.active-skips-the-first-levels-and-raises-from-level-k-plus-one', active_skips_the_first_levels_and_raises_from_level_k_plus_one))
+
+
+
+def loss_trigger_honors_running_limit():
+    b=RelateBook([config(trigger='loss',active=1,maxLossRun=2,lastN=80)])
+    warm(b)
+    factors=[]
+    for i in range(4):
+        receipt=b.decide(ID,200+i*2,.003,.01,qualified=True)
+        factors.append(receipt['total'])
+        b.close(receipt,'limit'+str(i),201+i*2,-.01,accepted=True,final=True)
+    return factors[:2]==[1.,1.] and factors[2]>1 and factors[3]==1., str(factors)
+
+
+CHECKS.append(('relate.loss-trigger-current-run-cap',loss_trigger_honors_running_limit))

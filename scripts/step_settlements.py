@@ -35,7 +35,7 @@ class Settlements:
                     negative_hours=int((hourly < -1e-12).sum()), hours=len(hourly))
 
 
-def step_settlements(sg, book, tapes, hours, trades):
+def step_settlements(sg, book, tapes, hours, trades, *, real_sets=None):
     """Count each closed Set observation once per stage passed at its entry.
 
     Rolling evidence windows overlap. Never sum their membership counts.
@@ -68,6 +68,11 @@ def step_settlements(sg, book, tapes, hours, trades):
                     path = sg.grid_at(book, tapes, st, entry, streams=False).path
                     last = entry
                 net = gross[i] - tapes.cf
+                if real_sets is not None and len(path) >= 3:
+                    evidence = real_sets.setdefault(st.id, [0, 0., 0.])
+                    evidence[0] += 1
+                    evidence[1] += max(net, 0.)
+                    evidence[2] += max(-net, 0.)
                 for stage in sg.STAGES[:len(path)]:
                     data.add((step, stage), closes[i], net)
     for row in trades:
@@ -75,3 +80,21 @@ def step_settlements(sg, book, tapes, hours, trades):
             data.add((by_id[row['set']], 'executed'), row['t'], row['net'])
     return [data.summary(step, stage) for step in sorted(set(by_id.values()))
             for stage in (*sg.STAGES, 'executed')]
+
+def core_by_lane(trades, real_sets):
+    """Report exact executed owners with a separate post-Real Set check."""
+    from exec_core import ExecutedCore
+    from types import SimpleNamespace
+    core = ExecutedCore()
+    for i, row in enumerate(trades):
+        if not row.get("execLaneId"):
+            raise ValueError("Missing Exec lane for settled order")
+        parent = SimpleNamespace(client_id=i+1, set_id=row["set"], exec_lane_id=row["execLaneId"],
+                                 symbol=row["symbol"], side=row["tr"]["dir"])
+        core.close(parent, row["net"] * row.get("vol", 1.))
+    rows = core.report()
+    for item in rows:
+        n, g, l = real_sets.get(item["setId"], (0, 0., 0.))
+        item.update(realOrders=n, realPF=g/l if l else None, realNoLoss=g>0 and not l,
+                    passedBoth=bool(item["qualified"] and g>l and n>=20))
+    return rows

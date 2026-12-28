@@ -324,15 +324,18 @@ def run_case(cases):
     print(f"{cases[0]['name']} native rank and gate checks {checked}/{checked}", flush=True)
     tapes.__dict__.pop("_exec_grid_query", None)
     eligibility = PreparedEligibility()
-    with patch.object(sg, "grid_at", eligibility):
-        rows = sg.execute(book, NAMES, bars, times, shadow, tapes, hours,
-                          refresh_s=0, include_open=True, indexed_exits=False)
+    # All passing paths must compete for rank and the exact Exec identity.
+    rows = sg.execute(book, NAMES, bars, times, shadow, tapes, hours,
+                      refresh_s=0, include_open=True, indexed_exits=False)
     tapes.__dict__.pop("_exec_grid_query", None)
     trades = [r for r in rows if "net" in r]
     still_open = [r for r in rows if r.get("open_at_end") and r["t_in"] < clock + end * 60]
     report = summarize(trades, still_open, market, clock, begin, end, cost / 100, hours)
-    from step_settlements import step_settlements
-    report["step_settlements"] = step_settlements(sg, book, tapes, hours, trades)
+    from step_settlements import step_settlements, core_by_lane
+    real_sets = {}
+    report["step_settlements"] = step_settlements(sg, book, tapes, hours, trades, real_sets=real_sets)
+    report["core_by_lane"] = core_by_lane(trades, real_sets)
+    report["post_real_by_set"] = real_sets
     set_rows = []
     for st in book.by_idx:
         closed = [row["net"] for row in trades if row.get("set") == st.id]

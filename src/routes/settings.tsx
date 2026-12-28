@@ -1404,6 +1404,8 @@ function SettingsPage() {
                             <th className="pb-2 font-medium">Step</th>
                             <th className="pb-2 font-medium">Top level</th>
                             <th className="pb-2 font-medium">Pause (blocks)</th>
+                            <th className="pb-2 font-medium">Wait for full settlement</th>
+                            <th className="pb-2 font-medium">Active · skip deficit blocks</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1417,6 +1419,8 @@ function SettingsPage() {
                                 <td className="py-1.5"><Toggle label={`Count ${n} step`} on={c.step} onChange={(step) => setCount(n, { step })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} top level`} value={c.maxLevel} min={1} max={ROUND_LEVEL_MAX} step={1} onChange={(maxLevel) => setCount(n, { maxLevel })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
+                                <td><Toggle label={`Count ${n} wait`} on={!!c.serial} onChange={(serial) => setCount(n, { serial })} /></td>
+                                <td><Num label={`Count ${n} active skip`} value={c.active ?? 0} min={0} max={5} step={1} onChange={(active) => setCount(n, { active })} /></td>
                               </tr>
                             );
                           })}

@@ -27,6 +27,42 @@ class BlockSetScope(unittest.TestCase):
         book.closed(pid, result)
         return mult
 
+    def test_serial_active_independent_recovery(self):
+        for relation in ('set', 'overall'):
+            cfg = self.config(relation)
+            cfg.counts[1].serial = True
+            cfg.counts[1].active = 1
+            cfg.counts[2].serial = True
+            book = RoundsBook(cfg=cfg)
+            key = keys('one')
+            book.opened('a', key)
+            book.opened('b', key)
+            book.closed('b', -1)
+            book.closed('a', -1)
+            self.assertEqual(book.ask(key)[0], 1.5)
+            self.trade(book, key, 'c', -1)
+            self.assertEqual(book.ask(key)[0], 2.5)
+            book.opened('d', key, 2.5)
+            self.assertEqual(book.ask(key)[0], 1.)
+            book.closed('d', 1)
+            one = book.groups[book.gid(relation, key[relation], 1)]
+            self.assertEqual((one['level'], one['net']), (1, 0.))
+            self.trade(book, key, 'e', .01)
+            self.assertEqual(one['level'], 0)
+            self.assertEqual(book.ask(key)[0], 1.5)
+            self.assertEqual(one['skippedOpen'], 1)
+
+    def test_partial_delivery_allocates_only_received_extra(self):
+        book = RoundsBook(cfg=self.config())
+        key = keys('one')
+        self.trade(book, key, 'a', -1)
+        self.trade(book, key, 'b', -1)
+        book.opened('c', key, 1.3)
+        parts = book.members['c']['at']
+        self.assertAlmostEqual(sum(x[3]-1 for x in parts), .3)
+        self.assertAlmostEqual(parts[0][3], 1.2)
+        self.assertAlmostEqual(parts[1][3], 1.1)
+
     def test_step_relation_never_borrows_sibling_set_or_lane(self):
         book = RoundsBook(cfg=self.config())
         a, b, negative = keys('trend:L:st3:sl1'), keys('trend:L:st3:sl2'), keys('trend:L:st3:sl1', 'neg')
@@ -62,7 +98,7 @@ class BlockSetScope(unittest.TestCase):
                 book = RoundsBook(cfg=cfg)
                 a, b = keys('trend:L:st3:sl1'), keys('trend:L:st3:sl2')
                 self.trade(book, a, 'a1', -1)
-                self.trade(book, a, 'a2', .5)
+                self.trade(book, a, 'a2', .51)  # strict recovery requires a positive balance
                 self.trade(book, a, 'a3', -1)
                 self.trade(book, b, 'b1', -1)
                 self.trade(book, b, 'b2', -.5)

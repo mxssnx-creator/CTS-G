@@ -4,6 +4,18 @@ from step_settlements import Settlements, step_settlements
 
 
 class StepSettlementTest(unittest.TestCase):
+    def test_core_never_pools_owners(self):
+        import stage_eval
+        from step_settlements import core_by_lane
+        def row(lane):
+            return dict(set='s', execLaneId=lane, symbol='BTC', tr={'dir':1}, net=.01)
+        trades = [row('a')]*19 + [row('b')]*19
+        real = {'s': [42, .20, .15]}
+        self.assertFalse(any(x["passedBoth"] for x in core_by_lane(trades, real)))
+        trades.append(row('a'))
+        self.assertEqual([x['lane'] for x in core_by_lane(trades, real) if x['passedBoth']], ['a'])
+        self.assertFalse(any(x['passedBoth'] for x in core_by_lane(trades, {'s':[42,.1,.2]})))
+
     def test_empty_stage(self):
         row = Settlements([0]).summary(4, 'exec')
         self.assertIsNone(row['pf'])

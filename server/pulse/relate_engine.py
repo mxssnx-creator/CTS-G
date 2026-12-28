@@ -245,6 +245,7 @@ class RelateBook:
                 state=book.get(source+':'+keys[source],{})
                 rows=[r for r in state.get('rows',[]) if r[0]<now][-c['lastN']:]
                 s=stats([r[1] for r in rows if r[1] is not None][-c['lastN']:]);diagnostics[source]=s
+                run = 0
                 if c.get('trigger')=='loss':
                     # trigger 'loss': the relation is qualified on its record BEFORE the current losing run (the run itself is what raises)
                     allr=[r for r in state.get('rows',[]) if r[0]<now and r[1] is not None];run=0
@@ -254,7 +255,11 @@ class RelateBook:
                 known=prev and len(prev)>=4 and finite(prev[2]) and prev[2]>0 and isinstance(prev[3],int)
                 trig=c.get('trigger','win')
                 won=trig=='every' or (known and prev[1] is not None and (prev[1]<0 if trig=='loss' else prev[1]>0))
-                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and qualifies(s,c) and known and won else 0
+                # Pre-run PF may qualify the setup, but cannot erase the
+                # current losing streak from the risk limit.
+                within_run = not c.get('maxLossRun') or run <= c['maxLossRun']
+                diagnostics[source]['currentLossRun'] = run if trig=='loss' else None
+                level=min(c['steps'],prev[3]+1) if gate_ok and eligible and within_run and qualifies(s,c) and known and won else 0
                 skip=c.get('active') or 0
                 if not skip:
                     vol=min(local_cap,prev[2]*(1+c['ratio']) if prev[3]<c['steps'] else prev[2]) if level else base
