@@ -5,6 +5,10 @@ Use `python scripts/negative_hours.py EARLIER LATER` on the panels described in
 [negative-hours.json](negative-hours.json). Each strategy is a separate
 scenario, not an independent contribution to total account returns.
 
+A later causal screen of settled-loss pauses is documented in the
+[intrahour stop audit](intrahour-stop-audit.md). None of its 155 rules met the
+development gates for activity, PF, stress PF, net and drawdown together.
+
 ## Sizing result
 
 The initial 216-rule training screen for each of Axis+Block and Relate favored
