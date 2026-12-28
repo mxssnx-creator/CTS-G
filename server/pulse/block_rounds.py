@@ -1,7 +1,7 @@
 """Block rounds (owner definition, 2026-11-11): Block as volume control over rounds of N positions.
 
-A procedure is scoped to its Set, lane, direction, relation, count and sizing policy. Its positions form consecutive blocks of N in opening order.
-A block completes when all N positions close. Its recovery result uses the base plus its proportional share of the delivered increase.
+A procedure is scoped to its Set, symbol, lane, direction, relation, count and sizing policy. Its positions form consecutive blocks of N in opening order.
+After admitting N positions the procedure skips new entries until all N close. Other counts continue independently. Its recovery result uses the base plus its proportional share of the delivered increase.
 Actual entry sizing can combine several procedures and has its own execution statistics.
 
   - A losing block raises the NEXT positions of the group: 1 + ratio x level of the ORIGINAL base volume (level 1 after the first loss).
@@ -48,7 +48,6 @@ class CountCfg:
     step: bool = False
     max_level: int = 1
     pause: int = 0
-    serial: bool = False
     active: int = 0
 
 
@@ -67,7 +66,7 @@ class RoundsCfg:
     def to_json(self) -> Dict[str, Any]:
         return {"enabled": self.enabled, "relations": list(self.relations), "maxMult": self.max_mult, "auto": self.auto, "autoN": self.auto_n,
                 "autoMin": self.auto_min, "autoPf": self.auto_pf, "autoRatio": self.auto_ratio,
-                "counts": {str(n): {"on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause, "serial": c.serial, "active": c.active} for n, c in sorted(self.counts.items())}}
+                "counts": {str(n): {"on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause, "active": c.active} for n, c in sorted(self.counts.items())}}
 
 
 def _num(v: Any, default: float, lo: float, hi: float) -> float:
@@ -100,7 +99,7 @@ def config_of(raw: Any) -> RoundsCfg:
             if not isinstance(c, dict):
                 continue
             cfg.counts[n] = CountCfg(on=c.get("on") is True, ratio=_num(c.get("ratio"), 0.0, 0.0, RATIO_MAX), step=c.get("step") is True,
-                                     serial=c.get("serial") is True, active=int(_num(c.get("active"), 0, 0, 5)),
+                                     active=int(_num(c.get("active"), 0, 0, 5)),
                                      max_level=int(_num(c.get("maxLevel"), 1, 1, LEVEL_MAX)), pause=int(_num(c.get("pause"), 0, 0, PAUSE_MAX)))
     return cfg
 
@@ -109,30 +108,32 @@ def keys_of(symbol: str, side: int, pack: str, kind: str, step: int, lane: str, 
     """Every relation preserves Set, lane and direction ownership."""
     if not isinstance(set_id, str) or not set_id or not isinstance(lane, str) or not lane:
         raise ValueError("Block rounds require an exact Set and lane")
+    if not isinstance(symbol, str) or not symbol.strip():
+        raise ValueError("Block rounds require a symbol")
+    symbol = symbol.strip().upper()
     s = "L" if side > 0 else "S"
     raw = {"overall": "all", "direction": s, "symbol": symbol, "indication": f"{pack}|{s}", "type": f"{pack}|{kind}|{s}", "set": "own",
            "step": f"{pack}|{0 if kind == 'trail' else int(step)}|{lane}|{s}", "symbol+direction": f"{symbol}|{s}"}
     # JSON escapes delimiters and marks this as a new identity, so legacy
     # pooled groups cannot silently become evidence for an individual Set.
-    return {relation: json.dumps([3, set_id, lane, s, value], separators=(",", ":")) for relation, value in raw.items()}
+    return {relation: json.dumps([4, set_id, lane, s, symbol, value], separators=(",", ":")) for relation, value in raw.items()}
 
 
-def key_details(key: str) -> Optional[Tuple[str, str, str, str]]:
+def key_details(key: str) -> Optional[Tuple[str, str, str, str, str]]:
     try:
         value = json.loads(key)
     except (TypeError, ValueError):
         return None
-    if (not isinstance(value, list) or len(value) != 5 or value[0] != 3 or value[3] not in ("L", "S") or
+    if (not isinstance(value, list) or len(value) != 6 or value[0] != 4 or value[3] not in ("L", "S") or
             not all(isinstance(part, str) and part for part in value[1:])):
         return None
-    return value[1], value[2], value[3], value[4]
+    return value[1], value[2], value[3], value[4], value[5]
 
 
 def policy_id(cfg: RoundsCfg, count: CountCfg) -> str:
     """Hash the inputs that affect this count's decision, independently of sibling counts."""
     fields = ["allocated-v2", count.on, count.ratio, count.step, count.max_level, count.pause, cfg.max_mult, cfg.auto]
-    if count.serial or count.active:
-        fields.extend(("closed-v1", count.serial, count.active))
+    fields.extend(("closed-v2", count.active))
     if cfg.auto:
         fields.extend((cfg.auto_n, cfg.auto_min, cfg.auto_pf, cfg.auto_ratio if not count.ratio else 0.0))
     return sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()[:24]
@@ -178,6 +179,7 @@ class RoundsBook:
         self.members: Dict[str, Dict[str, Any]] = {}
         self.evidence: Dict[str, List[Optional[float]]] = {} # exact procedure -> newest raise results; None remains unknown
         self.error = ""
+        self._busy = {}
         self.load()
 
     @property
@@ -227,8 +229,9 @@ class RoundsBook:
         verdict = self.auto_verdict(relation, key, n)
         return verdict["ratio"] * level if verdict["raises"] else 0.0
 
-    def _waiting(self, g, n):
-        return bool(self.cfg.counts[n].serial and g and g["open"] and g["open"][-1]["n"] >= n)
+    def _waiting(self, rel, key, n, gid, g):
+        owner = self._busy.get((rel, key, n))
+        return (owner is not None and owner != gid) or bool(g and g["open"] and g["open"][-1]["n"] >= n)
 
     def _raise_level(self, g, n):
         if not g["level"]:
@@ -245,7 +248,7 @@ class RoundsBook:
         for rel, n, gid in self._procedures(keys):
             c = self.cfg.counts.get(n)
             g = self.groups.get(gid)
-            if c is None or g is None or g["level"] <= 0 or self._waiting(g, n):
+            if c is None or g is None or g["level"] <= 0 or self._waiting(rel, keys[rel], n, gid, g):
                 continue
             level = self._raise_level(g, n)
             own = self.requested_add(rel, keys[rel], n, level)
@@ -273,12 +276,13 @@ class RoundsBook:
             if g is None:
                 c = self.cfg.counts[n]
                 g = self.groups[gid] = {**new_group(), "lifecycle": [c.step, c.max_level, c.pause]}
-            if self._waiting(g, n):
+            if self._waiting(rel, keys[rel], n, gid, g):
                 g["skippedOpen"] = g.get("skippedOpen", 0) + 1
                 continue
             if not g["open"] or g["open"][-1]["n"] >= n:
                 g["seq"] = int(g.get("seq", 0)) + 1
                 g["open"].append({"id": g["seq"], "n": 0, "closed": 0, "unit": 0.0, "weighted": 0.0})
+            self._busy[(rel, keys[rel], n)] = gid
             g["open"][-1]["n"] += 1
             level = self._raise_level(g, n)
             own = 1.0 + self.requested_add(rel, keys[rel], n, level)
@@ -321,6 +325,10 @@ class RoundsBook:
                 blk["unit"] += float(net)
                 blk["weighted"] += float(net) * float(item[3])
                 blk["scored"] = int(blk.get("scored", 0)) + 1
+            if all(b["closed"] == b["n"] for b in g["open"]):
+                parts = gid.split("\t")
+                if len(parts) == 4:
+                    self._busy.pop((parts[0], parts[1], int(parts[3])), None)
             n = int(gid.rsplit("\t", 1)[1])
             while g["open"] and g["open"][0]["n"] >= n and g["open"][0]["closed"] >= g["open"][0]["n"]:
                 done = g["open"].pop(0)
@@ -362,6 +370,12 @@ class RoundsBook:
             if not isinstance(d, dict) or d.get("version") not in (1, 2, 3) or not isinstance(d.get("groups"), dict) or not isinstance(d.get("members"), dict):
                 raise ValueError("shape")
             self.groups, self.members = d["groups"], d["members"]
+            # A settings reload cannot open another block in the same scope.
+            self._busy.clear()
+            for gid, group in self.groups.items():
+                parts = gid.split("\t")
+                if len(parts) == 4 and any(b["closed"] < b["n"] for b in group["open"]):
+                    self._busy[(parts[0], parts[1], int(parts[3]))] = gid
             ev = d.get("evidence")
             self.evidence = {str(k): [float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
                                       for x in v][-AUTO_N_MAX:] for k, v in ev.items() if isinstance(v, list)} if isinstance(ev, dict) else {}
@@ -384,7 +398,7 @@ class RoundsBook:
             if rel not in self.cfg.relations or not n.isdigit() or self._policy_ids.get(int(n)) != policy:
                 inactive_groups += 1
                 continue
-            set_id, lane, side, relation_key = identity
+            set_id, lane, side, symbol, relation_key = identity
             c = self.cfg.counts.get(int(n)) or CountCfg()
             a = per.setdefault(n, {"count": int(n), "on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause,
                                    "groups": 0, "blocks": 0, "lost": 0, "raises": 0, "recovered": 0, "raisedNow": 0, "pausedNow": 0})
@@ -396,10 +410,10 @@ class RoundsBook:
             auto_total += 1
             shown = auto_active if g["level"] > 0 else auto_idle
             if len(shown) < limit:
-                shown.append({"set": set_id, "lane": lane, "side": side, "policy": policy, "relation": rel, "key": relation_key,
+                shown.append({"set": set_id, "lane": lane, "side": side, "symbol": symbol, "policy": policy, "relation": rel, "key": relation_key,
                               "count": int(n), **self.auto_verdict(rel, key, int(n))})
             if g["level"] > 0 or g["pause"] > 0 or g["open"]:
-                rows.append({"set": set_id, "lane": lane, "side": side, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "net": round(g["net"], 6), "pause": g["pause"],
+                rows.append({"set": set_id, "lane": lane, "side": side, "symbol": symbol, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "net": round(g["net"], 6), "pause": g["pause"],
                              "blocks": int(g.get("blocks", 0)), "openBlocks": len(g["open"]), "skippedOpen": g.get("skippedOpen", 0), "deficitBlocks": g.get("deficitBlocks", 0), "effectiveLevel": self._raise_level(g, int(n)), "last": g.get("last", [])[-3:]})
         rows.sort(key=lambda r: (-r["level"], r["relation"], r["key"], r["count"]))
         for n in COUNTS:

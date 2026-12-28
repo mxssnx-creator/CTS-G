@@ -26,6 +26,14 @@ Für die Einzelprüfung in core_by_lane müssen mindestens 20 Abschlüsse dersel
 
 ## Block und Relate
 
-Die Option serial wartet pro Zähler auf alle Abschlüsse eines gefüllten Blocks. active hält die ersten N Defizitblöcke auf Basisvolumen. Set und Overall behalten die Set-, Lane- und Richtungsgrenzen. Nur der anteilige tatsächlich zugelassene Zuschlag zählt zur Erholung. Der Rücksprung erfolgt erst bei positivem Saldo. Die neue Berechnungskennung trennt frühere Blockhistorien von der neuen Volumenzuordnung. Bei Relate mit Verlustauslöser begrenzt maxLossRun zusätzlich die laufende Verlustserie.
+Jeder Zähler wartet auf alle Abschlüsse seines gefüllten Blocks. Andere Zähler und Symbole laufen parallel. active hält die ersten N Defizitblöcke auf Basisvolumen. Set und Overall behalten die Symbol-, Set-, Lane- und Richtungsgrenzen. Nur der anteilige tatsächlich zugelassene Zuschlag zählt zur Erholung. Der Rücksprung erfolgt erst bei positivem Saldo. Die neue Berechnungskennung trennt frühere Blockhistorien von der neuen Volumenzuordnung. Bei Relate mit Verlustauslöser begrenzt maxLossRun zusätzlich die laufende Verlustserie.
 
 Reproduktion mit `python3 scripts/recovery23.py /workspace/earlier /workspace/study reports/recovery23.json`.
+
+## Parallelität und Symbolgrenzen
+
+N1 nimmt A auf, N2 nimmt A und B auf, N3 nimmt A, B und C auf. Schließt B zuerst, bleibt N2 bis zum Abschluss von A belegt. Danach können N1 und N2 mit D neu beginnen, während N3 auf C wartet. Andere Symbole führen diese Abfolge unabhängig aus. Der Test umfasst alle acht Relationen und N1 bis N6. Alte, symbolübergreifende Statistiken bleiben archiviert. Neue Auswertungen beginnen für die betroffenen Schlüssel mit leerer Historie.
+
+## Separater Ticktest
+
+`python3 scripts/tick_stress.py /workspace/stress22/ticks > reports/tick23.json` verwendet 17 281 eindeutige Trades von zehn Symbolen aus einem kurzen Zeitraum außerhalb des sechswöchigen Minutenarchivs. Die 240 Varianten prüfen TP1–4, fünf SL-Verhältnisse, sechs Intervalle und beide Signalrichtungen. Bei 10 s, TP1, SL-Verhältnis 1,5 und 0,11 % Kosten erreichte die direkte Variante PF 0,2432 aus 41 Abschlüssen mit 3,372 Prozentpunkten maximalem Drawdown. Die Umkehrvariante erreichte PF 0,0411 aus 38 Abschlüssen. Diese Stichprobe erlaubt keine Core-Freigabe.

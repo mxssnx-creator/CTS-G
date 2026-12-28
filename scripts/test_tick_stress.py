@@ -10,6 +10,16 @@ class Prints(unittest.TestCase):
     def play(self,t,p,d=1):
         return replay(np.array(t),np.array(p),([0],[d]),[.002])[0][0]
 
+    def test_net_steps(self):
+        for d in (-1,1):
+            t=np.array([1,2,3])
+            for move,reason,net in ((.21,'tp',.001),(-.26,'sl',-.0037)):
+                p=np.array([100.,100.+.2*d,100.+move*d])
+                result=replay(t,p,([0],[d]),[.001],1.5,cost=.0011,net_steps=True)
+                x,v,why=result[0][0]
+                self.assertEqual((x,why),(3,reason))
+                self.assertAlmostEqual(v,net)
+
     def test_short_excursion_inside_second(self):
         for d in (-1,1):
             x,v,why=self.play([100,101,102],[100,100+.2*d,100-d],d)

@@ -75,7 +75,7 @@ def entries(t,p,q,ms,*,signal_clock=False):
     return i[k[ok]],d[ok]
 
 
-def replay(t,p,candidates,targets,ratio=1.5,hold=300000):
+def replay(t,p,candidates,targets,ratio=1.5,hold=300000,*,cost=.001,net_steps=False):
     # Candidate entry at first observed price. Time exits use the first print
     # at or after the actual deadline. Never use a stale last candle close.
     idx,directions=candidates
@@ -90,15 +90,16 @@ def replay(t,p,candidates,targets,ratio=1.5,hold=300000):
         high=np.maximum.accumulate(r)
         low=np.maximum.accumulate(-r)
         for k in active:
-            tp=targets[k]
+            tp=targets[k]+cost if net_steps else targets[k]
+            stop_distance=cost+max(.001,targets[k]*ratio) if net_steps else tp*ratio
             a=high.searchsorted(tp-1e-14)
-            b=low.searchsorted(tp*ratio-1e-14)
+            b=low.searchsorted(stop_distance-1e-14)
             hit=min(a,b)
             if hit<len(r):
                 x=t[i+hit]
                 # All prints sharing the trigger millisecond are unordered.
                 same=d*(p[max(i,t.searchsorted(x)):t.searchsorted(x,"right")]/p[i]-1)
-                stop=same.min()<=-tp*ratio+1e-14
+                stop=same.min()<=-stop_distance+1e-14
                 value=same.min() if stop else tp
                 reason='sl' if stop else 'tp'
             elif end<len(t):
@@ -110,7 +111,7 @@ def replay(t,p,candidates,targets,ratio=1.5,hold=300000):
                 out[k].append(None)
                 continue
             free[k]=x
-            out[k].append((int(x),float(value-.001),reason))
+            out[k].append((int(x),float(value-cost),reason))
     return out
 
 
@@ -121,8 +122,11 @@ def metrics(events):
     loss=-v[v<0].sum()
     hours={}
     for x,value,_ in rows:
-        hours[x//3600000]=hours.get(x//3600000,0)+value
-    eq=np.r_[0,v.cumsum()]
+        hours[(x-1)//3600000]=hours.get((x-1)//3600000,0)+value
+    settled={}
+    for x,value,_ in rows:
+        settled[x]=settled.get(x,0.)+value
+    eq=np.r_[0,np.cumsum(list(settled.values()))]
     return dict(n=len(rows),unresolved=events.count(None),pf=g/loss if loss else None,
                 net=v.sum(),dd=max(np.maximum.accumulate(eq)-eq),
                 positive=sum(x>0 for x in hours.values()),negative=sum(x<0 for x in hours.values()),
@@ -133,7 +137,7 @@ def main(root):
     paths=sorted(root.glob('*.zip')) or sorted(root.glob('*.ticks.ndjson'))
     if not paths:
         raise ValueError('no data')
-    targets=np.arange(2,6)*.001
+    targets=np.arange(1,5)*.001
     combined={}
     coverage={}
     for path in paths:
@@ -150,9 +154,12 @@ def main(root):
                 if len(t)<28 or t[-1]-t[0]<26000*sec:
                     continue
                 entries_at=entries(t,p,q,sec*1000)
-                for k,events in enumerate(replay(t,p,entries_at,targets),1):
-                    combined.setdefault(f'{sec}s/TP{k}',[]).extend(events)
-    print(json.dumps(dict(coverage=coverage,results={k:metrics(v) for k,v in combined.items()}),indent=2))
+                for sign,mode in ((1,'direct'),(-1,'reverse')):
+                    for ratio in (.5,1.,1.5,2.,2.5):
+                        cand=entries_at[0],sign*entries_at[1]
+                        for k,events in enumerate(replay(t,p,cand,targets,ratio,cost=.0011,net_steps=True),1):
+                            combined.setdefault(f'{mode}/{sec}s/TP{k}/SL{ratio}',[]).extend(events)
+    print(json.dumps(dict(costPct=.11,holdSeconds=300,coverage=coverage,results={k:metrics(v) for k,v in combined.items()}),indent=2))
 
 
 if __name__=='__main__':

@@ -6,7 +6,7 @@ inherited Set PF, parent PnL or other count's result can validate a count. Evide
 The rules themselves (counts, steps, ratios, Additive / Shared, relations, lifecycle) live in block_rules and are shared
 with the simulator (scripts/stack_eval.py).
 
-State version 4 pins the policy of each observed parent and uses per-count carry.
+State version 5 isolates symbols, pins the policy of each observed parent and uses per-count carry.
 Records without a policy are archived. An unattributable pooled deficit remains a hold when the guard is enabled.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional
 import block_rules as br
 from position_cost import cost_as_frac
 
-STATE_VERSION = 4
+STATE_VERSION = 5
 
 
 def _pack_step(set_id: str):
@@ -51,7 +51,7 @@ class SetBlockBook:
     # ---- state -------------------------------------------------------------------------------------------------------------------------------------
     def _load(self, data: Dict[str, Any]) -> None:
         ver = data.get("version")
-        if ver in (2, 3, STATE_VERSION) and isinstance(data.get("parents"), dict) and isinstance(data.get("ledgers"), dict):
+        if ver in (2, 3, 4, STATE_VERSION) and isinstance(data.get("parents"), dict) and isinstance(data.get("ledgers"), dict):
             self.parents, self.ledgers = data["parents"], data["ledgers"]
             def read_guard(g):
                 if not isinstance(g, dict):
@@ -109,7 +109,7 @@ class SetBlockBook:
     # ---- keys --------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
     def key(pos) -> str:
-        return "|".join((getattr(pos, "exec_lane_id", "") or pos.set_id, pos.lane or "pos", pos.symbol, pos.side))
+        return "|".join((getattr(pos, "exec_lane_id", "") or pos.set_id, pos.lane or "pos", pos.symbol.strip().upper(), pos.side))
 
     @staticmethod
     def parent_id(pos) -> str:
@@ -140,6 +140,8 @@ class SetBlockBook:
             return None
         dirty = False
         if lane.get("parent") != parent:
+            if lane.get("parent"):
+                return None  # Never overwrite pending fills of another parent.
             lane.update(parent=parent, entries={}, shadow={}, policy=cfg.policy, settings=cfg.settings(), cost=cost_pct)
             dirty = True
         elif lane.get("policy") != cfg.policy:

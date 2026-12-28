@@ -149,18 +149,18 @@ def the_deficit_guard_holds_adds_until_paper_adds_earn_the_deficit_back():
     """blockGuard: after executed adds have lost (the book's cumulative add net below zero) no add is sent; the add that would have gone is followed on paper
     from its price, once per count and parent; a parent whose paper add loses deepens nothing and resumes nothing; when the paper adds have earned the deficit
     back the record restarts at zero and the next add is sent. The record survives a restart; with the guard off the same book keeps adding. The guard is
-    Set relation's: the losing add was on symbol A and the held ones are on symbol B of the same Set and count. A separate Set or count remains independent."""
+    Set relation's: the losing add was on symbol A and the held ones are on symbol A of the same Set and count. A separate Set or count remains independent."""
     with tempfile.TemporaryDirectory() as td:
         b = _book(td, blockGuard=True, blockRelations=["set"], blockCounts=[{"step": 1, "ratio": 1.0, "on": True}])
         _teach(b, _pos(cid="t1"), 101.5)
-        _teach(b, _pos(cid="t2", symbol="B-USDT"), 101.5)
+        _teach(b, _pos(cid="t2"), 101.5)
         p1 = _pos(cid="p1")
         r = b.candidate(p1, 100.12, 3000.0, BLOCK, COST, 3600.0, floor=1.1)
         _fill(p1, r, 100.12)
         b.close(p1, 99.6, 3100.0, BLOCK, COST)                 # the add lost about 0.62 %: the book is in deficit
         gk = br.guard_key(b.rel_keys(b.cfg, p1)[0], 1)
         deficit = b.guards[gk]["net"]
-        p2 = _pos(cid="p2", symbol="B-USDT")
+        p2 = _pos(cid="p2")
         held = b.candidate(p2, 100.12, 3200.0, BLOCK, COST, 3600.0, floor=1.1)
         held_again = b.candidate(p2, 100.2, 3201.0, BLOCK, COST, 3600.0, floor=1.1)
         shadow_px = b.parents[b.key(p2)]["shadow"]["1"][1]
@@ -168,11 +168,11 @@ def the_deficit_guard_holds_adds_until_paper_adds_earn_the_deficit_back():
         after_loss = dict(b.guards[gk])
         reloaded = SetBlockBook(b.path)
         reloaded.cfg = b.cfg
-        p3 = _pos(cid="p3", symbol="B-USDT")
+        p3 = _pos(cid="p3")
         still = reloaded.candidate(p3, 100.12, 3400.0, BLOCK, COST, 3600.0, floor=1.1)
         reloaded.close(p3, 102.0, 3500.0, BLOCK, COST)         # the paper add made about 1.78 %: the deficit is earned back
         resumed = dict(reloaded.guards[gk])
-        p4 = _pos(cid="p4", symbol="B-USDT")
+        p4 = _pos(cid="p4")
         sent = reloaded.candidate(p4, 100.12, 3600.0, BLOCK, COST, 3600.0, floor=1.1)
         off = _book(os.path.join(td, "x") if os.makedirs(os.path.join(td, "x"), exist_ok=True) is None else td, blockRelations=["symbol"],
                     blockCounts=[{"step": 1, "ratio": 1.0, "on": True}])
@@ -199,6 +199,7 @@ def an_add_needs_room_to_the_target_and_an_allowed_parent_type():
         _fill(near, first, 100.12)
         past = b.candidate(near, 101.35, 3001.0, BLOCK, COST, 3600.0, floor=1.1, honor_tp=True)        # count 2 at 1.3 %: past the middle
         free = b.candidate(near, 101.35, 3002.0, BLOCK, COST, 3600.0, floor=1.1, honor_tp=False)       # a parent without a fixed target
+        b.close(near, 102., 3002.5, BLOCK, COST)
         far = _pos(cid="b", tp=103.0)                          # the way is 3 %: 1.3 % is inside its half
         _fill(far, b.candidate(far, 100.12, 3003.0, BLOCK, COST, 3600.0, floor=1.1, honor_tp=True), 100.12)
         inside = b.candidate(far, 101.35, 3004.0, BLOCK, COST, 3600.0, floor=1.1, honor_tp=True)
@@ -209,7 +210,7 @@ def an_add_needs_room_to_the_target_and_an_allowed_parent_type():
         kinds = {}
         for name, sid in (("base", "general:L:1m:sl1.00:st20"), ("exit", "general:L:1m:sl1.00:st20:xt"), ("trail", "general:L:1m:tr0.60:0.30")):
             kinds[name] = k.candidate(_pos(set_id=sid, cid="k" + name), 100.12, 3100.0, BLOCK, COST, 3600.0, floor=1.1) is not None
-        x = _pos(set_id="general:L:1m:sl1.00:st20:xt", cid="kx")
+        x = _pos(set_id="general:L:1m:sl1.00:st20:xt", cid="kexit")
         k.observe(x, 100.3, 3200.0, BLOCK, COST, 3600.0)
         k.close(x, 100.9, 3300.0, BLOCK, COST)
         exit_observed = all(k.ledgers[k.rel_keys(k.cfg, _pos(set_id=sid))[0]]["paper"]["1"][0] == 1 for sid in
@@ -263,7 +264,7 @@ def _naive_rounds(nets, n, ratio, step, max_level, pause, cap, others=0.0):
                 rest = pause
         else:
             deficit += weighted
-            if deficit >= 0:
+            if deficit > 1e-12:
                 level, deficit, rest = 0, 0.0, pause
             elif step and unit < 0:
                 level = min(max_level, level + 1)
@@ -355,7 +356,7 @@ def _replayed_rounds(history, n, c):
                 rest = c["pause"]
         else:
             deficit += weighted
-            if deficit >= 0:
+            if deficit > 1e-12:
                 level, deficit, rest = 0, 0.0, c["pause"]
             elif c["step"] and unit < 0:
                 level = min(c["maxLevel"], level + 1)
@@ -394,8 +395,8 @@ def block_rounds_hold_step_pause_and_stack_by_the_rule_on_overlapping_positions(
     worked["hold"], _b = walk({"1": {"on": True, "ratio": 0.5}}, [-1, -1, 0.5, -0.5, 1.0, 1.0, 0.5, -1])
     #   deficit: -1 | -2.5 | -1.75 | -2.5 | -1.0 | +0.5 recovered ... then base, a win at base, a loss -> next raised
     want_hold = [1.0, 1.5, 1.5, 1.5, 1.5, 1.5, 1.0, 1.0]
-    worked["boundary"], bb = walk({"1": {"on": True, "ratio": 1.0}}, [-1, 0.5, -1])      # -1 then +0.5 x 2 = exactly 0: recovered
-    want_boundary = [1.0, 2.0, 1.0]
+    worked["boundary"], bb = walk({"1": {"on": True, "ratio": 1.0}}, [-1, 0.5, -1])      # -1 then +0.5 x 2 = exactly 0: still raised
+    want_boundary = [1.0, 2.0, 2.0]
     # pause 2 after a recovery: two blocks at base whatever they do (both lose: nothing starts), the third losing block raises
     worked["pause"], _b = walk({"1": {"on": True, "ratio": 1.0, "pause": 2}}, [-1, 2, -1, -1, -1, -1, 5, 1, -1, -1, -1])
     #   L0 lose -> L1 | x2 +4: recovered, pause 2 | paused | paused | lose -> L1 | x2 -2 held | x2 +10 recovered, pause 2 | paused (win) | paused | lose -> L1 | x 2
@@ -443,11 +444,16 @@ def block_rounds_hold_step_pause_and_stack_by_the_rule_on_overlapping_positions(
                 for n in rounds.COUNTS:
                     c = counts[str(n)]
                     h = hist.setdefault((rel, keys[rel], n), [])
+                    if h and len(h) % n == 0 and any(p["closed"] is None for p in h[-n:]):
+                        continue
                     own = c["ratio"] * _replayed_rounds(h, n, c)[0] if c["on"] else 0.0
                     want += own
-                    row = {"mult": min(cap, 1.0 + own), "net": None, "closed": None}
+                    row = {"mult": 1.0 + own, "net": None, "closed": None}
                     h.append(row)
                     rows.append(row)
+            if want > cap:
+                for row in rows:
+                    row["mult"] = 1 + (row["mult"] - 1) * (cap - 1) / (want - 1)
             want = min(cap, want)
             got = b.ask(keys)[0]
             if abs(got - want) > 1e-9:
@@ -488,11 +494,11 @@ def block_rounds_ship_the_procedure_measured_at_or_above_without():
     files += [os.path.join(ROOT, "presets", f) for f in ("secure-minimal.json", "secure-minimal-expanded-research.json", "low-steps-coordination-research.json")]
     carried = {os.path.basename(f): json.load(open(f)).get("blockRounds") for f in files}
     # owner 2026-11-15 ("block steps increasing and remaining at the last until net positive for lane, best vol increment ratio"): counts 1 and 2 of the step
-    # relation, ratio 1.0, step to level 3 (held until the lane's net is back at zero), ceiling x4. Re-evaluate after any change in scope.
+    # relation, ratio 1.0, step to level 3 (held until the lane's net is positive), ceiling x4. Re-evaluate after any change in scope.
     want = rounds.config_of({"enabled": True, "relations": ["step"], "maxMult": 4, "auto": True, "autoN": 30, "autoMin": 15, "autoPf": 1.0, "autoRatio": 1.0,
                              "counts": {"1": {"on": True, "ratio": 1.0, "step": True, "maxLevel": 3, "pause": 0},
                                         "2": {"on": True, "ratio": 1.0, "step": True, "maxLevel": 3, "pause": 0}}}).to_json()
-    same = {name: (isinstance(v, dict) and rounds.config_of(v).to_json() == want and v == want) for name, v in carried.items()}
+    same = {name: (isinstance(v, dict) and rounds.config_of(v).to_json() == want and all(v["counts"][n] == {k: val for k, val in c.items() if k != "active"} or v["counts"][n] == c for n, c in want["counts"].items())) for name, v in carried.items()}
     desk = open(os.path.join(ROOT, "src", "lib", "block-rounds.ts")).read()
     desk_ok = bool(re.search(r'enabled: true,\s*relations: \["step"\],\s*maxMult: 4,\s*auto: true,\s*autoN: 30,\s*autoMin: 15,\s*autoPf: 1,\s*autoRatio: 1,', desk)) and '"2": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 }' in desk
     off = rounds.config_of(None)
@@ -535,7 +541,7 @@ def block_rounds_auto_judges_every_count_on_its_own_newest_results():
                     seen_auto += level > 0
                 increment = ratio * level if on else 0.0
                 add += increment
-                opening.append((h, e, level, min(5.0, 1.0 + increment)))
+                opening.append((h, e, level, increment))
         want = min(5.0, 1.0 + add)
         got, _ = book.ask(k)
         if abs(got - want) > 1e-9:
@@ -544,7 +550,7 @@ def block_rounds_auto_judges_every_count_on_its_own_newest_results():
         net = rng.gauss(-0.1 if i < 300 else 0.15, 1.0)
         book.closed(f"p{i}", net)
         for h, e, level, own in opening:
-            h.append({"closed": i, "net": net, "mult": own})
+            h.append({"closed": i, "net": net, "mult": 1 + own * (4 / add if add > 4 else 1)})
             if level > 0:
                 e.append(level * net)
     ev_same = all(e[-200:] == book.evidence.get(book.eid(*key), []) for key, e in evidence.items())

@@ -1404,7 +1404,6 @@ function SettingsPage() {
                             <th className="pb-2 font-medium">Step</th>
                             <th className="pb-2 font-medium">Top level</th>
                             <th className="pb-2 font-medium">Pause (blocks)</th>
-                            <th className="pb-2 font-medium">Wait for full settlement</th>
                             <th className="pb-2 font-medium">Active · skip deficit blocks</th>
                           </tr>
                         </thead>
@@ -1419,7 +1418,6 @@ function SettingsPage() {
                                 <td className="py-1.5"><Toggle label={`Count ${n} step`} on={c.step} onChange={(step) => setCount(n, { step })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} top level`} value={c.maxLevel} min={1} max={ROUND_LEVEL_MAX} step={1} onChange={(maxLevel) => setCount(n, { maxLevel })} /></td>
                                 <td className="py-1.5"><Num label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
-                                <td><Toggle label={`Count ${n} wait`} on={!!c.serial} onChange={(serial) => setCount(n, { serial })} /></td>
                                 <td><Num label={`Count ${n} active skip`} value={c.active ?? 0} min={0} max={5} step={1} onChange={(active) => setCount(n, { active })} /></td>
                               </tr>
                             );
@@ -1429,7 +1427,7 @@ function SettingsPage() {
                     </div>
                     <BlockRoundsAutoTable stats={stats ?? null} />
                     <p className="mt-3 text-xs opacity-70">
-                      Largest multiple of one entry with these settings: ×{blockRoundsMax(cfg).toFixed(2)}. A count that does not raise still forms its blocks and keeps its record.
+                      Largest multiple of one entry with these settings: ×{blockRoundsMax(cfg).toFixed(2)}. Counts run in parallel per symbol, Set and relation. Each full block waits for all its closes before starting another.
                       Historical results for the former pooled scope do not establish performance for these independent Set-level procedures. A raise changes monetary exposure and can change monetary PF.
                     </p>
                   </div>
@@ -3044,7 +3042,7 @@ function IndicationConfigEditor({
   );
 }
 
-type RoundsAutoRow = { set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
+type RoundsAutoRow = { symbol?: string; set?: string; lane?: string; side?: string; policy?: string; relation: string; key?: string; count: number; raises: boolean; source: string; pf: number | null; results: number; ratio: number };
 
 /** The live Auto verdict of every block count (execution.blockRounds.auto from the engine): which counts raise now, on what evidence. */
 function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
@@ -3057,7 +3055,7 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
       <table className="w-full min-w-[740px] text-left text-sm">
         <thead className="font-mono text-[11px] text-muted">
           <tr>
-            <th className="pb-2 font-medium">Set / lane / side</th>
+            <th className="pb-2 font-medium">Symbol / Set / lane / side</th>
             <th className="pb-2 font-medium">Relation / group</th>
             <th className="pb-2 font-medium">Count</th>
             <th className="pb-2 font-medium">Results</th>
@@ -3069,8 +3067,8 @@ function BlockRoundsAutoTable({ stats }: { stats: LiveStats | null }) {
         </thead>
         <tbody>
           {raw.map((r) => (
-            <tr key={JSON.stringify([r.set, r.lane, r.side, r.policy, r.relation, r.key, r.count])} className="border-t border-border font-mono tabular-nums">
-              <td className="py-1">{r.set ?? "legacy scope"} / {r.lane ?? "—"} / {r.side ?? "—"}</td>
+            <tr key={JSON.stringify([r.symbol, r.set, r.lane, r.side, r.policy, r.relation, r.key, r.count])} className="border-t border-border font-mono tabular-nums">
+              <td className="py-1">{r.symbol ?? "—"} / {r.set ?? "legacy scope"} / {r.lane ?? "—"} / {r.side ?? "—"}</td>
               <td className="py-1">{r.relation} / {r.key ?? "—"}</td>
               <td className="py-1">{r.count}</td>
               <td className="py-1">{r.results}</td>

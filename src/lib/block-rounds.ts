@@ -3,7 +3,7 @@
 export const ROUND_RELATIONS = ["overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction"] as const;
 export type RoundRelation = (typeof ROUND_RELATIONS)[number];
 export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
-  overall: "Overall (all symbols in the same Set, lane and direction)",
+  overall: "Overall (per symbol, Set, lane and direction)",
   direction: "Direction",
   symbol: "Symbol",
   indication: "Indication × direction",
@@ -17,7 +17,7 @@ export const ROUND_RATIO_MAX = 2;
 export const ROUND_LEVEL_MAX = 6;
 export const ROUND_PAUSE_MAX = 6;
 export const ROUND_MULT_MAX = 5;
-export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; serial?: boolean; active?: number };
+export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; active?: number };
 export type BlockRoundsConfig = {
   enabled: boolean;
   relations: RoundRelation[];
@@ -75,7 +75,6 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
         on: o.on === true,
         ratio: Math.round(bounded(o.ratio, 0, ROUND_RATIO_MAX, 0) * 10000) / 10000,
         step: o.step === true,
-        ...(o.serial === true ? { serial: true } : {}),
         ...(Number(o.active) > 0 ? { active: Math.trunc(bounded(o.active, 0, 5, 0)) } : {}),
         maxLevel: Math.trunc(bounded(o.maxLevel, 1, ROUND_LEVEL_MAX, 1)),
         pause: Math.trunc(bounded(o.pause, 0, ROUND_PAUSE_MAX, 0)),

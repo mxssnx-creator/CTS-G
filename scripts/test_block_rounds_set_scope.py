@@ -30,9 +30,7 @@ class BlockSetScope(unittest.TestCase):
     def test_serial_active_independent_recovery(self):
         for relation in ('set', 'overall'):
             cfg = self.config(relation)
-            cfg.counts[1].serial = True
             cfg.counts[1].active = 1
-            cfg.counts[2].serial = True
             book = RoundsBook(cfg=cfg)
             key = keys('one')
             book.opened('a', key)
@@ -51,6 +49,33 @@ class BlockSetScope(unittest.TestCase):
             self.assertEqual(one['level'], 0)
             self.assertEqual(book.ask(key)[0], 1.5)
             self.assertEqual(one['skippedOpen'], 1)
+
+    def test_parallel_counts_wait_only_on_their_own_full_block(self):
+        for relation in ('set','overall','step','symbol','direction','indication','type','symbol+direction'):
+            with self.subTest(relation=relation):
+                cfg = self.config(relation)
+                book = RoundsBook(cfg=cfg)
+                btc, eth = keys('same'), keys('same',symbol='ETH-USDT')
+                book.opened('a',btc)
+                book.opened('b',btc)
+                book.opened('c',btc)
+                book.opened('eth',eth)
+                def state(key,n):
+                    return book.groups[book.gid(relation,key[relation],n)]
+                for n in range(1,7):
+                    self.assertEqual(len(state(btc,n)['open']),1)
+                    self.assertEqual(state(btc,n)['open'][0]['n'],min(3,n))
+                    self.assertEqual(state(eth,n)['open'][0]['n'],1)
+                book.closed('b',-1)
+                self.assertEqual(book.ask(btc)[0],1)
+                book.closed('eth',-1)
+                self.assertEqual(book.ask(eth)[0],2)
+                book.closed('a',-1)
+                self.assertEqual(book.ask(btc)[0],2.5)
+                book.opened('d',btc,2.5)
+                self.assertEqual(state(btc,3)['seq'],1)
+                self.assertEqual(state(btc,2)['seq'],2)
+                self.assertEqual(state(btc,1)['seq'],2)
 
     def test_partial_delivery_allocates_only_received_extra(self):
         book = RoundsBook(cfg=self.config())
@@ -74,13 +99,14 @@ class BlockSetScope(unittest.TestCase):
         self.assertEqual(book.ask(a)[0], 2.5, 'count two is an independent procedure')
         self.assertEqual(book.ask(b)[0], 1)
 
-    def test_selected_relation_can_share_own_set_across_symbols_without_crossing_sets(self):
+    def test_overall_is_independent_per_symbol_and_set(self):
         book = RoundsBook(cfg=self.config('overall'))
         first = keys('same', symbol='BTC-USDT')
         second = keys('same', symbol='ETH-USDT')
         other = keys('other', symbol='ETH-USDT')
         self.trade(book, first, 'one', -1)
-        self.assertEqual(book.ask(second)[0], 2)
+        self.assertEqual(book.ask(second)[0], 1)
+        self.assertEqual(book.ask(first)[0], 2)
         self.assertEqual(book.ask(other)[0], 1)
 
     def test_missing_or_legacy_scope_cannot_create_a_new_pooled_procedure(self):
