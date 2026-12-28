@@ -830,7 +830,7 @@ function SettingsPage() {
                     min={0}
                     max={3.5}
                     step={0.25}
-                    hint={`Sets of TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}% are built only with SL ratio up to this. Default: Long and Wide 1.0, Normal none.`}
+                    hint={`Sets of TP ${tpPctOfStep(r.lo).toFixed(1)}–${tpPctOfStep(r.hi).toFixed(1)}% are built only with SL ratio up to this. Default: Long and Wide 1.0, Medium none.`}
                     onChange={(v) => {
                       const next = { ...(overlay.slMaxByRange ?? {}) };
                       if (v < 0.2) delete next[r.id];
@@ -2774,7 +2774,7 @@ function PfWindowControls({
           ["Micro", "minPfMicro", "minPfMicroN"],
           ["Minimal", "minPfMinimal", "minPfMinimalN"],
           ["Short", "minPfShort", "minPfShortN"],
-          ["Normal", "minPfMedium", "minPfMediumN"],
+          ["Medium", "minPfMedium", "minPfMediumN"],
         ] as const
       ).map(([name, pfKey, nKey]) => (
         <div key={pfKey} className="contents">

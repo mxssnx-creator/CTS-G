@@ -37,6 +37,9 @@ import time
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
+import io
+import zipfile
+import numpy as np
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,19 +70,56 @@ def report_grid(book,names,times):
     return hours
 
 
+def market_names(data_dir: str, n_symbols: int) -> List[str]:
+    """List the sorted symbols in a JSON directory or compact NPZ ZIP archive."""
+    if zipfile.is_zipfile(data_dir):
+        with zipfile.ZipFile(data_dir) as source:
+            names = sorted(item[:-4] for item in source.namelist()
+                           if item.endswith("-USDT.npz") and not item.startswith("__"))
+    else:
+        names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))
+    return names[:n_symbols]
+
+
+def _validate_arrays(symbol, timestamps_ms, candles):
+    if (timestamps_ms.ndim != 1 or candles.shape != (len(timestamps_ms), 5) or not len(timestamps_ms)
+            or timestamps_ms[0] % 60000 or np.any(np.diff(timestamps_ms) != 60000)):
+        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+    o, h, low, c, volume = candles.T
+    if (not np.all(np.isfinite(candles)) or np.any(low <= 0) or np.any(volume < 0)
+            or np.any(h < np.maximum(o, c)) or np.any(low > np.minimum(o, c))):
+        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+
+
 def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
-    names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))[:n_symbols]
+    names = market_names(data_dir, n_symbols)
     bars, times = {}, {}
+    if zipfile.is_zipfile(data_dir):
+        with zipfile.ZipFile(data_dir) as source:
+            members = {item[:-4]: item for item in source.namelist()
+                       if item.endswith("-USDT.npz") and not item.startswith("__")}
+            for symbol in names:
+                try:
+                    with np.load(io.BytesIO(source.read(members[symbol])), allow_pickle=False) as saved:
+                        timestamps_ms = np.asarray(saved["t"], dtype=np.int64)
+                        candles = np.asarray(saved["a"], dtype=np.float64)
+                except (KeyError, ValueError, OSError) as exc:
+                    raise ValueError(f"{symbol}: invalid compact market member") from exc
+                _validate_arrays(symbol, timestamps_ms, candles)
+                times[symbol] = (timestamps_ms // 1000).tolist()
+                bars[symbol] = candles.tolist()
+        return names, bars, times
     for s in names:
         rows = json.load(open(os.path.join(data_dir, s + ".json")))
         rows.sort(key=lambda r: r[0])
-        if not rows or any(len(r)<6 or r[0]%60000 or r[0]!=rows[0][0]+i*60000
-                           or not all(math.isfinite(float(x)) for x in r[:6])
-                           or not (0<float(r[3])<=min(float(r[1]),float(r[4]))<=max(float(r[1]),float(r[4]))<=float(r[2]))
-                           or float(r[5])<0 for i,r in enumerate(rows)):
-            raise ValueError(f"{s}: invalid or discontinuous 1m history")
-        times[s] = [int(r[0]) // 1000 for r in rows]
-        bars[s] = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
+        try:
+            timestamps_ms = np.asarray([r[0] for r in rows], dtype=np.int64)
+            candles = np.asarray([[r[1], r[2], r[3], r[4], r[5]] for r in rows], dtype=np.float64)
+        except (IndexError, TypeError, ValueError) as exc:
+            raise ValueError(f"{s}: invalid or discontinuous 1m history") from exc
+        _validate_arrays(s, timestamps_ms, candles)
+        times[s] = (timestamps_ms // 1000).tolist()
+        bars[s] = candles.tolist()
         from market_store import attach_ticks
         attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
     return names, bars, times

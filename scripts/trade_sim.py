@@ -237,7 +237,7 @@ def main() -> int:
     print('Loading replay configuration', flush=True)
     book = sg.make_book()
     # hold Auto is modelled: stage_eval.build_hold_auto takes each Set's tape from the engine's own lane with the hold chosen from earlier orders
-    names = sorted(f[:-5] for f in os.listdir(a.data) if f.endswith("-USDT.json"))[:a.symbols]
+    names = sg.market_names(a.data, a.symbols)
     if not names:
         print("No market data found")
         return 2

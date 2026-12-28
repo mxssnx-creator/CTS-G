@@ -143,7 +143,7 @@ export const TP_RANGES = [
   { id: "micro", label: "Micro", lo: 2, hi: 3 },
   { id: "minimal", label: "Minimal", lo: 4, hi: 6 },
   { id: "short", label: "Short", lo: 7, hi: 12 },
-  { id: "normal", label: "Normal", lo: 13, hi: 20 },
+  { id: "normal", label: "Medium", lo: 13, hi: 20 },
   { id: "long", label: "Long", lo: 21, hi: 32 },
   { id: "wide", label: "Wide", lo: 33, hi: 50 },
 ] as const;

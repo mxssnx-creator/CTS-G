@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Freeze a diverse confirmation roster from the 96-hour development screen."""
+"""Freeze a diverse, development-only native confirmation roster."""
 from __future__ import annotations
 
 import argparse
@@ -27,10 +27,12 @@ def admission_score(row):
     return qualified, stable, active, row["net_pct"] / max(.05, drawdown), row["trades"]
 
 
-def choose(report):
-    if report["phase"] != "development" or len(report["symbols"]) != 50:
-        raise ValueError("Selection requires the 50-symbol development screen")
-    if len(report["results"]) != len(catalogue()) * len(GEOMETRIES):
+def choose(report, expected_symbols=50):
+    if report["phase"] != "development" or len(report["symbols"]) != expected_symbols:
+        raise ValueError(f"Selection requires the {expected_symbols}-symbol development screen")
+    probe_count = len(report.get("probes", ())) or len(catalogue())
+    geometry_count = len(report.get("geometries", ())) or len(GEOMETRIES)
+    if len(report["results"]) != probe_count * geometry_count:
         raise ValueError("Selection requires the complete trial matrix")
     ranked = sorted((r for r in report["results"] if r["trades"] >= 120),
                     key=admission_score, reverse=True)
@@ -64,9 +66,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("screen", type=Path)
     parser.add_argument("roster", type=Path)
+    parser.add_argument("--expected-symbols", type=int, default=50)
     args = parser.parse_args()
     report = json.loads(args.screen.read_text())
-    rows = choose(report)
+    rows = choose(report, args.expected_symbols)
     body = json.dumps(rows, ensure_ascii=False, indent=2)
     args.roster.write_text(body + "\n", encoding="utf-8")
     print(body)

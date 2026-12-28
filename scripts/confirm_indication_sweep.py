@@ -8,6 +8,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import json
+import math
 import os
 from pathlib import Path
 import resource
@@ -18,11 +19,11 @@ from unittest.mock import patch
 import numpy as np
 
 from indication_sweep import (
-    COST_PCT, DEVELOPMENT_MINUTES, PRE_MINUTES, STRESS_BP, ROOT,
-    catalogue, ix, market_from_feed, _iso,
+    COST_PCT, PRE_MINUTES, STRESS_BP, ROOT, catalogue, ix, market_from_feed, replay_window_minutes, _iso,
 )
 import stage_eval as sg
 import set_engine as se
+from position_cost import TRAIL_MIN_STEPS_DEFAULT, TRAIL_STEP_CEIL, TP_UNIT_PCT, trail_floor_steps
 from stage_grid import GridResult, StageCount, STAGES, window_blocks
 
 DATA = None
@@ -49,18 +50,22 @@ class CandleView:
 
 
 def profile(case):
-    return {
+    kind = case.get("kind", "base")
+    row = {
         "label": f"{case['name']} · TP {case['step'] / 10:g}%",
         "enabled": True,
         "names": [case["name"]],
         "stepMin": case["step"],
         "stepMax": case["step"],
         "slRatios": [case["ratio"]],
-        "types": ["base"],
+        "types": [kind],
         "pause": 0,
         "signalIntervalMinutes": case["clock"],
         "holdMinutes": case["hold"],
     }
+    if kind == "trail":
+        row["trailStepMin"] = row["trailStepMax"] = case["step"]
+    return row
 
 
 def register_research_sources(cases):
@@ -68,30 +73,54 @@ def register_research_sources(cases):
     by_name = {probe.name: probe for probe in catalogue()}
     for case in cases:
         name = case["name"]
-        if ix.known(name):
+        is_relation = "@" in name
+        if not is_relation and ix.known(name):
             continue
-        probe = by_name[name]
-        if not probe.aggregate:
-            raise ValueError(f"Unregistered research source {name}")
-        rule = ix._ThinIndicator(probe.clock, probe.window, probe.calculate)
-        ix.THIN_INDICATOR_SETTINGS[name] = probe.window * probe.clock, rule
-        ix.INDICATORS[name] = rule
-        ix.WINDOWS[name] = probe.window * probe.clock
+        base_name = name.split("@", 1)[0]
+        if not ix.known(base_name):
+            probe = by_name.get(base_name)
+            if probe is None or not probe.aggregate:
+                raise ValueError(f"Unregistered research source {base_name}")
+            rule = ix._ThinIndicator(probe.clock, probe.window, probe.calculate)
+            ix.THIN_INDICATOR_SETTINGS[base_name] = probe.window * probe.clock, rule
+            ix.INDICATORS[base_name] = rule
+            ix.WINDOWS[base_name] = probe.window * probe.clock
+        if is_relation:
+            # ix.known(composite) before a custom base is registered can cache
+            # an unknown relation. Clear that negative lookup before retrying.
+            import indication_rel
+            indication_rel._cache.pop(name, None)
+        if not ix.known(name):
+            raise ValueError(f"Unresolvable research relation {name}")
 
 
 def settings(cases, cost, stage_policy=None):
-    return {
+    trail_steps = [int(case["step"]) for case in cases if case.get("kind", "base") == "trail"]
+    out = {
         "stratIndications": False, "stratGeneral": False, "stratShortRange": False,
         "stratTrend": False, "stratBreakout": False, "stratReversion": False,
         "stratFlow": False, "stratMulti": False, "stratSignals": False,
         "stratBlock": False, "stratDca": False, "extraIndicators": [],
         "indicationConfigs": [profile(case) for case in cases],
+        # Research the full step grid even when the selected live overlay keeps
+        # a TP band off; each research profile still admits only its own step.
+        "tpRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
+        "trailRanges": {name: True for name in ("micro", "minimal", "short", "normal", "long", "wide")},
+        "tpStepMin": 0,
         "directionMode": "split", "stageLastN": stage_policy or {"enabled": True},
         "holdEnabled": True, "holdAuto": False, "setStepAdapt": False,
+        "exitSets": True, "exitIgnoreTp": True, "exitSetsByPack": {},
         "positionCostPct": cost, "setEntryConf": .58, "setCooldownBars": 2,
         "pauseMode": "off", "setScratchEnabled": False,
         "histLookbackBars": PRE_MINUTES, "histLookbackAuto": False,
     }
+    if trail_steps:
+        # A trail-only candidate uses its own arm as the tested TP-range step.
+        # Let the engine build that arm above its default 2.2% setting, up to
+        # the 3% engine cap, and do not discard it under the separate TP cutoff.
+        out["trailStepMax"] = max(trail_steps)
+        out["setHonorTp"] = False
+    return out
 
 
 def init_replay(clocks, market, names, window, cost, stage_policy):
@@ -267,8 +296,17 @@ def run_case(cases):
     register_research_sources(cases)
     os.environ["STAGE_OVERLAY_PATCH"] = json.dumps(settings(cases, cost, stage_policy))
     book = sg.make_book()
-    if len(book.by_idx) != 2 * len(cases) or not book.grid_auto_enabled():
-        raise ValueError("Each case must have two direction Sets and independent Auto PF enabled")
+    expected_sets = 0
+    for case in cases:
+        if case.get("kind", "base") == "trail":
+            arm = int(case["step"]) / 1000
+            trails = sum(abs(float(row[1]) - arm) < 1e-9 for row in book.trails_built)
+            expected_sets += 2 * trails
+        else:
+            expected_sets += 2
+    if len(book.by_idx) != expected_sets or not book.grid_auto_enabled():
+        raise ValueError(f"Each case must have independent direction Sets and Auto PF enabled; "
+                         f"got {len(book.by_idx)} Sets, expected {expected_sets}, auto={book.grid_auto_enabled()}")
     cadence = range(clock, clock + len(bars[NAMES[0]]) * 60, 60)
     times = dict.fromkeys(NAMES, cadence)
     shadow = native_shadow(market, times)
@@ -288,6 +326,25 @@ def run_case(cases):
     trades = [r for r in rows if "net" in r]
     still_open = [r for r in rows if r.get("open_at_end") and r["t_in"] < clock + end * 60]
     report = summarize(trades, still_open, market, clock, begin, end, cost / 100, hours)
+    set_rows = []
+    for st in book.by_idx:
+        closed = [row["net"] for row in trades if row.get("set") == st.id]
+        opened = sum(1 for row in still_open if row.get("set") == st.id)
+        gain = sum(value for value in closed if value > 0)
+        loss = -sum(value for value in closed if value < 0)
+        set_rows.append({"set_id": st.id, "kind": st.kind, "side": "LONG" if st.side > 0 else "SHORT",
+                         "closed": len(closed), "open_at_end": opened,
+                         "pf": float(gain / loss) if loss else (99.0 if gain > 0 else None),
+                         "net_pct": float(sum(closed) * 100)})
+    report["core_results"] = {
+        "label": "Core Results · executed, settled positions after Exec",
+        "executed_pf": report["pf"],
+        "closed_positions": len(trades),
+        "minimum_closed_per_independent_set": min((row["closed"] for row in set_rows), default=0),
+        "minimum_sample_floor": 20,
+        "all_independent_sets_meet_sample_floor": bool(set_rows) and all(row["closed"] >= 20 for row in set_rows),
+        "sets": set_rows,
+    }
     report["stage_checks"] = checked
     report["stage_support"] = {name: 0 for name in STAGES}
     stage_pf = {name: [] for name in STAGES}
@@ -322,6 +379,12 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--phase", choices=("development", "holdout"), required=True)
+    parser.add_argument("--days", type=int, default=10, help="complete 1m feed length, including prehistory")
+    parser.add_argument("--prehistory-days", type=int, default=3)
+    parser.add_argument("--development-days", type=int, default=4)
+    parser.add_argument("--expected-symbols", type=int, default=50)
+    parser.add_argument("--types", default="base,exit,trail",
+                        help="independent Set kinds to confirm (comma-separated base,exit,trail)")
     parser.add_argument("--cost", type=float, default=COST_PCT)
     parser.add_argument("--focused", action="store_true", help="Exact native replay using the frozen smaller signed study grid")
     parser.add_argument("--portfolio", action="store_true")
@@ -330,11 +393,34 @@ def main():
     roster = json.loads(args.roster.read_text())
     if not roster or args.jobs < 1:
         parser.error("A confirmation needs at least one case and one worker")
-    cases = [roster] if args.portfolio else [[c] for c in roster]
-    clocks, market = market_from_feed(args.feed, args.symbol)
+    kinds = tuple(dict.fromkeys(args.types.split(",")))
+    if not kinds or any(kind not in ("base", "exit", "trail") for kind in kinds):
+        parser.error("--types must contain only base, exit, and trail")
+    expanded = []
+    not_applicable = []
+    min_trail_arm = math.ceil(trail_floor_steps(TRAIL_MIN_STEPS_DEFAULT) * args.cost / TP_UNIT_PCT - 1e-9)
+    for case in roster:
+        for kind in kinds:
+            step = int(case["step"])
+            if kind == "trail" and step > TRAIL_STEP_CEIL:
+                not_applicable.append({"name": case["name"], "step": case["step"], "kind": kind,
+                                       "reason": f"trail arms are capped at step {TRAIL_STEP_CEIL} by the engine's 3% distance limit"})
+            elif kind == "trail" and step < min_trail_arm:
+                not_applicable.append({"name": case["name"], "step": case["step"], "kind": kind,
+                                       "reason": f"PositionCost requires a trail arm of at least step {min_trail_arm} at {args.cost}% cost"})
+            else:
+                expanded.append({**case, "kind": kind})
+    cases = ([group for kind in kinds if (group := [case for case in expanded if case["kind"] == kind])]
+             if args.portfolio else [[case] for case in expanded])
+    try:
+        prehistory, split, total = replay_window_minutes(args.days, args.prehistory_days, args.development_days)
+        clocks, market = market_from_feed(args.feed, args.symbol, args.days, args.expected_symbols)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if len(clocks) != total:
+        parser.error("feed length differs from the declared days")
     names = tuple(market)
-    split = PRE_MINUTES + DEVELOPMENT_MINUTES
-    window = (PRE_MINUTES, split) if args.phase == "development" else (split, len(clocks))
+    window = (prehistory, split) if args.phase == "development" else (split, len(clocks))
     end = window[1]
     stage_policy = FOCUSED_GRID if args.focused else {"enabled": True}
     market = {s: v[:end] for s, v in market.items()}
@@ -347,8 +433,11 @@ def main():
             path.write_text(json.dumps({
                 "phase": args.phase, "symbols": names, "from": _iso(clocks[window[0]]),
                 "until": _iso(clocks[end - 1] + 60000), "cost_pct": args.cost, "stage_policy": stage_policy,
+                "window_days": {"total": args.days, "prehistory": args.prehistory_days,
+                                "development": args.development_days,
+                                "holdout": args.days - args.prehistory_days - args.development_days},
                 "seconds": round(perf_counter() - t0, 2), "results": report,
-                "cases_complete": len(report), "cases_total": len(cases),
+                "cases_complete": len(report), "cases_total": len(cases), "not_applicable": not_applicable,
             }, allow_nan=False, separators=(",", ":")), encoding="utf-8")
             path.replace(args.out)
 

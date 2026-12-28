@@ -23,10 +23,13 @@ def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
         assets = Path(pulse_dir) / "shared" / "cts-indications"
     source_assets = {str(path.relative_to(assets)): file_sha(path) for path in sorted(assets.rglob("*"))
                      if path.is_file() and path.suffix in (".ts", ".json")}
+    market_path = Path(data_dir)
+    markets = ({"archive": file_sha(market_path), "symbols": list(names)} if market_path.is_file()
+               else {name: file_sha(Path(data_dir) / (name + ".json")) for name in names})
     return {"version": 1,
             "ticks": {s:file_sha(Path(data_dir)/(s+".ticks.ndjson")) for s in names
                       if (Path(data_dir)/(s+".ticks.ndjson")).is_file()},
-            "markets": {name: file_sha(os.path.join(data_dir, name + ".json")) for name in names},
+            "markets": markets,
             # the profit group gate (groupGate*), the relation lanes (relationLanes) the lane order (laneOrder) the basis of the last-N windows (lastNBasis), the Block rounds (blockRounds) the disjoint Axis rule (axisDisjoint, axisLastOutcome) and the Axis on the Exec pick (axisOnExec) act on the scoring or at entry time and change no tape:
             # arms that differ in them share one cache
             "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome", "axisOnExec"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
