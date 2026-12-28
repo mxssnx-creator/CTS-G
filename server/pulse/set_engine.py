@@ -2377,17 +2377,20 @@ SCAN_FORK_TIMEOUT_S = 1800.0
 
 
 def _scan_share(book: "SetBook", symbol: str, sets: Sequence["SetState"], packs: Sequence[str], bars, base_ts: float, warmup: int, n: int,
-                cfg: Dict[str, Any], dirs, confs, cand, acc, cand_side) -> Tuple[Dict[Tuple[str, str, int], int], List[Tuple[str, "RowCols", bytes]]]:
+                cfg: Dict[str, Any], dirs, confs, cand, acc, cand_side) -> Tuple[Dict[Tuple[str, str, int], int], List[Tuple[str, "RowCols", bytes]], Dict[str, float]]:
     """One share of a symbol's Sets: the pause plan of the packs it touches, then each Set's scan exactly as _replay_symbol's loop does (no hold
-    candidates: the forked path is off with hold Auto). Returns (pause_now entries of these packs on this symbol, [(set id, columns, tape key)])."""
+    candidates: the forked path is off with hold Auto). Returns pauses, packed close rows and open entry times."""
     plan = book._pause_plan(symbol, bars, base_ts, warmup, n, cfg, dirs, confs, cand, acc, packs=packs)
     own = set(packs)
     pauses = {k: v for k, v in book.pause_now.items() if k[1] == symbol and k[0] in own}
     out: List[Tuple[str, RowCols, bytes]] = []
+    opens = {}
     for st in sets:
         lane = SetLane(st, symbol)
         sel_pause = book._lane_pause(lane, st.pack, plan, st.side)
         trades = lane.scan(warmup, n, bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
+        if lane.open is not None and book.stage_grid:
+            opens[st.id] = base_ts + lane.open["i"] * BAR_S
         if not trades:
             continue
         cols = RowCols([{"t": base_ts + done["exit_i"] * BAR_S, "symbol": symbol, "side": done["side"], "pnl": done["pnl"], "pnl_pct": done["pnl_pct"],
@@ -2396,7 +2399,7 @@ def _scan_share(book: "SetBook", symbol: str, sets: Sequence["SetState"], packs:
         key = (array("q", [d["entry_i"] for d in trades]).tobytes() + array("q", [d["exit_i"] for d in trades]).tobytes()
                + array("d", [d["pnl_pct"] for d in trades]).tobytes() + "\x1f".join(f"{d['reason']}\x1e{d['side']}" for d in trades).encode())
         out.append((st.id, cols, key))
-    return pauses, out
+    return pauses, out, opens
 
 
 def _scan_shares(book: "SetBook", symbol: str, sets: Sequence["SetState"], cand: Dict[str, List[int]], k: int) -> List[List["SetState"]]:
@@ -2435,9 +2438,8 @@ def _scan_shares(book: "SetBook", symbol: str, sets: Sequence["SetState"], cand:
 
 
 def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int, n: int, cfg: Dict[str, Any], dirs, confs, cand, acc, cand_side,
-                on_step: Optional[Callable[[], None]] = None) -> Optional[Dict[str, "RowCols"]]:
-    """{set id: columns} of every Set of this symbol that traded (aliased Sets share their first twin's columns), the pause_now entries applied; None = not
-    done (the caller scans in its own thread)."""
+                on_step: Optional[Callable[[], None]] = None) -> Optional[Tuple[Dict[str, "RowCols"], Dict[str, float]]]:
+    """Return closed columns and open entry times. None delegates to the serial scan."""
     if not hasattr(os, "fork"):
         return None
     sets = [st for st in book.by_idx if st.pack in book.packs and book.symbol_allows(st.pack, symbol)]
@@ -2523,7 +2525,9 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
     if not kids_done:
         return None
     got: Dict[str, Tuple[RowCols, bytes]] = {}
-    for codes, pauses, rows in results:
+    opens = {}
+    for codes, pauses, rows, live_paper in results:
+        opens.update(live_paper)
         # a child may have met a row word the parent's table does not hold yet: register it here and recode that child's columns
         table = bytes(_code(wd) for wd in codes)
         same = table == bytes(range(len(codes)))
@@ -2547,7 +2551,7 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
             packed[st.id] = cols
     if sets:
         book.progress.set_id = sets[-1].id
-    return packed
+    return packed, opens
 
 
 class SetBook:
@@ -2753,6 +2757,7 @@ class SetBook:
         # The inputs paired with each symbol's candidate tapes. Automatic-hold
         # history is re-simulated from actual entry opportunities, not spliced.
         self._hist_inputs: Dict[str, Dict[str, Any]] = {}
+        self._hist_open: Dict[str, Dict[str, float]] = {}
         self._hist_replay_key: Dict[str, Tuple[int, int]] = {}
         self._hist_replay_source: Dict[str, tuple] = {}
         self._stage_score_keys: Dict[str, tuple] = {}
@@ -2824,6 +2829,7 @@ class SetBook:
                 # replayed under the configuration just loaded.
                 self._hist_rows.clear()
                 self._hist_inputs.clear()
+                self._hist_open.clear()
                 self._hist_replay_key.clear()
                 self._hist_replay_source.clear()
                 self._stage_score_keys.clear()
@@ -4183,6 +4189,7 @@ class SetBook:
                         break                       # never restore an old-rules chunk after load invalidated it
                     if packed is not None:
                         self._replace_paper_rows(symbol, packed)
+                        self._hist_open[symbol] = (inputs or {}).get("paper_open", {})
                         if symbol in source_keys:
                             self._hist_replay_source[symbol] = source_keys[symbol]
                         else:
@@ -4212,6 +4219,7 @@ class SetBook:
                     self._replace_paper_rows(s, {})
                     del self._hist_rows[s]          # symbols that left the universe (or failed the data check) drop their rows
                     self._hist_inputs.pop(s, None)
+                    self._hist_open.pop(s, None)
                     self._hist_replay_key.pop(s, None)
                     self._hist_replay_source.pop(s, None)
                     self._hist_replay_at.pop(s, None)
@@ -4253,6 +4261,11 @@ class SetBook:
                     self._history_snapshot_active = False
                     self._history_snapshot_promoting = True
                 tape_order = sorted(expected.intersection(self._hist_rows) if self.hist_keep_last_complete else self._hist_rows)
+                open_by_set = defaultdict(list)
+                if self.stage_grid and not defer_score and not stale:
+                    for symbol in tape_order:
+                        for sid, entry in self._hist_open.get(symbol, {}).items():
+                            open_by_set[sid].append(entry)
                 score_scope = (gen0, lookback0, tuple(tape_order))
                 if score_scope != self._stage_score_scope:
                     self._stage_score_keys.clear()
@@ -4293,10 +4306,13 @@ class SetBook:
                                 self.progress.sets_done = cursor - 1
                                 self.progress.pct = 90.0 + (cursor - 1) * 10.0 / len(self.by_idx)
                                 self.progress.elapsed_ms = (time.time() - t0) * 1000
+                                paper_open = open_by_set.get(st.id, ())
                                 held_paths = tuple(self._held_exec_paths.get(st.id, {}))
                                 if rel_acc is None and not self.auto_holds(st):
                                     params = self.stage_params(st.pack, st)
                                     score_key = self._paper_stage_key(st, params, tape_order, now, context_cutoff, cutoff, held_paths)
+                                if score_key is not None:
+                                    score_key = (score_key, tuple(paper_open))
                                 if (score_key is not None and score_key == self._stage_score_keys.get(st.id)
                                         and st.proc_replayed and not st.last_error):
                                     # Published tapes are still exact. Freshness
@@ -4313,7 +4329,11 @@ class SetBook:
                                             break
                                     continue
                             full = self._tape_rows(st.id, tape_order, context_cutoff, until=decision_upper)
-                            full = self._choose_hold(st, full, tape_order, context_cutoff, until=decision_upper, scoring_cutoff=cutoff)
+                            hold_open = [] if self.stage_grid and self.auto_holds(st) else None
+                            full = self._choose_hold(st, full, tape_order, context_cutoff, until=decision_upper,
+                                                     scoring_cutoff=cutoff, open_entries=hold_open)
+                            if hold_open is not None:
+                                paper_open = hold_open
                             grid_result = None
                             if self.stage_grid:
                                 if self.grid_auto_enabled() and self.auto_holds(st):
@@ -4324,6 +4344,8 @@ class SetBook:
                                 self._lock.release()
                                 try:
                                     grid_result = grid_history.evaluate(now, streams=True, limit=PROC_KEEP)
+                                    if paper_open:
+                                        grid_result = replace(grid_result, open_counts=grid_history.open_progress(grid_result.path, paper_open, now))
                                     held_evidence = {}
                                     for identity in held_paths:
                                         path = grid_history.grid.path(st.id, identity)
@@ -4607,12 +4629,13 @@ class SetBook:
             if forked is not None:
                 # the same rows, columns and aliases the loop below builds, made in forked processes (scan_forked); replay_all stores them as they are
                 return {"bars": bars, "base_ts": base_ts, "warmup": warmup, "cfg": cfg, "dirs": dirs, "confs": confs, "cand": cand,
-                        "cand_side": cand_side, "acc": acc, "pause": {}, "tape_alias": {}, "packed": forked}
+                        "cand_side": cand_side, "acc": acc, "pause": {}, "tape_alias": {}, "packed": forked[0], "paper_open": forked[1]}
         pause_plan = self._pause_plan(symbol, bars, base_ts, warmup, n, cfg, dirs, confs, cand, acc)
         # Keys that traded exactly the same orders in this pass (Sets whose stops and targets never decide a trade differently) are noted in `tape_alias`
         # so the packing step stores their columns once. Every list in `hist` and every row stays its own: a Set's rows always name that Set.
         same_tape: Dict[tuple, Tuple[str, bool]] = {}
         tape_alias: Dict[str, str] = {}
+        paper_open: Dict[str, float] = {}
         for st in self.by_idx:
             if st.pack not in self.packs or not self.symbol_allows(st.pack, symbol):
                 continue
@@ -4622,6 +4645,8 @@ class SetBook:
                 if (parent.hold_bars == st.hold_bars and not self.auto_holds(parent)
                         and not hist.get(st.id) and parent.id in hist
                         and all(r.get("symbol")==symbol for r in hist[parent.id])):
+                    if parent.id in paper_open:
+                        paper_open[st.id] = paper_open[parent.id]
                     hist[st.id] = [dict(r,set_id=st.id) for r in hist[parent.id]]
                     if hist[st.id]:
                         tape_alias[st.id] = tape_alias.get(parent.id,parent.id)
@@ -4634,6 +4659,8 @@ class SetBook:
                     lane.hold = h                    # 0 = the global time stop; the Set's chosen hold never feeds its own judgement
                     key = st.id if h == 0 else f"{st.id}{HOLD_KEY}{h}"
                 trades = lane.scan(warmup, n, bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
+                if h is None and lane.open is not None and self.stage_grid:
+                    paper_open[st.id] = base_ts + lane.open["i"] * BAR_S
                 sig = tuple((d["entry_i"], d["exit_i"], d["reason"], d["pnl_pct"], d["side"]) for d in trades)
                 out = hist.setdefault(key, [])
                 fresh = not out
@@ -4650,7 +4677,7 @@ class SetBook:
         # Candidate evidence must cover every entry being reconstructed, not just
         # the most recent 50 closes at the final scoring time.
         return {"bars": bars, "base_ts": base_ts, "warmup": warmup, "cfg": cfg,
-                "dirs": dirs, "confs": confs, "cand": cand, "cand_side": cand_side, "acc": acc, "pause": pause_plan, "tape_alias": tape_alias}
+                "dirs": dirs, "confs": confs, "cand": cand, "cand_side": cand_side, "acc": acc, "pause": pause_plan, "tape_alias": tape_alias, "paper_open": paper_open}
 
     def _cand_by_side(self, cand: Dict[str, List[int]], dirs: Dict[str, List[int]]) -> Dict[Tuple[str, int], List[int]]:
         """Entry bars per (pack, side): a Set that trades one direction scans only the bars whose signal points that way (side 0: every bar). Each bar
@@ -4956,7 +4983,7 @@ class SetBook:
         return rows
 
     def _choose_hold(self, st: SetState, base: List[tuple], tape_order: Sequence[str], cutoff: float, until: Optional[float] = None,
-                     scoring_cutoff: Optional[float] = None) -> List[tuple]:
+                     scoring_cutoff: Optional[float] = None, open_entries: Optional[List[float]] = None) -> List[tuple]:
         """Auto Mode: the hold (minutes) whose own tape has the best cost PF over this Set's last orders, as many as it has but at most
         holdAutoMax. The global time stop is the reference; a candidate needs holdAutoMin orders and a PF margin over it to replace
         it. Returns the rows of the tape the Set is judged on, and leaves the choice in st.hold_bars (live positions read it)."""
@@ -5004,6 +5031,8 @@ class SetBook:
             cand_side = data.get("cand_side") or self._cand_by_side(data["cand"], data["dirs"])      # inputs built before the direction split carry only `cand`
             done = lane.scan(data["warmup"], len(bars), bars, data["dirs"][st.pack], data["confs"][st.pack],
                              True, data["cfg"], cand_side[(st.pack, st.side)], data["acc"], select_hold=choose, select_pause=sel_pause)
+            if open_entries is not None and lane.open is not None:
+                open_entries.append(base_ts + lane.open["i"] * BAR_S)
             for row in done:
                 t = base_ts + row["exit_i"] * BAR_S
                 if t >= cutoff and (until is None or t <= until):
@@ -6656,7 +6685,7 @@ class SetBook:
                     # (opened while Base and Main passed)
                     "mainId": st.id + MAIN_SUFFIX,
                 **({"execId": self.exec_lane_id(st),
-                    "stageGrid": st.exec_grid.report(self.grid_for(st), st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
+                    "stageGrid": {**st.exec_grid.report(self.grid_for(st), st.id), "executedOpen": sum(self._held_exec_paths.get(st.id, {}).values())}} if self.stage_grid and st.exec_grid and (st.exec_grid.path or st.id in self._held_exec_paths) else {}),
                     "mainN": int(st.proc_total),
                     "mainPf": round(st.main_pf, 4),
                     "mainLastN": st.main_n,
@@ -6747,7 +6776,7 @@ class SetBook:
                 "sd": st.side,
                 "mainId": st.id + MAIN_SUFFIX,
                 **({"execId": self.exec_lane_id(st),
-                    "stageGrid": st.exec_grid.report(self.grid_for(st), st.id)} if self.stage_grid and st.exec_grid and st.exec_grid.path else {}),
+                    "stageGrid": {**st.exec_grid.report(self.grid_for(st), st.id), "executedOpen": sum(self._held_exec_paths.get(st.id, {}).values())}} if self.stage_grid and st.exec_grid and (st.exec_grid.path or st.id in self._held_exec_paths) else {}),
                 "mainN": int(st.proc_total),
                 "mainWindowN": int(st.main_n),
                 "mainPf": round(st.main_pf, 4),

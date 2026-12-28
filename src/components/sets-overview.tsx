@@ -237,6 +237,9 @@ function SetsBody({ stats, type, rangeId, side }: { stats: LiveStats; type: "nor
                       <summary className={r.execId ? "cursor-pointer text-primary" : "cursor-pointer text-muted"}>
                         {r.execId ? "Exec" : r.why || "Related Sets"}
                       </summary>
+                      {!!r.stageGrid.executedOpen && <div className="text-muted">
+                        {r.stageGrid.executedOpen} executed positions open
+                      </div>}
                       {STAGE_ORDER.map((name) => {
                         const grid = r.stageGrid;
                         const w = grid?.windows[name];
@@ -259,6 +262,9 @@ function SetsBody({ stats, type, rangeId, side }: { stats: LiveStats; type: "nor
                           </div>}
                           {total && totalFloor != null && <div className="text-muted">
                             Window PF {total.pf?.toFixed(2) ?? (total.gain > 0 && total.loss === 0 ? "No losses" : "—")} ≥ {totalFloor.toFixed(2)}
+                          </div>}
+                          {!!grid?.openPositions?.[name] && <div className="text-muted">
+                            {grid.openPositions[name]} paper positions open
                           </div>}
                           {post && <div className="text-muted">
                             {post.orders} paper closes · PF {post.pf?.toFixed(2) ?? (post.gain > 0 && post.loss === 0 ? "No losses" : "—")}

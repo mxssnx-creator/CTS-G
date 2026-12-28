@@ -360,6 +360,7 @@ class GridResult:
     validated_base_ids: tuple[int, ...] = ()
     stream_sizes: tuple[int, ...] = ()
     selected_floors: tuple[tuple[float, ...], ...] = ()
+    open_counts: tuple[int, ...] = ()
 
     @property
     def ready(self) -> bool:
@@ -377,6 +378,7 @@ class GridResult:
                 "setIds": dict(zip(STAGES, ids[1:])),
                 "windows": path_settings(self.path),
                 "selectedOrders": dict(zip(STAGES, self.stream_sizes or tuple(map(len, self.streams)))),
+                "openPositions": dict(zip(STAGES, self.open_counts)),
                 "selectedWindows": {s: ev.report() for s, ev in zip(STAGES, self.selected_evidence)},
                 "selectedBlocks": {s: {name: ev.report() for name, ev in zip(BLOCK_NAMES, blocks) if ev.count}
                                    for s, blocks in zip(STAGES, self.selected_blocks)},
@@ -897,6 +899,20 @@ class StageHistory:
 
     def stream(self, path: Path, cutoff: float, now: float, limit: int | None = None) -> tuple[tuple[StageOrder, ...], ...]:
         return self.read_streams(self.stream_ids(path, cutoff, now, limit))
+
+    def open_progress(self, path: Path, entries: Sequence[float], now: float) -> tuple[int, ...]:
+        """Advance outstanding paper entries on the selected lineage at their entry clock."""
+        active = [entry for entry in entries if entry <= now]
+        counts = [0] * len(STAGES)
+        tape = self.root
+        for depth, window in enumerate(path):
+            if not active:
+                break
+            active = [entry for entry in active if tape.passes(window, depth, entry)]
+            counts[depth] = len(active)
+            if depth + 1 < len(path) and active:
+                tape = self.child(tape, tape.child_mask(window, depth))
+        return tuple(counts)
 
     def active_real(self, path: Path, now: float, limit: int) -> tuple[tuple[float, float], ...] | None:
         """Current Real evidence for a held position's exact Exec path."""

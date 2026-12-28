@@ -1,0 +1,3910 @@
+{
+ "Axis+Block": {
+  "1": {
+   "source": [
+    "moneyFlowDivergence",
+    8,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.14726,
+    -91.83502
+   ],
+   "folds": [
+    {
+     "n": 320,
+     "pf": 0.3858,
+     "stress": 0.16856,
+     "positiveHours": 38,
+     "negativeHours": 78,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -29.13433,
+     "dd": 29.23433
+    },
+    {
+     "n": 292,
+     "pf": 0.35306,
+     "stress": 0.15327,
+     "positiveHours": 30,
+     "negativeHours": 61,
+     "positiveDays": 2,
+     "negativeDays": 12,
+     "net": -29.04164,
+     "dd": 29.79164
+    },
+    {
+     "n": 316,
+     "pf": 0.33677,
+     "stress": 0.14726,
+     "positiveHours": 27,
+     "negativeHours": 65,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -33.65905,
+     "dd": 33.95
+    }
+   ],
+   "later": {
+    "n": 1195,
+    "pf": 0.35813,
+    "stress": 0.15621,
+    "positiveHours": 96,
+    "negativeHours": 240,
+    "positiveDays": 0,
+    "negativeDays": 42,
+    "net": -117.96641,
+    "dd": 118.06641
+   },
+   "eligible": false
+  },
+  "2": {
+   "source": [
+    "moneyFlowDivergence",
+    8,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.3436,
+    -64.24002
+   ],
+   "folds": [
+    {
+     "n": 249,
+     "pf": 0.55726,
+     "stress": 0.37265,
+     "positiveHours": 45,
+     "negativeHours": 74,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -21.43277,
+     "dd": 21.99322
+    },
+    {
+     "n": 220,
+     "pf": 0.56759,
+     "stress": 0.37968,
+     "positiveHours": 36,
+     "negativeHours": 53,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -18.26427,
+     "dd": 20.60088
+    },
+    {
+     "n": 237,
+     "pf": 0.50883,
+     "stress": 0.3436,
+     "positiveHours": 32,
+     "negativeHours": 57,
+     "positiveDays": 2,
+     "negativeDays": 12,
+     "net": -24.54298,
+     "dd": 25.39267
+    }
+   ],
+   "later": {
+    "n": 843,
+    "pf": 0.52594,
+    "stress": 0.35331,
+    "positiveHours": 129,
+    "negativeHours": 218,
+    "positiveDays": 5,
+    "negativeDays": 37,
+    "net": -81.28781,
+    "dd": 81.421
+   },
+   "eligible": false
+  },
+  "3": {
+   "source": [
+    "moneyFlowDivergence",
+    8,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.47223,
+    -49.823409999999996
+   ],
+   "folds": [
+    {
+     "n": 214,
+     "pf": 0.62493,
+     "stress": 0.47223,
+     "positiveHours": 47,
+     "negativeHours": 68,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -19.67063,
+     "dd": 20.51417
+    },
+    {
+     "n": 173,
+     "pf": 0.6772,
+     "stress": 0.50586,
+     "positiveHours": 44,
+     "negativeHours": 51,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -12.56026,
+     "dd": 13.66193
+    },
+    {
+     "n": 187,
+     "pf": 0.62718,
+     "stress": 0.47684,
+     "positiveHours": 36,
+     "negativeHours": 50,
+     "positiveDays": 3,
+     "negativeDays": 11,
+     "net": -17.59252,
+     "dd": 19.30577
+    }
+   ],
+   "later": {
+    "n": 663,
+    "pf": 0.63303,
+    "stress": 0.47609,
+    "positiveHours": 136,
+    "negativeHours": 193,
+    "positiveDays": 8,
+    "negativeDays": 34,
+    "net": -58.12914,
+    "dd": 59.75764
+   },
+   "eligible": false
+  },
+  "4": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.5806,
+    -21.75713
+   ],
+   "folds": [
+    {
+     "n": 124,
+     "pf": 0.79029,
+     "stress": 0.62165,
+     "positiveHours": 45,
+     "negativeHours": 47,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -6.34582,
+     "dd": 7.72292
+    },
+    {
+     "n": 110,
+     "pf": 0.72779,
+     "stress": 0.5806,
+     "positiveHours": 40,
+     "negativeHours": 47,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -8.05233,
+     "dd": 10.90512
+    },
+    {
+     "n": 121,
+     "pf": 0.77398,
+     "stress": 0.62185,
+     "positiveHours": 37,
+     "negativeHours": 45,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -7.35898,
+     "dd": 9.75898
+    }
+   ],
+   "later": {
+    "n": 386,
+    "pf": 0.71703,
+    "stress": 0.57091,
+    "positiveHours": 122,
+    "negativeHours": 143,
+    "positiveDays": 10,
+    "negativeDays": 32,
+    "net": -29.35081,
+    "dd": 29.35081
+   },
+   "eligible": false
+  },
+  "5": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.6994,
+    -4.56711
+   ],
+   "folds": [
+    {
+     "n": 85,
+     "pf": 0.877,
+     "stress": 0.714,
+     "positiveHours": 32,
+     "negativeHours": 33,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -2.77429,
+     "dd": 5.08767
+    },
+    {
+     "n": 86,
+     "pf": 0.84797,
+     "stress": 0.6994,
+     "positiveHours": 32,
+     "negativeHours": 35,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -3.76938,
+     "dd": 7.70206
+    },
+    {
+     "n": 89,
+     "pf": 1.08943,
+     "stress": 0.89673,
+     "positiveHours": 37,
+     "negativeHours": 28,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 1.97656,
+     "dd": 7.5207
+    }
+   ],
+   "later": {
+    "n": 380,
+    "pf": 0.77122,
+    "stress": 0.63455,
+    "positiveHours": 137,
+    "negativeHours": 151,
+    "positiveDays": 19,
+    "negativeDays": 23,
+    "net": -25.96633,
+    "dd": 30.16697
+   },
+   "eligible": false
+  },
+  "6": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.64376,
+    -21.45959
+   ],
+   "folds": [
+    {
+     "n": 107,
+     "pf": 0.78456,
+     "stress": 0.65842,
+     "positiveHours": 41,
+     "negativeHours": 48,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -7.5331,
+     "dd": 8.38899
+    },
+    {
+     "n": 90,
+     "pf": 0.79944,
+     "stress": 0.66824,
+     "positiveHours": 38,
+     "negativeHours": 42,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -5.68419,
+     "dd": 10.22702
+    },
+    {
+     "n": 93,
+     "pf": 0.75607,
+     "stress": 0.64376,
+     "positiveHours": 34,
+     "negativeHours": 42,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -8.2423,
+     "dd": 11.96949
+    }
+   ],
+   "later": {
+    "n": 317,
+    "pf": 0.76024,
+    "stress": 0.635,
+    "positiveHours": 110,
+    "negativeHours": 148,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -24.32281,
+    "dd": 24.32281
+   },
+   "eligible": false
+  },
+  "7": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.66452,
+    -20.50957
+   ],
+   "folds": [
+    {
+     "n": 99,
+     "pf": 0.77866,
+     "stress": 0.66452,
+     "positiveHours": 39,
+     "negativeHours": 46,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -7.90774,
+     "dd": 7.90774
+    },
+    {
+     "n": 88,
+     "pf": 0.83613,
+     "stress": 0.71255,
+     "positiveHours": 38,
+     "negativeHours": 41,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -4.97405,
+     "dd": 9.09551
+    },
+    {
+     "n": 89,
+     "pf": 0.77819,
+     "stress": 0.6708,
+     "positiveHours": 33,
+     "negativeHours": 42,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -7.62778,
+     "dd": 12.3636
+    }
+   ],
+   "later": {
+    "n": 299,
+    "pf": 0.76842,
+    "stress": 0.6509,
+    "positiveHours": 99,
+    "negativeHours": 149,
+    "positiveDays": 17,
+    "negativeDays": 25,
+    "net": -23.74025,
+    "dd": 23.74025
+   },
+   "eligible": false
+  },
+  "8": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.77227,
+    -6.33092
+   ],
+   "folds": [
+    {
+     "n": 94,
+     "pf": 0.90212,
+     "stress": 0.77227,
+     "positiveHours": 41,
+     "negativeHours": 42,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -3.13994,
+     "dd": 5.60613
+    },
+    {
+     "n": 85,
+     "pf": 0.94354,
+     "stress": 0.81149,
+     "positiveHours": 41,
+     "negativeHours": 39,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -1.64324,
+     "dd": 7.47131
+    },
+    {
+     "n": 81,
+     "pf": 0.94755,
+     "stress": 0.82206,
+     "positiveHours": 34,
+     "negativeHours": 38,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -1.54774,
+     "dd": 9.0734
+    }
+   ],
+   "later": {
+    "n": 284,
+    "pf": 0.83337,
+    "stress": 0.71346,
+    "positiveHours": 101,
+    "negativeHours": 143,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -16.58082,
+    "dd": 16.58082
+   },
+   "eligible": false
+  },
+  "9": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.79341,
+    -2.4483800000000002
+   ],
+   "folds": [
+    {
+     "n": 90,
+     "pf": 0.9689,
+     "stress": 0.83828,
+     "positiveHours": 41,
+     "negativeHours": 41,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -0.9847,
+     "dd": 5.35948
+    },
+    {
+     "n": 85,
+     "pf": 1.04184,
+     "stress": 0.90498,
+     "positiveHours": 42,
+     "negativeHours": 38,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 1.2368,
+     "dd": 6.25236
+    },
+    {
+     "n": 78,
+     "pf": 0.91007,
+     "stress": 0.79341,
+     "positiveHours": 33,
+     "negativeHours": 37,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.70048,
+     "dd": 11.35187
+    }
+   ],
+   "later": {
+    "n": 276,
+    "pf": 0.79762,
+    "stress": 0.68957,
+    "positiveHours": 101,
+    "negativeHours": 143,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -21.30212,
+    "dd": 21.30212
+   },
+   "eligible": false
+  },
+  "10": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.83228,
+    1.20069
+   ],
+   "folds": [
+    {
+     "n": 88,
+     "pf": 1.05903,
+     "stress": 0.9227,
+     "positiveHours": 41,
+     "negativeHours": 40,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.83324,
+     "dd": 5.25074
+    },
+    {
+     "n": 82,
+     "pf": 1.02739,
+     "stress": 0.89342,
+     "positiveHours": 40,
+     "negativeHours": 37,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 0.79244,
+     "dd": 8.87311
+    },
+    {
+     "n": 76,
+     "pf": 0.95133,
+     "stress": 0.83228,
+     "positiveHours": 34,
+     "negativeHours": 36,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -1.42499,
+     "dd": 9.88902
+    }
+   ],
+   "later": {
+    "n": 266,
+    "pf": 0.88693,
+    "stress": 0.76814,
+    "positiveHours": 102,
+    "negativeHours": 137,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -11.02198,
+    "dd": 15.007
+   },
+   "eligible": false
+  },
+  "11": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.84466,
+    5.21402
+   ],
+   "folds": [
+    {
+     "n": 44,
+     "pf": 1.26787,
+     "stress": 1.12251,
+     "positiveHours": 19,
+     "negativeHours": 22,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 4.3026,
+     "dd": 4.19598
+    },
+    {
+     "n": 61,
+     "pf": 1.0817,
+     "stress": 0.977,
+     "positiveHours": 18,
+     "negativeHours": 25,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 2.35395,
+     "dd": 5.42611
+    },
+    {
+     "n": 45,
+     "pf": 0.93633,
+     "stress": 0.84466,
+     "positiveHours": 17,
+     "negativeHours": 19,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": -1.44253,
+     "dd": 8.66606
+    }
+   ],
+   "later": {
+    "n": 196,
+    "pf": 0.80986,
+    "stress": 0.73139,
+    "positiveHours": 61,
+    "negativeHours": 91,
+    "positiveDays": 18,
+    "negativeDays": 23,
+    "net": -20.22776,
+    "dd": 23.75707
+   },
+   "eligible": false
+  },
+  "12": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.94092,
+    6.824949999999999
+   ],
+   "folds": [
+    {
+     "n": 46,
+     "pf": 1.09695,
+     "stress": 0.97751,
+     "positiveHours": 18,
+     "negativeHours": 24,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.84416,
+     "dd": 4.8286
+    },
+    {
+     "n": 58,
+     "pf": 1.14506,
+     "stress": 1.04144,
+     "positiveHours": 18,
+     "negativeHours": 23,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 4.13817,
+     "dd": 5.59854
+    },
+    {
+     "n": 45,
+     "pf": 1.03703,
+     "stress": 0.94092,
+     "positiveHours": 18,
+     "negativeHours": 18,
+     "positiveDays": 10,
+     "negativeDays": 4,
+     "net": 0.84262,
+     "dd": 8.4
+    }
+   ],
+   "later": {
+    "n": 192,
+    "pf": 0.79935,
+    "stress": 0.72558,
+    "positiveHours": 60,
+    "negativeHours": 91,
+    "positiveDays": 17,
+    "negativeDays": 24,
+    "net": -22.07887,
+    "dd": 24.47887
+   },
+   "eligible": false
+  },
+  "13": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.91049,
+    5.19483
+   ],
+   "folds": [
+    {
+     "n": 43,
+     "pf": 1.07906,
+     "stress": 0.96144,
+     "positiveHours": 18,
+     "negativeHours": 24,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.41404,
+     "dd": 4.79598
+    },
+    {
+     "n": 57,
+     "pf": 1.1274,
+     "stress": 1.03139,
+     "positiveHours": 18,
+     "negativeHours": 23,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 3.83817,
+     "dd": 5.89854
+    },
+    {
+     "n": 44,
+     "pf": 0.99762,
+     "stress": 0.91049,
+     "positiveHours": 17,
+     "negativeHours": 19,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": -0.05738,
+     "dd": 9.0
+    }
+   ],
+   "later": {
+    "n": 187,
+    "pf": 0.79886,
+    "stress": 0.72861,
+    "positiveHours": 59,
+    "negativeHours": 91,
+    "positiveDays": 18,
+    "negativeDays": 23,
+    "net": -22.64688,
+    "dd": 26.11051
+   },
+   "eligible": false
+  },
+  "14": {
+   "source": [
+    "marketLag",
+    8,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.82796,
+    -8.75949
+   ],
+   "folds": [
+    {
+     "n": 85,
+     "pf": 0.94676,
+     "stress": 0.85402,
+     "positiveHours": 39,
+     "negativeHours": 39,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.25541,
+     "dd": 7.84284
+    },
+    {
+     "n": 87,
+     "pf": 0.90397,
+     "stress": 0.82796,
+     "positiveHours": 35,
+     "negativeHours": 42,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -4.99291,
+     "dd": 23.09079
+    },
+    {
+     "n": 77,
+     "pf": 0.96538,
+     "stress": 0.88231,
+     "positiveHours": 33,
+     "negativeHours": 35,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -1.51117,
+     "dd": 13.36228
+    }
+   ],
+   "later": {
+    "n": 275,
+    "pf": 0.89149,
+    "stress": 0.81307,
+    "positiveHours": 118,
+    "negativeHours": 122,
+    "positiveDays": 17,
+    "negativeDays": 25,
+    "net": -17.16975,
+    "dd": 34.76892
+   },
+   "eligible": false
+  },
+  "15": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.81193,
+    0.9700700000000001
+   ],
+   "folds": [
+    {
+     "n": 44,
+     "pf": 1.23885,
+     "stress": 1.10485,
+     "positiveHours": 19,
+     "negativeHours": 23,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 4.13654,
+     "dd": 5.39598
+    },
+    {
+     "n": 53,
+     "pf": 0.99296,
+     "stress": 0.91393,
+     "positiveHours": 17,
+     "negativeHours": 25,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.22578,
+     "dd": 7.74675
+    },
+    {
+     "n": 40,
+     "pf": 0.88356,
+     "stress": 0.81193,
+     "positiveHours": 17,
+     "negativeHours": 18,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -2.94069,
+     "dd": 12.56606
+    }
+   ],
+   "later": {
+    "n": 183,
+    "pf": 0.9149,
+    "stress": 0.84091,
+    "positiveHours": 62,
+    "negativeHours": 88,
+    "positiveDays": 21,
+    "negativeDays": 20,
+    "net": -9.60945,
+    "dd": 15.66608
+   },
+   "eligible": false
+  },
+  "16": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.78733,
+    -2.3146999999999998
+   ],
+   "folds": [
+    {
+     "n": 85,
+     "pf": 1.07736,
+     "stress": 0.89384,
+     "positiveHours": 22,
+     "negativeHours": 28,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.68077,
+     "dd": 6.82616
+    },
+    {
+     "n": 78,
+     "pf": 0.88974,
+     "stress": 0.78733,
+     "positiveHours": 15,
+     "negativeHours": 31,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -3.66078,
+     "dd": 10.54824
+    },
+    {
+     "n": 50,
+     "pf": 0.98264,
+     "stress": 0.86304,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.33469,
+     "dd": 10.23558
+    }
+   ],
+   "later": {
+    "n": 252,
+    "pf": 0.87178,
+    "stress": 0.75885,
+    "positiveHours": 61,
+    "negativeHours": 96,
+    "positiveDays": 15,
+    "negativeDays": 26,
+    "net": -12.23579,
+    "dd": 19.55033
+   },
+   "eligible": false
+  },
+  "17": {
+   "source": [
+    "efficientPullback",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.82631,
+    -0.7207699999999998
+   ],
+   "folds": [
+    {
+     "n": 88,
+     "pf": 0.93035,
+     "stress": 0.82631,
+     "positiveHours": 36,
+     "negativeHours": 46,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.65862,
+     "dd": 11.377
+    },
+    {
+     "n": 78,
+     "pf": 0.9893,
+     "stress": 0.904,
+     "positiveHours": 30,
+     "negativeHours": 33,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -0.46517,
+     "dd": 10.92149
+    },
+    {
+     "n": 70,
+     "pf": 1.06695,
+     "stress": 0.97101,
+     "positiveHours": 27,
+     "negativeHours": 34,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 2.40302,
+     "dd": 7.45641
+    }
+   ],
+   "later": {
+    "n": 246,
+    "pf": 0.86241,
+    "stress": 0.78839,
+    "positiveHours": 101,
+    "negativeHours": 112,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -20.34945,
+    "dd": 30.99705
+   },
+   "eligible": false
+  },
+  "18": {
+   "source": [
+    "marketLag",
+    8,
+    1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.77592,
+    -10.54116
+   ],
+   "folds": [
+    {
+     "n": 80,
+     "pf": 1.07271,
+     "stress": 0.97719,
+     "positiveHours": 37,
+     "negativeHours": 38,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 3.00922,
+     "dd": 6.54379
+    },
+    {
+     "n": 78,
+     "pf": 0.86625,
+     "stress": 0.80225,
+     "positiveHours": 34,
+     "negativeHours": 39,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -7.27652,
+     "dd": 27.807
+    },
+    {
+     "n": 69,
+     "pf": 0.84879,
+     "stress": 0.77592,
+     "positiveHours": 31,
+     "negativeHours": 35,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -6.27386,
+     "dd": 16.06144
+    }
+   ],
+   "later": {
+    "n": 255,
+    "pf": 0.88172,
+    "stress": 0.81222,
+    "positiveHours": 114,
+    "negativeHours": 122,
+    "positiveDays": 22,
+    "negativeDays": 20,
+    "net": -19.50358,
+    "dd": 44.14083
+   },
+   "eligible": false
+  },
+  "19": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.81613,
+    -1.57504
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 0.98788,
+     "stress": 0.81613,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -0.26365,
+     "dd": 6.13541
+    },
+    {
+     "n": 76,
+     "pf": 0.98637,
+     "stress": 0.87935,
+     "positiveHours": 16,
+     "negativeHours": 30,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.44857,
+     "dd": 9.64433
+    },
+    {
+     "n": 49,
+     "pf": 0.95671,
+     "stress": 0.84445,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -0.86282,
+     "dd": 11.58558
+    }
+   ],
+   "later": {
+    "n": 244,
+    "pf": 0.89559,
+    "stress": 0.78467,
+    "positiveHours": 59,
+    "negativeHours": 99,
+    "positiveDays": 15,
+    "negativeDays": 26,
+    "net": -10.00319,
+    "dd": 20.17831
+   },
+   "eligible": false
+  },
+  "20": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.83032,
+    0.71914
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.00223,
+     "stress": 0.83032,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 0.04903,
+     "dd": 6.11041
+    },
+    {
+     "n": 76,
+     "pf": 0.98886,
+     "stress": 0.88435,
+     "positiveHours": 16,
+     "negativeHours": 30,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.37666,
+     "dd": 9.94433
+    },
+    {
+     "n": 48,
+     "pf": 1.05621,
+     "stress": 0.93213,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.04677,
+     "dd": 12.03558
+    }
+   ],
+   "later": {
+    "n": 241,
+    "pf": 0.84531,
+    "stress": 0.74081,
+    "positiveHours": 58,
+    "negativeHours": 100,
+    "positiveDays": 15,
+    "negativeDays": 26,
+    "net": -15.03361,
+    "dd": 21.19756
+   },
+   "eligible": false
+  },
+  "21": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.84045,
+    1.20762
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.0112,
+     "stress": 0.84045,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 0.24903,
+     "dd": 6.08541
+    },
+    {
+     "n": 76,
+     "pf": 0.99779,
+     "stress": 0.89527,
+     "positiveHours": 16,
+     "negativeHours": 30,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.07666,
+     "dd": 10.24433
+    },
+    {
+     "n": 48,
+     "pf": 1.05407,
+     "stress": 0.93331,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.03525,
+     "dd": 12.48558
+    }
+   ],
+   "later": {
+    "n": 242,
+    "pf": 0.90298,
+    "stress": 0.79462,
+    "positiveHours": 59,
+    "negativeHours": 99,
+    "positiveDays": 15,
+    "negativeDays": 26,
+    "net": -9.49926,
+    "dd": 21.82256
+   },
+   "eligible": false
+  },
+  "22": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.85034,
+    1.9291800000000001
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.01992,
+     "stress": 0.85034,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 0.44903,
+     "dd": 6.06041
+    },
+    {
+     "n": 74,
+     "pf": 0.97858,
+     "stress": 0.87725,
+     "positiveHours": 15,
+     "negativeHours": 31,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.72376,
+     "dd": 10.54433
+    },
+    {
+     "n": 48,
+     "pf": 1.11927,
+     "stress": 0.99009,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 2.20391,
+     "dd": 12.54654
+    }
+   ],
+   "later": {
+    "n": 239,
+    "pf": 0.93175,
+    "stress": 0.82014,
+    "positiveHours": 59,
+    "negativeHours": 98,
+    "positiveDays": 15,
+    "negativeDays": 26,
+    "net": -6.52001,
+    "dd": 20.62256
+   },
+   "eligible": false
+  },
+  "23": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.90581,
+    4.85214
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.08962,
+     "stress": 0.90581,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.93185,
+     "dd": 6.03541
+    },
+    {
+     "n": 74,
+     "pf": 1.03106,
+     "stress": 0.92496,
+     "positiveHours": 15,
+     "negativeHours": 31,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 1.03491,
+     "dd": 9.32993
+    },
+    {
+     "n": 48,
+     "pf": 1.1,
+     "stress": 0.97449,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.88538,
+     "dd": 12.92154
+    }
+   ],
+   "later": {
+    "n": 238,
+    "pf": 0.96601,
+    "stress": 0.85036,
+    "positiveHours": 60,
+    "negativeHours": 97,
+    "positiveDays": 17,
+    "negativeDays": 24,
+    "net": -3.18307,
+    "dd": 22.25331
+   },
+   "eligible": false
+  },
+  "24": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.97275,
+    11.21104
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.33233,
+     "stress": 1.1069,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 6.58185,
+     "dd": 5.89948
+    },
+    {
+     "n": 73,
+     "pf": 1.08489,
+     "stress": 0.97275,
+     "positiveHours": 15,
+     "negativeHours": 31,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 2.71881,
+     "dd": 9.55493
+    },
+    {
+     "n": 48,
+     "pf": 1.09935,
+     "stress": 0.97617,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.91038,
+     "dd": 13.29654
+    }
+   ],
+   "later": {
+    "n": 237,
+    "pf": 1.05179,
+    "stress": 0.92758,
+    "positiveHours": 61,
+    "negativeHours": 96,
+    "positiveDays": 18,
+    "negativeDays": 23,
+    "net": 4.72883,
+    "dd": 16.03496
+   },
+   "eligible": false
+  },
+  "25": {
+   "source": [
+    "efficientPullback",
+    32,
+    1
+   ],
+   "hold": 10,
+   "sl": 0.75,
+   "score": [
+    true,
+    0.91428,
+    9.58604
+   ],
+   "folds": [
+    {
+     "n": 84,
+     "pf": 1.35238,
+     "stress": 1.12625,
+     "positiveHours": 21,
+     "negativeHours": 29,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 7.03185,
+     "dd": 5.89948
+    },
+    {
+     "n": 72,
+     "pf": 1.01897,
+     "stress": 0.91428,
+     "positiveHours": 15,
+     "negativeHours": 31,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 0.61881,
+     "dd": 9.77993
+    },
+    {
+     "n": 48,
+     "pf": 1.09872,
+     "stress": 0.97779,
+     "positiveHours": 19,
+     "negativeHours": 20,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.93538,
+     "dd": 13.67154
+    }
+   ],
+   "later": {
+    "n": 234,
+    "pf": 0.9818,
+    "stress": 0.86572,
+    "positiveHours": 60,
+    "negativeHours": 95,
+    "positiveDays": 16,
+    "negativeDays": 25,
+    "net": -1.6882,
+    "dd": 19.76614
+   },
+   "eligible": false
+  },
+  "26": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.94811,
+    9.64308
+   ],
+   "folds": [
+    {
+     "n": 89,
+     "pf": 1.11386,
+     "stress": 0.97958,
+     "positiveHours": 46,
+     "negativeHours": 41,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 3.73548,
+     "dd": 7.68955
+    },
+    {
+     "n": 73,
+     "pf": 1.04621,
+     "stress": 0.94811,
+     "positiveHours": 32,
+     "negativeHours": 41,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.66878,
+     "dd": 8.04857
+    },
+    {
+     "n": 76,
+     "pf": 1.12652,
+     "stress": 1.01237,
+     "positiveHours": 37,
+     "negativeHours": 37,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 4.23882,
+     "dd": 12.70754
+    }
+   ],
+   "later": {
+    "n": 257,
+    "pf": 1.10316,
+    "stress": 0.99359,
+    "positiveHours": 114,
+    "negativeHours": 139,
+    "positiveDays": 20,
+    "negativeDays": 22,
+    "net": 12.05567,
+    "dd": 11.5869
+   },
+   "eligible": false
+  },
+  "27": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.95149,
+    8.82232
+   ],
+   "folds": [
+    {
+     "n": 88,
+     "pf": 1.11909,
+     "stress": 0.98699,
+     "positiveHours": 46,
+     "negativeHours": 40,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 3.9418,
+     "dd": 7.78955
+    },
+    {
+     "n": 72,
+     "pf": 1.05087,
+     "stress": 0.95149,
+     "positiveHours": 33,
+     "negativeHours": 39,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.79365,
+     "dd": 8.70674
+    },
+    {
+     "n": 76,
+     "pf": 1.08897,
+     "stress": 0.98061,
+     "positiveHours": 35,
+     "negativeHours": 39,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 3.08687,
+     "dd": 13.00754
+    }
+   ],
+   "later": {
+    "n": 255,
+    "pf": 1.13982,
+    "stress": 1.02586,
+    "positiveHours": 112,
+    "negativeHours": 138,
+    "positiveDays": 20,
+    "negativeDays": 22,
+    "net": 15.86608,
+    "dd": 11.91722
+   },
+   "eligible": false
+  },
+  "28": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.95997,
+    10.3818
+   ],
+   "folds": [
+    {
+     "n": 88,
+     "pf": 1.12065,
+     "stress": 0.98995,
+     "positiveHours": 46,
+     "negativeHours": 40,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 4.0418,
+     "dd": 7.88955
+    },
+    {
+     "n": 72,
+     "pf": 1.05871,
+     "stress": 0.95997,
+     "positiveHours": 33,
+     "negativeHours": 39,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 2.09365,
+     "dd": 8.90674
+    },
+    {
+     "n": 76,
+     "pf": 1.12099,
+     "stress": 1.01201,
+     "positiveHours": 35,
+     "negativeHours": 39,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 4.24635,
+     "dd": 13.30754
+    }
+   ],
+   "later": {
+    "n": 252,
+    "pf": 1.16411,
+    "stress": 1.04544,
+    "positiveHours": 112,
+    "negativeHours": 137,
+    "positiveDays": 20,
+    "negativeDays": 22,
+    "net": 17.86431,
+    "dd": 12.01722
+   },
+   "eligible": false
+  },
+  "29": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.94137,
+    9.83573
+   ],
+   "folds": [
+    {
+     "n": 88,
+     "pf": 1.12218,
+     "stress": 0.99283,
+     "positiveHours": 46,
+     "negativeHours": 40,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 4.1418,
+     "dd": 7.98955
+    },
+    {
+     "n": 72,
+     "pf": 1.03756,
+     "stress": 0.94137,
+     "positiveHours": 32,
+     "negativeHours": 40,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.35954,
+     "dd": 9.10674
+    },
+    {
+     "n": 75,
+     "pf": 1.12211,
+     "stress": 1.01555,
+     "positiveHours": 34,
+     "negativeHours": 39,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 4.33439,
+     "dd": 13.60754
+    }
+   ],
+   "later": {
+    "n": 251,
+    "pf": 1.18009,
+    "stress": 1.06062,
+    "positiveHours": 112,
+    "negativeHours": 136,
+    "positiveDays": 22,
+    "negativeDays": 20,
+    "net": 19.55172,
+    "dd": 12.11722
+   },
+   "eligible": false
+  },
+  "30": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.9258,
+    15.2757
+   ],
+   "folds": [
+    {
+     "n": 87,
+     "pf": 1.15953,
+     "stress": 1.02583,
+     "positiveHours": 45,
+     "negativeHours": 40,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 5.25577,
+     "dd": 7.07558
+    },
+    {
+     "n": 72,
+     "pf": 1.02008,
+     "stress": 0.9258,
+     "positiveHours": 32,
+     "negativeHours": 40,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 0.73479,
+     "dd": 10.13149
+    },
+    {
+     "n": 75,
+     "pf": 1.28398,
+     "stress": 1.15939,
+     "positiveHours": 35,
+     "negativeHours": 38,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 9.28514,
+     "dd": 9.3568
+    }
+   ],
+   "later": {
+    "n": 251,
+    "pf": 1.2151,
+    "stress": 1.09086,
+    "positiveHours": 113,
+    "negativeHours": 135,
+    "positiveDays": 22,
+    "negativeDays": 20,
+    "net": 22.81078,
+    "dd": 11.16432
+   },
+   "eligible": false
+  },
+  "31": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.89068,
+    14.93472
+   ],
+   "folds": [
+    {
+     "n": 87,
+     "pf": 1.19277,
+     "stress": 1.05508,
+     "positiveHours": 45,
+     "negativeHours": 40,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 6.25447,
+     "dd": 7.17558
+    },
+    {
+     "n": 72,
+     "pf": 0.98202,
+     "stress": 0.89068,
+     "positiveHours": 32,
+     "negativeHours": 40,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -0.66518,
+     "dd": 10.43149
+    },
+    {
+     "n": 74,
+     "pf": 1.284,
+     "stress": 1.16182,
+     "positiveHours": 35,
+     "negativeHours": 37,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 9.34543,
+     "dd": 9.5568
+    }
+   ],
+   "later": {
+    "n": 251,
+    "pf": 1.22911,
+    "stress": 1.10457,
+    "positiveHours": 113,
+    "negativeHours": 135,
+    "positiveDays": 22,
+    "negativeDays": 20,
+    "net": 24.41078,
+    "dd": 11.26432
+   },
+   "eligible": false
+  },
+  "32": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.89179,
+    14.36491
+   ],
+   "folds": [
+    {
+     "n": 86,
+     "pf": 1.23559,
+     "stress": 1.08317,
+     "positiveHours": 46,
+     "negativeHours": 39,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 6.91353,
+     "dd": 7.27558
+    },
+    {
+     "n": 72,
+     "pf": 0.98221,
+     "stress": 0.89179,
+     "positiveHours": 32,
+     "negativeHours": 40,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": -0.66518,
+     "dd": 10.73149
+    },
+    {
+     "n": 74,
+     "pf": 1.24443,
+     "stress": 1.12552,
+     "positiveHours": 35,
+     "negativeHours": 37,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 8.11656,
+     "dd": 9.7568
+    }
+   ],
+   "later": {
+    "n": 251,
+    "pf": 1.24681,
+    "stress": 1.12078,
+    "positiveHours": 114,
+    "negativeHours": 134,
+    "positiveDays": 22,
+    "negativeDays": 20,
+    "net": 26.19365,
+    "dd": 11.36432
+   },
+   "eligible": false
+  }
+ },
+ "Relate": {
+  "1": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.15502,
+    -77.01437
+   ],
+   "folds": [
+    {
+     "n": 180,
+     "pf": 0.39168,
+     "stress": 0.1685,
+     "positiveHours": 29,
+     "negativeHours": 54,
+     "positiveDays": 1,
+     "negativeDays": 13,
+     "net": -15.46555,
+     "dd": 15.56555
+    },
+    {
+     "n": 308,
+     "pf": 0.38389,
+     "stress": 0.16746,
+     "positiveHours": 38,
+     "negativeHours": 67,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -28.10008,
+     "dd": 28.30008
+    },
+    {
+     "n": 334,
+     "pf": 0.35488,
+     "stress": 0.15502,
+     "positiveHours": 43,
+     "negativeHours": 83,
+     "positiveDays": 0,
+     "negativeDays": 14,
+     "net": -33.44874,
+     "dd": 33.64874
+    }
+   ],
+   "later": {
+    "n": 1154,
+    "pf": 0.33795,
+    "stress": 0.14719,
+    "positiveHours": 107,
+    "negativeHours": 234,
+    "positiveDays": 2,
+    "negativeDays": 40,
+    "net": -121.22537,
+    "dd": 121.32537
+   },
+   "eligible": false
+  },
+  "2": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.33853,
+    -61.223879999999994
+   ],
+   "folds": [
+    {
+     "n": 177,
+     "pf": 0.53273,
+     "stress": 0.35126,
+     "positiveHours": 42,
+     "negativeHours": 63,
+     "positiveDays": 2,
+     "negativeDays": 12,
+     "net": -15.70109,
+     "dd": 15.90109
+    },
+    {
+     "n": 198,
+     "pf": 0.50852,
+     "stress": 0.33853,
+     "positiveHours": 49,
+     "negativeHours": 68,
+     "positiveDays": 3,
+     "negativeDays": 11,
+     "net": -19.39954,
+     "dd": 19.84455
+    },
+    {
+     "n": 259,
+     "pf": 0.50878,
+     "stress": 0.34063,
+     "positiveHours": 52,
+     "negativeHours": 76,
+     "positiveDays": 2,
+     "negativeDays": 12,
+     "net": -26.12325,
+     "dd": 26.67008
+    }
+   ],
+   "later": {
+    "n": 640,
+    "pf": 0.47501,
+    "stress": 0.31764,
+    "positiveHours": 119,
+    "negativeHours": 223,
+    "positiveDays": 6,
+    "negativeDays": 36,
+    "net": -70.40073,
+    "dd": 70.40073
+   },
+   "eligible": false
+  },
+  "3": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.50345,
+    -25.35828
+   ],
+   "folds": [
+    {
+     "n": 119,
+     "pf": 0.67418,
+     "stress": 0.50345,
+     "positiveHours": 39,
+     "negativeHours": 44,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -8.61081,
+     "dd": 8.91081
+    },
+    {
+     "n": 175,
+     "pf": 0.71306,
+     "stress": 0.53675,
+     "positiveHours": 50,
+     "negativeHours": 51,
+     "positiveDays": 2,
+     "negativeDays": 12,
+     "net": -11.14952,
+     "dd": 11.95645
+    },
+    {
+     "n": 203,
+     "pf": 0.86279,
+     "stress": 0.65004,
+     "positiveHours": 65,
+     "negativeHours": 58,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -5.59795,
+     "dd": 9.87572
+    }
+   ],
+   "later": {
+    "n": 669,
+    "pf": 0.56037,
+    "stress": 0.42044,
+    "positiveHours": 144,
+    "negativeHours": 207,
+    "positiveDays": 7,
+    "negativeDays": 35,
+    "net": -73.05174,
+    "dd": 74.01793
+   },
+   "eligible": false
+  },
+  "4": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.63935,
+    -12.66031
+   ],
+   "folds": [
+    {
+     "n": 105,
+     "pf": 0.89392,
+     "stress": 0.67884,
+     "positiveHours": 39,
+     "negativeHours": 43,
+     "positiveDays": 10,
+     "negativeDays": 4,
+     "net": -2.15971,
+     "dd": 4.35404
+    },
+    {
+     "n": 140,
+     "pf": 0.82902,
+     "stress": 0.63935,
+     "positiveHours": 54,
+     "negativeHours": 47,
+     "positiveDays": 4,
+     "negativeDays": 10,
+     "net": -5.25811,
+     "dd": 8.35294
+    },
+    {
+     "n": 172,
+     "pf": 0.86657,
+     "stress": 0.67805,
+     "positiveHours": 65,
+     "negativeHours": 57,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -5.24249,
+     "dd": 12.2016
+    }
+   ],
+   "later": {
+    "n": 560,
+    "pf": 0.60226,
+    "stress": 0.47398,
+    "positiveHours": 140,
+    "negativeHours": 215,
+    "positiveDays": 7,
+    "negativeDays": 35,
+    "net": -62.00058,
+    "dd": 64.72946
+   },
+   "eligible": false
+  },
+  "5": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.65987,
+    -10.76299
+   ],
+   "folds": [
+    {
+     "n": 102,
+     "pf": 0.84228,
+     "stress": 0.65987,
+     "positiveHours": 38,
+     "negativeHours": 44,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -3.58869,
+     "dd": 5.66971
+    },
+    {
+     "n": 132,
+     "pf": 0.83564,
+     "stress": 0.66268,
+     "positiveHours": 49,
+     "negativeHours": 49,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -5.27875,
+     "dd": 9.89758
+    },
+    {
+     "n": 160,
+     "pf": 0.9515,
+     "stress": 0.76711,
+     "positiveHours": 67,
+     "negativeHours": 55,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": -1.89555,
+     "dd": 12.77303
+    }
+   ],
+   "later": {
+    "n": 500,
+    "pf": 0.62626,
+    "stress": 0.50529,
+    "positiveHours": 142,
+    "negativeHours": 214,
+    "positiveDays": 6,
+    "negativeDays": 36,
+    "net": -55.90173,
+    "dd": 57.34048
+   },
+   "eligible": false
+  },
+  "6": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 30,
+   "sl": 1.25,
+   "score": [
+    true,
+    0.77243,
+    4.76185
+   ],
+   "folds": [
+    {
+     "n": 93,
+     "pf": 1.16181,
+     "stress": 0.90103,
+     "positiveHours": 37,
+     "negativeHours": 44,
+     "positiveDays": 10,
+     "negativeDays": 4,
+     "net": 2.73008,
+     "dd": 3.56353
+    },
+    {
+     "n": 124,
+     "pf": 0.9596,
+     "stress": 0.77243,
+     "positiveHours": 51,
+     "negativeHours": 46,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -1.19674,
+     "dd": 7.59829
+    },
+    {
+     "n": 151,
+     "pf": 1.08803,
+     "stress": 0.89164,
+     "positiveHours": 67,
+     "negativeHours": 52,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 3.22851,
+     "dd": 10.24518
+    }
+   ],
+   "later": {
+    "n": 469,
+    "pf": 0.6196,
+    "stress": 0.50984,
+    "positiveHours": 142,
+    "negativeHours": 207,
+    "positiveDays": 12,
+    "negativeDays": 30,
+    "net": -58.49583,
+    "dd": 62.65644
+   },
+   "eligible": false
+  },
+  "7": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.96072,
+    21.44201
+   ],
+   "folds": [
+    {
+     "n": 76,
+     "pf": 1.38527,
+     "stress": 1.15196,
+     "positiveHours": 39,
+     "negativeHours": 32,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 6.71059,
+     "dd": 6.52929
+    },
+    {
+     "n": 104,
+     "pf": 1.1299,
+     "stress": 0.96072,
+     "positiveHours": 46,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 3.92317,
+     "dd": 7.20989
+    },
+    {
+     "n": 133,
+     "pf": 1.29957,
+     "stress": 1.10666,
+     "positiveHours": 63,
+     "negativeHours": 47,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 10.80825,
+     "dd": 5.34734
+    }
+   ],
+   "later": {
+    "n": 397,
+    "pf": 0.80403,
+    "stress": 0.6857,
+    "positiveHours": 146,
+    "negativeHours": 168,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -27.5635,
+    "dd": 31.09436
+   },
+   "eligible": false
+  },
+  "8": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    1.01305,
+    22.03228
+   ],
+   "folds": [
+    {
+     "n": 72,
+     "pf": 1.32138,
+     "stress": 1.10562,
+     "positiveHours": 37,
+     "negativeHours": 33,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 5.63529,
+     "dd": 5.82158
+    },
+    {
+     "n": 94,
+     "pf": 1.18592,
+     "stress": 1.01305,
+     "positiveHours": 48,
+     "negativeHours": 37,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 5.0837,
+     "dd": 6.57333
+    },
+    {
+     "n": 120,
+     "pf": 1.32997,
+     "stress": 1.14382,
+     "positiveHours": 57,
+     "negativeHours": 49,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 11.31329,
+     "dd": 5.64825
+    }
+   ],
+   "later": {
+    "n": 371,
+    "pf": 0.83343,
+    "stress": 0.71814,
+    "positiveHours": 147,
+    "negativeHours": 164,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -22.9683,
+    "dd": 25.89454
+   },
+   "eligible": true
+  },
+  "9": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.8444,
+    12.14165
+   ],
+   "folds": [
+    {
+     "n": 72,
+     "pf": 1.40733,
+     "stress": 1.18412,
+     "positiveHours": 39,
+     "negativeHours": 32,
+     "positiveDays": 10,
+     "negativeDays": 4,
+     "net": 7.13598,
+     "dd": 6.07391
+    },
+    {
+     "n": 96,
+     "pf": 0.9806,
+     "stress": 0.8444,
+     "positiveHours": 42,
+     "negativeHours": 42,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.63176,
+     "dd": 11.43676
+    },
+    {
+     "n": 112,
+     "pf": 1.15721,
+     "stress": 1.00097,
+     "positiveHours": 51,
+     "negativeHours": 51,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 5.63743,
+     "dd": 10.02373
+    }
+   ],
+   "later": {
+    "n": 352,
+    "pf": 0.8301,
+    "stress": 0.72216,
+    "positiveHours": 145,
+    "negativeHours": 162,
+    "positiveDays": 18,
+    "negativeDays": 24,
+    "net": -23.78434,
+    "dd": 25.60617
+   },
+   "eligible": false
+  },
+  "10": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.84711,
+    3.14078
+   ],
+   "folds": [
+    {
+     "n": 96,
+     "pf": 0.9986,
+     "stress": 0.86774,
+     "positiveHours": 42,
+     "negativeHours": 43,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.04773,
+     "dd": 8.53183
+    },
+    {
+     "n": 106,
+     "pf": 0.97321,
+     "stress": 0.84711,
+     "positiveHours": 50,
+     "negativeHours": 49,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -1.03918,
+     "dd": 10.98738
+    },
+    {
+     "n": 122,
+     "pf": 1.09471,
+     "stress": 0.96067,
+     "positiveHours": 51,
+     "negativeHours": 54,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 4.22769,
+     "dd": 14.84284
+    }
+   ],
+   "later": {
+    "n": 330,
+    "pf": 0.71356,
+    "stress": 0.61855,
+    "positiveHours": 120,
+    "negativeHours": 174,
+    "positiveDays": 11,
+    "negativeDays": 31,
+    "net": -38.85564,
+    "dd": 39.87996
+   },
+   "eligible": false
+  },
+  "11": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.84672,
+    -0.11290999999999995
+   ],
+   "folds": [
+    {
+     "n": 92,
+     "pf": 0.973,
+     "stress": 0.84672,
+     "positiveHours": 42,
+     "negativeHours": 42,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.9082,
+     "dd": 7.39467
+    },
+    {
+     "n": 100,
+     "pf": 0.98435,
+     "stress": 0.85677,
+     "positiveHours": 48,
+     "negativeHours": 48,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.56918,
+     "dd": 9.6449
+    },
+    {
+     "n": 122,
+     "pf": 1.02865,
+     "stress": 0.9065,
+     "positiveHours": 52,
+     "negativeHours": 55,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 1.36447,
+     "dd": 16.00865
+    }
+   ],
+   "later": {
+    "n": 320,
+    "pf": 0.76501,
+    "stress": 0.66648,
+    "positiveHours": 126,
+    "negativeHours": 170,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -30.95944,
+    "dd": 32.08376
+   },
+   "eligible": false
+  },
+  "12": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.86229,
+    4.61918
+   ],
+   "folds": [
+    {
+     "n": 68,
+     "pf": 1.08313,
+     "stress": 0.92763,
+     "positiveHours": 34,
+     "negativeHours": 33,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.74857,
+     "dd": 8.32478
+    },
+    {
+     "n": 82,
+     "pf": 1.00114,
+     "stress": 0.86229,
+     "positiveHours": 41,
+     "negativeHours": 40,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 0.03138,
+     "dd": 7.31026
+    },
+    {
+     "n": 104,
+     "pf": 1.07363,
+     "stress": 0.94266,
+     "positiveHours": 47,
+     "negativeHours": 50,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 2.83923,
+     "dd": 8.96552
+    }
+   ],
+   "later": {
+    "n": 310,
+    "pf": 0.86944,
+    "stress": 0.76731,
+    "positiveHours": 144,
+    "negativeHours": 148,
+    "positiveDays": 19,
+    "negativeDays": 23,
+    "net": -17.48136,
+    "dd": 23.02464
+   },
+   "eligible": false
+  },
+  "13": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.83676,
+    1.4429299999999998
+   ],
+   "folds": [
+    {
+     "n": 68,
+     "pf": 1.11148,
+     "stress": 0.94981,
+     "positiveHours": 34,
+     "negativeHours": 34,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 2.28271,
+     "dd": 7.26798
+    },
+    {
+     "n": 81,
+     "pf": 0.96721,
+     "stress": 0.83676,
+     "positiveHours": 40,
+     "negativeHours": 40,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -0.93596,
+     "dd": 7.61026
+    },
+    {
+     "n": 103,
+     "pf": 1.00238,
+     "stress": 0.88252,
+     "positiveHours": 45,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 0.09618,
+     "dd": 10.12005
+    }
+   ],
+   "later": {
+    "n": 304,
+    "pf": 0.85572,
+    "stress": 0.75817,
+    "positiveHours": 141,
+    "negativeHours": 149,
+    "positiveDays": 17,
+    "negativeDays": 25,
+    "net": -19.69473,
+    "dd": 21.6885
+   },
+   "eligible": false
+  },
+  "14": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.88737,
+    5.44524
+   ],
+   "folds": [
+    {
+     "n": 67,
+     "pf": 1.17894,
+     "stress": 1.01234,
+     "positiveHours": 34,
+     "negativeHours": 33,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 3.62126,
+     "dd": 7.23757
+    },
+    {
+     "n": 80,
+     "pf": 1.06152,
+     "stress": 0.9197,
+     "positiveHours": 39,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.66546,
+     "dd": 6.85308
+    },
+    {
+     "n": 102,
+     "pf": 1.00385,
+     "stress": 0.88737,
+     "positiveHours": 45,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 0.15852,
+     "dd": 10.86099
+    }
+   ],
+   "later": {
+    "n": 300,
+    "pf": 0.83548,
+    "stress": 0.74053,
+    "positiveHours": 138,
+    "negativeHours": 148,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -22.50686,
+    "dd": 26.56355
+   },
+   "eligible": false
+  },
+  "15": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.89507,
+    8.12809
+   ],
+   "folds": [
+    {
+     "n": 67,
+     "pf": 1.03665,
+     "stress": 0.89507,
+     "positiveHours": 33,
+     "negativeHours": 34,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 0.81875,
+     "dd": 7.43757
+    },
+    {
+     "n": 80,
+     "pf": 1.0587,
+     "stress": 0.92041,
+     "positiveHours": 39,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.63028,
+     "dd": 7.05308
+    },
+    {
+     "n": 101,
+     "pf": 1.15092,
+     "stress": 1.01563,
+     "positiveHours": 45,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 5.67906,
+     "dd": 7.16929
+    }
+   ],
+   "later": {
+    "n": 297,
+    "pf": 0.81898,
+    "stress": 0.7273,
+    "positiveHours": 135,
+    "negativeHours": 149,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -25.14629,
+    "dd": 25.14629
+   },
+   "eligible": false
+  },
+  "16": {
+   "source": [
+    "moneyFlowDivergence",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.88449,
+    6.2168399999999995
+   ],
+   "folds": [
+    {
+     "n": 66,
+     "pf": 1.02776,
+     "stress": 0.88797,
+     "positiveHours": 33,
+     "negativeHours": 33,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 0.61663,
+     "dd": 7.63757
+    },
+    {
+     "n": 79,
+     "pf": 1.01511,
+     "stress": 0.88449,
+     "positiveHours": 38,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 0.43028,
+     "dd": 7.25308
+    },
+    {
+     "n": 101,
+     "pf": 1.13349,
+     "stress": 1.0029,
+     "positiveHours": 45,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 5.16993,
+     "dd": 8.77841
+    }
+   ],
+   "later": {
+    "n": 290,
+    "pf": 0.87075,
+    "stress": 0.77484,
+    "positiveHours": 137,
+    "negativeHours": 144,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -17.29465,
+    "dd": 17.29465
+   },
+   "eligible": false
+  },
+  "17": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.87335,
+    3.2172799999999997
+   ],
+   "folds": [
+    {
+     "n": 87,
+     "pf": 1.00788,
+     "stress": 0.88266,
+     "positiveHours": 42,
+     "negativeHours": 41,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 0.25755,
+     "dd": 8.35595
+    },
+    {
+     "n": 96,
+     "pf": 0.98814,
+     "stress": 0.87335,
+     "positiveHours": 48,
+     "negativeHours": 46,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.46467,
+     "dd": 13.54377
+    },
+    {
+     "n": 108,
+     "pf": 1.07714,
+     "stress": 0.95798,
+     "positiveHours": 53,
+     "negativeHours": 49,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 3.4244,
+     "dd": 16.35873
+    }
+   ],
+   "later": {
+    "n": 300,
+    "pf": 0.68096,
+    "stress": 0.60371,
+    "positiveHours": 121,
+    "negativeHours": 169,
+    "positiveDays": 13,
+    "negativeDays": 29,
+    "net": -47.41644,
+    "dd": 49.74033
+   },
+   "eligible": false
+  },
+  "18": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.88809,
+    8.40408
+   ],
+   "folds": [
+    {
+     "n": 87,
+     "pf": 1.01068,
+     "stress": 0.88809,
+     "positiveHours": 42,
+     "negativeHours": 41,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 0.35755,
+     "dd": 8.75595
+    },
+    {
+     "n": 96,
+     "pf": 1.01224,
+     "stress": 0.89677,
+     "positiveHours": 48,
+     "negativeHours": 46,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 0.48304,
+     "dd": 13.09606
+    },
+    {
+     "n": 107,
+     "pf": 1.18791,
+     "stress": 1.05169,
+     "positiveHours": 55,
+     "negativeHours": 47,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 7.56349,
+     "dd": 13.31773
+    }
+   ],
+   "later": {
+    "n": 299,
+    "pf": 0.69201,
+    "stress": 0.61535,
+    "positiveHours": 122,
+    "negativeHours": 167,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -46.49718,
+    "dd": 49.02107
+   },
+   "eligible": false
+  },
+  "19": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.86712,
+    10.71128
+   ],
+   "folds": [
+    {
+     "n": 87,
+     "pf": 1.0175,
+     "stress": 0.89719,
+     "positiveHours": 42,
+     "negativeHours": 41,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 0.59993,
+     "dd": 9.15595
+    },
+    {
+     "n": 95,
+     "pf": 0.97509,
+     "stress": 0.86712,
+     "positiveHours": 48,
+     "negativeHours": 45,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -1.02321,
+     "dd": 15.10231
+    },
+    {
+     "n": 106,
+     "pf": 1.29678,
+     "stress": 1.14573,
+     "positiveHours": 55,
+     "negativeHours": 47,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 11.13456,
+     "dd": 10.74582
+    }
+   ],
+   "later": {
+    "n": 296,
+    "pf": 0.72133,
+    "stress": 0.64155,
+    "positiveHours": 121,
+    "negativeHours": 166,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -40.76661,
+    "dd": 43.4905
+   },
+   "eligible": false
+  },
+  "20": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.78791,
+    6.82255
+   ],
+   "folds": [
+    {
+     "n": 82,
+     "pf": 0.90212,
+     "stress": 0.78791,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -3.12209,
+     "dd": 8.53434
+    },
+    {
+     "n": 95,
+     "pf": 0.97848,
+     "stress": 0.87252,
+     "positiveHours": 48,
+     "negativeHours": 45,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -0.9031,
+     "dd": 15.40231
+    },
+    {
+     "n": 106,
+     "pf": 1.28412,
+     "stress": 1.13631,
+     "positiveHours": 55,
+     "negativeHours": 47,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 10.84774,
+     "dd": 10.80812
+    }
+   ],
+   "later": {
+    "n": 293,
+    "pf": 0.66732,
+    "stress": 0.59343,
+    "positiveHours": 117,
+    "negativeHours": 170,
+    "positiveDays": 13,
+    "negativeDays": 29,
+    "net": -49.80176,
+    "dd": 49.89079
+   },
+   "eligible": false
+  },
+  "21": {
+   "source": [
+    "pressureBreak",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.79579,
+    -2.0246000000000004
+   ],
+   "folds": [
+    {
+     "n": 99,
+     "pf": 0.95188,
+     "stress": 0.85771,
+     "positiveHours": 44,
+     "negativeHours": 51,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.34387,
+     "dd": 15.08743
+    },
+    {
+     "n": 107,
+     "pf": 0.88822,
+     "stress": 0.79579,
+     "positiveHours": 49,
+     "negativeHours": 47,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -5.81719,
+     "dd": 12.55545
+    },
+    {
+     "n": 126,
+     "pf": 1.11526,
+     "stress": 0.99709,
+     "positiveHours": 64,
+     "negativeHours": 53,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 6.13646,
+     "dd": 13.23472
+    }
+   ],
+   "later": {
+    "n": 318,
+    "pf": 0.84269,
+    "stress": 0.76178,
+    "positiveHours": 141,
+    "negativeHours": 164,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -26.9069,
+    "dd": 32.17376
+   },
+   "eligible": false
+  },
+  "22": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.83935,
+    16.496940000000002
+   ],
+   "folds": [
+    {
+     "n": 101,
+     "pf": 0.95286,
+     "stress": 0.83935,
+     "positiveHours": 44,
+     "negativeHours": 53,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -1.91278,
+     "dd": 8.57791
+    },
+    {
+     "n": 104,
+     "pf": 0.99776,
+     "stress": 0.89338,
+     "positiveHours": 50,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -0.10555,
+     "dd": 16.17064
+    },
+    {
+     "n": 119,
+     "pf": 1.39313,
+     "stress": 1.25092,
+     "positiveHours": 55,
+     "negativeHours": 57,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 18.51527,
+     "dd": 6.71602
+    }
+   ],
+   "later": {
+    "n": 317,
+    "pf": 0.88475,
+    "stress": 0.79744,
+    "positiveHours": 138,
+    "negativeHours": 172,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -18.56203,
+    "dd": 26.58093
+   },
+   "eligible": false
+  },
+  "23": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.8287,
+    10.14621
+   ],
+   "folds": [
+    {
+     "n": 101,
+     "pf": 0.93996,
+     "stress": 0.8287,
+     "positiveHours": 44,
+     "negativeHours": 53,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.46982,
+     "dd": 8.6359
+    },
+    {
+     "n": 103,
+     "pf": 0.93095,
+     "stress": 0.835,
+     "positiveHours": 49,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -3.38813,
+     "dd": 18.85904
+    },
+    {
+     "n": 118,
+     "pf": 1.35379,
+     "stress": 1.20955,
+     "positiveHours": 56,
+     "negativeHours": 57,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 16.00416,
+     "dd": 6.91602
+    }
+   ],
+   "later": {
+    "n": 317,
+    "pf": 0.95059,
+    "stress": 0.85662,
+    "positiveHours": 140,
+    "negativeHours": 170,
+    "positiveDays": 16,
+    "negativeDays": 26,
+    "net": -7.67215,
+    "dd": 19.67999
+   },
+   "eligible": false
+  },
+  "24": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.83739,
+    10.285499999999999
+   ],
+   "folds": [
+    {
+     "n": 101,
+     "pf": 0.94789,
+     "stress": 0.83739,
+     "positiveHours": 44,
+     "negativeHours": 53,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -2.16982,
+     "dd": 8.6359
+    },
+    {
+     "n": 103,
+     "pf": 0.93407,
+     "stress": 0.83941,
+     "positiveHours": 49,
+     "negativeHours": 51,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -3.28813,
+     "dd": 19.35904
+    },
+    {
+     "n": 118,
+     "pf": 1.3348,
+     "stress": 1.19666,
+     "positiveHours": 56,
+     "negativeHours": 58,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 15.74345,
+     "dd": 7.11602
+    }
+   ],
+   "later": {
+    "n": 316,
+    "pf": 0.92861,
+    "stress": 0.83779,
+    "positiveHours": 139,
+    "negativeHours": 172,
+    "positiveDays": 17,
+    "negativeDays": 25,
+    "net": -11.29489,
+    "dd": 24.00274
+   },
+   "eligible": false
+  },
+  "25": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.8537,
+    10.85262
+   ],
+   "folds": [
+    {
+     "n": 81,
+     "pf": 0.97595,
+     "stress": 0.85551,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -0.74642,
+     "dd": 7.05074
+    },
+    {
+     "n": 93,
+     "pf": 0.95639,
+     "stress": 0.8537,
+     "positiveHours": 47,
+     "negativeHours": 46,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": -1.82414,
+     "dd": 13.46747
+    },
+    {
+     "n": 103,
+     "pf": 1.37481,
+     "stress": 1.21658,
+     "positiveHours": 57,
+     "negativeHours": 45,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": 13.42318,
+     "dd": 11.9485
+    }
+   ],
+   "later": {
+    "n": 286,
+    "pf": 0.60971,
+    "stress": 0.54416,
+    "positiveHours": 111,
+    "negativeHours": 171,
+    "positiveDays": 13,
+    "negativeDays": 29,
+    "net": -61.30545,
+    "dd": 61.39449
+   },
+   "eligible": false
+  },
+  "26": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.85979,
+    16.93589
+   ],
+   "folds": [
+    {
+     "n": 81,
+     "pf": 0.97937,
+     "stress": 0.85979,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": -0.64642,
+     "dd": 7.25074
+    },
+    {
+     "n": 93,
+     "pf": 1.00908,
+     "stress": 0.90266,
+     "positiveHours": 47,
+     "negativeHours": 46,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 0.37652,
+     "dd": 13.76747
+    },
+    {
+     "n": 103,
+     "pf": 1.50807,
+     "stress": 1.33256,
+     "positiveHours": 57,
+     "negativeHours": 45,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 17.20579,
+     "dd": 10.79033
+    }
+   ],
+   "later": {
+    "n": 285,
+    "pf": 0.61013,
+    "stress": 0.54507,
+    "positiveHours": 112,
+    "negativeHours": 170,
+    "positiveDays": 13,
+    "negativeDays": 29,
+    "net": -61.57881,
+    "dd": 61.66785
+   },
+   "eligible": false
+  },
+  "27": {
+   "source": [
+    "vwapReclaim",
+    8,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.8805,
+    17.682019999999998
+   ],
+   "folds": [
+    {
+     "n": 100,
+     "pf": 1.03691,
+     "stress": 0.92365,
+     "positiveHours": 45,
+     "negativeHours": 51,
+     "positiveDays": 7,
+     "negativeDays": 7,
+     "net": 1.56301,
+     "dd": 8.89562
+    },
+    {
+     "n": 101,
+     "pf": 0.97842,
+     "stress": 0.8805,
+     "positiveHours": 49,
+     "negativeHours": 50,
+     "positiveDays": 8,
+     "negativeDays": 6,
+     "net": -1.04526,
+     "dd": 18.91617
+    },
+    {
+     "n": 116,
+     "pf": 1.37519,
+     "stress": 1.23322,
+     "positiveHours": 56,
+     "negativeHours": 57,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 17.16427,
+     "dd": 7.71602
+    }
+   ],
+   "later": {
+    "n": 313,
+    "pf": 0.93226,
+    "stress": 0.84089,
+    "positiveHours": 134,
+    "negativeHours": 173,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -10.56261,
+    "dd": 23.07098
+   },
+   "eligible": false
+  },
+  "28": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.89363,
+    22.488580000000002
+   ],
+   "folds": [
+    {
+     "n": 81,
+     "pf": 1.02673,
+     "stress": 0.90161,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 0.81981,
+     "dd": 6.38451
+    },
+    {
+     "n": 92,
+     "pf": 0.99699,
+     "stress": 0.89363,
+     "positiveHours": 47,
+     "negativeHours": 45,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": -0.12672,
+     "dd": 16.28758
+    },
+    {
+     "n": 104,
+     "pf": 1.657,
+     "stress": 1.46625,
+     "positiveHours": 57,
+     "negativeHours": 45,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 21.79549,
+     "dd": 11.08813
+    }
+   ],
+   "later": {
+    "n": 285,
+    "pf": 0.62473,
+    "stress": 0.5588,
+    "positiveHours": 113,
+    "negativeHours": 169,
+    "positiveDays": 13,
+    "negativeDays": 29,
+    "net": -59.31186,
+    "dd": 59.40089
+   },
+   "eligible": false
+  },
+  "29": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.90826,
+    24.481360000000002
+   ],
+   "folds": [
+    {
+     "n": 81,
+     "pf": 1.03303,
+     "stress": 0.90826,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.01981,
+     "dd": 6.48451
+    },
+    {
+     "n": 92,
+     "pf": 1.02818,
+     "stress": 0.9215,
+     "positiveHours": 47,
+     "negativeHours": 45,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 1.16606,
+     "dd": 15.49709
+    },
+    {
+     "n": 104,
+     "pf": 1.66605,
+     "stress": 1.47628,
+     "positiveHours": 57,
+     "negativeHours": 45,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 22.29549,
+     "dd": 11.18813
+    }
+   ],
+   "later": {
+    "n": 283,
+    "pf": 0.63268,
+    "stress": 0.56553,
+    "positiveHours": 113,
+    "negativeHours": 167,
+    "positiveDays": 15,
+    "negativeDays": 27,
+    "net": -56.99748,
+    "dd": 57.08652
+   },
+   "eligible": false
+  },
+  "30": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.91483,
+    25.481360000000002
+   ],
+   "folds": [
+    {
+     "n": 81,
+     "pf": 1.03925,
+     "stress": 0.91483,
+     "positiveHours": 39,
+     "negativeHours": 41,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.21981,
+     "dd": 6.58451
+    },
+    {
+     "n": 92,
+     "pf": 1.03518,
+     "stress": 0.92885,
+     "positiveHours": 47,
+     "negativeHours": 45,
+     "positiveDays": 6,
+     "negativeDays": 8,
+     "net": 1.46606,
+     "dd": 15.69709
+    },
+    {
+     "n": 104,
+     "pf": 1.67494,
+     "stress": 1.48615,
+     "positiveHours": 57,
+     "negativeHours": 46,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 22.79549,
+     "dd": 11.28813
+    }
+   ],
+   "later": {
+    "n": 283,
+    "pf": 0.60933,
+    "stress": 0.54458,
+    "positiveHours": 113,
+    "negativeHours": 167,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -61.74951,
+    "dd": 61.83854
+   },
+   "eligible": false
+  },
+  "31": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.9346,
+    26.90622
+   ],
+   "folds": [
+    {
+     "n": 80,
+     "pf": 1.05979,
+     "stress": 0.9346,
+     "positiveHours": 39,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 1.84467,
+     "dd": 6.68451
+    },
+    {
+     "n": 92,
+     "pf": 1.04208,
+     "stress": 0.93609,
+     "positiveHours": 47,
+     "negativeHours": 45,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 1.76606,
+     "dd": 15.89709
+    },
+    {
+     "n": 104,
+     "pf": 1.68367,
+     "stress": 1.49585,
+     "positiveHours": 57,
+     "negativeHours": 46,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 23.29549,
+     "dd": 11.38813
+    }
+   ],
+   "later": {
+    "n": 283,
+    "pf": 0.61153,
+    "stress": 0.54728,
+    "positiveHours": 113,
+    "negativeHours": 167,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -62.02278,
+    "dd": 62.11181
+   },
+   "eligible": false
+  },
+  "32": {
+   "source": [
+    "vwapReclaim",
+    32,
+    -1
+   ],
+   "hold": 60,
+   "sl": 1.0,
+   "score": [
+    true,
+    0.94102,
+    27.90622
+   ],
+   "folds": [
+    {
+     "n": 80,
+     "pf": 1.06585,
+     "stress": 0.94102,
+     "positiveHours": 39,
+     "negativeHours": 40,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 2.04467,
+     "dd": 6.78451
+    },
+    {
+     "n": 92,
+     "pf": 1.04888,
+     "stress": 0.94324,
+     "positiveHours": 47,
+     "negativeHours": 45,
+     "positiveDays": 5,
+     "negativeDays": 9,
+     "net": 2.06606,
+     "dd": 16.09709
+    },
+    {
+     "n": 104,
+     "pf": 1.69225,
+     "stress": 1.5054,
+     "positiveHours": 57,
+     "negativeHours": 46,
+     "positiveDays": 9,
+     "negativeDays": 5,
+     "net": 23.79549,
+     "dd": 11.48813
+    }
+   ],
+   "later": {
+    "n": 282,
+    "pf": 0.61786,
+    "stress": 0.55346,
+    "positiveHours": 111,
+    "negativeHours": 167,
+    "positiveDays": 14,
+    "negativeDays": 28,
+    "net": -60.92209,
+    "dd": 61.01113
+   },
+   "eligible": false
+  }
+ }
+}

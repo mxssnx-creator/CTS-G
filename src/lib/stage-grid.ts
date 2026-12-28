@@ -107,6 +107,8 @@ export type StageGridReport = {
   validatedBase?: StageEvidence;
 };
 export type StageGridSelection = {
+  openPositions?: Partial<Record<StageName, number>>;
+  executedOpen?: number;
   windows: Partial<Record<StageName, { long: number; short: number; last: number; shortMode: SignMode; lastMode: SignMode }>>;
   id?: string;
   parentIds: Partial<Record<StageName, string>>;
