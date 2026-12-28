@@ -151,5 +151,56 @@
         "min_missing": 3
       }
     }
+  },
+  "enabled": {
+    "prehistory": {
+      "availableMinutes": 300,
+      "requestedMinutes": 2970,
+      "perStageMinutes": 120,
+      "complete": false
+    },
+    "sets": 6668,
+    "stages": {
+      "base": {
+        "evaluated": 162032400,
+        "requested_orders": 7021404000,
+        "available_orders": 204415428,
+        "samples_full": 35041,
+        "passed": 5886,
+        "clocks": 60,
+        "max_usable": 30,
+        "min_missing": 0
+      },
+      "main": {
+        "evaluated": 947646,
+        "requested_orders": 17264070,
+        "available_orders": 4597943,
+        "samples_full": 84742,
+        "passed": 12787,
+        "clocks": 58,
+        "max_usable": 25,
+        "min_missing": 0
+      },
+      "real": {
+        "evaluated": 4104627,
+        "requested_orders": 106458750,
+        "available_orders": 5224668,
+        "samples_full": 18684,
+        "passed": 4620,
+        "clocks": 41,
+        "max_usable": 13,
+        "min_missing": 0
+      },
+      "exec": {
+        "evaluated": 411180,
+        "requested_orders": 8269800,
+        "available_orders": 341760,
+        "samples_full": 360,
+        "passed": 180,
+        "clocks": 10,
+        "max_usable": 5,
+        "min_missing": 0
+      }
+    }
   }
 }

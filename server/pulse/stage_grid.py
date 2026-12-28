@@ -74,6 +74,12 @@ class StageGrid:
     options: tuple[StageOptions, ...]
     stress_2bp: bool = False
     main_halves: bool = False
+    stress_bps: float = 2.
+    half_size: int = 5
+
+    @property
+    def stress_cost(self):
+        return self.stress_bps / 10000 if self.stress_2bp else 0.
 
     @classmethod
     def from_settings(cls, raw) -> StageGrid | None:
@@ -88,7 +94,11 @@ class StageGrid:
             return None
         if any(type(raw.get(k, False)) is not bool for k in ("stress2bp","mainHalves")):
             raise ValueError("Invalid stage tactic")
-        if set(raw) - {"enabled", "stress2bp", "mainHalves", *STAGES}:
+        bp = raw.get("stressBps",2.)
+        half = raw.get("mainHalfSize",5)
+        if type(bp) not in (int,float) or bp not in (.5,1.,1.5,2.) or type(half) is not int or half not in (2,3,4,5):
+            raise ValueError("Invalid stage filter parameters")
+        if set(raw) - {"enabled", "stress2bp", "mainHalves", "stressBps", "mainHalfSize", *STAGES}:
             raise ValueError("Unknown stageLastN field")
 
         def counts(config, key, choices, defaults=None):
@@ -135,7 +145,7 @@ class StageGrid:
                 raise ValueError("A stage needs at least one active window")
             stages.append(StageOptions(long_modes, shorts, lasts,
                                        modes(config, "lastModes", SIGN_MODES, stage), short_modes, long_only))
-        return cls(longs, tuple(stages), raw.get("stress2bp",False), raw.get("mainHalves",False))
+        return cls(longs, tuple(stages), raw.get("stress2bp",False), raw.get("mainHalves",False),float(bp),half)
 
     @lru_cache(maxsize=128)
     def windows(self, depth: int, base_long: int) -> tuple[Window, ...]:
@@ -219,7 +229,8 @@ class StageGrid:
         return tuple(out)
 
     def settings(self) -> dict:
-        return {"enabled": True, "stress2bp": self.stress_2bp, "mainHalves": self.main_halves, **{
+        return {"enabled": True, "stress2bp": self.stress_2bp, "mainHalves": self.main_halves,
+                "stressBps": self.stress_bps, "mainHalfSize": self.half_size, **{
             stage: {"longOnly": option.long_only, "short": option.shorts, "last": option.lasts, "lastModes": option.last_modes, "shortModes": option.short_modes,
                     **({"long": self.longs} if not option.long_modes else {"longModes": option.long_modes})}
             for stage, option in zip(STAGES, self.options)
@@ -392,10 +403,11 @@ class _Tape:
         # Stress is an extra admission test only. Report and learn original net.
         self.stress = None
         if owner.grid.stress_2bp:
+            cost = owner.grid.stress_cost
             g, l = [0.], [0.]
             for v in values:
-                g.append(g[-1] + max(v-.0002, 0.))
-                l.append(l[-1] + max(.0002-v, 0.))
+                g.append(g[-1] + max(v-cost, 0.))
+                l.append(l[-1] + max(cost-v, 0.))
             self.stress = (np.asarray(g), np.asarray(l)) if np is not None else (g,l)
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
@@ -525,9 +537,10 @@ class _Tape:
             loss = l[end] - l[end-size]
             threshold = self.floor(size, offset, kind, entry)
             if math.isclose(gain, loss * threshold, rel_tol=1e-8, abs_tol=1e-12):
+                cost = self.owner.grid.stress_cost
                 block = self.values[end-size:end]
-                gain = math.fsum(max(v-.0002,0.) for v in block)
-                loss = math.fsum(max(.0002-v,0.) for v in block)
+                gain = math.fsum(max(v-cost,0.) for v in block)
+                loss = math.fsum(max(cost-v,0.) for v in block)
             if gain <= 0 or gain < loss * threshold:
                 return None
         evidence = self.evidence(size, end)
@@ -720,12 +733,12 @@ class StageHistory:
         self.base_floor_cap = base_floor_cap
         self._entry_floors = None
         if grid.main_halves:
-            cost = .0002 if grid.stress_2bp else 0.
+            half, cost = grid.half_size, grid.stress_cost
             def halves(values):
-                return (len(values) >= 10 and math.fsum(values[-10:-5]) > 5*cost
-                        and math.fsum(values[-5:]) > 5*cost
+                return (len(values) >= 2*half and math.fsum(values[-2*half:-half]) > half*cost
+                        and math.fsum(values[-half:]) > half*cost
                         and (main_filter is None or main_filter(values[-filter_need:])))
-            self.main_filter, self.filter_need = halves, max(10,filter_need)
+            self.main_filter, self.filter_need = halves, max(2*half,filter_need)
         else:
             self.main_filter, self.filter_need = main_filter, filter_need
         self._root: _Tape | None = None

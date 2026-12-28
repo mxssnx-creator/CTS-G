@@ -72,3 +72,11 @@ test("stress and split filters stay opt-in", () => {
   assert.ok(a.stress2bp && a.mainHalves);
   assert.deepEqual(stageGridOf(a),a);
 });
+
+test("filter settings round-trip without changing Exec windows", () => {
+  const x = stageGridOf({stress2bp:true,stressBps:0.5,mainHalves:true,mainHalfSize:4,exec:{short:[5,20],last:[0,1,2],longOnly:true}});
+  assert.equal(x.stressBps,0.5);
+  assert.equal(x.mainHalfSize,4);
+  assert.deepEqual(x.exec.short,[5,20]);
+  assert.deepEqual(stageGridOf(x),x);
+});

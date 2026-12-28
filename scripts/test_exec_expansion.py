@@ -104,3 +104,43 @@ class Expansion(unittest.TestCase):
             self.assertEqual(tally.min_missing,max(0,5-n))
             self.assertEqual(tally.qualified,n//5)
             self.assertEqual(tally.sample_full,n//5)
+
+    def test_native_matches_filter_search_on_all_64_paths(self):
+        import numpy as np
+        from tune_stage_filters import replay
+        from sequential_audit import qualify
+        rng=random.Random(44)
+        t=np.arange(360)*60
+        x=t+1
+        v=np.asarray([rng.choice((.0021,.0013,-.0017,-.00066,.0032)) for _ in t])
+        def block(n):
+            return dict(short=[0 if n==10 else n],last=[0],shortModes=['positive'],
+                        longModes=['inherit' if n==10 else 'none'])
+        for bp in (.5,1,1.5,2):
+            for half in (2,3,4,5):
+                for m,r in ((4,4),(4,10),(10,4),(10,10)):
+                    grid=sg.StageGrid.from_settings(dict(base=dict(long=[10],short=[0],last=[0]),
+                        main=block(m),real=block(r),exec=block(5),stress2bp=True,stressBps=bp,
+                        mainHalves=True,mainHalfSize=half))
+                    self.assertEqual(sg.StageGrid.from_settings(grid.settings()),grid)
+                    hist=sg.StageHistory(grid,x,t,v,10080,lambda _:1.05)
+                    path=tuple(grid.windows(k,10)[0] for k in range(4))
+                    ids=hist.stream_ids(path,0,999999)[-1]
+                    selected=replay(t,x,v,bp,half,m,r)
+                    self.assertEqual(ids,tuple(selected[0]),(bp,half,m,r))
+                    end,core=qualify(ids,v)
+                    self.assertEqual(end,list(selected[1]))
+                    self.assertEqual(core,list(selected[2]))
+
+    def test_x01_configuration_and_parameter_validation(self):
+        from pathlib import Path
+        import json
+        cfg=json.loads((Path(sg.__file__).parent/'overlay-bingx-x01.json').read_text())['stageLastN']
+        grid=sg.StageGrid.from_settings(cfg)
+        self.assertTrue(grid.stress_2bp and grid.main_halves)
+        self.assertEqual((grid.stress_bps,grid.half_size),(2.,5))
+        self.assertTrue(set(sg.StageGrid.from_settings({}).windows(3,10))<=set(grid.windows(3,10)))
+        self.assertIn(sg.Window(0,5,0,'positive','positive'),grid.windows(3,10))
+        for bad in (dict(stressBps=True),dict(mainHalfSize=1),dict(stressBps=-1)):
+            with self.assertRaises(ValueError):
+                sg.StageGrid.from_settings(bad)

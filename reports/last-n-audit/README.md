@@ -64,3 +64,34 @@ All measured TP 1–4 probes on these clocks remained below PF 1. The experiment
 * `deeper` tests the 300-minute lookback at just the first reporting clock. Maximum Exec support there was two, as at the matching 120-minute clock. None of these short runs had full warmup.
 
 The 84-day replay separately checked each terminal gate against binary searches and direct return sums on that exact Real parent. Among 1,122 reference Real observations in the later 42 days, 744 had five earlier closes within seven days, 501 had ten, 309 had fifteen and 200 had twenty. Only 48, 30, 17 and 9 of 256 streams respectively reached these sample sizes. The counts for five with both filters were 95 of 188 across nine streams. See the support field in stages.json. The path expansion tests compare explicit enumeration to compact scalar and vectorized masks, including overlapping positions and tied timestamps.
+
+## Enabled X01 profile and settings
+
+The saved X01 overlay now enables both checks on the Last-N grid. A running process is not required to edit this profile. No live orders were placed. Other profiles without explicit filter flags keep their previous behavior.
+
+In Settings, open **Use independent Last-N lanes through Exec**.
+
+|Control|Saved X01 value|Effect|
+|---|---|---|
+|Stress positive PF checks|On|Adds a second admission test to positive windows. The legacy flag is `stress2bp`. Reported outcomes and losses retain their real modeled costs.|
+|Additional basis points|2|Choose 0.5, 1, 1.5 or 2. Two basis points deduct 0.02 percentage points per historical position only for qualification.|
+|Two consecutive profitable groups|On|Before Main, evaluate the last two disjoint groups of settled outcomes from this exact Base path. Each group must remain net positive after the extra costs. Other Main checks still apply.|
+|Positions per group|5|Choose 2, 3, 4 or 5. The shipped setting needs ten prior Base outcomes.|
+|Exec Short|5 and 20|Keep existing lanes and allow Short 5. Last includes zero through five, so pure Short 5 is possible. The Long-only lane stays enabled.|
+|Core|20 prior settled outcomes|No change to the minimum. Short 5 does not mean five observations are enough for Core.|
+
+The full profile runs many paths. The following numbers describe isolated configurations, not the combined overlay. Run `python scripts/tune_stage_filters.py /path/to/minutes` for the [64-case comparison](filter-grid.csv). Each stream uses Base Long 10 and Exec Short 5. Main and Real use either inherited Long 10 alone or Short 4 alone. No pooling of Core evidence across streams. The two 42-day periods use the same previously examined 84-day data, so this is not a new independent validation sample.
+
+Training scores combine capped PF, positive to negative hours, activity and hourly drawdown. A score of −1 denotes fewer than 50 Exec or 10 End outcomes, or no measurable loss denominator. Only four trials met those support conditions. The highest training score was 0.244 at 1 bp, two groups of four and Short 4 for Main and Real.
+
+|Later period|Exec closes|Exec PF|Positive / negative hours|Hourly DD in unit returns|End closes|End PF|
+|---|---:|---:|---:|---:|---:|---:|
+|Both checks with 2 bp, 5 + 5, Long 10 twice|66|0.877|6 / 11|0.03983|9|1.647|
+|Training leader with 1 bp, 4 + 4, Short 4 twice|176|0.685|18 / 36|0.14750|32|0.416|
+|Higher activity with 0.5 bp, 4 + 4, Short 4 twice|259|0.747|24 / 48|0.15173|68|0.904|
+
+The more active alternatives increased drawdown and fell below neutral after End. All 64 had zero later Core admissions. The original filter values are enabled at the owner's request. They did not clear the support conditions and are not a validated optimum. A lower absolute drawdown can result from fewer trades. There is no evidence of guaranteed hourly profits.
+
+### Enabled-profile smoke test
+
+The `enabled` entry in native-coverage.json uses the saved X01 filter values and expanded Exec menu with the same abbreviated 120-minute lookback and 300 minutes available before the reporting hour. The ten-symbol replay passed all 60 gate and rank comparisons. Of 411,180 reached Exec evaluations, 360 had sufficient samples and 180 qualified. Four sets were eligible at each of five consecutive minute checks. No simulated order executed, so no execution PF was available. This run checks routing and sampling. It does not validate the standard seven-day lookback or real execution.

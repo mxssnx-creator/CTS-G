@@ -56,11 +56,27 @@ export function StageGridSettings({ value, onChange }: {
           </p>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={value.stress2bp} onChange={(e) => onChange({...value,stress2bp:e.target.checked})} />
-            Require positive PF checks to pass with 2 extra basis points of cost
+            Stress positive PF checks with extra cost per closed position
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            Additional basis points
+            <select className="rounded border border-border bg-surface p-1" disabled={!value.stress2bp}
+              value={value.stressBps} onChange={(e) => onChange({...value,stressBps:Number(e.target.value)})}>
+              {[0.5,1,1.5,2].map(n => <option key={n} value={n}>{n} bp</option>)}
+            </select>
+            Reported results use the original costs.
           </label>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={value.mainHalves} onChange={(e) => onChange({...value,mainHalves:e.target.checked})} />
-            Require two profitable groups of five settled Base trades before Main
+            Require two consecutive profitable groups of settled Base trades before Main
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            Positions per group
+            <select className="rounded border border-border bg-surface p-1" disabled={!value.mainHalves}
+              value={value.mainHalfSize} onChange={(e) => onChange({...value,mainHalfSize:Number(e.target.value)})}>
+              {[2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {value.mainHalves && <span>Requires {2*value.mainHalfSize} prior Base closes{value.stress2bp ? " after extra costs" : ""}.</span>}
           </label>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {

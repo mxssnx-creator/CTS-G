@@ -24,6 +24,8 @@ export type StageWindows = {
 };
 export type StageGridConfig = {
   stress2bp: boolean;
+  stressBps: number;
+  mainHalfSize: number;
   mainHalves: boolean;
   enabled: boolean;
   base: StageWindows & { long: number[] };
@@ -67,6 +69,8 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   }
   return {
     stress2bp: input.stress2bp === true,
+    stressBps: [0.5,1,1.5,2].find(x => x === input.stressBps) ?? 2,
+    mainHalfSize: [2,3,4,5].find(x => x === input.mainHalfSize) ?? 5,
     mainHalves: input.mainHalves === true,
     enabled: raw !== false && input.enabled !== false,
     base: { ...base, long },

@@ -245,7 +245,14 @@
   "minPfLinked": true,
   "histLookbackAuto": false,
   "histLookbackMax": 20160,
-  "stageLastN": { "enabled": true },
+  "stageLastN": {
+    "enabled": true,
+    "stress2bp": true,
+    "stressBps": 2,
+    "mainHalves": true,
+    "mainHalfSize": 5,
+    "exec": { "longOnly": true, "short": [5, 20], "last": [0, 1, 2, 3, 4, 5] }
+  },
   "stagesEnabled": true,
   "setGateShortN": 25,
   "setGateShortMaxRatio": 0.5,
