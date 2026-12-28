@@ -144,3 +144,17 @@ class Expansion(unittest.TestCase):
         for bad in (dict(stressBps=True),dict(mainHalfSize=1),dict(stressBps=-1)):
             with self.assertRaises(ValueError):
                 sg.StageGrid.from_settings(bad)
+
+    def test_all_shipped_stage_overlays_use_continuous_progress(self):
+        from pathlib import Path
+        import json
+        root=Path(sg.__file__).parent
+        overlays=sorted(root.glob('overlay-*.json'))
+        enabled=[]
+        for path in overlays:
+            raw=json.loads(path.read_text()).get('stageLastN')
+            if raw and raw.get('enabled',True):
+                grid=sg.StageGrid.from_settings(raw)
+                enabled.append(path.name)
+                self.assertTrue(grid.continuous,path.name)
+        self.assertEqual(len(enabled),4,enabled)

@@ -1,6 +1,6 @@
 # Kontinuierliche Übernahme in die Folgestufen
 
-In den Last-N-Einstellungen aktiviert `continuous` die erneute Prüfung überlappender Positionen. Neue Standardeinstellungen und das X01-Profil im Repository verwenden sie. Das Minimal-Preset und bestehende Profile ohne diese Option verwenden die Einstiegsprüfung.
+In den Last-N-Einstellungen aktiviert `continuous` die erneute Prüfung überlappender Positionen. Alle vier ausgelieferten Börsenprofile mit aktivem `stageLastN` verwenden sie jetzt. Das Minimal-Preset ohne aktivierte Stage-Grid-Policy verwendet weiter die Einstiegsprüfung.
 
 Jede qualifizierte Lane erzeugt alle konfigurierten Kindfenster. Eine Null lässt den jeweiligen Block aus. Long/0/0 prüft Long, ein leeres 0/0/0 hätte keine PF-Grundlage und wird ausgelassen. In der Hauptkonfiguration kommt Last 0 für Base, Main und Real hinzu. Das ermöglicht zusätzliche Long/Short/0-Pfade. Das Aktivitätsprofil und Stable-03 behalten ihre festen Fenster.
 
@@ -22,5 +22,11 @@ Die Zahl der erreichten Lanes ergibt sich aus den jeweils qualifizierten Eltern 
 Zwei Replays ergaben identische Handelsentscheidungen, vier Stop-Abschlüsse mit je −0,52 % und keine Core-Qualifikation. Der frühere Lauf hatte null Ausführungen. Der Versuch verwendete 300 verfügbare gegenüber 2.970 angeforderten Minuten Vorlauf und 120 Minuten pro Stage. Die beiden Änderungen an Lane-Menü und Übernahme wurden zusammen getestet. Für den Langzeitvergleich mit einem späteren Einstiegspreis siehe [Zwölfwochenstudie](open-carry.md).
 
 Der unabhängige Test prüfte alle Pfade eines kleinen Gitters gegen eine chronologische Einzelberechnung. Bei durchgehend gültigen Eltern gab es 4, 28, 196 und 1.372 konfigurierbare Lanes. Die Zuordnungen und Aufnahmezeitpunkte stimmten auch mit Verlusten und überlappenden Positionen überein.
+
+## Same-Cycle-Übernahme im Engine-Replay
+
+Der Engine-Test öffnet in einem Replay einen Papierauftrag und erhöht dann die Zahl der fertigen Vorgänger-Stichproben. Bei 10 Ergebnissen wird die offene Position in Base übernommen; bei 14 erreicht sie Main, bei 18 Real und bei 23 Exec. Der Übergang passiert in derselben Auswertung, in der die jeweilige Stufe erstmals gültig ist. Bei 22 Ergebnissen hat Exec erst vier seiner fünf benötigten Abschlüsse und bleibt leer. Die vier Engine-Replays prüfen `openCounts` als `(1,0,0,0)`, `(1,1,0,0)`, `(1,1,1,0)` und `(1,1,1,1)`; das sind offene Mitgliedschaften, keine zusätzlichen geschlossenen PF-Samples.
+
+Alle Fensterpfade werden beim Stage-Walk als eigene Paper-Kandidaten bewertet und mit einem unabhängigen sequenziellen Oracle abgeglichen. Der aktuelle Engine-Vertrag verwendet pro Set und Profil einen ausgewählten qualifizierten Pfad für Execution; aggregierte `qualified`- und `PF`-Zähler über Fensterpfade sind daher Forschungs-/Gate-Metriken und keine Summe unabhängiger Börsenorders. Diese Fortschrittskorrektheit belegt keine positive Strategie-Rendite und garantiert keine positive Stunde.
 
 [Minutenwerte](continuous-stages.csv) · [Zyklusdetails](continuous-cycle.json)

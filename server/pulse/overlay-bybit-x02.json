@@ -237,7 +237,7 @@
   "minPfLinked": true,
   "histLookbackAuto": true,
   "histLookbackMax": 4320,
-  "stageLastN": { "enabled": true },
+  "stageLastN": { "enabled": true, "continuous": true },
   "stagesEnabled": true,
   "setGateShortN": 25,
   "setGateShortMaxRatio": 0.5,
