@@ -24,6 +24,7 @@ export type StageWindows = {
 };
 export const STAGE_PROFILES = ["activity","stable03"] as const;
 export type StageGridConfig = {
+  continuous: boolean;
   parallel: (typeof STAGE_PROFILES)[number][];
   stress2bp: boolean;
   stressBps: number;
@@ -70,6 +71,7 @@ export function stageGridOf(raw: unknown): StageGridConfig {
     long.push(LONG_COUNTS[0]);
   }
   return {
+    continuous: input.continuous === true,
     parallel: selected(STAGE_PROFILES, input.parallel, []),
     stress2bp: input.stress2bp === true,
     stressBps: [0.5,1,1.5,2].find(x => x === input.stressBps) ?? 2,
@@ -82,6 +84,9 @@ export function stageGridOf(raw: unknown): StageGridConfig {
 }
 
 export type StageGridFigures = {
+  reachedSets?: number;
+  validSets?: number;
+  openPositions?: number;
   configured: number;
   evaluated: number;
   sampleFull: number;

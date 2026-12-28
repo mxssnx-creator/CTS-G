@@ -950,7 +950,10 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   slAutoMin: 20,
   slAutoTol: 5,
   execGateN: 0,
-  stageLastN: stageGridOf({parallel:["activity","stable03"]}),
+  stageLastN: stageGridOf({
+    continuous:true, parallel:["activity","stable03"],
+    ...Object.fromEntries(["base","main","real","exec"].map(stage => [stage,{longOnly:true,last:[0,1,2,3,4,5]}])),
+  }),
   slRatiosByRange: { long: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], wide: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] },
   setPriceDistanceGrid: false,
   setPriceSlDistances: PRICE_SL_DISTANCES,

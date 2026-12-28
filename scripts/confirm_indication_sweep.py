@@ -209,10 +209,10 @@ def first_exec_path(history, now, *, whole_tape=False):
             if depth == stages - 1:
                 return (window,), total
             long = window.long if depth == 0 else base_long
-            mask = tape.child_mask(window, depth)
+            mask, admissions = tape.promotion(window, depth)
             if (mask >> start & ((1 << (end - start)) - 1)).bit_count() < bounds[depth + 1, long][0]:
                 continue
-            path, result = walk(history.child(tape, mask), depth + 1, long)
+            path, result = walk(history.child(tape, mask, admissions), depth + 1, long)
             if path:
                 return (window, *path), result
         return (), None

@@ -4,7 +4,11 @@ import { defaultOverlay, PF_TYPE_DEFAULTS, type PulseOverlay } from "./config-mo
 export function secureMinimalPreset(): PulseOverlay {
   const defaults = defaultOverlay();
   defaults.stageLastN.parallel = [];
-  for (const stage of ["base","main","real","exec"] as const) defaults.stageLastN[stage].longOnly = false;
+  defaults.stageLastN.continuous = false;
+  for (const stage of ["base","main","real","exec"] as const) {
+    defaults.stageLastN[stage].longOnly = false;
+    defaults.stageLastN[stage].last = [1,2,3,4,5];
+  }
   return {
     ...defaults,
     ...PF_TYPE_DEFAULTS,

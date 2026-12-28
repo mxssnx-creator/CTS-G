@@ -248,6 +248,10 @@
   "stageLastN": {
     "enabled": true,
     "parallel": ["activity", "stable03"],
+    "continuous": true,
+    "base": { "longOnly": true, "last": [0, 1, 2, 3, 4, 5] },
+    "main": { "longOnly": true, "last": [0, 1, 2, 3, 4, 5] },
+    "real": { "longOnly": true, "last": [0, 1, 2, 3, 4, 5] },
     "stress2bp": true,
     "stressBps": 2,
     "mainHalves": true,

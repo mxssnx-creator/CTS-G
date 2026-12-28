@@ -95,7 +95,7 @@ def audit(data):
                 for stage,parent in zip(sg.STAGES,parents):
                     result[stage].add(rows,parent.ids)
                 real=parents[-1]
-                ids=hist.child(real,real.child_mask(w,3)).ids
+                ids=hist.child(real,*real.promotion(w,3)).ids
                 # Independent binary searches on the exact Real parent. Check
                 # every positive terminal decision using sums of raw net.
                 prior=np.asarray(real.times)

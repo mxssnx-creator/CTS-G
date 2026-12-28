@@ -6628,11 +6628,18 @@ class SetBook:
         totals = [stage_grid.StageCount() for _ in stage_grid.STAGES]
         post = [stage_grid.Evidence() for _ in stage_grid.STAGES]
         validated_base = stage_grid.Evidence()
+        reached_sets = [0] * len(totals)
+        valid_sets = [0] * len(totals)
+        open_positions = [0] * len(totals)
         for st in self.by_idx:
             if st.exec_grid is None or st.last_error:
                 continue
-            for total, counts in zip(totals, st.exec_grid.counts):
-                total.add(counts)
+            for i, count in enumerate(st.exec_grid.counts):
+                totals[i].add(count)
+                reached_sets[i] += bool(count.evaluated)
+                valid_sets[i] += bool(count.qualified)
+            for i, value in enumerate(st.exec_grid.open_counts):
+                open_positions[i] += value
             for i, evidence in enumerate(st.exec_grid.post_evidence):
                 post[i] += evidence
             if self.sl_auto_allows(st):
@@ -6645,8 +6652,9 @@ class SetBook:
         return {"config": self.stage_grid.settings(), "baseSets": len(self.by_idx), "profiles": dict(counts),
                 "validatedBase": validated_base.report(),
                 "postStages": {name: evidence.report() for name, evidence in zip(stage_grid.STAGES, post)},
-                "stages": {name: total.report(capacity)
-                           for name, total, capacity in zip(stage_grid.STAGES, totals, capacities)}}
+                "stages": {name: dict(totals[i].report(capacities[i]), reachedSets=reached_sets[i],
+                                      validSets=valid_sets[i], openPositions=open_positions[i])
+                           for i, name in enumerate(stage_grid.STAGES)}}
 
     def _snapshot(self) -> Dict[str, Any]:
         rows = []

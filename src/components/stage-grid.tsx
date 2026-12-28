@@ -49,6 +49,11 @@ export function StageGridSettings({ value, onChange }: {
       </label>
       {value.enabled && (
         <>
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={value.continuous}
+              onChange={e => onChange({...value,continuous:e.target.checked})} />
+            Recheck open paper positions as earlier positions settle. Each stage inherits the parent position once.
+          </label>
           <fieldset className="space-y-2 rounded-md border border-border p-3">
             <legend>Additional parallel stage profiles</legend>
             {STAGE_PROFILES.map(name => (
@@ -141,7 +146,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
         <table className="w-full min-w-[37rem] text-left text-xs">
           <thead className="text-muted">
             <tr>
-              {["Stage", "Configured lanes", "Reached", "Full samples", "Usable slots / requested", "Most usable in one lane", "Fewest missing", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
+              {["Stage", "Valid / reached Sets", "Open paper positions", "Configured lanes", "Reached", "Full samples", "Usable slots / requested", "Most usable in one lane", "Fewest missing", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
                 <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
               ))}
             </tr>
@@ -153,6 +158,8 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
               return (
                 <tr key={stage} className="border-t border-border">
                   <th scope="row" className="py-2 font-medium">{STAGE_LABEL[stage]}</th>
+                  <td className="px-2 text-right">{row.reachedSets == null ? "—" : count.format(row.validSets ?? 0)+" / "+count.format(row.reachedSets)}</td>
+                  <td className="px-2 text-right">{row.openPositions == null ? "—" : count.format(row.openPositions)}</td>
                   <td className="px-2 text-right">{count.format(row.configured)}</td>
                   <td className="px-2 text-right">{count.format(row.evaluated)}</td>
                   <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
@@ -160,7 +167,7 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
                   <td className="px-2 text-right">{row.evaluated && row.maxUsable != null ? count.format(row.maxUsable) : "—"}</td>
                   <td className="px-2 text-right">{row.minMissing == null ? "—" : count.format(row.minMissing)}</td>
                   <td className="px-2 text-right">
-                    {count.format(row.qualified)}
+                    {count.format(row.qualified)} · {row.evaluated ? (100*row.qualified/row.evaluated).toFixed(2)+"%" : "—"}
                     {row.negativeShort != null && row.negativeLast != null && (
                       <div className="whitespace-nowrap text-[10px] text-muted">
                         {count.format(row.negativeShort)} Short− · {count.format(row.negativeLast)} Last−
