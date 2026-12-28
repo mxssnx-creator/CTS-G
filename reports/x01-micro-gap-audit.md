@@ -18,6 +18,19 @@ The first micro blend raises activity by 28% and positive hours by 40, while als
 
 Across all 108 non-baseline variants, the best stress PF is 0.9820: TP 3.5, one micro slot at 25% size, 885 orders, 209 positive hours and 163 negative hours. It still underperforms the baseline stress PF of 0.9847. No micro candidate passes a stress-PF floor of 1, so none is promoted or enabled.
 
+## Underlying strategy-combination grid
+
+I also replayed the supplied `blend.py` against its `sim_orders.csv`. It evaluates 90 deduplicated strategy-group, slot-cap and sizing combinations. For each same-time/symbol/profile event, the script asserts that the overlapping strategy rows describe the same exit and normalized trade return, then counts that event once.
+
+| Portfolio | Dev orders | Dev PF / stress PF | Later orders | Later positive / negative hours | Later PF / stress PF |
+|---|---:|---:|---:|---:|---:|
+| Axis, 4 slots | 598 | 0.8715 / 0.7974 | 534 | 169 / 131 | 1.1455 / 1.0340 |
+| Axis+Block, 4 slots | 598 | 0.8871 / 0.8113 | 534 | 169 / 131 | 1.1267 / 1.0173 |
+| Relate, 4 slots | 690 | 0.9570 / 0.8757 | 681 | 185 / 153 | 1.0824 / 0.9775 |
+| Axis+Block + Relate, 8 slots | 822 | 0.9671 / 0.8859 | 792 | 198 / 158 | 1.0907 / 0.9847 |
+
+None of the 90 combinations with at least 100 development trades passed both development PF ≥ 1 and development stress PF ≥ 1. Eighteen combinations passed stress PF ≥ 1 in the later segment, but the best one (Axis, 4 slots) had development stress PF 0.7974. These later successes are not train-qualified and are not candidates for default activation. A weekly selector using only prior data chose the Axis+Block + Relate, 8-slot mix at all three re-evaluation points; its complete 504-hour later segment remained below stress PF 1, with 198 positive, 158 negative and 148 idle hours.
+
 ## Decision
 
 The micro-gap blend can raise order throughput and positive-hour count, but it does not improve robust profitability and cannot make every hour positive. Its candidate screen also used an overlapping research period. It remains a paper-only result; no runtime, exchange configuration, live order, or X01 process was changed.
