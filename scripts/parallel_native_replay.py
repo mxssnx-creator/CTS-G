@@ -64,7 +64,7 @@ def _calculate(payload):
         inputs['pause'] = {key: (fixed, PauseLookup(array('i', (fn(i) for i in range(count + 1)))) if fn else None)
                            for key, (fixed, fn) in inputs['pause'].items()}
     else:
-        inputs = {}
+        inputs = {"paper_open": inputs.get("paper_open", {})}
     while len(book._sig_cache)>4:book._sig_cache.pop(next(iter(book._sig_cache)))
     return packed,inputs,codes,pauses
 

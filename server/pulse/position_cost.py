@@ -41,15 +41,13 @@ def normalize_min_sl_distance_pct(value: Any = None) -> float:
     bounds = _PROTECTION_POLICY["minSlDistancePct"]
     return max(bounds["min"], min(bounds["max"], finite(value, bounds["default"])))
 
-# TP grid (base Sets): the step is an ABSOLUTE distance, TP = k x TP_UNIT_PCT of price. The engine floor is step 1 (0.1 %),
-# owner 2026-12-23 ("TP steps from 1+"). Shipped overlays still ask setMinStep 2 unless a run sets 1. PositionCost still
-# pays for every order and floors the TP (TP_MIN_COSTS).
+# Step distances exclude the round-trip cost. Add it once per price level.
 TP_UNIT_PCT = 0.1
 TP_STEP_MIN = 1
 TP_STEP_MAX = 50                # the ceiling a setting can reach: 5.0 % (owner 2026-11-03: limits raised; was 32)
 TP_STEP_DEFAULT_MAX = 32        # the shipped grid's last step (3.2 %), unchanged
 TP_MIN_COSTS = 1.0              # a TP never sits under this many PositionCosts (was 2): the net at the TP stays positive
-# Named TP ranges (owner 2026-11-03: "Ranges Micro, Minimal, Short, Normal, Long, Wide"), each a band of TP steps switched on or off on its own
+# Named TP ranges (owner: Micro, Minimal, Short, Medium, Long, Wide; stored internally as normal for compatibility), each a band of TP steps switched on or off on its own
 # (overlay tpRanges {name: bool}). Micro .. Long cover the shipped grid 0.2 .. 3.2 %; Wide adds 3.3 .. 5.0 %. A switched-off range builds none of its Sets;
 # the other ranges' Sets are unchanged (every Set is its own step, lane and tape).
 TP_RANGES = (("micro", 1, 3), ("minimal", 4, 6), ("short", 7, 12), ("normal", 13, 20), ("long", 21, 32), ("wide", 33, 50))

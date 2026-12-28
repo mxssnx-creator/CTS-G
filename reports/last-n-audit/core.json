@@ -1,0 +1,254 @@
+{
+  "all/unit": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.7606052097508406,
+      "stress": 0.7233812244971489,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.181986679783634,
+      "dd": 0.5976583819429965
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.37389124682694014,
+      "stress": 0.3429946169769612,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.14679610258935716,
+      "dd": 0.1629728360582614
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.029078411801437443,
+      "dd": 0.029078411801437443
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  },
+  "all/axisNet": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.7631285902976481,
+      "stress": 0.7252854109881027,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.18174581091724526,
+      "dd": 0.5976583819429965
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.3753770422163809,
+      "stress": 0.34396705052326015,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.14855987465399323,
+      "dd": 0.1663542814697879
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.03198625298158119,
+      "dd": 0.03198625298158119
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  },
+  "all/blockNet3": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.725597867700949,
+      "stress": 0.6897570415238251,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.24649028038281667,
+      "dd": 0.7077900583315957
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.3732594400345269,
+      "stress": 0.34258090494423166,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.17527343707491055,
+      "dd": 0.19387668056415044
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.033440173571653055,
+      "dd": 0.033440173571653055
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  },
+  "all/axisBlockNet3": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.7608528583772576,
+      "stress": 0.7221864529845232,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.18603218715214995,
+      "dd": 0.5976583819429965
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.3775281740734321,
+      "stress": 0.34537375336249926,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.15120553275094734,
+      "dd": 0.17142644958707765
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.0363480147517968,
+      "dd": 0.0363480147517968
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  },
+  "all/relate": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.7606052097508406,
+      "stress": 0.7233812244971489,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.181986679783634,
+      "dd": 0.5976583819429965
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.37389124682694014,
+      "stress": 0.3429946169769612,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.14679610258935716,
+      "dd": 0.1629728360582614
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.029078411801437443,
+      "dd": 0.029078411801437443
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  },
+  "all/axisRelate": {
+    "5": {
+      "ambiguous": 0,
+      "count": 66,
+      "pf": 0.7631285902976481,
+      "stress": 0.7252854109881027,
+      "positive": 8,
+      "negative": 9,
+      "net": -0.18174581091724526,
+      "dd": 0.5976583819429965
+    },
+    "10": {
+      "ambiguous": 0,
+      "count": 25,
+      "pf": 0.3753770422163809,
+      "stress": 0.34396705052326015,
+      "positive": 4,
+      "negative": 6,
+      "net": -0.14855987465399323,
+      "dd": 0.1663542814697879
+    },
+    "15": {
+      "ambiguous": 0,
+      "count": 3,
+      "pf": 0,
+      "stress": 0,
+      "positive": 0,
+      "negative": 3,
+      "net": -0.03198625298158119,
+      "dd": 0.03198625298158119
+    },
+    "20": {
+      "ambiguous": 0,
+      "count": 0,
+      "pf": null,
+      "stress": null,
+      "positive": 0,
+      "negative": 0,
+      "net": 0,
+      "dd": 0
+    }
+  }
+}

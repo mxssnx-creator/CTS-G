@@ -1,0 +1,443 @@
+{
+  "Axis": {
+    "hoursPerPeriod": 504,
+    "config": [
+      20,
+      0.5,
+      1.2,
+      2
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 598,
+      "pf": 0.8715,
+      "stressPF": 0.7974,
+      "net": -51.6819,
+      "dd": 103.2348,
+      "exposure": 658.5,
+      "positive": 140,
+      "negative": 119,
+      "zero": 245,
+      "worst": -12.16,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 598,
+      "pf": 0.8876,
+      "stressPF": 0.8125,
+      "net": -36.1911,
+      "dd": 83.3349,
+      "exposure": 529.85,
+      "positive": 142,
+      "negative": 117,
+      "zero": 245,
+      "worst": -9.375,
+      "worstHourUTC": "2026-12-05T12:00:00+00:00"
+    },
+    "later": {
+      "orders": 534,
+      "pf": 1.1455,
+      "stressPF": 1.034,
+      "net": 43.2452,
+      "dd": 26.9706,
+      "exposure": 653.5,
+      "positive": 169,
+      "negative": 131,
+      "zero": 204,
+      "worst": -9.1825,
+      "worstHourUTC": "2026-12-17T23:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 534,
+      "pf": 1.2298,
+      "stressPF": 1.1103,
+      "net": 50.1548,
+      "dd": 15.19,
+      "exposure": 499.3,
+      "positive": 169,
+      "negative": 131,
+      "zero": 204,
+      "worst": -7.5825,
+      "worstHourUTC": "2026-12-17T23:00:00+00:00"
+    },
+    "passed": false
+  },
+  "Axis+Block": {
+    "hoursPerPeriod": 1008,
+    "config": [
+      120,
+      0.5,
+      1.0,
+      0
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 1000,
+      "pf": 0.7977,
+      "stressPF": 0.7257,
+      "net": -153.2209,
+      "dd": 161.4855,
+      "exposure": 1251.5,
+      "positive": 273,
+      "negative": 235,
+      "zero": 500,
+      "worst": -24.1418,
+      "worstHourUTC": "2026-10-29T20:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 1000,
+      "pf": 0.8296,
+      "stressPF": 0.7549,
+      "net": -111.931,
+      "dd": 119.2957,
+      "exposure": 1104.25,
+      "positive": 276,
+      "negative": 232,
+      "zero": 500,
+      "worst": -20.3318,
+      "worstHourUTC": "2026-10-29T20:00:00+00:00"
+    },
+    "later": {
+      "orders": 1132,
+      "pf": 0.9928,
+      "stressPF": 0.9025,
+      "net": -5.6551,
+      "dd": 102.839,
+      "exposure": 1474.5,
+      "positive": 313,
+      "negative": 246,
+      "zero": 449,
+      "worst": -13.43,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 1132,
+      "pf": 1.0111,
+      "stressPF": 0.9195,
+      "net": 6.1476,
+      "dd": 71.4482,
+      "exposure": 1054.25,
+      "positive": 314,
+      "negative": 245,
+      "zero": 449,
+      "worst": -10.6175,
+      "worstHourUTC": "2026-12-17T23:00:00+00:00"
+    },
+    "passed": false
+  },
+  "Base": {
+    "hoursPerPeriod": 504,
+    "config": [
+      80,
+      1.0,
+      1.2,
+      0
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 690,
+      "pf": 0.9248,
+      "stressPF": 0.8451,
+      "net": -30.2688,
+      "dd": 79.2691,
+      "exposure": 690.0,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -9.1811,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 690,
+      "pf": 0.9302,
+      "stressPF": 0.8503,
+      "net": -28.2163,
+      "dd": 80.1871,
+      "exposure": 693.0,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -9.1811,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "later": {
+      "orders": 681,
+      "pf": 1.0824,
+      "stressPF": 0.9776,
+      "net": 26.5312,
+      "dd": 18.9642,
+      "exposure": 681.0,
+      "positive": 181,
+      "negative": 157,
+      "zero": 166,
+      "worst": -9.18,
+      "worstHourUTC": "2026-12-14T22:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 681,
+      "pf": 1.0775,
+      "stressPF": 0.9727,
+      "net": 25.7615,
+      "dd": 19.1769,
+      "exposure": 705.0,
+      "positive": 182,
+      "negative": 156,
+      "zero": 166,
+      "worst": -9.18,
+      "worstHourUTC": "2026-12-14T22:00:00+00:00"
+    },
+    "passed": false
+  },
+  "Block": {
+    "hoursPerPeriod": 504,
+    "config": [
+      80,
+      1.0,
+      1.2,
+      0
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 690,
+      "pf": 0.9302,
+      "stressPF": 0.8501,
+      "net": -28.8429,
+      "dd": 77.5593,
+      "exposure": 710.4,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -9.1811,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 690,
+      "pf": 0.9352,
+      "stressPF": 0.855,
+      "net": -26.8811,
+      "dd": 78.6823,
+      "exposure": 713.74,
+      "positive": 159,
+      "negative": 137,
+      "zero": 208,
+      "worst": -9.1811,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "later": {
+      "orders": 681,
+      "pf": 1.0355,
+      "stressPF": 0.9346,
+      "net": 15.033,
+      "dd": 28.9032,
+      "exposure": 878.8,
+      "positive": 181,
+      "negative": 157,
+      "zero": 166,
+      "worst": -11.13,
+      "worstHourUTC": "2026-12-20T22:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 681,
+      "pf": 1.0312,
+      "stressPF": 0.9302,
+      "net": 13.6908,
+      "dd": 30.0685,
+      "exposure": 912.86,
+      "positive": 182,
+      "negative": 156,
+      "zero": 166,
+      "worst": -11.511,
+      "worstHourUTC": "2026-12-20T22:00:00+00:00"
+    },
+    "passed": false
+  },
+  "DCA": {
+    "hoursPerPeriod": 504,
+    "config": [
+      120,
+      1.0,
+      1.2,
+      0
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 690,
+      "pf": 0.9218,
+      "stressPF": 0.842,
+      "net": -32.2003,
+      "dd": 81.8038,
+      "exposure": 709.8,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -9.4564,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 690,
+      "pf": 0.9298,
+      "stressPF": 0.8495,
+      "net": -28.9586,
+      "dd": 81.8038,
+      "exposure": 712.64,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -9.4564,
+      "worstHourUTC": "2026-12-03T05:00:00+00:00"
+    },
+    "later": {
+      "orders": 681,
+      "pf": 1.0859,
+      "stressPF": 0.9802,
+      "net": 28.2769,
+      "dd": 19.2231,
+      "exposure": 701.8,
+      "positive": 181,
+      "negative": 157,
+      "zero": 166,
+      "worst": -9.18,
+      "worstHourUTC": "2026-12-14T22:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 681,
+      "pf": 1.0836,
+      "stressPF": 0.9777,
+      "net": 28.4723,
+      "dd": 19.4107,
+      "exposure": 728.36,
+      "positive": 182,
+      "negative": 156,
+      "zero": 166,
+      "worst": -9.18,
+      "worstHourUTC": "2026-12-14T22:00:00+00:00"
+    },
+    "passed": false
+  },
+  "DVA": {
+    "hoursPerPeriod": 504,
+    "config": [
+      80,
+      1.0,
+      1.2,
+      0
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 690,
+      "pf": 0.9217,
+      "stressPF": 0.8436,
+      "net": -28.9351,
+      "dd": 83.6945,
+      "exposure": 623.2032,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -8.9487,
+      "worstHourUTC": "2026-12-03T09:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 690,
+      "pf": 0.9294,
+      "stressPF": 0.851,
+      "net": -26.2274,
+      "dd": 84.6999,
+      "exposure": 626.8839,
+      "positive": 161,
+      "negative": 135,
+      "zero": 208,
+      "worst": -8.9487,
+      "worstHourUTC": "2026-12-03T09:00:00+00:00"
+    },
+    "later": {
+      "orders": 681,
+      "pf": 1.064,
+      "stressPF": 0.9607,
+      "net": 21.6301,
+      "dd": 20.4036,
+      "exposure": 709.5176,
+      "positive": 186,
+      "negative": 152,
+      "zero": 166,
+      "worst": -9.275,
+      "worstHourUTC": "2026-12-20T22:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 681,
+      "pf": 1.0585,
+      "stressPF": 0.9552,
+      "net": 20.4588,
+      "dd": 21.6934,
+      "exposure": 736.2339,
+      "positive": 184,
+      "negative": 154,
+      "zero": 166,
+      "worst": -9.5925,
+      "worstHourUTC": "2026-12-20T22:00:00+00:00"
+    },
+    "passed": false
+  },
+  "Relate": {
+    "hoursPerPeriod": 1008,
+    "config": [
+      80,
+      0.5,
+      1.2,
+      1
+    ],
+    "trials": 144,
+    "earlier": {
+      "orders": 1359,
+      "pf": 0.7693,
+      "stressPF": 0.6979,
+      "net": -196.6615,
+      "dd": 207.7908,
+      "exposure": 1436.5,
+      "positive": 305,
+      "negative": 312,
+      "zero": 391,
+      "worst": -20.0383,
+      "worstHourUTC": "2026-11-13T03:00:00+00:00"
+    },
+    "earlierSized": {
+      "orders": 1359,
+      "pf": 0.7998,
+      "stressPF": 0.7255,
+      "net": -115.0331,
+      "dd": 123.9628,
+      "exposure": 989.15,
+      "positive": 316,
+      "negative": 301,
+      "zero": 391,
+      "worst": -11.43,
+      "worstHourUTC": "2026-11-11T22:00:00+00:00"
+    },
+    "later": {
+      "orders": 1371,
+      "pf": 1.019,
+      "stressPF": 0.9261,
+      "net": 15.4481,
+      "dd": 80.6926,
+      "exposure": 1562.2,
+      "positive": 346,
+      "negative": 288,
+      "zero": 374,
+      "worst": -12.95,
+      "worstHourUTC": "2026-12-14T22:00:00+00:00"
+    },
+    "laterSized": {
+      "orders": 1371,
+      "pf": 0.9799,
+      "stressPF": 0.8901,
+      "net": -12.2256,
+      "dd": 81.9195,
+      "exposure": 1144.13,
+      "positive": 346,
+      "negative": 288,
+      "zero": 374,
+      "worst": -8.0367,
+      "worstHourUTC": "2026-12-05T12:00:00+00:00"
+    },
+    "passed": false
+  }
+}

@@ -221,6 +221,10 @@ export type OverallScope = {
 };
 
 export type Execution = {
+  coreResults?: Array<{
+    setId: string; lane: string; symbol: string; side: string; closed: number;
+    gain: number; loss: number; pf: number | null; noLoss: boolean; minPF: number; qualified: boolean;
+  }>;
   sets: {
     configured: number;
     valid: number;

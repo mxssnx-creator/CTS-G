@@ -25,7 +25,7 @@ near the end may contain fewer than N completed trades. They are shadow-tape
 statistics, not the PF of executed portfolio positions.
 
 usage: trade_sim.py --data DIR --cache shadow.pkl [--symbols 20] [--out FILE] [--sealed | --last-hours 12] [--patch JSON]
-                    [--refresh 0] [--eval-every 600] [--trades]
+                    [--refresh 0] [--eval-every 60] [--trades]
 """
 from __future__ import annotations
 
@@ -260,9 +260,11 @@ def main() -> int:
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
     ap.add_argument("--refresh", type=int, default=0, help="seconds between gate evaluations of the execution; 0 = per order")
-    ap.add_argument("--eval-every", type=int, default=600, help="seconds between listing samples; 0 skips the listing and only runs the 1-minute trade sim")
+    ap.add_argument("--eval-every", type=int, default=60, help="seconds between the listing's validation samples")
     ap.add_argument("--last-hours", type=int, default=0, help="simulate only the last N hours of the data (a report window)")
     ap.add_argument("--trades", action="store_true", help="print every executed position")
+    ap.add_argument("--step-settlements", action="store_true",
+                    help="report entry-qualified StageGrid cohorts by TP step and actual execution separately")
     ap.add_argument("--stage-details", action="store_true", help="export each hourly last-N stage by type and TP range")
     ap.add_argument("--execution-cache", default="", help="trusted local detailed executed parents, for independent strategy comparisons")
     ap.add_argument("--full-gate", action="store_true", help="judge every Set at every cycle instead of only when its verdict can move (slow reference)")
@@ -550,7 +552,7 @@ def main() -> int:
     print('Loading replay configuration', flush=True)
     book = sg.make_book()
     # hold Auto is modelled: stage_eval.build_hold_auto takes each Set's tape from the engine's own lane with the hold chosen from earlier orders
-    names = sorted(f[:-5] for f in os.listdir(a.data) if f.endswith("-USDT.json"))[:a.symbols]
+    names = sg.market_names(a.data, a.symbols)
     if not names:
         print("No market data found")
         return 2
@@ -567,6 +569,9 @@ def main() -> int:
         print('Checking saved replay provenance', flush=True)
         shadow = replay_cache.load(a.cache, manifest)
     else:
+        if not os.environ.get("STAGE_SYMBOL_CHECKPOINT_DIR"):
+            os.environ["STAGE_SYMBOL_CHECKPOINT_DIR"]=os.path.join(os.path.dirname(os.path.abspath(a.cache)), ".cts-shadow")
+            os.environ["STAGE_AUTO_PARTS"]="1"
         shadow = sg.build(names, bars, times, a.jobs)
         if replay_cache.fingerprint(a.data, names, overlay, sg.PULSE, sg.__file__) != manifest:
             raise ValueError("replay inputs changed during cache generation")
@@ -590,11 +595,8 @@ def main() -> int:
         stage_index = IndexedStages(sg).install()
     cf = cost_as_frac(book.cost_pct)
     future_tapes = FutureEntryTapes(names, times, shadow, cf)
-    start = max(times[s][0] for s in names) + book.lookback * 60
+    hours = sg.report_grid(book,names,times)
     end = min(times[s][-1] for s in names)
-    hours = complete_report_hours(start,end)
-    if not hours:
-        raise ValueError("No complete report hour remains after prehistory")
     split = hours[len(hours) * 2 // 3]
     lo, hi = (split, hours[-1] + 3600) if a.sealed else (hours[0], split)
     if a.last_hours and not 0 < a.last_hours <= len(hours):
@@ -617,6 +619,8 @@ def main() -> int:
                 ("tprange", f"{st.pack}/{st.kind}/{tp_range_name(st)}"), ("tprange_all", f"{st.kind}/{tp_range_name(st)}"),
                 ("side", f"{st.pack}/{'long' if st.side > 0 else 'short' if st.side < 0 else 'both'}"),
                 ("step", f"trail/{st.trail_key}" if st.kind == "trail" else f"{st.kind}/step {st.step:02d}")]
+        keys.append(("profile",st.stage_profile))
+        keys.append(("profileStep",f"{st.stage_profile}/{st.kind}/{book.step_bucket(st)}"))
         if st.kind != "trail":
             sl = f"{st.price_sl_pct:.2f}%" if st.price_sl_pct else f"{st.sl_ratio:.2f}"
             keys.append(("sl", f"{st.pack}/{st.kind}/sl {sl}"))
@@ -1029,8 +1033,9 @@ def main() -> int:
             confirm = confirm_bars(other, names, [p for p in a.confirm_packs.split(",") if p], sg.lane_cfg(book)["entry_conf"], a.confirm_window)
             del other
         keep = entry_filter(times, confirm, tuple(p for p in a.only_packs.split(",") if p))
+    entry_audit = {}
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      candidate_filter=keep, axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      candidate_filter=keep, axis_pick=axis_pick, entry_audit=entry_audit, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
@@ -1038,6 +1043,10 @@ def main() -> int:
         with open(a.execution_cache, 'wb') as stream:
             pickle.dump(dict(fingerprint=manifest, overlay=overlay, hours=run_hours, rows=rows,
                              axis='overlay' if a.axis_current else 'off'), stream)
+    from exec_core import annotate_executions
+    axis_high = float(overlay.get("axisRecoveryRatio", 1.2)) if a.axis_current and any(
+        overlay.get("axis" + mode + "Enabled", mode == "Prev") for mode in ("Prev","Last","Cont","Pause")) else 1.
+    annotate_executions((r for r in rows if "net" in r), axis_high=axis_high)
     trades = [r for r in rows if "net" in r and lo <= r["t_in"] < hi]
     open_at_end = [r for r in rows if r.get("open_at_end") and lo <= r["t_in"] < hi]
     by_id = {st.id: st for st in book.by_idx}
@@ -1126,7 +1135,18 @@ def main() -> int:
             day = nxt
         return days
 
-    out = {"window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
+    from hour_guard import native as hourly_guard_report
+    core_trades = [r for r in trades if r["coreResults"]["qualified"]]
+    available=int((run_hours[0]-max(times[s][0] for s in names))//60)
+    out = {"entry_attempts":entry_audit, "prehistory":{"availableMinutes":available,"requestedMinutes":book.history_bars(),
+                         "perStageMinutes":book.lookback,"complete":available>=book.history_bars()},
+           "clock":{"signalSeconds":60,"validationSeconds":args_refresh,
+                    "tp1to4":"tick bracket crossings when OHLCV matches; otherwise adverse-first 1m",
+                    "tickMinutes":{s:sum(hasattr(b,"ticks") for b in bars[s]) for s in names}},
+           "coreResults": {"scope": "prior simulated executed parents per Exec lane, symbol and side",
+                          "orders": len(core_trades), "minTrades": 20, "minPF": 1.05,
+                          "pf": acc_pf([r["net"] * r.get("vol", 1.0) for r in core_trades])},
+           "window": f"last {a.last_hours} h" if a.last_hours else "sealed" if a.sealed else "development", "symbols": names, "sets": len(book.by_idx),
            "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid" if book.stage_grid else "Base only; executable_pct is the separate full Base/Main/Real gate",
            "stage_last_n": book.stage_grid.settings() if book.stage_grid else None,
            "forward_cohort_scope": "earliest entries at or after each validation, ties by symbol; completed shadow trades only; overlapping and potentially incomplete cohorts",
@@ -1159,9 +1179,10 @@ def main() -> int:
            "sides": [summary(k) for k in sorted(groups) if k[0] == "side"],
            "steps": [summary(k) for k in sorted(groups) if k[0] == "step"],
            "evaluations": evals,
-           "sample_scope": ("Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
+           "sample_scope": ("Requested and available orders are summed lane slots, never independent fills. Full disjoint blocks of earlier closes per lane and parent. Stages report only lanes reached through a qualifying parent." if book.stage_grid else
                             "Full configured N on each Set's own earlier closes; independent of PF. Main population passes current Base PF; Real population passes Main PF. Partial-window admission can pass without a full N."),
            "stage_evaluations": stage_evals,
+           "hour_guard_replay": hourly_guard_report(trades,run_hours),
            "hourly_scope": "entry cohorts: eventual returns grouped by entry hour; not realized hourly results",
            "hourly": hourly(),
            "daily_scope": "entry cohorts grouped by UTC day of the entry; executed PF is gains over losses of those orders",
@@ -1183,9 +1204,16 @@ def main() -> int:
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
                        "exec_lane_id": r.get("execLaneId") or None, "ends": list(r.get("ends") or ()),
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
+                       "coreResults": r["coreResults"],
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}
+    if a.step_settlements:
+        from step_settlements import step_settlements, core_by_lane
+        real_sets = {}
+        out["step_settlements"] = step_settlements(sg, book, tapes, run_hours, trades, real_sets=real_sets)
+        out["core_by_lane"] = core_by_lane(trades, real_sets)
+        out["post_real_by_set"] = real_sets
     out["signal_coverage"] = [{"pack": pack,
         "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
         "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),

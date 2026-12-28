@@ -28,7 +28,7 @@ test('reserved sizing retains entries without exceeding unit size even through d
 })
 test('full intent coverage, cancellations and actual confirmed fills reconcile with progressive floors',()=>{
   const floorSteps=[0,.02,.04,.06], edge={minSamples:12,minPf:1.1}
-  const engine=new ExecutionPipeline({check:'reference',sizing:'balanced',floorSteps},edge)
+  const engine=new ExecutionPipeline({coreResults:false,check:'reference',sizing:'balanced',floorSteps},edge)
   const tape=Array.from({length:56},(_,i)=>[i,i,i%10===7?-.003:.002])
   const expected=batch(tape,[0,0,56],0,1.05,{floorSteps,edge,trace:true})
   const actual=[]
@@ -51,7 +51,7 @@ test('full intent coverage, cancellations and actual confirmed fills reconcile w
   assert.deepEqual(flow,{validated:actual.length,intents:actual.length,rejected:0,cancelled:1,confirmed:actual.length-1,outstanding:0})
   assert.equal(account.live.pf,0)
   assert.equal(account.executed.closed,actual.length)
-  assert.throws(()=>new ExecutionPipeline({check:'reference',floorSteps:[0,.1,.02,.03]}))
+  assert.throws(()=>new ExecutionPipeline({coreResults:false,check:'reference',floorSteps:[0,.1,.02,.03]}))
 })
 test('DCA rebound waits for a completed recovery and respects both directions and the stop',()=>{
   for (const side of [1,-1]){
@@ -88,7 +88,7 @@ test('streamed file matches the in-memory grid and preserves the previous result
 
 test('interleaved config sets and lanes match independent books on each stage',()=>{
   for(const pause of [false,true]){
-    const engine = new ExecutionPipeline({check:'reference',pause},null)
+    const engine = new ExecutionPipeline({coreResults:false,check:'reference',pause},null)
     const sets = [meta,{...meta,set:'y'},{...meta,lane:'other'}]
     const tapes = sets.map((_,k)=>Array.from({length:31},(_,i)=>[i,i,(i+k)%7===0?-1:2]))
     for(let i=0;i<31;i++){

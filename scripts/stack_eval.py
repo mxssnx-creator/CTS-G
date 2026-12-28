@@ -218,12 +218,7 @@ def main() -> int:
     tapes = sg.Tapes(book, names, times, shadow)
     cf = cost_as_frac(book.cost_pct)
     lb = book.lookback * 60.0
-    start = max(times[s][0] for s in names) + book.lookback * 60
-    end = min(times[s][-1] for s in names)
-    # the first complete hour after the pre-history, as trade_sim counts it (a start exactly on the hour is that hour, not the next)
-    hours = [float(h) for h in range(((int(start) + 3599) // 3600) * 3600, int(end), 3600)]
-    if not hours:
-        raise ValueError("No complete report hour remains after prehistory")
+    hours = sg.report_grid(book,names,times)
     split = hours[len(hours) * 2 // 3]
     lo, hi = (split, hours[-1] + 3600) if a.sealed else (hours[0], split)
     if a.last_hours:

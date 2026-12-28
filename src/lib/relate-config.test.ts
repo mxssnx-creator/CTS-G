@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_RELATE_CONFIG, RELATE_SOURCES, relateConfigs } from "./relate-config.ts";
+import { AUTO_LOSS_RELATE, DEFAULT_RELATE_CONFIG, RELATE_SOURCES, relateConfigs } from "./relate-config.ts";
 
 test("relate: absent key is the disabled default policy", () => {
   const [c] = relateConfigs(undefined);
@@ -71,4 +71,11 @@ test("Relate Active skips 1..12 levels below steps and takes the loss trigger", 
   assert.equal(relateConfigs([{ id: "z", active: 0 }])[0].active, undefined);
   assert.throws(() => relateConfigs([{ id: "b", active: 6, steps: 6 }]));
   assert.throws(() => relateConfigs([{ id: "b", active: 2.5 }]));
+});
+
+test("Auto loss only accepts exact Sets with long windows and fewer than six losses", () => {
+  const clean = (patch: object) => relateConfigs([{ ...AUTO_LOSS_RELATE, ...patch }]);
+  assert.equal(clean({ active: 2 })[0].active, 2);
+  for (const patch of [{ minTrades: 199 }, { sources: ["overall"] }, { active: 5 }, { guard: true },
+    { maxLossRun: 6 }, { maxLossRun: 0 }, { trigger: "win" }, { autoLoss: "yes" }]) assert.throws(() => clean(patch));
 });

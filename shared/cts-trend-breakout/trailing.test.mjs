@@ -44,7 +44,7 @@ test('all shadow stops match historical replay and never mark a fill as confirme
 })
 
 test('streamed candle updates produce source-specific stops, with live PF only on confirmed exits',()=>{
-  const run=createProcessor({check:'reference',sizing:'relate',trailing:'tight'})
+  const run=createProcessor({coreResults:false,check:'reference',sizing:'relate',trailing:'tight'})
   const meta={lane:'a',set:'one',symbol:'X',side:'long',family:'signal',range:'Short',mode:'fixed'}
   for(let i=1;i<=48;i++)run({time:i,opens:[{source:i,meta,floor:1.05}],closes:[{source:i,net:.01}]})
   const trigger=run({time:60000,opens:[{source:49,meta,floor:1.05,entryPrice:100,cost:.001}]})
@@ -57,4 +57,13 @@ test('streamed candle updates produce source-specific stops, with live PF only o
   assert.ok(next.reports[0].account.executed.gain>0)
   assert.equal(next.tracked,1)
   assert.equal(run({time:180001,cancellations:[49]}).tracked,0)
+})
+
+test('fine trailing distances are local and cannot loosen an existing stop',()=>{
+ const narrow=new TrailingStop('long',100,.001,'wide',.75)
+ const usual=new TrailingStop('long',100,.001,'wide')
+ const broad=new TrailingStop('long',100,.001,'wide',1.25)
+ for(const lane of [narrow,usual,broad])lane.advance(candle(0,100,103,99,102))
+ assert.ok(narrow.stop>usual.stop&&usual.stop>broad.stop)
+ assert.throws(()=>new TrailingStop('long',100,.001,'wide',0))
 })

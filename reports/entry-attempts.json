@@ -1,0 +1,79 @@
+{
+  "1798387200": {
+    "indications": {
+      "no_rank": 544
+    },
+    "multi": {
+      "no_rank": 415
+    },
+    "flow": {
+      "no_rank": 477
+    },
+    "sig-macd-cross-short-t1": {
+      "no_rank": 65
+    },
+    "sig-macd-cross-medium-t1": {
+      "no_rank": 45
+    },
+    "sig-ema-cross-short-t1": {
+      "no_rank": 32
+    },
+    "sig-ema-trend-short-t1": {
+      "no_rank": 54
+    },
+    "sig-ema-trend-medium-t1": {
+      "no_rank": 40
+    },
+    "trend": {
+      "no_rank": 180
+    },
+    "shortrange": {
+      "no_rank": 57
+    },
+    "general": {
+      "no_rank": 58
+    },
+    "reversion": {
+      "no_rank": 343
+    },
+    "sig-bb-bounce-medium-t1": {
+      "no_rank": 29
+    },
+    "sig-bb-bounce-short-t1": {
+      "no_rank": 30
+    },
+    "breakout": {
+      "no_rank": 15
+    },
+    "sig-macd-cross-short-t5": {
+      "no_rank": 18
+    },
+    "sig-macd-cross-medium-t5": {
+      "no_rank": 14
+    },
+    "sig-bb-bounce-short-t5": {
+      "no_rank": 7
+    },
+    "sig-bb-bounce-medium-t5": {
+      "no_rank": 1
+    },
+    "sig-ema-cross-short-t5": {
+      "no_rank": 8
+    },
+    "sig-ema-cross-medium-t1": {
+      "no_rank": 10
+    },
+    "sig-ema-trend-short-t5": {
+      "no_rank": 13
+    },
+    "sig-ema-trend-medium-t5": {
+      "no_rank": 9
+    },
+    "sig-ema-cross-short-t15": {
+      "no_rank": 12
+    },
+    "sig-ema-cross-medium-t5": {
+      "no_rank": 2
+    }
+  }
+}

@@ -3,7 +3,7 @@ import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
   hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
-  SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
+  EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
 function Choices<T extends string | number>({ label, choices, values, onChange, display }: {
@@ -50,11 +50,54 @@ export function StageGridSettings({ value, onChange }: {
       </label>
       {value.enabled && (
         <>
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={value.continuous}
+              onChange={e => onChange({...value,continuous:e.target.checked})} />
+            Recheck open paper positions as earlier positions settle. Each stage inherits the parent position once.
+          </label>
+          <fieldset className="space-y-2 rounded-md border border-border p-3">
+            <legend>Additional parallel stage profiles</legend>
+            {STAGE_PROFILES.map(name => (
+              <label key={name} className="flex items-start gap-2 text-xs">
+                <input type="checkbox" checked={value.parallel.includes(name)}
+                  onChange={e => onChange({...value,parallel:e.target.checked
+                    ? [...value.parallel,name] : value.parallel.filter(k => k!==name)})} />
+                {name === "activity"
+                  ? "Higher activity · 0.5 bp · 4 + 4 · Base Long 10 → Main Short 4 → Real Short 4 → Exec Short 5"
+                  : "Stable-03# · cost score ≥ 1.27 on 12–15 closes · Base Long 12 → Main Short 4 → Real Short 4 → Exec Short 5"}
+              </label>
+            ))}
+            <p className="text-xs text-muted">Each profile has its own Set per target. The controls below edit the primary profile. Shared order and risk limits still apply.</p>
+          </fieldset>
           <p className="text-xs text-muted">
             Every enabled combination gets its own Set at each stage. The Long, Short and Last blocks use distinct earlier closes.
             Each block uses its minimum or Auto PF. Negative blocks divide losses by gains. The full window must also meet its positive PF floor.
-            Base Short evaluates 6, 9, 12 and 15 samples; Exec ends with the independent Short-20 gate by default.
+            Zero disables a block. Long-only lanes use the inherited Long and still require the total PF floor.
           </p>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={value.stress2bp} onChange={(e) => onChange({...value,stress2bp:e.target.checked})} />
+            Stress positive PF checks with extra cost per closed position
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            Additional basis points
+            <select className="rounded border border-border bg-surface p-1" disabled={!value.stress2bp}
+              value={value.stressBps} onChange={(e) => onChange({...value,stressBps:Number(e.target.value)})}>
+              {[0.5,1,1.5,2].map(n => <option key={n} value={n}>{n} bp</option>)}
+            </select>
+            Reported results use the original costs.
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={value.mainHalves} onChange={(e) => onChange({...value,mainHalves:e.target.checked})} />
+            Require two consecutive profitable groups of settled Base trades before Main
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            Positions per group
+            <select className="rounded border border-border bg-surface p-1" disabled={!value.mainHalves}
+              value={value.mainHalfSize} onChange={(e) => onChange({...value,mainHalfSize:Number(e.target.value)})}>
+              {[2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {value.mainHalves && <span>Requires {2*value.mainHalfSize} prior Base closes{value.stress2bp ? " after extra costs" : ""}.</span>}
+          </label>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {
               const options = value[stage];
@@ -62,12 +105,16 @@ export function StageGridSettings({ value, onChange }: {
                 <section key={stage} className="space-y-2 rounded-md border border-border p-3">
                   <h3 className="text-sm font-medium">{STAGE_LABEL[stage]}</h3>
                   {stage === "base"
-                    ? <Choices<number> label="Long" choices={LONG_COUNTS} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
+                    ? <Choices<number> label="Long" choices={[0,10,12,20,30,40,50]} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
                     : <Choices label="Long" choices={LONG_MODES} values={value[stage].longModes} onChange={(longModes) => changeStage(stage, { longModes })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
-                  <Choices<number> label="Short" choices={stage === "base" ? BASE_SHORT_COUNTS : stage === "real" || stage === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS} values={options.short} onChange={(short) => changeStage(stage, { short })} />
-                  <Choices label="Short sign" choices={options.short.some((n) => n <= 12) ? SIGN_MODES : ["positive"] as const} values={options.shortModes} onChange={(shortModes) => changeStage(stage, { shortModes })} display={signLabel} />
-                  <Choices<number> label="Last" choices={LAST_COUNTS} values={options.last} onChange={(last) => changeStage(stage, { last })} />
-                  <Choices label="Last sign" choices={SIGN_MODES} values={options.lastModes} onChange={(lastModes) => changeStage(stage, { lastModes })} display={signLabel} />
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={options.longOnly} onChange={(e) => changeStage(stage, {longOnly:e.target.checked})} />
+                    Add Long / 0 / 0 for each active Long
+                  </label>
+                  <Choices<number> label="Short" choices={[0,...(stage === "base" ? BASE_SHORT_COUNTS : stage === "exec" ? EXEC_SHORT_COUNTS : stage === "real" ? LATE_SHORT_COUNTS : SHORT_COUNTS)]} values={options.short} onChange={(short) => changeStage(stage, { short })} />
+                  {options.short.some(Boolean) && <Choices label="Short sign" choices={SIGN_MODES} values={options.shortModes} onChange={(shortModes) => changeStage(stage, { shortModes })} display={signLabel} />}
+                  <Choices<number> label="Last" choices={[0,...LAST_COUNTS,6]} values={options.last} onChange={(last) => changeStage(stage, { last })} />
+                  {options.last.some(Boolean) && <Choices label="Last sign" choices={SIGN_MODES} values={options.lastModes} onChange={(lastModes) => changeStage(stage, { lastModes })} display={signLabel} />}
                 </section>
               );
             })}
@@ -522,18 +569,20 @@ export function HourSetsSettings({ value, onChange }: { value: HourSetsConfig; o
 export function StageGridPanel({ live }: { live?: LiveStats | null }) {
   const grid = live?.sets?.stageGrid;
   if (!grid) return null;
+  const core = live.execution?.coreResults;
   const executed = live.execution?.exec ?? live.execStage;
   return (
     <section className="space-y-3 rounded-md border border-border bg-surface p-4" aria-label="Independent Last-N stages">
       <div>
         <h2 className="text-sm font-semibold">Base → Main → Real → Exec → Live</h2>
-        <p className="text-xs text-muted">{count.format(grid.baseSets)} Base Sets · sample coverage among reached lanes</p>
+        {grid.profiles && <p className="text-xs">{Object.entries(grid.profiles).map(([k,n]) => k+" "+count.format(n)).join(" · ")}</p>}
+        <p className="text-xs text-muted">{count.format(grid.baseSets)} Base Sets · sample coverage among reached lanes. Each lane counts its own slots. The same close may support several lanes.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[37rem] text-left text-xs">
           <thead className="text-muted">
             <tr>
-              {["Stage", "Sets passed", "Lanes validated", "Full samples", "Stage orders", "Stage PF", "Validated orders", "Validated window PF", "Post-stage orders", "Post-stage PF"].map((label, i) => (
+              {["Stage", "Valid / reached Sets", "Open paper positions", "Configured lanes", "Reached", "Full samples", "Usable slots / requested", "Most usable in one lane", "Fewest missing", "Qualified", "Window orders", "Window PF", "Post-stage closes", "Post-stage paper PF"].map((label, i) => (
                 <th key={label} scope="col" className={i ? "px-2 pb-2 text-right font-medium" : "pb-2 font-medium"}>{label}</th>
               ))}
             </tr>
@@ -545,9 +594,16 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
               return (
                 <tr key={stage} className="border-t border-border">
                   <th scope="row" className="py-2 font-medium">{STAGE_LABEL[stage]}</th>
-                  <td className="px-2 text-right">{row.sets == null ? "—" : `${count.format(row.setsPassed ?? 0)} / ${count.format(row.sets)}`}</td>
+                  <td className="px-2 text-right">{row.reachedSets == null ? "—" : count.format(row.validSets ?? 0)+" / "+count.format(row.reachedSets)}</td>
+                  <td className="px-2 text-right">{row.openPositions == null ? "—" : count.format(row.openPositions)}</td>
+                  <td className="px-2 text-right">{count.format(row.configured)}</td>
+                  <td className="px-2 text-right">{count.format(row.evaluated)}</td>
+                  <td className="px-2 text-right">{count.format(row.sampleFull)} · {row.evaluated ? `${row.samplePct.toFixed(1)}%` : "—"}</td>
+                  <td className="px-2 text-right">{row.availableSlots != null && row.requestedSlots != null ? count.format(row.availableSlots) + " / " + count.format(row.requestedSlots) : "—"}</td>
+                  <td className="px-2 text-right">{row.evaluated && row.maxUsable != null ? count.format(row.maxUsable) : "—"}</td>
+                  <td className="px-2 text-right">{row.minMissing == null ? "—" : count.format(row.minMissing)}</td>
                   <td className="px-2 text-right">
-                    {count.format(row.qualified)} / {count.format(row.evaluated)}
+                    {count.format(row.qualified)} · {row.evaluated ? (100*row.qualified/row.evaluated).toFixed(2)+"%" : "—"}
                     {row.negativeShort != null && row.negativeLast != null && (
                       <div className="whitespace-nowrap text-[10px] text-muted">
                         {count.format(row.negativeShort)} Short− · {count.format(row.negativeLast)} Last−
@@ -577,6 +633,29 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
           {!!executed.reportedFundingUsdt && ` including ${executed.reportedFundingUsdt.toFixed(4)} USDT reported funding`}
           {!!executed.unverifiedPositions && ` · ${executed.unverifiedPositions} closed positions awaiting verified returns`}
         </p>
+      )}
+      {core && (
+        <details className="text-xs">
+          <summary className="cursor-pointer font-medium">
+            Core Results · {count.format(core.filter(r => r.qualified).length)} of {count.format(core.length)} lanes qualified
+          </summary>
+          <p className="my-2 text-muted">All verified Exec closes, including commissions and reported funding. Each lane needs at least 20 closed positions.</p>
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-left tabular-nums">
+              <thead><tr>{["Market", "Set", "Exec lane", "Closed", "Cash PF", "Minimum", "Status"].map(h => <th key={h} className="p-1">{h}</th>)}</tr></thead>
+              <tbody>{core.map(r => (
+                <tr key={JSON.stringify([r.setId, r.lane, r.symbol, r.side])} className="border-t border-border">
+                  <td className="p-1 whitespace-nowrap">{r.symbol} {r.side}</td>
+                  <td className="p-1">{r.setId}</td><td className="p-1">{r.lane}</td>
+                  <td className="p-1">{count.format(r.closed)}</td>
+                  <td className="p-1">{r.noLoss ? "No losses" : r.pf?.toFixed(3) ?? "—"}</td>
+                  <td className="p-1">{r.minPF.toFixed(3)}</td>
+                  <td className="p-1">{r.qualified ? "Qualified" : r.closed < 20 ? "Collecting" : "Below minimum"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </details>
       )}
     </section>
   );

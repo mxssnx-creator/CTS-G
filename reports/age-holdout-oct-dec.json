@@ -1,0 +1,1678 @@
+{
+  "symbols": [
+    "1000BONK-USDT",
+    "1000PEPE-USDT",
+    "AAVE-USDT",
+    "ADA-USDT",
+    "ARB-USDT",
+    "AVAX-USDT",
+    "BCH-USDT",
+    "BNB-USDT",
+    "BTC-USDT",
+    "DOGE-USDT",
+    "ENA-USDT",
+    "ETH-USDT",
+    "INJ-USDT",
+    "LINK-USDT",
+    "LTC-USDT",
+    "NEAR-USDT",
+    "ONDO-USDT",
+    "OP-USDT",
+    "SOL-USDT",
+    "STRK-USDT",
+    "SUI-USDT",
+    "TAO-USDT",
+    "UNI-USDT",
+    "WIF-USDT",
+    "WLD-USDT",
+    "XRP-USDT",
+    "ZEC-USDT"
+  ],
+  "startMinute": 29321280,
+  "candidates": 17739,
+  "stages": {
+    "signal": {
+      "memberships": 455104,
+      "sets": 64,
+      "atLeast20": 64,
+      "distinctSignals": 30015,
+      "portfolio": {
+        "orders": 23122,
+        "pf": 0.2926,
+        "stressPF": 0.1296,
+        "net": -2668.7976,
+        "dd": 2669.3976,
+        "exposure": 23122.0,
+        "positive": 219,
+        "negative": 1777,
+        "zero": 20,
+        "worst": -15.0,
+        "worstHourUTC": "2025-10-10T21:00:00+00:00"
+      }
+    },
+    "base": {
+      "memberships": 196703,
+      "sets": 64,
+      "atLeast20": 64,
+      "distinctSignals": 17336,
+      "portfolio": {
+        "orders": 13226,
+        "pf": 0.6831,
+        "stressPF": 0.5698,
+        "net": -1434.5628,
+        "dd": 1449.83,
+        "exposure": 13226.0,
+        "positive": 690,
+        "negative": 1262,
+        "zero": 64,
+        "worst": -12.9582,
+        "worstHourUTC": "2025-11-21T16:00:00+00:00"
+      }
+    },
+    "main": {
+      "memberships": 55291,
+      "sets": 64,
+      "atLeast20": 62,
+      "distinctSignals": 6722,
+      "portfolio": {
+        "orders": 5598,
+        "pf": 0.7444,
+        "stressPF": 0.6461,
+        "net": -589.8701,
+        "dd": 603.6477,
+        "exposure": 5598.0,
+        "positive": 594,
+        "negative": 874,
+        "zero": 548,
+        "worst": -11.8159,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      }
+    },
+    "real": {
+      "memberships": 31832,
+      "sets": 62,
+      "atLeast20": 62,
+      "distinctSignals": 4286,
+      "portfolio": {
+        "orders": 3653,
+        "pf": 0.7543,
+        "stressPF": 0.6621,
+        "net": -398.8949,
+        "dd": 406.1842,
+        "exposure": 3653.0,
+        "positive": 456,
+        "negative": 648,
+        "zero": 912,
+        "worst": -20.8056,
+        "worstHourUTC": "2025-11-03T15:00:00+00:00"
+      }
+    },
+    "exec": {
+      "memberships": 17739,
+      "sets": 62,
+      "atLeast20": 61,
+      "distinctSignals": 2753,
+      "portfolio": {
+        "orders": 2315,
+        "pf": 0.7395,
+        "stressPF": 0.6543,
+        "net": -287.0048,
+        "dd": 297.1873,
+        "exposure": 2315.0,
+        "positive": 329,
+        "negative": 465,
+        "zero": 1222,
+        "worst": -10.7505,
+        "worstHourUTC": "2025-11-03T15:00:00+00:00"
+      }
+    }
+  },
+  "total": {
+    "base": {
+      "orders": 2315,
+      "pf": 0.7395,
+      "stressPF": 0.6543,
+      "net": -287.0048,
+      "dd": 297.1873,
+      "exposure": 2315.0,
+      "positive": 329,
+      "negative": 465,
+      "zero": 1222,
+      "worst": -10.7505,
+      "worstHourUTC": "2025-11-03T15:00:00+00:00"
+    },
+    "scaled": {
+      "orders": 2315,
+      "pf": 0.7627,
+      "stressPF": 0.6792,
+      "net": -240.5759,
+      "dd": 251.35,
+      "exposure": 2045.75,
+      "positive": 336,
+      "negative": 458,
+      "zero": 1222,
+      "worst": -11.0662,
+      "worstHourUTC": "2025-11-19T15:00:00+00:00"
+    },
+    "equal": {
+      "orders": 2315,
+      "pf": 0.7395,
+      "stressPF": 0.6543,
+      "net": -253.6242,
+      "dd": 262.6224,
+      "exposure": 2045.75,
+      "positive": 329,
+      "negative": 465,
+      "zero": 1222,
+      "worst": -9.5002,
+      "worstHourUTC": "2025-11-03T15:00:00+00:00"
+    }
+  },
+  "byTP": {
+    "1": {
+      "base": {
+        "orders": 0,
+        "pf": null,
+        "stressPF": null,
+        "net": 0.0,
+        "dd": 0.0,
+        "exposure": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "zero": 2016,
+        "worst": 0.0,
+        "worstHourUTC": "2025-10-01T00:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 0,
+        "pf": null,
+        "stressPF": null,
+        "net": 0.0,
+        "dd": 0.0,
+        "exposure": 0.0,
+        "positive": 0,
+        "negative": 0,
+        "zero": 2016,
+        "worst": 0.0,
+        "worstHourUTC": "2025-10-01T00:00:00+00:00"
+      }
+    },
+    "2": {
+      "base": {
+        "orders": 29,
+        "pf": 0.5751,
+        "stressPF": 0.3805,
+        "net": -2.2184,
+        "dd": 2.5561,
+        "exposure": 29.0,
+        "positive": 5,
+        "negative": 7,
+        "zero": 2004,
+        "worst": -0.8,
+        "worstHourUTC": "2025-10-07T19:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 29,
+        "pf": 0.5751,
+        "stressPF": 0.3805,
+        "net": -2.2184,
+        "dd": 2.5561,
+        "exposure": 29.0,
+        "positive": 5,
+        "negative": 7,
+        "zero": 2004,
+        "worst": -0.8,
+        "worstHourUTC": "2025-10-07T19:00:00+00:00"
+      }
+    },
+    "3": {
+      "base": {
+        "orders": 55,
+        "pf": 0.5867,
+        "stressPF": 0.4408,
+        "net": -5.5703,
+        "dd": 6.6777,
+        "exposure": 55.0,
+        "positive": 6,
+        "negative": 12,
+        "zero": 1998,
+        "worst": -1.4194,
+        "worstHourUTC": "2025-10-14T00:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 55,
+        "pf": 0.5867,
+        "stressPF": 0.4408,
+        "net": -5.5703,
+        "dd": 6.6777,
+        "exposure": 55.0,
+        "positive": 6,
+        "negative": 12,
+        "zero": 1998,
+        "worst": -1.4194,
+        "worstHourUTC": "2025-10-14T00:00:00+00:00"
+      }
+    },
+    "4": {
+      "base": {
+        "orders": 44,
+        "pf": 0.931,
+        "stressPF": 0.7369,
+        "net": -0.6932,
+        "dd": 2.418,
+        "exposure": 44.0,
+        "positive": 9,
+        "negative": 11,
+        "zero": 1996,
+        "worst": -0.7284,
+        "worstHourUTC": "2025-12-08T10:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 44,
+        "pf": 0.9624,
+        "stressPF": 0.7677,
+        "net": -0.3651,
+        "dd": 2.418,
+        "exposure": 41.75,
+        "positive": 9,
+        "negative": 11,
+        "zero": 1996,
+        "worst": -0.6947,
+        "worstHourUTC": "2025-11-07T01:00:00+00:00"
+      }
+    },
+    "5": {
+      "base": {
+        "orders": 123,
+        "pf": 0.6125,
+        "stressPF": 0.5041,
+        "net": -15.9942,
+        "dd": 18.2893,
+        "exposure": 123.0,
+        "positive": 32,
+        "negative": 36,
+        "zero": 1948,
+        "worst": -2.8,
+        "worstHourUTC": "2025-11-14T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 123,
+        "pf": 0.6148,
+        "stressPF": 0.5069,
+        "net": -15.7159,
+        "dd": 18.011,
+        "exposure": 120.75,
+        "positive": 32,
+        "negative": 36,
+        "zero": 1948,
+        "worst": -2.8,
+        "worstHourUTC": "2025-11-14T15:00:00+00:00"
+      }
+    },
+    "6": {
+      "base": {
+        "orders": 132,
+        "pf": 0.7709,
+        "stressPF": 0.6532,
+        "net": -10.5595,
+        "dd": 13.3595,
+        "exposure": 132.0,
+        "positive": 25,
+        "negative": 41,
+        "zero": 1950,
+        "worst": -3.3507,
+        "worstHourUTC": "2025-10-12T00:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 132,
+        "pf": 0.7603,
+        "stressPF": 0.6449,
+        "net": -10.9753,
+        "dd": 13.7753,
+        "exposure": 129.0,
+        "positive": 24,
+        "negative": 42,
+        "zero": 1950,
+        "worst": -3.3507,
+        "worstHourUTC": "2025-10-12T00:00:00+00:00"
+      }
+    },
+    "7": {
+      "base": {
+        "orders": 120,
+        "pf": 0.6992,
+        "stressPF": 0.6053,
+        "net": -15.0541,
+        "dd": 17.5693,
+        "exposure": 120.0,
+        "positive": 23,
+        "negative": 37,
+        "zero": 1956,
+        "worst": -3.6,
+        "worstHourUTC": "2025-10-08T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 120,
+        "pf": 0.6897,
+        "stressPF": 0.5982,
+        "net": -15.4565,
+        "dd": 17.9717,
+        "exposure": 117.0,
+        "positive": 23,
+        "negative": 37,
+        "zero": 1956,
+        "worst": -3.6,
+        "worstHourUTC": "2025-10-08T14:00:00+00:00"
+      }
+    },
+    "8": {
+      "base": {
+        "orders": 119,
+        "pf": 1.138,
+        "stressPF": 0.9823,
+        "net": 5.2336,
+        "dd": 11.2217,
+        "exposure": 119.0,
+        "positive": 34,
+        "negative": 29,
+        "zero": 1953,
+        "worst": -3.0,
+        "worstHourUTC": "2025-11-14T20:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 119,
+        "pf": 1.1139,
+        "stressPF": 0.9678,
+        "net": 4.2868,
+        "dd": 11.5222,
+        "exposure": 111.5,
+        "positive": 34,
+        "negative": 29,
+        "zero": 1953,
+        "worst": -3.0,
+        "worstHourUTC": "2025-11-14T20:00:00+00:00"
+      }
+    },
+    "9": {
+      "base": {
+        "orders": 123,
+        "pf": 0.5964,
+        "stressPF": 0.5253,
+        "net": -25.0752,
+        "dd": 30.5236,
+        "exposure": 123.0,
+        "positive": 23,
+        "negative": 46,
+        "zero": 1947,
+        "worst": -4.6,
+        "worstHourUTC": "2025-11-13T03:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 123,
+        "pf": 0.6219,
+        "stressPF": 0.5488,
+        "net": -22.4437,
+        "dd": 28.52,
+        "exposure": 117.75,
+        "positive": 23,
+        "negative": 46,
+        "zero": 1947,
+        "worst": -4.6,
+        "worstHourUTC": "2025-11-13T03:00:00+00:00"
+      }
+    },
+    "10": {
+      "base": {
+        "orders": 96,
+        "pf": 0.3775,
+        "stressPF": 0.3291,
+        "net": -32.9267,
+        "dd": 33.6267,
+        "exposure": 96.0,
+        "positive": 16,
+        "negative": 45,
+        "zero": 1955,
+        "worst": -3.6,
+        "worstHourUTC": "2025-10-15T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 96,
+        "pf": 0.3745,
+        "stressPF": 0.3288,
+        "net": -31.7411,
+        "dd": 32.272,
+        "exposure": 86.25,
+        "positive": 16,
+        "negative": 45,
+        "zero": 1955,
+        "worst": -3.6,
+        "worstHourUTC": "2025-10-15T14:00:00+00:00"
+      }
+    },
+    "11": {
+      "base": {
+        "orders": 130,
+        "pf": 0.6424,
+        "stressPF": 0.5656,
+        "net": -23.1853,
+        "dd": 25.8218,
+        "exposure": 130.0,
+        "positive": 30,
+        "negative": 42,
+        "zero": 1944,
+        "worst": -3.9,
+        "worstHourUTC": "2025-11-23T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 130,
+        "pf": 0.6662,
+        "stressPF": 0.59,
+        "net": -20.4693,
+        "dd": 23.1399,
+        "exposure": 118.75,
+        "positive": 30,
+        "negative": 42,
+        "zero": 1944,
+        "worst": -3.9,
+        "worstHourUTC": "2025-11-23T15:00:00+00:00"
+      }
+    },
+    "12": {
+      "base": {
+        "orders": 99,
+        "pf": 0.5722,
+        "stressPF": 0.5025,
+        "net": -21.6568,
+        "dd": 32.3523,
+        "exposure": 99.0,
+        "positive": 22,
+        "negative": 32,
+        "zero": 1962,
+        "worst": -5.1748,
+        "worstHourUTC": "2025-10-11T07:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 99,
+        "pf": 0.5981,
+        "stressPF": 0.528,
+        "net": -18.9801,
+        "dd": 29.7864,
+        "exposure": 90.0,
+        "positive": 22,
+        "negative": 32,
+        "zero": 1962,
+        "worst": -5.1748,
+        "worstHourUTC": "2025-10-11T07:00:00+00:00"
+      }
+    },
+    "13": {
+      "base": {
+        "orders": 114,
+        "pf": 1.2704,
+        "stressPF": 1.1325,
+        "net": 11.83,
+        "dd": 12.0577,
+        "exposure": 114.0,
+        "positive": 41,
+        "negative": 26,
+        "zero": 1949,
+        "worst": -4.5,
+        "worstHourUTC": "2025-10-14T17:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 114,
+        "pf": 1.3294,
+        "stressPF": 1.1974,
+        "net": 13.3479,
+        "dd": 11.7246,
+        "exposure": 99.0,
+        "positive": 41,
+        "negative": 26,
+        "zero": 1949,
+        "worst": -4.5,
+        "worstHourUTC": "2025-10-14T17:00:00+00:00"
+      }
+    },
+    "14": {
+      "base": {
+        "orders": 89,
+        "pf": 0.7967,
+        "stressPF": 0.7088,
+        "net": -8.751,
+        "dd": 14.6875,
+        "exposure": 89.0,
+        "positive": 24,
+        "negative": 27,
+        "zero": 1965,
+        "worst": -3.4933,
+        "worstHourUTC": "2025-12-10T20:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 89,
+        "pf": 0.8032,
+        "stressPF": 0.7204,
+        "net": -8.13,
+        "dd": 13.2425,
+        "exposure": 80.0,
+        "positive": 24,
+        "negative": 27,
+        "zero": 1965,
+        "worst": -3.4933,
+        "worstHourUTC": "2025-12-10T20:00:00+00:00"
+      }
+    },
+    "15": {
+      "base": {
+        "orders": 98,
+        "pf": 0.6696,
+        "stressPF": 0.6002,
+        "net": -18.0815,
+        "dd": 18.1173,
+        "exposure": 98.0,
+        "positive": 29,
+        "negative": 32,
+        "zero": 1955,
+        "worst": -5.1,
+        "worstHourUTC": "2025-10-06T06:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 98,
+        "pf": 0.7107,
+        "stressPF": 0.6412,
+        "net": -14.6995,
+        "dd": 15.0223,
+        "exposure": 87.5,
+        "positive": 29,
+        "negative": 32,
+        "zero": 1955,
+        "worst": -5.1,
+        "worstHourUTC": "2025-10-06T06:00:00+00:00"
+      }
+    },
+    "16": {
+      "base": {
+        "orders": 120,
+        "pf": 0.7465,
+        "stressPF": 0.6732,
+        "net": -16.9123,
+        "dd": 29.2381,
+        "exposure": 120.0,
+        "positive": 29,
+        "negative": 40,
+        "zero": 1947,
+        "worst": -5.4,
+        "worstHourUTC": "2025-10-19T09:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 120,
+        "pf": 0.7773,
+        "stressPF": 0.7034,
+        "net": -13.4952,
+        "dd": 27.4598,
+        "exposure": 107.25,
+        "positive": 29,
+        "negative": 40,
+        "zero": 1947,
+        "worst": -5.4,
+        "worstHourUTC": "2025-10-19T09:00:00+00:00"
+      }
+    },
+    "17": {
+      "base": {
+        "orders": 50,
+        "pf": 1.1621,
+        "stressPF": 1.0109,
+        "net": 2.6942,
+        "dd": 6.0259,
+        "exposure": 50.0,
+        "positive": 17,
+        "negative": 18,
+        "zero": 1981,
+        "worst": -3.8738,
+        "worstHourUTC": "2025-10-12T21:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 50,
+        "pf": 1.4287,
+        "stressPF": 1.2522,
+        "net": 5.562,
+        "dd": 4.0979,
+        "exposure": 41.0,
+        "positive": 18,
+        "negative": 17,
+        "zero": 1981,
+        "worst": -3.7307,
+        "worstHourUTC": "2025-10-12T21:00:00+00:00"
+      }
+    },
+    "18": {
+      "base": {
+        "orders": 73,
+        "pf": 0.9542,
+        "stressPF": 0.8435,
+        "net": -1.3927,
+        "dd": 9.3077,
+        "exposure": 73.0,
+        "positive": 30,
+        "negative": 27,
+        "zero": 1959,
+        "worst": -5.0369,
+        "worstHourUTC": "2025-10-10T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 73,
+        "pf": 0.954,
+        "stressPF": 0.8513,
+        "net": -1.2993,
+        "dd": 9.3077,
+        "exposure": 62.5,
+        "positive": 30,
+        "negative": 27,
+        "zero": 1959,
+        "worst": -5.0369,
+        "worstHourUTC": "2025-10-10T14:00:00+00:00"
+      }
+    },
+    "19": {
+      "base": {
+        "orders": 53,
+        "pf": 0.8364,
+        "stressPF": 0.7595,
+        "net": -4.8894,
+        "dd": 10.518,
+        "exposure": 53.0,
+        "positive": 20,
+        "negative": 21,
+        "zero": 1975,
+        "worst": -4.2,
+        "worstHourUTC": "2025-10-10T21:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 53,
+        "pf": 0.8058,
+        "stressPF": 0.7366,
+        "net": -5.4501,
+        "dd": 11.9063,
+        "exposure": 45.5,
+        "positive": 20,
+        "negative": 21,
+        "zero": 1975,
+        "worst": -4.2,
+        "worstHourUTC": "2025-10-10T21:00:00+00:00"
+      }
+    },
+    "20": {
+      "base": {
+        "orders": 62,
+        "pf": 0.7933,
+        "stressPF": 0.7296,
+        "net": -8.5724,
+        "dd": 19.4412,
+        "exposure": 62.0,
+        "positive": 17,
+        "negative": 23,
+        "zero": 1976,
+        "worst": -7.5211,
+        "worstHourUTC": "2025-11-18T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 62,
+        "pf": 0.8694,
+        "stressPF": 0.805,
+        "net": -4.6664,
+        "dd": 16.6187,
+        "exposure": 51.5,
+        "positive": 17,
+        "negative": 23,
+        "zero": 1976,
+        "worst": -4.6987,
+        "worstHourUTC": "2025-11-18T15:00:00+00:00"
+      }
+    },
+    "21": {
+      "base": {
+        "orders": 81,
+        "pf": 0.6185,
+        "stressPF": 0.5709,
+        "net": -23.3452,
+        "dd": 37.5701,
+        "exposure": 81.0,
+        "positive": 18,
+        "negative": 31,
+        "zero": 1967,
+        "worst": -6.2076,
+        "worstHourUTC": "2025-10-22T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 81,
+        "pf": 0.5858,
+        "stressPF": 0.5431,
+        "net": -23.9648,
+        "dd": 34.7693,
+        "exposure": 71.25,
+        "positive": 18,
+        "negative": 31,
+        "zero": 1967,
+        "worst": -6.2076,
+        "worstHourUTC": "2025-10-22T14:00:00+00:00"
+      }
+    },
+    "22": {
+      "base": {
+        "orders": 49,
+        "pf": 1.3665,
+        "stressPF": 1.1975,
+        "net": 5.858,
+        "dd": 4.942,
+        "exposure": 49.0,
+        "positive": 19,
+        "negative": 14,
+        "zero": 1983,
+        "worst": -2.7304,
+        "worstHourUTC": "2025-11-08T13:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 49,
+        "pf": 1.46,
+        "stressPF": 1.3058,
+        "net": 6.5043,
+        "dd": 4.4718,
+        "exposure": 37.75,
+        "positive": 20,
+        "negative": 13,
+        "zero": 1983,
+        "worst": -2.7304,
+        "worstHourUTC": "2025-11-08T13:00:00+00:00"
+      }
+    },
+    "23": {
+      "base": {
+        "orders": 59,
+        "pf": 0.4262,
+        "stressPF": 0.3675,
+        "net": -16.4666,
+        "dd": 20.3199,
+        "exposure": 59.0,
+        "positive": 14,
+        "negative": 25,
+        "zero": 1977,
+        "worst": -4.6783,
+        "worstHourUTC": "2025-10-14T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 59,
+        "pf": 0.4469,
+        "stressPF": 0.3924,
+        "net": -14.0539,
+        "dd": 19.9199,
+        "exposure": 44.75,
+        "positive": 13,
+        "negative": 26,
+        "zero": 1977,
+        "worst": -4.6783,
+        "worstHourUTC": "2025-10-14T14:00:00+00:00"
+      }
+    },
+    "24": {
+      "base": {
+        "orders": 31,
+        "pf": 0.3749,
+        "stressPF": 0.3233,
+        "net": -11.1227,
+        "dd": 11.826,
+        "exposure": 31.0,
+        "positive": 7,
+        "negative": 14,
+        "zero": 1995,
+        "worst": -3.8064,
+        "worstHourUTC": "2025-12-03T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 31,
+        "pf": 0.3777,
+        "stressPF": 0.3344,
+        "net": -10.1144,
+        "dd": 10.7211,
+        "exposure": 23.5,
+        "positive": 7,
+        "negative": 14,
+        "zero": 1995,
+        "worst": -3.8064,
+        "worstHourUTC": "2025-12-03T14:00:00+00:00"
+      }
+    },
+    "25": {
+      "base": {
+        "orders": 51,
+        "pf": 0.6691,
+        "stressPF": 0.6131,
+        "net": -12.1321,
+        "dd": 24.0026,
+        "exposure": 51.0,
+        "positive": 15,
+        "negative": 17,
+        "zero": 1984,
+        "worst": -6.8681,
+        "worstHourUTC": "2025-10-15T09:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 51,
+        "pf": 0.7354,
+        "stressPF": 0.6798,
+        "net": -8.2638,
+        "dd": 19.4378,
+        "exposure": 41.25,
+        "positive": 15,
+        "negative": 17,
+        "zero": 1984,
+        "worst": -6.8681,
+        "worstHourUTC": "2025-10-15T09:00:00+00:00"
+      }
+    },
+    "26": {
+      "base": {
+        "orders": 48,
+        "pf": 1.335,
+        "stressPF": 1.195,
+        "net": 6.3245,
+        "dd": 11.3938,
+        "exposure": 48.0,
+        "positive": 16,
+        "negative": 14,
+        "zero": 1986,
+        "worst": -2.8916,
+        "worstHourUTC": "2025-10-15T05:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 48,
+        "pf": 1.3611,
+        "stressPF": 1.2414,
+        "net": 6.0081,
+        "dd": 10.7232,
+        "exposure": 35.25,
+        "positive": 16,
+        "negative": 14,
+        "zero": 1986,
+        "worst": -2.8916,
+        "worstHourUTC": "2025-10-15T05:00:00+00:00"
+      }
+    },
+    "27": {
+      "base": {
+        "orders": 47,
+        "pf": 0.4329,
+        "stressPF": 0.3946,
+        "net": -20.6464,
+        "dd": 23.6435,
+        "exposure": 47.0,
+        "positive": 9,
+        "negative": 21,
+        "zero": 1986,
+        "worst": -6.1388,
+        "worstHourUTC": "2025-10-03T16:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 47,
+        "pf": 0.4702,
+        "stressPF": 0.4355,
+        "net": -15.3779,
+        "dd": 17.2674,
+        "exposure": 31.25,
+        "positive": 9,
+        "negative": 21,
+        "zero": 1986,
+        "worst": -6.1388,
+        "worstHourUTC": "2025-10-03T16:00:00+00:00"
+      }
+    },
+    "28": {
+      "base": {
+        "orders": 83,
+        "pf": 0.4694,
+        "stressPF": 0.4239,
+        "net": -29.4491,
+        "dd": 29.4491,
+        "exposure": 83.0,
+        "positive": 16,
+        "negative": 32,
+        "zero": 1968,
+        "worst": -5.635,
+        "worstHourUTC": "2025-10-10T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 83,
+        "pf": 0.5426,
+        "stressPF": 0.4953,
+        "net": -20.9922,
+        "dd": 22.407,
+        "exposure": 65.0,
+        "positive": 16,
+        "negative": 32,
+        "zero": 1968,
+        "worst": -5.635,
+        "worstHourUTC": "2025-10-10T15:00:00+00:00"
+      }
+    },
+    "29": {
+      "base": {
+        "orders": 46,
+        "pf": 0.8413,
+        "stressPF": 0.7573,
+        "net": -3.8211,
+        "dd": 14.8236,
+        "exposure": 46.0,
+        "positive": 15,
+        "negative": 12,
+        "zero": 1989,
+        "worst": -6.2264,
+        "worstHourUTC": "2025-11-04T21:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 46,
+        "pf": 0.9459,
+        "stressPF": 0.8616,
+        "net": -1.0054,
+        "dd": 12.0427,
+        "exposure": 33.25,
+        "positive": 15,
+        "negative": 12,
+        "zero": 1989,
+        "worst": -6.2264,
+        "worstHourUTC": "2025-11-04T21:00:00+00:00"
+      }
+    },
+    "30": {
+      "base": {
+        "orders": 20,
+        "pf": 1.3542,
+        "stressPF": 1.1926,
+        "net": 2.4335,
+        "dd": 4.7698,
+        "exposure": 20.0,
+        "positive": 7,
+        "negative": 9,
+        "zero": 2000,
+        "worst": -3.2,
+        "worstHourUTC": "2025-11-13T19:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 20,
+        "pf": 1.391,
+        "stressPF": 1.2369,
+        "net": 2.0187,
+        "dd": 3.5902,
+        "exposure": 14.0,
+        "positive": 7,
+        "negative": 9,
+        "zero": 2000,
+        "worst": -3.2,
+        "worstHourUTC": "2025-11-13T19:00:00+00:00"
+      }
+    },
+    "31": {
+      "base": {
+        "orders": 37,
+        "pf": 1.1367,
+        "stressPF": 1.058,
+        "net": 3.2978,
+        "dd": 14.3472,
+        "exposure": 37.0,
+        "positive": 11,
+        "negative": 11,
+        "zero": 1994,
+        "worst": -8.109,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 37,
+        "pf": 1.0867,
+        "stressPF": 1.0142,
+        "net": 2.0921,
+        "dd": 15.5101,
+        "exposure": 34.75,
+        "positive": 11,
+        "negative": 11,
+        "zero": 1994,
+        "worst": -8.109,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      }
+    },
+    "32": {
+      "base": {
+        "orders": 34,
+        "pf": 1.2684,
+        "stressPF": 1.141,
+        "net": 3.8397,
+        "dd": 6.9719,
+        "exposure": 34.0,
+        "positive": 12,
+        "negative": 12,
+        "zero": 1992,
+        "worst": -3.4053,
+        "worstHourUTC": "2025-11-04T18:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 34,
+        "pf": 1.4936,
+        "stressPF": 1.3637,
+        "net": 5.0529,
+        "dd": 5.9574,
+        "exposure": 22.75,
+        "positive": 12,
+        "negative": 12,
+        "zero": 1992,
+        "worst": -3.4053,
+        "worstHourUTC": "2025-11-04T18:00:00+00:00"
+      }
+    }
+  },
+  "transitions": {
+    "lossToProfit": 8,
+    "profitToLoss": 1,
+    "lossToFlat": 0,
+    "flatToProfit": 0,
+    "late": 359,
+    "lateStats": {
+      "orders": 359,
+      "pf": 0.4709,
+      "stressPF": 0.3791,
+      "net": -61.9051,
+      "dd": 62.2001,
+      "exposure": 359.0,
+      "positive": 91,
+      "negative": 146,
+      "zero": 1779,
+      "worst": -4.056,
+      "worstHourUTC": "2025-10-03T18:00:00+00:00"
+    },
+    "earlierStats": {
+      "orders": 1956,
+      "pf": 0.7714,
+      "stressPF": 0.6885,
+      "net": -225.0997,
+      "dd": 236.1764,
+      "exposure": 1956.0,
+      "positive": 314,
+      "negative": 413,
+      "zero": 1289,
+      "worst": -11.8697,
+      "worstHourUTC": "2025-11-19T15:00:00+00:00"
+    }
+  },
+  "first": {
+    "base": {
+      "orders": 1257,
+      "pf": 0.6845,
+      "stressPF": 0.6096,
+      "net": -206.048,
+      "dd": 210.0467,
+      "exposure": 1257.0,
+      "positive": 174,
+      "negative": 267,
+      "zero": 567,
+      "worst": -10.7505,
+      "worstHourUTC": "2025-11-03T15:00:00+00:00"
+    },
+    "scaled": {
+      "orders": 1257,
+      "pf": 0.7096,
+      "stressPF": 0.6357,
+      "net": -175.3984,
+      "dd": 178.8273,
+      "exposure": 1119.0,
+      "positive": 178,
+      "negative": 263,
+      "zero": 567,
+      "worst": -9.0816,
+      "worstHourUTC": "2025-11-03T15:00:00+00:00"
+    },
+    "equal": {
+      "orders": 1257,
+      "pf": 0.6845,
+      "stressPF": 0.6096,
+      "net": -183.427,
+      "dd": 186.9867,
+      "exposure": 1119.0,
+      "positive": 174,
+      "negative": 267,
+      "zero": 567,
+      "worst": -9.5703,
+      "worstHourUTC": "2025-11-03T15:00:00+00:00"
+    }
+  },
+  "later": {
+    "base": {
+      "orders": 1058,
+      "pf": 0.8195,
+      "stressPF": 0.719,
+      "net": -80.9567,
+      "dd": 104.0022,
+      "exposure": 1058.0,
+      "positive": 155,
+      "negative": 198,
+      "zero": 655,
+      "worst": -8.6556,
+      "worstHourUTC": "2025-11-19T15:00:00+00:00"
+    },
+    "scaled": {
+      "orders": 1058,
+      "pf": 0.841,
+      "stressPF": 0.7429,
+      "net": -65.1776,
+      "dd": 89.9772,
+      "exposure": 926.75,
+      "positive": 158,
+      "negative": 195,
+      "zero": 655,
+      "worst": -11.0662,
+      "worstHourUTC": "2025-11-19T15:00:00+00:00"
+    },
+    "equal": {
+      "orders": 1058,
+      "pf": 0.8195,
+      "stressPF": 0.719,
+      "net": -70.9137,
+      "dd": 91.1002,
+      "exposure": 926.75,
+      "positive": 155,
+      "negative": 198,
+      "zero": 655,
+      "worst": -7.5819,
+      "worstHourUTC": "2025-11-19T15:00:00+00:00"
+    }
+  },
+  "weeks": [
+    {
+      "base": {
+        "orders": 158,
+        "pf": 0.5175,
+        "stressPF": 0.4515,
+        "net": -38.6754,
+        "dd": 43.8872,
+        "exposure": 158.0,
+        "positive": 20,
+        "negative": 45,
+        "zero": 103,
+        "worst": -6.1388,
+        "worstHourUTC": "2025-10-03T16:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 158,
+        "pf": 0.5776,
+        "stressPF": 0.5072,
+        "net": -29.5397,
+        "dd": 35.4397,
+        "exposure": 137.0,
+        "positive": 21,
+        "negative": 44,
+        "zero": 103,
+        "worst": -6.1388,
+        "worstHourUTC": "2025-10-03T16:00:00+00:00"
+      },
+      "equal": {
+        "orders": 158,
+        "pf": 0.5175,
+        "stressPF": 0.4515,
+        "net": -33.535,
+        "dd": 38.0541,
+        "exposure": 137.0,
+        "positive": 20,
+        "negative": 45,
+        "zero": 103,
+        "worst": -5.3228,
+        "worstHourUTC": "2025-10-03T16:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 333,
+        "pf": 0.742,
+        "stressPF": 0.6644,
+        "net": -45.0867,
+        "dd": 54.4693,
+        "exposure": 333.0,
+        "positive": 39,
+        "negative": 52,
+        "zero": 77,
+        "worst": -6.1,
+        "worstHourUTC": "2025-10-14T17:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 333,
+        "pf": 0.7679,
+        "stressPF": 0.6904,
+        "net": -38.2425,
+        "dd": 48.2026,
+        "exposure": 306.75,
+        "positive": 40,
+        "negative": 51,
+        "zero": 77,
+        "worst": -6.1,
+        "worstHourUTC": "2025-10-14T17:00:00+00:00"
+      },
+      "equal": {
+        "orders": 333,
+        "pf": 0.742,
+        "stressPF": 0.6644,
+        "net": -41.5326,
+        "dd": 50.1756,
+        "exposure": 306.75,
+        "positive": 39,
+        "negative": 52,
+        "zero": 77,
+        "worst": -5.6191,
+        "worstHourUTC": "2025-10-14T17:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 140,
+        "pf": 0.5638,
+        "stressPF": 0.5104,
+        "net": -40.1909,
+        "dd": 40.7899,
+        "exposure": 140.0,
+        "positive": 23,
+        "negative": 36,
+        "zero": 109,
+        "worst": -6.9525,
+        "worstHourUTC": "2025-10-15T09:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 140,
+        "pf": 0.5739,
+        "stressPF": 0.5215,
+        "net": -37.4733,
+        "dd": 38.4674,
+        "exposure": 129.5,
+        "positive": 23,
+        "negative": 36,
+        "zero": 109,
+        "worst": -6.8892,
+        "worstHourUTC": "2025-10-15T09:00:00+00:00"
+      },
+      "equal": {
+        "orders": 140,
+        "pf": 0.5638,
+        "stressPF": 0.5104,
+        "net": -37.1766,
+        "dd": 37.7306,
+        "exposure": 129.5,
+        "positive": 23,
+        "negative": 36,
+        "zero": 109,
+        "worst": -6.4311,
+        "worstHourUTC": "2025-10-15T09:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 116,
+        "pf": 0.7902,
+        "stressPF": 0.6775,
+        "net": -8.7701,
+        "dd": 12.6635,
+        "exposure": 116.0,
+        "positive": 22,
+        "negative": 31,
+        "zero": 115,
+        "worst": -6.2076,
+        "worstHourUTC": "2025-10-22T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 116,
+        "pf": 0.7869,
+        "stressPF": 0.6836,
+        "net": -8.31,
+        "dd": 12.0584,
+        "exposure": 98.75,
+        "positive": 22,
+        "negative": 31,
+        "zero": 115,
+        "worst": -6.2076,
+        "worstHourUTC": "2025-10-22T14:00:00+00:00"
+      },
+      "equal": {
+        "orders": 116,
+        "pf": 0.7902,
+        "stressPF": 0.6775,
+        "net": -7.4659,
+        "dd": 10.7804,
+        "exposure": 98.75,
+        "positive": 22,
+        "negative": 31,
+        "zero": 115,
+        "worst": -5.2845,
+        "worstHourUTC": "2025-10-22T14:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 181,
+        "pf": 0.5771,
+        "stressPF": 0.5127,
+        "net": -42.5467,
+        "dd": 60.7354,
+        "exposure": 181.0,
+        "positive": 24,
+        "negative": 45,
+        "zero": 99,
+        "worst": -10.7505,
+        "worstHourUTC": "2025-11-03T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 181,
+        "pf": 0.5895,
+        "stressPF": 0.5257,
+        "net": -38.1577,
+        "dd": 57.4096,
+        "exposure": 162.25,
+        "positive": 26,
+        "negative": 43,
+        "zero": 99,
+        "worst": -9.0816,
+        "worstHourUTC": "2025-11-03T15:00:00+00:00"
+      },
+      "equal": {
+        "orders": 181,
+        "pf": 0.5771,
+        "stressPF": 0.5127,
+        "net": -38.1393,
+        "dd": 54.4437,
+        "exposure": 162.25,
+        "positive": 24,
+        "negative": 45,
+        "zero": 99,
+        "worst": -9.6369,
+        "worstHourUTC": "2025-11-03T15:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 329,
+        "pf": 0.8119,
+        "stressPF": 0.726,
+        "net": -30.7781,
+        "dd": 39.9339,
+        "exposure": 329.0,
+        "positive": 46,
+        "negative": 58,
+        "zero": 64,
+        "worst": -8.109,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 329,
+        "pf": 0.8416,
+        "stressPF": 0.7582,
+        "net": -23.6751,
+        "dd": 31.9544,
+        "exposure": 284.75,
+        "positive": 46,
+        "negative": 58,
+        "zero": 64,
+        "worst": -8.109,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      },
+      "equal": {
+        "orders": 329,
+        "pf": 0.8119,
+        "stressPF": 0.726,
+        "net": -26.6385,
+        "dd": 34.5629,
+        "exposure": 284.75,
+        "positive": 46,
+        "negative": 58,
+        "zero": 64,
+        "worst": -7.0184,
+        "worstHourUTC": "2025-11-11T01:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 299,
+        "pf": 0.8304,
+        "stressPF": 0.7515,
+        "net": -27.854,
+        "dd": 42.9719,
+        "exposure": 299.0,
+        "positive": 43,
+        "negative": 49,
+        "zero": 76,
+        "worst": -7.7197,
+        "worstHourUTC": "2025-11-18T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 299,
+        "pf": 0.8796,
+        "stressPF": 0.8009,
+        "net": -17.4772,
+        "dd": 34.4147,
+        "exposure": 254.75,
+        "positive": 45,
+        "negative": 47,
+        "zero": 76,
+        "worst": -5.9701,
+        "worstHourUTC": "2025-11-14T12:00:00+00:00"
+      },
+      "equal": {
+        "orders": 299,
+        "pf": 0.8304,
+        "stressPF": 0.7515,
+        "net": -23.7318,
+        "dd": 36.6123,
+        "exposure": 254.75,
+        "positive": 43,
+        "negative": 49,
+        "zero": 76,
+        "worst": -6.5773,
+        "worstHourUTC": "2025-11-18T15:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 230,
+        "pf": 0.7031,
+        "stressPF": 0.6222,
+        "net": -33.6161,
+        "dd": 39.1218,
+        "exposure": 230.0,
+        "positive": 25,
+        "negative": 45,
+        "zero": 98,
+        "worst": -8.6556,
+        "worstHourUTC": "2025-11-19T15:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 230,
+        "pf": 0.6938,
+        "stressPF": 0.6176,
+        "net": -32.1908,
+        "dd": 36.93,
+        "exposure": 202.25,
+        "positive": 25,
+        "negative": 45,
+        "zero": 98,
+        "worst": -11.0662,
+        "worstHourUTC": "2025-11-19T15:00:00+00:00"
+      },
+      "equal": {
+        "orders": 230,
+        "pf": 0.7031,
+        "stressPF": 0.6222,
+        "net": -29.5603,
+        "dd": 34.4017,
+        "exposure": 202.25,
+        "positive": 25,
+        "negative": 45,
+        "zero": 98,
+        "worst": -7.6113,
+        "worstHourUTC": "2025-11-19T15:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 156,
+        "pf": 0.8047,
+        "stressPF": 0.6913,
+        "net": -11.1872,
+        "dd": 15.5603,
+        "exposure": 156.0,
+        "positive": 20,
+        "negative": 31,
+        "zero": 117,
+        "worst": -5.506,
+        "worstHourUTC": "2025-11-26T17:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 156,
+        "pf": 0.8322,
+        "stressPF": 0.7209,
+        "net": -8.8314,
+        "dd": 12.8292,
+        "exposure": 137.25,
+        "positive": 21,
+        "negative": 30,
+        "zero": 117,
+        "worst": -4.0447,
+        "worstHourUTC": "2025-11-26T17:00:00+00:00"
+      },
+      "equal": {
+        "orders": 156,
+        "pf": 0.8047,
+        "stressPF": 0.6913,
+        "net": -9.8426,
+        "dd": 13.69,
+        "exposure": 137.25,
+        "positive": 20,
+        "negative": 31,
+        "zero": 117,
+        "worst": -4.8442,
+        "worstHourUTC": "2025-11-26T17:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 183,
+        "pf": 0.8751,
+        "stressPF": 0.7443,
+        "net": -7.5541,
+        "dd": 21.4745,
+        "exposure": 183.0,
+        "positive": 33,
+        "negative": 37,
+        "zero": 98,
+        "worst": -5.7642,
+        "worstHourUTC": "2025-12-03T14:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 183,
+        "pf": 0.855,
+        "stressPF": 0.7358,
+        "net": -8.2617,
+        "dd": 20.0684,
+        "exposure": 157.5,
+        "positive": 33,
+        "negative": 37,
+        "zero": 98,
+        "worst": -4.8946,
+        "worstHourUTC": "2025-12-03T14:00:00+00:00"
+      },
+      "equal": {
+        "orders": 183,
+        "pf": 0.8751,
+        "stressPF": 0.7443,
+        "net": -6.5015,
+        "dd": 18.4821,
+        "exposure": 157.5,
+        "positive": 33,
+        "negative": 37,
+        "zero": 98,
+        "worst": -4.961,
+        "worstHourUTC": "2025-12-03T14:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 116,
+        "pf": 0.9603,
+        "stressPF": 0.7977,
+        "net": -1.2825,
+        "dd": 9.2636,
+        "exposure": 116.0,
+        "positive": 18,
+        "negative": 23,
+        "zero": 127,
+        "worst": -3.4933,
+        "worstHourUTC": "2025-12-10T20:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 116,
+        "pf": 0.9973,
+        "stressPF": 0.8338,
+        "net": -0.0814,
+        "dd": 8.1073,
+        "exposure": 107.0,
+        "positive": 18,
+        "negative": 23,
+        "zero": 127,
+        "worst": -3.4933,
+        "worstHourUTC": "2025-12-10T20:00:00+00:00"
+      },
+      "equal": {
+        "orders": 116,
+        "pf": 0.9603,
+        "stressPF": 0.7977,
+        "net": -1.183,
+        "dd": 8.5449,
+        "exposure": 107.0,
+        "positive": 18,
+        "negative": 23,
+        "zero": 127,
+        "worst": -3.2222,
+        "worstHourUTC": "2025-12-10T20:00:00+00:00"
+      }
+    },
+    {
+      "base": {
+        "orders": 74,
+        "pf": 1.0255,
+        "stressPF": 0.8615,
+        "net": 0.5373,
+        "dd": 6.047,
+        "exposure": 74.0,
+        "positive": 16,
+        "negative": 13,
+        "zero": 139,
+        "worst": -4.4333,
+        "worstHourUTC": "2025-12-18T18:00:00+00:00"
+      },
+      "scaled": {
+        "orders": 74,
+        "pf": 1.0847,
+        "stressPF": 0.9185,
+        "net": 1.665,
+        "dd": 4.7636,
+        "exposure": 68.0,
+        "positive": 16,
+        "negative": 13,
+        "zero": 139,
+        "worst": -3.959,
+        "worstHourUTC": "2025-12-18T18:00:00+00:00"
+      },
+      "equal": {
+        "orders": 74,
+        "pf": 1.0255,
+        "stressPF": 0.8615,
+        "net": 0.4937,
+        "dd": 5.5567,
+        "exposure": 68.0,
+        "positive": 16,
+        "negative": 13,
+        "zero": 139,
+        "worst": -4.0739,
+        "worstHourUTC": "2025-12-18T18:00:00+00:00"
+      }
+    }
+  ]
+}

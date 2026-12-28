@@ -71,7 +71,7 @@ test('multiple entries, duplicate partials, rejected overfill and mirrored long/
 })
 
 test('Exec intent and observed venue closes are independent and idempotent', () => {
-  const engine = new ExecutionMirror({ check: 'last8', sizing: 'unit' })
+  const engine = new ExecutionMirror({coreResults:false, check: 'last8', sizing: 'unit' })
   const enter = id => engine.admit({ id, meta, volume: 2, validated: true, floor: 1.1 })
   for (let i = 1; i <= 8; i++) {
     assert.equal(enter(i), null)
@@ -106,7 +106,7 @@ import { ExecutionPipeline } from './execution.mjs'
 import { batch } from './batch.mjs'
 test('live-compatible streaming Edge agrees with the independent replay at every stage', () => {
   const edge = { minSamples: 12, minPf: 1.1 }
-  const engine = new ExecutionPipeline({ check: 'reference', sizing: 'unit' }, edge)
+  const engine = new ExecutionPipeline({coreResults:false, check: 'reference', sizing: 'unit' }, edge)
   const tape = Array.from({ length: 52 }, (_, i) => [i, i, i % 11 === 0 ? -.01 : .003])
   const expected = batch(tape, [0, 0, 52], 0, 1.05, { edge, trace: true })
   const actual = []
@@ -128,7 +128,7 @@ test('live-compatible streaming Edge agrees with the independent replay at every
 
 import { createProcessor } from './pipeline.mjs'
 test('stream processor joins partial venue fills to the original intent after a shadow close', () => {
-  const processCycle = createProcessor({ check: 'reference', sizing: 'unit' })
+  const processCycle = createProcessor({coreResults:false, check: 'reference', sizing: 'unit' })
   for (let i = 1; i <= 48; i++) {
     const r = processCycle({ time: i, opens: [{ source: i, meta, floor: 1.05 }], closes: [{ source:i, net:.01 }] })
     assert.equal(r.tracked, 0)

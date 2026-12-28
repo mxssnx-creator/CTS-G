@@ -12,8 +12,22 @@ TRAINING_HOURS = 72
 REFIT_SECONDS = 8 * 3600
 DEFAULT_MIN_ADMITTED = 20
 RATIO_MIN, RATIO_MAX, RATIO_DEFAULT = 1, 10, 4
+STATIC_RATIO_DEFAULT = 3.0
 STAGE_INCREASE_DEFAULT = 1.0      # factor: every later stage raises the part above 1 by factor x 10 %
 DEFAULT_FALLBACKS = {"minimal": 1.24, "short": 1.42}
+
+
+def static_ratio(value) -> float:
+    """Static TP ladder, 1..10 on a 0.2 grid. Missing or invalid input uses 3."""
+    if isinstance(value, bool):
+        return STATIC_RATIO_DEFAULT
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return STATIC_RATIO_DEFAULT
+    if not math.isfinite(v):
+        return STATIC_RATIO_DEFAULT
+    return math.floor(min(10., max(1., v)) * 5 + .5 + 1e-9) / 5
 
 
 def ratio_of(value) -> int:

@@ -38,6 +38,9 @@ import traceback
 from array import array
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
+import io
+import zipfile
+import numpy as np
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,14 +55,75 @@ from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
 OVERLAY = os.path.join(PULSE, "overlay-bingx-x01.json")
 
 
+def report_grid(book,names,times):
+    """Align the three native simulators. Label partial-history fixture runs."""
+    origin=max(times[s][0] for s in names)
+    end=min(times[s][-1] for s in names)+60
+    full=book.history_bars()
+    def grid(n):
+        return list(map(float,range(((int(origin)+n*60+3599)//3600)*3600,
+                                    (int(end)//3600)*3600,3600)))
+    hours=grid(full)
+    if not hours:
+        hours=grid(book.lookback)
+        if not hours:
+            raise ValueError(f"No complete report hour after {book.lookback} history minutes")
+        print(f"WARNING: partial prehistory only. Full stage context requires {full} minutes.",file=sys.stderr)
+    return hours
+
+
+def market_names(data_dir: str, n_symbols: int) -> List[str]:
+    """List the sorted symbols in a JSON directory or compact NPZ ZIP archive."""
+    if zipfile.is_zipfile(data_dir):
+        with zipfile.ZipFile(data_dir) as source:
+            names = sorted(item[:-4] for item in source.namelist()
+                           if item.endswith("-USDT.npz") and not item.startswith("__"))
+    else:
+        names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))
+    return names[:n_symbols]
+
+
+def _validate_arrays(symbol, timestamps_ms, candles):
+    if (timestamps_ms.ndim != 1 or candles.shape != (len(timestamps_ms), 5) or not len(timestamps_ms)
+            or timestamps_ms[0] % 60000 or np.any(np.diff(timestamps_ms) != 60000)):
+        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+    o, h, low, c, volume = candles.T
+    if (not np.all(np.isfinite(candles)) or np.any(low <= 0) or np.any(volume < 0)
+            or np.any(h < np.maximum(o, c)) or np.any(low > np.minimum(o, c))):
+        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+
+
 def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
-    names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))[:n_symbols]
+    names = market_names(data_dir, n_symbols)
     bars, times = {}, {}
+    if zipfile.is_zipfile(data_dir):
+        with zipfile.ZipFile(data_dir) as source:
+            members = {item[:-4]: item for item in source.namelist()
+                       if item.endswith("-USDT.npz") and not item.startswith("__")}
+            for symbol in names:
+                try:
+                    with np.load(io.BytesIO(source.read(members[symbol])), allow_pickle=False) as saved:
+                        timestamps_ms = np.asarray(saved["t"], dtype=np.int64)
+                        candles = np.asarray(saved["a"], dtype=np.float64)
+                except (KeyError, ValueError, OSError) as exc:
+                    raise ValueError(f"{symbol}: invalid compact market member") from exc
+                _validate_arrays(symbol, timestamps_ms, candles)
+                times[symbol] = (timestamps_ms // 1000).tolist()
+                bars[symbol] = candles.tolist()
+        return names, bars, times
     for s in names:
         rows = json.load(open(os.path.join(data_dir, s + ".json")))
         rows.sort(key=lambda r: r[0])
-        times[s] = [int(r[0]) // 1000 for r in rows]
-        bars[s] = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
+        try:
+            timestamps_ms = np.asarray([r[0] for r in rows], dtype=np.int64)
+            candles = np.asarray([[r[1], r[2], r[3], r[4], r[5]] for r in rows], dtype=np.float64)
+        except (IndexError, TypeError, ValueError) as exc:
+            raise ValueError(f"{s}: invalid or discontinuous 1m history") from exc
+        _validate_arrays(s, timestamps_ms, candles)
+        times[s] = (timestamps_ms // 1000).tolist()
+        bars[s] = candles.tolist()
+        from market_store import attach_ticks
+        attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
     return names, bars, times
 
 
@@ -67,14 +131,16 @@ def replay_overlay():
     """Resolve immutable replay fee evidence through Pulse's own fee model."""
     from fee_policy import cost_policy
     from execution_cost import FeeSchedule, fee_rate
-    ov = json.load(open(OVERLAY))
+    with open(OVERLAY) as f:
+        ov = json.load(f)
     patch = json.loads(os.environ.get("STAGE_OVERLAY_PATCH") or "{}")
     ov.update(patch)
     schedule = FeeSchedule()
     contracts, now = {}, 0
     snapshot_path = os.environ.get("STAGE_FEE_SNAPSHOT")
     if snapshot_path:
-        snapshot = json.load(open(snapshot_path))
+        with open(snapshot_path) as f:
+            snapshot = json.load(f)
         now = float(snapshot["asOf"])
         contracts = {s: None for s in snapshot["selectedSymbols"]}
         for symbol, row in snapshot.get("symbols", {}).items():
@@ -248,10 +314,10 @@ def _symbol_job(args):
     cand_side = b._cand_by_side(cands, dirs)
     # the rest after a winning close (overlay pauseMode / pausePack): the engine's own plan, chosen only from earlier results
     plan = b._pause_plan(s, bars, float(t0), warm, len(bars), cfg, dirs, confs, cands, acc)
-    nsets = len(b.by_idx)
-    for n, st in enumerate(b.by_idx):
-        if n and n % 1000 == 0:
-            print(f"shadow {s} sets {n}/{nsets}", flush=True)
+    for st in b.by_idx:
+        if st.source_idx >= 0 and st.hold_bars == b.by_idx[st.source_idx].hold_bars:
+            out[st.idx] = out[st.source_idx]
+            continue
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
@@ -287,15 +353,27 @@ def build(names, bars, times, jobs: int):
         from pathlib import Path
         engine = {p.name: replay_cache.file_sha(p) for p in sorted(Path(PULSE).glob('*.py'))}
         assets = Path(PULSE).resolve().parents[1]/'shared/cts-indications'
-        identity = dict(input=hashlib.sha256(pickle.dumps((names,bars,times),protocol=5)).hexdigest(),
+        # Hash one market at a time. Avoid a full-universe pickle in memory.
+        hashes = {s:hashlib.sha256(pickle.dumps((bars[s],times[s]),protocol=5)).hexdigest() for s in names}
+        peers = se._ported_pack_sources(make_book().packs)
+        identity = dict(input=hashes,
                         settings=replay_overlay(),engine=engine,simulator=replay_cache.file_sha(__file__),
                         assets={str(p.relative_to(assets)):replay_cache.file_sha(p) for p in sorted(assets.rglob('*'))
                                 if p.is_file() and p.suffix in ('.ts','.json')})
+        if os.environ.get("STAGE_AUTO_PARTS")=="1":
+            identities={s:dict(identity,input=hashes if peers else {s:hashes[s]}) for s in names}
+            def part_path(s):
+                digest=hashlib.sha256(json.dumps(identities[s],sort_keys=True).encode()).hexdigest()
+                return os.path.join(checkpoints,digest+".pkl.gz")
+        else:
+            identities={s:identity for s in names}
+            def part_path(s):
+                return os.path.join(checkpoints,s+('.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS')=='1' else '.pkl'))
         os.makedirs(checkpoints,exist_ok=True)
         for symbol in names:
-            path=os.path.join(checkpoints,symbol+('.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS') == '1' else '.pkl'))
+            path=part_path(symbol)
             if os.path.isfile(path):
-                part = {symbol: replay_cache.load(path,identity)}
+                part = {symbol: replay_cache.load(path,identities[symbol])}
                 compact_shadow(part)
                 out[symbol] = part[symbol]
                 print(f"shadow checkpoint {len(out)}/{len(names)} {symbol}",flush=True)
@@ -322,8 +400,7 @@ def build(names, bars, times, jobs: int):
                 compact_shadow(part)
                 out[s] = part[s]
                 if checkpoints:
-                    suffix = '.pkl.gz' if os.environ.get('STAGE_CHECKPOINT_COMPRESS') == '1' else '.pkl'
-                    replay_cache.save(os.path.join(checkpoints,s+suffix),out[s],identity)
+                    replay_cache.save(part_path(s),out[s],identities[s])
                 print(f"shadow {len(out)}/{len(names)} {s}", flush=True)
                 submit_next()
     return out
@@ -370,6 +447,13 @@ class Tapes:
         self.by_set: Dict[int, Tuple[array, array, array]] = {}
         self.symbols_by_set: Dict[int, Tuple[str, ...]] = {}
         for st in book.by_idx:
+            src = getattr(st,"source_idx",-1)
+            if src >= 0 and all(shadow[s][3][st.idx] is shadow[s][3][src] for s in names):
+                # Raw observations are read-only. Policies, scores, decisions and
+                # subsequent settlements remain keyed by their own exact Set.
+                self.by_set[st.idx] = self.by_set[src]
+                self.symbols_by_set[st.idx] = self.symbols_by_set[src]
+                continue
             rows = []
             for s in names:
                 ent, ex, pp = shadow[s][3][st.idx]
@@ -473,7 +557,8 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     columns = source.by_set[st.idx]
     close, entry, gross = columns
     cache = tapes.__dict__.setdefault("_exec_grid_query", {})
-    grid = book.stage_grid
+    grid = book.grid_for(st)
+    policy = (grid, params, tapes.cf, book._evaluation_config)
     item = cache.get(st.idx)
     comparable = item and item.columns is columns and item.policy == policy and (item.streams or not streams)
     if comparable and item.now == now:
@@ -1061,45 +1146,23 @@ class AutoFloors:
             self.sets.append(((book.auto_step_bucket(st), st.side), list(tx), sig, pairs, st.id))
 
     def _apply_sl(self, book, now: float) -> None:
-        """slAutoRange in the simulator: SetBook._learn_step_sl_ranges on the same orders (base / Exit Sets without a fixed price stop, closed before the
-        evaluation window and inside the history the engine holds, one Set per distinct tape and SL ratio), learned every test hour. What an hour learned
-        stays with the tapes, so the gate pass, every verdict worker and the execution read one result."""
-        hour = int(now // 3600) * 3600.0
-        boundary, oldest = hour - book.lookback * se.BAR_S, hour - book.history_bars() * se.BAR_S
-        tapes = self.tapes
-        saved = tapes.__dict__.setdefault("_sl_by_hour", {})
-        key_now = (hour, boundary, oldest, book.sl_auto_min, book.sl_auto_tol)
-        learned = saved.get(key_now)
-        if learned is not None:
-            book.step_sl_auto = learned
+        """Stream only observations available before the evaluation window."""
+        hour=int(now//3600)*3600.
+        boundary=hour-book.lookback*se.BAR_S
+        earliest=hour-book.history_bars()*se.BAR_S
+        key=(hour,book.lookback,earliest,book.sl_auto_min,book.sl_auto_tol)
+        if getattr(self,"_sl_last",None)==key:
             return
-        if tapes.__dict__.get("_sl_sets") is None:
-            rows = []
+        def observations():
             for st in book.by_idx:
-                if st.kind == "trail" or st.price_sl_pct:
+                if st.kind=="trail" or getattr(st,"price_sl_pct",0):
                     continue
-                tx, te, pp = tapes.by_set[st.idx]
-                symbols = getattr(tapes, "symbols_by_set", {}).get(st.idx) or (f"unknown:{st.id}",) * len(tx)
-                sig = array("q", (hash(se.auto_evidence_key(t_, symbol, x_, e_, st.side)) for t_, e_, x_, symbol in zip(tx, te, pp, symbols)))
-                rows.append(((book.auto_step_bucket(st), st.side), round(float(st.sl_ratio), 4), tx, sig, array("d", (x - tapes.cf for x in pp))))
-            tapes._sl_sets = rows
-        by: Dict[Tuple[int, int], Dict[float, Any]] = {}
-        seen: set = set()
-        for key, ratio, tx, sig, nets in tapes._sl_sets:
-            first, cut = bisect.bisect_left(tx, oldest), bisect.bisect_left(tx, boundary)
-            if cut <= first:
-                continue
-            copy = (key[1], ratio, sig[first:cut].tobytes())
-            if copy in seen:
-                continue
-            seen.add(copy)
-            by.setdefault(key, {}).setdefault(ratio, array("d")).extend(nets[first:cut])
-        learned = {}
-        for key, by_ratio in by.items():
-            got = se.learn_sl_range(by_ratio, book.sl_auto_min, book.sl_auto_tol, totals=False)
-            if got:
-                learned[key] = (got["lo"], got["hi"])
-        saved[key_now] = book.step_sl_auto = learned
+                tx,_,pp=self.tapes.by_set[st.idx]
+                a=bisect.bisect_left(tx,earliest)
+                b=bisect.bisect_left(tx,boundary,a)
+                yield st,(pp[i]-self.tapes.cf for i in range(a,b))
+        book.step_sl_auto,book.step_sl_report=se.fit_sl_groups(book,observations())
+        self._sl_last=key
 
     def apply(self, book, now: float) -> bool:
         """Learn before the evaluation window, matching native replay; refresh hourly."""
@@ -1152,7 +1215,7 @@ class AutoFloors:
             if cut <= n_win:
                 continue
             if set_scope or (owned_packs and book.sets[sid].pack in owned_packs):
-                got_own = se.learn_step_floor([(p_, n_) for (t_, p_, n_) in pairs if t_ < boundary], book.pf_set_auto_min, book.pf_step_auto_tol,
+                got_own = se.learn_step_floor([(p_, n_) for (t_, p_, n_) in pairs if t_ < boundary], book.pf_set_auto_min, book.step_choice_tolerance(),
                                               book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
                 if got_own:
                     own[sid] = float(got_own["floor"])
@@ -1165,10 +1228,10 @@ class AutoFloors:
         sides = (1, -1) if getattr(book, "direction_split", False) else (0,)
         for side in sides:
             mine = {k: v for k, v in before.items() if k[1] == side}
-            pooled = se.learn_step_floor([x for v in mine.values() for x in v], book.pf_step_auto_min, book.pf_step_auto_tol, book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
+            pooled = se.learn_step_floor([x for v in mine.values() for x in v], book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
             lo, hi = int(round(se.STEP_PF_TP_MIN / se.TP_UNIT_PCT)), int(round(se.STEP_PF_TP_MAX / se.TP_UNIT_PCT))
             for bucket in range(lo, hi + 1):
-                got = se.learn_step_floor(mine.get((bucket, side), ()), book.pf_step_auto_min, book.pf_step_auto_tol, book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0)) or pooled
+                got = se.learn_step_floor(mine.get((bucket, side), ()), book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0)) or pooled
                 if got:
                     learned[(bucket, side)] = got["floor"]
         book.step_floor_auto = learned
@@ -1282,10 +1345,22 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     return pre, pre_times, hour_times
 
 
+def entry_match(ranked, pack, direction, sequence):
+    """Classify a signal attempt before group, Axis and portfolio checks."""
+    found = False
+    for lane, kinds in sequence:
+        for kind in kinds:
+            for _, candidate in ranked.get((pack, kind, lane), ()):
+                found = True
+                if candidate.side in (0, direction):
+                    return "matched"
+    return "wrong_side" if found else "no_rank"
+
+
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
             candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0,
-            verdict_checkpoint: str = "") -> List[Dict[str, Any]]:
+            verdict_checkpoint: str = "", entry_audit=None) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1515,6 +1590,10 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                         pack_ranks, _ = rank_at(entry_t, sets_by_pack.get(pack, ()))
                         ranked.update(pack_ranks)
                         ranked_packs.add(pack)
+                    if entry_audit is not None:
+                        stats = entry_audit.setdefault(str(int(h)), {}).setdefault(pack, {})
+                        match = entry_match(ranked, pack, d, sequences[pack])
+                        stats[match] = stats.get(match, 0) + 1
                     # SetBook.pick_any: the positive lane first, then Real Negative; per lane base and Exit Sets together, else trailing
                     pool, lane_pick = [], ""
                     vol_pick = 1.0
@@ -1585,6 +1664,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     break
                 else:
                     continue
+                if entry_audit is not None:
+                    stats["selected"] = stats.get("selected", 0) + 1
                 open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t)
     return executed
 
@@ -1684,9 +1765,7 @@ def main() -> int:
             pickle.dump(shadow, open(a.cache, "wb"))
     book = make_book()
     tapes = Tapes(book, names, times, shadow)
-    start = max(times[s][0] for s in names) + book.lookback * 60
-    end = min(times[s][-1] for s in names)
-    hours = [float(h) for h in range(int(start // 3600 + 1) * 3600, int(end), 3600)]
+    hours = report_grid(book,names,times)
     split = hours[len(hours) * 2 // 3]
     n_chk, bad = self_check(book, tapes, hours)
     print(f"symbols={len(names)} hours={len(hours)} dev<{time.strftime('%m-%d %H:%M', time.gmtime(split))}<=sealed "

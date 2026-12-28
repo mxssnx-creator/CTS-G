@@ -1,0 +1,110 @@
+{
+  "clock": 1798387500,
+  "profiles": {
+    "primary": 6668,
+    "activity": 6668,
+    "stable03": 6668
+  },
+  "stages": {
+    "base": {
+      "configured": 2980596,
+      "evaluated": 2980596,
+      "sampleFull": 2984,
+      "requestedSlots": 127972256,
+      "availableSlots": 6036263,
+      "maxUsable": 30,
+      "minMissing": 0,
+      "qualified": 634,
+      "negativeShort": 6,
+      "negativeLast": 3,
+      "samplePct": 0.1,
+      "orders": 9527,
+      "gain": 28.451199999999563,
+      "loss": 1.7345499999999963,
+      "pf": 16.4026,
+      "sets": 20004,
+      "validSets": 359,
+      "post": {
+        "orders": 2082,
+        "gain": 7.658099999999904,
+        "loss": 0.8883999999999961,
+        "pf": 8.6201
+      }
+    },
+    "main": {
+      "configured": 525218356,
+      "evaluated": 73850,
+      "sampleFull": 13092,
+      "requestedSlots": 1347452,
+      "availableSlots": 581209,
+      "maxUsable": 29,
+      "minMissing": 0,
+      "qualified": 3241,
+      "negativeShort": 2,
+      "negativeLast": 2,
+      "samplePct": 17.73,
+      "orders": 36021,
+      "gain": 46.59109999999953,
+      "loss": 1.6281999999999965,
+      "pf": 28.6151,
+      "sets": 359,
+      "validSets": 80,
+      "post": {
+        "orders": 411,
+        "gain": 0.9308999999999844,
+        "loss": 0.10824999999999978,
+        "pf": 8.5995
+      }
+    },
+    "real": {
+      "configured": 185397385396,
+      "evaluated": 1128233,
+      "sampleFull": 25094,
+      "requestedSlots": 29430188,
+      "availableSlots": 3990720,
+      "maxUsable": 17,
+      "minMissing": 0,
+      "qualified": 7560,
+      "negativeShort": 0,
+      "negativeLast": 0,
+      "samplePct": 2.22,
+      "orders": 56452,
+      "gain": 55.31999999999984,
+      "loss": 0.642899999999998,
+      "pf": 86.0476,
+      "sets": 80,
+      "validSets": 41,
+      "post": {
+        "orders": 176,
+        "gain": 0.2665999999999952,
+        "loss": 0.010399999999999953,
+        "pf": 25.6346
+      }
+    },
+    "exec": {
+      "configured": 16500366126676,
+      "evaluated": 670904,
+      "sampleFull": 15850,
+      "requestedSlots": 13590330,
+      "availableSlots": 1142418,
+      "maxUsable": 13,
+      "minMissing": 0,
+      "qualified": 4914,
+      "negativeShort": 0,
+      "negativeLast": 0,
+      "samplePct": 2.36,
+      "orders": 33014,
+      "gain": 29.754799999999957,
+      "loss": 0.010399999999999953,
+      "pf": 2861.0385,
+      "sets": 41,
+      "validSets": 14,
+      "post": {
+        "orders": 54,
+        "gain": 0.06259999999999905,
+        "loss": 0.0,
+        "pf": null
+      }
+    }
+  }
+}

@@ -305,11 +305,14 @@ def guard_after_close(cfg: BlockCfg, guard: Optional[Dict[str, Any]], executed_p
 # ---- relations --------------------------------------------------------------------------------------------------------------------------------------
 
 def relation_keys(cfg: BlockCfg, set_id: str, lane: str, side: str, symbol: str, pack: str, step: int) -> List[str]:
-    """Each relation is contained within the parent Set, lane and direction."""
+    """Each relation is contained within the parent Set, lane, symbol and direction."""
+    symbol = symbol.strip().upper()
+    if not symbol:
+        raise ValueError("Block requires a symbol")
     out = []
     for r in cfg.relations:
         if r == "symbol":
-            part = [r, symbol]
+            part = [r]
         elif r == "indication":
             part = [r, pack]
         elif r == "set":
@@ -318,7 +321,7 @@ def relation_keys(cfg: BlockCfg, set_id: str, lane: str, side: str, symbol: str,
             part = [r, pack, int(step)]
         else:
             continue
-        out.append(json.dumps([4, set_id, lane, side, cfg.policy, *part], separators=(",", ":")))
+        out.append(json.dumps([5, set_id, lane, side, cfg.policy, *part, symbol], separators=(",", ":")))
     return out
 
 
@@ -350,7 +353,7 @@ def update_count_lives(cfg: BlockCfg, book: Dict, base_net: float, add_parts: Di
             life["pause"] -= 1
         elif life["level"] > 0:
             life["net"] += own
-            if life["net"] >= 0:
+            if life["net"] > 1e-12:
                 life.update(level=0, net=0.0, pause=cfg.pause_steps)
         if life["level"] == 0 and life["pause"] == 0:
             lives.pop(count)
@@ -388,7 +391,7 @@ def life_after_close(cfg: BlockCfg, life: Dict[str, Any], parent_net: float, hig
     out["net"] = float(out.get("net", 0.0)) + parent_net
     if parent_net < 0 and highest_fired > int(out.get("level", 0)):
         out["level"] = int(highest_fired)
-    if out["net"] >= 0 and int(out.get("level", 0)) > 0:
+    if out["net"] > 1e-12 and int(out.get("level", 0)) > 0:
         out["level"] = 0
         out["net"] = 0.0
         out["pause"] = int(cfg.pause_steps)

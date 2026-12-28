@@ -35,6 +35,7 @@ from execution_cost import FeeSchedule, fill_fee, fee_rate, execution_result, ad
 from venue_fill_fees import remember_fee_leg, reconcile_position_fees
 from position_cost import row_net_pnl_pct
 from coord_engine import Coordinator
+from exec_core import ExecutedCore
 from relate_engine import RelateBook, MAX_STACK as RELATE_MAX_STACK
 from bingx_fast import FastBingX, ErrorLog
 from modules import resolve as resolve_modules, trailing_enabled
@@ -123,6 +124,18 @@ def symbol_rank_key(row: Dict[str, Any], sort: str) -> Tuple[float, float]:
     if s == "leverage":
         return (lev, -symbol_metric(row, "vol1h"))
     return (lev, -symbol_metric(row, s))
+
+
+DEFAULT_FORCED_SYMBOLS = ["XRP-USDT", "BCH-USDT", "SOL-USDT", "ZEC-USDT", "AAVE-USDT", "BTW-USDT", "SKYAI-USDT", "INJ-USDT", "SUI-USDT", "DOGE-USDT", "ETH-USDT", "WLD-USDT"]
+
+
+def prioritize_symbols(names, forced):
+    """Only listed and eligible contracts. An empty override disables pinning."""
+    if not isinstance(forced, list) or not forced:
+        return names
+    allowed = set(names)
+    pinned = [s.strip().upper() for s in forced if isinstance(s, str) and s.strip().upper() in allowed]
+    return list(dict.fromkeys(pinned + names))
 
 
 def bootstrap_symbols(names: Sequence[str], open_symbols: Sequence[str], cap: int) -> List[str]:
@@ -235,7 +248,7 @@ def set_kind_of(set_id: str) -> str:
 
 def side_of_set_id(set_id: str) -> int:
     """The trade direction a Set id names: "<pack>:L:1m:..." long (+1), "<pack>:S:1m:..." short (-1), a Set that trades both 0."""
-    m = re.match(r"^[^:]+:([LS]):1m:", str(set_id or ""))
+    m = re.match(r"^[^:]+:([LS]):(?:(?:activity|stable03):)?1m:", str(set_id or ""))
     return 0 if not m else (1 if m.group(1) == "L" else -1)
 
 
@@ -2531,23 +2544,9 @@ class Pulse:
             for s in SYMBOLS:
                 if s not in set(chosen):
                     chosen.append(s)
-        elif cap <= 0:
-            # every ranked name, plus any symbol that still has an open position: a position must keep being managed
-            chosen = list(names) + [s for s in open_syms if s not in set(names)]
         else:
-            chosen = []
-            seen = set()
-            for s in open_syms + names:
-                if s in seen:
-                    continue
-                seen.add(s)
-                chosen.append(s)
-                if len(chosen) >= cap and all(x in seen for x in open_syms):
-                    break
-            for s in open_syms:
-                if s not in seen:
-                    chosen.append(s)
-                    seen.add(s)
+            priority = prioritize_symbols(names, getattr(self, "forced_symbols", DEFAULT_FORCED_SYMBOLS))
+            chosen = bootstrap_symbols(priority, open_syms, cap)
         if not chosen:
             return
         old = list(SYMBOLS)
@@ -4548,6 +4547,10 @@ class Pulse:
             return
         if self.exec_stage_enabled() and not exec_lane_id:
             return
+        # The normal qualified parent can build evidence. Never use paper PF
+        # to authorize a higher size on a confirmed execution lane.
+        core_ok = not exec_lane_id or (hasattr(self, "executed_core") and
+            self.executed_core.verdict((chosen.id, exec_lane_id, sym, side))["qualified"])
         set_idx = -1
         trail_set_id = ""
         trail_idx = -1
@@ -4601,7 +4604,10 @@ class Pulse:
             vm = set_volume_mult(chosen, getattr(self, "volume_by_pack", {}), getattr(self, "volume_by_kind", {}), getattr(self, "volume_by_range", {}),
                                  getattr(self, "volume_by_pack_kind", {}))*relational_set_factor(getattr(self,"relational_volume_ratios",None),chosen,sym,"axis" if any(ax.enabled for ax in self.coord.axes.values()) else None)
             if exec_lane_id:
-                vm *= exec_axis_vol
+                vm *= exec_axis_vol if core_ok else min(1., exec_axis_vol)
+                if core_ok and any(ax.enabled for ax in self.coord.axes.values()):
+                    vm *= self.executed_core.axis_ratio((chosen.id, exec_lane_id, sym, side),
+                                                        getattr(self, "axis_recovery_ratio", 1.2))
             elif getattr(getattr(self.sets, "axis_sets", None), "enabled", False):
                 vm *= float(self.__dict__.get("axis_vol", {}).get((chosen.id, chosen_lane or "pos"), 1.0))   # the Axis Set's volume ratio to its base Set
             # Block v2 carry (blockCarry, off by default): a Set parent opens at V0 x (1 + the ratios up to the level its relation carries), never above the book
@@ -4609,7 +4615,7 @@ class Pulse:
             sb_ = getattr(self, "set_block", None)
             if not exec_set and sb_ is not None and self.block.enabled and self.strat_block and getattr(self, "block_cfg", None) is not None and self.block_cfg.carry:
                 bscale = sb_.entry_scale(exec_lane_id or chosen.id, lane, "LONG" if direction > 0 else "SHORT", sym, self.block)
-                if bscale > 1.0 + 1e-9:
+                if core_ok and bscale > 1.0 + 1e-9:
                     cap_b = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
                     if strict_budget is not None:
                         cap_b = min(cap_b, strict_budget)
@@ -4641,7 +4647,7 @@ class Pulse:
                 rel_ask, rel_why = (1.0, []) if exec_set else self.sets.relation_mult(chosen, lane)      # a mirrored order keeps the size Exec gave it
             except Exception:
                 rel_ask, rel_why = 1.0, []
-            if isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
+            if core_ok and isinstance(rel_ask, (int, float)) and not isinstance(rel_ask, bool) and math.isfinite(rel_ask) and rel_ask > 1.0 + 1e-9:
                 rel_ask = min(float(rel_ask), max(1.0, VOLUME_MULT_MAX / max(vm, 1e-9)))
                 n_ = self.__dict__.setdefault("exec_n", {})
                 n_["relationAsked"] = int(n_.get("relationAsked", 0)) + 1
@@ -4668,7 +4674,7 @@ class Pulse:
                     r_ask, rounds_why = rb_.ask(rounds_keys)
                 except Exception:
                     r_ask, rounds_why = 1.0, []
-                if isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
+                if core_ok and isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
                     r_ask = min(float(r_ask), max(1.0, VOLUME_MULT_MAX / max(vm * rel_mult, 1e-9)))
                     n_ = self.__dict__.setdefault("exec_n", {})
                     n_["roundsAsked"] = int(n_.get("roundsAsked", 0)) + 1
@@ -4711,10 +4717,13 @@ class Pulse:
             identity = {"config": exec_lane_id or chosen.id, "symbol": sym, "side": side,
                         "indication": str(chosen.pack) + ":" + str(chosen.tf),
                         "strategy": str(chosen.kind), "coordination": "Exec" if exec_lane_id else "Main-Real",
-                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane}
+                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane,
+                        "step": self.sets.step_bucket(chosen), "set": chosen.id}
             relate_receipt = relate.decide(identity, time.time(), sl_r, tp_r,
-                qualified=True, base=qty / relate_origin_qty)
+                qualified=True, base=qty / relate_origin_qty, core_qualified=bool(exec_lane_id and core_ok))
             requested = relate_origin_qty * relate_receipt["total"]
+            if not core_ok:
+                requested = min(qty, requested)
             cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))
             if strict_budget is not None:
                 cap_n = min(cap_n, strict_budget)
@@ -6079,6 +6088,7 @@ class Pulse:
         orders. The in-memory closed list keeps only the last 80; these totals do not."""
         self.exec_n: Dict[str, int] = {"set": 0, "exit": 0, "wins": 0, "losses": 0, "skipped": 0}
         self.exec_sets: Dict[str, int] = {}
+        self.executed_core = ExecutedCore()
         self.exec_scope: Dict[str, Dict[str, Any]] = {}
         self.exec_lift: Dict[str, float] = new_lift()
         self.group_exec: Dict[str, Deque[Tuple[float, float]]] = {}
@@ -6104,7 +6114,7 @@ class Pulse:
                         outcome = Closed(t, str(rec.get("symbol") or ""), str(rec.get("side") or ""),
                             0, 0, 0, pnl if pnl is not None else float("nan"), 0, str(rec.get("reason") or ""), 0,
                             set_id=str(rec.get("set_id") or rec.get("setId") or ""),
-                            exec_lane_id=str(rec.get("exec_lane_id") or ""),
+                            exec_lane_id=str(rec.get("exec_lane_id") or ""), client_id=cid,
                             filled_orders=max(0, int(rec.get("filled_orders") or 0)),
                             funding_usdt=number(rec.get("funding_usdt")) or 0.0,
                             pack=str(rec.get("pack") or ""), lane=str(rec.get("lane") or "pos"),
@@ -6156,6 +6166,8 @@ class Pulse:
             # The journal's pnl is fill PnL after commissions. A verified
             # position can also have a separate signed funding settlement.
             cash += funding
+            if hasattr(self, "executed_core"):
+                self.executed_core.close(rec, cash)
             row["reported_funding"] += funding
             row["cash_n"] += 1
             row["wins"] += int(cash > 0)
@@ -6279,6 +6291,7 @@ class Pulse:
         exec_scope = (scopes.get("stage:exec") or {}).get("executed", {})
         exec_totals = (self.__dict__.get("exec_scope") or {}).get("stage:exec") or {}
         return {
+            "coreResults": self.executed_core.report() if hasattr(self, "executed_core") else [],
             "groups": {"enabled": gate_on, "n": getattr(self.sets, "group_gate_n", 10), "pf": getattr(self.sets, "group_gate_pf", 1.0),
                        "hours": getattr(self.sets, "group_gate_hours", 12.0), "min": getattr(self.sets, "group_gate_min", 1),
                        "scopes": dict(list(group_rows.items())[:150])},
@@ -6478,7 +6491,7 @@ class Pulse:
         if ov.get("trailGivePct") is not None:
             TRAIL_GIVE = float(ov["trailGivePct"]) / 100.0 if float(ov["trailGivePct"]) > 0.02 else float(ov["trailGivePct"])
         if ov.get("timeStopS") is not None:
-            TIME_STOP_S = min(MAX_HOLD_S, max(30.0, float(ov["timeStopS"])))
+            TIME_STOP_S = min(MAX_HOLD_S, max(300.0, float(ov["timeStopS"])))
         else:
             TIME_STOP_S = MAX_HOLD_S
         if ov.get("scratchS"):
@@ -6525,7 +6538,9 @@ class Pulse:
         self.strat_general = bool(ov.get("stratGeneral", True))
         self.strat_dca = bool(ov.get("stratDca", ov.get("dcaEnabled", False)))
         self.symbol_sort = coerce_symbol_sort(ov.get("symbolSort") or ov.get("symbolsSort") or "vol1h")
+        self.axis_recovery_ratio = min(1.5, max(1., number(ov.get("axisRecoveryRatio", 1.2)) or 1.))
         self.symbols_dynamic = bool(ov.get("symbolsDynamic", True))
+        self.forced_symbols = ov.get("forcedSymbols", DEFAULT_FORCED_SYMBOLS)
         try:
             self.symbol_cap = max(0, int(ov.get("symbolCap") if ov.get("symbolCap") is not None else 0))
         except Exception:
@@ -6559,6 +6574,8 @@ class Pulse:
                 held = [getattr(p, "symbol", "") for p in self.open.values()]
                 # Before the first ticker response there is no ranked universe.
                 # Do not briefly launch an unbounded wildcard scan in that gap.
+                if self.symbols_dynamic:
+                    names = prioritize_symbols(names, self.forced_symbols)
                 SYMBOLS[:] = bootstrap_symbols(names, held, self.symbol_cap if self.symbols_dynamic else 0)
                 self.contracts.update(extra)
         elif cleaned:
@@ -6828,6 +6845,7 @@ class Pulse:
             "symbolsAll": bool(getattr(self, "overlay_wild", False)),
             "symbolsDynamic": bool(getattr(self, "symbols_dynamic", True)),
             "symbolSort": getattr(self, "symbol_sort", "vol1h"),
+            "forcedSymbols": getattr(self, "forced_symbols", DEFAULT_FORCED_SYMBOLS),
             "symbolCap": int(getattr(self, "symbol_cap", 0) or 0),
         }
 
@@ -9184,7 +9202,14 @@ class Pulse:
         all_names = list(dict.fromkeys(symbols if symbols is not None else SYMBOLS))
         refreshed: set[str] = set()
 
+        boundary = int(time.time()//60)*60000
+        use_store = isinstance(self.api,FastBingX) and getattr(self.api,"base","")=="https://open-api.bingx.com"
+
         def _gather(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
+            if use_store and batch:
+                from market_store import closed_page
+                with ThreadPoolExecutor(max_workers=min(4,len(batch))) as pool:
+                    return list(pool.map(lambda item: closed_page(self.api,*item,boundary),batch))
             if hasattr(self.api, "gather_public"):
                 replies = self.api.gather_public(batch, timeout=6.0)
                 # Large history pages can exceed the fast async client's

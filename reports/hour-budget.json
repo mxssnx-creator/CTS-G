@@ -1,0 +1,350 @@
+{
+  "Axis+Block": {
+    "tested": 140,
+    "eligible": 49,
+    "params": [
+      0,
+      4,
+      0.1
+    ],
+    "trainBase": [
+      {
+        "orders": 1000,
+        "exposure": 1205.0,
+        "positive": 275,
+        "negative": 233,
+        "zero": 500,
+        "net": -145.857999,
+        "dd": 152.592813,
+        "pf": 0.799803,
+        "bps": 0,
+        "worst": -24.141798
+      },
+      {
+        "orders": 1000,
+        "exposure": 1205.75,
+        "positive": 272,
+        "negative": 236,
+        "zero": 500,
+        "net": -207.097999,
+        "dd": 213.345313,
+        "pf": 0.726764,
+        "bps": 5,
+        "worst": -25.091798
+      }
+    ],
+    "train": [
+      {
+        "orders": 1000,
+        "exposure": 1079.131092,
+        "positive": 284,
+        "negative": 224,
+        "zero": 500,
+        "net": -124.989889,
+        "dd": 132.571973,
+        "pf": 0.809578,
+        "bps": 0,
+        "worst": -24.141798
+      },
+      {
+        "orders": 1000,
+        "exposure": 1079.958801,
+        "positive": 280,
+        "negative": 228,
+        "zero": 500,
+        "net": -177.419974,
+        "dd": 184.394899,
+        "pf": 0.739701,
+        "bps": 5,
+        "worst": -25.091798
+      }
+    ],
+    "laterBase": [
+      {
+        "orders": 1132,
+        "exposure": 1431.75,
+        "positive": 315,
+        "negative": 244,
+        "zero": 449,
+        "net": -1.309617,
+        "dd": 98.469815,
+        "pf": 0.998278,
+        "bps": 0,
+        "worst": -13.43004
+      },
+      {
+        "orders": 1132,
+        "exposure": 1432.5,
+        "positive": 312,
+        "negative": 247,
+        "zero": 449,
+        "net": -73.887117,
+        "dd": 126.653983,
+        "pf": 0.906847,
+        "bps": 5,
+        "worst": -14.03004
+      }
+    ],
+    "later": [
+      {
+        "orders": 1132,
+        "exposure": 1262.0619,
+        "positive": 324,
+        "negative": 235,
+        "zero": 449,
+        "net": -29.955838,
+        "dd": 95.184425,
+        "pf": 0.956249,
+        "bps": 0,
+        "worst": -13.43004
+      },
+      {
+        "orders": 1132,
+        "exposure": 1262.308007,
+        "positive": 321,
+        "negative": 238,
+        "zero": 449,
+        "net": -91.709493,
+        "dd": 126.846451,
+        "pf": 0.87122,
+        "bps": 5,
+        "worst": -14.03004
+      }
+    ],
+    "passed": false,
+    "pfPriority": {
+      "params": [
+        0,
+        1,
+        0.1
+      ],
+      "train": [
+        {
+          "orders": 1000,
+          "exposure": 1111.958503,
+          "positive": 280,
+          "negative": 228,
+          "zero": 500,
+          "net": -122.877207,
+          "dd": 130.739516,
+          "pf": 0.817747,
+          "bps": 0,
+          "worst": -24.141798
+        },
+        {
+          "orders": 1000,
+          "exposure": 1113.100833,
+          "positive": 277,
+          "negative": 231,
+          "zero": 500,
+          "net": -178.578936,
+          "dd": 185.79011,
+          "pf": 0.745363,
+          "bps": 5,
+          "worst": -25.091798
+        }
+      ],
+      "later": [
+        {
+          "orders": 1132,
+          "exposure": 1314.22371,
+          "positive": 318,
+          "negative": 241,
+          "zero": 449,
+          "net": -19.889049,
+          "dd": 98.727322,
+          "pf": 0.97209,
+          "bps": 0,
+          "worst": -13.43004
+        },
+        {
+          "orders": 1132,
+          "exposure": 1312.984148,
+          "positive": 315,
+          "negative": 244,
+          "zero": 449,
+          "net": -84.738824,
+          "dd": 123.976121,
+          "pf": 0.885593,
+          "bps": 5,
+          "worst": -14.03004
+        }
+      ],
+      "passed": false
+    }
+  },
+  "Relate": {
+    "tested": 140,
+    "eligible": 68,
+    "params": [
+      0,
+      4,
+      0.1
+    ],
+    "trainBase": [
+      {
+        "orders": 1359,
+        "exposure": 1388.5,
+        "positive": 315,
+        "negative": 302,
+        "zero": 391,
+        "net": -185.663916,
+        "dd": 195.263335,
+        "pf": 0.773346,
+        "bps": 0,
+        "worst": -20.038331
+      },
+      {
+        "orders": 1359,
+        "exposure": 1390.75,
+        "positive": 304,
+        "negative": 313,
+        "zero": 391,
+        "net": -256.759879,
+        "dd": 265.771798,
+        "pf": 0.700139,
+        "bps": 5,
+        "worst": -20.913331
+      }
+    ],
+    "train": [
+      {
+        "orders": 1359,
+        "exposure": 1214.368503,
+        "positive": 324,
+        "negative": 293,
+        "zero": 391,
+        "net": -160.758673,
+        "dd": 169.600657,
+        "pf": 0.776636,
+        "bps": 0,
+        "worst": -20.038331
+      },
+      {
+        "orders": 1359,
+        "exposure": 1224.305065,
+        "positive": 315,
+        "negative": 302,
+        "zero": 391,
+        "net": -221.791384,
+        "dd": 230.133709,
+        "pf": 0.706382,
+        "bps": 5,
+        "worst": -20.913331
+      }
+    ],
+    "laterBase": [
+      {
+        "orders": 1371,
+        "exposure": 1494.175,
+        "positive": 351,
+        "negative": 283,
+        "zero": 374,
+        "net": 20.027505,
+        "dd": 74.995843,
+        "pf": 1.025582,
+        "bps": 0,
+        "worst": -12.95
+      },
+      {
+        "orders": 1371,
+        "exposure": 1495.9,
+        "positive": 341,
+        "negative": 293,
+        "zero": 374,
+        "net": -54.615802,
+        "dd": 103.097521,
+        "pf": 0.933093,
+        "bps": 5,
+        "worst": -13.38
+      }
+    ],
+    "later": [
+      {
+        "orders": 1371,
+        "exposure": 1267.821139,
+        "positive": 364,
+        "negative": 270,
+        "zero": 374,
+        "net": -0.363798,
+        "dd": 73.416089,
+        "pf": 0.999462,
+        "bps": 0,
+        "worst": -10.5515
+      },
+      {
+        "orders": 1371,
+        "exposure": 1272.567853,
+        "positive": 355,
+        "negative": 279,
+        "zero": 374,
+        "net": -64.165496,
+        "dd": 100.41741,
+        "pf": 0.909136,
+        "bps": 5,
+        "worst": -10.923
+      }
+    ],
+    "passed": false,
+    "pfPriority": {
+      "params": [
+        30,
+        4,
+        0.1
+      ],
+      "train": [
+        {
+          "orders": 1359,
+          "exposure": 1303.266315,
+          "positive": 319,
+          "negative": 298,
+          "zero": 391,
+          "net": -165.07675,
+          "dd": 173.841499,
+          "pf": 0.784191,
+          "bps": 0,
+          "worst": -20.038331
+        },
+        {
+          "orders": 1359,
+          "exposure": 1309.990045,
+          "positive": 309,
+          "negative": 308,
+          "zero": 391,
+          "net": -227.240678,
+          "dd": 235.460768,
+          "pf": 0.715596,
+          "bps": 5,
+          "worst": -20.913331
+        }
+      ],
+      "later": [
+        {
+          "orders": 1371,
+          "exposure": 1358.430732,
+          "positive": 360,
+          "negative": 274,
+          "zero": 374,
+          "net": 4.536301,
+          "dd": 75.016023,
+          "pf": 1.006281,
+          "bps": 0,
+          "worst": -10.5515
+        },
+        {
+          "orders": 1371,
+          "exposure": 1362.706729,
+          "positive": 349,
+          "negative": 285,
+          "zero": 374,
+          "net": -65.470279,
+          "dd": 106.972204,
+          "pf": 0.913264,
+          "bps": 5,
+          "worst": -10.923
+        }
+      ],
+      "passed": false
+    }
+  }
+}
