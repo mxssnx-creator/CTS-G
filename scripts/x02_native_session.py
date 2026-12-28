@@ -405,7 +405,10 @@ def context_requirement(overlay):
     book = SetBook()
     book.load(overlay)
     count = book.history_bars()
-    if count > 72 * 60:
+    # 72 h of evidence. The Auto floor trains on exactly that (owner 2026-12-19) and also needs its one-hour margin and the indicator
+    # warm-up in front of it, so that fixed context is allowed on top; any longer lookback is still refused.
+    import auto_set_pf
+    if count > max(72 * 60, (auto_set_pf.TRAINING_HOURS + 1) * 60 + int(getattr(book, "warmup", 0))) or auto_set_pf.TRAINING_HOURS > 72:
         raise ValueError(f"test history requires {count} minutes including earlier stage context and warmup; exceeds 72 hours")
     return count
 
@@ -728,7 +731,7 @@ def main(argv=None):
     os.environ["PULSE_BASE"] = HOST
     sys.path.insert(0, str(ROOT / "server/pulse"))
     import pulse_trader as pt
-    if pt.CONN_SHORT != CONN or pt.IS_BYBIT or pt.BASE != HOST:
+    if pt.CONN_SHORT != CONN or pt.VENUE or pt.BASE != HOST:
         raise RuntimeError('native module does not match the fixed VST identity')
     relocate_runtime(pt, state, tag)
     pt.connection_field = lambda field: str(credentials.get(field, ""))

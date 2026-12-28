@@ -16,7 +16,7 @@ from common import PULSE, ROOT, Skip, git, overlay
 X01 = os.path.join(PULSE, "overlay-bingx-x01.json")
 X02 = os.path.join(PULSE, "overlay-bingx-x02.json")
 CONFIG_MODEL = os.path.join(ROOT, "src", "lib", "config-model.ts")
-PIN_WANT = "0c2783314c7b4d4d32a1e5e6298becfbc5f39070"
+PIN_WANT = "bc9a0a946e867479a636a5ba40e0770636009f8e"
 PIN_BASE = "b3a9ff3c60c72864ac5558f488d7e6991bb31d76"
 RESTORE_PATCH = os.path.join(ROOT, "restore", "pulse_trader.py.patch")
 
@@ -107,7 +107,9 @@ DESK_DEFAULT_EXCEPTIONS = {
     "targetNotional": "x01 runs the minimum order size (0.2, raised to the venue minimum); desk default 2.15",
     "sizePctOfBalance": "x01 runs the minimum order size (0 = fixed notional); desk default 1 % of the balance",
     "volumeFactor": "owner 2026-11-15: x01 runs the volume factor 0.15 (3 x the minimum; earlier 5.0, 1.0, 0.4); the desk default stays the minimum 0.05",
-    "minPfStepRatio": "owner 2026-11-04: x01 asks 1 + TP % x 0.1 (lower floors, more positions open); the shared desk default is 0.2",
+    "minPfStepRatio": "Compatibility mirror of staticMinimalPfRatio divided by 10",
+    "staticMinimalPfRatio": "TP step PF ladder, default 3",
+    "minPfRatio": "Auto PF vs admitted order count, default 4",
     "minPfStepAutoHigh": "owner 2026-11-04: x01 caps every TP step's floor at 1.15; the shared desk default is uncapped (2.0)",
     "minPfStepAuto": "owner 2026-11-04: x01 runs the manual per-step floors (1 + TP % x ratio), Auto PF off; the shared desk default keeps Auto on",
     "stratTrend": "owner 2026-11-04: signals on at x01 and x02 (trend + breakout packs); the shared desk default keeps the extra packs off",
@@ -611,7 +613,25 @@ def x01_watchdog_keeps_the_engine_running_once_and_backs_off():
     return ok, f"starts logged {starts}, backoff {'backing off' in out}, second instance {second!r}, forbidden words {bad}"
 
 
+def tests_of_the_trader_have_their_own_directory():
+    """Every scripts/test_*.py that imports the trader names a private runtime directory first; without one its log lines land in a live engine's log."""
+    bad, seen = [], 0
+    folder = os.path.join(ROOT, "scripts")
+    for name in sorted(os.listdir(folder)):
+        if not (name.startswith("test_") and name.endswith(".py")):
+            continue
+        text = open(os.path.join(folder, name), encoding="utf-8").read()
+        at = re.search(r"^[ \t]*(import pulse_trader|from pulse_trader)", text, re.M)
+        if at:
+            seen += 1
+            if "CTSG_RUNTIME_DIR" not in text[:at.start()]:
+                bad.append(name)
+    runner = "CTSG_RUNTIME_DIR" in open(os.path.join(folder, "run-all-tests.mjs"), encoding="utf-8").read()
+    return seen >= 10 and not bad and runner, f"{seen} tests import the trader, without a private directory: {bad}; the runner sets one: {runner}"
+
+
 CHECKS = [
+    ("logistics.tests-of-the-trader-have-their-own-directory", tests_of_the_trader_have_their_own_directory),
     ("logistics.ensure-x01-script-is-idempotent-and-starts-only-x01", ensure_x01_script_is_idempotent_and_starts_only_x01),
     ("logistics.x01-watchdog-keeps-the-engine-running-once-and-backs-off", x01_watchdog_keeps_the_engine_running_once_and_backs_off),
     ("logistics.startup-controls-fail-closed", startup_controls_fail_closed_and_respect_disabled_lanes),

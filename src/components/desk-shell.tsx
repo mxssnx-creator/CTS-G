@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Blocks, LayoutDashboard, LineChart, Pause, Play, Square, SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useConnection } from "@/components/connection-provider";
-import { postControl, type ConnType } from "@/lib/connections";
+import { CONNS, offeredConns, postControl, type ConnType } from "@/lib/connections";
 
 export function DeskShell({
   children,
@@ -41,12 +41,8 @@ export function DeskShell({
       ? "Closed tape, equity path, symbol and exit breakdown"
       : onSystem
         ? "Generic core · exchange / strategy / risk slots · extend without rewriting the loop"
-        : "Independent desks in parallel · pick Overall, Live or VST";
-  const types: { id: ConnType; label: string; hint: string }[] = [
-    { id: "overall", label: "Overall", hint: "all" },
-    { id: "live", label: "Live", hint: "USDT" },
-    { id: "vst", label: "VST demo", hint: "VST" },
-  ];
+        : "Independent desks in parallel · pick a connection";
+  const types = offeredConns(catalog, conn).map((id) => ({ ...CONNS[id], id }));
 
   return (
     <main
@@ -58,7 +54,7 @@ export function DeskShell({
       suppressHydrationWarning
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-7">
-        <div className="grid grid-cols-3 gap-1 rounded-radius border border-border bg-surface p-1" data-testid="conn-switch">
+        <div className={`grid gap-1 ${types.length > 3 ? "grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]" : "grid-cols-3"} rounded-radius border border-border bg-surface p-1`} data-testid="conn-switch">
           {types.map((t) => {
             const lane = catalog?.types.find((x) => x.type === t.id);
             const on = conn === t.id;
@@ -95,9 +91,7 @@ export function DeskShell({
             <p className="font-mono text-xs tracking-[0.22em] text-muted uppercase">
               {conn === "overall"
                 ? "All desks · independent · parallel"
-                : conn === "vst"
-                  ? "BingX X02 · Prod-VST demo"
-                  : "BingX X01 · live mainnet"}
+                : CONNS[conn].name}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
               {title}
@@ -141,8 +135,8 @@ function EngineControls({ conn, live, paused }: { conn: ConnType; live?: boolean
       );
       if (!ok) return;
     } else if (action === "stop") {
-      const who = conn === "vst" ? "VST demo" : "Live mainnet";
-      const ok = window.confirm(`Stop ${who}? Open positions stay on BingX — no flatten.`);
+      const who = CONNS[conn].name;
+      const ok = window.confirm(`Stop ${who}? Open positions stay on the exchange — no flatten.`);
       if (!ok) return;
     }
     setBusy((b) => ({ ...b, [action]: true }));

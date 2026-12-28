@@ -2,7 +2,7 @@
   "targetNotional": 2.15,
   "forcedSymbols": [],
   "axisRecoveryRatio": 1,
-  "autoMinimalPfFactor": 1,
+  "staticMinimalPfRatio": 2,
   "volumeFactor": 1,
   "sizePctOfBalance": 2,
   "strictSizeCap": true,
@@ -86,13 +86,16 @@
         "config",
         "symbol"
       ],
-      "lastN": 1000,
-      "minTrades": 120,
+      "lastN": 250,
+      "minTrades": 60,
       "trigger": "win",
       "maxLossRun": 0,
       "minPf": 1.1,
-      "maxStack": 2,
-      "maxSlRatio": 0.5
+      "maxStack": 8,
+      "maxSlRatio": 1.25,
+      "maxLossRun": 0,
+      "trigger": "loss",
+      "lossVolumeMultiplier": 2.5
     }
   ],
   "relationLanes": {
@@ -130,51 +133,51 @@
     "relations": [
       "step"
     ],
-    "maxMult": 4.0,
+    "maxMult": 4,
     "auto": true,
     "autoN": 30,
     "autoMin": 15,
-    "autoPf": 1.0,
-    "autoRatio": 1.0,
+    "autoPf": 1,
+    "autoRatio": 1,
     "counts": {
       "1": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 1,
         "step": true,
         "maxLevel": 3,
         "pause": 0
       },
       "2": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 1,
         "step": true,
         "maxLevel": 3,
         "pause": 0
       },
       "3": {
         "on": false,
-        "ratio": 0.0,
+        "ratio": 0,
         "step": false,
         "maxLevel": 1,
         "pause": 0
       },
       "4": {
         "on": false,
-        "ratio": 0.0,
+        "ratio": 0,
         "step": false,
         "maxLevel": 1,
         "pause": 0
       },
       "5": {
         "on": false,
-        "ratio": 0.0,
+        "ratio": 0,
         "step": false,
         "maxLevel": 1,
         "pause": 0
       },
       "6": {
         "on": false,
-        "ratio": 0.0,
+        "ratio": 0,
         "step": false,
         "maxLevel": 1,
         "pause": 0
@@ -242,11 +245,11 @@
   "tpCostRatio": 5,
   "slToTpRatio": 0.5,
   "slToTpAuto": true,
-  "slToTpRecalcN": 8,
-  "slToTpRecalcEvery": 8,
+  "slToTpRecalcN": 16,
+  "slToTpRecalcEvery": 16,
   "trailAuto": true,
-  "trailRecalcN": 8,
-  "trailRecalcEvery": 8,
+  "trailRecalcN": 16,
+  "trailRecalcEvery": 16,
   "trailArmMin": 0.3,
   "trailArmMax": 1.5,
   "trailGiveMin": 0.1,
@@ -336,7 +339,7 @@
     0.7,
     0.8,
     0.9,
-    1.0,
+    1,
     1.1,
     1.2,
     1.3,
@@ -346,7 +349,7 @@
     1.7,
     1.8,
     1.9,
-    2.0,
+    2,
     2.1,
     2.2
   ],
@@ -359,7 +362,7 @@
     0.7,
     0.8,
     0.9,
-    1.0,
+    1,
     1.1,
     1.2,
     1.3,
@@ -369,7 +372,7 @@
     1.7,
     1.8,
     1.9,
-    2.0,
+    2,
     2.1,
     2.2,
     2.3,
@@ -434,12 +437,31 @@
   "holdAuto": false,
   "holdAutoMax": 50,
   "holdAutoMin": 10,
+  "holdByRange": {},
+  "holdCandidatesByRange": {},
+  "holdAutoEvery": 0,
   "directionMode": "split",
+  "execAllSets": false,
+  "execEnd": {
+    "enabled": false,
+    "windows": [
+      20
+    ],
+    "pause": [
+      0
+    ],
+    "next": [
+      1
+    ]
+  },
   "minPfByStep": true,
   "minPfByRange": {
     "micro": 1.01
   },
-  "autoPfDefaultByRange": { "minimal": 1.24, "short": 1.42 },
+  "autoPfDefaultByRange": {
+    "minimal": 1.24,
+    "short": 1.42
+  },
   "rankByLane": true,
   "setScratchEnabled": false,
   "tpRanges": {
@@ -488,7 +510,7 @@
   "trailPickByPack": {},
   "minPfStepAuto": true,
   "minPfStepRatio": 0.2,
-  "minPfStepAutoN": 10,
+  "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
   "minPfStepAutoScope": "set",
   "minPfSetAutoMin": 20,
@@ -509,7 +531,7 @@
     45,
     60
   ],
-  "pauseAutoMax": 100,
+  "pauseAutoMax": 200,
   "pauseAutoMin": 30,
   "pausePack": {},
   "indicationConfigs": [],
@@ -614,11 +636,29 @@
   },
   "exitSets": false,
   "minPfAutoOrdersFactor": 0,
+  "minPfRatio": 0,
+  "minPfStageIncrease": 1,
+  "tpAddCost": 1,
+  "pauseScope": "pack",
+  "pauseLoss": "off",
+  "pauseLossFixedMin": 0,
   "tpStepMin": 0,
   "configGate": false,
   "configGateN": 5,
   "configGatePf": 1,
   "configGateHours": 24,
   "configGateMin": 1,
-  "gateRecovery": true
+  "gateRecovery": true,
+  "dcaAutoFracs": [
+    0.4
+  ],
+  "dcaAutoMult": 0.5,
+  "hourSets": {
+    "enabled": false
+  },
+  "trailOnClose": true,
+  "stageBlockPf": 1,
+  "maxDdtByStep": {},
+  "tpStepsOff": [],
+  "packSidesOff": []
 }

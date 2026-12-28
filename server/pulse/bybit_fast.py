@@ -26,7 +26,7 @@ Mapping (BingX call -> Bybit V5):
   trade/order/cancelReplace       -> POST /v5/order/amend (triggerPrice of the stop)
   trade/leverage GET / POST       -> GET /v5/position/list + instruments-info / POST /v5/position/set-leverage (both sides)
   trade/marginType POST           -> once: account margin mode REGULAR (cross); never repeated
-The position mode is hedge (switch-mode, mode 3): the trader's lanes hold a LONG and a SHORT of one symbol independently.
+The account must be in hedge mode: the trader's lanes hold a LONG and a SHORT of one symbol independently. The mode is read (positionSide/dual), never switched (owner, 2026-12-25).
 
 Bybit errors are returned with BingX-style words in `msg` where the trader reads them ("insufficient margin", "position not
 exist", "order not exist", "already exists", "trigger price", "exceeded ... limit", "order size", "rate limit"), with the
@@ -86,6 +86,9 @@ P_BATCH = "/openApi/swap/v2/trade/batchOrders"
 P_REPLACE = "/openApi/swap/v2/trade/order/cancelReplace"
 P_LEV = "/openApi/swap/v2/trade/leverage"
 P_MARGIN = "/openApi/swap/v2/trade/marginType"
+P_DEPTH = "/openApi/swap/v2/quote/depth"
+P_DUAL = "/openApi/swap/v1/positionSide/dual"
+P_INCOME = "/openApi/swap/v2/user/income"
 
 INTERVALS = {"1m": "1", "3m": "3", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240",
              "6h": "360", "12h": "720", "1d": "D", "1w": "W", "1M": "M"}
@@ -336,6 +339,8 @@ ORDER_PATHS = ("/v5/order/create", "/v5/order/create-batch", "/v5/order/cancel",
 
 class FastBybit:
     commission_scope = 'symbol'
+    TRAIL_BATCH = 5                 # stops one create-batch request moves together
+    ENTRY_BATCH = 5                 # orders of one candle one create-batch request opens together
     def __init__(self, key: str, secret: str, err: ErrorLog, base: str = BASE, ws_url: str = WS_URL,
                  public_base: str = "", transport: Optional[Transport] = None, hedge: bool = True,
                  trigger_by: str = "MarkPrice", sleep: Optional[Callable[[float], None]] = None,
@@ -366,7 +371,6 @@ class FastBybit:
         self._time_offset = 0
         self._ts_lock = threading.Lock()
         self._last_ts = 0
-        self._mode_done = False
         self._margin_done = False
         self.fail_streak = 0
         self.fail_ts = 0.0
@@ -611,18 +615,32 @@ class FastBybit:
 
     # -- account setup -------------------------------------------------------------------------------------------------
 
-    def _setup_account(self) -> None:
-        """Hedge position mode for every USDT perpetual, once the venue has answered (an 'already set' reply, retCode 110025,
-        counts). A rate limit, a transport error or a cooling gate does not mark it done: the next order asks again."""
-        if self._mode_done or not self.hedge:
-            return
-        env = self.call("setup", "POST", "/v5/position/switch-mode", {"category": CATEGORY, "coin": SETTLE, "mode": 3})
-        cls = env.get("_class")
-        if self.ok(env) or cls in ("unchanged",):
-            self._mode_done = True
-        elif not env.get("_cooled") and cls not in ("rate", "ip-ban", "transient", "time"):
-            self._mode_done = True                       # a definite refusal (open positions, unsupported account): do not nag
-            self.err.write("setup", msg=f"hedge mode: {env.get('retCode')} {str(env.get('retMsg'))[:120]}")
+    def _dual(self) -> Dict[str, Any]:
+        """Hedge or one-way: a position list asked for one symbol always has its rows, two (positionIdx 1 and 2) in hedge mode and one (0) in one-way mode."""
+        env = self.call(P_DUAL, "GET", "/v5/position/list", {"category": CATEGORY, "symbol": "BTC" + SETTLE}, retries=1)
+        if not self.ok(env):
+            return self.fail(env)
+        modes = {int(fnum(p.get("positionIdx"))) for p in (env.get("result") or {}).get("list") or []}
+        return {"code": 0, "data": {"dualSidePosition": "" if not modes else "false" if 0 in modes else "true"}}
+
+    def _income(self, extra: Dict[str, Any]) -> Dict[str, Any]:
+        """What moved the wallet by trading: `change` of a trade is its profit less its fee, of a settlement the funding. Transfers are left out, so the trader sees them as what is left over."""
+        rows: List[Dict[str, Any]] = []
+        cursor = ""
+        for _ in range(20):
+            env = self.call(P_INCOME, "GET", "/v5/account/transaction-log", {"accountType": "UNIFIED", "category": CATEGORY, "currency": SETTLE, "startTime": extra.get("startTime"), "endTime": extra.get("endTime"),
+                                                                             "limit": 50, "cursor": cursor or None}, retries=1)
+            if not self.ok(env):
+                return self.fail(env)
+            res = env.get("result") or {}
+            for r in res.get("list") or []:
+                kind = {"SETTLEMENT": "FUNDING_FEE", "TRADE": "REALIZED_PNL", "LIQUIDATION": "REALIZED_PNL", "ADL": "REALIZED_PNL", "DELIVERY": "REALIZED_PNL"}.get(str(r.get("type")))
+                if kind:
+                    rows.append({"symbol": to_bx(r.get("symbol")), "incomeType": kind, "income": str(r.get("change") or "0"), "time": int(fnum(r.get("transactionTime")))})
+            cursor = str(res.get("nextPageCursor") or "")
+            if not cursor:
+                return {"code": 0, "data": rows}
+        return {"code": 80001, "msg": "income list longer than 1,000 rows"}      # a part of it would read as a transfer
 
     def _pos_idx(self, position_side: str) -> int:
         if not self.hedge:
@@ -822,6 +840,8 @@ class FastBybit:
                 "lowPrice": str(t.get("lowPrice24h") or "0"),
                 "bidPrice": str(t.get("bid1Price") or "0"),
                 "askPrice": str(t.get("ask1Price") or "0"),
+                "bidQty": str(t.get("bid1Size") or "0"),
+                "askQty": str(t.get("ask1Size") or "0"),
             })
         return {"code": 0, "data": out}
 
@@ -873,9 +893,12 @@ class FastBybit:
 
     def _order_get(self, extra: Dict[str, Any]) -> Dict[str, Any]:
         sym, oid = str(extra.get("symbol") or ""), str(extra.get("orderId") or "")
-        row = self._find_order(P_ORDER, sym, oid)
+        cid = str(extra.get("clientOrderID") or extra.get("clientOrderId") or "")
+        if not oid and not cid:
+            return {"code": -1, "msg": "an order is asked for by its id or its client id", "error": True}
+        row = self._find_order(P_ORDER, sym, oid, cid)
         if row is None:
-            return {"code": 80016, "msg": f"order not exist (bybit {oid})"}
+            return {"code": 80016, "msg": f"order not exist (bybit {oid or cid})"}
         return {"code": 0, "data": {"order": self._bx_order(row)}}
 
     def _find_order(self, path: str, symbol: str, order_id: str, link_id: str = "") -> Optional[Dict[str, Any]]:
@@ -948,7 +971,6 @@ class FastBybit:
         return {"code": 0, "data": {"maxLongLeverage": mx, "maxShortLeverage": mx, "longLeverage": long_l, "shortLeverage": short_l}}
 
     def _leverage_set(self, extra: Dict[str, Any]) -> Dict[str, Any]:
-        self._setup_account()
         lev = str(int(fnum(extra.get("leverage"), 1)))
         env = self.call(P_LEV, "POST", "/v5/position/set-leverage",
                         {"category": CATEGORY, "symbol": to_by(extra.get("symbol")), "buyLeverage": lev, "sellLeverage": lev}, retries=1)
@@ -1023,7 +1045,6 @@ class FastBybit:
         return RETRY_PAUSE_S
 
     def _order_post(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        self._setup_account()
         req = self.order_request(body)
         env = self._create(req)
         if not self.ok(env):
@@ -1122,7 +1143,6 @@ class FastBybit:
         has one row per order, in order, whether or not others in the same call failed."""
         if not orders:
             return {"code": 0, "data": {"orders": []}}
-        self._setup_account()
         reqs = []
         for o in orders:
             r = self.order_request(o)
@@ -1136,7 +1156,7 @@ class FastBybit:
                                    "clientOrderID": r["orderLinkId"] or str(o.get("clientOrderID") or "")}
             if r["ok"]:
                 row.update({"code": 0, "orderId": r["orderId"], "msg": ""})
-            else:
+            elif r["cls"] != "transient":                      # a transient failure is no answer: without a code the trader asks for the order by its client id
                 row.update({"code": r["code"], "msg": r["msg"], "orderId": ""})
                 if r.get("cooled"):
                     row["cooled"] = True
@@ -1145,7 +1165,12 @@ class FastBybit:
             return {"code": 101209, "msg": "cooling", "error": True, "cooled": True, "data": {"orders": rows}}
         return {"code": 0, "data": {"orders": rows}}
 
-    def batch_cancel(self, orders: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def batch_cancel(self, symbol: str, order_ids: List[str]) -> set:
+        """The ids that are certainly cancelled. One that is not there any more is left out: it may have filled, which the trader checks."""
+        rows = self._run_batch("/v5/order/cancel-batch", [{"symbol": to_by(symbol), "orderId": str(x)} for x in order_ids], P_ORDER)
+        return {str(x) for x, r in zip(order_ids, rows) if r["ok"]}
+
+    def cancel_orders(self, orders: List[Dict[str, Any]]) -> Dict[str, Any]:
         """orders: [{"symbol": "BTC-USDT", "orderId": "..."}]. One row each: an order that is already gone counts as cancelled."""
         if not orders:
             return {"code": 0, "data": {"orders": []}}
@@ -1207,6 +1232,10 @@ class FastBybit:
                         "makerCommissionRate": row.get("makerFeeRate")}}}
             if path in (P_BAL3, P_BAL2):
                 return self._balance(path)
+            if path == P_DUAL:
+                return self._dual()
+            if path == P_INCOME:
+                return self._income(extra)
             if path == P_POS:
                 return self._positions(path)
             if path == P_OPEN:
@@ -1257,6 +1286,10 @@ class FastBybit:
             return self._tickers(extra)
         if path in (P_KL2, P_KL3):
             return self._klines(path, extra)
+        if path == P_DEPTH:
+            env = self.call(path, "GET", "/v5/market/orderbook", {"category": CATEGORY, "symbol": to_by(extra.get("symbol")), "limit": min(500, max(1, int(fnum(extra.get("limit"), 100))))}, signed=False, retries=1)
+            book = env.get("result") or {}
+            return {"code": 0, "data": {"bids": book.get("b") or [], "asks": book.get("a") or []}} if self.ok(env) else self.fail(env)
         if path == P_CONTRACTS:
             return {"code": 0, "data": list(self.load_instruments().values())}
         return {"code": -1, "msg": f"bybit: unsupported public call {path}", "error": True}

@@ -10,6 +10,7 @@ from indication_extra import known,INDICATORS
 from relational_volume import factor,set_factor
 class Ported(unittest.TestCase):
  def test_pending_completed_bar_is_retried_without_waiting_for_next_minute(self):
+  import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
   import pulse_trader as pt
   pulse=pt.Pulse.__new__(pt.Pulse);pulse.open={};pulse._scope_choice=lambda *a,**k:(object(),'pos','')
   minute=1_700_000_040.0//60*60;bar=minute-60;pending=[True];calls=[]

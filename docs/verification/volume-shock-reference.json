@@ -1,0 +1,169 @@
+{
+ "symbols": [
+  "10000SATS-USDT",
+  "1000BONK-USDT",
+  "1000PEPE-USDT",
+  "1INCH-USDT",
+  "AAVE-USDT",
+  "ADA-USDT",
+  "APE-USDT",
+  "APT-USDT",
+  "ARB-USDT",
+  "ATH-USDT",
+  "ATOM-USDT",
+  "AUCTION-USDT",
+  "AVAX-USDT",
+  "BANANA-USDT",
+  "BCH-USDT",
+  "BLUR-USDT",
+  "BNB-USDT",
+  "BOME-USDT",
+  "BTC-USDT",
+  "BTW-USDT",
+  "CFX-USDT",
+  "CLO-USDT",
+  "COMP-USDT",
+  "CRV-USDT",
+  "DIA-USDT",
+  "DOGE-USDT",
+  "DOT-USDT",
+  "DYDX-USDT",
+  "DYM-USDT",
+  "ENA-USDT",
+  "ENS-USDT",
+  "ETC-USDT",
+  "ETH-USDT",
+  "ETHFI-USDT",
+  "FIL-USDT",
+  "FLOKI-USDT",
+  "GALA-USDT",
+  "HOME-USDT",
+  "HYPE-USDT",
+  "ICP-USDT",
+  "IMX-USDT",
+  "INJ-USDT",
+  "JASMY-USDT",
+  "JTO-USDT",
+  "JUP-USDT",
+  "KAS-USDT",
+  "LDO-USDT",
+  "LINK-USDT",
+  "LTC-USDT",
+  "MEW-USDT",
+  "NEAR-USDT",
+  "NOT-USDT",
+  "ONDO-USDT",
+  "OP-USDT",
+  "ORDI-USDT",
+  "PENDLE-USDT",
+  "PEOPLE-USDT",
+  "PUMP-USDT",
+  "RENDER-USDT",
+  "RUNE-USDT",
+  "SEI-USDT",
+  "SKYAI-USDT",
+  "SOL-USDT",
+  "STRK-USDT",
+  "STX-USDT",
+  "SUI-USDT",
+  "TAO-USDT",
+  "TIA-USDT",
+  "TRB-USDT",
+  "TRX-USDT",
+  "TURBO-USDT",
+  "UNI-USDT",
+  "VVV-USDT",
+  "WIF-USDT",
+  "WLD-USDT",
+  "XAUT-USDT",
+  "XRP-USDT",
+  "ZEC-USDT",
+  "ZIL-USDT",
+  "ZRO-USDT"
+ ],
+ "data": "155b03ac0d7a9f990c199d98dbd7b0da089af1f76d5c029d7ec7e0dda89df0a0",
+ "firstHour": 481495,
+ "lastHour": 499477,
+ "config": {
+  "target": false
+ },
+ "sets": 416,
+ "stages": [
+  {
+   "stage": "base",
+   "sets": 416,
+   "orders": 141802,
+   "pf": 1.415,
+   "passing": 129,
+   "lanes": [
+    "last 30 PF < 1"
+   ]
+  },
+  {
+   "stage": "main",
+   "sets": 402,
+   "orders": 65842,
+   "pf": 1.614,
+   "passing": 46,
+   "lanes": [
+    "last 15 PF < 1"
+   ]
+  },
+  {
+   "stage": "real",
+   "sets": 321,
+   "orders": 35048,
+   "pf": 1.823,
+   "passing": 21,
+   "lanes": [
+    "last 15 PF < 1"
+   ]
+  },
+  {
+   "stage": "exec",
+   "sets": 257,
+   "orders": 18533,
+   "pf": 2.269
+  }
+ ],
+ "periods": [
+  {
+   "pf": 1.2602,
+   "orders": 1106
+  },
+  {
+   "pf": 1.4882,
+   "orders": 1171
+  },
+  {
+   "pf": 3.6944,
+   "orders": 3984
+  },
+  {
+   "pf": 3.3598,
+   "orders": 3938
+  },
+  {
+   "pf": 2.3377,
+   "orders": 2981
+  },
+  {
+   "pf": 1.0119,
+   "orders": 5353
+  }
+ ],
+ "perEntry": {
+  "pf": 1.8423,
+  "entries": 3236
+ },
+ "exec": {
+  "pf": 2.2691,
+  "orders": 18533,
+  "wins": 0.4551,
+  "netUnits": 507.7,
+  "drawdownUnits": 65.28,
+  "mostOpen": 1144,
+  "positiveHours": 0.4959,
+  "positiveDays": 0.449
+ }
+}

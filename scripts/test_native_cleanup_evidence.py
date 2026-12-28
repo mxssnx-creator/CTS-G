@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server/pulse'))
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pt
 from native_cleanup_evidence import terminal_intents, resolve_bound_intents, definite_refusal
 from x02_native_session import order_bodies

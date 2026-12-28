@@ -75,7 +75,7 @@ def tp_ranges_on(raw: Any) -> Dict[str, bool]:
         out = {k: k in names for k in out}
     return out
 # Trailing grid (trail Sets): arm = k x TP_UNIT_PCT and give = j x TP_UNIT_PCT, trailMinStep <= j <= k <= TRAIL_STEP_MAX (arms up to 2.2 %).
-TRAIL_STEP_SETTING_MIN = 2
+TRAIL_STEP_SETTING_MIN = 1
 TRAIL_STEP_SETTING_MAX = 8
 TRAIL_STEP_DEFAULT = 3
 TRAIL_STEP_MAX = 22

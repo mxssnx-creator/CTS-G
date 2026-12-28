@@ -37,18 +37,23 @@ class Settings(TestCase):
         annotate_executions(rows,axis_high=1.2)
         self.assertEqual(rows[20]['vol'],1.2)
 
-    def test_factor_learned_floors_and_shared_cache(self):
-        grid=sg.StageGrid.from_settings({})
-        rows=[(300*i,300*i-10,.01 if i%2 else -.005) for i in range(120)]
-        cache=OrderedDict()
-        def floor(factor,kind='pf'):
-            policy=sg.WindowAuto(1.11,12,(1.1,1.2),.01,0.,0,factor,1.02,1.27)
-            h=sg.StageHistory(grid,*zip(*rows),14400,lambda _:1.11,window_auto=policy,floor_cache=cache)
-            return h.root.floor(4,2,kind,39600)
-        with patch.object(auto_set_pf,'fit',return_value=1.2):
-            self.assertAlmostEqual(floor(1),1.2)
-            self.assertAlmostEqual(floor(1.05),1.26)
-            self.assertEqual(floor(2),1.27)
-            self.assertEqual(floor(.5,'real_pf'),1.02)
-        with patch.object(auto_set_pf,'fit',return_value=None):
-            self.assertEqual(floor(1.1),1.11)
+    def test_auto_minimal_pf_ratio(self):
+        for ratio, exponent in [(1,.9),(4,.6),(10,0.)]:
+            book=se.SetBook()
+            book.load(dict(minPfRatio=ratio,minPfAutoOrdersFactor=.8))
+            self.assertEqual(book.pf_auto_factor,exponent)
+            self.assertEqual(book.pf_ratio,ratio)
+            self.assertEqual(book.step_choice_tolerance(), 0 if ratio == 10 else book.pf_step_auto_tol)
+
+    def test_static_and_auto_are_independent(self):
+        for raw, expected in [(None,3), (False,3), ("bad",3), (0,1), (3.1,3.2), (12,10)]:
+            self.assertEqual(auto_set_pf.static_ratio(raw), expected)
+        book = se.SetBook()
+        for ratio in [3, 3.2, 1, 10]:
+            for auto in [1, 4, 10]:
+                book.load(dict(staticMinimalPfRatio=ratio, minPfRatio=auto, minPfStepAutoHigh=1.27))
+                for step in range(1,51):
+                    st = SimpleNamespace(kind="base", step=step)
+                    expected = min(1.27, round(1 + step * ratio / 100, 4))
+                    self.assertAlmostEqual(book.manual_step_floor_for(st), expected)
+                self.assertAlmostEqual(book.pf_auto_factor, 1-auto/10)

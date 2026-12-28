@@ -13,6 +13,7 @@ export function secureMinimalPreset(): PulseOverlay {
     ...defaults,
     forcedSymbols: [],
     axisRecoveryRatio: 1,
+    staticMinimalPfRatio: 2, minPfStepRatio: .2, minPfRatio: 0,
     ...PF_TYPE_DEFAULTS,
     // the conservative start keeps the earlier packs, no group gate and the wide SL ceiling whatever the desk default is (the desk default follows the x01 instruction of 2026-11-14)
     stratTrend: false,
@@ -68,6 +69,7 @@ export function secureMinimalPreset(): PulseOverlay {
     histLookbackAuto: false,
     setGateMinTrades: 12,
     stageFullWindow: true,
+    execAllSets: false,
     minPfBySize: true,
     // The existing Negative lane bypasses a passing positive Main window and
     // does not yet simulate the requested independent opposite-direction Set.

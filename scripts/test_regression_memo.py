@@ -85,7 +85,7 @@ class ReplayMemoTests(unittest.TestCase):
             replay(fixture())
             self.assertFalse(memo._CACHE)
 
-    def test_automatic_pause_closures_use_native_replay_without_retention(self):
+    def test_automatic_pause_plans_are_kept_by_value_and_by_their_settings(self):
         book = fixture()
         book.pause_mode='auto'
         book.pause_candidates=(2,3)
@@ -93,8 +93,14 @@ class ReplayMemoTests(unittest.TestCase):
         book.pause_auto_max=8
         expected = replay(book, cached=False)
         self.assertEqual(replay(book),expected)
-        self.assertGreater(memo.STATS['uncacheable'],0)
-        self.assertFalse(memo._CACHE)
+        before = memo.STATS['hit']
+        self.assertEqual(replay(book),expected)
+        self.assertEqual(memo.STATS['hit'],before+1)
+        for name,value in dict(pause_scoped=True,pause_loss_mode='auto',pause_loss_fixed=7).items():
+            other = memo._key(book,'S0-USDT',T0)
+            old = getattr(book,name); setattr(book,name,value)
+            self.assertNotEqual(memo._key(book,'S0-USDT',T0),other,name)
+            setattr(book,name,old)
 
 
 if __name__ == '__main__':

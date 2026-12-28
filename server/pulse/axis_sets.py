@@ -19,7 +19,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-LAST_W = (1, 2, 3, 4)
+LAST_W = tuple(range(1, 11))
 PREV_W = (4, 6, 8, 12)
 PAUSE_W = (1, 2, 3, 4, 6, 8)
 VOL_MODES = ("flat", "base", "floor")
@@ -152,7 +152,7 @@ def self_test() -> List[Tuple[str, bool, str]]:
     out.append(("the volume is the chosen PF over the base PF, bounded", abs(r["vol"] - min(3.0, r["pf"] / r["basePf"])) < 1e-6, str(r)))
     flat = choose(exits, entries, [1.0] * 40, 1.1, cfg)
     out.append(("a lane without losses keeps no Axis", flat["setting"] is None and flat["allow"], str(flat)))
-    out.append(("combos add every pair of two kinds", len(candidates(True)) == 14 + 4 * 4 + 4 * 6 + 4 * 6 and len(candidates(False)) == 14, ""))
+    out.append(("combos add every pair of two kinds", len(candidates(True)) == 20 + 10 * 4 + 10 * 6 + 4 * 6 and len(candidates(False)) == 20, ""))
     # causality: an order's admission never reads its own or a later result
     cut = choose(exits[:20], entries[:20], nets[:20], 1.1, cfg)
     again = choose(exits[:20], entries[:20], nets[:20] , 1.1, cfg)

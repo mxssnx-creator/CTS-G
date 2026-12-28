@@ -6,11 +6,19 @@ export type Polarity = 'positive' | 'negative';
 export interface BlockPolicy { long:number; short:number; minimal:number; shortPolarity:Polarity; minimalPolarity:Polarity }
 export const DEFAULT_BLOCK_POLICY: Readonly<BlockPolicy> = Object.freeze({long:20,short:10,minimal:3,shortPolarity:'positive',minimalPolarity:'positive'});
 export function checkBlockPolicy(p:BlockPolicy):void {
-  if(!p||![p.long,p.short,p.minimal].every(Number.isSafeInteger)||p.long<1||p.long>500||p.short<0||p.short>200||p.minimal<0||p.minimal>5||
+  if(!p||!Number.isSafeInteger(p.long)||!Number.isSafeInteger(p.short)||!Number.isSafeInteger(p.minimal)||p.long<1||p.long>500||p.short<0||p.short>200||p.minimal<0||p.minimal>5||
     !['positive','negative'].includes(p.shortPolarity)||!['positive','negative'].includes(p.minimalPolarity))throw new Error('Invalid disjoint Last-N policy');
 }
 export const blockRequired=(p:BlockPolicy)=>p.long+p.short+p.minimal;
-export const blockPolicyKey=(p:BlockPolicy)=>JSON.stringify(['disjoint-positions-v1',p.long,p.short,p.minimal,p.shortPolarity,p.minimalPolarity]);
+// Cache only immutable identities. Mutable settings must reflect every edit.
+const policyKeys = new WeakMap<BlockPolicy, string>();
+export function blockPolicyKey(p:BlockPolicy):string {
+  const prior = policyKeys.get(p);
+  if (prior !== undefined) return prior;
+  const key = JSON.stringify(['disjoint-positions-v1',p.long,p.short,p.minimal,p.shortPolarity,p.minimalPolarity]);
+  if (Object.isFrozen(p)) policyKeys.set(p, key);
+  return key;
+}
 /** No max(short/long) clipping: every requested combination has its own exact identity. */
 export function* blockPolicies():Generator<Readonly<BlockPolicy>> {
   for(const long of LONG_COUNTS)for(const short of SHORT_COUNTS)for(const minimal of MINIMAL_COUNTS)
@@ -62,6 +70,6 @@ export function evaluateBlocks(pre:BlockPrefix,p:BlockPolicy,minPf:number) {
   const minimal=blockWindow(pre,0,p.minimal,minPf,p.minimalPolarity,true);
   const short=blockWindow(pre,p.minimal,p.short,minPf,p.shortPolarity);
   const long=blockWindow(pre,p.minimal+p.short,p.long,minPf);
-  const rows=[long,short,minimal];const state:BlockResult["state"]=rows.some(w=>w.state==='unknown')?'unknown':rows.some(w=>w.state==='insufficient')?'insufficient':rows.every(w=>w.state==='qualified')?'qualified':'failed';
+  const state:BlockResult["state"]=(long.state==='unknown'||short.state==='unknown'||minimal.state==='unknown')?'unknown':(long.state==='insufficient'||short.state==='insufficient'||minimal.state==='insufficient')?'insufficient':(long.state==='qualified'&&short.state==='qualified'&&minimal.state==='qualified')?'qualified':'failed';
   return {key:blockPolicyKey(p),required:blockRequired(p),count:Math.min(pre.n,blockRequired(p)),state,long,short,minimal};
 }

@@ -7,6 +7,7 @@ from dataclasses import asdict
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"server/pulse"))
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pt
 
 

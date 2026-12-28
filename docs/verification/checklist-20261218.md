@@ -66,3 +66,18 @@ preferred, order count next to every PF; pool PF under 1 is normal; a weighted P
 
 ## 8. Close-out
 - [ ] CLAUDE.md entry, verification records, full regression (`scripts/regression/run.py`), `npm test`, typecheck, commit, push.
+
+## Lighten the rules: enable on post-Base alone, disable without a counterfactual (2026-12-18)
+
+Owner instruction ("Lighten the rules", answered as A and C): CLAUDE.md, the 2026-12-18 "Lighten the rules" entry.
+- **Enabled** (both halves of the post-Base read above 1, orders beside it): 11 groups of the 18-day read, all `sig-*` with >= 300 orders,
+  plus the long-range groups of the 432 h read (`sig-ema-trend-long-t1`, `sig-trend-reversal-structure/confluence/pullback-long-t5`).
+- **Disabled** (both halves below 1): 33 groups of the 18-day read, e.g. the 15 / 30 minute bb-bounce and ema-cross groups, macd-cross medium 1 / 15 / 30, ema-trend short 15 / 30.
+- **Kept as they were** (one half above, one below 1): every other group, so nothing is changed on a split read.
+- Overlays `server/pulse/overlay-bingx-x01.json` / `-x02.json` (`signalConfigs`, 14 entries, 25 packs, none dropped) and the desk default
+  (`SHIPPED_SIGNAL_CONFIGS`) carry the same entries; checked equal. Only `signalConfigs` changed in each overlay.
+- Evidence level: post-Base reads only, on windows that overlap the selection days. **No executed PF is claimed for this change.** The live
+  x01 engine is not changed by it. Revert = the previous `signalConfigs` (the single four-source entry pair).
+- Checks: `signals-pack` 12 pass, `grid` 25 pass, `logistics` 30 pass; typecheck OK; `config-model.test.ts` 22 pass, the same 2 pre-existing
+  failures as on main. The one desk assertion that pinned the old single shape now checks the new contract (enabled entries, known sources
+  and ranges, long range on).

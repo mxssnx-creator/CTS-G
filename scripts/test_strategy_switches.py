@@ -15,6 +15,7 @@ from exit_engine import ExitBook
 from modules import resolve
 from risk_variants import VariantBook
 from set_engine import SetBook, EXTRA_PACKS
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pt
 import set_engine as se
 

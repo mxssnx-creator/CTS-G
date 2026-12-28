@@ -90,7 +90,7 @@ def micro_entry_sl_lists_reach_three_and_a_half():
 def tp_steps():
     steps = list(range(TP_STEP_MIN, TP_STEP_DEFAULT_MAX + 1))
     tp = [round(k * TP_UNIT_PCT, 6) for k in steps]
-    ok = steps[0] == 2 and steps[-1] == 32 and len(steps) == 31 and tp[0] == 0.2 and tp[-1] == 3.2 and TP_STEP_MAX == 50      # shipped grid 0.2-3.2 %, ceiling 5.0 %
+    ok = steps[0] == 1 and steps[-1] == 32 and len(steps) == 32 and tp[0] == 0.1 and tp[-1] == 3.2 and TP_STEP_MAX == 50      # engine floor 0.1 %; shipped overlays still start at setMinStep 2
     ok = ok and all(abs((tp[i + 1] - tp[i]) - 0.1) < 1e-9 for i in range(len(tp) - 1))
     return ok, f"steps={steps[0]}..{steps[-1]} n={len(steps)}; TP {tp[0]}%..{tp[-1]}% in 0.1% steps (absolute, not PositionCost multiples)"
 
@@ -108,7 +108,7 @@ def default_grid_counts():
     kinds = {}
     for st in sb.by_idx:
         kinds[st.kind] = kinds.get(st.kind, 0) + 1
-    steps, ratios = list(range(TP_STEP_MIN, TP_STEP_DEFAULT_MAX + 1)), list(SL_RATIOS)
+    steps, ratios = list(range(sb.min_step, sb.step_max + 1)), list(SL_RATIOS)
     short = list(range(2, 7))
     give_floor = trail_floor_steps() * sb.cost_pct
     m = sb.trail_min_step
@@ -211,7 +211,7 @@ def setstep_clamp():
     hi = _book(setStepMax=99)                              # Wide off (the default): the steps above 3.2 % belong to Wide, so the grid ends at 32
     hi_wide = _book(setStepMax=99, tpRanges={"wide": True})   # Wide on: up to the ceiling, 5.0 %
     small = _book(setMinStep=9, setStepMax=3)
-    ok = (lo.steps[0] == 2 and hi.steps[-1] == TP_STEP_DEFAULT_MAX == 32 and hi_wide.steps[-1] == TP_STEP_MAX == 50
+    ok = (lo.steps[0] == 1 and hi.steps[-1] == TP_STEP_DEFAULT_MAX == 32 and hi_wide.steps[-1] == TP_STEP_MAX == 50
           and small.steps and small.steps[0] <= small.steps[-1])
     return ok, f"min0->{lo.steps[0]} max99->{hi.steps[-1]} (Wide on {hi_wide.steps[-1]}) min9max3->{small.steps}"
 
@@ -323,6 +323,19 @@ def trailing_families_are_their_own_sets():
                 f"{lane_ok}; ids {id_ok}; stop within the 3 % limit {limit_ok}; trailStepMax 30 -> largest arm {arms} %")
 
 
+def switched_off_steps_and_directions_build_no_set():
+    """tpStepsOff and packSidesOff remove exactly the Sets they name, in every pack, and nothing else; an explicit trailVariants pair beyond the Exit lane's bounds is
+    built as written (it was cut to 1.5:0.5 without a word)."""
+    kw = dict(setStepMax=32, stratShortRange=True, stratTrend=True, stratSignals=True, signalConfigs=[{"timeframes": [5], "stepMin": 2, "stepMax": 12}])
+    ref, cut = _book(**kw), _book(tpStepsOff=[4, 7, 19], packSidesOff=["trend:L", "shortrange:S"], **kw)
+    off = {i for i, st in ref.sets.items() if st.kind != "trail" and st.step in (4, 7, 19) or (st.pack, st.side) in (("trend", 1), ("shortrange", -1))}
+    # an Exit Set stands for a stop distance: when its step is off, the next step with that distance builds it
+    want, got = set(ref.sets) - off, {i for i, st in cut.sets.items() if i in ref.sets or st.kind != "exit" or st.step in (4, 7, 19)}
+    pairs = sorted({(st.trail_arm, st.trail_give) for st in _book(trailVariants=["3.0:2.0", "0.6:0.48"]).by_idx if st.kind == "trail"})
+    ok = len(off) > 50 and got == want and pairs == [(0.6, 0.48), (3.0, 2.0)]
+    return ok, f"{len(off)} Sets off, missing {len(want - got)}, left over {len(got - want)}; trailing pairs {pairs}"
+
+
 def trailing_ranges_and_an_entrys_thin_trailing_range():
     """trailRanges (the arm's step in the TP bands Micro .. Wide) removes only the trailing Sets of a range switched off; every other Set keeps its id and
     figures. An indicationConfigs entry's trailStepMin / trailStepMax builds only those arms for its packs (a thin trailing range), the other packs keep the
@@ -374,7 +387,7 @@ def long_and_wide_ranges_stop_at_sl_ratio_one_and_the_minimum_step_stays_two():
     ship_ok = all(v[1:] in ((2, False), (5, False) if n == "overlay-bingx-x02.json" else (2, False)) and v[0] in ({"long": 1.0, "wide": 1.0}, {"long": 0.8, "wide": 0.8}, {"long": 1.4, "wide": 1.4}) for n, v in ship.items())   # x01 / x02: the 0.8 SL ceiling (owner 2026-11-13), 1.4 (owner 2026-11-14)
     plain = SetBook()
     plain.load({"histEnabled": True})
-    eng_ok = plain.step_adapt is False and plain.sl_max_by_range == {"long": 1.0, "wide": 1.0} and plain.min_step == 2
+    eng_ok = plain.step_adapt is False and plain.sl_max_by_range == {"long": 1.0, "wide": 1.0} and plain.min_step == 1
     ok = not over and gone_ok and kept_ok and ship_ok and eng_ok
     return ok, (f"capped grid: {len(over)} Long/Wide Sets over 1.0, {len(gone)} removed (all of them Long/Wide over 1.0 {gone_ok}), the rest unchanged {kept_ok}; "
                 f"shipped (slMaxByRange, setMinStep, setStepAdapt) {set(map(str, ship.values()))}; engine default adapt {plain.step_adapt} min step {plain.min_step}")
@@ -462,6 +475,7 @@ CHECKS = [
     ("grid.min-sl-ratio-drops-lower-stops-and-exit-sets-hold-later", min_sl_ratio_and_exit_hold),
     ("grid.default-grid-follows-its-rules", default_grid_counts),
     ("grid.ids-unique-contiguous", ids_unique),
+    ("grid.switched-off-steps-and-directions-build-no-set", switched_off_steps_and_directions_build_no_set),
     ("grid.trail-give-le-arm-and-floor", trail_rules_default),
     ("grid.trail-min-step-clamp", trail_min_step_clamp),
     ("grid.trail-grid-pure", trail_grid_pure),

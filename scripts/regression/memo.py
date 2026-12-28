@@ -41,17 +41,17 @@ def _key(b: SetBook, symbol: str, now: float):
     settings = json.dumps(b.ind_settings, sort_keys=True, default=str)
     sets = tuple((st.id, st.pack, st.kind, st.trail_arm, st.trail_give, getattr(st, 'trail_sl', 0), st.step, st.tp_pct, st.sl_ratio,
                   st.hold_bars, st.side, getattr(st, 'pause_bars', 0), b.auto_holds(st),
-                  b.symbol_allows(st.pack, symbol)) for st in b.by_idx)
+                  b.range_hold(st), getattr(st, 'tp_add_cost', False), b.symbol_allows(st.pack, symbol)) for st in b.by_idx)
     # Mutants and scoped monkeypatches must never borrow a replay performed
     # by a different implementation. Admission-only PF/window settings are
     # deliberately absent: every check still runs its own native scoring.
-    implementation = (se.pack_signals, se.SetLane.scan, se.SetLane.step, se.hit_exit)
+    implementation = (se.pack_signals, se.SetLane.scan, se.SetLane.scan_columns, se.SetLane.step, se.hit_exit, se.fastcore.lib is None)
     peers = tuple((s, dated.get(s), hashlib.blake2b(repr(rows).encode(), digest_size=16).digest())
                   for s, rows in sorted(market.items()) if s != symbol) if se._ported_pack_sources(b.packs) else ()
     return (symbol, digest, float(now), dated.get(symbol), b.warmup, tuple(b.packs), settings, b.entry_conf, b.hist_time_bars,
             b.scratch_s, b.scratch_bars, b.scratch_min, b.cooldown_bars, b.cost_pct, b.min_sl_distance_pct,
             b.pause_mode, b.pause_fixed, tuple(b.pause_candidates), b.pause_auto_min, b.pause_auto_max,
-            tuple(sorted(b.pause_pack.items())),
+            tuple(sorted(b.pause_pack.items())), b.pause_scoped, b.pause_loss_mode, b.pause_loss_fixed,
             bool(getattr(b, "hist_honor_tp", True)), b.direction_split, implementation, peers, sets)
 
 
@@ -74,7 +74,7 @@ def _replay(self: SetBook, symbol, hist, now, on_step=None):
         try:
             snapshot = zlib.compress(pickle.dumps((_rows_of(fresh), inputs), protocol=5), level=1)
         except (TypeError, AttributeError, pickle.PicklingError):
-            snapshot = None  # Automatic pause plans may contain live closures.
+            snapshot = None  # inputs that hold something live (a closure, a handle)
         if snapshot is not None and len(snapshot) <= MAX_CACHE_BYTES:
             _CACHE[key] = snapshot
             _CACHE_BYTES += len(snapshot)

@@ -4,10 +4,10 @@ One independent training history per symbol, direction and step. No Core claims.
 import io, json, sys, zipfile
 import numpy as np
 from relate_loss_check import figures
-from auto_set_pf import RollingFloors, adjusted_floor
+from auto_set_pf import RollingFloors, ratio_orders_factor, ratio_floor
 
 def check(path):
-    factors=(.95,.98,1.,1.02,1.05)
+    factors=(1,2,3,4,5,6,7,8,9,10)
     out={}
     learned={}
     with zipfile.ZipFile(path) as z:
@@ -37,17 +37,17 @@ def check(path):
                     sample=np.flatnonzero(side==sign)
                     closes=ix[sample]+j[sample]
                     vals=net[sample]
-                    model=RollingFloors(t[closes]+60,t[ix[sample]],vals,10,20,1.12,
-                                        tuple(x/100 for x in range(102,128)),.05,0)
+                    models={f:RollingFloors(t[closes]+60,t[ix[sample]],vals,10,20,min(1.27,ratio_floor(step/10,3)),
+                                        tuple(x/100 for x in range(102,128)),.05,ratio_orders_factor(f)) for f in factors}
                     gain=np.r_[0,np.cumsum(np.maximum(vals,0))]
                     loss=np.r_[0,np.cumsum(np.maximum(-vals,0))]
                     for i in range(max(10,int(np.searchsorted(ix[sample],34560))),len(sample)):
                         g=gain[i]-gain[i-10];l=loss[i]-loss[i-10]
-                        if g<1.02*l: continue
-                        fit=model.learned(t[ix[sample[i]]])
-                        learned[step]+=int(fit is not None)
-                        for f in factors:
-                            floor=1.12 if fit is None else adjusted_floor(fit,f,1.02,1.27)
+                        if g<l: continue
+                        for f,model in models.items():
+                            fit=model.learned(t[ix[sample[i]]])
+                            learned[step]+=int(fit is not None)
+                            floor=model.fallback if fit is None else fit
                             if g>=floor*l:
                                 cases[f].append((closes[i],vals[i],1.))
     return dict(learned=learned,results={s:{f:figures(data) for f,data in cases.items()} for s,cases in out.items()})

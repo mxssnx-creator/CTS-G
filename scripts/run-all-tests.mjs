@@ -26,7 +26,9 @@ function run({ label, cmd }) {
   return new Promise((resolve) => {
     const started = Date.now();
     console.log(`Started ${label}`);
-    const child = spawn(cmd, { shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    // A private runtime directory per suite: a test that drives the real trader must never write into a live engine's log or state files.
+    const env = { ...process.env, CTSG_RUNTIME_DIR: mkdtempSync(join(tmpdir(), "ctsg-suite-")) };
+    const child = spawn(cmd, { shell: true, stdio: ["ignore", "pipe", "pipe"], env });
     const lines = [];
     const collect = (chunk) => {
       for (const line of chunk.toString().split("\n")) if (line) {

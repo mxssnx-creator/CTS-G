@@ -1,0 +1,282 @@
+{
+  "tpStepsOff": [],
+  "packSidesOff": [],
+  "trailRanges": {
+    "micro": true,
+    "minimal": true,
+    "short": true,
+    "normal": true,
+    "long": true,
+    "wide": true
+  },
+  "tpRanges": {
+    "micro": true,
+    "minimal": true,
+    "short": true,
+    "normal": true,
+    "long": true,
+    "wide": true
+  },
+  "stratTrend": true,
+  "stratGeneral": true,
+  "stratMulti": true,
+  "stratReversion": true,
+  "stratFlow": true,
+  "stratBreakout": true,
+  "stratShortRange": true,
+  "stratSignals": true,
+  "stratIndications": true,
+  "exitSets": true,
+  "signalConfigs": [
+    {
+      "label": "all sources, short/medium/long, 1/5/15/30 min",
+      "sources": [
+        "ema-cross",
+        "macd-cross",
+        "rsi-reversal",
+        "ema-trend",
+        "rsi-momentum",
+        "donchian",
+        "bb-bounce",
+        "cci-reversal",
+        "obv-trend",
+        "trend-reversal-reclaim",
+        "trend-reversal-structure",
+        "trend-reversal-impulse",
+        "trend-reversal-pullback",
+        "trend-reversal-rsi",
+        "trend-reversal-psar",
+        "trend-reversal-confluence",
+        "act-breakout",
+        "conf-breakout",
+        "trend-eff",
+        "qh-fade",
+        "qh-follow"
+      ],
+      "ranges": [
+        "short",
+        "medium",
+        "long"
+      ],
+      "timeframes": [
+        1,
+        5,
+        15,
+        30
+      ],
+      "stepMin": 1,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ]
+    }
+  ],
+  "indicationConfigs": [
+    {
+      "label": "indication families 1",
+      "families": [
+        "adx",
+        "aroon",
+        "atrx",
+        "bbb",
+        "bbrev",
+        "brkfollow",
+        "brkretest",
+        "brkvol",
+        "burstfade",
+        "burstgo",
+        "cci",
+        "chop",
+        "closeloc",
+        "cmf",
+        "ddpressure",
+        "ddresume",
+        "donch",
+        "elder",
+        "emax",
+        "exhaust"
+      ],
+      "ranges": [
+        8
+      ],
+      "timeframes": [
+        1,
+        5
+      ],
+      "stepMin": 1,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ]
+    },
+    {
+      "label": "indication families 2",
+      "families": [
+        "fibpb",
+        "ha",
+        "hhhl",
+        "hull",
+        "ibs",
+        "ichi",
+        "ignite",
+        "inside",
+        "kama",
+        "kelt",
+        "ker",
+        "lastpart",
+        "macdh",
+        "maru",
+        "mbrk",
+        "mbrkv",
+        "mfi",
+        "momchg",
+        "mpull",
+        "nr"
+      ],
+      "ranges": [
+        8
+      ],
+      "timeframes": [
+        1,
+        5
+      ],
+      "stepMin": 1,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ]
+    },
+    {
+      "label": "indication families 3",
+      "families": [
+        "obv",
+        "pivot",
+        "psar",
+        "rangebrk",
+        "ribbon",
+        "roc",
+        "rsidiv",
+        "rsimom",
+        "rsireg",
+        "rsirev",
+        "rsishort",
+        "rvol",
+        "squeeze",
+        "stoch",
+        "stochrsi",
+        "supertrend",
+        "sweep",
+        "thrust",
+        "trendflag",
+        "trendpb"
+      ],
+      "ranges": [
+        8
+      ],
+      "timeframes": [
+        1,
+        5
+      ],
+      "stepMin": 1,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ]
+    },
+    {
+      "label": "indication families 4",
+      "families": [
+        "trix",
+        "tsi",
+        "udvol",
+        "volclimax",
+        "vortex",
+        "vwapx",
+        "vwapz",
+        "wickrev",
+        "willr",
+        "zrev"
+      ],
+      "ranges": [
+        8
+      ],
+      "timeframes": [
+        1,
+        5
+      ],
+      "stepMin": 1,
+      "stepMax": 12,
+      "slRatios": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "types": [
+        "base",
+        "trail"
+      ]
+    }
+  ],
+  "stagesEnabled": true,
+  "stageLastN": {
+    "enabled": true
+  },
+  "axisLastEnabled": true,
+  "axisLastMaxWindow": 4,
+  "axisPrevEnabled": true,
+  "axisPrevMaxWindow": 4,
+  "axisContEnabled": true,
+  "axisContMaxWindow": 8,
+  "axisPauseEnabled": true,
+  "axisPauseMaxWindow": 8,
+  "axisOnExec": true,
+  "blockEnabled": true,
+  "stratBlock": true,
+  "dcaEnabled": true,
+  "stratDca": true,
+  "dcaOnSets": true,
+  "dcaOnAxis": true,
+  "relateConfigs": [
+    {
+      "id": "relate-12",
+      "enabled": true
+    }
+  ],
+  "groupGate": true,
+  "configGate": true,
+  "minPfStepAutoN": 20,
+  "pauseAutoMax": 200,
+  "trailRecalcN": 16,
+  "trailRecalcEvery": 16,
+  "slToTpRecalcN": 16,
+  "slToTpRecalcEvery": 16,
+  "setMinStep": 1,
+  "tpStepMin": 1,
+  "trailMinStep": 1,
+  "trailStepMin": 1,
+  "shortRangeStepMin": 1
+}

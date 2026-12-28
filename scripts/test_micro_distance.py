@@ -11,7 +11,7 @@ class MicroDistances(unittest.TestCase):
   own=self.make(minSlDistancePct=.9,microMinSlDistancePct=.07,microMinTrailDistancePct=.05,trailMinStep=2)
   cfg={"cost_pct":.11,"min_sl_distance_pct":.9,"entry_conf":0,"time_bars":100,"scratch_bars":100,"scratch_min":0,"cooldown":0,"honor_tp":False}
   st=next(s for s in own.by_idx if s.kind=="base" and s.step==2 and s.sl_ratio==.5 and s.side==1)
-  expected=max(.0007,st.tp_pct*.5);self.assertAlmostEqual(own.lane_fracs(st)[0],expected)
+  expected=max(.0007,st.distance_cost+(st.tp_pct-st.distance_cost)*.5);self.assertAlmostEqual(own.lane_fracs(st)[0],expected)
   scalar=SetLane(st,"A");scalar.step(0,[100,100,100,100],1,1,True,cfg)
   self.assertAlmostEqual(scalar.open["sl"],100*(1-expected))
   scan=SetLane(st,"A");scan.scan(0,1,[[100,100,100,100]],[1],[1],True,cfg,[0])

@@ -1,4 +1,4 @@
-import { StageGridPanel } from "@/components/stage-grid";
+import { HourSetsPanel, StageGridPanel } from "@/components/stage-grid";
 import type { ReactNode } from "react";
 import type { CostPfMetric } from "@/lib/analytics";
 import { formatDuration, type buildOverview } from "@/lib/analytics";
@@ -100,12 +100,13 @@ export function StatsOverview({
         />
       </div>
   );
-  if (compact) return <div className="grid gap-3">{heroes}<StageGridPanel live={live} /></div>;
+  if (compact) return <div className="grid gap-3">{heroes}<StageGridPanel live={live} /><HourSetsPanel report={live?.hourSets} /></div>;
   return (
     <section className="grid gap-3">
       {heroes}
 
       {live?.sets?.stageGrid ? <StageGridPanel live={live} /> : <StagesCard live={live} />}
+      <HourSetsPanel report={live?.hourSets} />
       <LiftCard live={live} />
       <SimDiffCard live={live} />
 

@@ -32,7 +32,7 @@ def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
             "markets": markets,
             # the profit group gate (groupGate*), the relation lanes (relationLanes) the lane order (laneOrder) the basis of the last-N windows (lastNBasis), the Block rounds (blockRounds) the disjoint Axis rule (axisDisjoint, axisLastOutcome) and the Axis on the Exec pick (axisOnExec) act on the scoring or at entry time and change no tape:
             # arms that differ in them share one cache
-            "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome", "axisOnExec"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
+            "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome", "axisOnExec", "execAllSets", "execEnd"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
             "engine": {os.path.basename(path): file_sha(path) for path in files},
             "sourceAssets": source_assets,
             "simulator": file_sha(stage_eval_path)}

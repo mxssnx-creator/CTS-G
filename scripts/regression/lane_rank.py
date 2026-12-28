@@ -329,7 +329,7 @@ def hold_auto_is_off_by_default_and_never_on_trailing_sets():
     on.load({"stratGeneral": True, "stratIndications": False, "setStepMax": 20, "holdAuto": True})
     trail_on = [st for st in on.by_idx if st.kind == "trail"]
     base_on = [st for st in on.by_idx if st.kind == "base"]
-    ok = (len(shipped) == 6 and all(v is False for v in shipped.values()) and not bare.hold_auto and on.hold_auto and trail_on and base_on
+    ok = (len(shipped) == 8 and all(v is False for v in shipped.values()) and not bare.hold_auto and on.hold_auto and trail_on and base_on
           and all(on.auto_holds(st) == () for st in trail_on) and all(on.auto_holds(st) for st in base_on))
     return ok, f"shipped holdAuto {shipped}; engine default {bare.hold_auto}; switched on: trailing candidates {set(on.auto_holds(st) for st in trail_on)}, base Sets have candidates {all(on.auto_holds(st) for st in base_on)}"
 

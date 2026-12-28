@@ -25,7 +25,7 @@ import {
 import { CoverageBar } from "@/components/coverage-overview";
 import { OverviewSections } from "@/components/overview-sections";
 import { SystemFooter } from "@/components/system-footer";
-import type { ConnType } from "@/lib/connections";
+import { CONNS, type ConnType } from "@/lib/connections";
 import { createPoller } from "@/lib/poll";
 import { DEFAULT_OVERLAY } from "@/lib/config-model";
 import { controlCoverage, hasControlCoverage } from "@/lib/control-coverage";
@@ -77,7 +77,7 @@ function DeskPage() {
     >
       {!stats ? (
         <p className="rounded-radius border border-border bg-surface px-4 py-10 text-center text-sm text-muted" data-testid="desk-loading">
-          Loading {conn === "vst" ? "VST demo" : conn === "live" ? "Live mainnet" : "all desks"}…
+          Loading {conn === "overall" ? "all desks" : CONNS[conn].name}…
         </p>
       ) : null}
       {conn === "overall" && (stats?.lanes?.length ?? 0) > 0 ? <LaneBoard stats={stats!} /> : null}
@@ -95,7 +95,7 @@ function DeskPage() {
                     : `$${fmt(stats?.equity, 4)}`}
               </p>
               <p className="mt-1 font-mono text-[11px] tracking-wide text-muted uppercase" data-testid="desk-identity">
-                {stats?.connType || conn} · {stats?.unit || (conn === "vst" ? "VST" : conn === "live" ? "USDT" : "MIXED")}
+                {stats?.connType || conn} · {stats?.unit || CONNS[conn].unit}
                 {stats?.connection ? ` · ${stats.connection}` : ""}
               </p>
               {conn === "overall" ? (

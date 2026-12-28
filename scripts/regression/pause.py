@@ -177,6 +177,31 @@ def settings_reach_the_engine_and_the_replay_key():
     return ok and sig_a != sig_b, f"engine default={bare.pause_mode}, shipped files={sorted(set(shipped.values()))}; off={key(off)} auto={key(auto)} bad={bad.pause_mode, bad.pause_pack}; replay key differs={sig_a != sig_b}"
 
 
+def a_plan_never_answers_with_an_earlier_windows_scan():
+    """A cache keyed by object addresses served an earlier window's pause and grew for good: the same objects with new contents, as a reused
+    address looks, must give exactly what a fresh book gives, and nothing may stay behind on the book."""
+    def plan(b, bars, dirs, confs):
+        cfg = lane_cfg(cooldown=2, time_bars=40, scratch_bars=99999, scratch_min=9)
+        one = plan.one
+        one[:] = [i for i in range(len(bars)) if dirs[i] and confs[i] >= cfg["entry_conf"]]
+        got = b._pause_plan("T", bars, T0, 0, len(bars), cfg, {q: dirs for q in b.packs}, {q: confs for q in b.packs},
+                            {q: one for q in b.packs}, se.BarIndex(bars))[(b.packs[0], 0)][1]
+        return [got(j) for j in range(60, len(bars), 7)]
+    plan.one = []
+    make = lambda: _book(pauseMode="auto", pauseAutoMin=8, pauseAutoMax=60, histLookbackBars=3000)
+    used, bars, dirs, confs = make(), [], [], []
+    differ, seen = 0, []
+    for seed in (3, 4, 5):
+        bars[:] = synth_bars(seed, 1600, vol=0.004)
+        dirs[:], confs[:] = _signals(len(bars), 9, every=4)
+        a, b = plan(used, bars, dirs, confs), plan(make(), bars, dirs, confs)
+        differ += sum(x != y for x, y in zip(a, b))
+        seen.append(a)
+    kept = sum(len(v) for k, v in used.__dict__.items() if "scan_cache" in k)
+    moved = seen[0] != seen[1] or seen[1] != seen[2]
+    return differ == 0 and kept == 0 and moved, f"choices different from a fresh book={differ}; scans kept on the book={kept}; windows choose differently={moved}"
+
+
 CHECKS = [("pause." + fn.__name__.replace("_", "-"), fn) for fn in (
     rest_after_follows_the_rule, scan_and_step_agree_for_every_pause, pause_follows_wins_only,
-    auto_choice_never_reads_the_future, live_rest_equals_the_replay_rule, settings_reach_the_engine_and_the_replay_key)]
+    auto_choice_never_reads_the_future, a_plan_never_answers_with_an_earlier_windows_scan, live_rest_equals_the_replay_rule, settings_reach_the_engine_and_the_replay_key)]
