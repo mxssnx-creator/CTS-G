@@ -69,7 +69,7 @@ def results(stages, origin, lo, hi):
     return data
 
 
-def run(folder, *, include_candidates=False):
+def run(folder, *, include_candidates=False, collect_stages=None):
     origin, bars = paths(folder)
     prices = np.stack([a[:,1:5] for a in bars.values()])
     events = list(triggers(bars, 20))
@@ -92,12 +92,17 @@ def run(folder, *, include_candidates=False):
                     continue
                 busy[symbol] = x
                 rows.append(Trade(symbol,int(t),int(x),int(t),float(v/100)))
+            if collect_stages is not None:
+                collect_stages(side,step,[rows,*advance(rows,prices,side,"all")])
+                continue
             group = report[f'{side}/{step}'] = {}
             for mode in ('entry','exec','all'):
                 stages = advance(rows,prices,side,mode)
                 portfolios[mode].extend((r.admitted, r.symbol, step, side, r) for r in stages[-1])
                 group[mode] = dict(first=results(stages,origin,0,CUT),
                                    later=results(stages,origin,CUT,SPAN))
+    if collect_stages is not None:
+        return origin
     if include_candidates:
         return origin, prices, portfolios["all"]
     # Freeze target selection before combining the later panel.
