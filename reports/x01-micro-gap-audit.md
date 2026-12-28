@@ -24,6 +24,8 @@ The separate `micro_results.csv` in `/workspace/x01-offline.zip` contains 1,953 
 
 Ninety-three variants have at least 25 closes in each of the six weeks. The best of them by minimum weekly stress PF has 874 total closes, minimum weekly PF 0.8980 and minimum weekly stress PF 0.7642. Its six weekly stress PFs are 0.9667, 1.9258, 1.8421, 0.7705, 0.7670 and 0.7642. The strong first-half weeks do not persist into the final three weeks. No TP 1–4 candidate from this screen qualifies for a default.
 
+The archive contains the aggregate result CSV but not the full minute-bar inputs, so this verifies the saved screen outputs and thresholds, not a fresh replay of all 1,953 variants.
+
 ## Underlying strategy-combination grid
 
 I also replayed the supplied `blend.py` against its `sim_orders.csv`. It evaluates 90 deduplicated strategy-group, slot-cap and sizing combinations. For each same-time/symbol/profile event, the script asserts that the overlapping strategy rows describe the same exit and normalized trade return, then counts that event once.
