@@ -24,6 +24,7 @@ passing relation stacks one volume increment.
 from __future__ import annotations
 
 import time
+from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -645,16 +646,17 @@ class BlockOverall:
     def __init__(self, cfg: CoreConfig, valid: Sequence[ValidSet], live: Iterable[Tuple[int, str, str, int, float]] = ()) -> None:
         self.cfg = cfg
         self.tapes: Dict[Tuple[str, str], List[Tuple[int, float]]] = {}
+        self.events = []
         by_id = {s.id: s for s in valid}
         for s in valid:
             for t, sym, d, net in s.tape:
                 self._add(t, s.id, s.ind, s.mode, sym, d, net)
         # live closes: (exit_ms, set_id, symbol, dir, net)
-        for t, sid, sym, d, net in live:
+        for t, sid, sym, d, net, *entry in live:
             s = by_id.get(sid)
             head = sid.split("|")[0]
             ind, mode = (s.ind, s.mode) if s else (head.split("@")[0], head.rsplit(":", 1)[-1])
-            self._add(t, sid, ind, mode, sym, d, net)
+            self._add(t, sid, ind, mode, sym, d, net, entry[0] if entry else None)
         for rows in self.tapes.values():
             rows.sort()
         self.by_level = self._levels() if cfg.block_performing > 0 else {}
@@ -662,20 +664,19 @@ class BlockOverall:
     def _levels(self) -> Dict[int, List[float]]:
         """Every result under the level its entry would have had from the
         results closed before it."""
-        rels = ("config", "overall", "symbol", "direction", "indication", "type")
-        events: Dict[Tuple[int, str, float], Dict[str, str]] = {}
-        for (rel, key), rows in self.tapes.items():
-            for t, net in rows:
-                events.setdefault((t, "", net), {}).setdefault(rel, key)
-        seen: Dict[Tuple[str, str], List[float]] = {}
         out: Dict[int, List[float]] = {}
         n = self.cfg.block_window
-        for (t, _, net), keys in sorted(events.items(), key=lambda x: x[0]):
-            level = sum(1 for rel in rels if rel in keys and len(seen.get((rel, keys[rel]), ())) >= n
-                        and sum(seen[(rel, keys[rel])][-n:]) > 0)
+        # Identical close times and returns can belong to distinct positions.
+        # Evaluate at entry, retaining close order for the PF window.
+        for closed, opened, keys, net in sorted(self.events, key=lambda e: e[0]):
+            level = 0
+            for key in keys:
+                rows = self.tapes[key]
+                end = (bisect_right(rows, (opened, float("inf"))) if opened is not None
+                       else bisect_left(rows, (closed,)))
+                if end >= n and sum(v for _, v in rows[end-n:end]) > 0:
+                    level += 1
             out.setdefault(level, []).append(net)
-            for rel, key in keys.items():
-                seen.setdefault((rel, key), []).append(net)
         return out
 
     def performs(self, level: int) -> bool:
@@ -685,9 +686,12 @@ class BlockOverall:
         rows = self.by_level.get(level, [])[-200:]
         return len(rows) >= 30 and _holds(rows, floor)
 
-    def _add(self, t: int, sid: str, ind: str, mode: str, sym: str, d: int, net: float) -> None:
-        for rel, key in (("config", sid), ("overall", "*"), ("symbol", sym), ("direction", str(d)),
-                         ("indication", ind), ("type", mode)):
+    def _add(self, t: int, sid: str, ind: str, mode: str, sym: str, d: int, net: float, opened: Optional[int] = None) -> None:
+        keys = (("config", sid), ("overall", "*"), ("symbol", sym), ("direction", str(d)),
+                         ("indication", ind), ("type", mode))
+        if self.cfg.block_performing > 0:
+            self.events.append((t, opened, keys, net))
+        for rel, key in keys:
             self.tapes.setdefault((rel, key), []).append((t, net))
 
     def level(self, s: ValidSet, symbol: str, d: int) -> Tuple[int, List[str]]:

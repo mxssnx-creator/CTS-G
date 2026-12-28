@@ -14,6 +14,7 @@ import numpy as np
 
 import core_engine as ce
 import lane_book
+import screen_book
 import strategy_core as sc
 
 KLINES = "/openApi/swap/v3/quote/klines"
@@ -22,17 +23,28 @@ FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
 
 
+def closed_pf(tape, at, n=25):
+    """One screened configuration across symbols, up to the entry time."""
+    tail = [row[4] for row in sorted(tape) if row[0] <= at][-n:]
+    if len(tail) < n:
+        return 0.
+    return sum(v for v in tail if v > 0) / max(1e-10, -sum(v for v in tail if v < 0))
+
+
 class LaneRunner:
     def __init__(self, market: Any, log: Any) -> None:
         self.market, self.log = market, log
         self.enabled = False
+        self.selected = False
         self.books: List[Dict[str, Any]] = list(lane_book.BOOKS)
         self.flags = {"axis": True, "block": False, "relate": False}
         self.symbols: List[str] = []
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
-        self.max_stack = 3  # lots per coin and side, over all Sets
+        self.guard_since = 0
+        self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
+        self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
         self.cfg = ce.CoreConfig()
         self.nets: Dict[Tuple[str, str], List[float]] = {}  # Axis: closes of a due entry's Set
@@ -45,7 +57,7 @@ class LaneRunner:
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
         self.stats: Dict[str, Any] = {"coins": 0, "due": 0, "tookS": 0.0, "error": "", "paused": False}
-        self._io = ThreadPoolExecutor(max_workers=4, thread_name_prefix="lane-io")
+        self._io = ThreadPoolExecutor(max_workers=10, thread_name_prefix="lane-io")
 
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
         cfg = overlay.get("laneBook") or {}
@@ -55,13 +67,27 @@ class LaneRunner:
         on = cfg.get("relate")  # true, or the lanes it works on
         self.books = [{**b, **self.flags, **({"relate": b["lane"] in on} if isinstance(on, list) else {})}
                       for b in
-                      list(lane_book.BOOKS) + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      (list(lane_book.BOOKS) if cfg.get("base", True) else [])
+                      + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
+                      + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
-        self.symbols = [str(s) for s in cfg.get("symbols") or []]
+        self.selected = cfg.get("profile") == "x01_screen"
+        if self.selected:
+            self.books += screen_book.selected(cost, self.flags)
+        elif cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
+            self.books += screen_book.books(cost)
+        if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
+            self.books += screen_book.kept_books()
+        self.symbols = list(dict.fromkeys(str(s) for s in cfg.get("symbols") or []))
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
-        self.max_stack = max(0, int(cfg.get("maxStack", 3)))  # 0 = unlimited
+        # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
+        self.guard_since = int(cfg.get("guardSince") or 0)
+        self.max_stack = max(0, int(cfg.get("maxStack", 0)))  # 0 = unlimited
+        # screened entries only against the market: skipped when more than this share of coins already moved their way
+        self.breadth_max = max(0.0, float(cfg.get("breadthMax", 0) or 0))
+        self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         self.cost = cost
 
     def _fetch(self, symbol: str) -> None:
@@ -98,6 +124,7 @@ class LaneRunner:
     def _work(self) -> None:
         t0 = time.time()
         try:
+            self.stats["error"] = ""
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute
@@ -105,45 +132,87 @@ class LaneRunner:
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
-            per_book, blocks = [], []
-            for book in self.books:
-                tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
-                per_book.append(lane_book.entries(live, self.cost, book, tape))
-                blocks.append(tape)
+            per_book: List[list] = [[] for _ in self.books]
+            blocks: List[Any] = [None] * len(self.books)
+            # lane by lane, so only one lane's indicators are in memory at a time;
+            # each tape is turned into its Block and Relate figures at once
+            cache: dict = {}
+            last_lane = None
+            for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
+                book = self.books[i]
+                if book["lane"] != last_lane:
+                    cache.clear()
+                    last_lane = book["lane"]
+                tape: Optional[list] = [] if self.selected or book.get("block") or book.get("relate") else None
+                per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
+                                                since=int(time.time() * 1000) - FRESH_MS)
+                if self.selected:
+                    for row in per_book[i]:
+                        row.update(pf=closed_pf(tape or [], row["t"]), book=i)
+                blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+            cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
+            up = lane_book.breadth_up(live)
+            crowded = 0
             # the lanes take turns, so a short margin never leaves one of them out
-            for r in [x for turn in zip_longest(*per_book) for x in turn if x is not None]:
+            ordered = [x for turn in zip_longest(*per_book) for x in turn if x is not None]
+            if self.selected:
+                ordered = sorted((row for rows in per_book for row in rows if row["pf"] >= 1.1),
+                                 key=lambda row: (row["t"], -row["pf"], row["book"], row["symbol"]))
+            for r in ordered:
                 key = (r["symbol"], r["set"])
                 if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key) == r["t"]:
                     continue
                 self._seen[key] = r["t"]
+                if r["set"].startswith("x:") and lane_book.crowded(up, r["side"], self.breadth_max):
+                    crowded += 1
+                    continue
                 due.append(candidate(r, self.cost))
                 if "nets" in r:
                     self.related[(r["symbol"], due[-1].set.id)] = r["nets"]
                 if self.flags["axis"] and "nets" in r:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
             self._block(due, per_book, blocks, now)
+            if self.selected:
+                weights = {(r["symbol"], PREFIX + r["set"]): book.get("weight", 1.0)
+                           for book, rows in zip(self.books, per_book) for r in rows}
+                for c in due:
+                    key = c.symbol, c.set.id
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (min(self.cfg.block_max_mult, mult * weights[key]), level)
+            for c in ([] if self.selected else due):  # Top: a larger order on the performing screened Sets
+                if screen_book.is_top(c.set.id[len(PREFIX):]):
+                    key = (c.symbol, c.set.id)
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (mult * screen_book.TOP_MULT, level)
             self._due = due
-            self.stats.update(coins=len(live), due=len(due), tookS=round(time.time() - t0, 1))
+            self.stats.update(books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
-    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Optional[list]], now: int) -> None:
+    def _judge(self, book: Dict[str, Any], tape: Optional[list], now: int) -> Optional[tuple]:
+        """(Block, Relate record) of a book's closed results."""
+        if not tape:
+            return None
+        past = [t for t in tape if t[0] <= now]
+        block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], past)
+                 if book.get("block") else None)
+        return block, lane_book.relate_record(past) if book.get("relate") else []
+
+    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Any], now: int) -> None:
         """Block and Relate volume of the due entries, from their own book's
         closed results. Each works alone; together they multiply, up to the
         Block ceiling."""
-        for book, rows, tape in zip(self.books, per_book, blocks):
-            if not tape:
+        for book, rows, judged in zip(self.books, per_book, blocks):
+            if not judged:
                 continue
+            block, record = judged
             names = {r["set"] for r in rows}
             mine = [c for c in due if c.set.id[len(PREFIX):] in names]
             if not mine:
                 continue
-            past = [t for t in tape if t[0] <= now]
-            block = ce.BlockOverall(replace(self.cfg, block_enabled=True), [], past) if book.get("block") else None
-            record = lane_book.relate_record(past) if book.get("relate") else []
             for c in mine:
                 key = (c.symbol, c.set.id)
                 mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
@@ -151,6 +220,12 @@ class LaneRunner:
                 if book.get("relate"):
                     mult *= lane_book.relate_mult(record, self.related.get(key, []))
                 self.mult[key] = (min(mult, self.cfg.block_max_mult), level)
+        # Axis volume on top, under the same ceiling
+        if self.axis_volume > 1.0:
+            for key, nets in self.nets.items():
+                if lane_book.axis_strong(nets):
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (min(mult * self.axis_volume, self.cfg.block_max_mult), level)
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""
@@ -160,7 +235,7 @@ class LaneRunner:
             return None
         if self._ready:
             self._ready = False
-            return self._due
+            return [c for c in self._due if 0 <= now_ms - c.bar_ms <= FRESH_MS]
         minute = now_ms // MINUTE
         if minute != self._minute and now_ms % MINUTE >= 1500:
             self._minute = minute
@@ -172,9 +247,10 @@ class LaneRunner:
         """The groups ("lane", "micro") whose live results of the last 24 h read
         under the guard PF: no new entries until they age out."""
         held = set()
-        for group in ("lane", "micro"):
-            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > now_ms - 86_400_000
-                    and group_of(c[1]) == group]
+        groups = {c[1] for c in closes if c[1].startswith(PREFIX)} if self.selected else ("lane", "micro", "screen", "top")
+        for group in groups:
+            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
+                    and (c[1] if self.selected else group_of(c[1])) == group]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
                 continue
             nets = nets[-self.guard_n:]
@@ -186,6 +262,8 @@ class LaneRunner:
 
 def group_of(set_id: str) -> str:
     """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
+    if set_id.startswith(PREFIX + "x:"):
+        return "top" if screen_book.is_top(set_id[len(PREFIX):]) else "screen"
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 
@@ -193,7 +271,8 @@ def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
     stream = r["set"].split("|")[0]
     ind, mode = stream.split("@")[0], stream.rsplit(":", 1)[-1]
     lane = r.get("lane", lane_book.LANE)
-    spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL), sc.hold_minutes(lane, r["step"]))
+    spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL),
+                       r.get("hold") or sc.hold_minutes(lane, r["step"]))
     tp, sl, arm, give = spec.fracs(cost)
     vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane, mode=mode, spec=spec.id, step=r["step"], tp=tp,
                      sl=sl, arm=arm, give=give, hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,

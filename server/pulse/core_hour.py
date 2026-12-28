@@ -215,6 +215,9 @@ class PositionGate:
         self.n = int(cfg.get("setPfN") or 8)
         self.past: Dict[Tuple[str, int], List[Tuple[int, float]]] = {}
         self.shadow: Dict[Tuple[str, float], deque] = {}
+        # the whole book's lane: its newest closes, whatever coin or Set
+        self.last_n = int(cfg.get("lastN") or 0)
+        self.recent: deque = deque(maxlen=max(1, self.last_n))
 
     def value(self, symbol: str, side: int) -> Optional[float]:
         """The coin's PF over its last setPfN closes (None: too few to say)."""
@@ -224,6 +227,7 @@ class PositionGate:
     def close(self, symbol: str, side: int, set_id: str, hour: int, net: float, value: Optional[float]) -> None:
         """`value` is what value() said when this position opened."""
         self.past.setdefault((symbol, side), []).append((hour, net))
+        self.recent.append(net)
         for f in self.floors:
             if value is None or value >= f:
                 self.shadow.setdefault((set_id, f), deque(maxlen=int(self.cfg.get("autoN") or 60))).append(net)
@@ -240,6 +244,8 @@ class PositionGate:
         return best
 
     def ok(self, symbol: str, side: int, set_id: str, hour: int) -> bool:
+        if self.last_n and len(self.recent) == self.last_n and _pf_of(list(self.recent)) < float(self.cfg.get("lastPf") or 1.0):
+            return False
         if not position_ok(self.past.get((symbol, side), ()), hour, self.cfg):
             return False
         f, got = self.floor(set_id)

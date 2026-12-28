@@ -157,9 +157,11 @@ def _tema(closes, n):
     return [3 * x - 3 * y + z for x, y, z in zip(a, b, ema(b, n))]
 
 
-def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times):
-    """The EXTRA_SOURCES on one completed-bar series; bar i reads bars <= i only."""
+def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times, count=None):
+    """The EXTRA_SOURCES on one completed-bar series; bar i reads bars <= i only. With `count` only the newest that many values hold: the window sums of older bars are not taken."""
     m = len(closes)
+    new = 0 if count is None else max(0, m - count)
+    kept = max(0, new - 6)                                              # an event is held for six bars
     if any(col is None or len(col) != m for col in (highs, lows, volumes, opens)):
         raise ValueError(f"{source} needs all OHLCV columns")
     n = _extra_n(source, range_name)
@@ -169,21 +171,21 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     if source == "tema-cross":
         return [1 if x > y else -1 if x < y else 0 for x, y in zip(_tema(closes, n // 2), _tema(closes, n))]
     if source == "wick-reject":                                         # beyond the last n candles' extreme and closed back inside, in the outer quarter of its own range
-        for i in range(n, m):
+        for i in range(max(n, new), m):
             hi, lo, width = max(highs[i - n:i]), min(lows[i - n:i]), highs[i] - lows[i]
             place = (2 * closes[i] - highs[i] - lows[i]) / width if width > 0 else 0.0
             events[i] = 1 if lows[i] < lo < closes[i] and place > 0.5 else -1 if highs[i] > hi > closes[i] and place < -0.5 else 0
         return events
     if source == "narrow-range-break":                                  # the candle after the narrowest range of n + 1 closes beyond it
         size = [h - l for h, l in zip(highs, lows)]
-        for i in range(n + 1, m):
+        for i in range(max(n + 1, new), m):
             if size[i - 1] <= min(size[i - 1 - n:i - 1]):
                 events[i] = 1 if closes[i] > highs[i - 1] else -1 if closes[i] < lows[i - 1] else 0
         return events
     if source in ("act-breakout", "conf-breakout"):
         slow = ema(closes, 3 * n) if source == "conf-breakout" else None
         trs = [highs[i] - lows[i] if i == 0 else max(highs[i], closes[i - 1]) - min(lows[i], closes[i - 1]) for i in range(m)]
-        for i in range(n, m):
+        for i in range(max(n, kept), m):
             hi, lo = max(highs[i - n:i]), min(lows[i - n:i])
             side = 1 if closes[i] > hi else -1 if closes[i] < lo else 0
             if not side:
@@ -199,7 +201,7 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     if source == "trend-eff":
         trend = ema(closes, 2 * n)
         out = [0] * m
-        for i in range(n, m):
+        for i in range(max(n, new), m):
             move = closes[i] - closes[i - n]
             path = math.fsum(abs(closes[k] - closes[k - 1]) for k in range(i - n + 1, i + 1))
             side = 1 if move > 0 else -1 if move < 0 else 0
@@ -209,7 +211,7 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     if times is None or len(times) != m:
         raise ValueError(f"{source} needs the bar open times")
     sign = -1 if source == "qh-fade" else 1
-    for i in range(n, m):
+    for i in range(max(n, kept), m):
         if int(times[i] // 60000) % 15:
             continue                                                     # only the bar that opens a quarter hour
         body = closes[i] - opens[i]
@@ -269,6 +271,8 @@ def last_states(closes, source, range_name, highs=None, lows=None, volumes=None,
         rows = list(zip(opens, highs, lows, closes, volumes))
         period, tactic = signal_period(range_name), source.removeprefix("trend-reversal-")
         return [reversal_at(rows, i, period, tactic) for i in range(max(0, len(rows) - count), len(rows))]
+    if source in EXTRA_SOURCES and range_name in RANGES:
+        return _extra_states(closes, source, range_name, highs, lows, volumes, opens, times, count)[-count:]
     series = states(closes, source, range_name, highs, lows, volumes, opens, times)
     return series[-count:]
 

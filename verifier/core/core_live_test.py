@@ -438,11 +438,11 @@ def lane_entries() -> None:
     c = cl.candidate(rows[-1], 0.001)
     now = rows[-1]["t"]
     key = rows[-1]["set"]
-    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002) for i in range(40)]
-    run._block([c], [[rows[-1]]], [won], now)
-    lost_tape = [(t, k, s, d, -0.002) for t, k, s, d, _ in won]
+    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002, now - 1001 - i) for i in range(40)]
+    run._block([c], [[rows[-1]]], [run._judge(run.books[0], won, now)], now)
+    lost_tape = [(t, k, s, d, -0.002, e) for t, k, s, d, _, e in won]
     up = run.mult[("A-USDT", c.set.id)]
-    run._block([c], [[rows[-1]]], [lost_tape], now)
+    run._block([c], [[rows[-1]]], [run._judge(run.books[0], lost_tape, now)], now)
     check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0)
     record = lane_book.relate_record(won)
     check("Relate raises after a loss only while its record earns",
@@ -450,11 +450,13 @@ def lane_entries() -> None:
           and lane_book.relate_mult([0.002] * 40, [-0.002, -0.002, -0.002]) == 2.0
           and lane_book.relate_mult([0.002] * 40, [-0.002, 0.002]) == 1.0
           and lane_book.relate_mult([-0.002] * 40, [-0.002]) == 1.0 and record == [])
+    overlap = [(10, "s", "A", 1, -0.01, 1), (20, "s", "A", 1, 0.02, 5), (30, "s", "A", 1, 0.03, 25), (40, "s", "A", 1, 0.04, 15)]
+    check("Relate counts a result only if the loss was known at its entry", lane_book.relate_record(overlap) == [0.04])
     for flags, want in (({"block": True}, "block"), ({"relate": True}, "relate"), ({"block": True, "relate": True}, "both")):
         run.books = [dict(micro, **flags)]
         run.related = {("A-USDT", c.set.id): [-0.002]}
-        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002) for i in range(200)]
-        run._block([c], [[rows[-1]]], [mixed], now)
+        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002, now - 5001 + i) for i in range(200)]
+        run._block([c], [[rows[-1]]], [run._judge(run.books[0], mixed, now)], now)
         got = run.mult[("A-USDT", c.set.id)][0]
         check(f"volume with {want}", got == {"block": up[0], "relate": 1.5, "both": min(run.cfg.block_max_mult, up[0] * 1.5)}[want])
     run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
@@ -477,6 +479,53 @@ def lane_entries() -> None:
     run.guard_n, run.guard_pf = 30, 1.0
     bad = [(10 ** 12, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001)] * 30
     check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
+    n2 = np.arange(4000, dtype=np.int64) * 60_000
+    c2 = 100 * np.exp(np.cumsum(np.random.default_rng(7).normal(0, 0.002, 4000)))
+    wave = sc.Bars(n2, c2, c2 * 1.001, c2 * 0.999, c2, np.ones(4000))
+    cut = sc.Bars(*[getattr(wave, f)[:3000] for f in ("t", "o", "h", "l", "c", "v")])
+    full_i, full_d = lane_book.signal_edges("S-USDT", wave, "direction")
+    lane_book._SIGNALS.clear()
+    cut_i, cut_d = lane_book.signal_edges("S-USDT", cut, "direction")
+    check("Signals edges do not look ahead", len(cut_i) > 0 and np.array_equal(cut_i, full_i[full_i < 3000])
+          and np.array_equal(cut_d, full_d[:len(cut_d)]))
+    got = lane_book.entries({"S-USDT": wave}, book=dict(lane_book.SIGNAL_BOOKS[0], windows=(), min=0))
+    c3 = cl.candidate(got[-1], 0.001)
+    check("Signals book trades short with its own stop, target and hold",
+          {x["side"] for x in got} == {-1} and abs(c3.set.tp - 0.024) < 1e-9 and abs(c3.set.sl - 0.012) < 1e-9
+          and c3.set.hold_min == 360 and cl.group_of("lane|" + got[-1]["set"]) == "lane")
+    check("Axis strong needs 4 closes at PF 3", lane_book.axis_strong([.01, .01, .01, -.01])
+          and not lane_book.axis_strong([.01, .01, -.01, -.01]) and not lane_book.axis_strong([.01, .01, .01]))
+    av = cl.LaneRunner(None, lambda *_: None)
+    av.load({"laneBook": {"enabled": True, "axisVolume": 1.5}}, 0.001)
+    av.nets = {("A-USDT", "s"): [.01] * 4, ("B-USDT", "s"): [-.01] * 4}
+    av.mult = {("A-USDT", "s"): (2.0, 1)}
+    av._block([], [], [], 0)
+    check("Axis volume raises only strong Sets, under the Block ceiling",
+          av.mult == {("A-USDT", "s"): (min(3.0, av.cfg.block_max_mult), 1)})
+    import core_hour as ch
+    pg = ch.PositionGate({"lastN": 3, "lastPf": 1.0, "axis": False, "setPfN": 8})
+    for h, net in enumerate((-0.01, -0.01, 0.005)):
+        pg.close("A-USDT", 1, "s", h, net, None)
+    held = pg.ok("B-USDT", 1, "s", 10)
+    for h in range(3, 6):
+        pg.close("A-USDT", 1, "s", h, 0.01, None)
+    check("Hourly lane holds while the book's last closes lose", not held and pg.ok("B-USDT", 1, "s", 10))
+    gr = cl.LaneRunner(None, lambda *_: None)
+    t_now = 10 ** 12
+    bad = [(t_now - 100 + i, "lane|x@1m:fade|s15|L", "A-USDT", 1, -0.01) for i in range(40)]
+    gr.load({"laneBook": {"enabled": True, "guardSince": 0}}, 0.001)
+    held = gr.paused(bad, t_now)
+    gr.load({"laneBook": {"enabled": True, "guardSince": t_now}}, 0.001)
+    check("the guard counts only closes after guardSince", "lane" in held and not gr.paused(bad, t_now))
+    bar2 = {"A-USDT": wave}
+    shared: dict = {}
+    same = all(lane_book.entries(bar2, book=dict(b, windows=(), min=0), cache=shared) == lane_book.entries(bar2, book=dict(b, windows=(), min=0))
+               for b in (lane_book.BOOKS[0], lane_book.MICRO_LOW[0], lane_book.BOOKS[0]))
+    check("shared indicators give the same entries", same)
+    full = lane_book.entries(bar2, book=dict(lane_book.BOOKS[0], windows=(), min=0))
+    cut = full[len(full) // 2]["t"] if full else 0
+    check("`since` only drops older entries", bool(full) and lane_book.entries(
+        bar2, book=dict(lane_book.BOOKS[0], windows=(), min=0), since=cut) == [x for x in full if x["t"] >= cut])
     now = 10 ** 12
     lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
@@ -609,9 +658,72 @@ def outbreak_filter() -> None:
 
 def margin_slot_sizing() -> None:
     from pulse_trader import Pulse
-    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=1.0)
+    t = SimpleNamespace(overlay={"coreMarginSlots": 50}, balance=200.0, equity=180.0, volume_factor=20.0)
     check("a position is one margin slot at the pair's leverage", abs(Pulse._core_notional(t, 75) - 270.0) < 1e-9
           and abs(Pulse._core_notional(t, 20) - 72.0) < 1e-9)
+    t.volume_factor = 40.0
+    check("the volume factor is slots times 20", abs(Pulse._core_notional(t, 20) - 144.0) < 1e-9
+          and abs(Pulse.vol_mult(SimpleNamespace(volume_factor=0.5)) - 0.025) < 1e-9)
+
+
+def exchange_limits() -> None:
+    import core_live as c
+    check("a rejected stop moves to the closest accepted price", abs(c.nearest_stop(101.0, 102.0, -1, 0.001) - 102.102) < 1e-9
+          and abs(c.nearest_stop(99.0, 98.0, 1, 0.001) - 97.902) < 1e-9 and c.nearest_stop(105.0, 100.0, -1, 0.001) == 105.0)
+    check("a too large order is halved, other errors are not", c.smaller_qty("Insufficient margin", 8) == 4
+          and c.smaller_qty("The maximum position value for this leverage is 5000 USDT.", 8) == 4
+          and c.smaller_qty("position not exist", 8) == 0
+          and bool(c.STOP_TOO_CLOSE.search("Stop Loss price should be greater than the current price")))
+
+
+def screen_books() -> None:
+    import core_lane
+    import screen_book
+    books = screen_book.books(0.001)
+    check("the screened configs stay with stops up to 2.5 %", len(books) > 40
+          and max(b["steps"][0] for b in books) <= 12
+          and all(b["trail"] == "off" or b["steps"][0] >= 4 for b in books)
+          and all(sc.ExitSpec(b["steps"][0], lane_book.capped_ratio(b, b["steps"][0], 0.001), "off", b["hold"]).fracs(0.001)[1]
+              <= 0.025 + 1e-9 for b in books))
+    kept = screen_book.kept_books()
+    check("the kept former Sets all belong to a book, without Axis, Block and Relate",
+          sum(len(b["only"]) for b in kept) == len(screen_book.KEPT) > 0
+          and not any(b["axis"] or b["block"] or b["relate"] for b in kept))
+    rng = np.random.default_rng(7)
+    n = 5000
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.002, n)))
+    opened = np.r_[100.0, close[:-1]]
+    b = sc.Bars(np.arange(n, dtype=np.int64) * 60_000, opened, np.maximum(opened, close) * 1.001,
+                np.minimum(opened, close) * 0.999, close, 50 + 100 * rng.random(n))
+    cut = sc.Bars(*[getattr(b, f)[:4400] for f in ("t", "o", "h", "l", "c", "v")])
+    for source, name, lane in (("src", "rsi-momentum:short", 15), ("lib", "ker_n55_t5", 5), ("lib", "emax_n55_t15", 15)):
+        screen_book._STATES.clear()
+        whole = screen_book.edges("A-USDT", b, source, name, lane)
+        screen_book._STATES.clear()
+        part = screen_book.edges("A-USDT", cut, source, name, lane)
+        keep = whole[0] < 4400
+        check(f"a screened {name} signal never depends on later candles", len(part[0]) > 0
+              and np.array_equal(whole[0][keep], part[0]) and np.array_equal(whole[1][keep], part[1]))
+    r = core_lane.LaneRunner(None, lambda *_: None)
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "axis": True, "block": True}}, 0.001)
+    check("the screened configs run alone, without Axis, Block and Relate",
+          len(r.books) == len(books) and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
+    every = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"]) for b in books]
+    check("every screened exit has a Set name of its own", len(set(map(str, every))) == len(books))
+    falling, rising = [sc.Bars(b.t, b.o, b.h, b.l, np.linspace(100, end, n), b.v) for end in (50, 150)]
+    check("the market share counts the coins that rose in the last hour",
+          lane_book.breadth_up({"A": rising, "B": falling, "C": falling, "D": rising}) == 0.5)
+    check("an entry that runs with most coins is skipped, one against them is not",
+          lane_book.crowded(0.8, 1, 0.5) and not lane_book.crowded(0.8, -1, 0.5)
+          and lane_book.crowded(0.2, -1, 0.5) and not lane_book.crowded(0.8, 1, 0.0))
+    top = "x:lib:ker_n55_t5#16.0off@5m:fade|s3|L"
+    check("the Top Sets are the 11 first performers, by their own key, not their stop",
+          screen_book.is_top(top) and screen_book.is_top(top.replace("16.0off", "5.0only"))
+          and not screen_book.is_top(top.replace("fade", "follow"))
+          and len(screen_book.TOP) == 11 and screen_book.TOP_MULT == 4.0)
+    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top) == "top")
+    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
+          and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 
 
 def core_ownership() -> None:
@@ -746,6 +858,8 @@ if __name__ == "__main__":
     balance_sizing()
     core_ownership()
     margin_slot_sizing()
+    exchange_limits()
+    screen_books()
     lane_book_parity()
     lane_audit()
     lane_entries()

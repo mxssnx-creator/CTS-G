@@ -13,11 +13,13 @@ the market's direction, and the settings were chosen on this data; there is no f
 """
 from __future__ import annotations
 
+import bisect
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 
 import strategy_core as sc
+import indication_engine as ie
 import ind_ported
 
 # Micro (owner's choice) and every indication whose lane Sets (one-stage gate,
@@ -49,6 +51,49 @@ BOOK = BOOKS[LANES.index(LANE)]
 MICRO_LOW = tuple({"lane": lane, "steps": (1, 2, 3), "ratio": RATIO, "trail": "off", "confirm": CONFIRM,
                    "windows": ((8, 2.0),), "after_loss": False, "per_coin": True, "min": PER_COIN_MIN,
                    "inds": tuple(ind_ported.MICRO)} for lane in (1, 5))
+
+# Signals, gated much harder: the direction and move indications the original
+# pipeline uses, short only, TP 2.4 % / stop 1.2 %, and only on a coin whose
+# last 25 such signals read PF >= 2. Ungated they read 0.6 to 0.9; long never
+# held. Picked from 2,551 tested gates, so the replayed margin (1.07 to 1.23)
+# is thin evidence.
+SIGNAL_BOOKS = tuple({"lane": 1, "signal": kind, "side": -1, "steps": (23,), "ratio": 0.5, "trail": "off", "hold": 360,
+                      "confirm": (), "windows": ((25, 2.0),), "after_loss": False, "per_coin": True, "min": 25}
+                     for kind in ("direction", "move"))
+_SIGNALS: Dict[tuple, Dict[int, int]] = {}  # (coin, kind) -> {bar time: direction}
+
+
+def signal_edges(sym: str, b: sc.Bars, kind: str):
+    """(bar index, side) where the live indication function changes its mind.
+    Each bar is judged once and remembered."""
+    fn = {"direction": ie.evaluate_direction, "move": ie.evaluate_move}[kind]
+    seen = _SIGNALS.setdefault((sym, kind), {})
+    closes, t = b.c.tolist(), b.t.tolist()
+    idx, out, prev = [], [], 0
+    for i in range(59, len(t)):
+        d = seen.get(t[i])
+        if d is None:
+            got = fn(sym, closes[i - 59:i + 1], ie.DEFAULT_SETTINGS)
+            d = seen[t[i]] = 0 if not got else 1 if got.direction == "long" else -1
+        if d and d != prev and i > 59:
+            idx.append(i)
+            out.append(d)
+        prev = d
+    if len(seen) > 2 * len(t):
+        for old in [k for k in seen if k < t[0]]:
+            del seen[old]
+    return np.array(idx, dtype=np.int64), np.array(out, dtype=np.int8)
+
+
+# Axis volume: a Set whose last 4 closes read PF >= 3 orders more
+AXIS_STRONG_N, AXIS_STRONG_PF = 4, 3.0
+
+
+def axis_strong(nets) -> bool:
+    tail = list(nets)[-AXIS_STRONG_N:]
+    won = sum(x for x in tail if x > 0)
+    return len(tail) == AXIS_STRONG_N and won > 0 and won >= AXIS_STRONG_PF * -sum(x for x in tail if x <= 0)
+
 
 # paper only: the one TP-3 setting that held in all three periods (1.58 / 1.20 /
 # 1.73, about 300-700 trades each); its neighbouring steps did not
@@ -91,26 +136,85 @@ def _combo(x: "sc.Lane", name: str) -> np.ndarray:
     return raw
 
 
+BREADTH_MINUTES = 60
+
+
+def breadth_up(bars: Dict[str, sc.Bars]) -> float:
+    """Share of the coins whose newest closed candle is above the close 60 minutes before."""
+    got = [b.c[-1] > b.c[-1 - BREADTH_MINUTES] for b in bars.values() if len(b) > BREADTH_MINUTES]
+    return sum(map(bool, got)) / len(got) if got else 0.5
+
+
+def crowded(up: float, side: int, most: float) -> bool:
+    """True when more than `most` of the coins already moved the entry's way (0 = no limit)."""
+    return most > 0 and (up if side > 0 else 1.0 - up) > most
+
+
+def capped_ratio(book: Dict[str, Any], step: float, cost: float) -> float:
+    """The book's stop in targets, narrowed to its `stop_cap` (price fraction)."""
+    cap = book.get("stop_cap")
+    return min(book["ratio"], cap / (cost * (1 + step))) if cap else book["ratio"]
+
+
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
-            tape: Optional[list] = None) -> List[Dict[str, Any]]:
+            tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
 
     A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
     coin before it. `tape` collects every closed result of the book as
-    (exit, set, coin, side, net), the record Block is judged on."""
+    (exit, set, coin, side, net, entry); Block is judged on the first five."""
     rows: Dict[tuple, List[tuple]] = {}
     lane = book["lane"]
     for sym, b in bars.items():
-        ls = sc.LaneSet(b, (lane,))
-        inds = book.get("inds") or INDICATIONS
+        # indicators are built once per coin and lane, then shared by every book
+        ls = None if cache is None else cache.get((sym, lane))
+        if ls is None:
+            ls = sc.LaneSet(b, (lane,))
+            if cache is not None:
+                cache[(sym, lane)] = ls
+        kind = book.get("signal")
+        screen = book.get("screen")  # (source, name, mode, side): one screened config
+        inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}#{book['ratio']:g}{book['trail']}",) if screen else book.get("inds") or INDICATIONS
+        only_sets = book.get("only")
+        if only_sets and not kind:
+            inds = tuple(i for i in inds if any(n.startswith(f"{i}@") for n in only_sets))
         for ind in inds:
-            if "+" in ind:  # signals() reads the lane's cache first
+            if screen:
+                if screen[0] == "own" and "+" in screen[1]:
+                    ls.lanes[lane]._cache[f"sig:{screen[1]}"] = _combo(ls.lanes[lane], screen[1])
+            elif "+" in ind:  # signals() reads the lane's cache first
                 ls.lanes[lane]._cache[f"sig:{ind}"] = _combo(ls.lanes[lane], ind)
-            for mode in ("follow", "fade"):
-                idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
+            modes = ("follow",) if kind else ("follow", "fade")
+            if screen:
+                modes = ("follow" if screen[2] > 0 else "fade",)
+            for mode in modes:
+                if screen:
+                    source, name, way, only = screen
+                    if source == "own":  # screened as: confirm the signal, then take its side or the other one
+                        idx, d = ls.signals(sc.Stream(name, lane, "follow"), book["confirm"])
+                        d = d * way
+                    else:
+                        import screen_book
+                        key = (sym, "screen", source, name, lane)  # several exits share one signal
+                        got = None if cache is None else cache.get(key)
+                        if got is None:
+                            got = screen_book.edges(sym, b, source, name, lane)
+                            if cache is not None:
+                                cache[key] = got
+                        idx, d = got
+                        d = d * way
+                    idx, d = idx[d == only], d[d == only].astype(np.int8)
+                elif kind:
+                    idx, d = signal_edges(sym, b, kind)
+                    idx, d = idx[d == book["side"]], d[d == book["side"]]
+                else:
+                    idx, d = ls.signals(sc.Stream(ind, lane, mode), book["confirm"])
                 for step in book["steps"]:
-                    trail = book["trail"] if step >= TRAIL_MIN_STEP else "off"
-                    spec = sc.exit_grid(lane, (step,), (book["ratio"],), (trail,), 1)
+                    trail = book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"
+                    ratio = capped_ratio(book, step, cost)
+                    spec = sc.exit_grid(lane, (step,), (ratio,), (trail,), 1)
+                    if book.get("hold"):
+                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"])]
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -138,10 +242,14 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         closed = sorted((x, n) for _, _, x, n, _ in got if x is not None)
         ex = np.array([x for x, _ in closed], dtype=np.int64)
         net = np.array([n for _, n in closed], dtype=np.float64)
+        if only_sets and f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}" not in only_sets:
+            continue
         if tape is not None:
             name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
-            tape.extend((x, name, sym, side, n) for _, sym, x, n, _ in got if x is not None)
+            tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
         for t, sym, x, n, price in got:
+            if t < since:
+                continue  # gated and collected only from here on
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue
@@ -155,8 +263,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             if ok:
                 out.append({"t": t, "symbol": sym, "set": f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}",
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
-                            "lane": lane, "ratio": book["ratio"],
-                            "trail": book["trail"] if step >= TRAIL_MIN_STEP else "off"})
+                            "lane": lane, "ratio": capped_ratio(book, step, cost),
+                            "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
+                if book.get("hold"):
+                    out[-1]["hold"] = book["hold"]
                 if book.get("axis") or book.get("relate"):
                     out[-1]["nets"] = net[max(0, k - 60):k].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
@@ -165,22 +275,28 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
 
 # Relate: after a loss a Set's next order on that coin is larger, 1.5x after
 # one loss and 2x from two on. Its auto rule: only while the book's results
-# that followed a loss read PF >= 1.27 over the newest 30, 100 and 200 (at
-# least 30 of them). In the replay the raised orders read above PF 1 in all
-# three periods on 5m only (1.51 / 1.21 / 1.09), not on 1m or 15m
-RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.27, (30, 100, 200), 30
+# that followed a loss read PF >= 1.5 over the newest 30, 100 and 200 (at
+# least 30 of them). Replayed on 5m the raised orders then read PF 1.63 / 1.00
+# / 1.35; at a floor of 1.27 they read 0.99 / 1.02 / 1.10.
+RELATE_STEP, RELATE_MAX, RELATE_PF, RELATE_WINDOWS, RELATE_MIN = 0.5, 2.0, 1.5, (30, 100, 200), 30
 
 
 def relate_record(tape: list) -> List[float]:
-    """The book's results that followed a loss of the same Set on the same coin,
-    in close order. `tape` is the one `entries` collects."""
-    lost: Dict[tuple, bool] = {}
-    out: List[float] = []
-    for x, name, sym, _, n in sorted(tape):
-        if lost.get((name, sym)):
-            out.append(n)
-        lost[(name, sym)] = n <= 0
-    return out
+    """The book's results whose entry followed a loss of the same Set on the
+    same coin, in close order. Only what was closed at the entry counts, the
+    same view the live raise has. `tape` is the one `entries` collects."""
+    closes: Dict[tuple, List[tuple]] = {}
+    for row in tape:
+        closes.setdefault((row[1], row[2]), []).append((row[0], row[5], row[4]))
+    out: List[tuple] = []
+    for got in closes.values():
+        got.sort()
+        exits = [x for x, _, _ in got]
+        for x, entry, n in got:
+            k = bisect.bisect_right(exits, entry)
+            if k and got[k - 1][2] <= 0:
+                out.append((x, n))
+    return [n for _, n in sorted(out)]
 
 
 def relate_mult(record: List[float], nets: List[float]) -> float:

@@ -1,0 +1,66 @@
+"""Offline regression checks for the selected x01 profile."""
+import json
+from pathlib import Path
+import sys
+import unittest
+
+PULSE = Path(__file__).resolve().parents[2] / "server/pulse"
+sys.path.insert(0, str(PULSE))
+import core_engine
+import core_lane
+import x01_local
+from pulse_trader import Contract
+
+
+class Profile(unittest.TestCase):
+    def test_selected(self):
+        overlay = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
+        r = core_lane.LaneRunner(None, print)
+        r.load(overlay, .001)
+        self.assertEqual(len(set(r.symbols)), 120)
+        self.assertEqual(set(r.symbols), set(overlay["symbols"]))
+        self.assertEqual(len(r.books), 14)
+        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 3)
+        self.assertEqual(sum(b["steps"][0] <= 3 for b in r.books), 2)
+        self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
+        for book in r.books:
+            self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
+        for row in json.loads((PULSE / "x01_screen.json").read_text()):
+            n,p,m,q,overall,stress = row["results"]
+            self.assertGreaterEqual(n,20)
+            self.assertGreaterEqual(m,10)
+            self.assertGreater(min(p,q,stress),1)
+            self.assertGreater(overall,1.1)
+
+    def test_closed_only_and_independent_guards(self):
+        tape = [(i, 'A', 'ETH', 1, .01, i-1) for i in range(1,26)]
+        tape.append((26, 'A', 'ETH', 1, -1, 25))
+        self.assertEqual(core_lane.closed_pf(tape,24),0.)
+        self.assertGreater(core_lane.closed_pf(tape,25),1.1)
+        self.assertLess(core_lane.closed_pf(tape,26),1.)
+        r = core_lane.LaneRunner(None, print)
+        r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
+        closes = [(i,"lane|x:a","ETH",1,-.01) for i in range(1,11)]
+        closes += [(i,"lane|x:b","ETH",1,.02) for i in range(1,11)]
+        self.assertEqual(r.paused(closes,12),{"lane|x:a"})
+
+    def test_equal_fills_and_overlapping_trades(self):
+        cfg = core_engine.CoreConfig(block_window=1, block_performing=1.1)
+        events = [(10, 'a', 'SOL', 1, .01, 1), (10, 'a', 'ETH', 1, .01, 1),
+                  (11, 'a', 'SOL', 1, -.02, 9), (12, 'a', 'SOL', 1, .03, 10)]
+        block = core_engine.BlockOverall(cfg, [], events)
+        self.assertEqual(block.by_level, {0: [.01, .01, -.02], 6: [.03]})
+
+    def test_minimum_and_cap(self):
+        contract = Contract('TEST', 1., 1., 0, 3, 2.)
+        for px in (.001,.17,.99,1.,2.,3.,5.):
+            for mult in (1.,1.5,2.):
+                q = x01_local.size(contract,px,12.,.025,mult,4.)
+                self.assertTrue(q == 0 or 2. <= q*px <= 4.)
+        self.assertEqual(x01_local.size(contract,5.,12.,.025,1.,4.),0)
+        self.assertGreater(x01_local.size(contract,.01,12.,.025,1.5,4.),
+                           x01_local.size(contract,.01,12.,.025,1.,4.))
+
+
+if __name__ == "__main__":
+    unittest.main()
