@@ -23,6 +23,29 @@ from stage_grid import STAGES, StageGrid, StageHistory, WindowAuto
 
 
 class IndicationTimingTests(unittest.TestCase):
+    def test_batch_memory(self):
+        from indication_sweep import score_batch_size
+        self.assertEqual(score_batch_size(874, 36, 504, 80, 1 << 30), 874)
+        self.assertLess(score_batch_size(874, 490, 504, 80, 1 << 30), 110)
+        self.assertEqual(score_batch_size(1, 490, 504, 80, 1), 1)
+
+    def test_flow_prefix(self):
+        from flow_sweep import flows
+        bars = np.random.default_rng(42).uniform(99, 101, (300, 5))
+        bars[:,1] = 101
+        bars[:,2] = 99
+        bars[:,4] = np.arange(300) % 17
+        names, signals = flows(bars)
+        self.assertEqual(len(names), 48)
+        self.assertTrue(signals.any())
+        np.testing.assert_array_equal(signals[:,:200], flows(bars[:200])[1])
+
+    def test_adx_relation_uses_raw_window(self):
+        base = next(p for p in catalogue() if p.name == "adx_onset_n14_a18_t1")
+        probe = relation_catalogue((base,), [{"name":base.name}])[0]
+        bars = np.tile([100.,101.,99.,100.,1.], (400,1))
+        self.assertFalse(signals_for(bars, (probe,)).any())
+
     def test_full_tp_sl_grid_covers_every_supported_step_and_ratio(self):
         self.assertEqual(len(FULL_GEOMETRIES), 49 * len(SL_RATIOS))
         self.assertEqual({row.step for row in FULL_GEOMETRIES}, set(range(2, 51)))

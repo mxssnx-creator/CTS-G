@@ -322,7 +322,7 @@ def signals_for(candles, probes):
             raw = {w: rows[max(0, close + 1 - w):close + 1] for w in raw_widths}
             adx = {}
             for i, p in clocked:
-                if p.name.startswith("adx_onset_"):
+                if p.aggregate and p.name.startswith("adx_onset_"):
                     period = p.window // 6
                     if period not in adx:
                         adx[period] = wilder_adx(shared[p.window], period)
@@ -428,6 +428,12 @@ def _iso(epoch_ms):
     return datetime.fromtimestamp(epoch_ms / 1000, timezone.utc).isoformat()
 
 
+def score_batch_size(probes, geometries, hours, symbols, budget_bytes):
+    # Hourly totals, per-symbol net arrays and their stack during reduction.
+    per_probe = geometries * (hours * 5 * 8 + symbols * 16 + 4)
+    return max(1, min(probes, budget_bytes // per_probe))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--feed", type=Path, required=True)
@@ -439,8 +445,8 @@ def main():
     parser.add_argument("--prehistory-days", type=int, default=3)
     parser.add_argument("--development-days", type=int, default=4)
     parser.add_argument("--expected-symbols", type=int, default=50)
-    parser.add_argument("--chunk-size", type=int, default=64,
-                        help="profiles scored at once; smaller uses less memory without changing replay arithmetic")
+    parser.add_argument("--chunk-size", type=int, default=0,
+                        help="profiles scored at once (0 sizes accumulators for 1 GiB)")
     parser.add_argument("--full-step-ratio-grid", action="store_true",
                         help="evaluate every supported TP step 2-50 and all engine SL ratios; use on a frozen finalist roster")
     parser.add_argument("--symbol", action="append", help="Small smoke test only")
@@ -476,7 +482,11 @@ def main():
         requested_set = set(requested)
         PROBES = tuple(probe for probe in PROBES if probe.name in requested_set)
     selected = list(range(len(PROBES)))
-    if not selected or not 1 <= args.jobs <= 9 or not 1 <= args.chunk_size <= len(selected):
+    if args.chunk_size == 0:
+        args.chunk_size = score_batch_size(len(selected), len(GEOMETRIES),
+                                           (cut-prehistory if args.phase == "development" else total-cut)//60,
+                                           len(MARKET), 1 << 30)
+    if not selected or not 1 <= args.jobs <= 9 or args.chunk_size < 1:
         parser.error("No selected probes, unsupported worker count, or invalid chunk size")
     with args.feed.open("rb") as feed:
         feed_hash = hashlib.file_digest(feed, "sha256").hexdigest()
