@@ -552,8 +552,9 @@ def main() -> int:
                 _cache[key] = (v["allow"], v["vol"], v["setting"])
             return _cache[key][0], _cache[key][1]
         coordinator = None
+    entry_audit = {}
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      axis_pick=axis_pick, entry_audit=entry_audit, verdict_workers=max(1, int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, overlay], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
@@ -617,7 +618,7 @@ def main() -> int:
     from hour_guard import native as hourly_guard_report
     core_trades = [r for r in trades if r["coreResults"]["qualified"]]
     available=int((run_hours[0]-max(times[s][0] for s in names))//60)
-    out = {"prehistory":{"availableMinutes":available,"requestedMinutes":book.history_bars(),
+    out = {"entry_attempts":entry_audit, "prehistory":{"availableMinutes":available,"requestedMinutes":book.history_bars(),
                          "perStageMinutes":book.lookback,"complete":available>=book.history_bars()},
            "clock":{"signalSeconds":60,"validationSeconds":args_refresh,
                     "tp1to4":"tick bracket crossings when OHLCV matches; otherwise adverse-first 1m",

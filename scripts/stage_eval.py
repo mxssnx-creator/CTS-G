@@ -1151,10 +1151,22 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     return pre, pre_times, hour_times
 
 
+def entry_match(ranked, pack, direction, sequence):
+    """Classify a signal attempt before group, Axis and portfolio checks."""
+    found = False
+    for lane, kinds in sequence:
+        for kind in kinds:
+            for _, candidate in ranked.get((pack, kind, lane), ()):
+                found = True
+                if candidate.side in (0, direction):
+                    return "matched"
+    return "wrong_side" if found else "no_rank"
+
+
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
             candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0,
-            verdict_checkpoint: str = "") -> List[Dict[str, Any]]:
+            verdict_checkpoint: str = "", entry_audit=None) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
@@ -1302,6 +1314,10 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                         pack_ranks, _ = rank_at(entry_t, sets_by_pack.get(pack, ()))
                         ranked.update(pack_ranks)
                         ranked_packs.add(pack)
+                    if entry_audit is not None:
+                        stats = entry_audit.setdefault(str(int(h)), {}).setdefault(pack, {})
+                        match = entry_match(ranked, pack, d, sequences[pack])
+                        stats[match] = stats.get(match, 0) + 1
                     # SetBook.pick_any: the positive lane first, then Real Negative; per lane base and Exit Sets together, else trailing
                     pool, lane_pick = [], ""
                     vol_pick = 1.0
@@ -1372,11 +1388,16 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                     break
                 else:
                     continue
+                if entry_audit is not None:
+                    stats["selected"] = stats.get("selected", 0) + 1
                 path_id = lane_id(st.id, grid_at(book, tapes, st, ranked_t, streams=False).path) if grid_enabled else ""
                 lane = se.SetLane(st, s)
                 end = end_of[s]
                 # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
                 tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
+                if entry_audit is not None:
+                    result = "closed" if tr else "open" if lane.open is not None else "no_entry"
+                    stats[result] = stats.get(result, 0) + 1
                 if not tr:
                     if lane.open is not None:
                         # An unfinished position still occupies its symbol.  Do not
