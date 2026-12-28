@@ -43,7 +43,7 @@ Je Stufe eigenes Referenzportfolio. Die Setzahlen messen die Unterstützung übe
 | 11 | 199 | 1,0906 | 1,1367 | 0,9973 |
 | 12 | 170 | 0,8329 | 0,8659 | 0,7628 |
 
-Der Strich kennzeichnet fehlende Verluste im Nenner. TP 8 lag unter den ersten zwölf Stufen als einzige auch nach Zusatzkosten über 1. Die Betrachtung einzelner TP nach dem Test ist explorativ. Ein eigener Lauf nur mit diesen Zielen hätte andere verfügbare Plätze.
+Der Strich kennzeichnet fehlende Verluste im Nenner. In dieser Zerlegung des gemeinsam begrenzten Exec-Portfolios lag TP 8 unter den ersten zwölf Stufen als einzige auch nach Zusatzkosten über 1. Die eigenen Einzelportfolios je TP liegen im [separaten Test](isolated-tp.md) darunter. Ein Lauf nur mit einzelnen Zielen erhält andere verfügbare Plätze.
 
 ## Prüfung und Grenzen
 
@@ -54,4 +54,4 @@ python scripts/independent_minutes.py ../stress22/april-wide --wide
 python scripts/age_holdout.py ../stress22/april-wide --wide
 ```
 
-Für den kleineren Test ein separates Verzeichnis und beide Aufrufe ohne `--wide` verwenden. [Zehn Märkte](age-holdout.json) · [27 Märkte und alle 32 TP](age-holdout-wide.json)
+Für den kleineren Test ein separates Verzeichnis und beide Aufrufe ohne `--wide` verwenden. [Zehn Märkte](age-holdout.json) · [27 Märkte und alle 32 TP](age-holdout-wide.json) · [Zweiter Zeitraum und Wiederholungsprüfung](age-holdout-series.md)

@@ -54,9 +54,9 @@ def stages(data,origin):
     return result
 
 
-def study(folder,symbols=SYMBOLS):
+def study(folder,symbols=SYMBOLS,start=START):
     origin,bars = paths(folder)
-    if origin*60000!=START or sorted(bars)!=[s+'-USDT' for s in symbols]:
+    if origin*60000!=start or sorted(bars)!=[s+'-USDT' for s in symbols]:
         raise ValueError('Expected fixed test panel')
     start,data = collect(folder)
     if origin!=start:
@@ -72,4 +72,12 @@ def study(folder,symbols=SYMBOLS):
 
 
 if __name__=='__main__':
-    print(json.dumps(study(Path(sys.argv[1]),WIDE if "--wide" in sys.argv else SYMBOLS),indent=2,allow_nan=False))
+    import argparse
+    from datetime import datetime,timezone
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder')
+    parser.add_argument('--wide',action='store_true')
+    parser.add_argument('--start',default='2025-04-01')
+    args=parser.parse_args()
+    start=int(datetime.fromisoformat(args.start).replace(tzinfo=timezone.utc).timestamp()*1000)
+    print(json.dumps(study(Path(args.folder),WIDE if args.wide else SYMBOLS,start),indent=2,allow_nan=False))

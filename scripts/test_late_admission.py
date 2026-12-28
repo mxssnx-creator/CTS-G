@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from late_admission import reset, timeout, weighted, choose
+from late_admission import reset, timeout, weighted, choose, sensitivity
 
 
 class LateAdmission(unittest.TestCase):
@@ -34,3 +34,8 @@ class LateAdmission(unittest.TestCase):
         self.assertEqual(scaled['exposure'],.25)
         self.assertAlmostEqual(scaled['net'],-.025)
         self.assertEqual(weighted(self.rows,0,0,45,.25,120)['exposure'],1)
+
+    def test_empty_period_has_no_division(self):
+        result = sensitivity(np.empty((0,9)),0)
+        self.assertEqual(result['first']['equal']['orders'],0)
+        self.assertEqual(result['later']['equal']['exposure'],0)

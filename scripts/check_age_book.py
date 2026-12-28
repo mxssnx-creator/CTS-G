@@ -24,7 +24,7 @@ def check_selection(events,selected):
 
 def check_settlements(selected,report,fraction):
     closes = defaultdict(list)
-    by_hour = defaultdict(list)
+    hours = [0.]*(report['positive']+report['negative']+report['zero'])
     fees = []
     volume = []
     for t,_,_,_,start,x,net in selected:
@@ -32,11 +32,12 @@ def check_settlements(selected,report,fraction):
         volume.append(size)
         value = net*size*100
         closes[x].append(value)
-        by_hour[math.ceil(x/60)].append(value)
+        # Match summary(): a close exactly at minute 60 belongs to hour 0.
+        hours[(int(x)-1)//60] += value
         fees.append(value-.05*size)
-    hourly = [math.fsum(v) for v in by_hour.values()]
-    pos = sum(v>0 for v in hourly)
-    neg = sum(v<0 for v in hourly)
+    pos = sum(v>0 for v in hours)
+    neg = sum(v<0 for v in hours)
+    hourly = [math.fsum(vs) for _,vs in sorted(closes.items())]
     equity = peak = dd = 0.
     for stamp in sorted(closes):
         equity += math.fsum(closes[stamp])

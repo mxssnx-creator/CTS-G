@@ -16,9 +16,17 @@ START = int(datetime(2025,4,1,tzinfo=timezone.utc).timestamp()*1000)
 MINUTES = 84*1440
 
 
-def fetch(folder,symbol,month):
+def archive_months(start_date):
+    start = datetime.fromisoformat(start_date).replace(tzinfo=timezone.utc)
+    if start.day != 1:
+        raise ValueError('Start date must be the first day of a month')
+    return tuple(((start.year*12+start.month-1+i)//12,
+                  (start.year*12+start.month-1+i)%12+1) for i in range(3))
+
+
+def fetch(folder,symbol,month,year=2025):
     pair = symbol+'USDT'
-    name = f'{pair}-1m-2025-{month:02d}.zip'
+    name = f'{pair}-1m-{year}-{month:02d}.zip'
     path = folder/name
     for filename in (name+'.CHECKSUM',name):
         target = folder/filename
@@ -37,12 +45,15 @@ def fetch(folder,symbol,month):
         return np.loadtxt(stream,delimiter=',',usecols=range(6))
 
 
-def prepare(folder,symbols=SYMBOLS):
+def prepare(folder,symbols=SYMBOLS,start_date='2025-04-01'):
+    start = datetime.fromisoformat(start_date).replace(tzinfo=timezone.utc)
+    start_ms = int(start.timestamp()*1000)
+    months = archive_months(start_date)
     folder = Path(folder)
     folder.mkdir(parents=True,exist_ok=True)
     def load(symbol):
-        bars = np.vstack([fetch(folder,symbol,m) for m in (4,5,6)])[:MINUTES]
-        if not np.array_equal(bars[:,0],START+60000*np.arange(MINUTES)):
+        bars = np.vstack([fetch(folder,symbol,m,year) for year,m in months])[:MINUTES]
+        if not np.array_equal(bars[:,0],start_ms+60000*np.arange(MINUTES)):
             raise ValueError(f'Incomplete or misordered minutes for {symbol}')
         dest = folder/f'{symbol}-USDT.bin'
         bars.astype('<f8').tofile(dest.with_suffix('.tmp'))
@@ -53,4 +64,10 @@ def prepare(folder,symbols=SYMBOLS):
 
 
 if __name__=='__main__':
-    prepare(sys.argv[1],WIDE if '--wide' in sys.argv else SYMBOLS)
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder')
+    parser.add_argument('--wide',action='store_true')
+    parser.add_argument('--start',default='2025-04-01')
+    args = parser.parse_args()
+    prepare(args.folder,WIDE if args.wide else SYMBOLS,args.start)

@@ -5,10 +5,15 @@ import unittest
 import zipfile
 import numpy as np
 from age_holdout import evaluate
-from independent_minutes import fetch
+from independent_minutes import fetch,archive_months
 
 
 class Validation(unittest.TestCase):
+    def test_calendar_months_roll_year(self):
+        self.assertEqual(archive_months('2025-11-01'),((2025,11),(2025,12),(2026,1)))
+        with self.assertRaisesRegex(ValueError,'first day'):
+            archive_months('2025-11-02')
+
     def test_existing_archive_is_verified_before_read(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'BTCUSDT-1m-2025-04.zip'
@@ -43,3 +48,12 @@ class Validation(unittest.TestCase):
         actual = evaluate(selected,0)['total']['base']
         with self.assertRaisesRegex(ValueError,'positive'):
             check_settlements(selected,dict(actual,positive=2),1.)
+
+    def test_exact_hour_boundary_matches_report_buckets(self):
+        from admission_exits import measure
+        from check_age_book import check_settlements
+        rows = np.array([[1,0,1,1,1,60,.01],[2,1,1,1,2,60,-.01],
+                         [3,0,1,1,3,61,-.01]])
+        measured = measure(rows,0,0,120960)
+        self.assertEqual((measured['positive'],measured['negative'],measured['zero']),(0,1,2015))
+        check_settlements(rows,measured,1.)
