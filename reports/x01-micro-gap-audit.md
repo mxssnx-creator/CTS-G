@@ -16,6 +16,14 @@ The baseline is the simulated `Axis+Block|Relate` combination with eight slots. 
 
 The first micro blend raises activity by 28% and positive hours by 40, while also adding 12 negative hours; net falls and drawdown rises. The all-candidate blend nearly triples order count and adds 68 positive hours, but adds 58 negative hours, loses 42.5% of baseline net, and lowers stress PF to 0.9238.
 
+The three individual 168-hour test weeks show the same trade-off. `+ / −` denotes positive and negative settled hours; idle hours are omitted here.
+
+| Test week (UTC) | Baseline: orders, +/− hours, net | Top 5: orders, +/− hours, net | All: orders, +/− hours, net |
+|---|---:|---:|---:|
+| Dec 6–13 | 247, 65/55, +0.1493 | 308, 79/58, −0.0633 | 708, 91/65, −0.6337 |
+| Dec 13–20 | 253, 59/52, +2.9267 | 327, 74/54, +3.2564 | 735, 84/76, +1.7913 |
+| Dec 20–27 | 292, 74/51, +2.4456 | 380, 85/58, +2.0178 | 858, 91/75, +2.0168 |
+
 Across all 108 non-baseline variants, the best stress PF is 0.9820: TP 3.5, one micro slot at 25% size, 885 orders, 209 positive hours and 163 negative hours. It still underperforms the baseline stress PF of 0.9847. No micro candidate passes a stress-PF floor of 1, so none is promoted or enabled.
 
 ## TP 1–4 six-week screen
