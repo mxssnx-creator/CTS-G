@@ -7,12 +7,14 @@ import json
 from pathlib import Path
 import numpy as np
 import x01_micro_sweep as sweep
+from micro_patterns import PORTS
 
 extra_grid = [
     ("micro", f"{family}:{n}", lane)
     for lane in (15, 20, 30)
     for n in (4, 8, 16, 18, 20)
     for family in sweep.FAMILIES
+    if family not in PORTS
 ]
 
 
@@ -44,10 +46,41 @@ def main():
     for name in ("recent", "prior", "validation"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--workers", type=int, default=7)
-    parser.add_argument("--extra", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--extra", action="store_true")
+    group.add_argument("--signals", action="store_true")
+    group.add_argument("--ports", action="store_true")
+    group.add_argument("--small", action="store_true")
     args = parser.parse_args()
     grid = extra_grid if args.extra else sweep.fine_grid
     specs = sweep.specs if args.extra else sweep.specs + sweep.ordinary
+    if args.signals:
+        grid = [
+            ("src", kind + ":" + rng, lane)
+            for lane in (5, 15, 30)
+            for kind in sweep.ss.SOURCES
+            for rng in sweep.ss.RANGES
+        ]
+    if args.ports:
+        grid = [
+            ("micro", f"{family}:{n}", lane)
+            for lane in (5, 10, 15, 20, 30)
+            for n in (6, 8, 12, 16, 20, 24)
+            for family in PORTS
+            if family != "kn-momentum" or n == 6
+        ]
+    if args.small:
+        grid = [
+            ("micro", f"{family}:{n}", lane)
+            for lane in (10, 15, 20, 30)
+            for n in (6, 12, 18, 24)
+            for family in sweep.FAMILIES
+        ]
+        specs = [
+            sweep.sc.ExitSpec(step, ratio, "off", 240)
+            for step in (1, 2)
+            for ratio in (0.5, 0.75, 2.0, 3.0, 6.0, 7.5)
+        ]
     samples = [
         collect(folder, grid, specs, args.workers)
         for folder in (args.recent, args.prior, args.validation)
@@ -64,7 +97,7 @@ def main():
         return (x[..., 0] >= count) & (x[..., 1] > x[..., 2]) & (x[..., 2] > 0)
 
     def passes(x):
-        return good(x, 30) & (x[..., 3] > x[..., 4])
+        return good(x, 30)
 
     p = p.sum(-2)
     v = v.sum(-2)

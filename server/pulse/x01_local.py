@@ -51,7 +51,7 @@ def main():
     lock = pulse.single_instance()
     cfg = json.loads(Path(__file__).with_name('overlay-bingx-x01.json').read_text())
     symbols = cfg['laneBook']['symbols']
-    if (len(set(symbols)) != 120 or cfg['coreMaxLots'] != 2 or cfg['coreMinuteSets']
+    if (len(symbols) != 150 or len(set(symbols)) != 150 or set(cfg["symbols"]) != set(symbols) or cfg['coreMaxLots'] != 2 or cfg['coreMinuteSets']
             or cfg['hourSets']['enabled'] or cfg['laneBook']['profile'] != 'x01_screen'):
         raise SystemExit('Unexpected live profile')
     creds = json.loads(Path(os.environ['PULSE_CREDENTIAL_FILE']).read_text())
@@ -69,7 +69,15 @@ def main():
     client = httpx.Client(timeout=8)
 
     def market(path, params):
-        result = client.get(pulse.BASE + path, params=params).json()
+        # Retry only idempotent public market reads on a transport failure.
+        for attempt in range(2):
+            try:
+                result = client.get(pulse.BASE + path, params=params).json()
+                break
+            except httpx.TransportError:
+                if attempt:
+                    raise
+                time.sleep(.25)
         if not CoreLive.ok(result):
             raise ValueError(f'public data error {result.get("code")}')
         return result

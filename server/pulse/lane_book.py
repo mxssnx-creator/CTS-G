@@ -198,7 +198,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                         key = (sym, "screen", source, name, lane)  # several exits share one signal
                         got = None if cache is None else cache.get(key)
                         if got is None:
-                            got = screen_book.edges(sym, b, source, name, lane)
+                            got = screen_book.edges(sym, b, source, name, lane, cache)
                             if cache is not None:
                                 cache[key] = got
                         idx, d = got

@@ -76,12 +76,19 @@ def execute(runner, due, tapes, minutes, end, flags):
     counts = Counter()
     adjusted = Counter()
     closed = Counter()
+    hourly = Counter()
+
+    def settle(x, c, w, n):
+        returns.append((n, w))
+        closed[c.set.id] += 1
+        # A fill at the minute boundary belongs to the minute that just ended.
+        hourly[(x - 1) // 3600000] += w * n
+
     for t, _, i, s, row in due:
         for x, c, w, n in sorted(active, key=lambda a: a[0]):
             if x <= t:
                 settled.append((x, c.set.id, c.symbol, c.dir, n))
-                returns.append((n, w))
-                closed[c.set.id] += 1
+                settle(x, c, w, n)
         active = [a for a in active if a[0] > t]
         c = core_lane.candidate(row, runner.cost)
         if c.set.id in runner.paused(settled, t):
@@ -110,8 +117,12 @@ def execute(runner, due, tapes, minutes, end, flags):
         active.append((row["exit"] or end + 1, c, w, row["net"]))
     for x, c, w, n in active:
         if x <= end:
-            returns.append((n, w))
-            closed[c.set.id] += 1
+            settle(x, c, w, n)
+    print(
+        "positive UTC hours / hours with closes",
+        sum(x > 0 for x in hourly.values()),
+        len(hourly),
+    )
     print("closed by set", dict(closed))
     print(
         f"{minutes} minutes, {len(due)} eligible, entries by TP {dict(counts)}, {len(returns)} closed"

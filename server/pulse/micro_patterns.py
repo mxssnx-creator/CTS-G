@@ -70,7 +70,17 @@ FINE = (
     "range-flip",
     "range-pulse",
 )
-FAMILIES += FINE
+# CTS-S desk research adaptations using CTS-G prior mean range for scale.
+PORTS = (
+    "kn-momentum",
+    "c-donchian",
+    "ao-confirmed",
+    "s-inside",
+    "s-forecast",
+    "s-reentry",
+    "s-failure",
+)
+FAMILIES += FINE + PORTS
 WINDOWS = (6, 12, 24)
 
 
@@ -95,6 +105,27 @@ def patterns(t, o, h, low, c, v, n):
         1e-14, h[n - 1 : -1] - low[n - 1 : -1]
     )
     recent_vol = v[n - 1 : -1]
+
+    def ema(period):
+        out = np.empty_like(c, dtype=float)
+        out[0] = c[0]
+        for j in range(1, len(c)):
+            out[j] = out[j - 1] + 2 / (period + 1) * (c[j] - out[j - 1])
+        return out[n:]
+
+    spread = ema(8) - ema(21)
+    hist = history(c)
+    slope = ((hist - prev[:, None]) * (np.arange(n) - (n - 1) / 2)).sum(1)
+    center = hist.mean(1)
+    dev = hist.std(1)
+    drift = (prev - hist[:, 0]) / (n - 1)
+    parent_h, parent_l = h[n - 2 : -2], low[n - 2 : -2]
+    inside = (
+        (h[n - 1 : -1] <= parent_h)
+        & (low[n - 1 : -1] >= parent_l)
+        & ((h[n - 1 : -1] - low[n - 1 : -1]) <= 0.65 * (parent_h - parent_l))
+        & ((parent_h - parent_l) <= 2 * atr)
+    )
     span = high - floor
     valid = (span > 0) & (span <= 0.025 * prev)
     older = np.full_like(span, np.nan, dtype=float)
@@ -142,7 +173,38 @@ def patterns(t, o, h, low, c, v, n):
     clock = (t // 60000) % 15 == 0
     dry = v < 0.65 * mean
     flip = place * prev_place < -0.5
+    up, down = spread > 0, spread < 0
+    rising, falling = c > prev, c < prev
     raw = dict(
+        **{
+            "kn-momentum": signed(up & rising, down & falling),
+            "c-donchian": signed(
+                up & (c > high + 0.1 * atr), down & (c < floor - 0.1 * atr)
+            ),
+            "ao-confirmed": signed(
+                up & (slope > 0) & (low < floor) & (c > floor + 0.15 * atr) & rising,
+                down & (slope < 0) & (h > high) & (c < high - 0.15 * atr) & falling,
+            ),
+            "s-inside": inside
+            * signed(
+                up & (drift > 0) & (c > parent_h) & (c - parent_h <= atr),
+                down & (drift < 0) & (c < parent_l) & (parent_l - c <= atr),
+            ),
+            "s-forecast": signed(
+                up & rising & (prev + 4 * drift - c > 0.65 * atr),
+                down & falling & (c - prev - 4 * drift > 0.65 * atr),
+            ),
+            "s-reentry": ((dev > 0.2 * atr) & (np.abs(spread) <= 1.1 * atr))
+            * signed(
+                (prev < center - 2 * dev) & (c >= center - 2 * dev),
+                (prev > center + 2 * dev) & (c <= center + 2 * dev),
+            ),
+            "s-failure": (width >= 1.4 * atr)
+            * signed(
+                (low < floor) & (c > floor) & (place > 0.5),
+                (h > high) & (c < high) & (place < -0.5),
+            ),
+        },
         **{
             "lr-turn": valid * turn,
             "lr-reject": valid * reject,

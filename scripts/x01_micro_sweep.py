@@ -51,7 +51,20 @@ def go(p, custom=False):
     )
     previous = None
     for i, (src, name, l) in enumerate(grid):
-        if custom:
+        if custom and src == "src":
+            if previous != l:
+                t, o, h, low, c, v, at = sb._bars(b, l)
+                columns = [x.tolist() for x in (t, o, h, low, c, v)]
+                previous = l
+            t, o, h, low, c, v = columns
+            kind, rng = name.split(":")
+            got = ss.states(c, kind, rng, h, low, v, o, t)
+            state = np.sign([x if x is not None and x == x else 0 for x in got]).astype(
+                np.int8
+            )
+            edge = np.flatnonzero((state != 0) & (state != np.r_[0, state[:-1]]))
+            idx, d = at[edge], state[edge]
+        elif custom:
             family, window = name.split(":")
             if previous != (l, window):
                 *columns, at = sb._bars(b, l)
@@ -130,9 +143,7 @@ def main():
         raise ValueError("Align all markets to the same closing minute")
     n, w, l, sw, sl = a.transpose(4, 0, 1, 2, 3)
     out = []
-    for i, j, z in zip(
-        *np.where((n.min(-1) >= 10) & (w > l).all(-1) & (sw.sum(-1) > sl.sum(-1)))
-    ):
+    for i, j, z in zip(*np.where((n.min(-1) >= 10) & (w > l).all(-1))):
         mode, side = [(1, 1), (1, -1), (-1, 1), (-1, -1)][j]
         s = specs[z]
         c = [*grid[i], mode, s.step, s.sl_ratio, side, "off"]

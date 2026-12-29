@@ -120,13 +120,26 @@ def _reversals(key, kind, rng, cols):
     return out
 
 
-def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
+def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
-    t, o, h, low, c, v, at = _bars(b, lane)
+    # This cache is local to one pass. Each market and timeframe is aggregated once.
+    key = (sym, "columns", lane)
+    columns = cache.get(key) if cache is not None else None
+    if columns is None:
+        columns = _bars(b, lane)
+        if cache is not None:
+            cache[key] = columns
+    t, o, h, low, c, v, at = columns
     if source == "micro":
         from micro_patterns import patterns
         family, window = name.split(":")
-        return patterns(t, o, h, low, c, v, int(window))[family], at
+        key = (sym, "patterns", lane, window)
+        group = cache.get(key) if cache is not None else None
+        if group is None:
+            group = patterns(t, o, h, low, c, v, int(window))
+            if cache is not None:
+                cache[key] = group
+        return group[family], at
     if source == "src":
         import signal_sources
         kind, rng = name.split(":")
@@ -156,16 +169,16 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
     return out, at
 
 
-def edges(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
+def edges(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) -> Tuple[np.ndarray, np.ndarray]:
     """(1m index, direction) where the signal takes a new side."""
-    s, at = states(sym, b, source, name, lane)
+    s, at = states(sym, b, source, name, lane, cache)
     if not len(s):
         return np.zeros(0, np.int32), np.zeros(0, np.int8)
     new = np.flatnonzero((s != 0) & (s != np.r_[0, s[:-1]]))
     return at[new].astype(np.int32), s[new]
 
 def selected(cost: float, flags: dict) -> list:
-    """Only exact exits which passed both periods and the higher-cost check."""
+    """Exact screened exits. Additional cost is reported separately."""
     result = []
     for row in _load("x01_screen.json"):
         book, = books(cost, [row["config"]])

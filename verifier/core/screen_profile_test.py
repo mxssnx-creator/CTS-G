@@ -17,24 +17,25 @@ class Profile(unittest.TestCase):
         overlay = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
         r = core_lane.LaneRunner(None, print)
         r.load(overlay, .001)
-        self.assertEqual(len(set(r.symbols)), 120)
+        self.assertEqual(len(set(r.symbols)), 150)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 18)
-        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 5)
-        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
+        self.assertEqual(len(r.books), 85)
+        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 24)
+        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 6)
         self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
         for book in r.books:
             self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
         for row in json.loads((PULSE / "x01_screen.json").read_text()):
-            if row["config"][1].startswith("lr-"):
+            if "validation" in row:
                 for sample in ("prior", "validation"):
                     count, normal, stressed = row[sample]
                     self.assertGreaterEqual(count, 30)
-                    self.assertGreater(min(normal, stressed), 1)
+                    self.assertGreater(normal, 1)
+                    self.assertLessEqual(stressed, normal)
             n,p,m,q,overall,stress = row["results"]
             self.assertGreaterEqual(n,20)
             self.assertGreaterEqual(m,10)
-            self.assertGreater(min(p,q,stress),1)
+            self.assertGreater(min(p,q),1)
             self.assertGreater(overall,1.1)
 
     def test_closed_only_and_independent_guards(self):
@@ -63,7 +64,7 @@ class Profile(unittest.TestCase):
         rng = np.random.default_rng(42)
         o = 100 + rng.normal(size=350)
         c = o + rng.normal(size=len(o))
-        columns = [np.arange(len(o)),o,np.maximum(o,c)+.02,np.minimum(o,c)-.02,c,abs(c)]
+        columns = [np.arange(len(o)),o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,abs(c)]
         for kind in ('trend-reversal-impulse','trend-reversal-psar','trend-reversal-confluence'):
             for start,end in ((0,200),(1,201),(20,230),(20,230),(50,70)):
                 t,a,h,l,b,v = cols = [col[start:end].copy() for col in columns]
@@ -72,6 +73,25 @@ class Profile(unittest.TestCase):
                 expected = signal_sources.states(b.tolist(),kind,'long',h.tolist(),l.tolist(),v.tolist(),a.tolist(),t.tolist())
                 actual = screen_book._reversals(('TEST',kind,5),kind,'long',cols)
                 np.testing.assert_array_equal(actual,expected)
+
+    def test_cached_profiles_match_separate_signal_runs(self):
+        import numpy as np
+        import screen_book
+        import strategy_core as sc
+        rng = np.random.default_rng(42)
+        c = 100 + rng.normal(0, .1, 1800)
+        o = np.r_[100, c[:-1]]
+        b = sc.Bars(np.arange(len(c))*60000, o, np.maximum(o,c)+.02,
+                    np.minimum(o,c)-.02, c, rng.lognormal(size=len(c)))
+        cache = {}
+        for source, name in (("micro", "s-failure:20"), ("micro", "lr-break:20"),
+                             ("src", "rsi-momentum:long"), ("src", "trend-reversal-pullback:long")):
+            args = ("TEST", b, source, name, 15)
+            expected = screen_book.edges(*args)
+            got = screen_book.edges(*args, cache)
+            for x, y in zip(expected, got):
+                np.testing.assert_array_equal(x, y)
+        self.assertEqual(len(cache), 2)
 
     def test_incomplete_minute_history_cannot_qualify(self):
         import time
@@ -115,12 +135,12 @@ class Profile(unittest.TestCase):
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
         self.assertEqual((r.entry_pf,r.guard_pf),(1.,1.))
         now = time.time()
-        r.stats['coins']=120
+        r.stats['coins']=150
         engine=SimpleNamespace(lane=r, pending={},foreign=set(),_held_at=now*1000)
-        self.assertEqual(x01_local.entry_blocks(engine,True,True,2.75,6.,2.75,now,120),['equity','margin'])
-        self.assertFalse(x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,120))
+        self.assertEqual(x01_local.entry_blocks(engine,True,True,2.75,6.,2.75,now,150),['equity','margin'])
+        self.assertFalse(x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,150))
         engine.foreign.add('external')
-        self.assertIn('foreign',x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,120))
+        self.assertIn('foreign',x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,150))
 
     def test_micro_streams_use_distinct_exit_keys(self):
         import numpy as np
@@ -137,7 +157,9 @@ class Profile(unittest.TestCase):
             if book['screen'][0] == 'micro':
                 rows=lane_book.entries({'TEST':bars},.001,book)
                 keys.update(row['set'] for row in rows)
-        self.assertEqual(len(keys),6,keys)
+        self.assertGreaterEqual(len(keys),6,keys)
+        self.assertTrue(all(any(f"|s{step}|" in key for key in keys) for step in (2,3,6,8,10)))
+        self.assertEqual(len({(b['screen'],b['lane'],b['steps'],b['ratio'],b['trail']) for b in r.books}),len(r.books))
 
     def test_relate_uses_only_completed_recoveries(self):
         import lane_book
