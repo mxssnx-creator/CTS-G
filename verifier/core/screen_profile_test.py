@@ -176,6 +176,25 @@ class Profile(unittest.TestCase):
         self.assertEqual(lane_book.relate_mult(ready, [-.01]), 1.5)
         self.assertEqual(lane_book.relate_mult(ready, [-.01, -.01]), 2)
 
+    def test_maximum_is_confirmed_per_side(self):
+        from unittest.mock import Mock
+        api = Mock()
+        quote = dict(symbol="A", maxLongLeverage=75, maxShortLeverage=25,
+                     longLeverage=75, shortLeverage=10)
+        api.get.return_value = dict(code=0, data=quote)
+        read = lambda side: x01_local.maximum_quote(api, "A", side, lambda: True)
+        self.assertEqual(read("LONG"), quote)
+        api.post.assert_not_called()
+        self.assertIsNone(x01_local.maximum_quote(api, "A", "SHORT", lambda: False))
+        api.post.assert_not_called()
+        self.assertIsNone(read("SHORT"))
+        self.assertEqual(api.post.call_count, 1)
+        self.assertEqual(api.post.call_args.args[1], dict(symbol="A", side="SHORT", leverage=25))
+        confirmed = dict(quote, shortLeverage=25)
+        api.get.side_effect = [dict(code=-1), dict(code=0,data=quote), dict(code=0,data=confirmed)]
+        self.assertEqual(read("SHORT"), confirmed)
+        self.assertEqual(api.post.call_count, 2)
+
     def test_order_affordability(self):
         contract = Contract("A", .01, .01, 2, 2, 2.)
         quote = dict(symbol="A", longLeverage=10, shortLeverage=1,

@@ -23,6 +23,40 @@ def size(contract, px, equity, factor, mult, limit):
     return qty if qty >= contract.min_qty and contract.min_usdt <= qty * px <= limit else 0.
 
 
+def account_read(api, path, params=None):
+    """Retry a transient signed read once. Never replay a trading request."""
+    result = api.get(path, params)
+    if str(result.get("code")) in ("-1", "109400"):
+        result = api.get(path, params)
+    return result
+
+
+def maximum_quote(api, symbol, side, permitted):
+    """Confirm the venue maximum for the intended hedge side before entry."""
+    if side not in ("LONG", "SHORT"):
+        return None
+    path = "/openApi/swap/v2/trade/leverage"
+    for attempt in range(2):
+        result = account_read(api, path, {"symbol": symbol})
+        data = result.get("data")
+        if not CoreLive.ok(result) or not isinstance(data, dict) or data.get("symbol") != symbol:
+            return None
+        try:
+            maximum = float(data["max" + side.title() + "Leverage"])
+            current = float(data[side.lower() + "Leverage"])
+        except (TypeError, ValueError, KeyError):
+            return None
+        if not maximum.is_integer() or maximum <= 0 or not permitted():
+            return None
+        if current == maximum:
+            return data
+        if attempt:
+            return None
+        # A timeout may mask a successful change. Read back before deciding.
+        api.post(path, {"symbol": symbol, "side": side, "leverage": int(maximum)})
+    return None
+
+
 def affordable_size(contract, px, equity, available, factor, mult, limit, side, quote, cost):
     """Return quantity and margin to reserve until the next balance snapshot."""
     if side not in ("LONG", "SHORT") or not isinstance(quote, dict) or quote.get("symbol") != contract.symbol:
@@ -114,15 +148,21 @@ def main():
         nonlocal available
         if entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
             return 0.
-        result = api.get('/openApi/swap/v2/trade/leverage', {'symbol': s})
-        if not engine.ok(result) or entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
+        def permitted():
+            return not entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols))
+        quote = maximum_quote(api, s, engine.sizing_side, permitted)
+        if not quote:
+            log(f'Maximum leverage unconfirmed or entry blocked for {s} {engine.sizing_side}')
             return 0.
         # CoreLive serializes sizing. Concurrent entries cannot reuse this budget.
         qty, reserved = affordable_size(contracts[s], px, equity, available,
             cfg['volumeFactor'], mult, min(4., cfg['coreMaxOrderNotional']),
-            engine.sizing_side, result.get('data'), engine.cfg.cost)
+            engine.sizing_side, quote, engine.cfg.cost)
         if qty == 0:
             log(f'No affordable quantity for {s} {engine.sizing_side}')
+        else:
+            leverage = quote[engine.sizing_side.lower() + 'Leverage']
+            log(f'Confirmed {s} {engine.sizing_side} {leverage}x reserved={reserved:.6f} USDT')
         available -= reserved
         return qty
 
@@ -157,12 +197,12 @@ def main():
                 checked = time.time()
                 equity = available = 0.
                 clear = False
-                orders = api.get(OPEN_ORDERS)
+                orders = account_read(api, OPEN_ORDERS)
                 if engine.ok(orders):
                     owned = {oid for lot in engine.lots.values() for oid in (lot.sl_oid, lot.tp_oid) if oid}
                     rows = (orders.get('data') or {}).get('orders')
                     clear = isinstance(rows, list) and all(str(r.get('orderId')) in owned for r in rows)
-                result = api.get('/openApi/swap/v2/user/balance')
+                result = account_read(api, '/openApi/swap/v2/user/balance')
                 if engine.ok(result):
                     bal = result['data']['balance']
                     balance, current = float(bal['balance']), float(bal['equity'])
