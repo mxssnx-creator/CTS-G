@@ -54,12 +54,16 @@ class LaneRunner:
         self._thread: Optional[threading.Thread] = None
         self._due: List[ce.Candidate] = []
         self._ready = False
+        self.entry_opens = {}
+        self.warmed = set()
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
         self.stats: Dict[str, Any] = {"coins": 0, "due": 0, "tookS": 0.0, "error": "", "paused": False}
         self._io = ThreadPoolExecutor(max_workers=10, thread_name_prefix="lane-io")
 
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
+        self.warmed.clear()
+        self.entry_opens.clear()
         cfg = overlay.get("laneBook") or {}
         self.enabled = bool(cfg.get("enabled"))
         # three independent rules on every book, alone or together
@@ -106,6 +110,9 @@ class LaneRunner:
                     break
                 for d in got:
                     t = int(d["time"])
+                    if self.selected and t == now // MINUTE * MINUTE:
+                        # Execution reference only. Never feed an unfinished bar to signals.
+                        self.entry_opens[symbol] = (t, float(d["open"]))
                     if t + MINUTE <= now:  # never the forming minute
                         rows[t] = (t, *(float(d[k]) for k in ("open", "high", "low", "close", "volume")))
                 oldest = min(int(d["time"]) for d in got)
@@ -132,6 +139,7 @@ class LaneRunner:
             self.stats["error"] = ""
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
+            fetch_s = round(time.time()-t0, 3)
             # a coin whose candles stopped arriving is left out of this minute
             listed = set(self.symbols)
             live = {s: b for s, b in self.bars.items()
@@ -148,8 +156,15 @@ class LaneRunner:
             # each tape is turned into its Block and Relate figures at once
             cache: dict = {}
             last_lane = None
+            evaluated = []
             for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
                 book = self.books[i]
+                # Screened signals occur only at UTC timeframe closes. Warm
+                # every cache once, then evaluate every book with a fresh close.
+                if (self.selected and i in self.warmed and book.get("screen")
+                        and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > FRESH_MS):
+                    continue
+                evaluated.append(i)
                 if book["lane"] != last_lane:
                     cache.clear()
                     last_lane = book["lane"]
@@ -199,7 +214,9 @@ class LaneRunner:
                     mult, level = self.mult.get(key, (1.0, 0))
                     self.mult[key] = (mult * screen_book.TOP_MULT, level)
             self._due = due
-            self.stats.update(books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
+            self.warmed.update(evaluated)
+            self.stats.update(evaluated=len(evaluated), warmed=len(self.warmed), fetchS=fetch_s,
+                              books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
             self.stats.update(coins=0, due=0)
@@ -253,6 +270,13 @@ class LaneRunner:
         if self._ready:
             self._ready = False
             return [c for c in self._due if 0 <= now_ms - c.bar_ms <= FRESH_MS]
+        self.start_minute(now_ms)
+        return None
+
+    def start_minute(self, now_ms: int) -> None:
+        """Overlap candle reads with account checks, without consuming signals."""
+        if not self.enabled or not self.symbols or self._ready or (self._thread and self._thread.is_alive()):
+            return
         minute = now_ms // MINUTE
         if minute != self._minute and now_ms % MINUTE >= 1500:
             self._minute = minute

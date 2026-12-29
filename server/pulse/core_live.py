@@ -128,6 +128,7 @@ class CoreLive:
         leverage: Callable[[str], None] = lambda s: None,
         lower_leverage: Callable[[str], bool] = lambda s: False,
         market: Optional[Callable[..., Dict[str, Any]]] = None,
+        entry_size: Optional[Callable[[ce.Candidate, float], Tuple[float, float]]] = None,
     ) -> None:
         self.api = api
         self.market = market or api.public  # candles; orders always go through api
@@ -166,6 +167,7 @@ class CoreLive:
         self.capacity_until = 0.0
         self._size_lock = threading.Lock()
         self.allow_entry_increase = True
+        self.entry_size = entry_size  # optional fresh execution quote and reserved quantity
         self._last_eval = 0.0
         self._last_sync = 0.0
         self._last_positions = 0.0
@@ -441,9 +443,10 @@ class CoreLive:
             return None  # a new lot could not be given its stop
         if self.capacity_until > time.time() and len(self.lots) >= self.capacity:
             return None
-        px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
-        if px <= 0:
-            return None
+        if self.entry_size is None:
+            px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
+            if px <= 0:
+                return None
         lane = s.id.startswith(cl.PREFIX)
         mult, level = ((volume, 0) if entry_hour else self.lane.mult.get((sym, s.id), (1.0, 0)) if lane
                        else self.block().multiplier(s, sym, cand.dir))
@@ -452,7 +455,10 @@ class CoreLive:
         with self._size_lock:
             self.sizing_hour = bool(entry_hour)  # the hourly rule may use the reserved margin
             self.sizing_side = "LONG" if cand.dir > 0 else "SHORT"
-            qty = self.size(sym, px, mult)
+            if self.entry_size is None:
+                qty = self.size(sym, px, mult)
+            else:
+                px, qty = self.entry_size(cand, mult)
         if qty <= 0:
             return None
         self.leverage(sym)
@@ -473,6 +479,8 @@ class CoreLive:
         for _ in range(6):
             if self.ok(r):
                 break
+            if self.entry_size is not None:
+                break  # a fresh quote and reservation are valid for one submission
             # the exchange states what it will accept: follow it
             msg = str(r.get("msg") or "")
             low = re.search(r"minimum order amount is ([0-9.]+)", msg)
@@ -1001,6 +1009,11 @@ class CoreLive:
         self._each("open", lambda x: self.open_lot(*x), todo)
 
     # --------------------------------------------------------------- loop
+    def refresh_positions(self) -> None:
+        if time.time() - self._last_positions >= 20:
+            self._last_positions = time.time()
+            self.scan_foreign()
+
     def step(self, allow_entries: bool = True) -> None:
         """One pass; call it about every second from a single thread."""
         now = _now_ms()
@@ -1008,9 +1021,7 @@ class CoreLive:
         if self.pending and time.time() - self._last_recover >= 5:
             self._last_recover = time.time()
             self.recover()
-        if time.time() - self._last_positions >= 20:
-            self._last_positions = time.time()
-            self.scan_foreign()
+        self.refresh_positions()
         # lane lots trail on the lane runner's candles, not on the minute Sets'
         minute_work = self.minute_on or any(not l.entry_hour and not l.set_id.startswith(cl.PREFIX)
                                             for l in list(self.lots.values()))

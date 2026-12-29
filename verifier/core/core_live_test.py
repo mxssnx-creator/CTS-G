@@ -149,6 +149,19 @@ def valid_set(name: str, step: int = 2, tp: float = 0.0045, sl: float = 0.0045) 
                        pf_long=2.0, avg_long=0.001)
 
 
+def guarded_execution() -> None:
+    ex = FakeExchange()
+    with tempfile.TemporaryDirectory() as d:
+        core = make(ex, os.path.join(d, "lots.json"), [])
+        candidate = ce.Candidate("AAA-USDT", 1, valid_set("guarded"), 1)
+        core.entry_size = lambda *_: (0., 0.)
+        check("quote veto sends nothing", core.open_lot(candidate) is None and not ex.orders and not core.pending)
+        core.entry_size = lambda *_: (100., .75)
+        lot = core.open_lot(candidate)
+        check("reserved quantity is protected", lot and lot.qty == .75 and len(ex.resting()) == 2)
+        core.close()
+
+
 def independence() -> None:
     ex, closed = FakeExchange(), []
     with tempfile.TemporaryDirectory() as d:
@@ -881,6 +894,7 @@ if __name__ == "__main__":
     evaluation_is_causal()
     hourly_lot()
     no_lookahead()
+    guarded_execution()
     independence()
     block_levels()
     print("OK" if not FAILS else f"{FAILS} failed")

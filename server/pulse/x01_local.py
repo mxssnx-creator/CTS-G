@@ -1,5 +1,6 @@
 """Local screened x01 worker. Starts in monitor mode unless explicitly armed."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
@@ -95,6 +96,25 @@ def entry_blocks(engine, armed, clear, equity, available, checked, expected):
     return [reason for reason, blocked in gates.items() if blocked]
 
 
+def entry_price(cand, reference, ticker, now):
+    """Match replay's next-minute open against the executable side in bps."""
+    if not reference or reference[0] != cand.bar_ms or not 0 <= now-cand.bar_ms <= 30000:
+        return 0., "missing open or late signal"
+    try:
+        px = float(ticker["ask_price" if cand.dir > 0 else "bid_price"])
+        age = now - int(ticker["time"])
+        base = float(reference[1])
+    except (ValueError, KeyError, TypeError):
+        return 0., "invalid quote"
+    if (ticker.get("symbol") != cand.symbol or not -500 <= age <= 3000
+            or not (math.isfinite(px) and math.isfinite(base) and min(px, base) > 0)):
+        return 0., "stale or invalid quote"
+    drift = cand.dir * (px/base - 1) * 10000
+    limit = min(10., 2.5 * cand.set.step)
+    detail = f"delayMs={now-cand.bar_ms} open={base} quote={px} driftBps={drift:.2f} limit={limit}"
+    return (px if drift <= limit + 1e-8 else 0.), detail
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--live', action='store_true')
@@ -155,16 +175,22 @@ def main():
         except OSError as exc:
             log(f"Settlement journal error {type(exc).__name__}")
 
-    def quantity(s, px, mult):
+    def quantity(cand, mult):
+        s = cand.symbol
         nonlocal available
         if entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
-            return 0.
+            return 0., 0.
         def permitted():
             return not entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols))
         quote = maximum_quote(api, s, engine.sizing_side, permitted)
         if not quote:
             log(f'Maximum leverage unconfirmed or entry blocked for {s} {engine.sizing_side}')
-            return 0.
+            return 0., 0.
+        ticker = market('/openApi/swap/v2/quote/bookTicker', {'symbol': s})['data']['book_ticker']
+        px, detail = entry_price(cand, engine.lane.entry_opens.get(s), ticker, int(time.time()*1000))
+        log(f'ENTRY {"quote" if px else "skip"} {s} {cand.set.id} {detail}')
+        if not px or not permitted():
+            return 0., 0.
         # CoreLive serializes sizing. Concurrent entries cannot reuse this budget.
         qty, reserved = affordable_size(contracts[s], px, equity, available,
             cfg['volumeFactor'], mult, min(4., cfg['coreMaxOrderNotional']),
@@ -175,14 +201,14 @@ def main():
             leverage = quote[engine.sizing_side.lower() + 'Leverage']
             log(f'Confirmed {s} {engine.sizing_side} {leverage}x reserved={reserved:.6f} USDT')
         available -= reserved
-        return qty
+        return px, qty
 
     def armed():
         return (args.live and (root/'ARM').exists() and not (root/'PAUSE-bingx-x01').exists()
                 and not (root/'STOP').exists() and not (root/'STOP-bingx-x01').exists())
 
     engine = CoreLive(api, str(root/'core-lots-bingx-x01.json'), 'G03x',
-                      symbols=lambda: symbols, size=quantity,
+                      symbols=lambda: symbols, size=lambda *_: 0., entry_size=quantity,
                       fmt_px=lambda s,p: f'{p:.{contracts[s].pprec}f}',
                       fmt_qty=lambda s,q: f'{q:.{contracts[s].qprec}f}',
                       price=price, log=log, on_close=settled, market=market)
@@ -201,24 +227,30 @@ def main():
     saved = 0
     clear = False
     available = 0.
+    reads = ThreadPoolExecutor(max_workers=1)
     log(f'Loaded {len(symbols)} contracts and {len(engine.lane.books)} configurations')
     while True:
         try:
+            engine.lane.start_minute(int(time.time()*1000))
             if time.time()-checked > 25:
                 checked = time.time()
                 equity = available = 0.
                 clear = False
+                snapshot = reads.submit(account_read, api, '/openApi/swap/v2/user/balance')
                 orders = account_read(api, OPEN_ORDERS)
                 if engine.ok(orders):
                     owned = {oid for lot in engine.lots.values() for oid in (lot.sl_oid, lot.tp_oid) if oid}
                     rows = (orders.get('data') or {}).get('orders')
                     clear = isinstance(rows, list) and all(str(r.get('orderId')) in owned for r in rows)
-                result = account_read(api, '/openApi/swap/v2/user/balance')
+                result = snapshot.result()
                 if engine.ok(result):
                     bal = result['data']['balance']
                     balance, current = float(bal['balance']), float(bal['equity'])
                     equity = min(balance, current) if math.isfinite(balance) and math.isfinite(current) else 0.
                     available = float(bal['availableMargin'])
+                    if equity > 0:
+                        log(f'ACCOUNT balance={balance} equity={current} available={available}')
+            engine.refresh_positions()
             blocked = entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols))
             allow = not blocked
             engine.step(allow_entries=allow)

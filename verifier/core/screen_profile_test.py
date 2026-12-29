@@ -13,6 +13,57 @@ from pulse_trader import Contract
 
 
 class Profile(unittest.TestCase):
+    def test_live_quote_guard(self):
+        from types import SimpleNamespace as NS
+        c = NS(symbol="DRV", bar_ms=60000, dir=1, set=NS(step=10))
+        tick = dict(symbol="DRV", time=82000, ask_price=.3079, bid_price=.3063)
+        def price(now=83000, ref=(60000, .3064)):
+            return x01_local.entry_price(c, ref, tick, now)[0]
+        self.assertEqual(price(), 0.)  # 49 bp adverse long
+        c.dir = -1
+        self.assertEqual(price(), .3063)
+        self.assertEqual(price(ref=None), 0.)
+        self.assertEqual(price(ref=(0, .3064)), 0.)
+        self.assertEqual(price(85100), 0.)
+        tick.update(time=91000)
+        self.assertEqual(price(91000), 0.)
+        tick.update(time=82000, bid_price=.3062)
+        c.set.step = 2
+        self.assertEqual(price(), 0.)  # exceeds five bp
+        tick.update(bid_price=.3065)
+        self.assertEqual(price(), .3065)
+        tick.update(symbol="OTHER")
+        self.assertEqual(price(), 0.)
+
+    def test_open_never_enters_history(self):
+        from unittest.mock import patch
+        rows = [dict(time=i*60000,open=i,high=9,low=1,close=3,volume=1) for i in [3,2,1]]
+        r = core_lane.LaneRunner(lambda *_: {"data":rows}, print)
+        r.days, r.selected = 2/1440, True
+        with patch("core_lane.time.time", return_value=181):
+            r._fetch("X")
+        self.assertEqual(r.entry_opens["X"], (180000, 3.))
+        self.assertEqual(list(r.bars["X"].t), [60000,120000])
+
+    def test_screened_timeframes(self):
+        from unittest.mock import patch
+        import numpy as np
+        import strategy_core as sc
+        r = core_lane.LaneRunner(None, print)
+        r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
+        r.symbols = ["X"]
+        r._fetch = lambda _: None
+        for minute, count in [(603, 100), (604, 0), (605, 9), (610, 17), (660, 100)]:
+            times = np.arange(minute)*60000
+            r.bars["X"] = sc.Bars(times, *[np.ones(minute) for _ in range(5)])
+            with patch("core_lane.time.time", return_value=minute*60+3), patch(
+                    "core_lane.lane_book.entries", return_value=[]) as entries:
+                r._work()
+                self.assertEqual(r.stats["error"], "")
+                self.assertEqual(entries.call_count, count)
+                self.assertEqual(r.stats["warmed"], 100)
+        r._io.shutdown()
+
     def test_selected(self):
         overlay = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
         r = core_lane.LaneRunner(None, print)
