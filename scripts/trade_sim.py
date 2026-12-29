@@ -1043,6 +1043,7 @@ def main() -> int:
                                               "real_n": book.realst_n, "max_ddt_h": book.max_ddt_h, "lookback_bars": book.lookback},
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
+                      "exec_end_max_volume_units": book.exec_end_max_volume_units,
                       "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
@@ -1077,6 +1078,7 @@ def main() -> int:
            "open_at_end": [{**{k: r[k] for k in ("t_in", "t_mark", "symbol", "set", "pack", "kind", "lane", "side", "entry", "mark")},
                             "exec_lane_id": r.get("execLaneId") or None,
                             "ends": list(r.get("ends") or ()),
+                            "lane_volume_units": r["lane_volume_units"], "volume_multiple": r["vol"],
                             "mark_net_pct": round(100 * r["mark_net"], 4)} for r in open_at_end],
            "closed_and_marked_pf": acc_pf([r["net"] for r in trades] + [r["mark_net"] for r in open_at_end]),
            "exits": dict(collections.Counter(r["reason"] for r in trades)),
@@ -1084,6 +1086,7 @@ def main() -> int:
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
                        "exec_lane_id": r.get("execLaneId") or None, "ends": list(r.get("ends") or ()),
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
+                       "lane_volume_units": r["lane_volume_units"],
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}

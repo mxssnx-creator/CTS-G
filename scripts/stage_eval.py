@@ -1414,27 +1414,30 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         end = end_of[s]
         # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
         tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
+        if not tr and lane.open is None:
+            return
+        from relational_volume import set_factor, strategy_weight
+        weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
+        axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
+        lane_units = exec_lanes.volume_units(len(open_ends), book.exec_end_max_volume_units if ends else 0)
+        volume = lane_units * vol_pick * set_factor(weights, st, s) * axis_weight
         if not tr:
-            if lane.open is not None:
-                # An unfinished position still occupies its symbol.  Do not
-                # retrospectively try later signals as though it were flat.
-                busy[slot] = end - 1
-                # The position also occupies its Axis continuation slot.
-                # Its exit is unknown beyond this replay window; omitting
-                # it here lets other symbols exceed the live per-Set cap.
-                opened.append((float("inf"), st.id, lane_pick))
-                if max_open > 0:
-                    heappush(active_ends, float("inf"))
-                if include_open:
-                    pos = lane.open
-                    mark = float(bars[s][end - 1][3])
-                    executed.append({"open_at_end": True, "t_in": float(t + 60),
-                                     "t_mark": float(times[s][end - 1] + 60),
-                                     "symbol": s, "set": st.id, "pack": pack,
-                                     "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": tuple(x.key for x in open_ends),
-                                     "side": "LONG" if pos["side"] > 0 else "SHORT",
-                                     "entry": pos["entry"], "mark": mark,
-                                     "mark_net": (mark / pos["entry"] - 1) * pos["side"] - cf})
+            # An unfinished position still occupies its symbol and Axis continuation slot.
+            busy[slot] = end - 1
+            opened.append((float("inf"), st.id, lane_pick))
+            if max_open > 0:
+                heappush(active_ends, float("inf"))
+            if include_open:
+                pos = lane.open
+                mark = float(bars[s][end - 1][3])
+                executed.append({"open_at_end": True, "t_in": float(t + 60),
+                                 "t_mark": float(times[s][end - 1] + 60),
+                                 "symbol": s, "set": st.id, "pack": pack,
+                                 "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": tuple(x.key for x in open_ends),
+                                 "lane_volume_units": lane_units, "vol": volume,
+                                 "side": "LONG" if pos["side"] > 0 else "SHORT",
+                                 "entry": pos["entry"], "mark": mark,
+                                 "mark_net": (mark / pos["entry"] - 1) * pos["side"] - cf})
             return
         tr = tr[0]
         # the symbol rests after the close as the lane and live do: the cooldown, and after a WIN at least the pause the plan chose at that exit bar
@@ -1444,12 +1447,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             rest = max(rest, int(pz[tr["exit_i"]]))
         busy[slot] = tr["exit_i"] + rest
         legs = block_legs(bars[s], tr, block, book.cost_pct) if block else []
-        from relational_volume import set_factor, strategy_weight
-        weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
-        axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
         rec = {"t": float(times[s][tr["exit_i"]] + 60), "t_in": float(t + 60), "symbol": s, "set": st.id,
                "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": tr["pnl_pct"] - cf, "legs": legs,
-               "tr": tr, "fracs": book.lane_fracs(st), "ends": tuple(x.key for x in open_ends), "vol": max(1, len(open_ends)) * vol_pick * set_factor(weights, st, s) * axis_weight}
+               "tr": tr, "fracs": book.lane_fracs(st), "ends": tuple(x.key for x in open_ends), "lane_volume_units": lane_units, "vol": volume}
         executed.append(rec)
         closes.append((rec["t"], rec["net"]))
         opened.append((rec["t"], st.id, lane_pick))

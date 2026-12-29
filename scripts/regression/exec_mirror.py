@@ -105,12 +105,12 @@ def _set(p, k, ends=1, side=1):
     return st
 
 
-def _pulse(venue, sets=(1, 1), side=1):
+def _pulse(venue, sets=(1, 1), side=1, end=None):
     p = pt.Pulse(venue, {SYM: pt.Contract(SYM, 0.001, 0.001, 3, 2, 0.1, 150)})
     p.boot_ts, p.halted, p.available, p.equity = 0.0, False, 1000.0, 1000.0
     p.size_pct, p.volume_factor, p.size_max = 1.0, 1.0, 1000.0
     p.px[SYM] = venue.px
-    p.sets.load({"stageLastN": {}, "execAllSets": True, "directionMode": "split", "stratGeneral": True, "stratIndications": False})
+    p.sets.load({"stageLastN": {}, "execAllSets": True, "directionMode": "split", "stratGeneral": True, "stratIndications": False, "execEnd": end})
     states = [_set(p, k, n, side) for k, n in enumerate(sets)]
     p.sets.exec_lane_id = lambda st: st.id + "|exec"
     p.sets.exec_orders = lambda pack, d: [s for s in states if s.side == d]
@@ -170,6 +170,24 @@ def strict_end_budget():
     one, three = notionals
     ok = opened == 2 and 0 < one <= budget and 3 * one <= three + 1e-9 and three <= 3 * budget + 1e-9
     return ok, f"strict budget {budget}, one and three lane notionals {notionals}, venue orders {opened}"
+
+
+@check("end-volume-limit-preserves-admitted-lanes-and-caps-the-whole-order")
+def end_volume_limit():
+    def run():
+        venue = HedgeVenue()
+        p, sets = _pulse(venue, (1, 3, 5), end={"enabled": True, "maxVolumeUnits": 2})
+        p.strict_size_cap = True
+        p.size_max = 2.5
+        budget = p.strict_entry_budget()
+        admitted = _enter(p)
+        parts = {part.set_id: part for part in p.open.values()}
+        notionals = [parts[st.id].qty * venue.px for st in sets]
+        protected = all(float(venue.orders[oid]["origQty"]) == part.qty for part in parts.values() for oid in (part.sl_oid, part.tp_oid))
+        return budget, notionals, len(admitted), len(venue.markets()), [len(st.exec_ends) for st in sets], protected
+    budget, notionals, admitted, orders, lanes, protected = _isolated(run)
+    ok = admitted == orders == 3 and lanes == [1, 3, 5] and notionals == [budget, 2 * budget, 2 * budget] and protected
+    return ok, f"admitted {admitted}, venue orders {orders}, passing lanes {lanes}, single unit budget {budget}, notionals {notionals}, controls cover fills {protected}"
 
 
 @check("closing-one-part-leaves-the-others-their-quantity-and-stops")

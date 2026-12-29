@@ -3428,6 +3428,7 @@ class SetBook:
         self.exec_all_sets = bool(ov.get("execAllSets", False))
         # execEnd: the End last-N, Pause and Next lanes on each Set's Exec stream (exec_lanes); every open lane is an order of its own. Needs execAllSets.
         self.exec_end = exec_lanes.config_of(ov.get("execEnd")) if self.exec_all_sets else ()
+        self.exec_end_max_volume_units = exec_lanes.volume_limit_of(ov.get("execEnd")) if self.exec_end else 0
         quiet = ov.get("packsOnPaper")                             # packs that run and are judged through every stage and open no order (execAllSets)
         self.packs_on_paper = frozenset(p for p in quiet if isinstance(p, str)) if isinstance(quiet, (list, tuple)) else frozenset()
         self.config_gate_n = int(_num("configGateN", 5, 1, 200))

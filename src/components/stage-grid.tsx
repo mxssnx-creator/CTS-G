@@ -3,7 +3,7 @@ import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
   hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, SPLIT_BASE_SHORT_COUNTS, SPLIT_SHORT_COUNTS, LAST_COUNTS,
-  BASE_LONG_COUNTS, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
+  BASE_LONG_COUNTS, LONG_MODES, MAX_END_VOLUME_UNITS, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
 function Choices<T extends string | number>({ label, choices, values, onChange, display, allowEmpty = false }: {
@@ -110,11 +110,13 @@ export function ExecEndSettings({ all, value, onAll, onChange }: {
             <>
               <p className="text-xs text-muted">
                 End: the newest N Exec results must reach the Set&apos;s minimum PF. Pause: after a failed End the next results are not judged. Next: a passed End opens the lane for the next positions.
-                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel. Each open lane contributes one unit to its Set order before venue size limits.
+                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel. Each open lane contributes to its Set order before venue size limits.
               </p>
               <Choices<number> label="End last N" choices={countChoices(END_WINDOWS, value.windows)} values={value.windows} onChange={(windows) => onChange({ ...value, windows })} />
               <Choices<number> label="Pause" choices={countChoices(END_PAUSES, value.pause)} values={value.pause} onChange={(pause) => onChange({ ...value, pause })} />
               <Choices<number> label="Next" choices={countChoices(END_NEXTS, value.next)} values={value.next} onChange={(next) => onChange({ ...value, next })} />
+              <NumberField label="Maximum End volume units per Set (0 uses all passing lanes)" value={value.maxVolumeUnits ?? 0} min={0} max={MAX_END_VOLUME_UNITS}
+                onChange={(maxVolumeUnits) => { if (Number.isInteger(maxVolumeUnits)) onChange({ ...value, maxVolumeUnits }); }} />
             </>
           )}
         </>

@@ -11,8 +11,8 @@ Positions are counted when they complete, on the whole stream, so a shut lane ke
 closed before it. A lane that is open must also hold the floor on its OWN newest w orders (those that entered while it was open); a lane that has none yet stands on End.
 There is no minimum number of orders; without one completed order there is no verdict.
 
-Every open lane is an order of its own. Lanes of one Set share stop, target and time exit, so k open lanes are one entry of k volumes. One pure module for the engine and the
-simulator (off without the overlay key `execEnd`)."""
+Every open lane contributes one unit to its Set order. Lanes of one Set share stop, target and time exit, so k open lanes are one entry of up to k units.
+An optional cap only changes the combined volume. One pure module for the engine and the simulator (off without the overlay key `execEnd`)."""
 from __future__ import annotations
 
 from array import array
@@ -25,6 +25,7 @@ import fastcore
 WINDOWS = tuple(range(1, 51))
 PAUSES = tuple(range(0, 9))
 NEXTS = tuple(range(1, 9))
+MAX_VOLUME_UNITS = len(WINDOWS) * len(PAUSES) * len(NEXTS)
 
 
 class Lane(NamedTuple):
@@ -51,6 +52,17 @@ def config_of(raw: Any) -> Tuple[Lane, ...]:
         return ()
     return tuple(Lane(w, p, n) for w in _choice(raw.get("windows"), WINDOWS, (20,)) for p in _choice(raw.get("pause"), PAUSES, (0,))
                  for n in _choice(raw.get("next"), NEXTS, (1,)))
+
+
+def volume_limit_of(raw: Any) -> int:
+    value = raw.get("maxVolumeUnits") if isinstance(raw, dict) and raw.get("enabled") is True else None
+    return value if type(value) is int and 1 <= value <= MAX_VOLUME_UNITS else 0
+
+
+def volume_units(open_lanes: int, maximum: int) -> int:
+    """An admitted Set uses at least one unit, including when End is disabled."""
+    units = max(1, open_lanes)
+    return min(units, maximum) if maximum else units
 
 
 def _passes(nets: Sequence[float], floor: float) -> bool:

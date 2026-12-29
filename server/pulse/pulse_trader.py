@@ -26,6 +26,7 @@ from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 from block_engine import BlockBook, calculate_block_volume_increment_ratio, calculate_block_minimum_profit_factor
 from set_block import SetBlockBook
 import block_rounds
+import exec_lanes
 import hour_live
 import order_group
 from block_rules import clean_cfg as clean_block_cfg
@@ -4523,8 +4524,9 @@ class Pulse:
                     chosen = self.sets.sets.get(exec_set)
                     exec_lane_id = self.sets.exec_lane_id(chosen) if chosen else ""
                 chosen_lane, blocked_by = "pos", ""
-                exec_axis_vol = (self.hours.volume_of(sym, exec_set) if chosen and hour_live.is_hour(exec_set)
-                                 else float(max(1, len(chosen.exec_ends))) if chosen else 1.0)     # every open End / Pause / Next lane is one volume
+                if chosen is not None:
+                    exec_axis_vol = (self.hours.volume_of(sym, exec_set) if hour_live.is_hour(exec_set)
+                                     else exec_lanes.volume_units(len(chosen.exec_ends), self.sets.exec_end_max_volume_units))
         elif self.exec_stage_enabled():
             with self.sets._lock:
                 chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)

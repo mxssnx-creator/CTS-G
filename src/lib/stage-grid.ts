@@ -82,16 +82,19 @@ export function stageGridOf(raw: unknown): StageGridConfig {
 export const END_WINDOWS = [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30] as const;
 export const END_PAUSES = [0, 1, 2, 3, 4, 5] as const;
 export const END_NEXTS = [1, 2, 3, 4, 5] as const;
+export const MAX_END_VOLUME_UNITS = 50 * 9 * 8;
 /** The last evaluation of Exec (server/pulse/exec_lanes.py): every window x pause x next combination is a lane with orders of its own. */
-export type ExecEndConfig = { enabled: boolean; windows: number[]; pause: number[]; next: number[] };
+export type ExecEndConfig = { enabled: boolean; windows: number[]; pause: number[]; next: number[]; maxVolumeUnits?: number };
 
 export function execEndOf(raw: unknown): ExecEndConfig {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const cap = input.maxVolumeUnits;
   return {
     enabled: input.enabled === true,
     windows: boundedCounts(input.windows, 1, 50, [20]),
     pause: boundedCounts(input.pause, 0, 8, [0]),
     next: boundedCounts(input.next, 1, 8, [1]),
+    ...(typeof cap === "number" && Number.isInteger(cap) && cap >= 1 && cap <= MAX_END_VOLUME_UNITS ? { maxVolumeUnits: cap } : {}),
   };
 }
 

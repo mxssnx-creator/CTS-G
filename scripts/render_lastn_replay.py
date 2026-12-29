@@ -13,7 +13,7 @@ from pathlib import Path
 
 STAGES = ("base", "main", "real", "exec")
 BIN_FIELDS = ("profile", "utc_start", "closed", "wins", "losses", "pf", "net_pct",
-              "lane_orders", "weighted_pf", "weighted_net_pct")
+              "lane_orders", "weighted_pf", "weighted_net_pct", "lane_volume_units")
 
 
 def utc(epoch):
@@ -24,6 +24,11 @@ def return_stats(values):
     gain = math.fsum(x for x in values if x > 0)
     loss = math.fsum(-x for x in values if x < 0)
     return (gain / loss if loss else "no losses" if gain else None), round(gain - loss, 6)
+
+
+def lane_units(trade):
+    passing = max(1, len(trade["ends"]))
+    return passing, trade.get("lane_volume_units", passing)
 
 
 def settlement_rows(profile, data):
@@ -42,8 +47,8 @@ def settlement_rows(profile, data):
         weighted_pf, weighted_net = return_stats(weighted)
         yield dict(zip(BIN_FIELDS, (
             profile, utc(start + index * width), len(group), sum(n > 0 for n in nets),
-            sum(n < 0 for n in nets), pf, net, sum(max(1, len(t["ends"])) for t in group),
-            weighted_pf, weighted_net,
+            sum(n < 0 for n in nets), pf, net, sum(lane_units(t)[0] for t in group),
+            weighted_pf, weighted_net, sum(lane_units(t)[1] for t in group),
         ), strict=True))
 
 
@@ -68,6 +73,27 @@ def closed_drawdown(trades, key):
     return drawdown
 
 
+def open_volume_peaks(trades):
+    def peak(changes):
+        running = maximum = 0.0
+        for at in sorted(changes):
+            running += changes[at]
+            maximum = max(maximum, running)
+        return maximum
+
+    all_changes = defaultdict(float)
+    positions = defaultdict(lambda: defaultdict(float))
+    for trade in trades:
+        changes = positions[trade["symbol"], trade["side"]]
+        at_open, at_close = trade["t_in"], trade["t_out"]
+        multiple = trade["volume_multiple"]
+        changes[at_open] += multiple
+        changes[at_close] -= multiple
+        all_changes[at_open] += multiple
+        all_changes[at_close] -= multiple
+    return peak(all_changes), max((peak(changes) for changes in positions.values()), default=0.0)
+
+
 def volume_comparison(profile, data):
     """Reweight the same closed parents to measure concentration from combining lanes."""
     trades = data["trades"]
@@ -76,18 +102,22 @@ def volume_comparison(profile, data):
     rows = []
     for cap in (1, 2, 4, 8, None):
         scaled = []
+        hourly = defaultdict(float)
         lns = 0
         top = 0.0
         for trade in trades:
-            lanes = max(1, len(trade["ends"]))
+            lanes, current = lane_units(trade)
             used = min(lanes, cap) if cap is not None else lanes
-            multiple = trade["volume_multiple"] * used / lanes
+            multiple = trade["volume_multiple"] * used / current
             lns += used
             top = max(top, multiple)
-            scaled.append({**trade, "scaled_net": trade["weighted_net_pct"] * used / lanes})
+            net = trade["weighted_net_pct"] * used / current
+            scaled.append({**trade, "scaled_net": net, "volume_multiple": multiple})
+            hourly[math.ceil((trade["t_out"] - data["start_utc"]) / 3600) - 1] += net
         pf, net = return_stats([trade["scaled_net"] for trade in scaled])
         rows.append((profile, cap if cap is not None else "All", len(trades), lns, pf, net,
-                     closed_drawdown(scaled, "scaled_net"), top))
+                     closed_drawdown(scaled, "scaled_net"), top, *open_volume_peaks(scaled),
+                     sum(round(v, 3) > 0 for v in hourly.values()), sum(round(v, 3) < 0 for v in hourly.values())))
     return rows
 
 
@@ -105,14 +135,18 @@ def write_report(cases, out):
     summary, steps, stages, trades, sizes = [], [], [], [], []
     for profile, data in cases:
         closed = data["settled_hourly"]
+        weighted_closed = data["weighted_settled_hourly"]
         row = data["all"]
         volume = data["volume_weighted"]
-        lane_orders = sum(max(1, len(t["ends"])) for t in data["trades"])
-        summary.append((profile, row["sets"], row["orders"], lane_orders, row["exec_pf"], volume["pf"], row["net_pct"],
+        passing_units = sum(lane_units(t)[0] for t in data["trades"])
+        used_units = sum(lane_units(t)[1] for t in data["trades"])
+        summary.append((profile, row["sets"], row["orders"], passing_units, used_units, row["exec_pf"], volume["pf"], row["net_pct"],
                         closed_drawdown(data["trades"], "net_pct"),
                         closed_drawdown(data["trades"], "weighted_net_pct"),
+                        *open_volume_peaks(data["trades"]),
                         row["valid_pct"], row["executable_pct"], sum(h["net_pct"] > 0 for h in closed),
-                        sum(h["net_pct"] < 0 for h in closed), len(closed), len(data["open_at_end"])))
+                        sum(h["net_pct"] < 0 for h in closed), sum(h["net_pct"] > 0 for h in weighted_closed),
+                        sum(h["net_pct"] < 0 for h in weighted_closed), len(closed), len(data["open_at_end"])))
         sizes.extend(volume_comparison(profile, data))
         steps.extend((profile, r["group"], r["sets"], r["valid_pct"], r["orders"], r["exec_pf"], r["net_pct"])
                      for r in data["steps"])
@@ -128,22 +162,23 @@ def write_report(cases, out):
         for t in data["trades"]:
             trades.append((profile, utc(t["t_in"]), utc(t["t_out"]), t["symbol"], t["side"],
                            t["step"], t["sl_ratio"], t["set"], t["exec_lane_id"] or "",
-                           ", ".join(t["ends"]), t["reason"], t["net_pct"], t["volume_multiple"]))
+                           ", ".join(t["ends"]), lane_units(t)[1], t["reason"], t["net_pct"], t["volume_multiple"]))
     data = cases[0][1]
-    summary_html = table(("Profile", "Sets", "Closed", "Lane orders", "Exec PF", "Weighted PF",
-                          "Net %", "Closed DD %", "Weighted closed DD %", "Base valid %",
-                          "Exec eligible %", "Positive hours", "Negative hours", "Hours", "Open at end"), summary)
+    summary_html = table(("Profile", "Sets", "Closed", "Passing units", "Sized units", "Exec PF", "Weighted PF",
+                          "Net %", "Closed DD %", "Weighted closed DD %", "Peak gross volume ×", "Peak same-side symbol volume ×", "Base valid %",
+                          "Exec eligible %", "Positive hours", "Negative hours", "Weighted positive hours", "Weighted negative hours", "Hours", "Open at end"), summary)
     step_html = table(("Profile", "TP step", "Sets", "Base valid %", "Closed", "Exec PF", "Net %"), steps)
     stages_html = table(("Profile", "TP group", "Stage", "Reached Set-hours", "Passing Set-hours", "Windows",
                          "Full windows", "Passing windows", "All paper orders", "All PF", "Passing-window observations", "Passing-window PF",
                          "Post-stage orders", "Post-stage PF"), stages)
     four_html = table(("Profile", "Start UTC", "Closed", "Wins", "Losses", "PF", "Net %",
-                       "Lane orders", "Weighted PF", "Weighted net %"),
+                       "Passing units", "Weighted PF", "Weighted net %", "Sized units"),
                       ([row[k] for k in BIN_FIELDS] for row in four_hour))
     trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "TP step", "SL ratio",
-                         "Set", "Exec path", "End lanes", "Exit reason", "Net %", "Volume multiple"), trades)
+                         "Set", "Exec path", "End lanes", "Sized units", "Exit reason", "Net %", "Volume multiple"), trades)
     sizes_html = table(("Profile", "Lane size cap", "Closed parents", "Nominal lane units", "Weighted PF",
-                        "Weighted net %", "Weighted closed DD %", "Maximum size ×"), sizes)
+                        "Weighted net %", "Weighted closed DD %", "Maximum size ×", "Peak gross volume ×", "Peak same-side symbol volume ×",
+                        "Positive hours", "Negative hours"), sizes)
     inputs_link = '<p><a href="inputs.json">Replay settings, target and stop distances, and candle hashes</a></p>' if (out / "inputs.json").exists() else ""
     (out / "index.html").write_text(f"""<!doctype html>
 <html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
@@ -158,14 +193,14 @@ and a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost.</p>
 <p>{escape(", ".join(data['symbols']))}</p>
 {inputs_link}
 <h2>Executed results</h2>
-<p>Closed drawdown uses simultaneous closes at the same clock. Weighted figures use nominal lane size and one base position's notional as the unit.</p>{summary_html}
+<p>Closed drawdown groups simultaneous closes. Volume peaks measure concurrent exposure among settled positions. Weighted figures use nominal lane size and one base position's notional as the unit.</p>{summary_html}
 <h2>Execution by TP step</h2>{step_html}
 <h2>All, selected and post-stage PF</h2>
 <p>These are hourly evidence snapshots. Overlapping windows can count the same paper close more than once.
 All PF uses each stage's input. Passing-window PF uses its passing Last N windows. Post-stage PF uses each validated Base close once per Set,
 and follows the selected path at Main, Real and Exec.</p>{stages_html}
 <h2>Four-hour settlements</h2>
-<p>The exit clock assigns each close to a bucket. Empty buckets have no PF. Lane orders count the End lanes combined into physical parent positions.</p>{four_html}
+<p>The exit clock assigns each close to a bucket. Empty buckets have no PF. Passing units count all qualifying lanes, or one when End is off. Sized units show the volume after the optional End limit, before venue size limits.</p>{four_html}
 <h2>Nominal sizing comparison</h2>
 <p>Each row reweights the same closed parents. The comparison measures size concentration before venue lots and margin limits.</p>
 {sizes_html if sizes else "<p>No End lane sizes to compare.</p>"}

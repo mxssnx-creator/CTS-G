@@ -74,7 +74,10 @@ test("stage window signs and independent long ranges survive normalization", () 
 
 test("Exec End is off without its key and keeps every valid choice", () => {
   assert.deepEqual(execEndOf(undefined), { enabled: false, windows: [20], pause: [0], next: [1] });
-  assert.deepEqual(execEndOf({ enabled: true, windows: [6, 5, 7, 50, 51, 1], pause: [0, 6, 9, 3], next: [1, 5, 6, 9] }), { enabled: true, windows: [1, 5, 6, 7, 50], pause: [0, 3, 6], next: [1, 5, 6] });
+  assert.deepEqual(execEndOf({ enabled: true, windows: [6, 5, 7, 50, 51, 1], pause: [0, 6, 9, 3], next: [1, 5, 6, 9], maxVolumeUnits: 2 }),
+    { enabled: true, windows: [1, 5, 6, 7, 50], pause: [0, 3, 6], next: [1, 5, 6], maxVolumeUnits: 2 });
+  assert.equal(execEndOf({ enabled: false, maxVolumeUnits: 1 }).maxVolumeUnits, 1);
+  assert.equal(execEndOf({ maxVolumeUnits: 2.5 }).maxVolumeUnits, undefined);
 });
 
 test("settings keep engine-supported custom counts and leave unspecified signs off", () => {

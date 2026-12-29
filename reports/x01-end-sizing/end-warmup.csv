@@ -1,0 +1,16 @@
+required_settled_exec_rows,group,closed_positions,exec_pf,net_pct,closed_drawdown_pct,positive_hours,negative_hours
+0,all,907,0.592,-74.53,77.2338,52,58
+0,base/step 01,151,0.404,-14.74,,,
+0,base/step 02,136,0.374,-14.73,,,
+0,base/step 03,281,0.576,-24.02,,,
+0,base/step 04,339,0.729,-21.04,,,
+6,all,308,0.487,-33.32,36.2498,26,28
+6,base/step 01,73,0.408,-7.1,,,
+6,base/step 02,52,0.295,-7.4,,,
+6,base/step 03,71,0.443,-9.3,,,
+6,base/step 04,112,0.631,-9.52,,,
+12,all,161,0.396,-22.71,26.1347,12,14
+12,base/step 01,36,1.6,1.2,,,
+12,base/step 02,23,0.311,-3.1,,,
+12,base/step 03,30,0.171,-8.7,,,
+12,base/step 04,72,0.412,-12.11,,,
