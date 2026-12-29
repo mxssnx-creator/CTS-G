@@ -40,6 +40,37 @@ FAMILIES = (
     "wick-flow",
     "burst-turn",
 )
+# Low-range subset ported from Stable-23 and Stable-02-01-04#,
+# server/pulse/indication_ao_lowrange.py. Same prior-only geometry.
+FINE = (
+    "lr-turn",
+    "lr-reject",
+    "lr-mid",
+    "lr-break",
+    "lr-compression",
+    "lr-trend-turn",
+    "lr-move-reject",
+    "lr-active-mid",
+    "lr-active-break",
+    "lr-active-turn",
+    "clock-retest",
+    "clock-flow",
+    "clock-turn",
+    "thin-reclaim",
+    "dry-sweep",
+    "dry-turn",
+    "turn-flow",
+    "flow-release",
+    "burst-failure",
+    "refill",
+    "capitulation",
+    "tight-pivot",
+    "flush-reclaim",
+    "range-stall",
+    "range-flip",
+    "range-pulse",
+)
+FAMILIES += FINE
 WINDOWS = (6, 12, 24)
 
 
@@ -64,6 +95,19 @@ def patterns(t, o, h, low, c, v, n):
         1e-14, h[n - 1 : -1] - low[n - 1 : -1]
     )
     recent_vol = v[n - 1 : -1]
+    span = high - floor
+    valid = (span > 0) & (span <= 0.025 * prev)
+    older = np.full_like(span, np.nan, dtype=float)
+    if len(c) > 2 * n:
+        wide = lambda x: np.lib.stride_tricks.sliding_window_view(x[:-1], 2 * n)
+        older[n:] = wide(h).max(1) - wide(low).min(1)
+    lrtrend = (
+        np.sign(prev - history(c).mean(1))
+        if n >= 12
+        else np.r_[np.zeros(min(len(prev), 2)), np.sign(prev[2:] - c[: -n - 2])]
+    )
+    move = np.log(prev / c[:-n])
+    flow = (history(np.sign(c - o)) * volume).sum(1) / np.maximum(volume.sum(1), 1e-14)
     t, o, h, low, c, v = (x[n:] for x in (t, o, h, low, c, v))
     width = np.maximum(1e-14, h - low)
     place = (2 * c - h - low) / width
@@ -83,7 +127,61 @@ def patterns(t, o, h, low, c, v, n):
     reclaim = np.where((prev - vwap) * bias < 0, np.sign(bias), 0)
     votes = sweep + absorb + reclaim + pressure
     prior_body = (prev - o_prior) / atr
+
+    def signed(up, down):
+        return up.astype(int) - down.astype(int)
+
+    turn = signed(
+        (prev <= floor + 0.25 * span) & (c > prev),
+        (prev >= high - 0.25 * span) & (c < prev),
+    )
+    mid = (floor + high) / 2
+    cross = signed((prev < mid) & (c >= mid), (prev > mid) & (c <= mid))
+    reject = signed((low < floor) & (c > floor), (h > high) & (c < high))
+    active = v >= 1.2 * mean
+    clock = (t // 60000) % 15 == 0
+    dry = v < 0.65 * mean
+    flip = place * prev_place < -0.5
     raw = dict(
+        **{
+            "lr-turn": valid * turn,
+            "lr-reject": valid * reject,
+            "lr-mid": valid * cross,
+            "lr-break": valid * edge,
+            "lr-compression": valid * (span <= 0.65 * older) * edge,
+            "lr-trend-turn": valid * (turn == lrtrend) * turn,
+            "lr-move-reject": valid
+            * (move * reject <= -0.2 * np.log1p(span / floor))
+            * reject,
+            "lr-active-mid": valid * active * cross,
+            "lr-active-break": valid * active * edge,
+            "lr-active-turn": valid * active * turn,
+            "clock-retest": clock * (trend * place > 0.5) * flip * trend,
+            "clock-flow": clock * (flow * body < -0.25) * np.sign(body),
+            "clock-turn": clock * active * turn,
+            "thin-reclaim": dry * (flow * reclaim < -0.25) * reclaim,
+            "dry-sweep": dry * (sweep * trend < 0) * sweep,
+            "dry-turn": dry * (place * turn > 0.55) * turn,
+            "turn-flow": (flow * turn > 0.35) * turn,
+            "flow-release": (flow * edge < -0.22) * active * edge,
+            "burst-failure": (recent_vol > 2 * mean) * flip * dry * np.sign(place),
+            "refill": (recent_vol > 2 * mean)
+            * (v < mean)
+            * (body * trend > 0.5)
+            * trend,
+            "capitulation": (flow * place < -0.3)
+            * loud
+            * (width > 1.8 * atr)
+            * np.sign(place),
+            "tight-pivot": (width < 0.6 * atr)
+            * flip
+            * (bias * place < -1)
+            * np.sign(place),
+            "flush-reclaim": (prior_body * reclaim < -1) * active * reclaim,
+            "range-stall": (atr > 0.003 * c) * dry * (np.abs(body) < 0.2) * turn,
+            "range-flip": (atr > 0.004 * c) * flip * active * np.sign(place),
+            "range-pulse": (atr > 0.003 * c) * loud * (edge * flow > 0) * edge,
+        },
         **{
             "trend-absorb": np.where(trend * absorb > 0, absorb, 0),
             "trend-snap": np.where(

@@ -11,7 +11,7 @@ PULSE = Path(__file__).resolve().parents[1] / "server/pulse"
 sys.path.insert(0, str(PULSE))
 import strategy_core as sc, screen_book as sb, signal_sources as ss
 
-from micro_patterns import FAMILIES, WINDOWS, patterns
+from micro_patterns import FINE, FAMILIES, WINDOWS, patterns
 
 patterns_grid = [
     ("micro", f"{family}:{n}", lane)
@@ -19,6 +19,7 @@ patterns_grid = [
     for n in WINDOWS
     for family in FAMILIES
 ]
+fine_grid = [x for x in patterns_grid if x[1].split(":")[0] in FINE]
 sources = [
     ("src", s + ":" + r, l) for s in ss.SOURCES for r in ss.RANGES for l in (5, 15, 30)
 ] + [
@@ -28,6 +29,11 @@ sources = [
 ]
 specs = [
     sc.ExitSpec(s, r, "off", 240) for s in [1, 2, 3] for r in [1.0, 1.5, 2.5, 4.0, 5.0]
+]
+
+
+ordinary = [
+    sc.ExitSpec(s, r, "off", 240) for s in (4, 5, 6, 8, 10) for r in (1.0, 1.5, 2.0)
 ]
 
 
@@ -91,7 +97,20 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--workers", type=int, default=5)
     parser.add_argument("--patterns", action="store_true")
+    parser.add_argument("--fine", action="store_true")
+    parser.add_argument(
+        "--ordinary",
+        action="store_true",
+        help="Test wider fixed exits on the fine grid",
+    )
     args = parser.parse_args()
+    global patterns_grid, specs
+    if args.ordinary:
+        args.fine = True
+        specs = ordinary
+    if args.fine:
+        args.patterns = True
+        patterns_grid = fine_grid
     from functools import partial
 
     worker = partial(go, custom=args.patterns)

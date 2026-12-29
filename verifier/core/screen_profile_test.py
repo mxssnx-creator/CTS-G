@@ -19,13 +19,18 @@ class Profile(unittest.TestCase):
         r.load(overlay, .001)
         self.assertEqual(len(set(r.symbols)), 120)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 14)
+        self.assertEqual(len(r.books), 18)
         self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 5)
         self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
         self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
         for book in r.books:
             self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
         for row in json.loads((PULSE / "x01_screen.json").read_text()):
+            if row["config"][1].startswith("lr-"):
+                for sample in ("prior", "validation"):
+                    count, normal, stressed = row[sample]
+                    self.assertGreaterEqual(count, 30)
+                    self.assertGreater(min(normal, stressed), 1)
             n,p,m,q,overall,stress = row["results"]
             self.assertGreaterEqual(n,20)
             self.assertGreaterEqual(m,10)
@@ -58,7 +63,7 @@ class Profile(unittest.TestCase):
         rng = np.random.default_rng(42)
         o = 100 + rng.normal(size=350)
         c = o + rng.normal(size=len(o))
-        columns = [np.arange(len(o)),o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,abs(c)]
+        columns = [np.arange(len(o)),o,np.maximum(o,c)+.02,np.minimum(o,c)-.02,c,abs(c)]
         for kind in ('trend-reversal-impulse','trend-reversal-psar','trend-reversal-confluence'):
             for start,end in ((0,200),(1,201),(20,230),(20,230),(50,70)):
                 t,a,h,l,b,v = cols = [col[start:end].copy() for col in columns]
@@ -93,8 +98,8 @@ class Profile(unittest.TestCase):
         rng = np.random.default_rng(42)
         o = 100 + rng.normal(size=400)
         c = o + rng.normal(size=len(o))
-        columns = [np.arange(len(o))*60000,o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,rng.lognormal(size=400)]
-        for n in micro_patterns.WINDOWS:
+        columns = [np.arange(len(o))*60000,o,np.maximum(o,c)+.02,np.minimum(o,c)-.02,c,rng.lognormal(size=400)]
+        for n in (4, 6, 8, 12, 16, 18, 20, 24):
             full = micro_patterns.patterns(*columns,n)
             cut = micro_patterns.patterns(*(x[:213] for x in columns),n)
             self.assertEqual(set(full),set(micro_patterns.FAMILIES))
@@ -122,9 +127,9 @@ class Profile(unittest.TestCase):
         import strategy_core as sc
         import lane_book
         rng = np.random.default_rng(9)
-        c = 100 * np.exp(np.cumsum(rng.normal(0,.002,120000)))
+        c = 100 * np.exp(np.cumsum(rng.normal(0,.00045,120000)))
         o = np.r_[100., c[:-1]]
-        bars = sc.Bars(np.arange(len(c))*60000,o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,rng.lognormal(sigma=2,size=len(c)))
+        bars = sc.Bars(np.arange(len(c))*60000,o,np.maximum(o,c)+.02,np.minimum(o,c)-.02,c,rng.lognormal(sigma=2,size=len(c)))
         r = core_lane.LaneRunner(None, print)
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()),.001)
         keys=set()
@@ -132,7 +137,22 @@ class Profile(unittest.TestCase):
             if book['screen'][0] == 'micro':
                 rows=lane_book.entries({'TEST':bars},.001,book)
                 keys.update(row['set'] for row in rows)
-        self.assertEqual(len(keys),2,keys)
+        self.assertEqual(len(keys),6,keys)
+
+    def test_relate_uses_only_completed_recoveries(self):
+        import lane_book
+        runner = core_lane.LaneRunner(None, print)
+        tape = []
+        for i in range(30):
+            tape.extend([(2, "set", str(i), 1, -.01, 1),
+                         (4+i, "set", str(i), 1, .01, 3)])
+        book = dict(relate=True, block=False)
+        _, early = runner._judge(book, tape, 32)
+        _, ready = runner._judge(book, tape, 33)
+        self.assertEqual(lane_book.relate_mult(early, [-.01]), 1)
+        self.assertEqual(lane_book.relate_mult(ready, [.01]), 1)
+        self.assertEqual(lane_book.relate_mult(ready, [-.01]), 1.5)
+        self.assertEqual(lane_book.relate_mult(ready, [-.01, -.01]), 2)
 
     def test_minimum_and_cap(self):
         contract = Contract('TEST', 1., 1., 0, 3, 2.)

@@ -15,7 +15,7 @@ import lane_book
 import strategy_core
 
 
-def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None):
+def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None, compare=False):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
@@ -51,23 +51,42 @@ def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None):
     for i, book in enumerate(runner.books):
         tape = []
         tapes.append(tape)
+        if compare:
+            book["axis"] = True  # collect per-symbol history for all comparisons
         for row in lane_book.entries(bars, runner.cost, book, tape, cache, since=start):
             if row["t"] < end:
                 score = core_lane.closed_pf(tape, row["t"])
                 if score >= runner.entry_pf:
                     due.append((row["t"], -score, i, row["symbol"], row))
+    due.sort(key=lambda item: item[:4])
+    modes = [("configured", runner.flags)]
+    if compare:
+        modes = [
+            (name, {key: key == name for key in runner.flags})
+            for name in ("ordinary", "axis", "block", "relate")
+        ] + modes
+    for name, flags in modes:
+        print(name)
+        runner.books = [{**book, **flags} for book in runner.books]
+        execute(runner, due, tapes, minutes, end, flags)
+
+
+def execute(runner, due, tapes, minutes, end, flags):
     active, settled, returns = [], [], []
     counts = Counter()
-    for t, _, i, s, row in sorted(due):
+    adjusted = Counter()
+    closed = Counter()
+    for t, _, i, s, row in due:
         for x, c, w, n in sorted(active, key=lambda a: a[0]):
             if x <= t:
                 settled.append((x, c.set.id, c.symbol, c.dir, n))
                 returns.append((n, w))
+                closed[c.set.id] += 1
         active = [a for a in active if a[0] > t]
         c = core_lane.candidate(row, runner.cost)
         if c.set.id in runner.paused(settled, t):
             continue
-        if core_engine.axis_block(
+        if flags["axis"] and core_engine.axis_block(
             runner.cfg, row["nets"], sum(a[1].set.id == c.set.id for a in active)
         ):
             continue
@@ -77,19 +96,27 @@ def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None):
             continue
         book = runner.books[i]
         key = (s, c.set.id)
-        runner.nets = runner.related = {key: row["nets"]}
+        runner.related = {key: row.get("nets", [])}
+        runner.nets = runner.related if flags["axis"] else {}
         runner.mult = {}
         runner._block(
             [c], [[]] * i + [[row]], [None] * i + [runner._judge(book, tapes[i], t)], t
         )
         mult, _ = runner.mult.get(key, (1, 0))
+        if mult != 1:
+            adjusted[c.set.step] += 1
         w = min(runner.cfg.block_max_mult, mult * book["weight"])
         counts[c.set.step] += 1
         active.append((row["exit"] or end + 1, c, w, row["net"]))
-    returns.extend((n, w) for x, c, w, n in active if x <= end)
+    for x, c, w, n in active:
+        if x <= end:
+            returns.append((n, w))
+            closed[c.set.id] += 1
+    print("closed by set", dict(closed))
     print(
         f"{minutes} minutes, {len(due)} eligible, entries by TP {dict(counts)}, {len(returns)} closed"
     )
+    print("volume adjustments by TP", dict(adjusted))
     for extra in (0, 0.0005):
         values = [(n - extra) * w for n, w in returns]
         loss = -sum(v for v in values if v < 0)
@@ -107,5 +134,16 @@ if __name__ == "__main__":
     parser.add_argument("--minutes", type=int, default=1140)
     parser.add_argument("--entry-pf", type=float)
     parser.add_argument("--guard-pf", type=float)
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="Compare ordinary, Axis, Block, Relate and configured execution",
+    )
     args = parser.parse_args()
-    replay(args.folder, args.minutes, entry_pf=args.entry_pf, guard_pf=args.guard_pf)
+    replay(
+        args.folder,
+        args.minutes,
+        entry_pf=args.entry_pf,
+        guard_pf=args.guard_pf,
+        compare=args.compare,
+    )
