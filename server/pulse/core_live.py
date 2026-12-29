@@ -165,6 +165,7 @@ class CoreLive:
         self.capacity = 0
         self.capacity_until = 0.0
         self._size_lock = threading.Lock()
+        self.allow_entry_increase = True
         self._last_eval = 0.0
         self._last_sync = 0.0
         self._last_positions = 0.0
@@ -478,7 +479,7 @@ class CoreLive:
             less = smaller_qty(msg, float(body["quantity"]))
             if str(r.get("code")) == "101222" and self.lower_leverage(sym):  # leverage too high
                 pass
-            elif low and float(low.group(1)) > float(body["quantity"]):
+            elif low and self.allow_entry_increase and float(low.group(1)) > float(body["quantity"]):
                 # the minimum follows the price, so add 1% headroom
                 body["quantity"] = self.fmt_qty(sym, float(low.group(1)) * 1.01)
                 qty = float(body["quantity"])

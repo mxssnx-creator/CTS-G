@@ -137,10 +137,10 @@ class Profile(unittest.TestCase):
         now = time.time()
         r.stats['coins']=150
         engine=SimpleNamespace(lane=r, pending={},foreign=set(),_held_at=now*1000)
-        self.assertEqual(x01_local.entry_blocks(engine,True,True,2.75,6.,2.75,now,150),['equity','margin'])
-        self.assertFalse(x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,150))
+        self.assertEqual(x01_local.entry_blocks(engine,True,True,0.,0.,now,150),['equity','margin'])
+        self.assertFalse(x01_local.entry_blocks(engine,True,True,2.75,2.75,now,150))
         engine.foreign.add('external')
-        self.assertIn('foreign',x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,150))
+        self.assertIn('foreign',x01_local.entry_blocks(engine,True,True,2.75,2.75,now,150))
 
     def test_micro_streams_use_distinct_exit_keys(self):
         import numpy as np
@@ -176,6 +176,27 @@ class Profile(unittest.TestCase):
         self.assertEqual(lane_book.relate_mult(ready, [-.01]), 1.5)
         self.assertEqual(lane_book.relate_mult(ready, [-.01, -.01]), 2)
 
+    def test_order_affordability(self):
+        contract = Contract("A", .01, .01, 2, 2, 2.)
+        quote = dict(symbol="A", longLeverage=10, shortLeverage=1,
+                     availableLongVal=10, availableLongVol=10,
+                     availableShortVal=10, availableShortVol=10)
+        def check(margin, side="LONG", book=quote):
+            return x01_local.affordable_size(contract, 1., 2.7498, margin,
+                                            .025, 3., 4., side, book, .001)
+        qty, reserved = check(.3)
+        self.assertTrue(2 <= qty < 3)
+        self.assertLessEqual(reserved, .3)
+        self.assertEqual(check(.3-reserved), (0.,0.))
+        self.assertEqual(check(.3, "SHORT"), (0.,0.))
+        self.assertEqual(check(2.7498)[0], 2.02)
+        self.assertEqual(check(2.7498)[0], check(.3)[0])
+        for invalid in (0., -1., float("nan"), float("inf")):
+            self.assertEqual(check(invalid), (0.,0.))
+        for bad in ({}, dict(quote,symbol="B"), dict(quote,availableLongVol=1),
+                    dict(quote,longLeverage=0), dict(quote,availableLongVal="nan")):
+            self.assertEqual(check(2.,book=bad), (0.,0.))
+
     def test_minimum_and_cap(self):
         contract = Contract('TEST', 1., 1., 0, 3, 2.)
         for px in (.001,.17,.99,1.,2.,3.,5.):
@@ -183,8 +204,8 @@ class Profile(unittest.TestCase):
                 q = x01_local.size(contract,px,12.,.025,mult,4.)
                 self.assertTrue(q == 0 or 2. <= q*px <= 4.)
         self.assertEqual(x01_local.size(contract,5.,12.,.025,1.,4.),0)
-        self.assertGreater(x01_local.size(contract,.01,12.,.025,1.5,4.),
-                           x01_local.size(contract,.01,12.,.025,1.,4.))
+        self.assertGreater(x01_local.size(contract,.01,100.,.025,1.5,4.),
+                           x01_local.size(contract,.01,100.,.025,1.,4.))
 
 
 if __name__ == "__main__":

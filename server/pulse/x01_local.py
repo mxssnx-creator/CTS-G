@@ -17,19 +17,41 @@ from core_live import CoreLive, OPEN_ORDERS
 def size(contract, px, equity, factor, mult, limit):
     if not all(math.isfinite(x) and x > 0 for x in (px, equity, factor, mult, limit)):
         return 0.
-    unit = max(equity * factor, contract.min_usdt * 1.01, contract.min_qty * px)
-    qty = min(math.ceil(unit * mult / px / contract.step), math.floor(limit / px / contract.step))
+    unit = max(equity * factor * mult, contract.min_usdt * 1.01, contract.min_qty * px)
+    qty = min(math.ceil(unit / px / contract.step), math.floor(limit / px / contract.step))
     qty = round(qty * contract.step, contract.qprec)
     return qty if qty >= contract.min_qty and contract.min_usdt <= qty * px <= limit else 0.
 
 
-def entry_blocks(engine, armed, clear, equity, floor, available, checked, expected):
+def affordable_size(contract, px, equity, available, factor, mult, limit, side, quote, cost):
+    """Return quantity and margin to reserve until the next balance snapshot."""
+    if side not in ("LONG", "SHORT") or not isinstance(quote, dict) or quote.get("symbol") != contract.symbol:
+        return 0., 0.
+    try:
+        leverage = float(quote[side.lower() + "Leverage"])
+        value = float(quote["available" + side.title() + "Val"])
+        volume = float(quote["available" + side.title() + "Vol"])
+    except (KeyError, ValueError, TypeError):
+        return 0., 0.
+    if not all(math.isfinite(x) and x > 0 for x in (leverage, value, volume, available, equity, px, limit, cost)):
+        return 0., 0.
+    # Margin at actual side leverage plus round-trip fees, with 1% price headroom.
+    rate = (1 / leverage + cost) * 1.01
+    cap = min(limit, value, volume * px, min(equity, available) / rate)
+    qty = size(contract, px, equity, factor, mult, cap)
+    reserve = qty * px * rate
+    if reserve > min(equity, available) or qty > volume:
+        return 0., 0.
+    return qty, reserve
+
+
+def entry_blocks(engine, armed, clear, equity, available, checked, expected):
     now = time.time()
     gates = {
         "disarmed": not armed,
         "orders": not clear,
-        "equity": not (math.isfinite(equity) and equity >= floor > 0),
-        "margin": not (math.isfinite(available) and available >= 4),
+        "equity": not (math.isfinite(equity) and equity > 0),
+        "margin": not (math.isfinite(available) and available > 0),
         "staleBalance": now - checked > 40,
         "pending": bool(engine.pending),
         "foreign": bool(engine.foreign),
@@ -59,7 +81,7 @@ def main():
     for delay in (0, 1, 3):
         time.sleep(delay)
         mode = api.get('/openApi/swap/v1/positionSide/dual')
-        if mode.get('code') != -1:
+        if str(mode.get("code")) not in ("-1", "109400"):
             break
     if not CoreLive.ok(mode) or str(mode['data']['dualSidePosition']).lower() != 'true':
         raise SystemExit(f"Cannot confirm hedge mode (API code {mode.get('code')})")
@@ -89,9 +111,20 @@ def main():
         print(time.strftime('%FT%TZ', time.gmtime()), msg, flush=True)
 
     def quantity(s, px, mult):
-        if entry_blocks(engine, armed(), clear, equity, floor, available, checked, len(symbols)):
+        nonlocal available
+        if entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
             return 0.
-        return size(contracts[s], px, equity, cfg['volumeFactor'], mult, min(4., cfg['coreMaxOrderNotional']))
+        result = api.get('/openApi/swap/v2/trade/leverage', {'symbol': s})
+        if not engine.ok(result) or entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
+            return 0.
+        # CoreLive serializes sizing. Concurrent entries cannot reuse this budget.
+        qty, reserved = affordable_size(contracts[s], px, equity, available,
+            cfg['volumeFactor'], mult, min(4., cfg['coreMaxOrderNotional']),
+            engine.sizing_side, result.get('data'), engine.cfg.cost)
+        if qty == 0:
+            log(f'No affordable quantity for {s} {engine.sizing_side}')
+        available -= reserved
+        return qty
 
     def armed():
         return (args.live and (root/'ARM').exists() and not (root/'PAUSE-bingx-x01').exists()
@@ -103,6 +136,7 @@ def main():
                       fmt_qty=lambda s,q: f'{q:.{contracts[s].qprec}f}',
                       price=price, log=log, on_close=lambda row: log('settled'), market=market)
     engine.load(cfg)
+    engine.allow_entry_increase = False
     cache = root/'candles'
     cache.mkdir(exist_ok=True)
     for symbol in symbols:
@@ -115,7 +149,7 @@ def main():
     equity, checked, last = 0., 0., 0.
     saved = 0
     clear = False
-    floor = available = 0.
+    available = 0.
     log(f'Loaded {len(symbols)} contracts and {len(engine.lane.books)} configurations')
     while True:
         try:
@@ -131,14 +165,10 @@ def main():
                 result = api.get('/openApi/swap/v2/user/balance')
                 if engine.ok(result):
                     bal = result['data']['balance']
-                    equity = min(float(bal['balance']), float(bal['equity']))
-                    if not floor and equity > 0:
-                        path = root/'equity-floor'
-                        if not path.exists():
-                            path.write_text(str(equity * .97))
-                        floor = float(path.read_text())
+                    balance, current = float(bal['balance']), float(bal['equity'])
+                    equity = min(balance, current) if math.isfinite(balance) and math.isfinite(current) else 0.
                     available = float(bal['availableMargin'])
-            blocked = entry_blocks(engine, armed(), clear, equity, floor, available, checked, len(symbols))
+            blocked = entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols))
             allow = not blocked
             engine.step(allow_entries=allow)
             if engine.lane.stats['coins'] and time.time()-saved > 300:
