@@ -106,3 +106,26 @@ extern "C" void screen(const double *bars, int symbols, int days, const int *eve
                        const int *paths, int num, double *out) {
     screen_hold(bars, symbols, days, events, count, side, tp, sl, cost, floor, paths, num, out, 240);
 }
+
+/* Re-score one settled tape through every factor/path combination. Floors are
+ * [factor][Base, Main, Real, Exec], while each path is three (window,pause,next)
+ * triples. This keeps the expensive lane replay in the same exact native
+ * kernel as the other CTS-G screening scripts. */
+extern "C" void screen_stage_grid(const int *entry, const int *exit, const int *sym,
+                                  const double *net, int count, const int *paths,
+                                  int num_paths, const double *floors, int num_factors,
+                                  double *out) {
+    Tape base;
+    base.reserve(count);
+    for (int i=0;i<count;i++) base.push_back({entry[i],exit[i],sym[i],net[i]});
+    for (int f=0;f<num_factors;f++) {
+        for (int p=0;p<num_paths;p++) {
+            score(base,out); out+=4;
+            Tape cur=base;
+            for (int stage=0;stage<3;stage++,out+=4) {
+                cur=advance(cur,paths+p*9+stage*3,floors[f*4+stage+1]);
+                score(cur,out);
+            }
+        }
+    }
+}

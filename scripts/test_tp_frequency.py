@@ -5,14 +5,63 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from tp_frequency import CFG, Grid, NAMES, PATHS, ROOT, bounds, replay, signals
+from tp_frequency import CFG, Grid, NAMES, PATHS, ROOT, bounds, replay, signals, stats
 from postbase_study import settle
 from tp_2_4_study import events as coordinated_events
-from cts_lanes import passes
+from cts_lanes import advance, passes
 from stable03_micro_study import candle_offsets
+from micro_shortest_study import BASE_MIN_PF, _compile_stage_screen, _native_stage_grid, _passes as micro_passes, _stage_floors
 
 
 class FrequencyTests(unittest.TestCase):
+    def test_micro_base_uses_its_pf_gate_and_later_stages_require_positive_net(self):
+        for step, base_min in BASE_MIN_PF.items():
+            floors = _stage_floors(step, 1.0)
+            stages = [
+                [60, base_min + 0.01, -0.2, 20],
+                [60, floors[1] + 0.02, 0.2, 40],
+                [30, floors[2] + 0.02, 0.1, 20],
+                [20, floors[3] + 0.02, 0.1, 12],
+            ]
+            self.assertTrue(micro_passes(stages, step, False, floors), step)
+            below_base = [row[:] for row in stages]
+            below_base[0][1] = base_min - 0.01
+            self.assertFalse(micro_passes(below_base, step, False, floors), step)
+            losing_main = [row[:] for row in stages]
+            losing_main[1][2] = -0.01
+            self.assertFalse(micro_passes(losing_main, step, False, floors), step)
+
+    def test_micro_stage_increase_is_independent_and_matches_default_formula(self):
+        self.assertEqual(_stage_floors(2, 3.0), [1.06, 1.066, 1.0726, 1.0799])
+        self.assertEqual(_stage_floors(2, 3.0, 0.0), [1.06, 1.06, 1.06, 1.06])
+        self.assertEqual(_stage_floors(2, 3.0, 0.6), [1.06, 1.0636, 1.0674, 1.0714])
+
+    def test_native_factor_grid_matches_python_stage_paths(self):
+        rng = random.Random(9204)
+        screen = _compile_stage_screen()
+        factors = (1.0, 1.8, 3.0, 6.2, 10.0)
+        stage_increase = 0.6
+        for seed in range(12):
+            rng.seed(seed)
+            tape, close = [], 0
+            for i in range(250):
+                close += rng.randint(1, 5)
+                entry = max(0, close - rng.randint(0, 3))
+                net = rng.choice((-1, 1)) * rng.uniform(0.00001, 0.02)
+                tape.append([entry, close, i % 7, net, "TP" if net > 0 else "SL"])
+            tape.sort(key=lambda row: (row[1], row[2]))
+            step = 1 + seed % 4
+            got = _native_stage_grid(screen, tape, step, factors, stage_increase)
+            for factor in factors:
+                floors = _stage_floors(step, factor, stage_increase)
+                for path, specs in PATHS.items():
+                    current = list(tape)
+                    expected = [stats([row[3] for row in current])]
+                    for k, spec in enumerate(specs):
+                        current = advance(current, spec, floors[k + 1], True)
+                        expected.append(stats([row[3] for row in current]))
+                    self.assertEqual(got[factor][path], expected, (seed, step, factor, path))
+
     def test_native_all_steps(self):
         rng = random.Random(44)
         bars = []
