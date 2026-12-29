@@ -40,9 +40,13 @@ def main():
         raise SystemExit('Unexpected live profile')
     creds = json.loads(Path(os.environ['PULSE_CREDENTIAL_FILE']).read_text())
     api = FastBingX(creds['api_key'], creds['api_secret'], ErrorLog(str(root/'errors.jsonl')), base=pulse.BASE)
-    mode = api.get('/openApi/swap/v1/positionSide/dual')
+    for delay in (0, 1, 3):
+        time.sleep(delay)
+        mode = api.get('/openApi/swap/v1/positionSide/dual')
+        if mode.get('code') != -1:
+            break
     if not CoreLive.ok(mode) or str(mode['data']['dualSidePosition']).lower() != 'true':
-        raise SystemExit('Hedge mode unavailable')
+        raise SystemExit(f"Cannot confirm hedge mode (API code {mode.get('code')})")
     contracts = pulse.load_contracts(set(symbols))
     if set(symbols) != set(contracts):
         raise SystemExit(f'Unavailable contracts {set(symbols)-set(contracts)}')

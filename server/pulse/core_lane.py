@@ -116,10 +116,14 @@ class LaneRunner:
         if not rows:
             return
         a = [rows[k] for k in sorted(rows)]
-        if have is None or len(have) == 0:
-            self.bars[symbol] = sc.Bars(*(np.array(c) for c in zip(*a[-want:])))
-        else:
-            self.bars[symbol] = have.append(a, want)
+        updated = (sc.Bars(*(np.array(c) for c in zip(*a[-want:])))
+                   if have is None or not len(have) else have.append(a, want))
+        if self.selected and (len(updated) < want or not np.all(np.diff(updated.t) == MINUTE)):
+            # Discard partial snapshots so the next cycle requests a full backfill.
+            self.bars.pop(symbol, None)
+            self.stats["error"] = f"{symbol}: incomplete minute history"
+            return
+        self.bars[symbol] = updated
 
     def _work(self) -> None:
         t0 = time.time()
@@ -131,6 +135,11 @@ class LaneRunner:
             listed = set(self.symbols)
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
+            if self.selected and len(live) != len(listed):
+                self.stats.update(coins=len(live), due=0, tookS=round(time.time()-t0, 1))
+                self._due = []
+                self._ready = True
+                return
             due = []
             per_book: List[list] = [[] for _ in self.books]
             blocks: List[Any] = [None] * len(self.books)
@@ -149,7 +158,10 @@ class LaneRunner:
                 if self.selected:
                     for row in per_book[i]:
                         row.update(pf=closed_pf(tape or [], row["t"]), book=i)
-                blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+                # A late entry cannot learn from interim closes. Reuse a single
+                # judgment per signal time across all symbols in the book.
+                blocks[i] = {t: self._judge(book, tape, t)
+                             for t in {r["t"] for r in per_book[i] if r["net"] is None}}
             cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
             up = lane_book.breadth_up(live)
@@ -161,7 +173,7 @@ class LaneRunner:
                                  key=lambda row: (row["t"], -row["pf"], row["book"], row["symbol"]))
             for r in ordered:
                 key = (r["symbol"], r["set"])
-                if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key) == r["t"]:
+                if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key, -1) >= r["t"]:
                     continue
                 self._seen[key] = r["t"]
                 if r["set"].startswith("x:") and lane_book.crowded(up, r["side"], self.breadth_max):
@@ -189,6 +201,7 @@ class LaneRunner:
             self.stats.update(books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
+            self.stats.update(coins=0, due=0)
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
@@ -208,12 +221,15 @@ class LaneRunner:
         for book, rows, judged in zip(self.books, per_book, blocks):
             if not judged:
                 continue
-            block, record = judged
             names = {r["set"] for r in rows}
             mine = [c for c in due if c.set.id[len(PREFIX):] in names]
             if not mine:
                 continue
             for c in mine:
+                decision = judged.get(c.bar_ms) if isinstance(judged, dict) else judged
+                if not decision:
+                    continue
+                block, record = decision
                 key = (c.symbol, c.set.id)
                 mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
                                if block else (1.0, 0))

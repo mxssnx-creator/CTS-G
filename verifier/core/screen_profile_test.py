@@ -19,9 +19,9 @@ class Profile(unittest.TestCase):
         r.load(overlay, .001)
         self.assertEqual(len(set(r.symbols)), 120)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 14)
-        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 3)
-        self.assertEqual(sum(b["steps"][0] <= 3 for b in r.books), 2)
+        self.assertEqual(len(r.books), 12)
+        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 5)
+        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
         self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
         for book in r.books:
             self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
@@ -50,6 +50,42 @@ class Profile(unittest.TestCase):
                   (11, 'a', 'SOL', 1, -.02, 9), (12, 'a', 'SOL', 1, .03, 10)]
         block = core_engine.BlockOverall(cfg, [], events)
         self.assertEqual(block.by_level, {0: [.01, .01, -.02], 6: [.03]})
+
+    def test_reversal_cache_matches_cold_and_corrected_bars(self):
+        import numpy as np
+        import screen_book
+        import signal_sources
+        rng = np.random.default_rng(42)
+        o = 100 + rng.normal(size=350)
+        c = o + rng.normal(size=len(o))
+        columns = [np.arange(len(o)),o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,abs(c)]
+        for kind in ('trend-reversal-impulse','trend-reversal-psar','trend-reversal-confluence'):
+            for start,end in ((0,200),(1,201),(20,230),(20,230),(50,70)):
+                t,a,h,l,b,v = cols = [col[start:end].copy() for col in columns]
+                if start == 20:
+                    b[-2] = a[-2]
+                expected = signal_sources.states(b.tolist(),kind,'long',h.tolist(),l.tolist(),v.tolist(),a.tolist(),t.tolist())
+                actual = screen_book._reversals(('TEST',kind,5),kind,'long',cols)
+                np.testing.assert_array_equal(actual,expected)
+
+    def test_incomplete_minute_history_cannot_qualify(self):
+        import time
+        now = int(time.time()//60)*60000
+        rows = [dict(time=now-i*60000,open=1,high=2,low=.5,close=1,volume=1)
+                for i in [1,2,4]]
+        r = core_lane.LaneRunner(lambda *_: {'data':rows},print)
+        r.selected = True
+        r.days = 3/1440
+        r._fetch("A")
+        self.assertNotIn("A",r.bars)
+        self.assertIn("incomplete",r.stats["error"])
+
+    def test_block_does_not_read_interim_closes(self):
+        r = core_lane.LaneRunner(None,print)
+        tape = [(10,"a","ETH",1,.01,8),(20,"a","ETH",1,-.03,12)]
+        block, record = r._judge(dict(block=True,relate=True),tape,15)
+        self.assertEqual(block.tapes[("overall","*")],[(10,.01)])
+        self.assertEqual(record,[])
 
     def test_minimum_and_cap(self):
         contract = Contract('TEST', 1., 1., 0, 3, 2.)

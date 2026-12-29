@@ -55,7 +55,7 @@ def is_top(set_name: str) -> bool:
 
 
 # closed timeframe states per (coin, signal): {bar close time: -1 / 0 / 1}
-_STATES: Dict[Tuple[str, str], Dict[int, int]] = {}
+_STATES: Dict[Tuple[str, str, int], Dict[int, int]] = {}
 
 
 def books(cost: float, configs=None) -> List[Dict[str, Any]]:
@@ -91,17 +91,48 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
             np.array([b.v[i:j + 1].sum() for i, j in zip(first, last)]), last)
 
 
+_REVERSALS = {}
+
+
+def _reversals(key, kind, rng, cols):
+    """Reuse completed rolling windows only when the overlapping OHLCV rows match."""
+    import signal_sources as ss
+    t, o, h, low, c, v = cols
+    rows = np.column_stack(cols)
+    prev = _REVERSALS.get(key)
+    out = np.zeros(len(t), dtype=np.int8)
+    start = 0
+    if prev is not None and len(t):
+        old, values = prev
+        offset = int(np.searchsorted(old[:, 0], t[0]))
+        overlap = min(len(t), len(old)-offset)
+        if overlap and np.array_equal(old[offset:offset+overlap], rows[:overlap]):
+            # At the left edge a rolling series must warm up again.
+            n = ss.signal_period(rng) * (2 if kind.endswith(("pullback", "confluence")) else 1) + 1
+            out[n:overlap] = values[offset+n:offset+overlap]
+            start = overlap
+    if start < len(t):
+        out[start:] = ss.last_states(c.tolist(), kind, rng, h.tolist(), low.tolist(),
+                                     v.tolist(), o.tolist(), t.tolist(), count=len(t)-start)
+    if len(_REVERSALS) >= 1024 and key not in _REVERSALS:
+        _REVERSALS.pop(next(iter(_REVERSALS)))
+    _REVERSALS[key] = (rows, out.copy())
+    return out
+
+
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
     t, o, h, low, c, v, at = _bars(b, lane)
     if source == "src":
         import signal_sources
         kind, rng = name.split(":")
+        if kind in signal_sources.REVERSAL_SOURCES:
+            return _reversals((sym, name, lane), kind, rng, (t, o, h, low, c, v)), at
         got = signal_sources.states(c.tolist(), kind, rng, h.tolist(), low.tolist(), v.tolist(), o.tolist(), t.tolist())
         return np.sign([x if x == x and x is not None else 0 for x in got]).astype(np.int8), at
     import indication_lib
     signal, width = indication_lib.LIB[name], indication_lib.rows_for(lane)
-    known = _STATES.setdefault((sym, name), {})
+    known = _STATES.setdefault((sym, name, lane), {})
     out = np.zeros(len(at), dtype=np.int8)
     rows = None
     for j, i in enumerate(at.tolist()):

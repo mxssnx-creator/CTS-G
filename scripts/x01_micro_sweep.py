@@ -1,0 +1,108 @@
+"""Evaluate closed trades across disjoint windows. This command never edits the live profile."""
+
+import argparse
+import sys
+import json
+import multiprocessing as mp
+from pathlib import Path
+import numpy as np
+
+PULSE = Path(__file__).resolve().parents[1] / "server/pulse"
+sys.path.insert(0, str(PULSE))
+import strategy_core as sc, screen_book as sb, signal_sources as ss
+
+sources = [
+    ("src", s + ":" + r, l) for s in ss.SOURCES for r in ss.RANGES for l in (5, 15, 30)
+] + [
+    ("lib", f"{s}_n{n}_t15", 15)
+    for s in ("burstfade", "rsirev", "atrx")
+    for n in (14, 21, 34, 55)
+]
+specs = [
+    sc.ExitSpec(s, r, "off", 240) for s in [1, 2, 3] for r in [1.0, 1.5, 2.5, 4.0, 5.0]
+]
+
+
+def go(p):
+    a = np.load(p)
+    b = sc.Bars(a[0].astype("int64"), *a[1:])
+    res = np.zeros((len(sources), 4, len(specs), 3, 5))
+    if len(b) < 5400 or not np.all(np.diff(b.t) == 60000):
+        raise ValueError(f"Bad candle series {p.stem}")
+    for i, (src, name, l) in enumerate(sources):
+        idx, d = sb.edges(p.stem, b, src, name, l)
+
+        for j, (mode, side) in enumerate([(1, 1), (1, -1), (-1, 1), (-1, -1)]):
+            ii = idx[d * mode == side]
+            tr = sc.simulate(b, ii, np.full(len(ii), side), specs, cost=0.001)
+            n = tr["ret"].astype(float) - 0.001
+            for k, (lo, hi) in enumerate([(-5040, -2880), (-2880, -1150), (-1150, 0)]):
+                keep = (tr["entry_i"] >= len(b) + lo) & (tr["exit_i"] < len(b) + hi)
+                x = n[keep]
+                g = tr["cfg"][keep]
+                for z, vals in enumerate(
+                    (
+                        np.ones(len(x)),
+                        x.clip(0),
+                        (-x).clip(0),
+                        (x - 0.0005).clip(0),
+                        (0.0005 - x).clip(0),
+                    )
+                ):
+                    res[i, j, :, k, z] = np.bincount(
+                        g, weights=vals, minlength=len(specs)
+                    )
+    sb._STATES.clear()
+
+    return res, int(b.t[-1])
+
+
+def ratio(won, lost):
+    return round(float(won / lost), 4) if lost else None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--workers", type=int, default=5)
+    args = parser.parse_args()
+    symbols = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"][
+        "symbols"
+    ]
+    a = 0
+    ends = set()
+    with mp.Pool(args.workers) as pool:
+        for result, end in pool.imap(go, [args.folder / (s + ".npy") for s in symbols]):
+            a += result
+            ends.add(end)
+    if len(ends) != 1:
+        raise ValueError("Align all markets to the same closing minute")
+    n, w, l, sw, sl = a.transpose(4, 0, 1, 2, 3)
+    out = []
+    for i, j, z in zip(
+        *np.where((n.min(-1) >= 10) & (w > l).all(-1) & (sw.sum(-1) > sl.sum(-1)))
+    ):
+        mode, side = [(1, 1), (1, -1), (-1, 1), (-1, -1)][j]
+        s = specs[z]
+        c = [*sources[i], mode, s.step, s.sl_ratio, side, "off"]
+        p = w[i, j, z]
+        b = l[i, j, z]
+        out.append(
+            dict(
+                config=c,
+                counts=n[i, j, z].astype(int).tolist(),
+                pf=[ratio(x, y) for x, y in zip(p, b)],
+                overall=ratio(p.sum(), b.sum()),
+                stressed=ratio(sw[i, j, z].sum(), sl[i, j, z].sum()),
+            )
+        )
+    print(
+        json.dumps(
+            dict(lastBarMs=ends.pop(), tested=int(np.prod(n.shape[:3])), qualified=out),
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
