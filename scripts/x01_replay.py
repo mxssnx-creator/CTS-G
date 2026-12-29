@@ -15,11 +15,15 @@ import lane_book
 import strategy_core
 
 
-def replay(folder, minutes, profile=None):
+def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if entry_pf is not None:
+        runner.entry_pf = max(1.0, entry_pf)
+    if guard_pf is not None:
+        runner.guard_pf = max(1.0, guard_pf)
     if profile:
         import screen_book
 
@@ -50,7 +54,7 @@ def replay(folder, minutes, profile=None):
         for row in lane_book.entries(bars, runner.cost, book, tape, cache, since=start):
             if row["t"] < end:
                 score = core_lane.closed_pf(tape, row["t"])
-                if score >= 1.1:
+                if score >= runner.entry_pf:
                     due.append((row["t"], -score, i, row["symbol"], row))
     active, settled, returns = [], [], []
     counts = Counter()
@@ -101,5 +105,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--minutes", type=int, default=1140)
+    parser.add_argument("--entry-pf", type=float)
+    parser.add_argument("--guard-pf", type=float)
     args = parser.parse_args()
-    replay(args.folder, args.minutes)
+    replay(args.folder, args.minutes, entry_pf=args.entry_pf, guard_pf=args.guard_pf)

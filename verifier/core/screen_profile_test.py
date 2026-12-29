@@ -19,7 +19,7 @@ class Profile(unittest.TestCase):
         r.load(overlay, .001)
         self.assertEqual(len(set(r.symbols)), 120)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 12)
+        self.assertEqual(len(r.books), 14)
         self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 5)
         self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
         self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
@@ -86,6 +86,53 @@ class Profile(unittest.TestCase):
         block, record = r._judge(dict(block=True,relate=True),tape,15)
         self.assertEqual(block.tapes[("overall","*")],[(10,.01)])
         self.assertEqual(record,[])
+
+    def test_patterns_are_causal(self):
+        import numpy as np
+        import micro_patterns
+        rng = np.random.default_rng(42)
+        o = 100 + rng.normal(size=400)
+        c = o + rng.normal(size=len(o))
+        columns = [np.arange(len(o))*60000,o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,rng.lognormal(size=400)]
+        for n in micro_patterns.WINDOWS:
+            full = micro_patterns.patterns(*columns,n)
+            cut = micro_patterns.patterns(*(x[:213] for x in columns),n)
+            self.assertEqual(set(full),set(micro_patterns.FAMILIES))
+            for key, values in full.items():
+                self.assertTrue(np.isin(values,[-1,0,1]).all())
+                np.testing.assert_array_equal(values[:213],cut[key])
+                self.assertFalse(values[:n].any())
+
+    def test_strategy_floors_and_account_limits_are_independent(self):
+        import time
+        from types import SimpleNamespace
+        r = core_lane.LaneRunner(None, print)
+        r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
+        self.assertEqual((r.entry_pf,r.guard_pf),(1.,1.))
+        now = time.time()
+        r.stats['coins']=120
+        engine=SimpleNamespace(lane=r, pending={},foreign=set(),_held_at=now*1000)
+        self.assertEqual(x01_local.entry_blocks(engine,True,True,2.75,6.,2.75,now,120),['equity','margin'])
+        self.assertFalse(x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,120))
+        engine.foreign.add('external')
+        self.assertIn('foreign',x01_local.entry_blocks(engine,True,True,7.,6.,7.,now,120))
+
+    def test_micro_streams_use_distinct_exit_keys(self):
+        import numpy as np
+        import strategy_core as sc
+        import lane_book
+        rng = np.random.default_rng(9)
+        c = 100 * np.exp(np.cumsum(rng.normal(0,.002,120000)))
+        o = np.r_[100., c[:-1]]
+        bars = sc.Bars(np.arange(len(c))*60000,o,np.maximum(o,c)+.2,np.minimum(o,c)-.2,c,rng.lognormal(sigma=2,size=len(c)))
+        r = core_lane.LaneRunner(None, print)
+        r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()),.001)
+        keys=set()
+        for book in r.books:
+            if book['screen'][0] == 'micro':
+                rows=lane_book.entries({'TEST':bars},.001,book)
+                keys.update(row['set'] for row in rows)
+        self.assertEqual(len(keys),2,keys)
 
     def test_minimum_and_cap(self):
         contract = Contract('TEST', 1., 1., 0, 3, 2.)

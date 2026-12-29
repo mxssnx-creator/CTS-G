@@ -23,6 +23,22 @@ def size(contract, px, equity, factor, mult, limit):
     return qty if qty >= contract.min_qty and contract.min_usdt <= qty * px <= limit else 0.
 
 
+def entry_blocks(engine, armed, clear, equity, floor, available, checked, expected):
+    now = time.time()
+    gates = {
+        "disarmed": not armed,
+        "orders": not clear,
+        "equity": not (math.isfinite(equity) and equity >= floor > 0),
+        "margin": not (math.isfinite(available) and available >= 4),
+        "staleBalance": now - checked > 40,
+        "pending": bool(engine.pending),
+        "foreign": bool(engine.foreign),
+        "stalePositions": now - engine._held_at / 1000 >= 30,
+        "history": engine.lane.stats['coins'] != expected,
+    }
+    return [reason for reason, blocked in gates.items() if blocked]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--live', action='store_true')
@@ -65,7 +81,7 @@ def main():
         print(time.strftime('%FT%TZ', time.gmtime()), msg, flush=True)
 
     def quantity(s, px, mult):
-        if not armed() or time.time()-checked > 40 or equity < floor:
+        if entry_blocks(engine, armed(), clear, equity, floor, available, checked, len(symbols)):
             return 0.
         return size(contracts[s], px, equity, cfg['volumeFactor'], mult, min(4., cfg['coreMaxOrderNotional']))
 
@@ -91,13 +107,13 @@ def main():
     equity, checked, last = 0., 0., 0.
     saved = 0
     clear = False
-    floor = 0.
+    floor = available = 0.
     log(f'Loaded {len(symbols)} contracts and {len(engine.lane.books)} configurations')
     while True:
         try:
             if time.time()-checked > 25:
                 checked = time.time()
-                equity = 0.
+                equity = available = 0.
                 clear = False
                 orders = api.get(OPEN_ORDERS)
                 if engine.ok(orders):
@@ -113,10 +129,9 @@ def main():
                         if not path.exists():
                             path.write_text(str(equity * .97))
                         floor = float(path.read_text())
-                    if float(bal['availableMargin']) < 4:
-                        equity = 0.
-            allow = (armed() and clear and equity >= floor > 0 and not engine.pending and not engine.foreign
-                     and time.time()-engine._held_at/1000 < 30 and engine.lane.stats['coins'] == len(symbols))
+                    available = float(bal['availableMargin'])
+            blocked = entry_blocks(engine, armed(), clear, equity, floor, available, checked, len(symbols))
+            allow = not blocked
             engine.step(allow_entries=allow)
             if engine.lane.stats['coins'] and time.time()-saved > 300:
                 saved = time.time()
@@ -126,7 +141,7 @@ def main():
                     os.replace(cache/'temp.npy', path)
             if time.time()-last > 10:
                 last = time.time()
-                log(json.dumps(dict(lane=engine.lane.stats, allowed=allow, lots=len(engine.lots),
+                log(json.dumps(dict(lane=engine.lane.stats, allowed=allow, blocked=blocked, lots=len(engine.lots),
                                     protected=sum(bool(l.sl_oid) for l in engine.lots.values()),
                                     foreign=len(engine.foreign), ordersClear=clear, pending=len(engine.pending), errors=engine.stats['errors'])))
         except Exception as exc:

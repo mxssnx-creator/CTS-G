@@ -81,6 +81,7 @@ class LaneRunner:
         self.symbols = list(dict.fromkeys(str(s) for s in cfg.get("symbols") or []))
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
+        self.entry_pf = max(1.0, float(cfg.get("entryPf", 1.1)))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
         # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
         self.guard_since = int(cfg.get("guardSince") or 0)
@@ -169,7 +170,7 @@ class LaneRunner:
             # the lanes take turns, so a short margin never leaves one of them out
             ordered = [x for turn in zip_longest(*per_book) for x in turn if x is not None]
             if self.selected:
-                ordered = sorted((row for rows in per_book for row in rows if row["pf"] >= 1.1),
+                ordered = sorted((row for rows in per_book for row in rows if row["pf"] >= self.entry_pf),
                                  key=lambda row: (row["t"], -row["pf"], row["book"], row["symbol"]))
             for r in ordered:
                 key = (r["symbol"], r["set"])

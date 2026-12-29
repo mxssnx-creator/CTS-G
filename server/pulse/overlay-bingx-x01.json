@@ -409,7 +409,8 @@
     "relate": true,
     "maxStack": 1,
     "guardN": 10,
-    "guardPf": 1.05,
+    "entryPf": 1.0,
+    "guardPf": 1.0,
     "days": 3,
     "symbols": [
       "BTC-USDT",
