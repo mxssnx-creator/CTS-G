@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../reports";
 
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;

@@ -16,10 +16,18 @@ Stage tables show the input tape, passing window observations and the paper clos
 | October | 15 | 35 | 1.126 | 1.130 | 6 / 240 | 6 | 2.296 |
 | November | 30 | 907 | 0.592 | 0.589 | 52 / 240 | 58 | 0.729 |
 
-TP1–3 had no profitable month in the frozen profile. TP4 led in September and October and lost in November. In November the one-unit-per-parent counterfactual had 77.23% closed drawdown in units of one base order's notional. Full lane sizing pushed that measure to 8,790.20%, with up to 150 units at one entry. No profile qualified for live defaults.
+TP1–3 had no profitable month in the frozen profile. TP4 led in September and October and lost in November. No profile qualified for live defaults.
+
+| November control | Closed positions | Exec PF | Positive hours | Negative hours | Closed drawdown at one unit per parent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x01, End off | 1,035 | 0.563 | 46 | 52 | 98.93% |
+| Shorter windows, End off | 3,413 | 0.621 | 93 | 104 | 255.31% |
+| Shorter windows, End bank | 907 | 0.592 | 52 | 58 | 77.23% |
+
+Full lane sizing in November's End profile pushed closed drawdown to 8,790.20% of one base order's notional, with 107,168 nominal lane units across the window and up to 150 units at one entry.
 
 - [September frozen profile](2026-09/index.html) · [four-hour CSV](2026-09/four-hour.csv) · [inputs](2026-09/inputs.json)
 - [October four-profile replay](2026-10/index.html)
 - [October four-hour CSV](2026-10/four-hour.csv)
 - [October archive hashes, exact profile settings and TP/SL geometry](2026-10/inputs.json)
-- [November frozen profile](2026-11/index.html) · [four-hour CSV](2026-11/four-hour.csv) · [inputs](2026-11/inputs.json)
+- [November replay with same-candle controls](2026-11/index.html) · [four-hour CSV](2026-11/four-hour.csv) · [inputs](2026-11/inputs.json)
