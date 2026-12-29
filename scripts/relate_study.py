@@ -11,6 +11,8 @@ Reported per arm, on the whole file and on each half (by entry time): unit PF / 
 maximum drawdown (net points, volume-weighted), the raised entries and the PF of the raised entries' unit results.
 `--ranges micro,minimal` restricts raises to those TP ranges (the engine key `ranges` of a policy); every other
 order keeps volume 1. A weighted PF is never quoted as a unit PF.
+New ledgers include effective paper TP and stop distances. For an older ledger, `--geometry` can supply them
+from its replay inputs JSON. Without matching geometry, the study labels the nominal-distance approximation.
 
   python3 -B scripts/relate_study.py RUN.json [RUN2.json ...] [--grid] [--ranges micro,minimal] [--top 25]
 """
@@ -35,20 +37,32 @@ def max_dd(vals):
     return dd
 
 
-def load(paths):
+def load(paths, geometry=None):
     rows = []
     for p in paths:
         for r in json.load(open(p))["trades"]:
-            rows.append(dict(r, _file=os.path.basename(p)))
+            row = dict(r, _file=os.path.basename(p))
+            match = geometry.get(row["set"]) if geometry else None
+            if match and "sl_distance_pct" not in row and "tp_distance_pct" not in row:
+                row.update(sl_distance_pct=match["modeledSlPct"], tp_distance_pct=match["modeledTpPct"])
+            rows.append(row)
     rows.sort(key=lambda r: (r["t_in"], r["symbol"]))
     return rows
 
 
 def identity(r):
     pack = str(r.get("pack") or "pack")
+    tf = r.get("tf")
     return {"config": str(r.get("exec_lane_id") or r.get("set")), "symbol": r["symbol"], "side": "LONG" if r["side"] > 0 else "SHORT",
-            "indication": pack, "strategy": str(r.get("kind") or "base"), "coordination": "Exec",
-            "range": str(r.get("tp_range") or "none"), "lane": str(r.get("lane") or "pos"), "step": str(r.get("step"))}
+            "indication": f"{pack}:{tf}" if tf else pack, "strategy": str(r.get("kind") or "base"), "coordination": "Exec",
+            "range": str(r.get("tp_range") or "none"), "lane": str(r.get("lane") or "pos"), "step": str(r.get("step_bucket", r.get("step")))}
+
+
+def distances(r):
+    if "sl_distance_pct" in r or "tp_distance_pct" in r:
+        return float(r["sl_distance_pct"]) / 100, float(r["tp_distance_pct"]) / 100
+    tp = float(r["step"]) * UNIT
+    return tp * float(r.get("sl_ratio") or 1.0), tp
 
 
 def run(rows, policy, ranges=None):
@@ -59,15 +73,14 @@ def run(rows, policy, ranges=None):
     book = RelateBook([pol])
     events = []
     for i, r in enumerate(rows):
-        events.append((r["t_in"], 1, i))
-        events.append((r["t_out"], 0, i))   # a close at the same second is visible to the entry (closed before it opens)
+        events.append((r["t_in"], 0, i))
+        events.append((r["t_out"], 1, i))   # entries at the same clock cannot read this close
     events.sort()
     mult = [1.0] * len(rows); receipts = [None] * len(rows)
     for at, kind, i in events:
         r = rows[i]
-        if kind == 1:
-            tp = float(r["step"]) * UNIT
-            sl = tp * float(r.get("sl_ratio") or 1.0)
+        if kind == 0:
+            sl, tp = distances(r)
             rec = book.decide(identity(r), at, sl, tp, qualified=True)
             receipts[i] = rec; mult[i] = rec["total"]
         elif receipts[i] is not None:
@@ -121,14 +134,18 @@ def main():
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--policy", default="", help="one policy as JSON")
+    ap.add_argument("--geometry", default="", help="replay inputs JSON with exact setGeometry for older ledgers")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
-    rows = load(a.runs)
+    geometry = {r["setId"]: r for r in json.load(open(a.geometry))["setGeometry"]} if a.geometry else None
+    rows = load(a.runs, geometry)
+    effective_rows = sum("sl_distance_pct" in row and "tp_distance_pct" in row for row in rows)
     ranges = set(x for x in a.ranges.split(",") if x) or None
     mid = rows[len(rows) // 2]["t_in"] if rows else 0
     halves = (lambda r: r["t_in"] < mid, lambda r: r["t_in"] >= mid)
     base = [1.0] * len(rows)
     print(f"{len(rows)} executed orders from {len(a.runs)} file(s); raises in {sorted(ranges) if ranges else 'every range'}")
+    print(f"Geometry: {effective_rows} effective paper distances, {len(rows) - effective_rows} nominal approximations")
     print("without      ", fmt(figures(rows, base)))
     for h, s in zip(("1st", "2nd"), halves):
         print(f"  {h} half    ", fmt(figures(rows, base, s)))
@@ -161,7 +178,8 @@ def main():
             for h, f in zip(("1st", "2nd"), r["halves"]):
                 print(f"      {h}: w {f['w_pf']:.3f} net {f['w_net']:+.2f} raised {f['raised']}")
     if a.out:
-        json.dump({"rows": len(rows), "ranges": sorted(ranges) if ranges else None, "results": results}, open(a.out, "w"), default=str)
+        json.dump({"rows": len(rows), "exact_geometry_rows": effective_rows, "nominal_geometry_rows": len(rows) - effective_rows,
+                   "ranges": sorted(ranges) if ranges else None, "results": results}, open(a.out, "w"), default=str)
 
 
 if __name__ == "__main__":

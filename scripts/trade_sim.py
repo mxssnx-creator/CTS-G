@@ -1086,6 +1086,8 @@ def main() -> int:
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
                        "exec_lane_id": r.get("execLaneId") or None, "ends": list(r.get("ends") or ()),
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
+                       "step_bucket": book.step_bucket(by_id[r["set"]]), "tf": by_id[r["set"]].tf,
+                       "sl_distance_pct": 100 * r["fracs"][0], "tp_distance_pct": 100 * r["fracs"][1],
                        "lane_volume_units": r["lane_volume_units"],
                        "volume_multiple": r.get("vol", 1.0),
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),

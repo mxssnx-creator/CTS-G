@@ -1,0 +1,19 @@
+window,policy,closed_positions,weighted_pf,net_pct,weighted_closed_drawdown_pct,positive_hours,negative_hours,raised_positions,max_multiple
+2026-09,One unit,279,1.216977,8.5852,7.5658,30,25,0,1
+2026-09,Axis,0,,0.0,0.0,0,0,0,0
+2026-09,Auto Block,279,1.216977,8.5852,7.5658,30,25,0,1.0
+2026-09,"Relate, effective distances",279,1.24336,9.88765,7.6858,31,25,47,1.25
+2026-09,"Relate, nominal distances",279,1.221356,9.162915,7.998175,31,25,56,1.25
+2026-09,Axis + Auto Block + Relate,0,,0.0,0.0,0,0,0,0.0
+2026-10,One unit,35,1.126126,0.6778,2.7068,6,6,0,1
+2026-10,Axis,0,,0.0,0.0,0,0,0,0
+2026-10,Auto Block,35,1.126126,0.6778,2.7068,6,6,0,1.0
+2026-10,"Relate, effective distances",35,1.167893,0.96636,2.8268,6,6,16,1.25
+2026-10,"Relate, nominal distances",35,1.167893,0.96636,2.8268,6,6,16,1.25
+2026-10,Axis + Auto Block + Relate,0,,0.0,0.0,0,0,0,0.0
+2026-11,One unit,907,0.591561,-74.5305,77.2338,52,58,0,1
+2026-11,Axis,0,,0.0,0.0,0,0,0,0
+2026-11,Auto Block,907,0.591561,-74.5305,77.2338,52,58,0,1.0
+2026-11,"Relate, effective distances",907,0.589544,-77.40024,80.8189,52,58,94,1.25
+2026-11,"Relate, nominal distances",907,0.586732,-79.1984,81.4839,52,58,165,1.25
+2026-11,Axis + Auto Block + Relate,0,,0.0,0.0,0,0,0,0.0

@@ -185,8 +185,8 @@ def native_entry_close_and_recovery():
     b=lanes._book(setMinStep=7,setStepMax=7,setSlRatios=[.25],exitIgnoreTp=False)
     st=next(s for s in b.by_idx if s.pack=='indications' and s.kind=='base')
     ident={'config':st.id,'symbol':lanes.SYM,'side':'LONG','indication':st.pack+':'+st.tf,
-           'strategy':st.kind,'coordination':'Main-Real','range':tp_range_of(b.step_bucket(st)),'lane':'pos'}
-    rb=RelateBook([config()]);warm(rb,ident)
+           'strategy':st.kind,'coordination':'Main-Real','range':tp_range_of(b.step_bucket(st)),'lane':'pos','step':str(b.step_bucket(st))}
+    rb=RelateBook([config(sources=['step'])]);warm(rb,ident)
     rb.configure=lambda _:None
     bars=lanes._scenario_bars('tp',1)
     with patch.object(pt,'RelateBook',lambda *a,**kw:rb):
@@ -194,8 +194,8 @@ def native_entry_close_and_recovery():
     p=lanes.live.pulse
     if not close or not p.closed:return False,'native position did not settle'
     row=p.closed[-1];receipt=row.relate_receipt
-    ok=bool(receipt) and receipt['total']>receipt['base'] and rb.closed==61 and not rb.pending
-    return ok,f'native close={close}; volume={receipt.get("total")}; closed parents={rb.closed}; pending={len(rb.pending)}'
+    ok=bool(receipt) and receipt['identity']['step']==ident['step'] and receipt['total']>receipt['base'] and rb.closed==61 and not rb.pending
+    return ok,f'native close={close}; TP step={receipt.get("identity", {}).get("step")}; volume={receipt.get("total")}; closed parents={rb.closed}; pending={len(rb.pending)}'
 
 
 def persisted_intent_never_becomes_a_fill():
@@ -209,6 +209,21 @@ def persisted_intent_never_becomes_a_fill():
         return ok and not RelateBook([config()],p).pending,'pending ownership persists without inventing a close'
 
 CHECKS += [('relate.native-entry-and-final-close',native_entry_close_and_recovery),('relate.pending-intent-restart',persisted_intent_never_becomes_a_fill)]
+
+
+def study_uses_effective_distances():
+    from relate_study import run
+
+    rows = [dict(t_in=i, t_out=i, symbol='BTC-USDT', side=1, set='tp1', step=1, net_pct=.1, sl_ratio=1.0)
+            for i in range(10)]
+    policy = config(sources=['step'], trigger='every', minTrades=5, lastN=10, maxSlRatio=1.25)
+    nominal = run(rows, policy)
+    effective = run([dict(row, sl_distance_pct=.4, tp_distance_pct=.2) for row in rows], policy)
+    ok = nominal[:5] == [1.0] * 5 and nominal[5] > 1.0 and effective == [1.0] * 10
+    return ok, f'legacy ratio 1.0 can raise to {max(nominal):.2f}; effective ratio 2.0 stays at {max(effective):.2f}'
+
+
+CHECKS.append(('relate.study-effective-stop-ratio-restricts-raises', study_uses_effective_distances))
 
 
 def overflow_and_same_time():

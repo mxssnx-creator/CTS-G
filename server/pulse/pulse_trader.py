@@ -4720,10 +4720,11 @@ class Pulse:
             sl_r, tp_r = self.sets.lane_fracs(chosen)
             sl_r = abs(px - self.round_px(c, px * (1 - direction * sl_r))) / px
             tp_r = abs(px - self.round_px(c, px * (1 + direction * tp_r))) / px
+            step = self.sets.step_bucket(chosen)
             identity = {"config": exec_lane_id or chosen.id, "symbol": sym, "side": side,
                         "indication": str(chosen.pack) + ":" + str(chosen.tf),
                         "strategy": str(chosen.kind), "coordination": "Exec" if exec_lane_id else "Main-Real",
-                        "range": tp_range_of(self.sets.step_bucket(chosen)), "lane": lane}
+                        "range": tp_range_of(step), "lane": lane, "step": str(step)}
             relate_receipt = relate.decide(identity, time.time(), sl_r, tp_r,
                 qualified=True, base=qty / relate_origin_qty)
             requested = relate_origin_qty * relate_receipt["total"]

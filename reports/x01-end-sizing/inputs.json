@@ -885,5 +885,52 @@
     ],
     "method": "Require this many already-settled rows in the selected Exec child before evaluating the configured End lanes. Both comparisons use the same one-unit cap and November candles.",
     "scope": "Diagnostic only"
-  }
+  },
+  "coordinationDiagnostic": {
+    "relatePolicy": {
+      "id": "step-win-study",
+      "sources": [
+        "step"
+      ],
+      "ratio": 0.2,
+      "trigger": "win",
+      "steps": 12,
+      "lastN": 20,
+      "minTrades": 5,
+      "minPf": 1.15,
+      "maxStack": 1.25,
+      "maxSlRatio": 1.25
+    },
+    "relateRanges": [
+      "micro",
+      "minimal"
+    ],
+    "axisFloorByRange": {
+      "micro": 1.01,
+      "minimal": 1.24
+    },
+    "axisAndBlockImplementation": "scripts/postbase_progressions.compare",
+    "combinedVolumeLimit": 1.25,
+    "scope": "Same End-admitted paper parents and strictly earlier closes, with exact Exec path identities. Each sizing arm observes the unit parent stream, including when its weight is zero. Each month starts cold."
+  },
+  "relateGeometryExportCheck": {
+    "symbols": [
+      "AAVE-USDT",
+      "ADA-USDT",
+      "APT-USDT",
+      "AR-USDT",
+      "ATOM-USDT",
+      "AVAX-USDT",
+      "BCH-USDT",
+      "BNB-USDT",
+      "BTC-USDT",
+      "DOGE-USDT"
+    ],
+    "hours": 240,
+    "settledPositions": 97,
+    "matchedSetGeometry": true,
+    "nativeGateMatches": 60
+  },
+  "cappedReplayCommit": "adbc69285f15e0ab55fdcc764925107b24ee00be",
+  "uncappedReferenceCommit": "e6b4c00cee54b82392e391952bc8d46fcc1b1a37"
 }

@@ -1418,7 +1418,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             return
         from relational_volume import set_factor, strategy_weight
         weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
-        axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
+        axis_weight = strategy_weight(weights, "axis") if any(a.enabled for a in getattr(axis_coord, "axes", {}).values()) else 1.0
         lane_units = exec_lanes.volume_units(len(open_ends), book.exec_end_max_volume_units if ends else 0)
         volume = lane_units * vol_pick * set_factor(weights, st, s) * axis_weight
         if not tr:

@@ -30,8 +30,23 @@ Two November diagnostics require a minimum number of already-settled rows in the
 | 6 | 308 | 0.487 | 26 | 28 |
 | 12 | 161 | 0.396 | 12 | 14 |
 
+## Axis, Block and Relate on the same parents
+
+Each month starts with an empty sizing history. The comparison reads strictly earlier closes from the same End-admitted parents. The Axis and Block histories use the exact Exec path as part of the Set identity. This is a paper sizing comparison. The strict live mirror continues to use its original Exec decision.
+
+The tested Axis rule admitted zero parents in each month with its minimum per-path evidence. Auto Block made no raises on these parents. The combination consequently admitted zero. Relate alone used the effective TP and stop distances. Its weighted PF was 1.243 in September, 1.168 in October, and 0.590 in November. The November one-unit control was 0.592.
+
+The effective stop-to-target ratio exceeded 1.25 for all 568 November TP1–3 parents. Nominal ratios would have allowed the tested Relate policy to raise 71 of those parents. The effective distances admitted zero of those raises. Live Relate now includes the TP step bucket in its sizing identity. Already recorded receipts retain their original identity.
+
+## Causal entry screen
+
+Sixteen price and volume conditions were compared on the September parent ledger using only candles available at entry. The strongest rule under the stated September selection criteria required the price move within the preceding 20 candles to oppose the trade direction. It was then applied to October and November with the rule frozen. October matched the control. November PF changed from 0.592 to 0.594 as closes fell from 907 to 862 and positive hours fell from 52 to 51. These comparisons filter recorded parents and keep the original position schedule. The rule remained a diagnostic.
+
 - [November replay, stage evidence and every close](index.html)
 - [November four-hour ledger](four-hour.csv)
 - [September–November reweighting at 1, 2, 4 and 8 units](same-fills.csv)
 - [End sample-size diagnostics by TP step](end-warmup.csv)
+- [Axis, Block and Relate comparison](coordination.csv)
+- [Relate stop eligibility by TP step](relate-stop-eligibility.csv)
+- [Causal entry screen and frozen rule](entry-screen.csv)
 - [Inputs and exact replay comparison](inputs.json)

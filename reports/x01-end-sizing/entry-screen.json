@@ -1,0 +1,218 @@
+{
+  "selectionMonth": "2026-09",
+  "criterion": "At least half of control closes, at least control PF and positive hours. Rank by positive hours, PF, lower drawdown, then orders.",
+  "qualifiedRules": 3,
+  "frozenRule": "Twenty-candle direction opposes",
+  "results": [
+    {
+      "month": "2026-09",
+      "rule": "Control",
+      "positions": 279,
+      "pf": 1.2169766019500903,
+      "net_pct": 8.5852,
+      "dd_pct": 7.565799999999999,
+      "positive_hours": 30,
+      "negative_hours": 25
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle follows trade side",
+      "positions": 279,
+      "pf": 1.2169766019500903,
+      "net_pct": 8.5852,
+      "dd_pct": 7.565799999999999,
+      "positive_hours": 30,
+      "negative_hours": 25
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle opposes trade side",
+      "positions": 0,
+      "pf": null,
+      "net_pct": 0.0,
+      "dd_pct": 0.0,
+      "positive_hours": 0,
+      "negative_hours": 0
+    },
+    {
+      "month": "2026-09",
+      "rule": "Five-minute direction agrees",
+      "positions": 35,
+      "pf": 5.266666666666667,
+      "net_pct": 6.4,
+      "dd_pct": 1.0,
+      "positive_hours": 4,
+      "negative_hours": 2
+    },
+    {
+      "month": "2026-09",
+      "rule": "Five-minute direction opposes",
+      "positions": 242,
+      "pf": 1.0442688494617443,
+      "net_pct": 1.6852,
+      "dd_pct": 9.8249,
+      "positive_hours": 30,
+      "negative_hours": 24
+    },
+    {
+      "month": "2026-09",
+      "rule": "Twenty-candle direction agrees",
+      "positions": 4,
+      "pf": 0.6,
+      "net_pct": -0.4,
+      "dd_pct": 1.0,
+      "positive_hours": 1,
+      "negative_hours": 1
+    },
+    {
+      "month": "2026-09",
+      "rule": "Twenty-candle direction opposes",
+      "positions": 275,
+      "pf": 1.2329739624657094,
+      "net_pct": 8.9852,
+      "dd_pct": 7.565799999999999,
+      "positive_hours": 30,
+      "negative_hours": 24
+    },
+    {
+      "month": "2026-09",
+      "rule": "Twenty-candle range efficiency below 0.15",
+      "positions": 24,
+      "pf": 2.186621446740149,
+      "net_pct": 2.6591,
+      "dd_pct": 1.1,
+      "positive_hours": 9,
+      "negative_hours": 5
+    },
+    {
+      "month": "2026-09",
+      "rule": "Twenty-candle range efficiency at least 0.15",
+      "positions": 255,
+      "pf": 1.158763880888913,
+      "net_pct": 5.9261,
+      "dd_pct": 7.180999999999999,
+      "positive_hours": 28,
+      "negative_hours": 23
+    },
+    {
+      "month": "2026-09",
+      "rule": "Mean minute range less than half the target",
+      "positions": 146,
+      "pf": 1.096682956684626,
+      "net_pct": 2.0852,
+      "dd_pct": 10.3249,
+      "positive_hours": 27,
+      "negative_hours": 18
+    },
+    {
+      "month": "2026-09",
+      "rule": "Mean minute range at least half the target",
+      "positions": 133,
+      "pf": 1.3611111111111112,
+      "net_pct": 6.5,
+      "dd_pct": 7.199999999999999,
+      "positive_hours": 13,
+      "negative_hours": 13
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle range below twice average",
+      "positions": 254,
+      "pf": 1.2984955038044732,
+      "net_pct": 10.3566,
+      "dd_pct": 5.533,
+      "positive_hours": 29,
+      "negative_hours": 25
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle range at least twice average",
+      "positions": 25,
+      "pf": 0.6363673687235704,
+      "net_pct": -1.7714,
+      "dd_pct": 3.0328,
+      "positive_hours": 5,
+      "negative_hours": 7
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle volume at least its prior median",
+      "positions": 213,
+      "pf": 1.154833504238337,
+      "net_pct": 4.8167,
+      "dd_pct": 6.5809999999999995,
+      "positive_hours": 25,
+      "negative_hours": 23
+    },
+    {
+      "month": "2026-09",
+      "rule": "Signal candle volume below its prior median",
+      "positions": 66,
+      "pf": 1.4455281669326714,
+      "net_pct": 3.7685,
+      "dd_pct": 2.411,
+      "positive_hours": 14,
+      "negative_hours": 9
+    },
+    {
+      "month": "2026-09",
+      "rule": "Close in favorable half of prior range",
+      "positions": 4,
+      "pf": 0.6,
+      "net_pct": -0.4,
+      "dd_pct": 1.0,
+      "positive_hours": 1,
+      "negative_hours": 1
+    },
+    {
+      "month": "2026-09",
+      "rule": "Close in adverse half of prior range",
+      "positions": 275,
+      "pf": 1.2329739624657094,
+      "net_pct": 8.9852,
+      "dd_pct": 7.565799999999999,
+      "positive_hours": 30,
+      "negative_hours": 24
+    },
+    {
+      "month": "2026-10",
+      "rule": "Control",
+      "positions": 35,
+      "pf": 1.1261257908448083,
+      "net_pct": 0.6778,
+      "dd_pct": 2.7068,
+      "positive_hours": 6,
+      "negative_hours": 6
+    },
+    {
+      "month": "2026-10",
+      "rule": "Twenty-candle direction opposes",
+      "positions": 35,
+      "pf": 1.1261257908448083,
+      "net_pct": 0.6778,
+      "dd_pct": 2.7068,
+      "positive_hours": 6,
+      "negative_hours": 6
+    },
+    {
+      "month": "2026-11",
+      "rule": "Control",
+      "positions": 907,
+      "pf": 0.5915611051286056,
+      "net_pct": -74.5305,
+      "dd_pct": 77.23380000000007,
+      "positive_hours": 52,
+      "negative_hours": 58
+    },
+    {
+      "month": "2026-11",
+      "rule": "Twenty-candle direction opposes",
+      "positions": 862,
+      "pf": 0.5937095381959431,
+      "net_pct": -69.2852,
+      "dd_pct": 71.98850000000006,
+      "positive_hours": 51,
+      "negative_hours": 55
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+month,rule,positions,pf,net_pct,dd_pct,positive_hours,negative_hours
+2026-09,Control,279,1.2169766019500903,8.5852,7.565799999999999,30,25
+2026-09,Signal candle follows trade side,279,1.2169766019500903,8.5852,7.565799999999999,30,25
+2026-09,Signal candle opposes trade side,0,,0.0,0.0,0,0
+2026-09,Five-minute direction agrees,35,5.266666666666667,6.4,1.0,4,2
+2026-09,Five-minute direction opposes,242,1.0442688494617443,1.6852,9.8249,30,24
+2026-09,Twenty-candle direction agrees,4,0.6,-0.4,1.0,1,1
+2026-09,Twenty-candle direction opposes,275,1.2329739624657094,8.9852,7.565799999999999,30,24
+2026-09,Twenty-candle range efficiency below 0.15,24,2.186621446740149,2.6591,1.1,9,5
+2026-09,Twenty-candle range efficiency at least 0.15,255,1.158763880888913,5.9261,7.180999999999999,28,23
+2026-09,Mean minute range less than half the target,146,1.096682956684626,2.0852,10.3249,27,18
+2026-09,Mean minute range at least half the target,133,1.3611111111111112,6.5,7.199999999999999,13,13
+2026-09,Signal candle range below twice average,254,1.2984955038044732,10.3566,5.533,29,25
+2026-09,Signal candle range at least twice average,25,0.6363673687235704,-1.7714,3.0328,5,7
+2026-09,Signal candle volume at least its prior median,213,1.154833504238337,4.8167,6.5809999999999995,25,23
+2026-09,Signal candle volume below its prior median,66,1.4455281669326714,3.7685,2.411,14,9
+2026-09,Close in favorable half of prior range,4,0.6,-0.4,1.0,1,1
+2026-09,Close in adverse half of prior range,275,1.2329739624657094,8.9852,7.565799999999999,30,24
+2026-10,Control,35,1.1261257908448083,0.6778,2.7068,6,6
+2026-10,Twenty-candle direction opposes,35,1.1261257908448083,0.6778,2.7068,6,6
+2026-11,Control,907,0.5915611051286056,-74.5305,77.23380000000007,52,58
+2026-11,Twenty-candle direction opposes,862,0.5937095381959431,-69.2852,71.98850000000006,51,55
