@@ -932,5 +932,11 @@
     "nativeGateMatches": 60
   },
   "cappedReplayCommit": "adbc69285f15e0ab55fdcc764925107b24ee00be",
-  "uncappedReferenceCommit": "e6b4c00cee54b82392e391952bc8d46fcc1b1a37"
+  "uncappedReferenceCommit": "e6b4c00cee54b82392e391952bc8d46fcc1b1a37",
+  "feeSensitivity": {
+    "makerRate": 0.0002,
+    "takerRate": 0.0005,
+    "slippageRate": 0,
+    "scope": "Same modeled entries and exits. Fees are charged on each fill notional using normalized entry price 1. Stage qualification, entry admission and fill prices stay as in the main replay. Alternate maker fees are hypothetical."
+  }
 }

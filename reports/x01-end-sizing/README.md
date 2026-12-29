@@ -42,6 +42,10 @@ The effective stop-to-target ratio exceeded 1.25 for all 568 November TP1–3 pa
 
 Sixteen price and volume conditions were compared on the September parent ledger using only candles available at entry. The strongest rule under the stated September selection criteria required the price move within the preceding 20 candles to oppose the trade direction. It was then applied to October and November with the rule frozen. October matched the control. November PF changed from 0.592 to 0.594 as closes fell from 907 to 862 and positive hours fell from 52 to 51. These comparisons filter recorded parents and keep the original position schedule. The rule remained a diagnostic.
 
+## Fill-by-fill fee sensitivity
+
+Using the same November prices, the gross edge averaged 1.78 basis points per position. Charging the configured taker rate separately on both fill notionals gave PF 0.592, with zero added slippage. Hypothetical maker fees on both fills gave PF 0.875. TP4 had the strongest gross edge at 3.79 basis points and PF 0.990 under those maker fees. TP2 lost even at zero fees. The fee scenarios keep the same admissions and fills, so they leave maker fill availability and alternate stage decisions unmeasured.
+
 - [November replay, stage evidence and every close](index.html)
 - [November four-hour ledger](four-hour.csv)
 - [September–November reweighting at 1, 2, 4 and 8 units](same-fills.csv)
@@ -49,4 +53,5 @@ Sixteen price and volume conditions were compared on the September parent ledger
 - [Axis, Block and Relate comparison](coordination.csv)
 - [Relate stop eligibility by TP step](relate-stop-eligibility.csv)
 - [Causal entry screen and frozen rule](entry-screen.csv)
+- [Exact per-fill fee sensitivity by TP step](fee-sensitivity.csv)
 - [Inputs and exact replay comparison](inputs.json)
