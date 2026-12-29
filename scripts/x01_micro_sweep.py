@@ -68,7 +68,10 @@ def go(p, custom=False):
             family, window = name.split(":")
             if previous != (l, window):
                 *columns, at = sb._bars(b, l)
-                group = patterns(*columns, int(window))
+                from technical_patterns import technical
+
+                calculate = technical if src == "technical" else patterns
+                group = calculate(*columns, int(window))
                 previous = l, window
             state = group[family]
             edge = np.flatnonzero((state != 0) & (state != np.r_[0, state[:-1]]))

@@ -41,6 +41,38 @@ def metrics(values):
     return [int(n), sweep.ratio(w, l), sweep.ratio(sw, sl)]
 
 
+def promote_technical(existing, qualified):
+    """Select one technical variant per family/step and rank within coordination."""
+
+    def floor(row):
+        return min(row["results"][4], row["prior"][1], row["validation"][1])
+
+    def family(row):
+        return row["config"][1].split(":")[0]
+
+    winners = {}
+    for row in qualified:
+        if row["config"][0] != "technical":
+            raise ValueError("Expected the technical screen")
+        key = family(row), row["config"][4]
+        if key not in winners or floor(row) > floor(winners[key]):
+            winners[key] = row
+    rows = [dict(x) for x in existing if x["config"][0] != "technical"]
+    rows += [dict(x) for x in qualified if winners[family(x), x["config"][4]] is x]
+    leaders = {}
+    for row in rows:
+        row.pop("subtype", None)
+        if not all(k in row for k in ("prior", "validation")) or floor(row) < 1.1:
+            continue
+        step = row["config"][4]
+        key = family(row), "Micro" if step <= 3 else "Short" if step <= 6 else "Medium"
+        if key not in leaders or floor(row) > floor(leaders[key]):
+            leaders[key] = row
+    for row in leaders.values():
+        row["subtype"] = "Top"
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("recent", "prior", "validation"):
@@ -51,6 +83,7 @@ def main():
     group.add_argument("--signals", action="store_true")
     group.add_argument("--ports", action="store_true")
     group.add_argument("--small", action="store_true")
+    group.add_argument("--technical", action="store_true")
     args = parser.parse_args()
     grid = extra_grid if args.extra else sweep.fine_grid
     specs = sweep.specs if args.extra else sweep.specs + sweep.ordinary
@@ -80,6 +113,15 @@ def main():
             sweep.sc.ExitSpec(step, ratio, "off", 240)
             for step in (1, 2)
             for ratio in (0.5, 0.75, 2.0, 3.0, 6.0, 7.5)
+        ]
+    if args.technical:
+        from technical_patterns import NAMES, PERIODS
+
+        grid = [
+            ("technical", f"{family}:{n}", lane)
+            for lane in (5, 10, 15, 20, 30)
+            for n in PERIODS
+            for family in NAMES
         ]
     samples = [
         collect(folder, grid, specs, args.workers)

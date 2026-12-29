@@ -144,6 +144,17 @@ def main():
     def log(msg):
         print(time.strftime('%FT%TZ', time.gmtime()), msg, flush=True)
 
+    def settled(row):
+        # Record the signal timestamp before another fill reuses the set.
+        key = row["symbol"] + "|" + row["set_id"]
+        record = {k: row[k] for k in ("t","symbol","side","qty","entry","exit","reason","set_id","hold_s")}
+        record.update(signal_ms=engine.taken.get(key, 0), estimated_net_usdt=row["pnl"])
+        try:
+            with (root / "settlements.jsonl").open("a") as out:
+                out.write(json.dumps(record) + "\n")
+        except OSError as exc:
+            log(f"Settlement journal error {type(exc).__name__}")
+
     def quantity(s, px, mult):
         nonlocal available
         if entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols)):
@@ -174,7 +185,7 @@ def main():
                       symbols=lambda: symbols, size=quantity,
                       fmt_px=lambda s,p: f'{p:.{contracts[s].pprec}f}',
                       fmt_qty=lambda s,q: f'{q:.{contracts[s].qprec}f}',
-                      price=price, log=log, on_close=lambda row: log('settled'), market=market)
+                      price=price, log=log, on_close=settled, market=market)
     engine.load(cfg)
     engine.allow_entry_increase = False
     cache = root/'candles'

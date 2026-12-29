@@ -27,15 +27,7 @@ def replay(folder, minutes, profile=None, entry_pf=None, guard_pf=None, compare=
     if profile:
         import screen_book
 
-        runner.books = [
-            {
-                **screen_book.books(runner.cost, [row["config"]])[0],
-                **runner.flags,
-                "per_coin": True,
-                "weight": row["weight"],
-            }
-            for row in profile
-        ]
+        runner.books = screen_book.selected(runner.cost, runner.flags, profile)
     bars = {
         s: strategy_core.Bars(*np.load(folder / (s + ".npy"), allow_pickle=False))
         for s in runner.symbols
@@ -76,11 +68,14 @@ def execute(runner, due, tapes, minutes, end, flags):
     counts = Counter()
     adjusted = Counter()
     closed = Counter()
+    groups = {}
+    by_group = Counter()
     hourly = Counter()
 
     def settle(x, c, w, n):
         returns.append((n, w))
         closed[c.set.id] += 1
+        by_group[groups[c.set.id]] += 1
         # A fill at the minute boundary belongs to the minute that just ended.
         hourly[(x - 1) // 3600000] += w * n
 
@@ -102,6 +97,7 @@ def execute(runner, due, tapes, minutes, end, flags):
         ):
             continue
         book = runner.books[i]
+        groups[c.set.id] = book["coordination"] + "/" + book["subtype"]
         key = (s, c.set.id)
         runner.related = {key: row.get("nets", [])}
         runner.nets = runner.related if flags["axis"] else {}
@@ -123,6 +119,7 @@ def execute(runner, due, tapes, minutes, end, flags):
         sum(x > 0 for x in hourly.values()),
         len(hourly),
     )
+    print("closed by coordination", dict(by_group))
     print("closed by set", dict(closed))
     print(
         f"{minutes} minutes, {len(due)} eligible, entries by TP {dict(counts)}, {len(returns)} closed"

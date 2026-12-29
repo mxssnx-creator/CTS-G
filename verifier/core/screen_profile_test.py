@@ -19,7 +19,7 @@ class Profile(unittest.TestCase):
         r.load(overlay, .001)
         self.assertEqual(len(set(r.symbols)), 150)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 85)
+        self.assertEqual(len(r.books), 100)
         self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 24)
         self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 6)
         self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
@@ -37,6 +37,35 @@ class Profile(unittest.TestCase):
             self.assertGreaterEqual(m,10)
             self.assertGreater(min(p,q),1)
             self.assertGreater(overall,1.1)
+
+    def test_technical_prefix_and_wilder(self):
+        import numpy as np
+        import technical_patterns as tp
+        values = np.array([10.,11.,10.,12.,14.,13.,15.])
+        self.assertAlmostEqual(tp.rsi(values, 5)[5], 100*5/7)
+        self.assertEqual(tp.rsi(np.ones(20), 5)[-1], 50.)
+        rng = np.random.default_rng(42)
+        c = 100 + rng.normal(size=235).cumsum()
+        cols = (np.arange(len(c)), c, c+.5, c-.5, c, rng.lognormal(size=len(c)))
+        for n in tp.PERIODS:
+            full = tp.technical(*cols,n)
+            cut = tp.technical(*(x[:180] for x in cols),n)
+            for name in tp.NAMES:
+                np.testing.assert_array_equal(full[name][:180], cut[name])
+                self.assertFalse(full[name][:2*n].any())
+                self.assertTrue(np.isin(full[name], [-1,0,1]).all())
+
+    def test_subtypes_and_replay(self):
+        import screen_book
+        rows = json.loads((PULSE / "x01_screen.json").read_text())
+        books = screen_book.selected(.001, {})
+        self.assertEqual(books, screen_book.selected(.001, {}, rows))
+        self.assertEqual(sum(b["screen"][0]=="technical" for b in books),15)
+        self.assertEqual([b["subtype"] for b in books],["Top"]*28+["General"]*72)
+        self.assertEqual({b["coordination"] for b in books[:28]}, {"Micro","Short","Medium"})
+        for row in rows:
+            if row.get("subtype")=="Top":
+                self.assertGreaterEqual(min(row["results"][4],row["prior"][1],row["validation"][1]),1.1)
 
     def test_closed_only_and_independent_guards(self):
         tape = [(i, 'A', 'ETH', 1, .01, i-1) for i in range(1,26)]

@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|src|own|micro):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|src|own|micro|technical):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -130,13 +130,15 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
         if cache is not None:
             cache[key] = columns
     t, o, h, low, c, v, at = columns
-    if source == "micro":
+    if source in ("micro", "technical"):
         from micro_patterns import patterns
         family, window = name.split(":")
-        key = (sym, "patterns", lane, window)
+        key = (sym, source, lane, window)
         group = cache.get(key) if cache is not None else None
         if group is None:
-            group = patterns(t, o, h, low, c, v, int(window))
+            from technical_patterns import technical
+            calculate = technical if source == "technical" else patterns
+            group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group
         return group[family], at
@@ -177,10 +179,15 @@ def edges(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) -
     new = np.flatnonzero((s != 0) & (s != np.r_[0, s[:-1]]))
     return at[new].astype(np.int32), s[new]
 
-def selected(cost: float, flags: dict) -> list:
+def selected(cost: float, flags: dict, profile=None) -> list:
     """Exact screened exits. Additional cost is reported separately."""
     result = []
-    for row in _load("x01_screen.json"):
+    for row in (_load("x01_screen.json") if profile is None else profile):
         book, = books(cost, [row["config"]])
-        result.append({**book, **flags, "weight": row["weight"], "per_coin": True})
-    return result
+        step = book["steps"][0]
+        coordination = "Micro" if step <= 3 else "Short" if step <= 6 else "Medium"
+        result.append({**book, **flags, "weight": row["weight"], "per_coin": True,
+                       "coordination": coordination, "subtype": row.get("subtype", "General")})
+    # Live and replay order simultaneous candidates by closed PF then book index.
+    # Top resolves equal scores without bypassing any gate or increasing leverage.
+    return sorted(result, key=lambda b: b["subtype"] != "Top")
