@@ -13,6 +13,7 @@ import argparse
 import csv
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 import subprocess
 import sys
@@ -81,25 +82,16 @@ def merge_streams(train_tape, test_tape, test_offset: int):
 def apply_exec_end_many(train_tape, test_tape, test_offset: int, lanes, floor: float):
     """Filter a stream through all End lanes together, using only earlier settled results."""
     lanes = tuple(lanes)
-    accepted = {lane: [] for lane in lanes}
     if not lanes:
-        return accepted
+        return {}
     stream = merge_streams(train_tape, test_tape, test_offset)
-    by_entry = sorted(stream, key=lambda x: (x["entry"], x["symbol"]))
+    queries = sorted((x for x in stream if x["source"] == "test"), key=lambda x: (x["entry"], x["symbol"]))
     by_close = sorted(stream, key=lambda x: (x["close"], x["entry"], x["symbol"]))
-    prior = []
-    completed = 0
-    for current in by_entry:
-        while completed < len(by_close) and by_close[completed]["close"] < current["entry"]:
-            prior.append(by_close[completed])
-            completed += 1
-        opens = exec_lanes.open_lanes(
-            [x["entry"] for x in prior], [x["close"] for x in prior], [x["net"] for x in prior], lanes, floor
-        )
-        if opens and current["source"] == "test":
-            for lane in opens:
-                accepted[lane].append(current["row"])
-    return accepted
+    accepted = exec_lanes.replay_lanes(
+        [x["entry"] for x in by_close], [x["close"] for x in by_close],
+        [x["net"] for x in by_close], [x["entry"] for x in queries], lanes, floor,
+    )
+    return {lane: [queries[i]["row"] for i in indices] for lane, indices in accepted.items()}
 
 
 def apply_exec_end(train_tape, test_tape, test_offset: int, lane, floor: float):
@@ -118,13 +110,17 @@ def make_trade_rows(configs, tapes, symbol_names):
     return rows
 
 
-def portfolio_metrics(configs, tapes, bars, symbol_names):
+def portfolio_metrics(configs, tapes, bars, symbol_names, days, lane_counts=None):
     trade_rows = make_trade_rows(configs, tapes, symbol_names)
     selected = allocate(trade_rows, configs, None)
     selected.sort(key=lambda r: (r[0], r[3], r[2]))
+    if lane_counts is not None:
+        selected = [[entry, close, symbol, config, net * lane_counts[config, entry, symbol], reason,
+                     lane_counts[config, entry, symbol]]
+                    for entry, close, symbol, config, net, reason in selected]
     nets = [r[4] for r in selected]
     marks = risk(
-        {"days": TEST_DAYS, "configs": configs, "trades": selected},
+        {"days": days, "configs": configs, "trades": selected},
         bars,
         cost=FEE,
         tp_exit_fee=FEE,
@@ -134,6 +130,7 @@ def portfolio_metrics(configs, tapes, bars, symbol_names):
     base = stats(nets)
     return {
         "orders": base[0],
+        "laneOrders": sum(r[6] if len(r) > 6 else 1 for r in selected),
         "pf": base[1],
         "netPct": round(base[2] * 100, 6),
         "wins": base[3],
@@ -147,6 +144,23 @@ def portfolio_metrics(configs, tapes, bars, symbol_names):
         "hourly": marks["hourly"],
         "tradeRows": trade_rows,
     }
+
+
+def parallel_end_metrics(configs, tapes_by_policy, bars, names, days):
+    """Bundle the independently admitted End lanes of each parent into nominal size."""
+    tapes = [{} for _ in configs]
+    counts = Counter()
+    for policy, policy_tapes in tapes_by_policy.items():
+        if policy == "off":
+            continue
+        for config, tape in enumerate(policy_tapes):
+            for row in tape:
+                entry, _, symbol, *_ = row
+                tapes[config][entry, symbol] = row
+                counts[config, entry, names[symbol]] += 1
+    weighted = portfolio_metrics(configs, [tape.values() for tape in tapes], bars, names, days, counts)
+    stats_only = {k: v for k, v in weighted.items() if k not in ("selected", "hourly", "tradeRows")}
+    return stats_only, weighted
 
 
 def four_hour_rows(result, configs):
@@ -166,8 +180,9 @@ def four_hour_rows(result, configs):
                 f"TP{cfg[2]} {cfg[0]} {'LONG' if cfg[1] > 0 else 'SHORT'}; "
                 f"SL {sl * 100:.4f}% (x{cfg[3]:g}); TP {tp * 100:.4f}%; {cfg[4]}"
             )
-            acc = detail.setdefault(key, {"orders": 0, "wins": 0, "losses": 0, "netPct": 0.0})
+            acc = detail.setdefault(key, {"orders": 0, "laneOrders": 0, "wins": 0, "losses": 0, "netPct": 0.0})
             acc["orders"] += 1
+            acc["laneOrders"] += r[6] if len(r) > 6 else 1
             acc["wins"] += int(r[4] > 0)
             acc["losses"] += int(r[4] < 0)
             acc["netPct"] += r[4] * 100
@@ -177,6 +192,7 @@ def four_hour_rows(result, configs):
                 "day": bucket // 6 + 1,
                 "utcRange": f"D{bucket // 6 + 1} {bucket % 6 * 4:02d}:00–{(bucket % 6 + 1) * 4:02d}:00",
                 "orders": len(fills),
+                "laneOrders": sum(r[6] if len(r) > 6 else 1 for r in fills),
                 "wins": sum(x > 0 for x in nets),
                 "losses": sum(x < 0 for x in nets),
                 "pf": round(g / l, 6) if l else (None if not g else 99.0),
@@ -324,8 +340,8 @@ def evaluate_end_policies(families, train, test, names):
     for policy in END_POLICIES:
         train_tapes = train_tapes_by_policy[policy["id"]]
         test_tapes = test_tapes_by_policy[policy["id"]]
-        train_results[policy["id"]] = portfolio_metrics(configs, train_tapes, train_bars, names)
-        test_results[policy["id"]] = portfolio_metrics(configs, test_tapes, test_bars, names)
+        train_results[policy["id"]] = portfolio_metrics(configs, train_tapes, train_bars, names, TRAIN_DAYS)
+        test_results[policy["id"]] = portfolio_metrics(configs, test_tapes, test_bars, names, TEST_DAYS)
         config_level[policy["id"]] = [
             {
                 **meta,
@@ -374,11 +390,15 @@ def evaluate_end_policies(families, train, test, names):
                 "configResults": config_level[policy_id],
             }
         )
+    parallel_train, _ = parallel_end_metrics(configs, train_tapes_by_policy, train_bars, names, TRAIN_DAYS)
+    parallel_test, weighted_test = parallel_end_metrics(configs, test_tapes_by_policy, test_bars, names, TEST_DAYS)
     return {
         "configs": config_meta,
         "policies": rendered,
         "trainChoice": trained_choice,
         "deployedChoice": deployed,
+        "parallelEnd": {"laneCount": len(lanes), "training": parallel_train, "test": parallel_test,
+                        "fourHour": four_hour_rows(weighted_test, configs)},
         "testBars": test_bars,
         "rawResults": test_results,
     }
@@ -408,13 +428,18 @@ def csv_outputs(out_dir: Path, families, policies, prefix):
                         cfg["trainStages"][1][0], cfg["trainStages"][1][1], cfg["trainStages"][2][0], cfg["trainStages"][2][1], cfg["trainStages"][3][0], cfg["trainStages"][3][1],
                         cfg["testStages"][1][0], cfg["testStages"][1][1], cfg["testStages"][2][0], cfg["testStages"][2][1], cfg["testStages"][3][0], cfg["testStages"][3][1], cfg["testValidationPass"], cfg["testExecNetPct"], cfg["testMaxDrawdownPct"],
                     ])
-    hours_file = out_dir / f"{prefix}-four-hour.csv"
+    write_hourly_csv(out_dir / f"{prefix}-four-hour.csv", policies)
+
+
+def write_hourly_csv(hours_file, policies):
     with hours_file.open("w", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["end_policy", "window", "pause", "next", "four_hour_bin", "orders", "wins", "losses", "PF", "net_pct", "step_signal_detail"])
-        for policy in policies["policies"]:
+        writer.writerow(["end_policy", "window", "pause", "next", "four_hour_bin", "orders", "wins", "losses", "PF", "net_pct", "step_signal_detail", "lane_orders"])
+        parallel = {"id": "parallel-all", "window": "", "pause": "", "next": "",
+                    "fourHour": policies["parallelEnd"]["fourHour"]}
+        for policy in [*policies["policies"], parallel]:
             for row in policy["fourHour"]:
-                writer.writerow([policy["id"], policy["window"], policy["pause"], policy["next"], row["utcRange"], row["orders"], row["wins"], row["losses"], row["pf"], row["netPct"], json.dumps(row["steps"], separators=(",", ":"))])
+                writer.writerow([policy["id"], policy["window"], policy["pause"], policy["next"], row["utcRange"], row["orders"], row["wins"], row["losses"], row["pf"], row["netPct"], json.dumps(row["steps"], separators=(",", ":")), row["laneOrders"]])
 
 
 def main():
@@ -491,6 +516,7 @@ def main():
         "selection": "Only configs passing all three stage gates on the first 10 days are selected. Holdout results do not rank configs.",
         "microSignalTimebase": "Stable-03 signal minutes are offsets from the first candle; replay preserves offsets and does not subtract epoch minutes.",
         "endPolicySelection": "Choose on training only: PF >= 1.15, net > 0, at least 20 trades, PF above off, and drawdown no higher than off. Holdout must also stay profitable with PF >= 1.15 and at least 10 trades or deployment remains off.",
+        "parallelEndScope": "The paper allocator caps physical parent positions. Each passing lane contributes one unit of nominal position size. Parallel PF, net and drawdown are weighted by those units.",
     }
     selected_total = sum(len(row["selected"]) for family in family_rows for row in family["stepRows"])
     passed_steps = sum(row["trainingPasses"] for family in family_rows for row in family["stepRows"])
@@ -503,6 +529,7 @@ def main():
         "policies": policies["policies"],
         "trainChoice": policies["trainChoice"],
         "deployedChoice": policies["deployedChoice"],
+        "parallelEnd": policies["parallelEnd"],
         "selectedConfigs": selected_total,
         "trainingPasses": passed_steps,
     }
@@ -510,7 +537,7 @@ def main():
     (args.out / f"{prefix}-results.json").write_text(json.dumps(payload, separators=(",", ":"), allow_nan=False))
     csv_outputs(args.out, family_rows, policies, prefix)
     template = (ROOT / "scripts" / "cts-30symbol-10day.html").read_text()
-    template = template.replace("30-Symbol", f"{symbol_count}-Symbol").replace("10-Day", f"{TEST_DAYS}-Day").replace("first ten days", f"first {TRAIN_DAYS} days").replace("first ten", f"first {TRAIN_DAYS}").replace("next ten days", f"next {TEST_DAYS} days").replace("ten-day training window and ten-day holdout", f"{TRAIN_DAYS}-day training window and {TEST_DAYS}-day holdout")
+    template = template.replace("30-Symbol", f"{symbol_count}-Symbol").replace("10-Day", f"{TEST_DAYS}-Day").replace("first ten days", f"first {TRAIN_DAYS} days")
     html = template.replace("__RESULTS__", json.dumps(payload, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c"))
     (args.out / f"{prefix}.html").write_text(html)
     summary = [

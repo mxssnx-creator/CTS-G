@@ -4541,6 +4541,9 @@ class Pulse:
                         exec_axis_vol = float(verdict["vol"])
         else:
             chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)
+        # A mirrored bundle has the size allowance of its constituent orders.
+        # Axis sizing of a single, non-mirrored entry still has one allowance.
+        entry_units = exec_axis_vol if exec_set else 1.0
         rel_mult, rel_why = 1.0, []
         rounds_mult, rounds_why, rounds_keys = 1.0, [], None
         if chosen is None and blocked_by:
@@ -4628,10 +4631,9 @@ class Pulse:
                         notional = qty * px
                         margin = notional / max(1, lev)
             if abs(vm - 1.0) > 1e-9:
-                orders = exec_axis_vol if exec_set else 1.0          # every open lane is an order of its own: the ceilings of one order hold for each, the margin for all
-                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * orders, self.max_book_notional() * orders, self.avail_notional(c))
+                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * entry_units, self.max_book_notional() * entry_units, self.avail_notional(c))
                 if strict_budget is not None:
-                    cap_n = min(cap_n, strict_budget * orders)
+                    cap_n = min(cap_n, strict_budget * entry_units)
                 q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
                 if q2 <= 0:
                     return self.no_entry(sym, direction, exec_set, "under the venue minimum")
@@ -4695,7 +4697,7 @@ class Pulse:
                 rounds_why = []
         # cap_order_qty permits a venue-minimum tolerance for legacy overlays;
         # a strict parent budget must also hold after every scaling path.
-        if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
+        if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * entry_units * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
             return self.no_entry(sym, direction, exec_set, "over the budget")
         cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
         sl_pct_a, tp_pct_a, _src_a = resolve_sl_tp(

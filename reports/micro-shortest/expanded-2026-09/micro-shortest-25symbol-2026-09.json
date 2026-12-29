@@ -1,0 +1,1632 @@
+{
+  "protocol": {
+    "month": "2026-09",
+    "symbols": [
+      "AAVEUSDT",
+      "ADAUSDT",
+      "APTUSDT",
+      "ARUSDT",
+      "ATOMUSDT",
+      "AVAXUSDT",
+      "BCHUSDT",
+      "BNBUSDT",
+      "BTCUSDT",
+      "DOGEUSDT",
+      "DOTUSDT",
+      "ETCUSDT",
+      "ETHUSDT",
+      "FILUSDT",
+      "INJUSDT",
+      "LINKUSDT",
+      "LTCUSDT",
+      "NEARUSDT",
+      "OPUSDT",
+      "SOLUSDT",
+      "SUIUSDT",
+      "UNIUSDT",
+      "WLDUSDT",
+      "XLMUSDT",
+      "XRPUSDT"
+    ],
+    "symbolCount": 25,
+    "warmupDays": 10,
+    "trainingDays": 10,
+    "holdoutDays": 10,
+    "fees": {
+      "entryTakerBps": 5,
+      "tpExitTakerBps": 5,
+      "stopExitTakerBps": 5,
+      "timeExitTakerBps": 5,
+      "slippageBpsPerLeg": 0
+    },
+    "sourceNames": [
+      "donchian_break",
+      "squeeze_release",
+      "volume_momentum",
+      "failed_breakout",
+      "trend_breakout_combo",
+      "mean_stretch_revert"
+    ],
+    "tpSteps": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "baseMinPfByStep": {
+      "1": 0.8,
+      "2": 0.83,
+      "3": 0.86,
+      "4": 0.9
+    },
+    "factorSweep": [
+      1.0,
+      2.6,
+      3.0
+    ],
+    "factorDefault": 3.0,
+    "stageIncrease": 1.0,
+    "factorInference": "Every factor and its factor-specific training selection are measured; no monotonic shortcut is used because a stricter lane can skip losing positions and change later stage PF.",
+    "candidateGrid": {
+      "sources": 6,
+      "tpSteps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "slRatios": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5
+      ],
+      "holdsMinutes": [
+        5,
+        15,
+        30,
+        60
+      ],
+      "directions": [
+        "SHORT",
+        "LONG"
+      ],
+      "coordinationPaths": [
+        "Rapid",
+        "Pulse",
+        "Steady",
+        "Rolling"
+      ],
+      "baseSets": 1728
+    },
+    "holdoutMaxDrawdownPct": 20.0,
+    "slRatiosSwept": [
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.5,
+      0.75,
+      1.0,
+      1.25,
+      1.5
+    ],
+    "holdsSweptMinutes": [
+      5,
+      15,
+      30,
+      60
+    ],
+    "selection": "factor-specific training selection; holdout read only after selection",
+    "researchBoundary": "This screen uses the shared Fast/Pulse/Steady/Rolling research windows, not the live SetBook lane configurations. It cannot alone authorize a production default.",
+    "archiveSha256": {
+      "AAVEUSDT-1m-2026-09.zip": "d6a5134867d849ff0b2037584397a8c15b45393e424842a31a80563657e24ace",
+      "ADAUSDT-1m-2026-09.zip": "c7abc5d20f7a9583673b445dc8c495d85065b86d31ab3c9930df6b4217e5656f",
+      "APTUSDT-1m-2026-09.zip": "93232d849dd65a7a3943707bc369d0473e25e212dbfbe508d35996098399c1c8",
+      "ARUSDT-1m-2026-09.zip": "ac2ed1ceba770607b96272e742c72f21cab0beb88d39a585be15acac14554cb6",
+      "ATOMUSDT-1m-2026-09.zip": "30994bd49e296e27d731d17f93007c1ebde8564f464be54bbb1429014b49d37b",
+      "AVAXUSDT-1m-2026-09.zip": "8059551de4370f239d27b889ca2eef0ea974ff564bd37290b62c3d434ee73712",
+      "BCHUSDT-1m-2026-09.zip": "d400737c260101fcbdf2fa789cfbbc9860113af3ce258b011c50eb3ac82b6fbd",
+      "BNBUSDT-1m-2026-09.zip": "e467378d964bad51920c0ea87517503d644e7d1ce001a0e742c2edd57c463097",
+      "BTCUSDT-1m-2026-09.zip": "e1a821b5bf6b48d57da01c3e390b8a467a698155def5c18c2c63c0eb044a3247",
+      "DOGEUSDT-1m-2026-09.zip": "6a2dd23e5b5a1c259ec2af3f2bcda0d2459131f50b8128199541921cccb4d523",
+      "DOTUSDT-1m-2026-09.zip": "8b95c672329cc9c2eb27716c3d09215b8cdd735665a2ccc47225f3b3c9c5aae8",
+      "ETCUSDT-1m-2026-09.zip": "0c3b29f7930b0cf3b5c6ec7329424c5a3308366f3c1b917b1e2507a516802935",
+      "ETHUSDT-1m-2026-09.zip": "c85c7ec631fa7fe3a90c30e4ef6a76aeac0b88be895872388d87a6a8fd3d2892",
+      "FILUSDT-1m-2026-09.zip": "4090bd82bef19a49075d3bbaa98d6270aad12bf7eea16459540e589682c92733",
+      "INJUSDT-1m-2026-09.zip": "e6a187a78a47786493c8275f36612af3e6a9c76d757aa626a7689fe52640f9f8",
+      "LINKUSDT-1m-2026-09.zip": "baa3af34a6c4beb0cab198e27bdcff27a1f138a6038316b0ce71f0caa27c92e8",
+      "LTCUSDT-1m-2026-09.zip": "7a07728bb90fd7b050d5940ba20804ae4056733bfb3ff28e1308de0e7ace0427",
+      "NEARUSDT-1m-2026-09.zip": "80f6fb16ef00bc67b2ae0522091ee8bbd5f79d9ff8a8aa3043796d3b14905990",
+      "OPUSDT-1m-2026-09.zip": "df6410726354308e2ba3fcd57ab4cfbbf250c40e3abcf585a2c715d2aaa199d6",
+      "SOLUSDT-1m-2026-09.zip": "58bcf27df2447043d9e955674de7c73bc42b848a7b8beb08d7800c9dd04813d1",
+      "SUIUSDT-1m-2026-09.zip": "9f0220be8a9fc8e9e3e83ac50f9ccfc9acfd743ecd81586a8ce1fa311c0d8ea4",
+      "UNIUSDT-1m-2026-09.zip": "3a060bdaef33706a41f58cb6bf8d14ef3a58ed3752d017aa1dd3f647595178d2",
+      "WLDUSDT-1m-2026-09.zip": "c7f37be68f861e94ee952b910342b5f2d037eb52b44dfb46e0fd0ae198cffaa2",
+      "XLMUSDT-1m-2026-09.zip": "4419b86dfc475f71100edac0e1237de11fb4f933b3c5dfef764320ce1caff55e",
+      "XRPUSDT-1m-2026-09.zip": "a28a4de41559ead96b00db22ab4fa6aecbffd48331b7e876386b99da04861e48"
+    },
+    "elapsedSeconds": 272.91,
+    "factor3MinPfByTpStep": {
+      "1": {
+        "Base": 0.8,
+        "Main": 1.033,
+        "Real": 1.0363,
+        "Exec": 1.0399
+      },
+      "2": {
+        "Base": 0.83,
+        "Main": 1.066,
+        "Real": 1.0726,
+        "Exec": 1.0799
+      },
+      "3": {
+        "Base": 0.86,
+        "Main": 1.099,
+        "Real": 1.1089,
+        "Exec": 1.1198
+      },
+      "4": {
+        "Base": 0.9,
+        "Main": 1.132,
+        "Real": 1.1452,
+        "Exec": 1.1597
+      },
+      "5": {
+        "Base": 1.15,
+        "Main": 1.165,
+        "Real": 1.1815,
+        "Exec": 1.1997
+      },
+      "6": {
+        "Base": 1.18,
+        "Main": 1.198,
+        "Real": 1.2178,
+        "Exec": 1.2396
+      },
+      "7": {
+        "Base": 1.21,
+        "Main": 1.231,
+        "Real": 1.2541,
+        "Exec": 1.2795
+      },
+      "8": {
+        "Base": 1.24,
+        "Main": 1.264,
+        "Real": 1.2904,
+        "Exec": 1.3194
+      },
+      "9": {
+        "Base": 1.27,
+        "Main": 1.297,
+        "Real": 1.3267,
+        "Exec": 1.3594
+      },
+      "10": {
+        "Base": 1.3,
+        "Main": 1.33,
+        "Real": 1.363,
+        "Exec": 1.3993
+      },
+      "11": {
+        "Base": 1.33,
+        "Main": 1.363,
+        "Real": 1.3993,
+        "Exec": 1.4392
+      },
+      "12": {
+        "Base": 1.36,
+        "Main": 1.396,
+        "Real": 1.4356,
+        "Exec": 1.4792
+      },
+      "13": {
+        "Base": 1.39,
+        "Main": 1.429,
+        "Real": 1.4719,
+        "Exec": 1.5191
+      },
+      "14": {
+        "Base": 1.42,
+        "Main": 1.462,
+        "Real": 1.5082,
+        "Exec": 1.559
+      },
+      "15": {
+        "Base": 1.45,
+        "Main": 1.495,
+        "Real": 1.5445,
+        "Exec": 1.5989
+      }
+    }
+  },
+  "factorRows": [
+    {
+      "factor": 1.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              1,
+              1.5,
+              60,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1931,
+                0.35278,
+                -2.05000365,
+                1119
+              ],
+              [
+                208,
+                0.533681,
+                -0.1223288,
+                140
+              ],
+              [
+                66,
+                1.125,
+                0.006,
+                54
+              ],
+              [
+                32,
+                1.083333,
+                0.002,
+                26
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1931,
+                "minOrders": 60,
+                "pf": 0.35278,
+                "minPF": 0.8,
+                "net": -2.05000365,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 208,
+                "minOrders": 60,
+                "pf": 0.533681,
+                "minPF": 1.011,
+                "net": -0.1223288,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 66,
+                "minOrders": 30,
+                "pf": 1.125,
+                "minPF": 1.0121,
+                "net": 0.006,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 32,
+                "minOrders": 20,
+                "pf": 1.083333,
+                "minPF": 1.0133,
+                "net": 0.002,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2237,
+              0.533681
+            ]
+          }
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              2,
+              0.75,
+              30,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1942,
+                0.427392,
+                -2.06158497,
+                789
+              ],
+              [
+                218,
+                0.657138,
+                -0.11465416,
+                112
+              ],
+              [
+                73,
+                1.2115,
+                0.0165167,
+                48
+              ],
+              [
+                22,
+                1.076923,
+                0.002,
+                14
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1942,
+                "minOrders": 60,
+                "pf": 0.427392,
+                "minPF": 0.83,
+                "net": -2.06158497,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 218,
+                "minOrders": 60,
+                "pf": 0.657138,
+                "minPF": 1.022,
+                "net": -0.11465416,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 73,
+                "minOrders": 30,
+                "pf": 1.2115,
+                "minPF": 1.0242,
+                "net": 0.0165167,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 22,
+                "minOrders": 20,
+                "pf": 1.076923,
+                "minPF": 1.0266,
+                "net": 0.002,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2255,
+              0.657138
+            ]
+          }
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "volume_momentum",
+              1,
+              3,
+              1.5,
+              15,
+              "Rolling"
+            ],
+            "stages": [
+              [
+                1318,
+                0.712549,
+                -0.73905441,
+                680
+              ],
+              [
+                449,
+                1.066289,
+                0.04987702,
+                283
+              ],
+              [
+                221,
+                1.329404,
+                0.10955416,
+                154
+              ],
+              [
+                116,
+                1.206697,
+                0.0372638,
+                76
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1318,
+                "minOrders": 60,
+                "pf": 0.712549,
+                "minPF": 0.86,
+                "net": -0.73905441,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 449,
+                "minOrders": 60,
+                "pf": 1.066289,
+                "minPF": 1.033,
+                "net": 0.04987702,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Real",
+                "orders": 221,
+                "minOrders": 30,
+                "pf": 1.329404,
+                "minPF": 1.0363,
+                "net": 0.10955416,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 116,
+                "minOrders": 20,
+                "pf": 1.206697,
+                "minPF": 1.0399,
+                "net": 0.0372638,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              3,
+              2104,
+              1.066289
+            ]
+          }
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "volume_momentum",
+              1,
+              4,
+              1.25,
+              60,
+              "Rapid"
+            ],
+            "stages": [
+              [
+                1214,
+                0.781659,
+                -0.68861144,
+                656
+              ],
+              [
+                490,
+                1.069053,
+                0.07738098,
+                307
+              ],
+              [
+                242,
+                1.648058,
+                0.26782965,
+                176
+              ],
+              [
+                151,
+                1.724223,
+                0.18664244,
+                112
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1214,
+                "minOrders": 60,
+                "pf": 0.781659,
+                "minPF": 0.9,
+                "net": -0.68861144,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 490,
+                "minOrders": 60,
+                "pf": 1.069053,
+                "minPF": 1.044,
+                "net": 0.07738098,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Real",
+                "orders": 242,
+                "minOrders": 30,
+                "pf": 1.648058,
+                "minPF": 1.0484,
+                "net": 0.26782965,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 151,
+                "minOrders": 20,
+                "pf": 1.724223,
+                "minPF": 1.0532,
+                "net": 0.18664244,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              3,
+              2097,
+              1.069053
+            ]
+          }
+        }
+      },
+      "trainingSelections": []
+    },
+    {
+      "factor": 2.6,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              1,
+              1.5,
+              60,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1931,
+                0.35278,
+                -2.05000365,
+                1119
+              ],
+              [
+                208,
+                0.533681,
+                -0.1223288,
+                140
+              ],
+              [
+                66,
+                1.125,
+                0.006,
+                54
+              ],
+              [
+                32,
+                1.083333,
+                0.002,
+                26
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1931,
+                "minOrders": 60,
+                "pf": 0.35278,
+                "minPF": 0.8,
+                "net": -2.05000365,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 208,
+                "minOrders": 60,
+                "pf": 0.533681,
+                "minPF": 1.0286,
+                "net": -0.1223288,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 66,
+                "minOrders": 30,
+                "pf": 1.125,
+                "minPF": 1.0315,
+                "net": 0.006,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 32,
+                "minOrders": 20,
+                "pf": 1.083333,
+                "minPF": 1.0347,
+                "net": 0.002,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2237,
+              0.533681
+            ]
+          }
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              2,
+              0.75,
+              30,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1942,
+                0.427392,
+                -2.06158497,
+                789
+              ],
+              [
+                211,
+                0.678129,
+                -0.10240416,
+                110
+              ],
+              [
+                73,
+                1.2115,
+                0.0165167,
+                48
+              ],
+              [
+                22,
+                1.076923,
+                0.002,
+                14
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1942,
+                "minOrders": 60,
+                "pf": 0.427392,
+                "minPF": 0.83,
+                "net": -2.06158497,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 211,
+                "minOrders": 60,
+                "pf": 0.678129,
+                "minPF": 1.0572,
+                "net": -0.10240416,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 73,
+                "minOrders": 30,
+                "pf": 1.2115,
+                "minPF": 1.0629,
+                "net": 0.0165167,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 22,
+                "minOrders": 20,
+                "pf": 1.076923,
+                "minPF": 1.0692,
+                "net": 0.002,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2248,
+              0.678129
+            ]
+          }
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              3,
+              0.1,
+              30,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1938,
+                0.472319,
+                -1.97663396,
+                632
+              ],
+              [
+                303,
+                0.711942,
+                -0.14500325,
+                128
+              ],
+              [
+                75,
+                1.257572,
+                0.02478212,
+                41
+              ],
+              [
+                42,
+                1.295799,
+                0.01597847,
+                24
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1938,
+                "minOrders": 60,
+                "pf": 0.472319,
+                "minPF": 0.86,
+                "net": -1.97663396,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 303,
+                "minOrders": 60,
+                "pf": 0.711942,
+                "minPF": 1.0858,
+                "net": -0.14500325,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 75,
+                "minOrders": 30,
+                "pf": 1.257572,
+                "minPF": 1.0944,
+                "net": 0.02478212,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 42,
+                "minOrders": 20,
+                "pf": 1.295799,
+                "minPF": 1.1038,
+                "net": 0.01597847,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2358,
+              0.711942
+            ]
+          }
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "volume_momentum",
+              1,
+              4,
+              1.5,
+              30,
+              "Rapid"
+            ],
+            "stages": [
+              [
+                1226,
+                0.766732,
+                -0.70186641,
+                629
+              ],
+              [
+                456,
+                1.169995,
+                0.15354662,
+                280
+              ],
+              [
+                217,
+                1.403116,
+                0.16234509,
+                147
+              ],
+              [
+                99,
+                1.418466,
+                0.07946083,
+                69
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1226,
+                "minOrders": 60,
+                "pf": 0.766732,
+                "minPF": 0.9,
+                "net": -0.70186641,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 456,
+                "minOrders": 60,
+                "pf": 1.169995,
+                "minPF": 1.1144,
+                "net": 0.15354662,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Real",
+                "orders": 217,
+                "minOrders": 30,
+                "pf": 1.403116,
+                "minPF": 1.1258,
+                "net": 0.16234509,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 99,
+                "minOrders": 20,
+                "pf": 1.418466,
+                "minPF": 1.1384,
+                "net": 0.07946083,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              3,
+              1998,
+              1.169995
+            ]
+          }
+        }
+      },
+      "trainingSelections": []
+    },
+    {
+      "factor": 3.0,
+      "basis": "measured",
+      "trainingSelected": 0,
+      "holdoutStagePassed": 0,
+      "holdoutOrders": 0,
+      "holdoutPF": null,
+      "holdoutNetPct": 0.0,
+      "steps": {
+        "1": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              1,
+              1.5,
+              60,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1931,
+                0.35278,
+                -2.05000365,
+                1119
+              ],
+              [
+                208,
+                0.533681,
+                -0.1223288,
+                140
+              ],
+              [
+                66,
+                1.125,
+                0.006,
+                54
+              ],
+              [
+                32,
+                1.083333,
+                0.002,
+                26
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1931,
+                "minOrders": 60,
+                "pf": 0.35278,
+                "minPF": 0.8,
+                "net": -2.05000365,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 208,
+                "minOrders": 60,
+                "pf": 0.533681,
+                "minPF": 1.033,
+                "net": -0.1223288,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 66,
+                "minOrders": 30,
+                "pf": 1.125,
+                "minPF": 1.0363,
+                "net": 0.006,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 32,
+                "minOrders": 20,
+                "pf": 1.083333,
+                "minPF": 1.0399,
+                "net": 0.002,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2237,
+              0.533681
+            ]
+          }
+        },
+        "2": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              2,
+              1.0,
+              60,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1782,
+                0.469996,
+                -1.90590839,
+                852
+              ],
+              [
+                289,
+                0.829336,
+                -0.07284732,
+                177
+              ],
+              [
+                75,
+                1.285714,
+                0.024,
+                54
+              ],
+              [
+                26,
+                1.125,
+                0.004,
+                18
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1782,
+                "minOrders": 60,
+                "pf": 0.469996,
+                "minPF": 0.83,
+                "net": -1.90590839,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 289,
+                "minOrders": 60,
+                "pf": 0.829336,
+                "minPF": 1.066,
+                "net": -0.07284732,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 75,
+                "minOrders": 30,
+                "pf": 1.285714,
+                "minPF": 1.0726,
+                "net": 0.024,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 26,
+                "minOrders": 20,
+                "pf": 1.125,
+                "minPF": 1.0799,
+                "net": 0.004,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2172,
+              0.829336
+            ]
+          }
+        },
+        "3": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "mean_stretch_revert",
+              -1,
+              3,
+              0.1,
+              30,
+              "Steady"
+            ],
+            "stages": [
+              [
+                1938,
+                0.472319,
+                -1.97663396,
+                632
+              ],
+              [
+                303,
+                0.711942,
+                -0.14500325,
+                128
+              ],
+              [
+                75,
+                1.257572,
+                0.02478212,
+                41
+              ],
+              [
+                42,
+                1.295799,
+                0.01597847,
+                24
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1938,
+                "minOrders": 60,
+                "pf": 0.472319,
+                "minPF": 0.86,
+                "net": -1.97663396,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 303,
+                "minOrders": 60,
+                "pf": 0.711942,
+                "minPF": 1.099,
+                "net": -0.14500325,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": true,
+                "netPass": false,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Real",
+                "orders": 75,
+                "minOrders": 30,
+                "pf": 1.257572,
+                "minPF": 1.1089,
+                "net": 0.02478212,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 42,
+                "minOrders": 20,
+                "pf": 1.295799,
+                "minPF": 1.1198,
+                "net": 0.01597847,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              2,
+              2358,
+              0.711942
+            ]
+          }
+        },
+        "4": {
+          "configs": 0,
+          "orders": 0,
+          "pf": null,
+          "netPct": 0.0,
+          "candidateCount": 1728,
+          "cumulativeTrainingPasses": {
+            "Base": 0,
+            "Main": 0,
+            "Real": 0,
+            "Exec": 0
+          },
+          "bestTrainingNearMiss": {
+            "key": [
+              "volume_momentum",
+              1,
+              4,
+              1.5,
+              30,
+              "Rapid"
+            ],
+            "stages": [
+              [
+                1226,
+                0.766732,
+                -0.70186641,
+                629
+              ],
+              [
+                455,
+                1.181109,
+                0.16204662,
+                280
+              ],
+              [
+                216,
+                1.435982,
+                0.17446355,
+                149
+              ],
+              [
+                108,
+                1.473745,
+                0.09558406,
+                76
+              ]
+            ],
+            "checks": [
+              {
+                "stage": "Base",
+                "orders": 1226,
+                "minOrders": 60,
+                "pf": 0.766732,
+                "minPF": 0.9,
+                "net": -0.70186641,
+                "ordersPass": true,
+                "pfPass": false,
+                "netRequired": false,
+                "netPass": true,
+                "actualNetPositive": false,
+                "passes": false
+              },
+              {
+                "stage": "Main",
+                "orders": 455,
+                "minOrders": 60,
+                "pf": 1.181109,
+                "minPF": 1.132,
+                "net": 0.16204662,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Real",
+                "orders": 216,
+                "minOrders": 30,
+                "pf": 1.435982,
+                "minPF": 1.1452,
+                "net": 0.17446355,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              },
+              {
+                "stage": "Exec",
+                "orders": 108,
+                "minOrders": 20,
+                "pf": 1.473745,
+                "minPF": 1.1597,
+                "net": 0.09558406,
+                "ordersPass": true,
+                "pfPass": true,
+                "netRequired": true,
+                "netPass": true,
+                "actualNetPositive": true,
+                "passes": true
+              }
+            ],
+            "rank": [
+              3,
+              2005,
+              1.181109
+            ]
+          }
+        }
+      },
+      "trainingSelections": []
+    }
+  ],
+  "factor3TrainingSelections": [],
+  "factor3ValidatedConfigs": []
+}

@@ -1,0 +1,19 @@
+family,step,screened,training_passes,diagnostic_signal,diagnostic_side,selected_configs,test_stage_passes
+CTS-G active indications,1,2496,0,Burst fade,SHORT,0,0
+CTS-G active indications,2,3120,1,Trend reset,SHORT,1,0
+CTS-G active indications,3,3432,1,Compression,SHORT,1,0
+CTS-G active indications,4,3744,0,Compression,SHORT,0,0
+CTS-G active indications,5,3744,0,Compression,SHORT,0,0
+CTS-G active indications,6,3744,3,Trend reset,SHORT,3,0
+CTS-G active indications,7,3744,3,VWAP reclaim,SHORT,3,0
+CTS-G active indications,8,3744,5,VWAP reclaim,SHORT,3,0
+CTS-G active indications,9,4056,2,VWAP reclaim,SHORT,2,0
+CTS-G active indications,10,4368,10,Breadth pullback,SHORT,4,0
+CTS-G active indications,11,4368,9,Trend reset,SHORT,4,0
+CTS-G active indications,12,4368,9,Burst fade,SHORT,4,0
+CTS-G active indications,13,4992,6,VWAP reclaim,SHORT,3,0
+CTS-G active indications,14,4992,4,VWAP reclaim,SHORT,3,0
+CTS-G active indications,15,4992,8,Pressure turn,SHORT,2,0
+Stable-03 Micro,1,1872,0,micro-psar-fast@1m:fade,SHORT,0,0
+Stable-03 Micro,2,2304,0,micro-psar-mid@1m:fade,SHORT,0,0
+Stable-03 Micro,3,2448,0,micro-adx7@1m:fade,SHORT,0,0

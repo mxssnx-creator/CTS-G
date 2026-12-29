@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from array import array
 from bisect import bisect_left
+from collections import deque
 from typing import Any, List, NamedTuple, Sequence, Tuple
 
 import fastcore
@@ -97,6 +98,37 @@ def open_lanes(entries: Sequence[float], closes: Sequence[float], nets: Sequence
         if not own or _passes([nets[i] for i in own[-lane.window:]], floor):
             out.append(lane)
     return tuple(out)
+
+
+def replay_lanes(entries: Sequence[float], closes: Sequence[float], nets: Sequence[float],
+                 query_entries: Sequence[float], lanes: Sequence[Lane], floor: float) -> dict[Lane, list[int]]:
+    """Return each lane's admitted query indices, using the same evidence as open_lanes.
+
+    The tape is ordered by close and queries are ordered by entry. Each close
+    crosses the query boundary only once. Own paper results include the orders
+    admitted by the raw End/Pause/Next cycle so a lane can recover after a loss.
+    """
+    tape_prefixes = [bisect_left(closes, entry) for entry in entries]
+    query_prefixes = [bisect_left(closes, entry) for entry in query_entries]
+    accepted = {}
+    for lane in lanes:
+        state = _open_after(nets, lane, floor)
+        own = deque(maxlen=lane.window)
+        settled = 0
+        own_passes = True
+        admitted_queries = accepted[lane] = []
+        for index, count in enumerate(query_prefixes):
+            changed = False
+            while settled < count:
+                if state[tape_prefixes[settled]]:
+                    own.append(nets[settled])
+                    changed = True
+                settled += 1
+            if changed:
+                own_passes = _passes(own, floor)
+            if state[count] and own_passes:
+                admitted_queries.append(index)
+    return accepted
 
 
 def after_exec(result: Any, lanes: Sequence[Lane], floor: float) -> Tuple[Lane, ...]:

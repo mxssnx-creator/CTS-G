@@ -36,6 +36,23 @@ class FrequencyTests(unittest.TestCase):
         self.assertEqual(_stage_floors(2, 3.0, 0.0), [1.06, 1.06, 1.06, 1.06])
         self.assertEqual(_stage_floors(2, 3.0, 0.6), [1.06, 1.0636, 1.0674, 1.0714])
 
+    def test_parallel_end_reports_parent_counts_and_weighted_lane_results(self):
+        from cts_30symbol_10day import parallel_end_metrics, portfolio_metrics
+
+        configs = [["sample", 1, 4, 1.0, "Rapid-5"]]
+        bars = {"AAA": [(100., 100., 100., 100.)] * 1440}
+        win = [1, 2, 0, .004, "TP"]
+        loss = [60, 61, 0, -.002, "SL"]
+        baseline = portfolio_metrics(configs, [[win, loss]], bars, ["AAA"], days=1)
+        parallel, ledger = parallel_end_metrics(
+            configs, {"off": [[win, loss]], "a": [[win, loss]], "b": [[win]]},
+            bars, ["AAA"], days=1,
+        )
+        self.assertEqual((baseline["orders"], baseline["laneOrders"], baseline["pf"]), (2, 2, 2.0))
+        self.assertEqual((parallel["orders"], parallel["laneOrders"], parallel["pf"]), (2, 3, 4.0))
+        self.assertEqual((parallel["hours"], parallel["netPct"]), (24, .6))
+        self.assertEqual([row[-1] for row in ledger["selected"]], [2, 1])
+
     def test_native_factor_grid_matches_python_stage_paths(self):
         rng = random.Random(9204)
         screen = _compile_stage_screen()

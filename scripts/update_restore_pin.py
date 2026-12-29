@@ -31,7 +31,7 @@ def main() -> int:
         base = os.path.join(td, "base.py")
         with open(base, "w", encoding="utf-8") as fh:
             fh.write(git("show", base_blob))
-        proc = subprocess.run(["diff", "-u", "--label", "a/server/pulse/pulse_trader.py", "--label", "b/server/pulse/pulse_trader.py", base, ENGINE],
+        proc = subprocess.run(["diff", "-U0", "--label", "a/server/pulse/pulse_trader.py", "--label", "b/server/pulse/pulse_trader.py", base, ENGINE],
                               capture_output=True, text=True)
         if proc.returncode not in (0, 1):
             print(proc.stderr)

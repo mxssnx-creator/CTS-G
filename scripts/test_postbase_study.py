@@ -104,6 +104,23 @@ class StudyTests(unittest.TestCase):
         self.assertLessEqual(b.ask(keys(1))[0], 1.25)
         self.assertGreater(sum(x["recovered"] for x in b.groups.values()), 0)
 
+    def test_progression_keeps_sibling_paths_independent(self):
+        configs = [["flow", 1, 4, 1, "Rapid-5"], ["flow", 1, 4, 1, "Steady-15"]]
+
+        def replay_paths(sibling_net):
+            trades = []
+            for i in range(120):
+                net = -.004 if i % 3 == 0 else .009
+                trades.extend([[4*i, 4*i+1, "X", 0, net, "close"],
+                               [4*i+2, 4*i+3, "X", 1, sibling_net, "close"]])
+            period = {"configs": configs, "trades": trades, "guard": {"trades": trades}}
+            return [r[6] for r in compare(period)["ledger"] if r[3] == 0]
+
+        winning_sibling = replay_paths(.012)
+        losing_sibling = replay_paths(-.015)
+        self.assertTrue(any(weights[2] > 1 for weights in losing_sibling))
+        self.assertEqual(winning_sibling, losing_sibling)
+
     def test_parallel_stage_paths_do_not_double_book(self):
         data = {"A": [(100, 102, 100, 101, 2)] * 100}
         events = [(t, "A") for t in range(100)]

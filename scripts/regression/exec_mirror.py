@@ -154,6 +154,24 @@ def every_set_opens():
     return ok, f"parts {n}, orders {orders}, volume by open lanes {q}, own stops {stops}, control orders {ids} each of its part's quantity {covered}; book {book} = venue {held}; offered again {again}"
 
 
+@check("strict-budget-applies-per-open-end-lane")
+def strict_end_budget():
+    def run():
+        venue = HedgeVenue()
+        p, sets = _pulse(venue, (1, 3))
+        p.strict_size_cap = True
+        p.size_max = 2.5
+        budget = p.strict_entry_budget()
+        _enter(p)
+        parts = {part.set_id: part.qty for part in p.open.values()}
+        notionals = [parts.get(st.id, 0.0) * venue.px for st in sets]
+        return budget, notionals, len(venue.markets())
+    budget, notionals, opened = _isolated(run)
+    one, three = notionals
+    ok = opened == 2 and 0 < one <= budget and 3 * one <= three + 1e-9 and three <= 3 * budget + 1e-9
+    return ok, f"strict budget {budget}, one and three lane notionals {notionals}, venue orders {opened}"
+
+
 @check("closing-one-part-leaves-the-others-their-quantity-and-stops")
 def closing_one():
     def run():
@@ -353,6 +371,31 @@ def causal():
                 late += was != (k in el.admitted(e, c, turned, lane, floor))
     ok = len(lanes) == 150 and len(set(lanes)) == 150 and diff == 0 and late == 0 and seen > 100 and not el.config_of({"windows": [5]}) and not el.config_of(None)
     return ok, f"{len(lanes)} lanes, {seen} open: kernel and Python differ on {diff} streams; decisions moved by later results {late}; off without the key"
+
+
+@check("batch-end-replay-matches-live-prefix-queries")
+def end_batch_parity():
+    from bisect import bisect_left
+    rng = random.Random(811)
+    lanes = el.config_of({"enabled": True, "windows": list(range(1, 7)),
+                          "pause": list(range(1, 6)), "next": list(range(1, 6))})
+    checked = 0
+    for size in (0, 1, 31, 120, 450):
+        closes = sorted(rng.randrange(900) for _ in range(size))
+        entries = [close - rng.randrange(0, 90) for close in closes]
+        nets = [rng.choice((-.003, -.001, 0., .001, .003)) for _ in closes]
+        queries = sorted([*entries, *closes, -100, 1_000])
+        for floor in (1., 1.132):
+            batch = el.replay_lanes(entries, closes, nets, queries, lanes, floor)
+            expected = {lane: [] for lane in lanes}
+            for index, when in enumerate(queries):
+                end = bisect_left(closes, when)
+                for lane in el.open_lanes(entries[:end], closes[:end], nets[:end], lanes, floor):
+                    expected[lane].append(index)
+            if batch != expected:
+                return False, f"batch differed on size {size} at PF {floor}"
+            checked += len(queries)
+    return True, f"{checked} close-prefix queries across {len(lanes)} independent lanes, including tied clocks"
 
 
 @check("a-sets-lanes-ignore-every-other-set")

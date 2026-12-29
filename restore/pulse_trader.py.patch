@@ -405,9 +405,7 @@
 +    return 45.0 if "cooling" in low else 12.0
 +
 +
-@@ -213,0 +570,32 @@
-+
-+
+@@ -215,0 +572,32 @@
 +def filled_qty(data: Any, requested: float) -> float:
 +    """Quantity an order actually filled. executedQty is the filled amount; a partial fill is smaller than the request.
 +    Before any fill is reported, the order's own quantity stands in, then the requested quantity."""
@@ -438,6 +436,8 @@
 +    except (TypeError, ValueError):
 +        return 0.0
 +    return v if math.isfinite(v) and v >= 0 else 0.0
++
++
 @@ -254 +642,5 @@
 -    """BingX rejects quantity + closePosition together. Never mix them."""
 +    """BingX trigger-market protection requires quantity even with closePosition.
@@ -726,8 +726,7 @@
 +        self._fee_config_dirty = False
 @@ -679,0 +1311 @@
 +        self.hours = hour_live.HourLive(os.path.join(DIR, f"hours-{CONN_SHORT}"), self._hour_fetch)
-@@ -680,0 +1313,73 @@
-+
+@@ -681,0 +1314,73 @@
 +    def active_fee_contracts(self) -> Dict[str, Any]:
 +        """Only selected symbols contribute to the shared paper-cost budget."""
 +        return {s: self.contracts.get(s) for s in SYMBOLS}
@@ -800,6 +799,7 @@
 +        except Exception:
 +            pass
 +        return {**data, "executedQty": None, "avgPrice": None, "fillUnconfirmed": True}
++
 @@ -707,0 +1413,40 @@
 +    def target_leverage(self, mx: int, symbol: str = "") -> int:
 +        """The leverage a contract runs at. Max leverage on: its exchange max. Off: the pulse leverage, capped by the
@@ -943,10 +943,10 @@
 +        if self.leaves_symbol_alone(symbol):
 +            return applied
 +        want = tgt
-@@ -783,0 +1602,3 @@
-+                    return applied or want
+@@ -784,0 +1603,3 @@
 +                if r.get("code") == 101201:                           # the position held is too large for any change: 20 of these in 8 minutes ban the leverage path of the whole account
 +                    rests[symbol] = time.time() + LEVERAGE_REST_S
++                    return applied or want
 @@ -792 +1613 @@
 -                    want = mx
 +                    want = self.target_leverage(mx, symbol)
@@ -1037,8 +1037,7 @@
 +        # (exchange min-lot floor excepted) — catches corrupt sizing upstream.
 +        if q * px > max(self.sized_notional() * 2.0, floor_n * 1.08):
 +            return 0.0
-@@ -937,0 +1823,13 @@
-+
+@@ -938,0 +1824,13 @@
 +    def rounds_release(self, pos: Optional["Position"]) -> None:
 +        """A position that leaves the book with no close record (the venue no longer holds it, a stale local row) leaves its Block-round blocks without a
 +        result: a block must never wait for a position that will not close, or its group's procedure would stand still for good."""
@@ -1051,6 +1050,7 @@
 +            rb.save()
 +        except Exception:
 +            rb.error = "Block rounds release failed; raises disabled"
++
 @@ -941,2 +1839,5 @@
 -        self.owned_syms.discard(sym)
 -        self.open.pop(sym, None)
@@ -1188,10 +1188,26 @@
 +            idx = int(rest[8:12])
 +        elif len(rest) >= 11 and rest[8:11].isdigit():
 +            idx = int(rest[8:11])          # an id written before the index had four digits
-@@ -1079,3 +2043,10 @@
+@@ -1079,19 +2043,60 @@
 -        st_obj = self.sets.get_idx(idx) if idx >= 0 and hasattr(self, "sets") else None
 -        if st_obj is not None:
 -            pack_ok = str(getattr(st_obj, "pack", "")) == str(pack)
+-            try:
+-                sl_ok = abs(float(st_obj.sl_ratio) - float(sl)) < 0.15
+-            except Exception:
+-                sl_ok = False
+-            if pack_ok and sl_ok:
+-                return {
+-                    "kind": kind,
+-                    "pack": st_obj.pack,
+-                    "sl": st_obj.sl_ratio,
+-                    "trail": st_obj.trail_key,
+-                    "step": st_obj.step,
+-                    "idx": st_obj.idx,
+-                    "set_id": st_obj.id,
+-                }
+-        from set_engine import make_set_id
+-        return {"kind": kind, "pack": pack, "sl": sl, "trail": tr, "step": step, "idx": idx, "set_id": make_set_id(pack, sl, tr, step)}
 +
 +        lane = "neg" if rest[12:13] == CID_NEG_MARK and len(rest) >= 13 and (extra_pack or rest[8:12].isdigit()) else "pos"
 +        # the direction of a split Set rides in the nonce (extra packs carry it in their digest of the whole id); anything else is a combined Set
@@ -1202,8 +1218,7 @@
 +                    "idx": st_obj.idx, "set_id": st_obj.id, "lane": lane}
 +
 +        def _agrees(st_obj: Any) -> bool:
-@@ -1083 +2054,21 @@
--                sl_ok = abs(float(st_obj.sl_ratio) - float(sl)) < 0.15
++            try:
 +                if extra_pack:
 +                    signature = rest[13:23].lower() if len(rest) >= 27 else ""
 +                    if not signature:
@@ -1225,20 +1240,7 @@
 +                if (st_obj.kind == "exit") != is_exit:
 +                    return False
 +                return step == int(st_obj.step) and abs(float(st_obj.sl_ratio) - float(sl)) < 0.15
-@@ -1085,13 +2076,27 @@
--                sl_ok = False
--            if pack_ok and sl_ok:
--                return {
--                    "kind": kind,
--                    "pack": st_obj.pack,
--                    "sl": st_obj.sl_ratio,
--                    "trail": st_obj.trail_key,
--                    "step": st_obj.step,
--                    "idx": st_obj.idx,
--                    "set_id": st_obj.id,
--                }
--        from set_engine import make_set_id
--        return {"kind": kind, "pack": pack, "sl": sl, "trail": tr, "step": step, "idx": idx, "set_id": make_set_id(pack, sl, tr, step)}
++            except Exception:
 +                return False
 +
 +        sets_obj = getattr(self, "sets", None)
@@ -1355,8 +1357,7 @@
 +        elif self.equity >= EQ_MIN and self.dd_base() > 0 and (
 +            self.dd_halt <= 0 or self.dd_now() < self.dd_halt * 0.6
 +        ):
-@@ -1166,0 +2250,67 @@
-+
+@@ -1167,0 +2251,67 @@
 +    def check_transfer(self, wallet: float, now: float) -> float:
 +        """Money moved into or out of the account is not a trading result (owner 2026-11-04: "on each session money got transferred"). The wallet balance changes by realized
 +        PnL, fees and funding (all in the venue's income feed) and by transfers (not in it); a change the income feed does not explain, seen twice in a row (the feed can lag a
@@ -1423,6 +1424,7 @@
 +        if base <= 0 or not (self.equity and self.equity > 0):
 +            return 0.0
 +        return (base - self.equity) / base
++
 @@ -1182 +2332 @@
 -                self.last_px[s] = max(float(self.last_px.get(s) or 0), float(px))
 +                self.last_px[s] = float(px)              # the newest trade: a kept maximum pushed every short stop above the highest price of the last minutes
@@ -1556,11 +1558,11 @@
 @@ -1759,0 +2998,2 @@
 +        self._oo_cache.pop("*", None)   # controls placed in the last seconds must be visible to this sweep
 +        self._oo_cache.pop(symbol, None)
-@@ -1761,0 +3002,4 @@
-+                continue
+@@ -1762,0 +3003,4 @@
 +            if side and str(o.get("positionSide") or "").upper() != side.upper():
 +                continue
 +            if part is not None and not self.order_of_part(o, part):
++                continue
 @@ -1770 +3014,3 @@
 -        """(sl, tp, sl_lo, sl_hi) fractions clamped to optimal security ranges."""
 +        """(sl, tp, sl_lo, sl_hi) fractions clamped to optimal security ranges. A Set fill keeps its grid SL and TP."""
@@ -1783,8 +1785,10 @@
 @@ -1991 +3406 @@
 -                        if not live:
 +                        if not live or not self._oid_in_book(live, pos.symbol) or not self.order_of_part(o, pos) or not self.control_covers_quantity(pos, o):
-@@ -1993 +3408,14 @@
+@@ -1993,3 +3408,14 @@
 -                        if is_sl and (typ in SL_TYPES or self._cid_kind(o) in ("s", "u")):
+-                            return live
+-                        if (not is_sl) and (typ in TP_TYPES or self._cid_kind(o) in ("t", "v")):
 +                        matching = (typ in SL_TYPES or self._cid_kind(o) in ("s", "u")) if is_sl else (typ in TP_TYPES or self._cid_kind(o) in ("t", "v"))
 +                        if matching:
 +                            try:
@@ -1799,9 +1803,7 @@
 +                                pos.sec_sl = actual
 +                            else:
 +                                pos.sec_tp = actual
-@@ -1995,3 +3423,9 @@
--                        if (not is_sl) and (typ in TP_TYPES or self._cid_kind(o) in ("t", "v")):
--                            return live
+@@ -1997 +3423,9 @@
 -                    continue
 +                    # A matching symbol/side is not proof of ownership. Never
 +                    # adopt another system's control as protection for our lot.
@@ -1914,9 +1916,9 @@
 +        full, at = self.__dict__.get("ctrl_cap", (0, 0.0))
 +        if full > 0 and time.time() - at < ENTRY_CAP_KNOWN_S and self._order_est >= full and (self.list_orders() is None or self._order_est >= full):
 +            return True                                   # still as many as at the refusal: another entry would only pay its fees twice
-@@ -2057,2 +3555,0 @@
--            return True
+@@ -2058,2 +3556,0 @@
 -        if self._order_est_known and int(getattr(self, "_order_est", 0) or 0) >= 196:
+-            return True
 @@ -2074,0 +3572 @@
 +        next((p for p in list(self.open.values()) if self.release_target(p)), None)           # one a pass
 @@ -2078 +3576,8 @@
@@ -1943,23 +1945,22 @@
 +        was_pending = bool(pos.control_pending)
 +        if self.reconcile_control_requests(pos) or was_pending:
 +            return
-@@ -2127,3 +3636,5 @@
+@@ -2127 +3636,2 @@
 -        if time.time() < self.ctrl_skip.get(pos.symbol, 0) and pos.sl_oid and pos.tp_oid:
--            return
--        want_sl, want_tp, _, _ = self.desired_sl_tp(pos)
 +        with_tp = self.wants_tp(pos)
 +        if time.time() < self.ctrl_skip.get(self.control_slot(pos), 0) and pos.sl_oid and (pos.tp_oid or not with_tp):
-+            return
+@@ -2129 +3639,2 @@
+-        want_sl, want_tp, _, _ = self.desired_sl_tp(pos)
 +        _, _, want_sl, want_tp = self.desired_sl_tp(pos)
 +        pos.sec_sl, pos.sec_tp = want_sl, want_tp
-@@ -2133 +3644,2 @@
+@@ -2133,3 +3644 @@
 -            b["closePosition"] = "true"
-+            if not self.quantity_controls_only():
-+                b["closePosition"] = "true"
-@@ -2135,3 +3647,7 @@
+-            b["clientOrderID"] = self.cid(ch, pos=pos)
 -            if "closePosition" in b:
--                b["closePosition"] = "true"
++            if not self.quantity_controls_only():
+@@ -2137 +3646,8 @@
 -        r = self.api.batch_place([sl_b, tp_b])
++            b["clientOrderID"] = self.cid(ch, pos=pos)
 +        bodies = {"sl": sl_b, "tp": tp_b} if with_tp else {"sl": sl_b}
 +        if not self.begin_control_requests(pos, bodies):
 +            return
@@ -2077,11 +2078,8 @@
 +            # Do not turn a cached quantity order into close-all evidence while
 +            # openOrders is unavailable. Keep previous coverage/provenance.
 +            self.ctrl_skip[f"sync:{self.control_slot(pos)}"] = time.time() + 12.0
-@@ -2213,0 +3778,3 @@
-+        def close_all(o: Dict[str, Any]) -> bool:
-+            return str(o.get("closePosition")).lower() in ("true", "1")
-+
-@@ -2215,28 +3782,15 @@
+@@ -2214,8 +3778,2 @@
+-        def qty_ok(o: Dict[str, Any]) -> bool:
 -            try:
 -                q = float(o.get("origQty") or o.get("quantity") or 0)
 -            except Exception:
@@ -2089,7 +2087,9 @@
 -            if q <= 0:
 -                return True
 -            return q + 1e-12 >= pos.qty * 0.95
--
++        def close_all(o: Dict[str, Any]) -> bool:
++            return str(o.get("closePosition")).lower() in ("true", "1")
+@@ -2223,25 +3781,2 @@
 -        stale = [o for o in sls + tps if not qty_ok(o)]
 -        for extra in stale:
 -            self.cancel_order(pos.symbol, str(extra.get("orderId")), self.order_cid(extra))
@@ -2110,27 +2110,14 @@
 -                oid = real_oid(rows[0].get("orderId") or rows[0].get("orderID"))
 -                if oid:
 -                    setattr(pos, attr_oid, oid)
-+            return self.control_covers_quantity(pos, o)
-+
-+        can_replace = now >= pos.ctrl_sync_after and now >= float(self.ctrl_skip.get(f"sync:{self.control_slot(pos)}", 0) or 0)
-+        previous_full, previous_undercovered = pos.close_position, pos.ctrl_undercovered
-+
-+        def refresh(is_sl: bool, rows: List[Dict[str, Any]], want: float):
-+            old = real_oid(pos.sl_oid or pos.sec_sl_oid) if is_sl else real_oid(pos.tp_oid or pos.sec_tp_oid)
-+            price = (pos.sec_sl or pos.sl) if is_sl else (pos.sec_tp or pos.tp)
-+            valid = [o for o in rows if real_oid(o.get("orderId") or o.get("orderID"))]
-+            valid.sort(key=lambda o: (not qty_ok(o), str(o.get("orderId") or o.get("orderID")) != old, not close_all(o)))
-+            selected = valid[0] if valid else None
-+            covered = bool(old) and not previous_undercovered
-+            full = bool(previous_full)
-+            if selected:
-+                old = real_oid(selected.get("orderId") or selected.get("orderID"))
-@@ -2244,61 +3798,51 @@
+-                try:
 -                    setattr(pos, attr_px, float(rows[0].get("stopPrice") or getattr(pos, attr_px)))
 -                except Exception:
 -                    pass
 -            # keep in-memory oid when REST lag returns empty
--
++        def qty_ok(o: Dict[str, Any]) -> bool:
++            return self.control_covers_quantity(pos, o)
+@@ -2249,17 +3784,2 @@
 -        _bind(ord_sls, "sl_oid", "sl")
 -        _bind(ord_tps, "tp_oid", "tp")
 -        _bind(sec_sls, "sec_sl_oid", "sec_sl")
@@ -2148,7 +2135,9 @@
 -        now = time.time()
 -        last_sync = float(self.ctrl_skip.get(f"sync:{pos.symbol}", 0) or 0)
 -        can_replace = now >= last_sync
--
++        can_replace = now >= pos.ctrl_sync_after and now >= float(self.ctrl_skip.get(f"sync:{self.control_slot(pos)}", 0) or 0)
++        previous_full, previous_undercovered = pos.close_position, pos.ctrl_undercovered
+@@ -2267,26 +3787,58 @@
 -        def _place_side(is_sl: bool, have_oid: str, have_px: float, want: float, live_have: bool, live_rows: List[Dict[str, Any]]) -> str:
 -            have_oid = real_oid(have_oid)
 -            mark = float(self.px.get(pos.symbol) or 0)
@@ -2175,18 +2164,17 @@
 -            if oid:
 -                self.ctrl_skip[f"sync:{pos.symbol}"] = now + 30.0
 -            return oid or have_oid
--
--        pos.sl_oid = pos.sec_sl_oid = _place_side(True, pos.sl_oid or pos.sec_sl_oid, pos.sl, want_sl, bool(sls), sls)
--        if pos.sl_oid:
--            pos.sl = want_sl if not pos.sl or not self.sl_legal(pos, pos.sl) else pos.sl
--        pos.tp_oid = pos.sec_tp_oid = _place_side(False, pos.tp_oid or pos.sec_tp_oid, pos.tp, want_tp, bool(tps), tps)
--        if pos.tp_oid:
--            pos.tp = want_tp if not pos.tp or not self.tp_legal(pos, pos.tp) else pos.tp
--        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
--        pos.ctrl_verified = bool(sls and tps)
--        pos.ctrl_qty = pos.qty
--        pos.overall = bool((real_oid(pos.sl_oid) and real_oid(pos.tp_oid)) or (real_oid(pos.sec_sl_oid) and real_oid(pos.sec_tp_oid)))
--        pos.close_position = True
++        def refresh(is_sl: bool, rows: List[Dict[str, Any]], want: float):
++            old = real_oid(pos.sl_oid or pos.sec_sl_oid) if is_sl else real_oid(pos.tp_oid or pos.sec_tp_oid)
++            price = (pos.sec_sl or pos.sl) if is_sl else (pos.sec_tp or pos.tp)
++            valid = [o for o in rows if real_oid(o.get("orderId") or o.get("orderID"))]
++            valid.sort(key=lambda o: (not qty_ok(o), str(o.get("orderId") or o.get("orderID")) != old, not close_all(o)))
++            selected = valid[0] if valid else None
++            covered = bool(old) and not previous_undercovered
++            full = bool(previous_full)
++            if selected:
++                old = real_oid(selected.get("orderId") or selected.get("orderID"))
++                try:
 +                    price = float(selected.get("stopPrice") or price)
 +                except (TypeError, ValueError):
 +                    price = 0.0
@@ -2234,7 +2222,18 @@
 +        pos.ctrl_qty = pos.qty if pos.controls_ok else 0.0
 +        pos.overall = pos.controls_ok
 +        pos.close_position = sl[4] and tp[4]
-+
+@@ -2294,11 +3846,3 @@
+-        pos.sl_oid = pos.sec_sl_oid = _place_side(True, pos.sl_oid or pos.sec_sl_oid, pos.sl, want_sl, bool(sls), sls)
+-        if pos.sl_oid:
+-            pos.sl = want_sl if not pos.sl or not self.sl_legal(pos, pos.sl) else pos.sl
+-        pos.tp_oid = pos.sec_tp_oid = _place_side(False, pos.tp_oid or pos.sec_tp_oid, pos.tp, want_tp, bool(tps), tps)
+-        if pos.tp_oid:
+-            pos.tp = want_tp if not pos.tp or not self.tp_legal(pos, pos.tp) else pos.tp
+-        pos.controls_ok = bool(real_oid(pos.sl_oid) and real_oid(pos.tp_oid))
+-        pos.ctrl_verified = bool(sls and tps)
+-        pos.ctrl_qty = pos.qty
+-        pos.overall = bool((real_oid(pos.sl_oid) and real_oid(pos.tp_oid)) or (real_oid(pos.sec_sl_oid) and real_oid(pos.sec_tp_oid)))
+-        pos.close_position = True
 +    def quantity_controls_only(self) -> bool:
 +        """Isolated runtimes must never close the venue's aggregate position."""
 +        return self.exec_stage_enabled() or getattr(self, "overlay", {}).get("ownedQuantityControls") is True
@@ -2590,10 +2589,9 @@
 +            # Base gate on: an entry opens only under a Set that is valid on its lane (pick_any). A pack with a valid Set that is
 +            # not on a lane (pack_open true) takes no entry either: the no-Set fallback in place() must never run under the gate.
 +            return "set-gate"
-@@ -2456,3 +4212,247 @@
+@@ -2456,2 +4212,172 @@
 -    def place(self, sym: str, direction: int, reason: str, conf: float) -> None:
 -        if self.entries_blocked():
--            return
 +    def _scope_pick(self, pack: str) -> Tuple[Any, str]:
 +        chosen, _lane, blocked = self._scope_choice(pack)
 +        return chosen, blocked
@@ -2766,11 +2764,12 @@
 +        now = time.monotonic()
 +        want = [s for s in dict.fromkeys(symbols) if s not in books or now - books[s][0] > BOOK_FRESH_S]
 +        if not symbols or symbols[0] not in want or len(symbols) < 2 or not hasattr(self.__dict__.get("api"), "gather_public"):
-+            return
+@@ -2459 +4385,3 @@
+-        if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
 +        try:
 +            rows = self.api.gather_public([("/openApi/swap/v2/quote/ticker", {"symbol": s}) for s in want[:12]], timeout=1.5)
 +        except Exception:
-+            return
+@@ -2460,0 +4389,72 @@
 +        for _, extra, r in rows:
 +            data = r.get("data") if isinstance(r, dict) else None
 +            row = data[0] if isinstance(data, list) and data else data
@@ -2841,8 +2840,7 @@
 +        """exec_set (execAllSets): the Exec Set this order mirrors. It was decided before live, so nothing evaluates it again here."""
 +        if self.entries_blocked() or self.account_blocks():
 +            return self.no_entry(sym, direction, exec_set, "entries blocked")
-@@ -2460 +4460 @@
--            return
++        if self.halted or os.path.exists(STOP_PATH) or os.path.exists(PAUSE_PATH) or os.path.exists(STOP_ALL):
 +            return self.no_entry(sym, direction, exec_set, "halted or paused")
 @@ -2462 +4462 @@
 -            return
@@ -2850,14 +2848,13 @@
 @@ -2464 +4464 @@
 -            return
 +            return self.no_entry(sym, direction, exec_set, "no margin")
-@@ -2467,4 +4467,8 @@
+@@ -2467,3 +4467,2 @@
 -        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or sym in self.open:
 -            return
 -        if time.time() < self.cooldown.get(sym, 0):
--            return
 +        side = "LONG" if direction > 0 else "SHORT"
 +        if (MAX_OPEN > 0 and len(self.open) >= MAX_OPEN) or self.occupying(sym, side, set_id=exec_set):
-+            return
+@@ -2470,0 +4470,5 @@
 +        if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
 +               for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
 +            return self.no_entry(sym, direction, exec_set, "order unconfirmed")   # reconcile an uncertain Relate order before another admission
@@ -2893,7 +2890,7 @@
 -            return
 -        side = "LONG" if direction > 0 else "SHORT"
 +            return self.no_entry(sym, direction, exec_set, "no margin")
-@@ -2499,7 +4509,50 @@
+@@ -2499,7 +4509,53 @@
 -        chosen = None
 -        try:
 -            chosen = self.sets.pick_any(pack)
@@ -2936,6 +2933,9 @@
 +                        exec_axis_vol = float(verdict["vol"])
 +        else:
 +            chosen, chosen_lane, blocked_by = self._scope_choice(pack, direction, symbol=sym)
++        # A mirrored bundle has the size allowance of its constituent orders.
++        # Axis sizing of a single, non-mirrored entry still has one allowance.
++        entry_units = exec_axis_vol if exec_set else 1.0
 +        rel_mult, rel_why = 1.0, []
 +        rounds_mult, rounds_why, rounds_keys = 1.0, [], None
 +        if chosen is None and blocked_by:
@@ -2951,7 +2951,7 @@
 +            return
 +        if self.exec_stage_enabled() and not exec_lane_id:
 +            return
-@@ -2507,5 +4560,3 @@
+@@ -2507,5 +4563,3 @@
 -        trail_st = None
 -        try:
 -            trail_st = self.sets.pick_trail(pack)
@@ -2960,14 +2960,14 @@
 +        trail_set_id = ""
 +        trail_idx = -1
 +        lane = ""
-@@ -2512,0 +4564,6 @@
+@@ -2512,0 +4567,6 @@
 +            try:
 +                lane = chosen_lane or self.sets.lane_of(chosen) or "pos"
 +            except Exception:
 +                lane = "pos"
 +            # a Set position trails exactly as its own Set was replayed: a base Set never trails, a trailing Set uses its
 +            # own arm and give. The independent trailing pick never reaches a Set position.
-@@ -2516 +4573,6 @@
+@@ -2516 +4576,6 @@
 -            trail_key, trail_arm, trail_give = chosen.trail_key or "0.3:0.1", chosen.trail_arm, chosen.trail_give
 +            if getattr(chosen, "kind", "base") == "trail":
 +                trail_key, trail_arm, trail_give = chosen.trail_key, chosen.trail_arm, chosen.trail_give
@@ -2975,7 +2975,7 @@
 +                trail_idx = set_idx
 +            else:
 +                trail_key, trail_arm, trail_give = "", 0.0, 0.0
-@@ -2521,7 +4583,118 @@
+@@ -2521,7 +4586,117 @@
 -        trail_set_id = ""
 -        trail_idx = -1
 -        if trail_st:
@@ -3031,10 +3031,9 @@
 +                        notional = qty * px
 +                        margin = notional / max(1, lev)
 +            if abs(vm - 1.0) > 1e-9:
-+                orders = exec_axis_vol if exec_set else 1.0          # every open lane is an order of its own: the ceilings of one order hold for each, the margin for all
-+                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * orders, self.max_book_notional() * orders, self.avail_notional(c))
++                cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * entry_units, self.max_book_notional() * entry_units, self.avail_notional(c))
 +                if strict_budget is not None:
-+                    cap_n = min(cap_n, strict_budget * orders)
++                    cap_n = min(cap_n, strict_budget * entry_units)
 +                q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
 +                if q2 <= 0:
 +                    return self.no_entry(sym, direction, exec_set, "under the venue minimum")
@@ -3098,12 +3097,12 @@
 +                rounds_why = []
 +        # cap_order_qty permits a venue-minimum tolerance for legacy overlays;
 +        # a strict parent budget must also hold after every scaling path.
-+        if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
++        if strict_budget is not None and (strict_budget <= 0 or qty * px > strict_budget * entry_units * max(1.0, rel_mult) * max(1.0, rounds_mult) + 1e-9):
 +            return self.no_entry(sym, direction, exec_set, "over the budget")
 +        cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
-@@ -2528,0 +4702 @@
+@@ -2528,0 +4704 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -2534,0 +4709,54 @@
+@@ -2534,0 +4711,54 @@
 +        try:
 +            sl_check = float(self.sets.lane_fracs(chosen)[0]) if chosen else float(sl_pct_a)
 +        except Exception:
@@ -3158,12 +3157,12 @@
 +            self.cooldown[sym] = time.time() + (20.0 if hour_live.is_hour(exec_set) else THIN_BOOK_REST_S)      # an hour position is asked again while its entry window lasts, the book may fill up
 +            log(f"SKIP {sym} thin book: {book_why}", every=20.0, key=f"thin:{sym}")
 +            return self.no_entry(sym, direction, exec_set, "thin book")
-@@ -2539,0 +4768,4 @@
+@@ -2539,0 +4770,4 @@
 +            if relate_receipt:
 +                r_sl, r_tp = self.sets.lane_fracs(chosen)
 +                relate.reserve(order_cid, relate_receipt, relate_origin_qty,
 +                    {"sl": r_sl, "tp": r_tp, "setId": set_id, "lane": lane})
-@@ -2551 +4783,18 @@
+@@ -2551 +4785,18 @@
 -        r = self.api.post("/openApi/swap/v2/trade/order", _entry_body(qty, cid))
 +        def submit_entry(order_qty, order_cid):
 +            if exec_lane_id:
@@ -3183,14 +3182,14 @@
 +        if hasattr(self.api, "together") and not self.api.reserve(margin, float(self.available or 0) * 0.95):
 +            return self.no_entry(sym, direction, exec_set, "no margin")                      # the orders of its group still under way hold the rest of the margin: asked again on the next pass
 +        r = submit_entry(qty, cid)
-@@ -2557 +4806,2 @@
+@@ -2557 +4808,2 @@
 -                r = self.api.post("/openApi/swap/v2/trade/order", _entry_body(qty, self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)))
 +                cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
 +                r = submit_entry(qty, cid)
-@@ -2559,0 +4810,2 @@
+@@ -2559,0 +4812,2 @@
 +            if relate_receipt and never_sent(r):
 +                relate.release(cid)   # definite refusal; an unknown transport outcome stays reserved
-@@ -2567,10 +4819,25 @@
+@@ -2567,20 +4821,23 @@
 -                for lev_side in ("LONG", "SHORT"):
 -                    self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": sym, "side": lev_side, "leverage": cap})
 -                self.lev_map[sym] = cap
@@ -3201,6 +3200,16 @@
 -                )
 -                self.did_io = True
 -                msg = str(r.get("msg") or "")
+-            m2 = re.search(r"minimum order amount is\s+([\d.]+)", msg, re.I)
+-            if m2 and not self.ok(r):
+-                need = float(m2.group(1))
+-                c.min_qty = max(float(c.min_qty or 0), need)
+-                qty = self.round_qty_up(c, need)
+-                if qty > 0:
+-                    r = self.api.post(
+-                        "/openApi/swap/v2/trade/order",
+-                        _entry_body(qty, self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)),
+-                    )
 +                lev = self.leverage_for(c)
 +                margin = notional / max(1, lev)
 +                # The corrected venue leverage can need substantially more
@@ -3224,19 +3233,9 @@
 +                if margin <= float(self.available or 0) * 0.95:
 +                    cid = self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx, lane=lane)
 +                    r = submit_entry(qty, cid)
-+                    self.did_io = True
-+                    msg = str(r.get("msg") or "")
-@@ -2579,10 +4846,22 @@
--                need = float(m2.group(1))
--                c.min_qty = max(float(c.min_qty or 0), need)
--                qty = self.round_qty_up(c, need)
--                if qty > 0:
--                    r = self.api.post(
--                        "/openApi/swap/v2/trade/order",
--                        _entry_body(qty, self.cid("o", set_id=set_id, pack=pack, set_idx=set_idx)),
--                    )
--                    self.did_io = True
--                    msg = str(r.get("msg") or "")
+@@ -2588,0 +4846,24 @@
++            m2 = re.search(r"minimum order amount is\s+([\d.]+)", msg, re.I)
++            if m2 and not self.ok(r):
 +                try:
 +                    need = float(m2.group(1))
 +                except (TypeError, ValueError, OverflowError):
@@ -3259,27 +3258,27 @@
 +                        r = submit_entry(qty, cid)
 +                        self.did_io = True
 +                        msg = str(r.get("msg") or "")
-@@ -2589,0 +4869,2 @@
+@@ -2589,0 +4871,2 @@
 +                if relate_receipt and never_sent(r):
 +                    relate.release(cid)
-@@ -2593 +4874 @@
+@@ -2593 +4876 @@
 -                self.cooldown[sym] = time.time() + (45.0 if "cooling" in low else 12.0)
 +                self.cooldown[sym] = time.time() + entry_fail_cooldown_s(low)
-@@ -2599,0 +4881,5 @@
+@@ -2599,0 +4883,5 @@
 +                if not never_sent(r):
 +                    # transport failure: the order may have filled. Adopt the position if it shows up.
 +                    if not hasattr(self, "unknown_entry"):
 +                        self.unknown_entry = {}
 +                    self.unknown_entry[f"{sym}:{side}"] = time.time()
-@@ -2602 +4888 @@
+@@ -2602 +4890 @@
 -                    return
 +                    return self.no_entry(sym, direction, exec_set, "venue refused for a moment")
-@@ -2606 +4892 @@
+@@ -2606 +4894 @@
 -                return
 +                return self.no_entry(sym, direction, exec_set, "venue refused")
-@@ -2607,0 +4894 @@
+@@ -2607,0 +4896 @@
 +        data = self.confirmed_order(data, sym, cid)
-@@ -2610 +4897,7 @@
+@@ -2610 +4899,7 @@
 -        filled = float(data.get("quantity") or data.get("origQty") or qty) or qty
 +        filled = filled_qty(data, qty)
 +        if data.get("fillUnconfirmed") or not math.isfinite(avg) or avg <= 0 or not math.isfinite(filled) or filled <= 0:
@@ -3288,9 +3287,9 @@
 +            self.__dict__.setdefault("unknown_entry", {})[f"{sym}:{side}"] = time.time()
 +            self.last_error = "entry fill unconfirmed; awaiting venue reconciliation"
 +            return self.no_entry(sym, direction, exec_set, "fill unconfirmed")
-@@ -2630,0 +4924 @@
+@@ -2630,0 +4926 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -2645,4 +4939,5 @@
+@@ -2645,4 +4941,5 @@
 -        if chosen and getattr(chosen, "step", 0):
 -            tp_pct = max(self.tp_min, min(self.tp_max, chosen.tp_pct))
 -            sl_pct = max(self.sl_min, min(self.sl_max, tp_pct * sl_ratio))
@@ -3300,10 +3299,10 @@
 +            # base and trailing Sets alike; no overlay clamp applies
 +            sl_pct, tp_pct = self.sets.lane_fracs(chosen)
 +            src = f"step{chosen.step}xcost" if getattr(chosen, "step", 0) else "trailset"
-@@ -2651 +4946 @@
+@@ -2651 +4948 @@
 -        if self.exits.enabled and self.exits.ignore_tp:
 +        if self.exits.enabled and self.exits.ignore_tp and not chosen:
-@@ -2661,2 +4956,7 @@
+@@ -2661,2 +4958,7 @@
 -            set_id=set_id, set_idx=set_idx, trail_set_id=trail_set_id, trail_idx=trail_idx, pack=pack, client_id=cid, ours=True,
 -            overall=True, close_position=True, ind_kind=ind_kind,
 +            set_id=set_id, set_idx=set_idx, trail_set_id=trail_set_id, trail_idx=trail_idx, pack=pack, client_id=cid, ours=True, lane=lane,
@@ -3313,7 +3312,7 @@
 +            relate_origin_qty=relate_origin_qty if relate_receipt else 0.0,
 +            rel_mult=float(rel_mult), rel_why="+".join(rel_why),
 +            rounds_mult=float(rounds_mult), rounds_why="+".join(rounds_why),
-@@ -2663,0 +4964,18 @@
+@@ -2663,0 +4966,18 @@
 +        if rounds_keys is not None and getattr(self, "rounds", None) is not None:
 +            try:
 +                self.rounds.opened(cid, rounds_keys, rounds_mult)      # the position joins the newest block of each of its procedures
@@ -3332,16 +3331,16 @@
 +        pos.fee_source = ("reported-fee" if source == "reported-fee" else
 +                          "configured-estimate" if source == "configured-estimate" else "exchange-rate-estimate")
 +        pos.entry_slippage = adverse_slippage(px, avg, order_side)
-@@ -2669 +4987 @@
+@@ -2669 +4989 @@
 -        self.open[sym] = pos
 +        self.track_position(pos)
-@@ -2671 +4989,4 @@
+@@ -2671 +4991,4 @@
 -        self.save_open_book()
 +        if self.save_open_book():
 +            self.clear_exec_intent(cid)
 +            if relate_receipt:
 +                relate.release(cid)
-@@ -2673,0 +4995,8 @@
+@@ -2673,0 +4997,8 @@
 +        slip = abs(avg - px) / px if px > 0 else 0.0
 +        slip_limit = self.entry_slip_limit(sl_pct)
 +        if slip > slip_limit:
@@ -3350,17 +3349,17 @@
 +            log(f"BADFILL {sym} {side} fill={avg} ref={px} slip={slip * 100:.2f}% limit={slip_limit * 100:.2f}%")
 +            self.close_pos(pos, avg, "bad-fill")      # a skip-eval close bans the symbol, closed or not
 +            return self.no_entry(sym, direction, exec_set, "bad fill")
-@@ -2675 +5004 @@
+@@ -2675 +5006 @@
 -        self.fees_est += filled * avg * 0.0005
 +        self.fees_est += fee
-@@ -2680,2 +5009 @@
+@@ -2680,2 +5011 @@
 -            if real_oid(pos.sl_oid) and real_oid(pos.tp_oid):
 -                self._order_est = int(getattr(self, "_order_est", 0) or 0) + 2
 +            self._order_est = int(getattr(self, "_order_est", 0) or 0) + bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
-@@ -2687 +5015 @@
+@@ -2687 +5017 @@
 -                return
 +                return self.no_entry(sym, direction, exec_set, "no stop at the venue")
-@@ -2689,5 +5017,6 @@
+@@ -2689,5 +5019,6 @@
 -        self.block.register_parent(sym, side, filled, avg)
 -        try:
 -            self.dca.attach(sym, side, filled, avg)
@@ -3372,13 +3371,9 @@
 +                self.dca.attach(sym, side, filled, avg)
 +            except Exception:
 +                pass
-@@ -2705,6 +5034,254 @@
+@@ -2705,2 +5036,193 @@
 -        for p in (r.get("data") or []):
 -            if str(p.get("symbol") or "") != pos.symbol:
--                continue
--            side = (p.get("positionSide") or "").upper() or ("LONG" if float(p.get("positionAmt") or 0) > 0 else "SHORT")
--            if side != pos.side:
--                continue
 +        live = venue_position_rows(r.get("data"))
 +        if live is None:
 +            return False
@@ -3572,9 +3567,17 @@
 +        for pos in list(self.open.values()):
 +            if pos.close_pending:
 +                self.settle_pending_close(pos)
-+                continue
+@@ -2708,2 +5230 @@
+-            side = (p.get("positionSide") or "").upper() or ("LONG" if float(p.get("positionAmt") or 0) > 0 else "SHORT")
+-            if side != pos.side:
 +            if (pos.symbol, pos.side) in held:
-+                continue
+@@ -2711,6 +5232,49 @@
+-            try:
+-                amt = abs(float(p.get("positionAmt") or p.get("availableAmt") or 0))
+-            except Exception:
+-                amt = 0.0
+-            if amt > 1e-12:
+-                return False
 +            pos.downtime_close = True                       # the venue closed it while the engine was down: recorded, never scored
 +            if self.close_from_venue(pos, "restart"):
 +                self.rest_position_slot(pos, 90.0)
@@ -3624,8 +3627,7 @@
 +            self.note_restore("closed-by-venue", pos.symbol, pos.side, f"{hit[0]} @{hit[1]} while the engine was down")
 +        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
 +        self.close_pos(pos, hit[1], hit[0], exchange=False)
-+        return True
-+
+@@ -2718,0 +5283,147 @@
 +    def went_first(self, pos: Position, is_sl: bool = True) -> bool:
 +        """The venue already filled this part's own stop (or target) while other parts are open on the same side. A new control for it would close their quantity: found live on
 +        x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
@@ -3633,17 +3635,12 @@
 +            return False                         # alone on its side the venue refuses such an order itself
 +        self.listed_orders(pos.symbol, 0.2)      # a list a second old does not know the stop that just fired: the new one then took another part's quantity (x02 2026-12-26, VIRTUAL)
 +        for oid in {real_oid(x) for x in ((pos.sl_oid, pos.sec_sl_oid) if is_sl else (pos.tp_oid, pos.sec_tp_oid))} - {""}:
-@@ -2712 +5289,4 @@
--                amt = abs(float(p.get("positionAmt") or p.get("availableAmt") or 0))
++            try:
 +                data = self.control_row(pos.symbol, oid).get("data") or {}
 +                order = data.get("order") if isinstance(data.get("order"), dict) else data
 +                if str(order.get("symbol") or pos.symbol) == pos.symbol and (str(order.get("status") or "").upper() in ("FILLED", "FINISHED", "FILLED_FULLY") or float(order.get("executedQty") or 0) > 0):
 +                    return True
-@@ -2714,4 +5294,133 @@
--                amt = 0.0
--            if amt > 1e-12:
--                return False
--        return True
++            except Exception:
 +                continue
 +        return False
 +
@@ -3777,13 +3774,14 @@
 +            return result
 +        except Exception:
 +            return None  # unavailable or ambiguous evidence remains unverified
-@@ -2720 +5429,4 @@
++
+@@ -2720 +5431,4 @@
 -        if self.open.get(pos.symbol) is None:
 +        if not self.is_open(pos):
 +            return
 +        if pos.close_pending:
 +            self.settle_pending_close(pos)
-@@ -2724,0 +5437,23 @@
+@@ -2724,0 +5439,23 @@
 +        if self.close_from_venue(pos, why):
 +            return
 +        for other in self.parts(pos.symbol, pos.side):                # nothing is left on this side: first the parts whose own order filled, their left-over orders explain the others
@@ -3807,10 +3805,10 @@
 +            self.close_pos(pos,settlement['exit'],'external-position-close',exchange=False)
 +            return
 +        self.note_manual_close(pos, why)
-@@ -2725,0 +5461,2 @@
+@@ -2725,0 +5463,2 @@
 +        self.cancel_controls(pos.symbol, side=pos.side, part=pos)   # an exchange-side SL/TP does not cancel its sibling
 +        pos.exit_price_estimated = True
-@@ -2729 +5466,9 @@
+@@ -2729 +5468,9 @@
 -        skip_eval = any(k in str(reason or "").lower() for k in ("oversized", "ctrl-no-position", "no-ctrl"))
 +        if not self.is_open(pos):
 +            return  # an already-settled parent cannot close a later position
@@ -3821,7 +3819,7 @@
 +        if (exchange and not pos.close_pending and len(self.parts(pos.symbol, pos.side)) > 1
 +                and self.close_from_venue(pos, reason)):
 +            return              # this part's own stop or target had filled: a market close would have taken another part's quantity
-@@ -2731,2 +5476,5 @@
+@@ -2731,2 +5478,5 @@
 -            self.cancel_controls(pos.symbol)
 -            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - 2)
 +            if pos.close_pending or pos.close_filled_qty > 0:
@@ -3829,7 +3827,7 @@
 +            else:
 +                pos.close_reason = reason
 +            q_full = pos.qty + pos.close_filled_qty  # includes partials retained from earlier attempts
-@@ -2735,2 +5483,7 @@
+@@ -2735,2 +5485,7 @@
 -                if skip_eval:
 -                    self.ban_sym(pos.symbol)
 +                # A rejected, partial or unknown close still has live exposure.
@@ -3839,15 +3837,15 @@
 +                if quality_issue:
 +                    self.ignore_syms[pos.symbol] = time.time() + 1800.0
 +                log(f"CLOSE FAIL {pos.symbol} {pos.side} {reason}: {self.last_error}", every=30.0, key=f"close-fail:{pos.symbol}")
-@@ -2737,0 +5491,4 @@
+@@ -2737,0 +5493,4 @@
 +            working = bool(real_oid(pos.sl_oid)) + bool(real_oid(pos.tp_oid))
 +            self.cancel_controls(pos.symbol, side=pos.side, part=pos)
 +            self._order_est = max(0, int(getattr(self, "_order_est", 0) or 0) - working)
 +            pos.qty = q_full
-@@ -2738,0 +5496,2 @@
+@@ -2738,0 +5498,2 @@
 +            if not math.isfinite(px) or px <= 0:
 +                pos.exit_price_estimated = True
-@@ -2739,0 +5499,22 @@
+@@ -2739,0 +5501,22 @@
 +            if pos.close_filled_qty > 0:
 +                full = pos.qty + pos.close_filled_qty
 +                exit_px = (pos.close_filled_value + pos.qty * exit_px) / full
@@ -3870,7 +3868,7 @@
 +        if downtime:
 +            skip_eval = True                   # recorded for the cash audit, scored nowhere (the Set's own rules did not run)
 +            reason = str(reason) + "-downtime"
-@@ -2745 +5526,32 @@
+@@ -2745 +5528,32 @@
 -        hold = time.time() - pos.opened_at
 +        accounted = None
 +        if pos.entry_fee_usdt is not None:
@@ -3904,12 +3902,12 @@
 +        base_net = None
 +        if accounted is not None and base_pct is not None and pos.base_entry_fee_usdt is not None and base_qty > 0:
 +            base_net = base_pct - (pos.base_entry_fee_usdt + pos.exit_fee_usdt * base_qty / pos.qty) / (base_qty * base_ref)
-@@ -2747 +5559,3 @@
+@@ -2747 +5561,3 @@
 -            time.time(), pos.symbol, pos.side, pos.qty, pos.entry, exit_px, pnl, pnl_pct, reason, hold,
 +            settled_at, pos.symbol, pos.side, pos.qty, pos.entry, exit_px, pnl, pnl_pct, reason, hold,
 +            execution_origin=pos.exit_origin or 'native',funding_usdt=pos.funding_usdt,
 +            exec_lane_id=pos.exec_lane_id, filled_orders=count_position_orders(pos),
-@@ -2749,0 +5564,8 @@
+@@ -2749,0 +5566,8 @@
 +            lane=str(getattr(pos, "lane", "") or ""),
 +            base_entry=base_ref if pos.set_id else 0.0, base_qty=base_qty if pos.set_id else 0.0, block_fills=list(pos.block_fills),
 +            net_pnl_pct=accounted["net_pct"] if accounted else None, base_net_pnl_pct=base_net,
@@ -3918,7 +3916,7 @@
 +            relate_receipt=pos.relate_receipt,
 +            rel_mult=float(getattr(pos, "rel_mult", 1.0) or 1.0), rel_why=str(getattr(pos, "rel_why", "") or ""),
 +            rounds_mult=float(getattr(pos, "rounds_mult", 1.0) or 1.0), rounds_why=str(getattr(pos, "rounds_why", "") or ""),
-@@ -2750,0 +5573,22 @@
+@@ -2750,0 +5575,22 @@
 +        if pos.set_id and pos.client_id and getattr(self, "rounds", None) is not None:
 +            try:
 +                # one result per position at volume 1 (the base position's own net; adds are Block's, not a round's); an unscored close teaches nothing
@@ -3941,7 +3939,7 @@
 +                self.set_block.close(pos, exit_px, rec.t, self.block, self.position_cost_pct, score=not skip_eval)
 +            except Exception:
 +                self.set_block.error = "Block result persistence failed; adds disabled"
-@@ -2754,2 +5598,15 @@
+@@ -2754,2 +5600,15 @@
 -            self.open.pop(pos.symbol, None)
 -            self.ban_sym(pos.symbol)
 +            self._exec_inc("skipped")       # legacy strategy learning excludes these closes
@@ -3959,26 +3957,26 @@
 +            self.forget_position(pos)
 +            if not downtime:
 +                self.ban_sym(pos.symbol)
-@@ -2760,0 +5618,3 @@
+@@ -2760,0 +5620,3 @@
 +        self._exec_note(rec)
 +        if quality_issue:
 +            self.ban_sym(pos.symbol)
-@@ -2762 +5622,2 @@
+@@ -2762 +5624,2 @@
 -            self.variants.on_close(rec)
 +            if not rec.set_id:                 # the default variants learn from default-variant positions only
 +                self.variants.on_close(rec)
-@@ -2766 +5627,5 @@
+@@ -2766 +5629,5 @@
 -            self.sets.on_live_close(rec)
 +            # a Set is judged on its own lane: with DCA adds the Set sees the base result, the add-on its own
 +            self.sets.on_live_close(dc_replace(rec, entry=base_ref, pnl_pct=base_pct, qty=base_qty,
 +                                              net_pnl_pct=base_net,
 +                                              pnl=base_net * base_qty * base_ref if base_net is not None else net_pnl_usdt(base_pct, base_qty, base_ref, self.position_cost_pct))
 +                                    if base_pct is not None else rec)
-@@ -2771 +5636,2 @@
+@@ -2771 +5638,2 @@
 -            self.exits.on_close(rec)
 +            if not rec.set_id:                 # the Exit lanes score only the closes they made themselves
 +                self.exits.on_close(rec)
-@@ -2775,4 +5641,7 @@
+@@ -2775,4 +5643,7 @@
 -            self.dca.on_close(asdict(rec) if hasattr(rec, "__dataclass_fields__") else {
 -                "symbol": rec.symbol, "side": rec.side, "reason": rec.reason,
 -                "client_id": getattr(rec, "client_id", ""), "pnl": rec.pnl, "pnl_pct": rec.pnl_pct,
@@ -3990,9 +3988,9 @@
 +                    add_net = (pnl - base_net * base_qty * base_ref) / add_notional
 +                self.dca.on_close({"symbol": rec.symbol, "side": rec.side, "reason": rec.reason, "client_id": rec.client_id,
 +                                   "dca_n": len(pos.dca_fills), "pnl": rec.pnl, "pnl_pct": dca_pct, "net_pnl_pct": add_net})
-@@ -2784 +5652,0 @@
+@@ -2784 +5654,0 @@
 -            self.consec_loss = 0
-@@ -2787,8 +5655,18 @@
+@@ -2787,8 +5657,18 @@
 -            self.consec_loss += 1
 -            if self.consec_loss >= 8:
 -                self.cooldown["__book__"] = time.time() + 120
@@ -4019,7 +4017,7 @@
 +            # Block scores the parents it may stack on (positions without a Set); a Set close is its own lane's result
 +            self.block.on_parent_close(pos.symbol, pos.side, pnl)
 +        self.forget_position(pos)
-@@ -2803,0 +5682,288 @@
+@@ -2803,0 +5684,288 @@
 +    def symbol_backoff(self, sym: str, pnl_pct: float, hold_s: float, reason: str, set_lane: bool = False,
 +                       pack: str = "", side: int = 0, net_pnl_pct: Optional[float] = None, set_id: str = "") -> float:
 +        """Seconds before this symbol may be entered again. A stop-out within 30 s of the entry (a book that moves faster
@@ -4308,7 +4306,7 @@
 +            log(f"TRAIL {done} stops moved in one request: {', '.join(sorted({p.symbol for p, *_ in moved}))}, {max(0, len(ready) - len(sent))} waiting")
 +        return done
 +
-@@ -2804,0 +5971,8 @@
+@@ -2804,0 +5973,8 @@
 +        self._trails = []
 +        try:
 +            self.manage_positions()
@@ -4317,71 +4315,71 @@
 +        self.flush_trails(waiting)
 +
 +    def manage_positions(self) -> None:
-@@ -2808,0 +5983,6 @@
+@@ -2808,0 +5985,6 @@
 +            if pos.close_pending:
 +                self.settle_pending_close(pos)
 +                continue
 +            if pos.close_filled_qty > 0 and pos.close_reason:
 +                self.close_pos(pos, px or pos.entry, pos.close_reason)
 +                continue
-@@ -2811,2 +5991,3 @@
+@@ -2811,2 +5993,3 @@
 -            age = now - pos.opened_at
 -            if age >= MAX_HOLD_S:
 +            age = position_age(pos, now)
 +            if age >= MAX_HOLD_S and not pos.set_id:
 +                # a Set position leaves on its own time exit (hist_time_bars), the one the replay validated
-@@ -2816 +5997 @@
+@@ -2816 +5999 @@
 -                if time.time() >= self.ctrl_skip.get(pos.symbol, 0):
 +                if time.time() >= self.ctrl_skip.get(self.control_slot(pos), 0):
-@@ -2825 +6006 @@
+@@ -2825 +6008 @@
 -            if pos.side == "LONG" and pos.sl > 0 and pos.sl < pos.entry * 1.0000001 and px <= pos.sl:
 +            if pos.side == "LONG" and pos.sl > 0 and pos.sl < pos.entry * 1.0000001 and self.software_exit(pos, "sl", pos.sl, px):
-@@ -2828 +6009 @@
+@@ -2828 +6011 @@
 -            if pos.side == "SHORT" and pos.sl > 0 and pos.sl > pos.entry * 0.9999999 and px >= pos.sl:
 +            if pos.side == "SHORT" and pos.sl > 0 and pos.sl > pos.entry * 0.9999999 and self.software_exit(pos, "sl", pos.sl, px):
-@@ -2830,0 +6012,5 @@
+@@ -2830,0 +6014,5 @@
 +            if pos.set_id:
 +                # a Set position is closed by its own lane only (SL, TP, trailing, time, scratch), exactly as the replay that
 +                # validated the Set: the Exit strategies never touch it
 +                self.manage_set_lane(pos, px, now, age, pnl_pct)
 +                continue
-@@ -2832,4 +6018 @@
+@@ -2832,4 +6020 @@
 -                if pos.side == "LONG" and px >= pos.tp:
 -                    self.close_pos(pos, px, "tp")
 -                    continue
 -                if pos.side == "SHORT" and px <= pos.tp:
 +                if self.software_exit(pos, "tp", pos.tp, px):
-@@ -2867 +6050 @@
+@@ -2867 +6052 @@
 -                    if moved >= 0.004 and time.time() >= self.ctrl_skip.get(f"sync:{pos.symbol}", 0):
 +                    if moved >= 0.004 and time.time() >= self.ctrl_skip.get(f"sync:{self.control_slot(pos)}", 0):
-@@ -2869,2 +6052,4 @@
+@@ -2869,2 +6054,4 @@
 -                        pos.trail = dec.sl
 -                        self.replace_sl(pos, dec.sl)
 +                        prev = pos.trail
 +                        pos.trail = dec.sl   # committed only when the exchange stop moved
 +                        if not self.replace_sl(pos, dec.sl):
 +                            pos.trail = prev
-@@ -2872 +6057 @@
+@@ -2872 +6059 @@
 -            if self.strat_trail and pnl_pct >= (pos.trail_arm or TRAIL_ARM) and (now - pos.opened_at) >= self.coord.trailing_min_step:
 +            if self.trailing_allowed_for(pos) and pnl_pct >= (pos.trail_arm or TRAIL_ARM) and (now - pos.opened_at) >= self.coord.trailing_min_step:
-@@ -2878,2 +6063,4 @@
+@@ -2878,2 +6065,4 @@
 -                        pos.trail = trail
 -                        self.replace_sl(pos, trail)
 +                        prev = pos.trail
 +                        pos.trail = trail    # committed only when the exchange stop moved
 +                        if not self.replace_sl(pos, trail):
 +                            pos.trail = prev
-@@ -2883,2 +6070,4 @@
+@@ -2883,2 +6072,4 @@
 -                        pos.trail = trail
 -                        self.replace_sl(pos, trail)
 +                        prev = pos.trail
 +                        pos.trail = trail    # committed only when the exchange stop moved
 +                        if not self.replace_sl(pos, trail):
 +                            pos.trail = prev
-@@ -2886 +6075 @@
+@@ -2886 +6077 @@
 -                age = now - pos.opened_at
 +                age = position_age(pos, now)
-@@ -2895,0 +6085,243 @@
+@@ -2895,0 +6087,243 @@
 +    def _exec_boot(self) -> None:
 +        """Execution counters from the whole trades file (streamed): orders closed by a Set lane and by the Exit lane, wins, the Sets that closed
 +        orders. The in-memory closed list keeps only the last 80; these totals do not."""
@@ -4625,16 +4623,16 @@
 +                     "relationAsked": int(n.get("relationAsked", 0)), "relationRaised": int(n.get("relationRaised", 0))},
 +        }
 +
-@@ -2901 +6333 @@
+@@ -2901 +6335 @@
 -                lines = f.readlines()[-80:]
 +                lines = collections.deque(f, maxlen=80)   # streams the file: memory stays at 80 lines however long it grows
-@@ -2903,0 +6336,2 @@
+@@ -2903,0 +6338,2 @@
 +                if not (1.6e9 < float(rec.get("t") or 0) <= time.time() + 300.0):
 +                    continue          # a record from the future (or from before the engine existed) is not a trade
-@@ -2919,0 +6354,2 @@
+@@ -2919,0 +6356,2 @@
 +                    exec_lane_id=str(rec.get("exec_lane_id") or ""),
 +                    filled_orders=max(0, int(rec.get("filled_orders") or 0)),
-@@ -2923,0 +6360,8 @@
+@@ -2923,0 +6362,8 @@
 +                    lane=str(rec.get("lane") or ""),
 +                    base_entry=float(rec.get("base_entry") or 0),
 +                    base_qty=float(rec.get("base_qty") or 0),
@@ -4643,12 +4641,12 @@
 +                    rel_mult=number(rec.get("rel_mult")) or 1.0, rel_why=str(rec.get("rel_why") or ""), rounds_mult=number(rec.get("rounds_mult")) or 1.0, rounds_why=str(rec.get("rounds_why") or ""),
 +                    fees_usdt=rec.get("fees_usdt"), fee_source=str(rec.get("fee_source") or "configured-estimate"),
 +                    entry_slippage=float(rec.get("entry_slippage") or 0), exit_slippage=float(rec.get("exit_slippage") or 0),
-@@ -2928,3 +6372 @@
+@@ -2928,3 +6374 @@
 -                if "oversized" in str(c.reason or "").lower():
 -                    continue
 -                if abs(c.qty * c.entry) > 40:
 +                if "unverified-exit" in str(c.reason or "").lower():
-@@ -2946,0 +6389,36 @@
+@@ -2946,0 +6391,36 @@
 +    def seed_set_executions(self) -> None:
 +        """Restore each Set/lane's full validation window, independent of the 80-row UI cap."""
 +        if not os.path.exists(TRADES_PATH):
@@ -4685,14 +4683,23 @@
 +                    continue
 +        self.sets.seed_live(sorted((r for rows in pending.values() for r in rows.values()), key=lambda r: float(r["t"])))
 +
-@@ -2953,0 +6432,5 @@
+@@ -2953,0 +6434,5 @@
 +        if getattr(self, "relate", None) is not None:
 +            try:
 +                self.relate.configure(ov.get("relateConfigs"))
 +            except ValueError as exc:
 +                self.relate.error = str(exc)
-@@ -2959 +6442,11 @@
+@@ -2959,10 +6444,34 @@
 -            TARGET_NOTIONAL = float(ov["targetNotional"])
+-        try:
+-            self.volume_factor = max(0.05, min(10.0, float(ov.get("volumeFactor") or 1.0)))
+-        except Exception:
+-            self.volume_factor = 1.0
+-        self.use_max_leverage = True
+-        USE_MAX_LEVERAGE = True
+-        if ov.get("leverage"):
+-            LEVERAGE = int(ov["leverage"])
+-        LEVERAGE = max(150, max(self.lev_map.values()) if self.lev_map else 150)
 +            # Clamp desk-supplied target notional: a corrupt or absurd overlay
 +            # value must never translate into impossible order volume.
 +            TARGET_NOTIONAL = max(0.2, min(500.0, float(ov["targetNotional"])))
@@ -4704,16 +4711,9 @@
 +        self.volume_by_range = volume_mults_of(ov.get("volumeByRange"))
 +        raw_pk = ov.get("volumeByPackKind")
 +        self.volume_by_pack_kind = volume_mults_of(VOLUME_BY_PACK_KIND_DEFAULT if raw_pk is None else raw_pk)
-@@ -2961 +6454 @@
--            self.volume_factor = max(0.05, min(10.0, float(ov.get("volumeFactor") or 1.0)))
++        try:
 +            self.size_max = max(0.2, float(ov.get("sizeMaxNotional") if ov.get("sizeMaxNotional") is not None else 25.0))
-@@ -2963,6 +6456,20 @@
--            self.volume_factor = 1.0
--        self.use_max_leverage = True
--        USE_MAX_LEVERAGE = True
--        if ov.get("leverage"):
--            LEVERAGE = int(ov["leverage"])
--        LEVERAGE = max(150, max(self.lev_map.values()) if self.lev_map else 150)
++        except Exception:
 +            self.size_max = 25.0
 +        try:
 +            self.max_entry_slip = max(0.0005, min(0.05, float(ov.get("maxEntrySlipPct") if ov.get("maxEntrySlipPct") is not None else 0.75) / 100.0))
@@ -4734,13 +4734,13 @@
 +        self.use_max_leverage, LEVERAGE = leverage_settings(ov)
 +        USE_MAX_LEVERAGE = self.use_max_leverage
 +        self.lev_stop_cap = bool(ov.get("leverageStopCap", False))      # off (default): always the exchange maximum; on: never above 1 / (2 x stop + 0.5 %)
-@@ -2974 +6481 @@
+@@ -2974 +6483 @@
 -            SL_PCT = float(ov["slPct"]) / 100.0 if float(ov["slPct"]) > 0.05 else float(ov["slPct"])
 +            SL_PCT = float(ov["slPct"]) / 100.0       # percent everywhere, no magnitude guessing
-@@ -2976 +6483 @@
+@@ -2976 +6485 @@
 -            TP_PCT = float(ov["tpPct"]) / 100.0 if float(ov["tpPct"]) > 0.05 else float(ov["tpPct"])
 +            TP_PCT = float(ov["tpPct"]) / 100.0
-@@ -2995,2 +6502,15 @@
+@@ -2995,2 +6504,15 @@
 -        self.position_cost_pct = float(ov.get("positionCostPct") or 0.15)
 -        self.pf_window = int(ov.get("pfWindow") or 15)
 +        configured_cost = float(ov.get("positionCostPct") or .12)
@@ -4758,43 +4758,43 @@
 +        self._fee_config_dirty = False
 +        self.pf_window = window_n(ov, "pfWindow", fallback=15)
 +        self.real_stage_paper = bool(ov.get("realStagePaper", True))      # the overall strategies read the Real Sets' paper stream
-@@ -2998 +6518 @@
+@@ -2998 +6520 @@
 -        self.sl_max = float(ov.get("slMaxPct") or 1.20) / 100.0
 +        self.sl_max = float(ov.get("slMaxPct") or 15.75) / 100.0   # covers the grid: SL up to 15.75%
-@@ -3000 +6520 @@
+@@ -3000 +6522 @@
 -        self.tp_max = float(ov.get("tpMaxPct") or 2.40) / 100.0
 +        self.tp_max = float(ov.get("tpMaxPct") or 4.5) / 100.0     # covers the grid: TP up to 4.5%
-@@ -3012 +6532 @@
+@@ -3012 +6534 @@
 -        self.strat_trail = bool(ov.get("stratTrailing", True))
 +        self.strat_trail = trailing_enabled(ov)
-@@ -3014 +6534 @@
+@@ -3014 +6536 @@
 -        self.strat_dca = bool(ov.get("stratDca", ov.get("dcaEnabled", True)))
 +        self.strat_dca = bool(ov.get("stratDca", ov.get("dcaEnabled", False)))
-@@ -3047 +6567,4 @@
+@@ -3047 +6569,4 @@
 -                SYMBOLS[:] = names
 +                held = [getattr(p, "symbol", "") for p in self.open.values()]
 +                # Before the first ticker response there is no ranked universe.
 +                # Do not briefly launch an unbounded wildcard scan in that gap.
 +                SYMBOLS[:] = bootstrap_symbols(names, held, self.symbol_cap if self.symbols_dynamic else 0)
-@@ -3061 +6584 @@
+@@ -3061 +6586 @@
 -            b_stack = int(ov.get("blockMaxStack") if ov.get("blockMaxStack") is not None else (cts.get("blockMaxStack") or 0))
 +            b_stack = int(ov.get("blockMaxStack") if ov.get("blockMaxStack") is not None else (cts.get("blockMaxStack") if cts.get("blockMaxStack") is not None else 6))
-@@ -3063 +6586 @@
+@@ -3063 +6588 @@
 -            b_stack = 0
 +            b_stack = 6                      # default stack: 6 groups (0 in the overlay = unlimited)
-@@ -3066,2 +6589,3 @@
+@@ -3066,2 +6591,3 @@
 -        b_pause = int(ov.get("blockPauseCountRatio") or cts.get("blockPauseCountRatio") or 1)
 -        real_pf = 1.2
 +        pause = ov.get("blockPauseCountRatio", cts.get("blockPauseCountRatio", 1))
 +        b_pause = int(pause if pause is not None else 1)
 +        real_pf = GATE_MIN_PF_DEFAULT
-@@ -3070 +6594 @@
+@@ -3070 +6596 @@
 -            real_pf = float(st.get("min_profit_factor") or cts.get("realProfitFactor") or 1.2)
 +            real_pf = float(st.get("min_profit_factor") or cts.get("realProfitFactor") or GATE_MIN_PF_DEFAULT)
-@@ -3076 +6600 @@
+@@ -3076 +6602 @@
 -        self.block.max_stack = 3 if int(b_stack or 0) <= 0 else max(1, int(b_stack))
 +        self.block.max_stack = 0 if int(b_stack or 0) <= 0 else max(1, int(b_stack))
-@@ -3086 +6610,10 @@
+@@ -3086 +6612,10 @@
 -        self.block.default_min_pf = float(real_pf)
 +        self.block.default_min_pf = base_min_pf(ov) if ov.get("minPfLinked", True) else max(MIN_PF_FLOOR, float(real_pf))     # the Base gate's PF unless unlinked
 +        self.block.min_samples = max(1, int(ov.get("blockMinSamples") or 8))     # Block's own counts, not the coordinator's prevPos* nor the validation windows
@@ -4806,37 +4806,37 @@
 +        self.rounds.cfg = block_rounds.config_of(ov.get("blockRounds"))      # hot reload: the procedures keep their state, the ratios are read anew
 +        if getattr(self, "set_block", None) is not None:
 +            self.set_block.cfg = self.block_cfg
-@@ -3090,0 +6624,2 @@
+@@ -3090,0 +6626,2 @@
 +        # live: a Set is valid only while its evaluation is at most two refresh intervals old (no sticky state)
 +        self.sets.fresh_s = 2.0 * self.sets.refresh_s
-@@ -3099 +6634 @@
+@@ -3099 +6636 @@
 -                self.sets.seed_live(list(self.strategy_closes()))
 +                self.seed_set_executions()
-@@ -3119 +6654 @@
+@@ -3119 +6656 @@
 -        self.dca.enabled = bool(self.mods.get("strategy.dca", True)) and bool(ov.get("dcaEnabled", True)) and bool(getattr(self, "strat_dca", True))
 +        self.dca.enabled = bool(self.mods.get("strategy.dca", False)) and bool(ov.get("dcaEnabled", False)) and bool(getattr(self, "strat_dca", False))
-@@ -3166 +6701 @@
+@@ -3166 +6703 @@
 -        if mt and mt != self.overlay_mtime:
 +        if (mt and mt != self.overlay_mtime) or self._fee_config_dirty:
-@@ -3174 +6709,4 @@
+@@ -3174 +6711,4 @@
 -            "volumeFactor": float(getattr(self, "volume_factor", 1.0) or 1.0),
 +            "volumeFactor": volume_factor_of(getattr(self, "volume_factor", VOLUME_FACTOR_MIN)),
 +            "sizingVolumeFactor": self.sizing_volume_factor(),
 +            "sizePctOfBalance": float(getattr(self, "size_pct", 0.0) or 0.0),
 +            "strictSizeCap": bool(getattr(self, "strict_size_cap", False)),
-@@ -3176 +6714 @@
+@@ -3176 +6716 @@
 -            "useMaxLeverage": True,
 +            "useMaxLeverage": bool(self.use_max_leverage),
-@@ -3252,2 +6790 @@
+@@ -3252,2 +6792 @@
 -            "setMaxDdTimeS": self.sets.max_dd_s,
 -            "setAutoDeact": self.sets.auto_deact,
 +            "setMaxDdtHours": self.sets.max_ddt_h,
-@@ -3255,3 +6792 @@
+@@ -3255,3 +6794 @@
 -            "setMinSamples": self.sets.min_samples,
 -            "setReactivate": self.sets.reactivate,
 -            "setMaxActive": self.sets.max_active,
 +            "setMinSamples": self.coord.min_samples,
-@@ -3306,0 +6842,54 @@
+@@ -3306,0 +6844,54 @@
 +    def software_exit(self, pos: Position, kind: str, level: float, px: float) -> bool:
 +        """Whether the software check closes at market when the price reaches a stop (kind "sl") or target ("tp") level.
 +        When a live venue order of that kind sits at or inside the level, the venue fills it there: a market close as well
@@ -4891,17 +4891,17 @@
 +            opens.append({"symbol": p.symbol, "uPnlPct": u, "ageS": time.time() - p.opened_at, "conf": p.conf})
 +        return opens
 +
-@@ -3307,0 +6897,2 @@
+@@ -3307,0 +6899,2 @@
 +        if self.mirrors_exec():
 +            return                                    # live mirrors Exec: no add of its own
-@@ -3308,0 +6900 @@
+@@ -3308,0 +6902 @@
 +        self.maybe_set_block_adds()
-@@ -3342,0 +6935,4 @@
+@@ -3342,0 +6937,4 @@
 +            if pos.close_filled_qty > 0:
 +                continue
 +            if pos.set_id:
 +                continue           # no add-on to a Set position: it would re-anchor the entry, stop and target the Set validated
-@@ -3351,12 +6947,3 @@
+@@ -3351,12 +6949,3 @@
 -            # Parent still valid only if pulse score agrees with side (continuation).
 -            intern_pf = 1.2
 -            try:
@@ -4917,26 +4917,26 @@
 +            # Block's evidence is the lane it stacks on: the net PF of the recent closes of positions without a Set (the
 +            # Exit lane). A Set's PF says nothing about these positions. Too few closes: no pass (cold start needs proof).
 +            intern_pf = self.exit_lane_pf()
-@@ -3374 +6961,2 @@
+@@ -3374 +6963,2 @@
 -            # Don't stack into a losing parent.
 +            # Stack only into strength: the parent is at least one step (one PositionCost) in profit, so the averaged entry
 +            # stays behind the price and the re-anchored stop does not put the whole stack at risk at once.
-@@ -3378 +6966 @@
+@@ -3378 +6968 @@
 -                if u < -0.0015:
 +                if u < cost_as_frac(self.position_cost_pct):
-@@ -3388,3 +6976,2 @@
+@@ -3388,3 +6978,2 @@
 -            raw = row["requestedAddQty"]
 -            parent = self.size_qty(c, px)
 -            inc = float(row.get("volumeIncrement") or max(1.0, int(row["blockCount"]) * self.block.volume_ratio))
 +            raw = row["requestedAddQty"]*relational_strategy_weight(getattr(self,"relational_volume_ratios",None),"block")
 +            # (Block's evaluation already limits one order to one partial: ratio x V0)
-@@ -3392 +6979 @@
+@@ -3392 +6981 @@
 -            add_cap = min(self.notional_cap() * max(1.0, inc), room)
 +            add_cap = min(self.notional_cap() * max(1.0, float(self.block.volume_ratio)), room)
-@@ -3394,2 +6980,0 @@
+@@ -3394,2 +6982,0 @@
 -            if parent > 0 and qty > parent * inc * 1.05:
 -                qty = self.cap_order_qty(c, px, parent * inc, add_cap)
-@@ -3470 +7055,8 @@
+@@ -3470 +7057,8 @@
 -            filled = float(data.get("quantity") or data.get("origQty") or qty) or qty
 +            filled = filled_qty(data, qty)
 +            if filled <= 0:
@@ -4946,16 +4946,16 @@
 +                fee, source = self.fill_cost(data, filled, avg, pos.symbol, pos)
 +                pos.entry_fee_usdt += fee
 +                self.note_fee_source(pos, source)
-@@ -3480 +7072,2 @@
+@@ -3480 +7074,2 @@
 -                pos.sl_oid = pos.tp_oid = pos.sec_sl_oid = pos.sec_tp_oid = ""
 +                # Close-all protection already covers the added amount. Keep
 +                # existing orders until any required replacement is accepted.
-@@ -3482,2 +7075,2 @@
+@@ -3482,2 +7077,2 @@
 -                self.ctrl_skip.pop(f"sync:{pos.symbol}", None)
 -                self.ctrl_skip.pop(pos.symbol, None)
 +                self.ctrl_skip.pop(f"sync:{self.control_slot(pos)}", None)
 +                self.ctrl_skip.pop(self.control_slot(pos), None)
-@@ -3493,0 +7087,134 @@
+@@ -3493,0 +7089,134 @@
 +    def maybe_set_block_adds(self) -> None:
 +        """Independent, measured adds. A Set's levels, hold and base result never move."""
 +        parents = [p for p in self.open.values() if p.set_id and p.base_entry > 0 and p.base_qty > 0]
@@ -5090,29 +5090,29 @@
 +            return bool(self.coord.judge(rows, self.coord.net_streak(rows), min_pf=self.set_axis_floor(st, lane))["allow"])
 +        return False
 +
-@@ -3494,0 +7222,2 @@
+@@ -3494,0 +7224,2 @@
 +        if self.mirrors_exec():
 +            return
-@@ -3506,0 +7236,2 @@
+@@ -3506,0 +7238,2 @@
 +            if not self.dca_eligible(pos):
 +                continue           # a Set position is added to only when dcaOnSets / dcaOnAxis say so (both off by default)
-@@ -3527 +7258 @@
+@@ -3527 +7260 @@
 -            row = self.dca.due(pos.symbol, pos.side, seed, pos.entry, px)
 +            row = self.dca.due(pos.symbol, pos.side, seed, float(pos.dca_ref or pos.entry), px, sl_frac=sl_pct)
-@@ -3535 +7266 @@
+@@ -3535 +7268 @@
 -            qty = self.cap_order_qty(c, px, float(row["qty"]), add_cap)
 +            qty = self.cap_order_qty(c, px, float(row["qty"])*relational_strategy_weight(getattr(self,"relational_volume_ratios",None),"dca"), add_cap)
-@@ -3538 +7269,4 @@
+@@ -3538 +7271,4 @@
 -                if floor * px > add_cap * 1.08:
 +                # the exchange minimum is larger than the partial: the auto plan rounds up to it while the whole position
 +                # stays under its exposure ceiling; the static plan keeps its notional cap
 +                within_ceiling = bool(getattr(self.dca, "auto", False)) and (pos.qty + floor) <= float(self.dca.max_expo) * seed * 1.05
 +                if floor * px > add_cap * 1.08 and not within_ceiling:
-@@ -3542,0 +7277,3 @@
-+                continue
+@@ -3543,0 +7280,3 @@
 +            if pos.relate_receipt and pos.relate_origin_qty > 0 and pos.qty + qty > RELATE_MAX_STACK * pos.relate_origin_qty + 1e-12:
 +                self.dca.skips += 1
-@@ -3565,0 +7303,10 @@
++                continue
+@@ -3565,0 +7305,10 @@
 +                m_min = re.search(r"minimum order amount is\s+([\d.]+)", msg, re.I)
 +                if m_min:
 +                    # learn the venue's minimum as entries and Block adds do (x02 2026-11-15: DCA re-sent the same too-small add every 25 s); the next
@@ -5123,13 +5123,13 @@
 +                        need = 0.0
 +                    if math.isfinite(need) and need > 0:
 +                        c.min_qty = max(float(c.min_qty or 0), need)
-@@ -3577 +7324,4 @@
+@@ -3577 +7326,4 @@
 -            filled = float(data.get("quantity") or data.get("origQty") or qty) or qty
 +            filled = filled_qty(data, qty)
 +            if filled <= 0:
 +                self.dca_fail_cd[pos.symbol] = time.time() + 60
 +                continue
-@@ -3578,0 +7329,7 @@
+@@ -3578,0 +7331,7 @@
 +            if pos.entry_fee_usdt is not None:
 +                fee, source = self.fill_cost(data, filled, avg, pos.symbol, pos)
 +                pos.entry_fee_usdt += fee
@@ -5137,7 +5137,7 @@
 +            if not pos.dca_ref:
 +                pos.dca_ref = pos.entry
 +            pos.dca_fills.append([avg, filled])
-@@ -3583,9 +7340,10 @@
+@@ -3583,9 +7342,10 @@
 -                mode = str(getattr(self.dca, "tp_mode", "average") or "average").lower()
 -                if mode in ("breakeven", "be"):
 -                    be = max(float(getattr(self.dca, "be_pct", 0.002) or 0.002), 0.0004)
@@ -5157,44 +5157,43 @@
 +                        pos.tp = pos.entry * (1 + tp_pct) if pos.side == "LONG" else pos.entry * (1 - tp_pct)
 +                    sl_pct = pos.sl_pct or SL_PCT
 +                    pos.sl = pos.entry * (1 - sl_pct) if pos.side == "LONG" else pos.entry * (1 + sl_pct)
-@@ -3596 +7354,2 @@
+@@ -3596 +7356,2 @@
 -                pos.sl_oid = pos.tp_oid = pos.sec_sl_oid = pos.sec_tp_oid = ""
 +                # As with Block adds, never leave a larger position unprotected
 +                # merely to resize/reprice its existing safety pair.
-@@ -3598,2 +7357,2 @@
+@@ -3598,2 +7359,2 @@
 -                self.ctrl_skip.pop(f"sync:{pos.symbol}", None)
 -                self.ctrl_skip.pop(pos.symbol, None)
 +                self.ctrl_skip.pop(f"sync:{self.control_slot(pos)}", None)
 +                self.ctrl_skip.pop(self.control_slot(pos), None)
-@@ -3691,2 +7450,2 @@
+@@ -3691,2 +7452,2 @@
 -            bars = self.klines_tf.get("1m", {}).get(s) or self.klines.get(s) or []
 -            if len(bars) < 20:
 +            bars = self.real_bars_1m(s)
 +            if self.ready_1m(s) < 20:
-@@ -3702 +7461 @@
+@@ -3702 +7463 @@
 -                tf: (self.klines_tf.get(tf, {}).get(s) or [])
 +                tf: (bars if tf == "1m" else (self.klines_tf.get(tf, {}).get(s) or []))
-@@ -3719,2 +7478,3 @@
+@@ -3719,2 +7480,3 @@
 -        """Only this system + this connection. Ignore foreign and leftover oversized."""
 -        cap = self.max_book_notional() * 2.0
 +        """Verified closes of this system/connection, independent of today's size caps.
 +        Execution errors and large historical positions remain real outcomes.
 +        """
-@@ -3721,0 +7482 @@
+@@ -3721,0 +7484 @@
 +        down_iv = downtime_intervals()
-@@ -3731,8 +7492,3 @@
+@@ -3731,6 +7494 @@
 -            n = abs(float(c.qty) * float(c.entry or 0))
 -            if n > cap:
 -                continue
 -            if "ctrl-no-position" in str(c.reason or "").lower() or str(c.reason or "") in ("no-ctrl",):
 -                continue
 -            if "oversized" in str(c.reason or "").lower():
--                continue
--            if n > self.max_book_notional() * 1.05:
 +            if not_scored_close({"reason": c.reason, "t": c.t}, down_iv):
-+                continue
+@@ -3738 +7496 @@
+-            if n > self.max_book_notional() * 1.05:
 +            if not all(math.isfinite(float(v)) for v in (c.qty, c.entry, c.exit, c.pnl, c.pnl_pct)) or c.qty <= 0 or c.entry <= 0 or c.exit <= 0:
-@@ -3743,0 +7500,180 @@
+@@ -3743,0 +7502,180 @@
 +    def set_entry_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str]]:
 +        """{symbol: (conf, symbol, dir, "set:<pack>:<why>")} for the symbols whose newest completed minute signals, decided once
 +        per symbol and minute (the replay decides once per bar) and offered only within ENTRY_FRESH_S of that minute's close
@@ -5375,16 +5374,16 @@
 +            self._together = set()
 +        return len(opened)
 +
-@@ -3748,6 +7683,0 @@
+@@ -3748,6 +7685,0 @@
 -        consec = 0
 -        for c in reversed(rows):
 -            if c.pnl < 0:
 -                consec += 1
 -            else:
 -                break
-@@ -3754,0 +7685 @@
+@@ -3754,0 +7687 @@
 +        interns: Dict[str, Dict[str, Any]] = {}
-@@ -3757,3 +7688,7 @@
+@@ -3757,3 +7690,7 @@
 -            for pack_name in ("indications", "general"):
 -                st = self.sets.pick_any(pack_name) if self.sets.enabled else None
 -                if st and (best_st is None or int(getattr(st, "last15_n", 0) or 0) > int(getattr(best_st, "last15_n", 0) or 0)):
@@ -5395,10 +5394,10 @@
 +                    continue
 +                interns[f"pack:{pack_name}"] = {"pf": float(st.last15_pf), "n": float(st.last15_n), "pack": st.pack}
 +                if best_st is None or int(getattr(st, "last15_n", 0) or 0) > int(getattr(best_st, "last15_n", 0) or 0):
-@@ -3763 +7698 @@
+@@ -3763 +7700 @@
 -                    "pf": float(best_st.last15_ratio),
 +                    "pf": float(best_st.last15_pf),
-@@ -3769 +7704,13 @@
+@@ -3769 +7706,13 @@
 -        allow, reasons, metrics = self.coord.gate(rows, consec, intern=intern_metrics)
 +        # Real stage: the overall strategies read the Real Sets' paper stream (the orders opened after Base and Main), not only the few
 +        # executed closes; a gate that reads only what it let through never reopens
@@ -5413,14 +5412,14 @@
 +                paper = []
 +        axis_rows = paper or rows
 +        allow, reasons, metrics = self.coord.gate(axis_rows, self.coord.net_streak(axis_rows), intern=intern_metrics)
-@@ -3770,0 +7718,2 @@
+@@ -3770,0 +7720,2 @@
 +            if self.mirrors_exec():
 +                self.mirror_note(due=self.hour_candidates())      # due while no entry is allowed: counted, never dropped silently
-@@ -3773 +7722,2 @@
+@@ -3773 +7724,2 @@
 -        slot_cap = self.coord.slot_cap(MAX_OPEN, metrics.get("last15Ratio", metrics.get("lastPf", 1.0)))
 +        # Set Axis capacity is per Set/lane in _scope_pick, never a cross-Set cap.
 +        slot_cap = (MAX_OPEN if MAX_OPEN > 0 else 10**9) if self.sets.enabled else self.coord.slot_cap(MAX_OPEN, metrics.get("last15Pf", 1.0))
-@@ -3776 +7726,10 @@
+@@ -3776 +7728,10 @@
 -        if self.strat_ind and bool(self.indications.settings.get("enabled")):
 +        if self.sets.enabled:
 +            # Under the Base gate every entry is a Set position, so the entry is the replay's: the signal of the minute that
@@ -5432,19 +5431,19 @@
 +                best = {**best, **self.hour_candidates()}
 +                self.mirror_note(due=best)
 +        elif self.strat_ind and bool(self.indications.settings.get("enabled")):
-@@ -3780,0 +7740,2 @@
+@@ -3780,0 +7742,2 @@
 +                # the same setEntryConf the replay and entry_sense use: one threshold, not a literal
 +                thr = float(self.sets.entry_conf)
-@@ -3782 +7743 @@
+@@ -3782 +7745 @@
 -                    picked = self.indications.pick_entry(s, min_conf=0.52)
 +                    picked = self.indications.pick_entry(s, min_conf=thr)
-@@ -3788 +7749 @@
+@@ -3788 +7751 @@
 -                        if one and one.confidence >= 0.52:
 +                        if one and one.confidence >= thr:
-@@ -3798 +7759 @@
+@@ -3798 +7761 @@
 -        if self.strat_general:
 +        if self.strat_general and not self.sets.enabled:
-@@ -3820,12 +7780,0 @@
+@@ -3820,12 +7782,0 @@
 -        # 0 / missing maxOpen = unlimited. Coord and intern are advisory, never a hard book cap.
 -        if MAX_OPEN <= 0:
 -            slot_cap = 10**9
@@ -5457,7 +5456,7 @@
 -                self.skip_log["gate"] = time.time()
 -        else:
 -            slot_cap = MAX_OPEN
-@@ -3836,6 +7785 @@
+@@ -3836,6 +7787 @@
 -        opens = []
 -        for p in self.open.values():
 -            px = self.px.get(p.symbol) or p.entry
@@ -5465,12 +5464,12 @@
 -            opens.append({"symbol": p.symbol, "uPnlPct": u, "ageS": time.time() - p.opened_at, "conf": p.conf})
 -        swap = self.coord.pick_rearrange(opens, ranked, slot_cap)
 +        swap = None if self.exec_stage_enabled() else self.coord.pick_rearrange(self.rearrange_opens(), ranked, slot_cap)
-@@ -3850,2 +7794,2 @@
+@@ -3850,2 +7796,2 @@
 -        n_l = sum(1 for _, _, d, _ in ranked if d > 0)
 -        n_s = sum(1 for _, _, d, _ in ranked if d < 0)
 +        n_l = sum(1 for r in ranked if r[2] > 0)
 +        n_s = sum(1 for r in ranked if r[2] < 0)
-@@ -3866 +7810,7 @@
+@@ -3866 +7812,7 @@
 -        for conf, s, d, why in ranked:
 +        # Yield between slow synchronous venue placements so the next cycle can
 +        # manage held positions. Eligible candidates remain available next cycle.
@@ -5479,9 +5478,9 @@
 +            self.place_together([r for r in ranked if len(r) > 4][:ENTRY_GROUP])
 +            ranked = []
 +        for at, (conf, s, d, why, *set_id) in enumerate(ranked):
-@@ -3868,0 +7819 @@
+@@ -3868,0 +7821 @@
 +            self.books_ahead([row[1] for row in ranked[at:at + 40] if time.time() >= self.cooldown.get(row[1], 0)])
-@@ -3871,10 +7822 @@
+@@ -3871,10 +7824 @@
 -            pack = "indications" if str(why).startswith("ind:") else "general"
 -            if self.sets.enabled and self.sets.use_historic_gate and self.sets.progress.ready:
 -                if not intern.get(pack):
@@ -5493,23 +5492,22 @@
 -                    else:
 -                        pack = "general"
 +            # the pack is the signal's own (place() reads it from the reason): a signal never borrows another pack's Sets
-@@ -3882 +7824 @@
+@@ -3882 +7826 @@
 -            self.place(s, d, why, conf)
 +            self.place(s, d, why, conf, *set_id)
-@@ -3884,0 +7827,4 @@
+@@ -3884,0 +7829,4 @@
 +                if set_id:
 +                    if hour_live.is_hour(set_id[0]):
 +                        self.hours.take(s, set_id[0])       # one position per bundle: closed again inside the hour's window it does not reopen
 +                    self.mirror_note(opened=self.position_key(s, "LONG" if d > 0 else "SHORT", set_id[0]))
-@@ -3888 +7834 @@
+@@ -3888 +7836 @@
 -            burst = 1 if int(getattr(self, "_order_est", 0) or 0) >= 180 else (16 if MAX_OPEN <= 0 else 6)
 +            burst = 16 if MAX_OPEN <= 0 else 6  # unlimited: no order-count throttle
-@@ -3891 +7837,2 @@
+@@ -3891 +7839,2 @@
 -            if placed >= burst or (slot_cap > 0 and len(self.open) >= slot_cap):
 +            if (time.monotonic() >= entry_deadline or placed >= burst
 +                    or (slot_cap > 0 and len(self.open) >= slot_cap)):
-@@ -3901,0 +7849,102 @@
-+
+@@ -3902,0 +7852,102 @@
 +    def recover_relate_intent(self, pos: Position) -> bool:
 +        """Recover only an exact confirmed entry identity, never a symbol-level guess."""
 +        relate = getattr(self, "relate", None)
@@ -5611,10 +5609,15 @@
 +            self.save_open_book()
 +            return True
 +        except (ValueError,TypeError,KeyError,OverflowError):return False
-@@ -3911,11 +7960,34 @@
++
+@@ -3911,2 +7962,4 @@
 -        rows = r.get("data") or []
 -        if not isinstance(rows, list):
--            return
++        live_rows = venue_position_rows(r.get("data"))
++        if live_rows is None:
++            self.recon_ok = False
++            self.recon_detail = "adopt invalid positions"
+@@ -3914,8 +7967,29 @@
 -        live_n = 0
 -        for p in rows:
 -            try:
@@ -5623,11 +5626,6 @@
 -            except Exception:
 -                pass
 -        if live_n == 0 and self.open:
-+        live_rows = venue_position_rows(r.get("data"))
-+        if live_rows is None:
-+            self.recon_ok = False
-+            self.recon_detail = "adopt invalid positions"
-+            return
 +        # A terminal, unfilled request frees its original side. Unknown
 +        # requests remain reserved to avoid resubmitting on the same slot.
 +        pending = self.__dict__.get("exec_intents", {})
@@ -5657,9 +5655,9 @@
 +                    self.drop_ghost(pos, 'stale')
 +                    self.rest_position_slot(pos, 90.0)
 +                self.save_open_book()
-@@ -3923,0 +7996 @@
+@@ -3923,0 +7998 @@
 +        self._adopt_empty_n = 0
-@@ -3926,11 +7999 @@
+@@ -3926,11 +8001 @@
 -        for p in rows:
 -            try:
 -                amt = float(p.get("positionAmt") or p.get("availableAmt") or 0)
@@ -5672,21 +5670,21 @@
 -                continue
 -            side = (p.get("positionSide") or "").upper() or ("LONG" if amt > 0 else "SHORT")
 +        for sym, side, qty, p in live_rows:
-@@ -3938,3 +8001,2 @@
+@@ -3938,3 +8003,2 @@
 -            qty = abs(amt)
 -            ours = next((pos for pos in self.open.values() if pos.symbol == sym and pos.side == side), None)
 -            live.add(sym)
 +            ours = self.tracked_position(sym, side)
 +            live.add(self.position_key(sym, side))
-@@ -3945,0 +8008 @@
-+            owned = bool(ours and getattr(ours, "ours", True) and (ours.client_id and self.cid_ours(ours.client_id) or ours.sl_oid or ours.tp_oid))
-@@ -3947,6 +8010,26 @@
+@@ -3946,5 +8009,0 @@
+-            tagged = []
 -            try:
 -                tagged = [o for o in self.our_orders(sym) if str(o.get("positionSide") or "").upper() in (side, "")]
 -            except Exception:
 -                tagged = []
--            owned = bool(ours and getattr(ours, "ours", True) and (ours.client_id and self.cid_ours(ours.client_id) or ours.sl_oid or ours.tp_oid))
+@@ -3952 +8011,27 @@
 -            if not tagged and not owned:
++            tagged = []
 +            if not owned or not ours.set_id:
 +                try:
 +                    tagged = [o for o in self.our_orders(sym) if str(o.get("positionSide") or "").upper() in (side, "")]
@@ -5713,10 +5711,10 @@
 +                        break
 +            unknown = not self.exec_stage_enabled() and time.time() - float((getattr(self, "unknown_entry", {}) or {}).get(f"{sym}:{side}", 0) or 0) < 180.0
 +            if not tagged and not owned and not unknown:
-@@ -3956 +8039 @@
+@@ -3956 +8041 @@
 -            if live_lev and live_lev < int(self.lev_max.get(sym) or self.lev_map.get(sym) or 0):
 +            if live_lev and live_lev != self.target_leverage(int(self.lev_max.get(sym) or 0), sym):
-@@ -3962,0 +8046,11 @@
+@@ -3962,0 +8048,11 @@
 +            if ours is not None and self.in_parts(sym, side):
 +                if not self.reconcile_parts(sym, side, qty, liq, pid):
 +                    continue
@@ -5728,11 +5726,11 @@
 +                if recovered_exec is None:
 +                    self.last_error = f"unattributed position increase ignored: {sym} {side}; waiting for exact own fills"
 +                    continue
-@@ -3963,0 +8058,3 @@
+@@ -3963,0 +8060,3 @@
 +                if ours.close_pending:
 +                    self.settle_pending_close(ours)
 +                    continue
-@@ -3968,5 +8065,19 @@
+@@ -3968,5 +8067,19 @@
 -                if px > 0:
 -                    ours.qty = qty
 -                    ours.entry = px
@@ -5757,18 +5755,18 @@
 +                    # The snapshot average can be rounded by a whole tick.
 +                    # Keep the confirmed fill ledger even when quantity agrees.
 +                    ours.notional=ours.qty*ours.entry
-@@ -3977,0 +8089 @@
+@@ -3977,0 +8091 @@
 +                            ours.lane = str(trk.get("lane") or "pos")
-@@ -3982,0 +8095 @@
+@@ -3982,0 +8097 @@
 +                self.recover_relate_intent(ours)
-@@ -3987,0 +8101,4 @@
+@@ -3987,0 +8103,4 @@
 +            if recovered_exec:
 +                client_id, intent, order = recovered_exec
 +                track = {"set_id": intent["base"], "pack": intent["pack"], "lane": intent["lane"], "idx": None}
 +                px = float(order.get("avgPrice") or px)
-@@ -3992,0 +8110 @@
+@@ -3992,0 +8112 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -3998,0 +8117,15 @@
+@@ -3998,0 +8119,15 @@
 +            rec_id = str(track.get("set_id") or "")
 +            rec_set = ((getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
 +                       or hour_live.state_of(rec_id, SetState))
@@ -5784,13 +5782,13 @@
 +                    rec_trail_id = rec_set.id
 +                else:
 +                    trail_key, trail_arm, trail_give = "", 0.0, 0.0
-@@ -4001 +8134 @@
+@@ -4001 +8136 @@
 -            cid = (self.order_cid(tagged[0]) if tagged else "") or self.cid("o")
 +            cid = recovered_exec[0] if recovered_exec else (self.order_cid(tagged[0]) if tagged else "") or self.cid("o")
-@@ -4004 +8137 @@
+@@ -4004 +8139 @@
 -            self.open[sym] = Position(
 +            rec_pos = Position(
-@@ -4012 +8145,6 @@
+@@ -4012 +8147,6 @@
 -                liq=liq, position_id=pid,
 +                trail_set_id=rec_trail_id,
 +                exec_lane_id=recovered_exec[1]["id"] if recovered_exec else "",
@@ -5798,7 +5796,7 @@
 +                base_entry=px if rec_set is not None else 0.0, base_qty=qty if rec_set is not None else 0.0,
 +                set_hold_bars=self.sets.hold_bars_for(rec_set) if rec_set is not None else 0,
 +                liq=liq, position_id=pid, lane=str(track.get("lane") or ("pos" if set_id else "")),
-@@ -4014 +8152,8 @@
+@@ -4014 +8154,8 @@
 -            rec_pos = self.open[sym]
 +            if recovered_exec:
 +                fee, source = self.fill_cost(recovered_exec[2], qty, px, sym, rec_pos)
@@ -5808,7 +5806,7 @@
 +            if recovered_exec and self.save_open_book():
 +                self.clear_exec_intent(cid)
 +            self.recover_relate_intent(rec_pos)
-@@ -4022,3 +8167,6 @@
+@@ -4022,3 +8169,6 @@
 -        for sym in list(self.open):
 -            pos = self.open.get(sym)
 -            if not pos or pos.symbol in live:
@@ -5818,7 +5816,7 @@
 +                continue
 +            if pos.close_pending:
 +                self.settle_pending_close(pos)
-@@ -4032,3 +8180,5 @@
+@@ -4032,3 +8182,5 @@
 -            log(f"DROP stale local {sym} age={age:.0f}s")
 -            self.open.pop(sym, None)
 -            self.cooldown[sym] = time.time() + 90.0
@@ -5827,7 +5825,7 @@
 +                continue
 +            self.drop_ghost(pos,'stale')
 +            self.rest_position_slot(pos, 90.0)
-@@ -4036,8 +8186,7 @@
+@@ -4036,8 +8188,7 @@
 -        ours_live = {k.split(":")[0] for k in live if k not in {x.split(":")[0] for x in foreign}}
 -        book_syms = set(self.open)
 -        issues = []
@@ -5843,7 +5841,7 @@
 +        issues = [f"book-only {slot}" for slot in sorted(missing)]
 +        if missing:
 +            issues.append(f"count book={len(book_slots)} live_ours={len(live - foreign)}")
-@@ -4051,0 +8201,69 @@
+@@ -4051,0 +8203,69 @@
 +    def shrink_part(self, part: Position, less: float, price: Optional[float]) -> None:
 +        """Another order closed `less` of this part (at `price`, None = not known): the book holds what is left, and its stop and target are placed anew for that quantity."""
 +        part.exit_price_estimated = part.exit_price_estimated or price is None
@@ -5913,26 +5911,27 @@
 +            self.__dict__.get("short_since", {}).pop(f"{sym}:{side}", None)
 +        return bool(parts) and held < venue_qty - tol
 +
-@@ -4055 +8273,3 @@
+@@ -4055 +8275,3 @@
 -        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 50})
 +        # without a start BingX answers with orders of the day before (x02 2026-12-26: the newest was 18 hours old), so no new fill was ever seen here
 +        window = {"startTime": int((time.time() - 600) * 1000)} if getattr(self.api, "LISTS_FIRED_ORDERS", False) else {}
 +        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 500 if window else 50, **window})
-@@ -4070,0 +8291,3 @@
+@@ -4070,0 +8293,3 @@
 +            if str(o.get("orderId") or o.get("orderID") or "") in self.seen_fill_oids:
 +                self.seen_fill_cids.add(cid)
 +                continue
-@@ -4072 +8295 @@
+@@ -4072 +8297 @@
 -            if status and status not in ("FILLED", "FINISHED", "SUCCESS", "FILLED_FULLY"):
 +            if status and status not in ("FILLED", "FINISHED", "SUCCESS", "FILLED_FULLY", "PARTIALLY_FILLED"):
-@@ -4076 +8299 @@
+@@ -4076 +8301 @@
 -            if kind not in ("c", "s", "t"):
 +            if kind not in ("c", "s", "t", "u", "v"):
-@@ -4085 +8307,0 @@
+@@ -4085 +8309,0 @@
 -                pnl = float(o.get("profit") or o.get("realizedPnl") or o.get("pnl") or 0)
-@@ -4088,22 +8310,19 @@
+@@ -4088 +8312 @@
 -            if qty <= 0 or px <= 0:
--                continue
++            if not math.isfinite(qty) or not math.isfinite(px) or qty <= 0 or px <= 0:
+@@ -4090,20 +8314,17 @@
 -            pnl_pct = pnl / (qty * px) if qty * px else 0.0
 -            rec = {
 -                "t": time.time(),
@@ -5953,8 +5952,6 @@
 -                "sl_ratio": track.get("sl") or 0.6,
 -                "trail_key": track.get("trail") or "",
 -            }
-+            if not math.isfinite(qty) or not math.isfinite(px) or qty <= 0 or px <= 0:
-+                continue
 +            oid = str(o.get("orderId") or o.get("orderID") or "")
 +            held = next((p for p in self.open.values() if oid and kind in ("s", "t", "u", "v") and str(o.get("symbol") or "") == p.symbol
 +                         and oid in (p.sl_oid, p.tp_oid, getattr(p, "sec_sl_oid", ""), getattr(p, "sec_tp_oid", ""), *p.control_fill_state)), None)
@@ -5972,39 +5969,39 @@
 +                continue
 +            # An orphan fill has no verified entry price or fee basis. Scoring an exchange-reported
 +            # profit divided by the exit notional (or a missing profit as zero) invents a Set return.
-@@ -4111,4 +8330 @@
+@@ -4111,4 +8332 @@
 -            try:
 -                self.sets.on_live_close(rec)
 -            except Exception:
 -                pass
 +            self._exec_inc("skipped")
-@@ -4118,0 +8335,4 @@
+@@ -4118,0 +8337,4 @@
 +    def listed(self, names) -> List[str]:
 +        """The symbols this venue trades. Asking for another one is an error each time, and five of them close the whole request path for 15 minutes (x02, 2026-12-25: ICP, all candles)."""
 +        return [s for s in names if s in self.contracts or not self.contracts]
 +
-@@ -4120,3 +8340 @@
+@@ -4120,3 +8342 @@
 -        """Actively keep every desk symbol at its own exchange max leverage."""
 -        global LEVERAGE
 -        self.use_max_leverage = True
 +        """Actively keep every desk symbol at its target leverage (exchange max, or the pulse leverage when max is off)."""
-@@ -4126 +8344,2 @@
+@@ -4126 +8346,2 @@
 -        need = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) < int(self.lev_max.get(s) or 1) or s not in self.lev_max]
 +        names = self.listed(SYMBOLS)
 +        need = [s for s in names if (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
-@@ -4128,2 +8346,0 @@
+@@ -4128,2 +8348,0 @@
 -            if self.lev_map:
 -                LEVERAGE = max(int(v) for v in self.lev_map.values() if v)
-@@ -4131 +8348 @@
+@@ -4131 +8350 @@
 -            if now - getattr(self, "_lev_rot_ts", 0) > 90 and SYMBOLS:
 +            if now - getattr(self, "_lev_rot_ts", 0) > 90 and names:
-@@ -4133 +8350 @@
+@@ -4133 +8352 @@
 -                rot = SYMBOLS[int(now / 90) % len(SYMBOLS)]
 +                rot = names[int(now / 90) % len(names)]
-@@ -4138,2 +8354,0 @@
+@@ -4138,2 +8356,0 @@
 -        if self.lev_map:
 -            LEVERAGE = max(int(v) for v in self.lev_map.values() if v)
-@@ -4194,3 +8409,7 @@
+@@ -4194,3 +8411,7 @@
 -        tr = self.parse_track(sample)
 -        self.record_test("cid-parse", bool(tr and tr.get("pack") == "general" and abs(float(tr.get("sl") or 0) - 0.6) < 1e-9), str(tr))
 -        self.record_test("cid-idx", int((tr or {}).get("idx", -1)) == 0 and int((tr or {}).get("step", 0)) == 8, str(tr))
@@ -6015,40 +6012,40 @@
 +        rt = [x for x in list(getattr(self.sets, "sets", {}).values())[:: max(1, len(getattr(self.sets, "sets", {})) // 40 or 1)]]
 +        bad_rt = [x.id for x in rt if (self.parse_track(self.cid("o", set_id=x.id, pack=x.pack, set_idx=x.idx)) or {}).get("set_id") != x.id]
 +        self.record_test("cid-roundtrip", not bad_rt, f"checked={len(rt)} wrong={bad_rt[:3]}")
-@@ -4226 +8445 @@
+@@ -4226 +8447 @@
 -            bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
 +            self.hours_alone(cov) or bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
-@@ -4239 +8458,2 @@
+@@ -4239 +8460,2 @@
 -        self.record_test("dca-enabled", bool(self.dca.enabled), f"steps={self.dca.max_steps} dist={self.dca.distances}")
 +        dca_want = bool(self.mods.get("strategy.dca", False)) and bool(self.overlay.get("dcaEnabled", False)) and bool(getattr(self, "strat_dca", False))
 +        self.record_test("dca-enabled", bool(self.dca.enabled) == dca_want, f"en={self.dca.enabled} want={dca_want} steps={self.dca.max_steps} dist={self.dca.distances}")
-@@ -4241,0 +8462 @@
+@@ -4241,0 +8464 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -4267 +8488 @@
+@@ -4267 +8490 @@
 -        dd = ((self.start_eq - self.equity) / self.start_eq * 100) if self.start_eq else 0
 +        dd = self.dd_now() * 100.0
-@@ -4273 +8494 @@
+@@ -4273 +8496 @@
 -        pc["pass"] = bool(pc["count"] < 8 or pc["ratio"] + 1e-9 >= self.coord.min_pf)
 +        pc["pass"] = bool(pc["count"] < MIN_VALIDATION_N or pc["pf"] + 1e-9 >= self.coord.min_pf)
-@@ -4279 +8500 @@
+@@ -4279 +8502 @@
 -            "mode": "VST_DEMO" if "x02" in CONN_SHORT else "LIVE_MAINNET",
 +            "mode": _mode_label(),
-@@ -4281,3 +8502,3 @@
+@@ -4281,3 +8504,3 @@
 -            "connType": "vst" if "x02" in CONN_SHORT else "live",
 -            "unit": "VST" if "x02" in CONN_SHORT else "USDT",
 -            "exchange": "BingX VST" if "x02" in CONN_SHORT else "BingX",
 +            "connType": VENUE.type if VENUE else ("vst" if "x02" in CONN_SHORT else "live"),
 +            "unit": "USDT" if VENUE else ("VST" if "x02" in CONN_SHORT else "USDT"),
 +            "exchange": VENUE.label if VENUE else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
-@@ -4288,0 +8510,4 @@
+@@ -4288,0 +8512,4 @@
 +            "sessionStartEquity": round(float(getattr(self, "session_eq", 0.0) or 0.0), 4),
 +            "ddBasis": getattr(self, "dd_basis", "session"),
 +            "transfers": list(getattr(self, "transfers", []))[-5:],
 +            "transferAdjust": bool(getattr(self, "transfer_adjust", True)),
-@@ -4306 +8531 @@
+@@ -4306 +8533 @@
 -            "useMaxLeverage": True,
 +            "useMaxLeverage": bool(self.use_max_leverage),
-@@ -4312 +8537,8 @@
+@@ -4312 +8539,8 @@
 -            "volumeFactor": float(getattr(self, "volume_factor", 1.0) or 1.0),
 +            "volumeFactor": volume_factor_of(getattr(self, "volume_factor", VOLUME_FACTOR_MIN)),
 +            "sizingVolumeFactor": self.sizing_volume_factor(),
@@ -6058,13 +6055,13 @@
 +            "maxEntrySlipPct": round(float(getattr(self, "max_entry_slip", 0.0075)) * 100.0, 4),
 +            "sizedNotional": round(self.sized_notional(), 6),
 +            "ddHaltPct": round(float(getattr(self, "dd_halt", DD_HALT)) * 100.0, 4),
-@@ -4323 +8555,2 @@
+@@ -4323 +8557,2 @@
 -            "block": self.block.snapshot(),
 +            "block": {**self.block.snapshot(), "setLanes": self.set_block.snapshot(time.time(), self.block, self.position_cost_pct,
 +                                                                                   self.sets.lookback * 60) if getattr(self, "set_block", None) else {}},
-@@ -4325,0 +8559 @@
+@@ -4325,0 +8561 @@
 +            "relate": self.relate.snapshot() if getattr(self, "relate", None) else {},
-@@ -4327,2 +8561,5 @@
+@@ -4327,2 +8563,5 @@
 -            "profitFactor": pc["ratio"],
 -            "pf": pc["ratio"],
 +            "costModel": self.fee_schedule.snapshot(time.time(), self.active_fee_contracts(),
@@ -6072,32 +6069,32 @@
 +            "blockRiskPctOfBalance": self.block_risk_pct,
 +            "profitFactor": pc["pf"],
 +            "pf": pc["pf"],
-@@ -4330,2 +8567,2 @@
+@@ -4330,2 +8569,2 @@
 -            "pfPlus1xCost": 1.1,
 -            "pfScale": "1.00=neutral · 1.10=+1×PositionCost",
 +            "returnScorePlus1xCost": 1.1,
 +            "pfScale": "net gains / net losses",
-@@ -4333 +8570,3 @@
+@@ -4333 +8572,3 @@
 -            "sets": self.sets.snapshot(),
 +            "sets": self.sets.snapshot_cached() if hasattr(self.sets, "snapshot_cached") else self.sets.snapshot(),
 +            "execution": self.execution_snapshot(),
 +            "hourSets": self.hours.report() if getattr(self, "hours", None) is not None else {},
-@@ -4357,2 +8596,4 @@
+@@ -4357,2 +8598,4 @@
 -                    "controls": p.controls_ok,
 -                    "overall": bool(getattr(p, "overall", True)),
 +                    "controls": p.controls_ok and not self.missing_controls(p),
 +                    "overall": bool(getattr(p, "overall", False)) and not self.missing_controls(p),
 +                    "ctrlVerified": bool(p.ctrl_verified),
 +                    "ctrlUndercovered": bool(p.ctrl_undercovered),
-@@ -4367,0 +8609,2 @@
+@@ -4367,0 +8611,2 @@
 +                    "execLaneId": p.exec_lane_id,
 +                    "filledOrders": count_position_orders(p),
-@@ -4383,0 +8627 @@
+@@ -4383,0 +8629 @@
 +            "system": self.system_info(),
-@@ -4485 +8729 @@
+@@ -4485 +8731 @@
 -                "activeCount": sum(1 for s in self.sets.sets.values() if s.active),
 +                "activeCount": int((self.sets.counts_cached() if hasattr(self.sets, "counts_cached") else self.sets.counts()).get("valid", 0)),
-@@ -4507,3 +8751,4 @@
+@@ -4507,3 +8753,4 @@
 -                "ok": sum(1 for p in self.open.values() if p.controls_ok and p.sl_oid and p.tp_oid),
 -                "missing": sum(1 for p in self.open.values() if not (p.sl_oid and p.tp_oid)),
 -                "security": sum(1 for p in self.open.values() if getattr(p, "sec_sl_oid", "") and getattr(p, "sec_tp_oid", "")),
@@ -6105,7 +6102,7 @@
 +                "missing": sum(1 for p in self.open.values() if self.missing_controls(p)),
 +                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and not self.missing_controls(p)),
 +                "undercovered": sum(1 for p in self.open.values() if p.ctrl_undercovered),
-@@ -4524,0 +8770,122 @@
+@@ -4524,0 +8772,122 @@
 +    def note_restore(self, what: str, symbol: str, side: str, detail: str) -> None:
 +        """One event of the start-up reconciliation (a restored position dropped, closed by the venue while down), shown in the desk's restore dialog."""
 +        ev = self.__dict__.setdefault("restore_events", [])
@@ -6228,44 +6225,44 @@
 +            "pin": RESTORE_PIN if "RESTORE_PIN" in globals() else "",
 +        }
 +
-@@ -4531,0 +8899,3 @@
+@@ -4531,0 +8901,3 @@
 +        # State dir may be missing on a fresh box (or after a manual wipe):
 +        # recreate it instead of dropping every stats write on the floor.
 +        os.makedirs(DIR, exist_ok=True)
-@@ -4563,2 +8933,2 @@
+@@ -4563,2 +8935,2 @@
 -                "pf": round(float(cost["ratio"]), 4),
 -                "classicPf": round(float(cost["classicPf"]), 4),
 +                "pf": round(float(cost["pf"]), 4),
 +                "ratio": round(float(cost["ratio"]), 4),
-@@ -4605 +8975 @@
+@@ -4605 +8977 @@
 -                "pf": round(99.0 if gp > 0 and gl <= 0 else (gp / gl if gl else 0.0), 4),
 +                "pf": round(99.0 if gp > 0 and gl <= 0 else (gp / gl if gl else (1.0 if pnls else 0.0)), 4),     # neutral 1.0 on results that all net zero
-@@ -4646 +9016,3 @@
+@@ -4646 +9018,3 @@
 -        self.record_test("qa-rss", rss < (110 if len(SYMBOLS) <= 80 else 520), f"{rss:.1f}MB n={len(SYMBOLS)}")
 +        # the governor's own hard limit (machine-scaled): a fixed 110 MB was under the Set book's working set and failed on every healthy run
 +        hard = self.load.hard_limit(len(SYMBOLS)) if hasattr(self, "load") else 520.0
 +        self.record_test("qa-rss", rss < hard, f"{rss:.1f}MB n={len(SYMBOLS)} hard={hard:.0f}MB")
-@@ -4652 +9024,5 @@
+@@ -4652 +9026,5 @@
 -        self.record_test("qa-unlimited", MAX_OPEN <= 0 and int(getattr(self, "symbol_cap", 0) or 0) == 0 and int(getattr(self.block, "max_stack", 0) or 0) == 0 and int(getattr(self.dca, "max_steps", 0) or 0) == 0, f"maxOpen={MAX_OPEN} cap={getattr(self, 'symbol_cap', 0)} stack={getattr(self.block, 'max_stack', None)} dca={getattr(self.dca, 'max_steps', None)}")
 +        # open positions are unlimited (maxOpen 0); the symbol cap and Block's max stack are settings (50 and 8 shipped)
 +        self.record_test("qa-unlimited", MAX_OPEN <= 0, f"maxOpen={MAX_OPEN} cap={getattr(self, 'symbol_cap', 0)} stack={getattr(self.block, 'max_stack', None)} dca={getattr(self.dca, 'max_steps', None)}")
 +        book_cap = self.max_book_notional()
 +        sane_cap = max(self.notional_cap() * 32.0, 64.0)
 +        self.record_test("qa-book-cap", book_cap <= sane_cap * 1.001, f"book={book_cap:.2f} sane={sane_cap:.2f}")
-@@ -4660 +9036 @@
+@@ -4660 +9038 @@
 -            if not (real_oid(p.sl_oid) and real_oid(p.tp_oid) or (real_oid(getattr(p, "sec_sl_oid", "")) and real_oid(getattr(p, "sec_tp_oid", "")))):
 +            if self.missing_controls(p):
-@@ -4696 +9072 @@
+@@ -4696 +9074 @@
 -        miss = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) <= 0]
 +        miss = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and int(self.lev_map.get(s) or 0) <= 0]
-@@ -4734 +9110 @@
+@@ -4734 +9112 @@
 -        scored = [s for s in SYMBOLS if len((self.klines_tf.get("1m") or {}).get(s) or self.klines.get(s) or []) >= 20]
 +        scored = [s for s in SYMBOLS if self.ready_1m(s) >= 20]
-@@ -4756 +9132,2 @@
+@@ -4756 +9134,2 @@
 -        self.record_test("qa-dca-on", bool(self.dca.enabled), f"en={self.dca.enabled} act={self.dca.active} steps={self.dca.max_steps} lanes={len(self.dca.lanes)}")
 +        dca_want = bool(self.mods.get("strategy.dca", False)) and bool(self.overlay.get("dcaEnabled", False)) and bool(getattr(self, "strat_dca", False))
 +        self.record_test("qa-dca-on", bool(self.dca.enabled) == dca_want, f"en={self.dca.enabled} want={dca_want} act={self.dca.active} steps={self.dca.max_steps} lanes={len(self.dca.lanes)}")
-@@ -4759,6 +9136 @@
+@@ -4759,6 +9138 @@
 -            consec_g = 0
 -            for c in reversed(rows_g):
 -                if float(getattr(c, "pnl", 0) or 0) < 0:
@@ -6273,13 +6270,13 @@
 -                else:
 -                    break
 +            consec_g = self.coord.net_streak(rows_g)
-@@ -4772 +9144 @@
+@@ -4772 +9146 @@
 -                intern_m = {"pf": float(stg.last15_ratio), "n": float(stg.last15_n), "pack": stg.pack}
 +                intern_m = {"pf": float(stg.last15_pf), "n": float(stg.last15_n), "pack": stg.pack}
-@@ -4786 +9158 @@
+@@ -4786 +9160 @@
 -            bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
 +            self.hours_alone(cov) or bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
-@@ -4789,14 +9161,17 @@
+@@ -4789,12 +9163,4 @@
 -        sample_g = self.cid("o", set_id="general:1m:sl0.6:tr0.3:0.1:st8", pack="general", set_idx=0)
 -        tr_g = self.parse_track(sample_g)
 -        self.record_test(
@@ -6292,13 +6289,12 @@
 -            int((tr_g or {}).get("idx", -1)) == 0 and int((tr_g or {}).get("step", 0)) == 8,
 -            str(tr_g),
 -        )
--
--    def _hist_fetch(self) -> None:
 +        real_g = next((x for x in getattr(self.sets, "sets", {}).values() if x.pack == "general" and x.kind == "base" and x.step == 8 and abs(float(x.sl_ratio) - 1.0) < 1e-9), None)
 +        tr_g = self.parse_track(self.cid("o", set_id=real_g.id, pack=real_g.pack, set_idx=real_g.idx)) if real_g is not None else None
 +        self.record_test("qa-cid-parse", real_g is None or bool(tr_g and tr_g.get("set_id") == real_g.id), str(tr_g))
 +        self.record_test("qa-cid-idx", real_g is None or (int((tr_g or {}).get("idx", -1)) == real_g.idx and int((tr_g or {}).get("step", 0)) == 8), str(tr_g))
-+
+@@ -4802 +9168,12 @@
+-    def _hist_fetch(self) -> None:
 +    @staticmethod
 +    def _kline_time(row: Any) -> int:
 +        try:
@@ -6311,10 +6307,10 @@
 +        limit is refused with code 109400 and returns nothing), so a symbol that is short of its lookback gets the
 +        newest HIST_PAGE bars and then older pages through endTime; a symbol that already has its history only needs the
 +        newest minutes, which the join onto the stored series takes care of."""
-@@ -4804 +9179 @@
+@@ -4804 +9181 @@
 -            return
 +            return set()
-@@ -4806,2 +9181,9 @@
+@@ -4806,2 +9183,9 @@
 -        limit = str(self.sets.lookback)
 -        reqs = [("/openApi/swap/v2/quote/klines", {"symbol": s, "interval": "1m", "limit": limit}) for s in SYMBOLS]
 +        # Fetch earlier entry-time context as well as the current evaluation
@@ -6326,7 +6322,7 @@
 +        for key in list(short_cache):
 +            if short_cache[key].get("expires", 0) <= cache_now:
 +                short_cache.pop(key, None)
-@@ -4810,6 +9192,4 @@
+@@ -4810,6 +9194,4 @@
 -        for i in range(0, len(reqs), chunk):
 -            self.sets.progress.detail = f"fetch {i}/{len(reqs)}"
 -            self.sets.progress.pct = (i / max(1, len(reqs))) * 8.0
@@ -6337,7 +6333,7 @@
 +        refreshed: set[str] = set()
 +
 +        def _gather(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
-@@ -4817,8 +9197,92 @@
+@@ -4817,8 +9199,92 @@
 -                rows = self.api.gather_public(batch, timeout=6.0)
 -            else:
 -                for path, extra in batch:
@@ -6438,7 +6434,7 @@
 +                failed.update(str(extra.get("symbol")) for _p, extra in reqs if str(extra.get("symbol")) not in answered)
 +            for s in names:
 +                bars, last_t = self._closed_klines(rows_by.get(s) or [])     # the forming minute is not a bar yet
-@@ -4826 +9290,8 @@
+@@ -4826 +9292,8 @@
 -                    self.sets.ingest_bars(s, bars)
 +                    old_last = self.sets.bar_t.get(s)
 +                    first_new = last_t - (len(bars) - 1) * 60 if last_t is not None else None
@@ -6448,7 +6444,7 @@
 +                        # despite a timestamp gap.  Do not join across it.
 +                        self.sets.discard_bars(s)
 +                    self.sets.ingest_bars(s, bars, last_t=last_t)
-@@ -4827,0 +9299,29 @@
+@@ -4827,0 +9301,29 @@
 +                    # A valid shorter page can mean a newly listed symbol has no older
 +                    # bars. A failed/missing page is different: retry it before treating
 +                    # this symbol as replayed at an expanded history length.
@@ -6478,7 +6474,7 @@
 +                                              "oldest": first_bar, "target": lookback}
 +                    if len(held) >= lookback - 1:
 +                        short_cache.pop(s, None)
-@@ -4829 +9329,50 @@
+@@ -4829 +9331,50 @@
 -        self.sets.progress.detail = f"fetched {stored}/{len(SYMBOLS)}"
 +        self.sets.progress.detail = f"fetched {stored}/{len(all_names)}"
 +        sizes = sorted(len(self.sets.bars.get(s) or []) for s in all_names)
@@ -6530,7 +6526,7 @@
 +                                     abort=lambda: self.load.last_budget.level == "critical" and not self.load.last_budget.hist_run)   # memory, not slow cycles
 +        finally:
 +            self.hist_busy = False
-@@ -4834,30 +9383 @@
+@@ -4834,30 +9385 @@
 -                for s in SYMBOLS:
 -                    bars = self.klines_tf.get("1m", {}).get(s) or self.klines.get(s) or []
 -                    if bars:
@@ -6562,12 +6558,11 @@
 -                    finally:
 -                        self.hist_busy = False
 +                self._hist_tick()
-@@ -4878,0 +9399 @@
+@@ -4878,0 +9401 @@
 +                self.refresh_fees()
-@@ -4891 +9411,0 @@
+@@ -4891 +9413,0 @@
 -            sd_notify("WATCHDOG=1")
-@@ -4894,0 +9415,16 @@
-+
+@@ -4895,0 +9418,16 @@
 +    def _ctrl_watch_loop(self) -> None:
 +        """Event-based control coordination: any create/delete/touch of the
 +        control files (STOP / PAUSE / STOP_ALL / reset-eq) wakes the main
@@ -6583,36 +6578,37 @@
 +            except Exception:
 +                pass
 +            time.sleep(0.15)
-@@ -4904,0 +9441,2 @@
++
+@@ -4904,0 +9443,2 @@
 +            self.refresh_tickers()
 +            self.seed_px_bars()
-@@ -4906,2 +9444,4 @@
+@@ -4906,2 +9446,4 @@
 -            self.write_stats(force=True)
 -            time.sleep(0.4)
 +            self.manage()   # open positions keep their local SL, TP, trail and time exits while stopped
 +            self.write_stats(force=not self.exec_stage_enabled())
 +            self.wake_ev.clear()
 +            self.wake_ev.wait(timeout=0.4)
-@@ -4918,2 +9458,3 @@
+@@ -4918,2 +9460,3 @@
 -            self.write_stats(force=True)
 -            time.sleep(0.4)
 +            self.write_stats(force=not self.exec_stage_enabled())
 +            self.wake_ev.clear()
 +            self.wake_ev.wait(timeout=0.4)
-@@ -4923,0 +9465,5 @@
+@@ -4923,0 +9467,5 @@
 +            if os.path.exists(RESET_EQ_PATH):
 +                # Explicit Start: fresh session — the reset-eq rescue in
 +                # refresh_balance re-baselines equity; never restore the
 +                # pre-stop economic halt across an explicit start.
 +                pre = None
-@@ -4930 +9476 @@
+@@ -4930 +9478 @@
 -            elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= DD_HALT:
 +            elif self.dd_halt > 0 and self.dd_now() >= self.dd_halt:
-@@ -4967,0 +9514 @@
+@@ -4967,0 +9516 @@
 +        self.mark_run_start()
-@@ -4973,0 +9521 @@
+@@ -4973,0 +9523 @@
 +        self.refresh_fees()
-@@ -4986,0 +9535,8 @@
+@@ -4986,0 +9537,8 @@
 +        try:
 +            self.credit_restart_downtime()
 +        except Exception:
@@ -6621,23 +6617,23 @@
 +            self.reconcile_restored_book()
 +        except Exception:
 +            log("reconcile_restored_book failed: " + traceback.format_exc()[-160:])
-@@ -5003,0 +9560,3 @@
+@@ -5003,0 +9562,3 @@
 +        threading.Thread(target=self._hour_loop, name="hour-sets", daemon=True).start()
 +        ctrl = threading.Thread(target=self._ctrl_watch_loop, name="ctrl-watch", daemon=True)
 +        ctrl.start()
-@@ -5032,2 +9591,2 @@
+@@ -5032,2 +9593,2 @@
 -            remain = SCAN_S - wall
 -            self.cycle_wait_ms = max(0.0, remain) * 1000.0
 +            gap = pace_gap_s(t0, time.perf_counter(), SCAN_S)
 +            self.cycle_wait_ms = gap * 1000.0
-@@ -5035,3 +9594,3 @@
+@@ -5035,3 +9596,3 @@
 -            if remain > 0:
 -                self.wake_ev.clear()
 -                self.wake_ev.wait(timeout=remain)
 +            # a tick never starts a cycle early: the next one starts at least SCAN_S after this one began
 +            if gap > 0:
 +                time.sleep(gap)
-@@ -5041,0 +9601,19 @@
+@@ -5041,0 +9603,19 @@
 +def read_account(api: Any, mode: str) -> Tuple[str, bool]:
 +    """What is wrong with the account behind the key (conn_guard.account_problem), read from the venue."""
 +    try:
@@ -6657,13 +6653,13 @@
 +    return FastBingX(key, secret, ErrorLog(ERR_PATH), base=base)
 +
 +
-@@ -5042,0 +9621,3 @@
+@@ -5042,0 +9623,3 @@
 +    if VENUE:
 +        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"], fee_rate(c.get("maker")), fee_rate(c.get("taker")))
 +                for c in VENUE.load().fetch_contract_rows(BASE, want)}
-@@ -5072,0 +9654 @@
+@@ -5072,0 +9656 @@
 +            fee_rate(c.get("makerFeeRate")), fee_rate(c.get("takerFeeRate")),
-@@ -5088,0 +9671,7 @@
+@@ -5088,0 +9673,7 @@
 +def _mode_label() -> str:
 +    try:
 +        return mode_of(BASE)
@@ -6671,12 +6667,12 @@
 +        return "UNPINNED"
 +
 +
-@@ -5093,2 +9682,2 @@
+@@ -5093,2 +9684,2 @@
 -    key = redis_hget("api_key")
 -    secret = redis_hget("api_secret")
 +    key = connection_field("api_key")
 +    secret = connection_field("api_secret")
-@@ -5097,7 +9686,17 @@
+@@ -5097,7 +9688,17 @@
 -    test = (redis_hget("is_testnet") or "").strip().lower()
 -    if test in ("1", "true", "yes") or "vst" in (redis_hget("base_url") or "").lower():
 -        BASE = (redis_hget("base_url") or "https://open-api-vst.bingx.com").rstrip("/")

@@ -93,10 +93,12 @@ def compare(period, axis_floor=None):
         for row in sorted(orders, key=lambda x: (x[2], x[3])):
             entry, end, sym, i, net, _ = row
             identity = (entry, sym, i)
-            name, side, step, ratio, _ = period["configs"][i]
+            name, side, step, _, _ = period["configs"][i]
             if (i, sym) not in keys:
+                # The paper Set index includes the full configured path and
+                # hold. Matching signal/side/TP/SL can still be sibling Sets.
                 keys[i, sym] = block_rounds.keys_of(
-                    sym, side, name, "base", step, "exec", f"{name}/{side}/{step}/{ratio}"
+                    sym, side, name, "base", step, "exec", f"paper-set:{i}"
                 )
             mult, why = [1.0], []
             for procedure in books:

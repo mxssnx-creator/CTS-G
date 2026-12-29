@@ -483,8 +483,8 @@ def run_study(data_dir: Path, month: str, symbols, out_dir: Path, factor_values=
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["factor", "tp_step", "candidate_count", "base_pass", "main_pass", "real_pass", "exec_pass",
                     "near_source", "near_side", "near_sl_ratio", "near_hold_min", "near_path",
-                    "base_n", "base_pf", "base_net", "main_n", "main_pf", "main_net",
-                    "real_n", "real_pf", "real_net", "exec_n", "exec_pf", "exec_net"])
+                    "base_n", "base_pf", "base_net", "base_wins", "main_n", "main_pf", "main_net", "main_wins",
+                    "real_n", "real_pf", "real_net", "real_wins", "exec_n", "exec_pf", "exec_net", "exec_wins"])
         for factor_row in factor_rows:
             for step in range(1, 5):
                 diag = factor_row["steps"][str(step)]
@@ -532,7 +532,7 @@ def run_study(data_dir: Path, month: str, symbols, out_dir: Path, factor_values=
         f"<td>{'PASS' if r['holdoutPassed'] else 'REJECT'}</td></tr>"
         for r in factor3_selected)
     four_hour_table = "".join(
-        f"<tr><td>{html.escape(r['source'])}</td><td>TP{r['step']}</td><td>{r['side']}</td>"
+        f"<tr><td>{html.escape(r['source'])}</td><td>TP{r['step']}</td><td>{candidate['side']}</td>"
         f"<td>{r['slRatio']:g}</td><td>{r['holdMinutes']}</td><td>{html.escape(r['path'])}</td>"
         f"<td>{'PASS' if candidate['holdoutPassed'] else 'REJECT'}</td><td>{html.escape(r['utcRange'])}</td>"
         f"<td>{r['orders']}</td><td>{r['wins']}</td><td>{r['losses']}</td>"
