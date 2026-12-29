@@ -60,14 +60,6 @@ class Window(NamedTuple):
 Path = tuple[Window, ...]
 
 
-class StageOptions(NamedTuple):
-    long_modes: tuple[str, ...]
-    shorts: tuple[int, ...]
-    lasts: tuple[int, ...]
-    last_modes: tuple[str, ...]
-    short_modes: tuple[str, ...]
-
-
 @dataclass(frozen=True, slots=True)
 class StageOptions:
     long_modes: tuple[str, ...]
@@ -218,7 +210,8 @@ class StageGrid:
         shorts = tuple(sorted({(n, "positive" if n == 0 else mode) for n, mode in shorts}))
         lasts = tuple(sorted({(n, "positive" if n == 0 else mode) for n, mode in lasts}))
         return tuple(Window(long, short, last, last_mode, short_mode)
-                     for long, (short, short_mode), (last, last_mode) in product(longs, shorts, lasts))
+                     for long, (short, short_mode), (last, last_mode) in product(longs, shorts, lasts)
+                     if long or short or last)
 
     def capacities(self) -> tuple[int, ...]:
         product_so_far = 1
@@ -248,12 +241,12 @@ class StageGrid:
         bounds = {}
         for key, choices in self.rules.items():
             sizes = [window.need for window in choices]
-            bounds[key] = min(sizes), max(sizes)
+            bounds[key] = (min(sizes), max(sizes)) if sizes else (0, 0)
         return bounds
 
     @cached_property
     def floor_sizes(self) -> frozenset[int]:
-        sizes = {n for options in self.options for n in (*options.shorts, *options.lasts)}
+        sizes = {n for options in self.options for n in (*options.long_values, *options.shorts, *options.lasts)}
         sizes.update(n for minimum, maximum in self.sample_bounds.values() for n in range(minimum, maximum + 1))
         return frozenset(sizes.union(self.longs))
 
@@ -272,7 +265,7 @@ class StageGrid:
             return ()
         out = []
         for depth, (name, part) in enumerate(zip(STAGES, parts)):
-            match = re.fullmatch(r"([a-z]+):([0-9]{1,2})-([0-9]{1,2})([pn])-([0-9])([pn])", part)
+            match = re.fullmatch(r"([a-z]+):([0-9]{1,2})-([0-9]{1,2})([pn])-([0-9]{1,2})([pn])", part)
             if match is None or match[1] != name:
                 return ()
             w = Window(int(match[2]), int(match[3]), int(match[5]),
@@ -352,7 +345,7 @@ class StageCount:
     all_gain: float = 0.0
     all_loss: float = 0.0
 
-    def add(self, other: StageCount, copies: int = 1) -> None:
+    def add(self, other: StageCount, copies: int = 1, all_evidence: Evidence | None = None) -> None:
         self.evaluated += other.evaluated * copies
         self.sample_full += other.sample_full * copies
         self.qualified += other.qualified * copies
@@ -361,9 +354,10 @@ class StageCount:
         self.orders += other.orders * copies
         self.gain += other.gain * copies
         self.loss += other.loss * copies
-        self.all_orders += other.all_orders * copies
-        self.all_gain += other.all_gain * copies
-        self.all_loss += other.all_loss * copies
+        orders, gain, loss = all_evidence if all_evidence is not None else (other.all_orders, other.all_gain, other.all_loss)
+        self.all_orders += orders * copies
+        self.all_gain += gain * copies
+        self.all_loss += loss * copies
 
     def same(self, other: StageCount) -> bool:
         """Equal counts and sums; the whole-stage sums may differ in the last bits, as a history that starts earlier adds them from another start."""
@@ -528,6 +522,21 @@ class _Tape:
             gain = (math.fsum(v for v in self.values[start:end] if v > 0)
                     if self.pos_n[end] != self.pos_n[start] else 0.0)
         return Evidence(size, gain, loss)
+
+    def masked_evidence(self, mask: int, start: int, end: int) -> Evidence:
+        """All admitted child rows inside the current lookback, in parent order."""
+        visible = (mask >> start) & ((1 << (end - start)) - 1)
+        if not visible:
+            return Evidence()
+        count = visible.bit_count()
+        right = visible.bit_length()
+        if visible >> (right - count) == (1 << count) - 1:
+            return self.evidence(count, start + right)
+        values = [self.values[start + 8 * i + bit]
+                  for i, byte in enumerate(visible.to_bytes((right + 7) // 8, "little"))
+                  for bit in BYTE_BITS[byte]]
+        return Evidence(count, math.fsum(x for x in values if x > 0),
+                        math.fsum(-x for x in values if x < 0))
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
         block = self.owner.block_pf if offset or kind != "pf" else 0.0       # stageBlockPf: a part of the window; the whole window (offset 0, "pf") keeps the Set's floor
@@ -1197,7 +1206,7 @@ class StageHistory:
             tally.evaluated = len(choices)
             start, end = tape.indices(now)
             size = end - start
-            tally.all_orders, tally.all_gain, tally.all_loss = tape.evidence(size, end)     # manual floors hand Exec its newest orders only (last_stage)
+            tally.all_orders, tally.all_gain, tally.all_loss = tape.evidence(size, end)
             if size < bounds[depth, base_long][0]:
                 return GridResult(counts)
             results: dict[tuple[int, int, str], Evidence | None] = {}
@@ -1248,14 +1257,18 @@ class StageHistory:
             for (long, mask), (first, copies) in paths.items():
                 if streams and depth == 0:
                     validated_base_mask |= mask
+                all_evidence = None
                 if depth == len(STAGES) - 2 and self.window_auto is None:
                     max_window = bounds[depth + 1, long][1]
                     ids = self.latest_members(tape, mask, start, end, max_window)
                     next_result = last_stage(ids, long)
+                    # The gate needs only the new tail. Reporting needs the
+                    # full child and must not mutate the cached tail result.
+                    all_evidence = tape.masked_evidence(mask, start, end)
                 else:
                     next_result = walk(depth + 1, self.child(tape, mask), long)
                 for dest, source in zip(counts[1:], next_result.counts):
-                    dest.add(source, copies)
+                    dest.add(source, copies, all_evidence)
                 candidate_key = (1 + len(next_result.path), next_result.rank)
                 if candidate_key > picked_key:
                     picked_path = (first, *next_result.path)

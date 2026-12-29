@@ -2,6 +2,7 @@ export const STAGE_ORDER = ["base", "main", "real", "exec"] as const;
 export type StageName = (typeof STAGE_ORDER)[number];
 
 export const STAGE_LABEL = { base: "Base", main: "Main", real: "Real", exec: "Exec" } as const;
+export const BASE_LONG_COUNTS = [10, 20, 30, 40, 50] as const;
 export const LONG_COUNTS = [10, 12, 16, 20, 30, 40, 50] as const;
 export const BASE_SHORT_COUNTS = [4, 6, 8, 9, 12, 15, 16] as const;
 export const BASE_SHORT_DEFAULT_COUNTS = [6, 9, 12, 15] as const;
@@ -32,6 +33,12 @@ function selected<T>(choices: readonly T[], raw: unknown, defaults: readonly T[]
   return valid.length ? valid : [...defaults];
 }
 
+function boundedCounts(raw: unknown, min: number, max: number, fallback: readonly number[] = []): number[] {
+  const input = Array.isArray(raw) ? raw : [raw];
+  const values = input.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max);
+  return values.length ? [...new Set(values)].sort((a, b) => a - b) : [...fallback];
+}
+
 export function stageGridOf(raw: unknown): StageGridConfig {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   function inputFor(name: StageName) {
@@ -41,33 +48,31 @@ export function stageGridOf(raw: unknown): StageGridConfig {
   function stage(name: StageName): StageWindows {
     const value = inputFor(name);
     const legacyChoices = name === "base" ? BASE_SHORT_COUNTS : name === "real" || name === "exec" ? LATE_SHORT_COUNTS : SHORT_COUNTS;
-    const splitChoices = name === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS;
     const shortDefaults = name === "base" ? BASE_SHORT_DEFAULT_COUNTS : name === "exec" ? EXEC_SHORT_DEFAULT_COUNTS : legacyChoices;
     const legacyShort = selected(legacyChoices, value.short, shortDefaults);
     const legacyShortModes = selected(SIGN_MODES, value.shortModes);
     const legacyLast = selected<number>(LAST_COUNTS, value.last, LAST_COUNTS.slice(1, 6));
     const legacyLastModes = selected(SIGN_MODES, value.lastModes);
-    const counts = (key: string, choices: readonly number[], legacy: readonly number[], mode: SignMode) => {
-      if (Object.hasOwn(value, key)) return Array.isArray(value[key]) ? choices.filter((n) => (value[key] as unknown[]).includes(n)) : [];
-      const modes = key.startsWith("short") ? legacyShortModes : legacyLastModes;
-      return modes.includes(mode) ? [...legacy] : [];
-    };
+    const splitShort = Object.hasOwn(value, "shortPositive") || Object.hasOwn(value, "shortNegative");
+    const splitLast = Object.hasOwn(value, "lastPositive") || Object.hasOwn(value, "lastNegative");
+    const counts = (key: string, split: boolean, legacy: readonly number[], modes: SignMode[], mode: SignMode) =>
+      split ? boundedCounts(value[key], 0, 50) : modes.includes(mode) ? [...legacy] : [];
     return {
-      shortPositive: counts("shortPositive", splitChoices, legacyShort, "positive"),
-      shortNegative: counts("shortNegative", splitChoices, legacyShort, "negative"),
-      lastPositive: counts("lastPositive", LAST_COUNTS, legacyLast, "positive"),
-      lastNegative: counts("lastNegative", LAST_COUNTS, legacyLast, "negative"),
+      shortPositive: counts("shortPositive", splitShort, legacyShort, legacyShortModes, "positive"),
+      shortNegative: counts("shortNegative", splitShort, legacyShort, legacyShortModes, "negative"),
+      lastPositive: counts("lastPositive", splitLast, legacyLast, legacyLastModes, "positive"),
+      lastNegative: counts("lastNegative", splitLast, legacyLast, legacyLastModes, "negative"),
     };
   }
   function downstream(name: Exclude<StageName, "base">) {
     const value = inputFor(name);
     return Array.isArray(value.long)
-      ? { ...stage(name), long: selected<number>(LONG_COUNTS, value.long), longModes: [] as LongMode[] }
+      ? { ...stage(name), long: boundedCounts(value.long, 1, 50, LONG_COUNTS), longModes: [] as LongMode[] }
       : { ...stage(name), longModes: selected(LONG_MODES, value.longModes) };
   }
   return {
     enabled: raw !== false && input.enabled !== false,
-    base: { ...stage("base"), long: selected(LONG_COUNTS, inputFor("base").long) },
+    base: { ...stage("base"), long: selected(BASE_LONG_COUNTS, inputFor("base").long) },
     main: downstream("main"),
     real: downstream("real"),
     exec: downstream("exec"),
@@ -84,9 +89,9 @@ export function execEndOf(raw: unknown): ExecEndConfig {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   return {
     enabled: input.enabled === true,
-    windows: selected<number>(END_WINDOWS, input.windows, [20]),
-    pause: selected<number>(END_PAUSES, input.pause, [0]),
-    next: selected<number>(END_NEXTS, input.next, [1]),
+    windows: boundedCounts(input.windows, 1, 50, [20]),
+    pause: boundedCounts(input.pause, 0, 8, [0]),
+    next: boundedCounts(input.next, 1, 8, [1]),
   };
 }
 

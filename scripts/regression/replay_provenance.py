@@ -65,12 +65,16 @@ def caches_refuse_mismatched_inputs_or_missing_metadata():
         with open(code, "w") as f: f.write("engine")
         with open(sim, "a") as f: f.write("x")
         sim_refused = refuses(fp({"cost": .12}))
+        with open(sim, "w") as f: f.write("simulator")
+        os.mkdir(os.path.join(engine, "native"))
+        with open(os.path.join(engine, "native", "ctsfast.c"), "w") as f: f.write("new kernel")
+        native_refused = refuses(fp({"cost": .12}))
         with open(cache, "ab") as f: f.write(b"modified")
         bytes_refused = refuses(base)
         os.unlink(cache + ".meta.json")
         legacy_refused = refuses(base)
-        ok = exact and all((settings_refused, data_refused, code_refused, sim_refused, bytes_refused, legacy_refused))
-        return ok, f"exact={exact}; settings/data/code/simulator/bytes/legacy refused={settings_refused}/{data_refused}/{code_refused}/{sim_refused}/{bytes_refused}/{legacy_refused}"
+        ok = exact and all((settings_refused, data_refused, code_refused, sim_refused, native_refused, bytes_refused, legacy_refused))
+        return ok, f"exact={exact}; settings/data/code/simulator/native/bytes/legacy refused={settings_refused}/{data_refused}/{code_refused}/{sim_refused}/{native_refused}/{bytes_refused}/{legacy_refused}"
 
 
 def simulator_models_automatic_holds():

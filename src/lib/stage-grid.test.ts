@@ -74,7 +74,21 @@ test("stage window signs and independent long ranges survive normalization", () 
 
 test("Exec End is off without its key and keeps every valid choice", () => {
   assert.deepEqual(execEndOf(undefined), { enabled: false, windows: [20], pause: [0], next: [1] });
-  assert.deepEqual(execEndOf({ enabled: true, windows: [6, 5, 7, 1], pause: [0, 6, 3], next: [1, 5, 6] }), { enabled: true, windows: [1, 5, 6], pause: [0, 3], next: [1, 5] });
+  assert.deepEqual(execEndOf({ enabled: true, windows: [6, 5, 7, 50, 51, 1], pause: [0, 6, 9, 3], next: [1, 5, 6, 9] }), { enabled: true, windows: [1, 5, 6, 7, 50], pause: [0, 3, 6], next: [1, 5, 6] });
+});
+
+test("settings keep engine-supported custom counts and leave unspecified signs off", () => {
+  const result = stageGridOf({
+    base: { long: [12, 20], shortPositive: [5, 45], lastNegative: [10, 11] },
+    main: { long: [7, 18], shortNegative: [4, 33], lastPositive: [0, 50] },
+  });
+  assert.deepEqual(result.base.long, [20]);
+  assert.deepEqual(result.base.shortPositive, [5, 45]);
+  assert.deepEqual(result.base.shortNegative, []);
+  assert.deepEqual(result.base.lastPositive, []);
+  assert.deepEqual(result.base.lastNegative, [10, 11]);
+  assert.deepEqual(result.main, { long: [7, 18], longModes: [], shortPositive: [], shortNegative: [4, 33], lastPositive: [0, 50], lastNegative: [] });
+  assert.deepEqual(stageGridOf(result), result);
 });
 
 test("the Block add of the hourly Sets is on unless switched off", () => {

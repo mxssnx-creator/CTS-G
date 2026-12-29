@@ -873,6 +873,24 @@ class StageGridTest(unittest.TestCase):
             self.assertEqual(len(grid.windows(depth, 20)), 104)
         self.assertEqual(sg.StageGrid.from_settings(grid.settings()), grid)
 
+    def test_all_zero_last_n_never_creates_a_qualification_lane(self):
+        zero = {"shortPositive": [0], "lastPositive": [0]}
+        chosen = {"base": {**zero, "long": [20]},
+                  "main": {**zero, "longModes": ["inherit"]},
+                  "real": {**zero, "longModes": ["inherit"]}}
+        for long_modes, ready in ((["none"], False), (["none", "inherit"], True)):
+            grid = sg.StageGrid.from_settings({**chosen, "exec": {**zero, "longModes": long_modes}})
+            self.assertEqual(grid.windows(3, 20), (sg.Window(20, 0, 0, "positive", "positive"),) if ready else ())
+            args = (grid, range(1, 180), range(179), [.004] * 179, 300, lambda _: 1.05)
+            policy = sg.WindowAuto(1.05, 12, (1.05, 1.2), .05, .6)
+            result = sg.StageHistory(*args, window_auto=policy).evaluate(180, streams=True)
+            with fastcore.python_only():
+                plain_result = sg.StageHistory(*args, window_auto=policy).evaluate(180, streams=True)
+            self.assertEqual(result.ready, ready)
+            self.assertEqual(result.path, plain_result.path)
+            self.assertEqual(result.counts[-1].qualified, int(ready))
+            self.assertEqual(result.counts[-1].all_orders, plain_result.counts[-1].all_orders)
+
     @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_floor_is_local_to_parent_window_sign_and_training_prefix(self):
         rng = random.Random(730)
@@ -1059,10 +1077,15 @@ class StageGridTest(unittest.TestCase):
             expected_base = tuple(i for i, row in enumerate(rows) if row in base_positions)
             self.assertEqual(got.validated_base_ids, expected_base)
             self.assertEqual(got.validated_base.count, len(expected_base))
-            for tally, (n, full, qualified, gain, loss, orders) in zip(got.counts, expected):
+            for depth, (tally, (n, full, qualified, gain, loss, orders)) in enumerate(zip(got.counts, expected)):
                 self.assertEqual((tally.evaluated, tally.sample_full, tally.qualified, tally.orders), (n, full, qualified, orders))
                 self.assertAlmostEqual(tally.gain, gain)
                 self.assertAlmostEqual(tally.loss, loss)
+                parents = ([tuple(row for row in rows if now - 80 <= row.close < now)] if depth == 0
+                           else [stream for path, stream in paths.items() if len(path) == depth])
+                self.assertEqual(tally.all_orders, sum(len(tape) for tape in parents))
+                self.assertAlmostEqual(tally.all_gain, math.fsum(max(0, row.net) for tape in parents for row in tape))
+                self.assertAlmostEqual(tally.all_loss, math.fsum(max(0, -row.net) for tape in parents for row in tape))
             self.assertEqual(got.ready, any(len(k) == 4 for k in paths))
             if got.path:
                 self.assertEqual(got.streams, tuple(paths[got.path[:i]] for i in range(1, len(got.path) + 1)))
@@ -1100,6 +1123,20 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(report["parentIds"]["exec"], report["setIds"]["real"])
         self.assertTrue(all(report["selectedBlocks"][stage]["last"]["orders"] for stage in sg.STAGES))
         self.assertGreater(short_output.validated_base.count, len(short_output.row_ids[0]))
+
+    def test_held_exec_path_round_trips_double_digit_last_windows(self):
+        windows = {"shortPositive": [0], "lastPositive": [10, 50]}
+        grid = sg.StageGrid.from_settings({
+            "base": {**windows, "long": [20]},
+            **{stage: {**windows, "long": [16]} for stage in sg.STAGES[1:]},
+        })
+        path = tuple(grid.windows(depth, 20)[depth % 2] for depth in range(4))
+        identity = sg.lane_id("frozen-set", path)
+        history = sg.StageHistory(grid, range(1, 501), range(500), [.004] * 500, 300, lambda _: 1.05)
+        restored = grid.path("frozen-set", identity)
+        self.assertEqual(restored, path)
+        self.assertEqual(grid.path("sibling-set", identity), ())
+        self.assertEqual(len(history.active_real(restored, 501, 6)), 6)
 
     def test_native_and_replay_relations_read_every_qualified_base_lane_once(self):
         book = se.SetBook()

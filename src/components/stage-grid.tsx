@@ -3,15 +3,16 @@ import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
   hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, SPLIT_BASE_SHORT_COUNTS, SPLIT_SHORT_COUNTS, LAST_COUNTS,
-  LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
+  BASE_LONG_COUNTS, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
-function Choices<T extends string | number>({ label, choices, values, onChange, display }: {
+function Choices<T extends string | number>({ label, choices, values, onChange, display, allowEmpty = false }: {
   label: string;
   choices: readonly T[];
   values: readonly T[];
   onChange: (values: T[]) => void;
   display?: (choice: T) => ReactNode;
+  allowEmpty?: boolean;
 }) {
   return (
     <fieldset className="space-y-1">
@@ -24,7 +25,7 @@ function Choices<T extends string | number>({ label, choices, values, onChange, 
               <input
                 type="checkbox"
                 checked={selected}
-                disabled={selected && values.length === 1}
+                disabled={!allowEmpty && selected && values.length === 1}
                 onChange={() => onChange(selected ? values.filter((v) => v !== choice) : [...values, choice])}
               />
               {display?.(choice) ?? choice}
@@ -34,6 +35,10 @@ function Choices<T extends string | number>({ label, choices, values, onChange, 
       </div>
     </fieldset>
   );
+}
+
+function countChoices(defaults: readonly number[], saved: readonly number[]): number[] {
+  return [...new Set([...defaults, ...saved])].sort((a, b) => a - b);
 }
 
 export function StageGridSettings({ value, onChange }: {
@@ -52,7 +57,7 @@ export function StageGridSettings({ value, onChange }: {
         <>
           <p className="text-xs text-muted">
             Every enabled combination gets its own Set at each stage. Long, positive Short, negative Short, positive Last and negative Last counts can be configured independently.
-            A count of 0 disables that block. Each enabled block and the full window use this Set&apos;s own minimum or Auto PF.
+            A count of 0 disables that block. A lane needs at least one active block. Each active block and the full window use this Set&apos;s own minimum or Auto PF.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
             {STAGE_ORDER.map((stage) => {
@@ -62,14 +67,14 @@ export function StageGridSettings({ value, onChange }: {
                 <section key={stage} className="space-y-2 rounded-md border border-border p-3">
                   <h3 className="text-sm font-medium">{STAGE_LABEL[stage]}</h3>
                   {stage === "base"
-                    ? <Choices<number> label="Long" choices={LONG_COUNTS} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
+                    ? <Choices<number> label="Long" choices={BASE_LONG_COUNTS} values={value.base.long} onChange={(long) => changeStage(stage, { long })} />
                     : options.long
-                      ? <Choices<number> label="Long" choices={LONG_COUNTS} values={options.long} onChange={(long) => changeStage(stage, { long, longModes: [] })} />
+                      ? <Choices<number> label="Long" choices={countChoices(LONG_COUNTS, options.long)} values={options.long} onChange={(long) => changeStage(stage, { long, longModes: [] })} />
                       : <Choices label="Long" choices={LONG_MODES} values={longModes} onChange={(longModes) => changeStage(stage, { longModes, long: undefined })} display={(mode) => mode === "inherit" ? "Inherit Base Long" : "Without Long"} />}
-                  <Choices<number> label="Short positive" choices={stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS} values={options.shortPositive} onChange={(shortPositive) => changeStage(stage, { shortPositive })} />
-                  <Choices<number> label="Short negative" choices={stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS} values={options.shortNegative} onChange={(shortNegative) => changeStage(stage, { shortNegative })} />
-                  <Choices<number> label="Last positive" choices={LAST_COUNTS} values={options.lastPositive} onChange={(lastPositive) => changeStage(stage, { lastPositive })} />
-                  <Choices<number> label="Last negative" choices={LAST_COUNTS} values={options.lastNegative} onChange={(lastNegative) => changeStage(stage, { lastNegative })} />
+                  <Choices<number> label="Short positive" choices={countChoices(stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS, options.shortPositive)} values={options.shortPositive} allowEmpty={options.shortNegative.length > 0} onChange={(shortPositive) => changeStage(stage, { shortPositive })} />
+                  <Choices<number> label="Short negative" choices={countChoices(stage === "base" ? SPLIT_BASE_SHORT_COUNTS : SPLIT_SHORT_COUNTS, options.shortNegative)} values={options.shortNegative} allowEmpty={options.shortPositive.length > 0} onChange={(shortNegative) => changeStage(stage, { shortNegative })} />
+                  <Choices<number> label="Last positive" choices={countChoices(LAST_COUNTS, options.lastPositive)} values={options.lastPositive} allowEmpty={options.lastNegative.length > 0} onChange={(lastPositive) => changeStage(stage, { lastPositive })} />
+                  <Choices<number> label="Last negative" choices={countChoices(LAST_COUNTS, options.lastNegative)} values={options.lastNegative} allowEmpty={options.lastPositive.length > 0} onChange={(lastNegative) => changeStage(stage, { lastNegative })} />
                 </section>
               );
             })}
@@ -105,11 +110,11 @@ export function ExecEndSettings({ all, value, onAll, onChange }: {
             <>
               <p className="text-xs text-muted">
                 End: the newest N Exec results must reach the Set&apos;s minimum PF. Pause: after a failed End the next results are not judged. Next: a passed End opens the lane for the next positions.
-                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel; every open one is an order of its own.
+                All {value.windows.length * value.pause.length * value.next.length} combinations run in parallel. Each open lane contributes one unit to its Set order before venue size limits.
               </p>
-              <Choices<number> label="End last N" choices={END_WINDOWS} values={value.windows} onChange={(windows) => onChange({ ...value, windows })} />
-              <Choices<number> label="Pause" choices={END_PAUSES} values={value.pause} onChange={(pause) => onChange({ ...value, pause })} />
-              <Choices<number> label="Next" choices={END_NEXTS} values={value.next} onChange={(next) => onChange({ ...value, next })} />
+              <Choices<number> label="End last N" choices={countChoices(END_WINDOWS, value.windows)} values={value.windows} onChange={(windows) => onChange({ ...value, windows })} />
+              <Choices<number> label="Pause" choices={countChoices(END_PAUSES, value.pause)} values={value.pause} onChange={(pause) => onChange({ ...value, pause })} />
+              <Choices<number> label="Next" choices={countChoices(END_NEXTS, value.next)} values={value.next} onChange={(next) => onChange({ ...value, next })} />
             </>
           )}
         </>

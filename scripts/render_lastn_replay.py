@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Render comparable trade_sim stage samples and four-hour settlement rows."""
+
+import argparse
+from collections import defaultdict
+import csv
+from datetime import datetime, timezone
+from html import escape
+import json
+import math
+from pathlib import Path
+
+
+STAGES = ("base", "main", "real", "exec")
+BIN_FIELDS = ("profile", "utc_start", "closed", "wins", "losses", "pf", "net_pct",
+              "lane_orders", "weighted_pf", "weighted_net_pct")
+
+
+def utc(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
+def return_stats(values):
+    gain = math.fsum(x for x in values if x > 0)
+    loss = math.fsum(-x for x in values if x < 0)
+    return (gain / loss if loss else "no losses" if gain else None), round(gain - loss, 6)
+
+
+def settlement_rows(profile, data):
+    start = int(data["start_utc"])
+    duration = int(data["end_utc"]) - start
+    width = 4 * 3600
+    grouped = [[] for _ in range((duration + width - 1) // width)]
+    for trade in data["trades"]:
+        elapsed = math.ceil(trade["t_out"] - start)
+        if 0 < elapsed <= duration:
+            grouped[(elapsed - 1) // width].append(trade)
+    for index, group in enumerate(grouped):
+        nets = [trade["net_pct"] for trade in group]
+        weighted = [trade["weighted_net_pct"] for trade in group]
+        pf, net = return_stats(nets)
+        weighted_pf, weighted_net = return_stats(weighted)
+        yield dict(zip(BIN_FIELDS, (
+            profile, utc(start + index * width), len(group), sum(n > 0 for n in nets),
+            sum(n < 0 for n in nets), pf, net, sum(max(1, len(t["ends"])) for t in group),
+            weighted_pf, weighted_net,
+        ), strict=True))
+
+
+def table(headers, rows):
+    def cell(value):
+        text = "—" if value is None else format(value, ".4f") if isinstance(value, float) else str(value)
+        return "<td>" + escape(text) + "</td>"
+    head = "".join("<th>" + escape(h) + "</th>" for h in headers)
+    body = "".join("<tr>" + "".join(map(cell, row)) + "</tr>" for row in rows)
+    return f"<div class=table><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
+
+
+def closed_drawdown(trades, key):
+    changes = defaultdict(float)
+    for trade in trades:
+        changes[trade["t_out"]] += trade[key]
+    drawdown = peak = net = 0.0
+    for when in sorted(changes):
+        net += changes[when]
+        peak = max(peak, net)
+        drawdown = max(drawdown, peak - net)
+    return drawdown
+
+
+def volume_comparison(profile, data):
+    """Reweight the same closed parents to measure concentration from combining lanes."""
+    trades = data["trades"]
+    if not any(t["ends"] for t in trades):
+        return []
+    rows = []
+    for cap in (1, 2, 4, 8, None):
+        scaled = []
+        lns = 0
+        top = 0.0
+        for trade in trades:
+            lanes = max(1, len(trade["ends"]))
+            used = min(lanes, cap) if cap is not None else lanes
+            multiple = trade["volume_multiple"] * used / lanes
+            lns += used
+            top = max(top, multiple)
+            scaled.append({**trade, "scaled_net": trade["weighted_net_pct"] * used / lanes})
+        pf, net = return_stats([trade["scaled_net"] for trade in scaled])
+        rows.append((profile, cap if cap is not None else "All", len(trades), lns, pf, net,
+                     closed_drawdown(scaled, "scaled_net"), top))
+    return rows
+
+
+def write_report(cases, out):
+    data = cases[0][1]
+    scope = ("start_utc", "end_utc", "symbols")
+    if any(any(other[k] != data[k] for k in scope) for _, other in cases):
+        raise ValueError("Profiles must cover the same symbols and window")
+    out.mkdir(parents=True, exist_ok=True)
+    four_hour = [row for profile, data in cases for row in settlement_rows(profile, data)]
+    with (out / "four-hour.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=BIN_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(four_hour)
+    summary, steps, stages, trades, sizes = [], [], [], [], []
+    for profile, data in cases:
+        closed = data["settled_hourly"]
+        row = data["all"]
+        volume = data["volume_weighted"]
+        lane_orders = sum(max(1, len(t["ends"])) for t in data["trades"])
+        summary.append((profile, row["sets"], row["orders"], lane_orders, row["exec_pf"], volume["pf"], row["net_pct"],
+                        closed_drawdown(data["trades"], "net_pct"),
+                        closed_drawdown(data["trades"], "weighted_net_pct"),
+                        row["valid_pct"], row["executable_pct"], sum(h["net_pct"] > 0 for h in closed),
+                        sum(h["net_pct"] < 0 for h in closed), len(closed), len(data["open_at_end"])))
+        sizes.extend(volume_comparison(profile, data))
+        steps.extend((profile, r["group"], r["sets"], r["valid_pct"], r["orders"], r["exec_pf"], r["net_pct"])
+                     for r in data["steps"])
+        for r in sorted(data["stage_evaluations"], key=lambda r: (r["dimension"], r["group"], STAGES.index(r["stage"]))):
+            if r["dimension"] not in ("all", "step"):
+                continue
+            all_paper = r["all_paper"]
+            post_paper = r["validated_base_paper"] if r["stage"] == "base" else r["post_paper"]
+            stages.append((profile, r["group"], r["stage"].title(), int(r["sets"]), int(r["sets_passed"]), int(r["evaluated"]),
+                           int(r["samples_full"]), int(r["passed"]), all_paper["orders"],
+                           all_paper["pf"], int(r["orders"]), r["selection_pf"],
+                           post_paper["orders"], post_paper["pf"]))
+        for t in data["trades"]:
+            trades.append((profile, utc(t["t_in"]), utc(t["t_out"]), t["symbol"], t["side"],
+                           t["step"], t["sl_ratio"], t["set"], t["exec_lane_id"] or "",
+                           ", ".join(t["ends"]), t["reason"], t["net_pct"], t["volume_multiple"]))
+    data = cases[0][1]
+    summary_html = table(("Profile", "Sets", "Closed", "Lane orders", "Exec PF", "Weighted PF",
+                          "Net %", "Closed DD %", "Weighted closed DD %", "Base valid %",
+                          "Exec eligible %", "Positive hours", "Negative hours", "Hours", "Open at end"), summary)
+    step_html = table(("Profile", "TP step", "Sets", "Base valid %", "Closed", "Exec PF", "Net %"), steps)
+    stages_html = table(("Profile", "TP group", "Stage", "Reached Set-hours", "Passing Set-hours", "Windows",
+                         "Full windows", "Passing windows", "All paper orders", "All PF", "Passing-window observations", "Passing-window PF",
+                         "Post-stage orders", "Post-stage PF"), stages)
+    four_html = table(("Profile", "Start UTC", "Closed", "Wins", "Losses", "PF", "Net %",
+                       "Lane orders", "Weighted PF", "Weighted net %"),
+                      ([row[k] for k in BIN_FIELDS] for row in four_hour))
+    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "TP step", "SL ratio",
+                         "Set", "Exec path", "End lanes", "Exit reason", "Net %", "Volume multiple"), trades)
+    sizes_html = table(("Profile", "Lane size cap", "Closed parents", "Nominal lane units", "Weighted PF",
+                        "Weighted net %", "Weighted closed DD %", "Maximum size ×"), sizes)
+    inputs_link = '<p><a href="inputs.json">Replay settings, target and stop distances, and candle hashes</a></p>' if (out / "inputs.json").exists() else ""
+    (out / "index.html").write_text(f"""<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>CTS-G TP1–4 Last N replay</title>
+<style>body{{font:15px system-ui;color:#162636;background:#f7f9fa;margin:2rem auto;max-width:95rem;padding:0 1rem}}
+p{{max-width:90ch}}.table{{overflow:auto;max-height:34rem;background:white}}table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}
+td,th{{border-bottom:1px solid #d5dee4;text-align:left;padding:.5rem .65rem;white-space:nowrap}}th{{position:sticky;top:0;background:#e8eff4}}</style>
+<h1>CTS-G TP1–4 Last N replay</h1>
+<p>{len(data['symbols'])} symbols, {data['hours']} paper trading hours, {utc(data['start_utc'])} through {utc(data['end_utc'])} UTC.
+The engine runs on one-minute candles with {data['data_coverage']['prehistory_hours']/24:g} days of prehistory
+and a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost.</p>
+<p>{escape(", ".join(data['symbols']))}</p>
+{inputs_link}
+<h2>Executed results</h2>
+<p>Closed drawdown uses simultaneous closes at the same clock. Weighted figures use nominal lane size and one base position's notional as the unit.</p>{summary_html}
+<h2>Execution by TP step</h2>{step_html}
+<h2>All, selected and post-stage PF</h2>
+<p>These are hourly evidence snapshots. Overlapping windows can count the same paper close more than once.
+All PF uses each stage's input. Passing-window PF uses its passing Last N windows. Post-stage PF uses each validated Base close once per Set,
+and follows the selected path at Main, Real and Exec.</p>{stages_html}
+<h2>Four-hour settlements</h2>
+<p>The exit clock assigns each close to a bucket. Empty buckets have no PF. Lane orders count the End lanes combined into physical parent positions.</p>{four_html}
+<h2>Nominal sizing comparison</h2>
+<p>Each row reweights the same closed parents. The comparison measures size concentration before venue lots and margin limits.</p>
+{sizes_html if sizes else "<p>No End lane sizes to compare.</p>"}
+<h2>Simulated closes</h2>{trades_html if trades else "<p>No positions closed.</p>"}
+</html>""", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", action="append", required=True, metavar="PROFILE=JSON")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    cases = []
+    for case in args.case:
+        profile, path = case.split("=", 1)
+        cases.append((profile, json.loads(Path(path).read_text())))
+    write_report(cases, args.out)

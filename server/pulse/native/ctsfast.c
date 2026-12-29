@@ -747,6 +747,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
     return 1;
 }
 static int narrow(Ctx *x, Tape *t, uint64_t *m, int size, int offset, int kind) { /* keeps the entries this window admits; one that another window refused is not asked */
+    if (!size) return 1;    /* a disabled block leaves the existing membership intact */
     Block *b = block_of(x, t, size, offset, kind); int words = (t->n + 63) / 64;
     if (!b || !decisions(x, t)) return 0;
     if (!b->mask && !(b->mask = take(&x->mem, 2 * (words + 1) * sizeof(uint64_t)))) return 0;
@@ -805,7 +806,7 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
     if (!paths) return NULL;
     for (int i = 0; i < rs->count; i++) {
         const Win *w = x->wins + rs->start + i; int need = w->lng + w->shrt + w->last, ok = 1; Block *b = NULL;
-        if (size < need) continue;
+        if (!need || size < need) continue;
         c->full++;
         int parts[4][3] = {{w->last, 0, w->last_neg ? NEGATIVE : POSITIVE}, {w->shrt, w->last, w->short_neg ? NEGATIVE : PF},
                            {w->lng, w->shrt + w->last, depth ? PF : RISK}, {need, 0, PF}};

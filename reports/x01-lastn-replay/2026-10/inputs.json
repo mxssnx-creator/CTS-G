@@ -1,0 +1,771 @@
+{
+  "source": "Binance Vision USD-M monthly 1m",
+  "archives": {
+    "AAVEUSDT-1m-2026-10.zip": "b1a09c2a39d645fa4c05c1e5f108b3d4560c3c613d86edb158cb6c03f27c49b5",
+    "ADAUSDT-1m-2026-10.zip": "354763961f44bb32ba768f43f62832238c1b6894fae940bf373da76fd4465d8c",
+    "AVAXUSDT-1m-2026-10.zip": "e4f6014b3955f34bb6312dcc7d0d9ea5487335d350a304da9c7dc9ed7a732a73",
+    "BCHUSDT-1m-2026-10.zip": "72dc22c3efedfe101b4405c60590b4a6a7e62e58de09d16758d97be8520c1775",
+    "BNBUSDT-1m-2026-10.zip": "d580a0679729ca1c3decd176696eee73767a524202c62d1cf932298be0ccb357",
+    "BTCUSDT-1m-2026-10.zip": "da3ed73cd4316854f48567321752ddc53f976cc37c9ef1fa57c1230eb0e17fec",
+    "DOGEUSDT-1m-2026-10.zip": "e86ee894adf0a6de2469617ff0f1729355c7fecef03d321c3d733b3983775c65",
+    "DOTUSDT-1m-2026-10.zip": "28a9b76720937a4372cb330c4143f3f34cc8cd7216837c664090ef87eebb84f4",
+    "ETHUSDT-1m-2026-10.zip": "41cd347fd1ed1875a3ba78e245e377626dcd68528f742ba7a72694158967e26f",
+    "LINKUSDT-1m-2026-10.zip": "ada37e6ac2311abb94fa35e7ff871fe83626f6b97692be4e33bb31ecf2260ca8",
+    "LTCUSDT-1m-2026-10.zip": "3e578543f4e91de30ba19231c9ec25c71ce80b6e864beba568fff18755591820",
+    "NEARUSDT-1m-2026-10.zip": "64f1c13f5b420ed237c587f9f85b0343de3ef7dd2867365b04498b9cf7255f75",
+    "SOLUSDT-1m-2026-10.zip": "76ac841e8d854299b8329eca08b530ac10d1135a25206e38deffcb2a2180cd08",
+    "SUIUSDT-1m-2026-10.zip": "0014d5ce723403121e3664fc3733fa7547a266fbb580383b7fb768def9d15763",
+    "XRPUSDT-1m-2026-10.zip": "568d485c03f3a5367e60b828af890a4be5018764926d0651a26291b93e718f65"
+  },
+  "patches": {
+    "x01": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Mean stretch reversal",
+          "names": [
+            "mean_stretch_revert"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 60
+        },
+        {
+          "label": "Micro ignition with trend",
+          "names": [
+            "ignite_n5_t1@T5"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 30
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.1
+    },
+    "x01-end": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Mean stretch reversal",
+          "names": [
+            "mean_stretch_revert"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 60
+        },
+        {
+          "label": "Micro ignition with trend",
+          "names": [
+            "ignite_n5_t1@T5"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 30
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.1,
+      "execEnd": {
+        "enabled": true,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      }
+    },
+    "short": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Mean stretch reversal",
+          "names": [
+            "mean_stretch_revert"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 60
+        },
+        {
+          "label": "Micro ignition with trend",
+          "names": [
+            "ignite_n5_t1@T5"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 30
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.1,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      }
+    },
+    "short-end": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Mean stretch reversal",
+          "names": [
+            "mean_stretch_revert"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 60
+        },
+        {
+          "label": "Micro ignition with trend",
+          "names": [
+            "ignite_n5_t1@T5"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 30
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.1,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": true,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      }
+    }
+  },
+  "effectiveX01StageLastN": {
+    "enabled": true,
+    "base": {
+      "long": [
+        20,
+        30
+      ],
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4,
+        8
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "main": {
+      "long": [
+        12,
+        16
+      ],
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4,
+        8
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "real": {
+      "long": [
+        12,
+        16
+      ],
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4,
+        8
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "setGeometry": [
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st1",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": 1,
+      "tpStep": 1,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.1,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st2",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": 1,
+      "tpStep": 2,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.2,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st3",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": 1,
+      "tpStep": 3,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.30000000000000004,
+      "modeledTpPct": 0.30000000000000004,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st4",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": 1,
+      "tpStep": 4,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.4,
+      "modeledTpPct": 0.4,
+      "modeledSlPct": 0.5,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st1",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": -1,
+      "tpStep": 1,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.1,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st2",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": -1,
+      "tpStep": 2,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.2,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st3",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": -1,
+      "tpStep": 3,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.30000000000000004,
+      "modeledTpPct": 0.30000000000000004,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st4",
+      "indication": "extra.ignite_n5_t1@T5~cfg44c8de78db236b0e",
+      "side": -1,
+      "tpStep": 4,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.4,
+      "modeledTpPct": 0.4,
+      "modeledSlPct": 0.5,
+      "holdMinutes": 30
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st1",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": 1,
+      "tpStep": 1,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.1,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st2",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": 1,
+      "tpStep": 2,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.2,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st3",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": 1,
+      "tpStep": 3,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.30000000000000004,
+      "modeledTpPct": 0.30000000000000004,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st4",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": 1,
+      "tpStep": 4,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.4,
+      "modeledTpPct": 0.4,
+      "modeledSlPct": 0.5,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st1",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": -1,
+      "tpStep": 1,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.1,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st2",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": -1,
+      "tpStep": 2,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.2,
+      "modeledTpPct": 0.2,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st3",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": -1,
+      "tpStep": 3,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.30000000000000004,
+      "modeledTpPct": 0.30000000000000004,
+      "modeledSlPct": 0.4,
+      "holdMinutes": 60
+    },
+    {
+      "setId": "extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st4",
+      "indication": "extra.mean_stretch_revert~cfgf18df5e9999b1f03",
+      "side": -1,
+      "tpStep": 4,
+      "slRatio": 1.25,
+      "nominalTpPct": 0.4,
+      "modeledTpPct": 0.4,
+      "modeledSlPct": 0.5,
+      "holdMinutes": 60
+    }
+  ],
+  "overlayFile": "server/pulse/overlay-bingx-x01.json",
+  "overlayGitBlob": "db8c566cdd5c91ff57d4393455a98765ca3c9dfb",
+  "effectivePfAndDrawdownPolicy": {
+    "baseMinPfByStep": {
+      "1": 0.8,
+      "2": 0.83,
+      "3": 0.86,
+      "4": 0.9
+    },
+    "minPfRatio": 3,
+    "minPfStepRatio": 0.2,
+    "minPfStepAuto": true,
+    "minPfStepAutoScope": "set",
+    "minPfSetAutoMin": 20,
+    "minPfStepAutoLow": 1.02,
+    "minPfStepAutoHigh": 1.27,
+    "setMaxDdtHours": 24
+  }
+}

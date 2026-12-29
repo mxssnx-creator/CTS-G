@@ -18,6 +18,7 @@ def file_sha(path):
 
 def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
     files = sorted(os.path.join(pulse_dir, name) for name in os.listdir(pulse_dir) if name.endswith(".py"))
+    native = os.path.join(pulse_dir, "native", "ctsfast.c")
     assets = Path(pulse_dir).resolve().parents[1] / "shared" / "cts-indications"
     if not assets.is_dir():
         assets = Path(pulse_dir) / "shared" / "cts-indications"
@@ -29,6 +30,7 @@ def fingerprint(data_dir, names, overlay, pulse_dir, stage_eval_path):
             # arms that differ in them share one cache
             "settings": hashlib.sha256(json.dumps({k: v for k, v in overlay.items() if not str(k).startswith(("groupGate", "relationLanes", "laneOrder", "lastNBasis", "blockRounds", "axisDisjoint", "axisLastOutcome", "axisOnExec", "execAllSets", "execEnd"))}, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
             "engine": {os.path.basename(path): file_sha(path) for path in files},
+            "native": file_sha(native) if os.path.isfile(native) else None,
             "sourceAssets": source_assets,
             "simulator": file_sha(stage_eval_path)}
 

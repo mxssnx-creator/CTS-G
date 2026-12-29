@@ -260,64 +260,7 @@ def main() -> int:
             ap.error(f'invalid overlay patch: {exc}')
         os.environ["STAGE_OVERLAY_PATCH"] = json.dumps(patch)
     import stage_eval as sg  # noqa: E402  (reads STAGE_OVERLAY_PATCH)
-    import stage_grid as _stage_grid  # noqa: E402
-    _risk_until = _stage_grid._risk_stable_until
-
-    def _risk_stable_until(ts, nets, s0, e, now, max_dd):
-        until = _risk_until(ts, nets, s0, e, now, max_dd)
-        # A drawdown that has already failed stays failed. A horizon at or
-        # before this minute would make every later minute recompute the Set.
-        return math.inf if until <= now else until
-
-    _stage_grid._risk_stable_until = _risk_stable_until
-
-    # A rebuilt tape refits every Auto floor. The fit uses only orders closed
-    # before this hour, so later minutes of the same hour reuse it.
     import auto_set_pf as _auto_pf
-    _orig_floor = _stage_grid._Tape._floor
-    _fit_memo = {}
-    _fit_hour = [None]
-
-    def _floor(self, size, offset, kind, when):
-        policy = self.owner.window_auto
-        fallback = self.fallback(size, when)
-        if policy is None or self.sign or size == 1 or len(self.ids) < size + offset + policy.minimum:
-            return fallback
-        if policy.refit_every:
-            return _orig_floor(self, size, offset, kind, when)
-        lower, upper = _auto_pf.training_window(when)
-        if _fit_hour[0] != upper:
-            _fit_memo.clear()
-            _fit_hour[0] = upper
-        first = bisect.bisect_left(self.times, lower)
-        stop = bisect.bisect_left(self.times, upper)
-        first = max(first, size + offset, stop - max(_stage_grid.MAX_WINDOW_OBSERVATIONS, 2 * policy.minimum))
-        if stop - first < policy.minimum:
-            return fallback
-        # The answer is kept on the tape itself (it is immutable while these bounds hold; an object address could belong to a later tape), and one digest of the
-        # training rows serves every window block that reads the same slice.
-        known = self.learned_floors
-        if known is None:
-            known = self.learned_floors = {}
-        local = ("fit", size, offset, kind, first, stop, fallback)
-        value = known.get(local)
-        if value is not None:
-            return value
-        rows = ("rows", first, stop)
-        digest = known.get(rows)
-        if digest is None:
-            blob = array("d", self.times[first:stop])
-            blob.extend(self.values[first:stop])
-            blob.extend(array("d", map(self.owner.entries.__getitem__, self.ids[first:stop])))
-            digest = known[rows] = hashlib.blake2b(blob.tobytes(), digest_size=16).digest()
-        sig = (size, offset, kind, fallback, digest)
-        value = _fit_memo.get(sig)
-        if value is None:
-            value = _fit_memo[sig] = _orig_floor(self, size, offset, kind, when)
-        known[local] = value
-        return value
-
-    _stage_grid._Tape._floor = _floor
 
     def _reuse_bounds(held, now):
         """Last instant this minute's verdict is still the one the execution would read."""
@@ -522,19 +465,18 @@ def main() -> int:
         return 2
     overlay = sg.replay_overlay()
     shared = {k.strip() for k in a.cache_shared.split(",") if k.strip()}
-    if shared:
-        overlay = {k: v for k, v in overlay.items() if k not in shared}
-    manifest = replay_cache.fingerprint(a.data, names, overlay, sg.PULSE, sg.__file__)
+    shadow_overlay = {k: v for k, v in overlay.items() if k not in shared}
+    manifest = replay_cache.fingerprint(a.data, names, shadow_overlay, sg.PULSE, sg.__file__)
     loaded_names, bars, times = sg.load_bars(a.data, a.symbols)
     print(f'Loaded {len(names)} market histories; {len(book.by_idx)} independent Sets', flush=True)
-    if loaded_names != names or replay_cache.fingerprint(a.data, names, overlay, sg.PULSE, sg.__file__) != manifest:
+    if loaded_names != names or replay_cache.fingerprint(a.data, names, shadow_overlay, sg.PULSE, sg.__file__) != manifest:
         raise ValueError("replay inputs changed while reading market data")
     if os.path.exists(a.cache):
         print('Checking saved replay provenance', flush=True)
         shadow = replay_cache.load(a.cache, manifest)
     else:
         shadow = sg.build(names, bars, times, a.jobs)
-        if replay_cache.fingerprint(a.data, names, overlay, sg.PULSE, sg.__file__) != manifest:
+        if replay_cache.fingerprint(a.data, names, shadow_overlay, sg.PULSE, sg.__file__) != manifest:
             raise ValueError("replay inputs changed during cache generation")
         replay_cache.save(a.cache, shadow, manifest)
     shadow = sg.build_hold_auto(names, bars, times, shadow)      # hold Auto on: each Set's tape is the engine's own lane with the causally chosen hold
@@ -984,10 +926,14 @@ def main() -> int:
                 _cache[key] = (v["allow"], v["vol"], v["setting"])
             return _cache[key][0], _cache[key][1]
         coordinator = None
+    verdict_checkpoint = ""
+    if a.out:
+        verdict_rules = {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}
+        key = json.dumps([manifest, verdict_rules, replay_cache.file_sha(__file__)], sort_keys=True, default=str)
+        verdict_checkpoint = f"{a.out}.verdicts-{hashlib.sha256(key.encode()).hexdigest()[:16]}"
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
                       axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
-                      verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}], sort_keys=True, default=str).encode()).hexdigest()[:16]
-                                          if a.out else ""))
+                      verdict_checkpoint=verdict_checkpoint)
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
