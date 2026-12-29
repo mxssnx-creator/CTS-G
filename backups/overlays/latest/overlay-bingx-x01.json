@@ -12,6 +12,20 @@
   "symbolsDynamic": true,
   "symbolSort": "vol1h",
   "symbolCap": 120,
+  "forcedSymbols": [
+    "XRP-USDT",
+    "BCH-USDT",
+    "SOL-USDT",
+    "ZEC-USDT",
+    "AAVE-USDT",
+    "BTW-USDT",
+    "SKYAI-USDT",
+    "INJ-USDT",
+    "SUI-USDT",
+    "DOGE-USDT",
+    "ETH-USDT",
+    "WLD-USDT"
+  ],
   "slPct": 0.48,
   "tpPct": 0.75,
   "trailArmPct": 0.3,
@@ -140,7 +154,7 @@
   "setStepMax": 32,
   "setStepAdapt": false,
   "trailMinStep": 3,
-  "histLookbackBars": 1920,
+  "histLookbackBars": 10080,
   "histRefreshS": 120,
   "exitRevOn": false,
   "exitMinHoldS": 45,
@@ -211,7 +225,10 @@
   "volumeByRange": {},
   "exitSetsByPack": {},
   "minPfStepAuto": true,
-  "minPfStepRatio": 0.2,
+  "axisRecoveryRatio": 1.2,
+  "minPfRatio": 4,
+  "minPfStepRatio": 0.3,
+  "staticMinimalPfRatio": 3,
   "minPfStepAutoN": 20,
   "minPfStepAutoMin": 1,
   "minPfStepAutoTol": 5,
@@ -244,9 +261,66 @@
   "mainGateN": 25,
   "minPfLinked": true,
   "histLookbackAuto": false,
-  "histLookbackMax": 4320,
+  "histLookbackMax": 20160,
   "stageLastN": {
-    "enabled": true
+    "enabled": true,
+    "parallel": [
+      "activity",
+      "stable03"
+    ],
+    "continuous": true,
+    "base": {
+      "longOnly": true,
+      "last": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "main": {
+      "longOnly": true,
+      "last": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "real": {
+      "longOnly": true,
+      "last": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "stress2bp": true,
+    "stressBps": 2,
+    "mainHalves": true,
+    "mainHalfSize": 5,
+    "exec": {
+      "longOnly": true,
+      "short": [
+        5,
+        20
+      ],
+      "last": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
   },
   "stagesEnabled": true,
   "setGateShortN": 25,

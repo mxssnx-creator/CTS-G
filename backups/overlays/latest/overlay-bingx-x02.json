@@ -373,7 +373,8 @@
   "histLookbackAuto": false,
   "histLookbackMax": 4320,
   "stageLastN": {
-    "enabled": true
+    "enabled": true,
+    "continuous": true
   },
   "stagesEnabled": true,
   "setGateShortN": 25,
