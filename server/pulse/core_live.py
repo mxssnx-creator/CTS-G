@@ -164,6 +164,7 @@ class CoreLive:
         self._short: Dict[Tuple[str, str], int] = {}
         self.capacity = 0
         self.capacity_until = 0.0
+        self.one_side = False  # set once the exchange refuses a coin both ways (trial funds)
         self._size_lock = threading.Lock()
         self._last_eval = 0.0
         self._last_sync = 0.0
@@ -441,6 +442,11 @@ class CoreLive:
         px = self.price(sym) or (float(self.bars[sym].c[-1]) if sym in self.bars else 0.0)
         if px <= 0:
             return None
+        # trial funds: the exchange holds one side per coin, so the other side
+        # goes to the coins that are free
+        if self.one_side and any(l.symbol == sym and l.side != ("LONG" if cand.dir > 0 else "SHORT")
+                                 for l in list(self.lots.values())):
+            return None
         lane = s.id.startswith(cl.PREFIX)
         mult, level = ((volume, 0) if entry_hour else self.lane.mult.get((sym, s.id), (1.0, 0)) if lane
                        else self.block().multiplier(s, sym, cand.dir))
@@ -493,6 +499,8 @@ class CoreLive:
         if not self.ok(r):
             self.stats["rejected"] += 1
             self.cool[sym] = time.time() + 30
+            if "long and short position concurrently" in str(r.get("msg") or ""):
+                self.one_side = True
             self._err(f"entry {sym} {side}", r.get("msg"))
             return None  # recover() asks the exchange whether it filled after all
         avg, filled = self._fill(r, sym, px, qty)

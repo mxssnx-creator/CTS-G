@@ -479,6 +479,9 @@ def lane_entries() -> None:
     run.guard_n, run.guard_pf = 30, 1.0
     bad = [(10 ** 12, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001)] * 30
     check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
+    check("Long and short screened Sets are guarded apart",
+          cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|L") == "screen-long"
+          and cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|S") == "screen-short")
     n2 = np.arange(4000, dtype=np.int64) * 60_000
     c2 = 100 * np.exp(np.cumsum(np.random.default_rng(7).normal(0, 0.002, 4000)))
     wave = sc.Bars(n2, c2, c2 * 1.001, c2 * 0.999, c2, np.ones(4000))
@@ -721,8 +724,8 @@ def screen_books() -> None:
           screen_book.is_top(top) and screen_book.is_top(top.replace("16.0off", "5.0only"))
           and not screen_book.is_top(top.replace("fade", "follow"))
           and len(screen_book.TOP) == 11 and screen_book.TOP_MULT == 4.0)
-    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top) == "top")
-    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen"
+    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top) in ("top-long", "top-short"))
+    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen-long"
           and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 
 

@@ -56,6 +56,9 @@ def is_top(set_name: str) -> bool:
 
 # closed timeframe states per (coin, source, signal, timeframe): {bar close time: -1 / 0 / 1}
 _STATES: Dict[Tuple[str, str, str, int], Dict[int, int]] = {}
+# 0 = every bar. The live lane sets it, when no book judges past results, so that a
+# restart only computes the bars whose positions can still be open (hold is 4 h).
+HISTORY_MS = 0
 
 
 def books(cost: float) -> List[Dict[str, Any]]:
@@ -85,10 +88,10 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
     first = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
     last = np.r_[first[1:], len(b)] - 1
     full = (last - first + 1) == minutes
+    high, low, volume = (np.maximum.reduceat(b.h, first)[full], np.minimum.reduceat(b.l, first)[full],
+                         np.add.reduceat(b.v, first)[full])
     first, last = first[full], last[full]
-    return (b.t[first], b.o[first], np.array([b.h[i:j + 1].max() for i, j in zip(first, last)]),
-            np.array([b.l[i:j + 1].min() for i, j in zip(first, last)]), b.c[last],
-            np.array([b.v[i:j + 1].sum() for i, j in zip(first, last)]), last)
+    return b.t[first], b.o[first], high, low, b.c[last], volume, last
 
 
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
@@ -96,7 +99,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
     t, o, h, low, c, v, at = _bars(b, lane)
     known = _STATES.setdefault((sym, source, name, lane), {})
     stamps = b.t[at].tolist()
-    missing = [j for j, s in enumerate(stamps) if s not in known]
+    since = stamps[-1] - HISTORY_MS if HISTORY_MS and stamps else 0
+    missing = [j for j, s in enumerate(stamps) if s not in known and s >= since]
     if source == "src":
         # computed again only when a timeframe bar has closed, not every minute
         if missing:

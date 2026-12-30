@@ -112,6 +112,8 @@ class LaneRunner:
     def _work(self) -> None:
         t0 = time.time()
         try:
+            screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis")
+                                              for b in self.books) else 8 * 3_600_000
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute
@@ -158,6 +160,7 @@ class LaneRunner:
                     key = (c.symbol, c.set.id)
                     mult, level = self.mult.get(key, (1.0, 0))
                     self.mult[key] = (mult * screen_book.TOP_MULT, level)
+            due.sort(key=lambda c: c.set.sl)  # short of margin, the lower stops open first
             self._due = due
             self.stats.update(coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
@@ -220,7 +223,7 @@ class LaneRunner:
         """The groups ("lane", "micro") whose live results of the last 24 h read
         under the guard PF: no new entries until they age out."""
         held = set()
-        for group in ("lane", "micro", "screen", "top"):
+        for group in ("lane", "micro", "screen-long", "screen-short", "top-long", "top-short"):
             nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
                     and group_of(c[1]) == group]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
@@ -235,7 +238,8 @@ class LaneRunner:
 def group_of(set_id: str) -> str:
     """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
     if set_id.startswith(PREFIX + "x:"):
-        return "top" if screen_book.is_top(set_id[len(PREFIX):]) else "screen"
+        kind = "top" if screen_book.is_top(set_id[len(PREFIX):]) else "screen"
+        return f"{kind}-{'short' if set_id.endswith('|S') else 'long'}"  # each side is judged alone
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 
