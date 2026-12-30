@@ -54,8 +54,8 @@ def is_top(set_name: str) -> bool:
     return top_key(set_name) in TOP
 
 
-# closed timeframe states per (coin, signal): {bar close time: -1 / 0 / 1}
-_STATES: Dict[Tuple[str, str], Dict[int, int]] = {}
+# closed timeframe states per (coin, source, signal, timeframe): {bar close time: -1 / 0 / 1}
+_STATES: Dict[Tuple[str, str, str, int], Dict[int, int]] = {}
 
 
 def books(cost: float) -> List[Dict[str, Any]]:
@@ -94,30 +94,40 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
     t, o, h, low, c, v, at = _bars(b, lane)
+    known = _STATES.setdefault((sym, source, name, lane), {})
+    stamps = b.t[at].tolist()
+    missing = [j for j, s in enumerate(stamps) if s not in known]
     if source == "src":
-        import signal_sources
-        kind, rng = name.split(":")
-        got = signal_sources.states(c.tolist(), kind, rng, h.tolist(), low.tolist(), v.tolist(), o.tolist(), t.tolist())
-        return np.sign([x if x == x and x is not None else 0 for x in got]).astype(np.int8), at
-    import indication_lib
-    signal, width = indication_lib.LIB[name], indication_lib.rows_for(lane)
-    known = _STATES.setdefault((sym, name), {})
-    out = np.zeros(len(at), dtype=np.int8)
-    rows = None
-    for j, i in enumerate(at.tolist()):
-        stamp = int(b.t[i])
-        got = known.get(stamp)
-        if got is None:
+        # computed again only when a timeframe bar has closed, not every minute
+        if missing:
+            import signal_sources
+            kind, rng = name.split(":")
+            if kind in signal_sources.REVERSAL_SOURCES:  # bounded prefix: only the new bars
+                from trend_reversal import reversal_at, signal_period
+                rows = list(zip(o.tolist(), h.tolist(), low.tolist(), c.tolist(), v.tolist()))
+                period, tactic = signal_period(rng), kind.removeprefix("trend-reversal-")
+                for j in missing:
+                    known[stamps[j]] = reversal_at(rows, j, period, tactic)
+            else:
+                got = signal_sources.states(c.tolist(), kind, rng, h.tolist(), low.tolist(), v.tolist(), o.tolist(), t.tolist())
+                for s, x in zip(stamps, got):
+                    known[s] = 0 if x is None or x != x or x == 0 else (1 if x > 0 else -1)
+    else:
+        import indication_lib
+        signal, width = indication_lib.LIB[name], indication_lib.rows_for(lane)
+        rows = None
+        for j in missing:
+            i = int(at[j])
             if i + 1 < width // 2:
                 continue
             if rows is None:
                 rows = [list(r) for r in zip(b.t.tolist(), b.o.tolist(), b.h.tolist(), b.l.tolist(), b.c.tolist(), b.v.tolist())]
             r = signal(rows[max(0, i - width + 1):i + 1])
-            got = known[stamp] = (1 if r[0] > 0 else -1) if r else 0
-        out[j] = got
-    if len(known) > 4 * len(at):
-        for stamp in sorted(known)[:-2 * len(at)]:
-            del known[stamp]
+            known[stamps[j]] = (1 if r[0] > 0 else -1) if r else 0
+    out = np.fromiter((known.get(s, 0) for s in stamps), dtype=np.int8, count=len(stamps))
+    if len(known) > 2 * len(at) + 8:
+        for s in sorted(known)[:-len(at) - 4]:
+            del known[s]
     return out, at
 
 
