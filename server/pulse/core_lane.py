@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 import core_engine as ce
+from block_matrix import BlockMatrix
 import lane_book
 import screen_book
 import strategy_core as sc
@@ -89,6 +90,7 @@ class LaneRunner:
         self.warmed = set()
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
+        self.last_progress = time.monotonic()
         self.stats: Dict[str, Any] = {"coins": 0, "due": 0, "tookS": 0.0, "error": "", "paused": False}
         self._pool = None
         self.workers = 1
@@ -208,6 +210,8 @@ class LaneRunner:
         t0 = time.time()
         try:
             self.stats["error"] = ""
+            if self.cfg.block_auto:
+                self.stats.update(blockEvaluations=0, blockPasses=0, blockRecovery=0, blockCounts=[])
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             fetch_s = round(time.time()-t0, 3)
@@ -216,6 +220,7 @@ class LaneRunner:
             live = {s: b for s, b in self.bars.items()
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             if self.selected and len(live) != len(listed):
+                self.last_progress = time.monotonic()
                 self.stats.update(coins=len(live), due=0, tookS=round(time.time()-t0, 1))
                 self._due = []
                 self._ready = True
@@ -223,8 +228,8 @@ class LaneRunner:
             due = []
             per_book: List[list] = [[] for _ in self.books]
             blocks: List[Any] = [None] * len(self.books)
-            # lane by lane, so only one lane's indicators are in memory at a time;
-            # each tape is turned into its Block and Relate figures at once
+            tapes = [[] for _ in self.books]
+            auto = self.cfg.block_auto and self.cfg.block_enabled and any(b.get("block") for b in self.books)
             cache: dict = {}
             last_lane = None
             evaluated = []
@@ -236,6 +241,10 @@ class LaneRunner:
                         and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > FRESH_MS):
                     continue
                 evaluated.append(i)
+            if evaluated and auto and self.cfg.block_overall:
+                # A non-due timeframe can still have newly closed trades.
+                evaluated = sorted(set(evaluated).union(i for i,b in enumerate(self.books) if b.get("block")),
+                                   key=lambda i: self.books[i]["lane"])
             jobs = [(i, self.books[i]) for i in evaluated]
             parallel = (self.selected and self.workers > 1 and len(live) >= self.workers
                         and bool(jobs) and all(b.get("per_coin") and b.get("screen")
@@ -255,9 +264,13 @@ class LaneRunner:
                     scores = {t: closed_pf(tape or [], t) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
                         row.update(pf=scores[row["t"]], book=i)
+                tapes[i] = tape or []
+            matrix = (BlockMatrix(self.cfg, [tapes[i] for i,b in jobs if b.get("block")], self.days)
+                      if auto and any(per_book) else None)
+            for i, book in jobs:
                 # A late entry cannot learn from interim closes. Reuse a single
                 # judgment per signal time across all symbols in the book.
-                blocks[i] = {t: self._judge(book, tape, t)
+                blocks[i] = {t: self._judge(book, tapes[i], t, matrix)
                              for t in {r["t"] for r in per_book[i] if r["net"] is None}}
             cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
@@ -286,6 +299,11 @@ class LaneRunner:
                 if self.flags["axis"] and "nets" in r:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
             self._block(due, per_book, blocks, now)
+            if matrix is not None:
+                self.stats.update(blockEvaluations=matrix.stats["evaluations"],
+                                  blockPasses=sum(matrix.passed.values()),
+                                  blockRecovery=sum(n for (_,_,m),n in matrix.passed.items() if m=="recovery"),
+                                  blockCounts=sorted({k[1] for k in matrix.passed}))
             if self.selected:
                 weights = {(r["symbol"], PREFIX + r["set"]): book.get("weight", 1.0)
                            for book, rows in zip(self.books, per_book) for r in rows}
@@ -297,8 +315,9 @@ class LaneRunner:
                 if screen_book.is_top(c.set.id[len(PREFIX):]):
                     key = (c.symbol, c.set.id)
                     mult, level = self.mult.get(key, (1.0, 0))
-                    self.mult[key] = (mult * screen_book.TOP_MULT, level)
+                    self.mult[key] = (min(self.cfg.block_max_mult, mult * screen_book.TOP_MULT), level)
             self._due = due
+            self.last_progress = time.monotonic()
             self.warmed.update(evaluated)
             self.stats.update(computeWorkers=self.workers if parallel else int(bool(jobs)), evaluated=len(evaluated), warmed=len(self.warmed), fetchS=fetch_s,
                               books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
@@ -310,13 +329,14 @@ class LaneRunner:
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
-    def _judge(self, book: Dict[str, Any], tape: Optional[list], now: int) -> Optional[tuple]:
+    def _judge(self, book: Dict[str, Any], tape: Optional[list], now: int, matrix=None) -> Optional[tuple]:
         """(Block, Relate record) of a book's closed results."""
-        if not tape:
+        if not tape and matrix is None:
             return None
-        past = [t for t in tape if t[0] <= now]
-        block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], past)
-                 if book.get("block") else None)
+        past = [t for t in (tape or ()) if t[0] <= now]
+        block = None
+        if book.get("block") and self.cfg.block_enabled:
+            block = matrix if matrix is not None else ce.BlockOverall(self.cfg, [], past)
         return block, lane_book.relate_record(past) if book.get("relate") else []
 
     def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Any], now: int) -> None:
@@ -336,8 +356,13 @@ class LaneRunner:
                     continue
                 block, record = decision
                 key = (c.symbol, c.set.id)
-                mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
-                               if block else (1.0, 0))
+                mult, level = 1., 0
+                if block:
+                    item = replace(c.set, id=c.set.id[len(PREFIX):])
+                    if isinstance(block, BlockMatrix):
+                        mult, level = block.multiplier(item, c.symbol, c.dir, c.bar_ms)
+                    else:
+                        mult, level = block.multiplier(item, c.symbol, c.dir)
                 if book.get("relate"):
                     mult *= lane_book.relate_mult(record, self.related.get(key, []))
                 self.mult[key] = (min(mult, self.cfg.block_max_mult), level)

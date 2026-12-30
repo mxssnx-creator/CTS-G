@@ -1,0 +1,112 @@
+"""Entry-time, closed-only Block evaluations for screened x01 configurations."""
+from collections import defaultdict, Counter
+from itertools import chain
+import numpy as np
+
+
+def keys(sid, symbol, direction):
+    # The full set id includes TP, exit, side, timeframe and tactic. The
+    # indication relation deliberately shares observations across exits.
+    head = sid.split("|", 1)[0]
+    name = head.split("@", 1)[0].split("#", 1)[0]
+    return (("config", sid), ("overall", "*"), ("symbol", symbol),
+            ("direction", str(direction)), ("indication", name),
+            ("type", head.rsplit(":", 1)[-1]))
+
+
+class BlockMatrix:
+    """One immutable cohort. Each count tests a different span of closed results.
+
+    Positive and back-to-positive occurrences have separate forward samples.
+    Both paths must show positive net in each half and pass the combined PF.
+    """
+    def __init__(self, cfg, tapes, days):
+        self.cfg = cfg
+        self.horizon = int(days * 86400000)
+        self.counts = tuple(cfg.block_counts)
+        self.spans = np.array(self.counts, dtype=np.int64) * cfg.block_window
+        self.groups = defaultdict(list)
+        self.arrays = {}
+        self.memo = {}
+        self.stats = Counter()
+        self.passed = Counter()
+        for row in sorted(chain.from_iterable(tapes), key=lambda x: (x[0],x[5],x[1],x[2],x[3],x[4])):
+            closed, sid, symbol, direction, net, opened = row
+            if closed <= opened or not np.isfinite(net):
+                raise ValueError("Invalid closed Block result")
+            item = (closed, opened, net)
+            for key in keys(sid, symbol, direction):
+                if key[0] == "config" or cfg.block_overall:
+                    self.groups[key].append(item)
+
+    def evaluate(self, key, at):
+        # Calculate all counts together. No future outcome can participate in
+        # either the entry state or the PF of an earlier candidate.
+        if (key, at) in self.memo:
+            return self.memo[key, at]
+        if key not in self.arrays:
+            data = self.groups.get(key, ())
+            self.arrays[key] = tuple(np.asarray(col, dtype=dtype) for col, dtype in
+                zip(zip(*data), (np.int64, np.int64, np.float64)))
+        a = self.arrays[key]
+        if not a:
+            return ()
+        closed, opened, values = a
+        lo, hi = np.searchsorted(closed, (at-self.horizon, at), side="right")
+        if hi-lo < self.cfg.block_window:
+            return ()
+        # Up to 200 prior trades per relation. Use the same opening-time
+        # boundaries for training and scoring. Equal timestamps remain distinct.
+        first = max(lo, hi-200)
+        ends = np.searchsorted(closed[lo:hi], opened[first:hi], side="right")
+        ends = np.append(ends, hi-lo)[:, None]
+        left = ends - self.spans
+        prefix = np.r_[0., np.cumsum(values[lo:hi])]
+        net = prefix[ends] - prefix[left.clip(0)]
+        previous = prefix[(ends-self.cfg.block_window).clip(0)] - prefix[(left-self.cfg.block_window).clip(0)]
+        recent = prefix[ends] - prefix[(ends-self.cfg.block_window).clip(0)]
+        positive = (left >= 0) & (net > 1e-12) & (recent > 1e-12)
+        recovery = positive & (left >= self.cfg.block_window) & (previous < -1e-12)
+        outcomes = values[first:hi]
+        decisions = []
+        for name, mask in (("positive",positive & ~recovery), ("recovery",recovery)):
+            for j,count in enumerate(self.counts):
+                sample = outcomes[mask[:-1,j]]
+                gain = float(sample.clip(0).sum())
+                loss = float((-sample).clip(0).sum())
+                ratio = 0.
+                if (mask[-1,j] and len(sample) >= self.cfg.block_samples and gain > loss
+                    and gain >= max(1., self.cfg.block_performing)*loss
+                    and sample[:len(sample)//2].sum() > 0 and sample[len(sample)//2:].sum() > 0):
+                    # Shrink small samples and cap each independent count's
+                    # contribution. Never recover losses by increasing a loser.
+                    edge = (gain-loss)/(gain+loss)
+                    ratio = self.cfg.block_ratio * min(1., 2*edge) * len(sample)/(len(sample)+self.cfg.block_samples)
+                decisions.append((count,name,len(sample),gain,loss,float(ratio)))
+        self.memo[key,at] = tuple(decisions)
+        return self.memo[key,at]
+
+    def multiplier(self, s, symbol, direction, at):
+        if not self.cfg.block_enabled:
+            return 1., 0
+        increments = []
+        relations = keys(s.id,symbol,direction)
+        for key in relations:
+            if key[0] != "config" and not self.cfg.block_overall:
+                continue
+            rows = self.evaluate(key,at)
+            self.stats["evaluations"] += len(rows)
+            active = [r for r in rows if r[-1] > 0]
+            if active:
+                # A relation gets at most one increment. Correlated horizons
+                # contribute their mean rather than multiplying the position.
+                increments.append(sum(r[-1] for r in active)/len(active))
+                for count,mode,*_ in active:
+                    self.passed[key[0],count,mode] += 1
+        level = len(increments)
+        if level < self.cfg.block_min_level:
+            return 1., level
+        # Split one volume budget across relations. Even identical evidence
+        # shared by all six groups cannot spend the budget six times.
+        slots = len(relations) if self.cfg.block_overall else 1
+        return min(self.cfg.block_max_mult,1.+sum(increments)/slots),level

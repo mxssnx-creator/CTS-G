@@ -327,6 +327,7 @@ sync_app_tree() {
 render_unit() {
   local src="$1" dest="$2"
   sed \
+    -e "s|/opt/grok-x01-pulse|${PULSE_DIR}|g" \
     -e "s|/opt/cts-g|${CTS_G_ROOT}|g" \
     -e "s|/etc/cts-g|${ETC_DIR}|g" \
     -e "s|:3102|:${DESK_PORT}|g" \
@@ -337,7 +338,7 @@ render_unit() {
 
 install_units() {
   local unit
-  for unit in grok-pulse@.service grok-pulse-http.service grok-desk.service grok-pulse.target; do
+  for unit in cts-g-x01.service grok-pulse@.service grok-pulse-http.service grok-desk.service grok-pulse.target; do
     render_unit "$CTS_G_ROOT/deploy/$unit" "/etc/systemd/system/$unit"
   done
   systemctl daemon-reload
@@ -371,10 +372,18 @@ redis_has_keys() {
   [[ -n "$key" && -n "$sec" && "$key" != "(nil)" && "$sec" != "(nil)" ]]
 }
 
+screened_x01_selected() {
+  [[ "$LIVE_SLOT" == bingx-x01 ]] && {
+    systemctl is-enabled --quiet cts-g-x01.service || systemctl is-active --quiet cts-g-x01.service
+  }
+}
+
 enable_stack() {
   systemctl enable grok-pulse.target grok-pulse-http.service grok-desk.service >/dev/null 2>&1 || true
   systemctl enable "grok-pulse@${VST_SLOT}.service" >/dev/null 2>&1 || true
-  systemctl enable "grok-pulse@${LIVE_SLOT}.service" >/dev/null 2>&1 || true
+  if ! screened_x01_selected; then
+    systemctl enable "grok-pulse@${LIVE_SLOT}.service" >/dev/null 2>&1 || true
+  fi
   ok "units enabled"
 }
 
@@ -383,7 +392,9 @@ start_stack() {
   systemctl restart grok-pulse-http.service || fail "start grok-pulse-http"
   systemctl restart grok-desk.service || fail "start grok-desk"
   systemctl restart "grok-pulse@${VST_SLOT}.service" || fail "start vst"
-  if [[ "$start_live" == "1" ]]; then
+  if screened_x01_selected; then
+    log "Dedicated x01 service selected, leaving its lifecycle unchanged"
+  elif [[ "$start_live" == "1" ]]; then
     systemctl restart "grok-pulse@${LIVE_SLOT}.service" || fail "start live"
   elif redis_has_keys "$LIVE_SLOT"; then
     log "Live keys present — starting $LIVE_SLOT"

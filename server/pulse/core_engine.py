@@ -111,6 +111,10 @@ class CoreConfig:
     stage_forward: bool = False  # reports only: what each stage earned afterwards
     block_min_gate: int = 0  # entries need at least this many Block levels (0 = volume only)
     block_enabled: bool = True
+    block_auto: bool = False
+    block_overall: bool = True
+    block_samples: int = 30
+    block_counts: Tuple[int,...] = (1,2,3,4,5,6)
     block_window: int = 10
     block_ratio: float = 0.25
     block_min_level: int = 3
@@ -205,6 +209,10 @@ class CoreConfig:
         c.exec_volume_max = num("coreExecVolumeMax", c.exec_volume_max, 1, 20, int)
         c.block_min_gate = num("coreBlockMinGate", c.block_min_gate, 0, 6, int)
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
+        c.block_auto = bool(ov.get("coreBlockAuto", False))
+        c.block_overall = bool(ov.get("coreBlockOverall", True))
+        c.block_samples = num("coreBlockSamples", c.block_samples, 10, 200, int)
+        c.block_counts = tuple(dict.fromkeys(int(n) for n in pick("coreBlockCounts", c.block_counts, range(1, 13))))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)
         c.block_min_level = num("coreBlockMinLevel", c.block_min_level, 1, len(RELATIONS), int)

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
+import socket
 from pathlib import Path
 import time
 
@@ -129,6 +130,21 @@ def entry_price(cand, reference, ticker, now):
     return (px if drift <= limit + 1e-8 else 0.), detail
 
 
+def watchdog(progress):
+    """Report a responsive main loop only while lane cycles are finishing."""
+    target = os.getenv("NOTIFY_SOCKET")
+    if not target or time.monotonic() - progress > 120:
+        return
+    if target.startswith("@"):
+        target = "\0" + target[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.setblocking(False)
+            sock.sendto(b"WATCHDOG=1", target)
+    except OSError:
+        pass  # Supervisor failure must never interrupt protection.
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--live', action='store_true')
@@ -204,8 +220,12 @@ def main():
         if not quote:
             log(f'Maximum leverage unconfirmed or entry blocked for {s} {engine.sizing_side}')
             return 0., 0.
-        ticker = market('/openApi/swap/v2/quote/bookTicker', {'symbol': s})['data']['book_ticker']
-        px, detail = entry_price(cand, engine.lane.entry_opens.get(s), ticker, int(time.time()*1000))
+        for attempt in range(2):
+            ticker = market('/openApi/swap/v2/quote/bookTicker', {'symbol': s})['data']['book_ticker']
+            now = int(time.time()*1000)
+            px, detail = entry_price(cand, reference, ticker, now)
+            if detail != "stale or invalid quote" or now-cand.bar_ms >= 29000 or not permitted():
+                break
         log(f'ENTRY {"quote" if px else "skip"} {s} {cand.set.id} {detail}')
         if not px or not permitted():
             return 0., 0.
@@ -282,6 +302,7 @@ def main():
                     np.save(cache/'temp.npy', np.stack((b.t,b.o,b.h,b.l,b.c,b.v)))
                     os.replace(cache/'temp.npy', path)
             if time.time()-last > 10:
+                watchdog(engine.lane.last_progress)
                 last = time.time()
                 log(json.dumps(dict(lane=engine.lane.stats, allowed=allow, blocked=blocked, lots=len(engine.lots),
                                     protected=sum(bool(l.sl_oid) for l in engine.lots.values()),

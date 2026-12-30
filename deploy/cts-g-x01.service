@@ -11,6 +11,8 @@ Type=simple
 DynamicUser=yes
 StateDirectory=cts-g-x01
 StateDirectoryMode=0700
+CacheDirectory=cts-g-x01
+Environment=CTSG_NATIVE_DIR=/var/cache/cts-g-x01
 WorkingDirectory=/opt/grok-x01-pulse
 LoadCredential=bingx.json:/etc/cts-g/bingx-x01.json
 Environment=PULSE_CREDENTIAL_FILE=%d/bingx.json
@@ -20,7 +22,9 @@ Environment=OPENBLAS_NUM_THREADS=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 UMask=0077
 ExecStart=/usr/bin/python3 -u /opt/grok-x01-pulse/x01_local.py --live
-Restart=on-failure
+Restart=always
+WatchdogSec=180
+NotifyAccess=main
 RestartSec=20
 NoNewPrivileges=yes
 PrivateTmp=yes

@@ -39,11 +39,14 @@ def replay(
     guard_pf=None,
     compare=False,
     limit=None,
+    legacy_block=False,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if legacy_block:
+        runner.cfg.block_auto = False
     if entry_pf is not None:
         runner.entry_pf = max(1.0, entry_pf)
     if guard_pf is not None:
@@ -88,6 +91,8 @@ def replay(
 
 
 def execute(runner, due, tapes, minutes, end, flags):
+    matrix = (core_lane.BlockMatrix(runner.cfg, [t for t,b in zip(tapes,runner.books) if b.get("block")], runner.days)
+              if flags["block"] and runner.cfg.block_auto and runner.cfg.block_enabled else None)
     active, settled, returns = [], [], []
     counts = Counter()
     adjusted = Counter()
@@ -148,7 +153,7 @@ def execute(runner, due, tapes, minutes, end, flags):
             [None] * i
             + [
                 runner._judge(
-                    book, [x for x in tapes[i] if x[0] > t - runner.days * 86400000], t
+                    book, [x for x in tapes[i] if x[0] > t - runner.days * 86400000], t, matrix
                 )
             ],
             t,
@@ -203,6 +208,8 @@ def execute(runner, due, tapes, minutes, end, flags):
             round(sum(v for v in values if v > 0) / loss, 3) if loss else "undefined",
         )
 
+    if matrix is not None:
+        print("Block tests", matrix.stats["evaluations"], "passes", dict(sorted(matrix.passed.items())))
     return history, counts
 
 
@@ -218,6 +225,7 @@ if __name__ == "__main__":
         help="Compare ordinary, Axis, Block, Relate and configured execution",
     )
     parser.add_argument("--symbols", type=int)
+    parser.add_argument("--legacy-block", action="store_true")
     args = parser.parse_args()
     replay(
         args.folder,
@@ -226,4 +234,5 @@ if __name__ == "__main__":
         guard_pf=args.guard_pf,
         compare=args.compare,
         limit=args.symbols,
+        legacy_block=args.legacy_block,
     )
