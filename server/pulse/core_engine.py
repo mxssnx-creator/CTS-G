@@ -113,6 +113,12 @@ class CoreConfig:
     block_enabled: bool = True
     block_auto: bool = False
     block_overall: bool = True
+    relate_overall: bool = False
+    relate_min_pf: float = 1.27
+    relate_samples: int = 30
+    relate_stride: int = 8
+    relate_budget: float = .15
+    axis_windows: Tuple[int,...] = ()
     block_risk_adjust: bool = False
     block_local_n: int = 0
     block_cold_pf: float = 2.
@@ -120,6 +126,8 @@ class CoreConfig:
     block_counts: Tuple[int,...] = (1,2,3,4,5,6)
     block_window: int = 10
     block_ratio: float = 0.25
+    block_unconfirmed: float = 1.
+    block_complete_groups: bool = False
     block_min_level: int = 3
     block_max_mult: float = 2.5
 
@@ -214,12 +222,21 @@ class CoreConfig:
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_auto = bool(ov.get("coreBlockAuto", False))
         c.block_overall = bool(ov.get("coreBlockOverall", True))
+        c.relate_overall = bool(ov.get("coreRelateOverall", False))
+        c.relate_min_pf = num("coreRelateMinPf", c.relate_min_pf, 1., 5.)
+        c.relate_samples = num("coreRelateSamples", c.relate_samples, 10, 100, int)
+        c.relate_stride = num("coreRelateRecalc", c.relate_stride, 1, 25, int)
+        c.relate_budget = num("coreRelateBudget", c.relate_budget, 0., 1.)
+        if ov.get("coreAxisWindows"):
+            c.axis_windows = tuple(dict.fromkeys(int(n) for n in pick("coreAxisWindows", (4,), range(2, 61))))
         c.block_risk_adjust = bool(ov.get("coreBlockRiskAdjust", False))
         c.block_local_n = num("coreBlockLocalN", c.block_local_n, 0, 60, int)
         c.block_cold_pf = num("coreBlockColdPf", c.block_cold_pf, 1., 10.)
         c.block_samples = num("coreBlockSamples", c.block_samples, 10, 200, int)
         c.block_counts = tuple(dict.fromkeys(int(n) for n in pick("coreBlockCounts", c.block_counts, range(1, 13))))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)
+        c.block_complete_groups = bool(ov.get("coreBlockCompleteGroups", False))
+        c.block_unconfirmed = num("coreBlockUnconfirmed", c.block_unconfirmed, .1, 1.)
         c.block_ratio = num("coreBlockRatio", c.block_ratio, 0.0, 2.0)
         c.block_min_level = num("coreBlockMinLevel", c.block_min_level, 1, len(RELATIONS), int)
         c.block_max_mult = num("coreBlockMaxMult", c.block_max_mult, 1.0, 5.0)

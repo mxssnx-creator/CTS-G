@@ -1,5 +1,7 @@
 # CTS-G x01 · 30 December 2026
 
+See [the matched sizing, trend and rest trials](X01-RELATIONS.md) for the subsequent comparison against 54174451.
+
 The 28-Set profile increased simulated entries and profit factor (PF) on the three-day and seven-day windows. It traded less on the other five windows. Both older ten-day checks lost money. Five extra basis points per round trip make the 7-day and 30-day results negative. These measurements do not establish profitability or a reliable advantage out of sample.
 
 ## Matched replays

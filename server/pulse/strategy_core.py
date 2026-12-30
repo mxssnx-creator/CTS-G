@@ -505,6 +505,9 @@ TRAILS: Dict[str, Tuple[bool, float, float]] = {
     "runner": (False, 1.0, 0.25),
     "scalp": (False, 0.70, 0.18),
     "swing": (True, 0.65, 0.40),
+    "lock": (True, 0.82, 0.12),
+    "extend": (False, 1.15, 0.32),
+    "early": (False, 0.55, 0.10),
 }
 
 

@@ -91,7 +91,7 @@ int64_t simulate(int32_t n, const float *o, const float *h, const float *l, cons
             out[w].ret = (float)((px - entry) / entry * d);
             out[w].why = why;
             w++;
-            free_at = j + 1 + cooldown + (((px - entry) / entry * d > x.cost) ? x.pause_won : x.pause_lost);
+            free_at = j + 1 + cooldown + ((out[w - 1].ret > x.cost) ? x.pause_won : x.pause_lost);
         }
     }
     return w;
@@ -298,6 +298,9 @@ int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *c
     int status=0;
     if (!local || !history) { status=-2; goto cleanup; }
     int cursor=0;
+    /* No row at this time can settle before another simultaneous open.
+     * Each admitted symbol still advances its own Pause/Next state. */
+    uint16_t at_time[PATHS] = {0};
     for (int r=0; r<size; ++r) {
         int64_t t=opened[r];
         if (market[r]<0 || market[r]>=symbols) { status=-3; break; }
@@ -321,9 +324,15 @@ int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *c
             }
         }
         uint16_t *bits=out+(size_t)r*PATHS;
+        if (r && opened[r-1]!=t)
+            for (int lane=0; lane<PATHS; ++lane) at_time[lane]=0;
         admit(local+market[r],bits);
         for (int lane=0; lane<PATHS; ++lane) {
             if (!bits[lane]) continue;
+            if (at_time[lane]) {
+                bits[lane]=at_time[lane];
+                continue;
+            }
             const PathTape *h=history[lane];
             for (int j=0; j<3; ++j) {
                 int n=(j+1)*4;
@@ -333,6 +342,7 @@ int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *c
                 bits[lane]|=16<<j;
                 if (passes(h+4+j,end_n,t,pf,ddt)) bits[lane]|=128<<j;
             }
+            at_time[lane]=bits[lane];
         }
     }
 cleanup:

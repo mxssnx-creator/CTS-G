@@ -37,7 +37,7 @@ def decide(runner, bars, j, orders):
     runner.bars = {
         s: sc.Bars(*(getattr(b, k)[first:j] for k in b.__slots__)) for s, b in bars.items()
     }
-    active, closed = {}, []
+    active, closed, rest = {}, [], {}
     for i, o in enumerate(orders):
         if o["t"] >= t:
             raise ValueError("non-monotone decisions")
@@ -46,8 +46,13 @@ def decide(runner, bars, j, orders):
             active[i] = SimpleNamespace(
                 symbol=o["symbol"], side="LONG" if side > 0 else "SHORT", set_id=o["set"]
             )
-        elif o["exit"] > t - 86400000:
-            closed.append((o["exit"], o["set"], o["symbol"], side, o["net"]))
+        elif o["exit"] > t - (1440 + 2) * 60000:
+            # A full-day pause also has the simulator's two-minute cooldown.
+            if o["exit"] > t - 86400000:
+                closed.append((o["exit"], o["set"], o["symbol"], side, o["net"]))
+            book = runner.books[runner.by_id[o["set"]]]
+            pause = book["pauseWon"] if o["net"] > 0 else book["pauseLost"]
+            rest[o["symbol"], o["set"]] = o["exit"] + (2 + pause) * 60000
     closed.sort(key=lambda c: c[0])
     accepted = []
     engine = SimpleNamespace(
@@ -56,6 +61,7 @@ def decide(runner, bars, j, orders):
         lots=active,
         live_closes=closed,
         cool={},
+        rest=rest,
         foreign=set(),
         pending={},
         lane_precheck=None,

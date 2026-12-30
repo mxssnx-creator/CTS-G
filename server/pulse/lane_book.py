@@ -85,6 +85,21 @@ def signal_edges(sym: str, b: sc.Bars, kind: str):
     return np.array(idx, dtype=np.int64), np.array(out, dtype=np.int8)
 
 
+def axis_multiplier(nets, maximum, windows):
+    """The shortest window remains mandatory. Other windows can confirm its size."""
+    if maximum <= 1:
+        return 1.
+    if not windows:
+        return maximum if axis_strong(nets) else 1.
+    signals=[]
+    for n in sorted(set(windows)):
+        history=nets[-n:]
+        won=sum(v for v in history if v>0)
+        lost=-sum(v for v in history if v<0)
+        signals.append(len(history)==n and won>0 and won>=AXIS_STRONG_PF*lost)
+    return 1.+(maximum-1.)*sum(signals)/len(signals) if signals[0] else 1.
+
+
 # Axis volume: a Set whose last 4 closes read PF >= 3 orders more
 AXIS_STRONG_N, AXIS_STRONG_PF = 4, 3.0
 
@@ -156,6 +171,13 @@ def capped_ratio(book: Dict[str, Any], step: float, cost: float) -> float:
     return min(book["ratio"], cap / (cost * (1 + step))) if cap else book["ratio"]
 
 
+def exit_suffix(book):
+    """The side is already part of the Set. Include independent time and pause rules."""
+    hold = book.get("hold", 240)
+    loss, win = book.get("pauseLost", 0), book.get("pauseWon", 0)
+    return ("" if hold == 240 else f"~h{hold}") + (f"~p{loss}-{win}" if loss or win else "")
+
+
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
             tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
@@ -165,6 +187,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
     (exit, set, coin, side, net, entry); Block is judged on the first five."""
     rows: Dict[tuple, List[tuple]] = {}
     lane = book["lane"]
+    if book.get("screen") and book["screen"][0] == "trend":
+        if cache is None:
+            cache = {}
+        cache.setdefault("reference", bars.get("BTC-USDT"))
     for sym, b in bars.items():
         # indicators are built once per coin and lane, then shared by every book
         ls = None if cache is None else cache.get((sym, lane))
@@ -175,8 +201,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         kind = book.get("signal")
         screen = book.get("screen")  # (source, name, mode, side): one screened config
         inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}#{book['ratio']:g}{book['trail']}",) if screen else book.get("inds") or INDICATIONS
-        if screen and book.get("hold", 240) != 240:
-            inds = (f"{inds[0]}~h{book['hold']}",)
+        if screen:
+            inds = (inds[0] + exit_suffix(book),)
         only_sets = book.get("only")
         if only_sets and not kind:
             inds = tuple(i for i in inds if any(n.startswith(f"{i}@") for n in only_sets))
@@ -216,7 +242,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                     ratio = capped_ratio(book, step, cost)
                     spec = sc.exit_grid(lane, (step,), (ratio,), (trail,), 1)
                     if book.get("hold"):
-                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"])]
+                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"], book.get("pauseLost", 0), book.get("pauseWon", 0))]
                     if not spec or not len(idx):
                         continue
                     tr = sc.simulate(b, idx, d, spec, cost=cost)
@@ -232,7 +258,9 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             None if r is None else float(r["ret"]) - cost, float(b.c[i])))
                         if r is None:
                             break  # that position is still open
-                        free = int(r["exit_i"]) + 3  # the simulator's cooldown
+                        # Match the C simulator exactly, including its stored float return.
+                        pause = spec[0].pause_won if float(r["ret"]) > cost else spec[0].pause_lost
+                        free = int(r["exit_i"]) + 3 + pause
     out: List[Dict[str, Any]] = []
     per_coin = bool(book.get("per_coin"))  # each Set validated on each coin alone
     need = int(book.get("min", MIN_CLOSES))
@@ -269,6 +297,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]
+                if book.get("pauseLost") or book.get("pauseWon"):
+                    out[-1].update(pauseLost=book.get("pauseLost", 0), pauseWon=book.get("pauseWon", 0))
                 if book.get("axis") or book.get("relate") or book.get("block"):
                     out[-1]["nets"] = net[max(0, k - 60):k].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))

@@ -6,7 +6,14 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
-from x01_regime_study import sc, sb, PULSE, STEPS, SIGNALS, GRID, D
+from x01_regime_study import (
+    sc,
+    sb,
+    PULSE,
+    STEPS,
+    study_grid,
+    D,
+)
 import core_engine, signed_lanes as sl
 from block_matrix import supported
 
@@ -16,21 +23,38 @@ PARAMS = [(5, 1.0), (10, 1.0), (20, 1.0), (25, 1.0), (5, 1.10), (10, 1.20)]
 COST = CORE.cost
 
 
-def shortlist(totals, width):
+def shortlist(totals, width, trend=False):
+    signals, grid = study_grid(trend)
+    if totals.shape != (len(signals), len(grid), 3, 5):
+        raise ValueError("wrong raw study shape")
     n, w, l, _, _ = np.moveaxis(totals, -1, 0)
     pf = w / np.maximum(l, 1e-12)
     strength = 0.6 * pf.min(-1) + 0.4 * w.sum(-1) / np.maximum(l.sum(-1), 1e-12)
     result = []
     for step in STEPS:
-        indices = np.argwhere((n.min(-1) >= 30) & np.array([g.step == step for g in GRID]))
+        indices = np.argwhere(
+            (n.min(-1) >= 30) & np.array([g.step == step for g in grid])
+        )
         seen = set()
         for i, j in sorted(indices, key=lambda x: -strength[tuple(x)]):
-            name, tf, way, side = SIGNALS[i]
+            name, tf, way, side = signals[i]
             if (name, tf, way, side) in seen:
                 continue
             seen.add((name, tf, way, side))
-            spec = GRID[j]
-            result.append(["regime", name, tf, way, step, spec.sl_ratio, side, spec.trail])
+            spec = grid[j]
+            row = [
+                "trend" if trend else "regime",
+                name,
+                tf,
+                way,
+                step,
+                spec.sl_ratio,
+                side,
+                spec.trail,
+            ]
+            if trend:
+                row.extend([spec.hold_min, spec.pause_lost, spec.pause_won])
+            result.append(row)
             if len(seen) >= width:
                 break
     return result
@@ -42,8 +66,10 @@ def setup(folder, symbols):
         s: sc.Bars(*np.load(folder / (s + ".npy"), allow_pickle=False)[:, : 26 * D])
         for s in symbols
     }
-    CACHE = {}
-    if any(len(b) != 26 * D or not np.all(np.diff(b.t) == 60000) for b in BARS.values()):
+    CACHE = {"reference": BARS.get("BTC-USDT")}
+    if any(
+        len(b) != 26 * D or not np.all(np.diff(b.t) == 60000) for b in BARS.values()
+    ):
         raise ValueError("incomplete study candles")
     if len({(b.t[0], b.t[-1]) for b in BARS.values()}) != 1:
         raise ValueError("unaligned data")
@@ -51,9 +77,7 @@ def setup(folder, symbols):
 
 def tape_for(config):
     src, name, tf, way, step, ratio, side, trail = config[:8]
-    spec = sc.ExitSpec(
-        step, min(ratio, 25 / (1 + step)), trail, config[8] if len(config) > 8 else 240
-    )
+    spec = sc.ExitSpec(step, min(ratio, 25 / (1 + step)), trail, *(config[8:] or [240]))
     out = []
     for s, b in BARS.items():
         key = (s, src, name, tf)
@@ -104,9 +128,13 @@ def study(config):
         if score < 1:
             continue
         nets = [val for _, at, val in history[-61:-1] if t - 3 * sl.DAY < at <= t]
-        if not supported(CORE, step, nets, score) or core_engine.axis_block(CORE, nets, 0):
+        if not supported(CORE, step, nets, score) or core_engine.axis_block(
+            CORE, nets, 0
+        ):
             continue
-        if not sl.stable_market(BARS[s], t, 0.015):
+        if not sl.stable_market(
+            BARS[s], t, CFG["laneBook"]["signedLanes"]["maxBarRange"]
+        ):
             continue
         targets[t // sl.DAY].append((i, segment, n))
     opens = np.asarray([r[0] for r in tape])
@@ -143,21 +171,38 @@ def select(samples):
             n, w, l, sw, sloss = np.asarray(periods).T
             pf = w / np.maximum(l, 1e-12)
             total = w.sum() / max(l.sum(), 1e-12)
-            if n.min() < 10 or n[0] < 20 or l.min() <= 0 or pf.min() <= 1 or total <= 1.10:
+            if (
+                n.min() < 10
+                or n[0] < 20
+                or l.min() <= 0
+                or pf.min() <= 1
+                or total <= 1.10
+            ):
                 continue
-            score = (min(2.0, pf.min()) - 1) * np.sqrt(n.min()) + min(total - 1, 1) * 0.25
+            score = (min(2.0, pf.min()) - 1) * np.sqrt(n.min()) + min(
+                total - 1, 1
+            ) * 0.25
             end, floor = PARAMS[i]
             row = dict(
                 config=config[:8],
                 weight=1,
                 trail_from=1,
-                results=[int(n[0]), pf[0], int(n[1]), pf[1], total, sw.sum() / sloss.sum()],
+                results=[
+                    int(n[0]),
+                    pf[0],
+                    int(n[1]),
+                    pf[1],
+                    total,
+                    sw.sum() / sloss.sum(),
+                ],
                 prior=[int(n[0]), pf[0], sw[0] / sloss[0]],
                 validation=[int(n[2]), pf[2], sw[2] / sloss[2]],
                 stageFit=dict(endN=end, minPf=floor),
             )
             if len(config) > 8:
                 row["hold"] = config[8]
+            if len(config) == 11:
+                row["pauseLost"], row["pauseWon"] = config[9:]
             winners[config[4]].append((score, i, row))
     rows = []
     for step, values in winners.items():
@@ -168,7 +213,11 @@ def select(samples):
         best = max(scores, key=scores.get)
         selected = [x[2] for x in sorted(values, key=lambda x: -x[0]) if x[1] == best]
         if (
-            min(selected[0]["results"][1], selected[0]["results"][3], selected[0]["validation"][1])
+            min(
+                selected[0]["results"][1],
+                selected[0]["results"][3],
+                selected[0]["validation"][1],
+            )
             >= 1.10
         ):
             selected[0]["subtype"] = "Top"
@@ -184,7 +233,9 @@ if __name__ == "__main__":
     p.add_argument("--width", type=int, default=10)
     p.add_argument("--workers", type=int, default=6)
     p.add_argument(
-        "--shared", action="store_true", help="One End/PF pair per TP instead of per exact Set"
+        "--shared",
+        action="store_true",
+        help="One End/PF pair per TP instead of per exact Set",
     )
     p.add_argument("--symbols", type=int, default=100)
     p.add_argument(
@@ -192,11 +243,17 @@ if __name__ == "__main__":
         action="store_true",
         help="Read totals argument as an x01 JSON profile and re-fit enabled rows",
     )
+    signals = p.add_mutually_exclusive_group()
+    signals.add_argument("--micro", dest="trend", action="store_const", const="micro")
+    signals.add_argument(
+        "--trend", action="store_true", help="Shortlist the market-relative study"
+    )
     args = p.parse_args()
     if args.symbols < 1 or args.width < 1:
         p.error("positive sample sizes required")
     if (
-        args.output.resolve() in (args.totals.resolve(), (PULSE / "x01_screen.json").resolve())
+        args.output.resolve()
+        in (args.totals.resolve(), (PULSE / "x01_screen.json").resolve())
         or args.output.suffix != ".json"
     ):
         p.error("Use a separate .json file for unconfirmed research candidates")
@@ -210,12 +267,13 @@ if __name__ == "__main__":
         raise ValueError("insufficient complete histories")
     if args.profile:
         configs = [
-            r["config"] + ([r["hold"]] if "hold" in r else [])
+            r["config"]
+            + [r.get("hold", 240), r.get("pauseLost", 0), r.get("pauseWon", 0)]
             for r in json.loads(args.totals.read_text())
             if r.get("enabled", True)
         ]
     else:
-        configs = shortlist(np.load(args.totals), args.width)
+        configs = shortlist(np.load(args.totals), args.width, args.trend)
     samples = []
     with ProcessPoolExecutor(
         args.workers, initializer=setup, initargs=(args.folder, symbols)

@@ -992,6 +992,11 @@ class CoreLive:
         for c in todo:
             if len(spread) >= free:
                 break
+            # Real exits can be later than virtual ones. Rest is per symbol
+            # and exact Set (including side), and cannot be bypassed by delay.
+            if c.bar_ms < getattr(self, "rest", {}).get((c.symbol, c.set.id), 0):
+                rejected["set rest"] += 1
+                continue
             if self.lane_precheck is not None:
                 reason = self.lane_precheck(c)
                 if reason:

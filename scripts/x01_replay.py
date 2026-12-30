@@ -56,11 +56,17 @@ def replay(
     symbols=None,
     stages=None,
     report=None,
+    overall=None,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if overall is not None:
+        runner.cfg.relate_overall = overall
+        runner.cfg.block_complete_groups = overall
+        runner.cfg.block_unconfirmed = .9 if overall else 1.
+        runner.cfg.axis_windows = (4,8,12) if overall else ()
     if symbols is not None:
         runner.symbols = symbols
     if stages is not None:
@@ -156,8 +162,7 @@ def component_stats(closes):
 
 
 def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=None, mode="configured"):
-    matrix = (core_lane.BlockMatrix(runner.cfg, [t for t,b in zip(tapes,runner.books) if b.get("block")], runner.days)
-              if flags["block"] and runner.cfg.block_auto and runner.cfg.block_enabled else None)
+    matrix, relations = runner.matrices(tapes)
     active, settled, returns = [], [], []
     orders = []
     counts = Counter()
@@ -221,6 +226,7 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
         key = (s, c.set.id)
         runner.related = {key: row.get("nets", [])}
         runner.nets = runner.related if flags["axis"] else {}
+        runner.components.clear()
         runner.mult = {}
         runner._block(
             [c],
@@ -228,7 +234,7 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
             [None] * i
             + [
                 runner._judge(
-                    book, [x for x in tapes[i] if x[0] > t - runner.days * 86400000], t, matrix
+                    book, tapes[i], t, matrix, relations
                 )
             ],
             t,
@@ -240,7 +246,8 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
         counts[c.set.step] += 1
         if report is not None:
             orders.append(dict(t=int(t),symbol=s,set=c.set.id,step=c.set.step,group=groups[c.set.id],
-                weight=w,exit=row["exit"],net=row["net"],paths=row.get("paths",())))
+                weight=w,exit=row["exit"],net=row["net"],paths=row.get("paths",()),
+                hour=state, components=runner.components.get(key,{})))
         active.append((row["exit"] or end + 1, c, w, row["net"]))
     for x, c, w, n in active:
         if x <= end:
@@ -292,6 +299,8 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
             round(sum(v for v in values if v > 0) / loss, 3) if loss else "undefined",
         )
 
+    if relations is not None:
+        print("Relate tests", dict(relations.stats), "passes", dict(sorted(relations.passed.items())))
     if matrix is not None:
         print("Block tests", matrix.stats["evaluations"], "passes", dict(sorted(matrix.passed.items())))
     if cohorts:
@@ -325,6 +334,13 @@ if __name__ == "__main__":
     selection.add_argument("--basket", type=Path, help="Use the exact ordered symbols from a historical overlay")
     parser.add_argument("--report",type=Path)
     parser.add_argument("--unstaged",action="store_true")
+    parser.add_argument("--paired",action="store_true",
+                        help="Also run the unchanged screened profile on these exact inputs")
+    parser.add_argument("--overall", action=argparse.BooleanOptionalAction, default=None,
+                        help="Override multi-window Axis and independent Relate-Overall evaluation")
+    profiles=parser.add_mutually_exclusive_group()
+    profiles.add_argument("--profile",type=Path,help="Use a separate offline screened profile")
+    profiles.add_argument("--additions",type=Path,help="Test screened candidates alongside the current book without changing the worker")
     args = parser.parse_args()
     symbols = None
     if args.basket:
@@ -338,10 +354,21 @@ if __name__ == "__main__":
                    np.load(args.folder/(s+".npy"), mmap_mode="r").shape[1] >= args.minutes + 4320]
         if len(symbols) < (args.symbols or len(names)):
             raise ValueError("insufficient complete symbols")
+    profile=json.loads(args.profile.read_text()) if args.profile else None
+    if args.additions:
+        profile=json.loads((PULSE/"x01_screen.json").read_text())+json.loads(args.additions.read_text())
+    if args.paired and not args.report:
+        parser.error("--paired requires --report")
     report = {} if args.report else None
+    if args.paired:
+        baseline={}
+        replay(args.folder,args.minutes,limit=args.symbols,symbols=symbols,report=baseline)
+        report["baseline"]=baseline["configured"]
     replay(
         args.folder,
         args.minutes,
+        profile=profile,
+        overall=args.overall,
         entry_pf=args.entry_pf,
         guard_pf=args.guard_pf,
         compare=args.compare,

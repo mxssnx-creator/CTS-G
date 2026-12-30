@@ -73,25 +73,34 @@ class BlockMatrix:
                 if key[0] == "config" or cfg.block_overall:
                     self.groups[key].append(item)
 
-    def evaluate(self, key, at):
-        # Calculate all counts together. No future outcome can participate in
-        # either the entry state or the PF of an earlier candidate.
-        if (key, at) in self.memo:
-            return self.memo[key, at]
+    def history(self, key):
         if key not in self.arrays:
-            data = self.groups.get(key, ())
+            data = self.groups.pop(key, ())
             self.arrays[key] = tuple(np.asarray(col, dtype=dtype) for col, dtype in
                 zip(zip(*data), (np.int64, np.int64, np.float64)))
-        a = self.arrays[key]
+        return self.arrays[key]
+
+    def evaluate(self, key, at):
+        # Cache one boundary per relation. Neither a later close nor expiry
+        # can reuse earlier evidence, even when requests arrive out of order.
+        a = self.history(key)
         if not a:
             return ()
         closed, opened, values = a
         lo, hi = np.searchsorted(closed, (at-self.horizon, at), side="right")
+        cached = self.memo.get(key)
+        if cached and cached[:2] == (lo, hi):
+            return cached[2]
         if hi-lo < self.cfg.block_window:
             return ()
         # Up to 200 prior trades per relation. Use the same opening-time
         # boundaries for training and scoring. Equal timestamps remain distinct.
         first = max(lo, hi-200)
+        # Exclude an incomplete timestamp at the edge of the training sample.
+        if self.cfg.block_complete_groups and first > lo and closed[first] == closed[first-1]:
+            first = np.searchsorted(closed, closed[first], side="right")
+        if first == hi:
+            return ()
         ends = np.searchsorted(closed[lo:hi], opened[first:hi], side="right")
         ends = np.append(ends, hi-lo)[:, None]
         left = ends - self.spans
@@ -119,8 +128,8 @@ class BlockMatrix:
                             else (gain-loss)/(gain+loss))
                     ratio = self.cfg.block_ratio * min(1., 2*edge) * len(sample)/(len(sample)+self.cfg.block_samples)
                 decisions.append((count,name,len(sample),gain,loss,float(ratio)))
-        self.memo[key,at] = tuple(decisions)
-        return self.memo[key,at]
+        self.memo[key] = (lo, hi, tuple(decisions))
+        return self.memo[key][2]
 
     def multiplier(self, s, symbol, direction, at):
         if not self.cfg.block_enabled:
@@ -141,7 +150,7 @@ class BlockMatrix:
                     self.passed[key[0],count,mode] += 1
         level = len(increments)
         if level < self.cfg.block_min_level:
-            return 1., level
+            return self.cfg.block_unconfirmed, level
         # Split one volume budget across relations. Even identical evidence
         # shared by all six groups cannot spend the budget six times.
         slots = len(relations) if self.cfg.block_overall else 1
