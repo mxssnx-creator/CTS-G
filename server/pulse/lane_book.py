@@ -175,6 +175,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         kind = book.get("signal")
         screen = book.get("screen")  # (source, name, mode, side): one screened config
         inds = (f"sig-{kind}",) if kind else (f"x:{screen[0]}:{screen[1]}#{book['ratio']:g}{book['trail']}",) if screen else book.get("inds") or INDICATIONS
+        if screen and book.get("hold", 240) != 240:
+            inds = (f"{inds[0]}~h{book['hold']}",)
         only_sets = book.get("only")
         if only_sets and not kind:
             inds = tuple(i for i in inds if any(n.startswith(f"{i}@") for n in only_sets))

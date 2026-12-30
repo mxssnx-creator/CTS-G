@@ -14,6 +14,7 @@ import core_engine
 from block_matrix import keys as block_keys
 import core_lane
 import lane_book
+import signed_lanes
 import strategy_core
 
 
@@ -52,11 +53,18 @@ def replay(
     legacy_block=False,
     previous_block=False,
     block_audit=False,
+    symbols=None,
+    stages=None,
+    report=None,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if symbols is not None:
+        runner.symbols = symbols
+    if stages is not None:
+        runner.stages = stages
     if legacy_block:
         runner.cfg.block_auto = False
     if previous_block:
@@ -66,7 +74,7 @@ def replay(
         runner.entry_pf = max(1.0, entry_pf)
     if guard_pf is not None:
         runner.guard_pf = max(1.0, guard_pf)
-    if profile:
+    if profile is not None:
         import screen_book
 
         runner.books = screen_book.selected(runner.cost, runner.flags, profile)
@@ -85,14 +93,28 @@ def replay(
     ):
         raise ValueError("incomplete history")
     tapes, cache, due = [], {}, []
+    signals = 0
+    admissions = np.zeros(4, dtype=int)
+    paths = Counter()
     for i, book in enumerate(runner.books):
         tape = []
         tapes.append(tape)
         if compare:
             book["axis"] = True  # collect per-symbol history for all comparisons
         entries = lane_book.entries(bars, runner.cost, book, tape, cache, since=start)
-        due.extend(score_entries(entries, tape, end, i, runner))
-    due.sort(key=lambda item: item[:4])
+        entries = [r for r in entries if r['t'] < end]
+        signals += len(entries)
+        passing = signed_lanes.apply(entries, tape, book, runner.stages,
+                                     runner.cfg.max_ddt_h, runner.days, bars)
+        if runner.stages.get("enabled"):
+            for r in entries:
+                admissions += r["stageCounts"]
+            for row in passing:
+                for path, mask in row['paths']:
+                    paths[signed_lanes.RULES[path][3]] += mask.bit_count()
+        due.extend(score_entries(passing, tape, end, i, runner))
+    print("raw", signals, "Main/Real/Exec/End", admissions.tolist(), "overlapping paths",dict(paths))
+    due.sort(key=lambda item: core_lane.entry_order(runner.stages, *item))
     modes = [("configured", runner.flags)]
     if compare:
         modes = [
@@ -102,7 +124,10 @@ def replay(
     for name, flags in modes:
         print(name)
         runner.books = [{**book, **flags} for book in runner.books]
-        execute(runner, due, tapes, minutes, end, flags, block_audit=block_audit)
+        history, counts = execute(runner, due, tapes, minutes, end, flags, block_audit=block_audit,
+                                  report=report, mode=name)
+    runner.close()
+    return history, counts
 
 
 def audit_components(matrix, candidate):
@@ -130,10 +155,11 @@ def component_stats(closes):
                 drawdown=round(float(max(np.maximum.accumulate(curve)-curve)), 6))
 
 
-def execute(runner, due, tapes, minutes, end, flags, block_audit=False):
+def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=None, mode="configured"):
     matrix = (core_lane.BlockMatrix(runner.cfg, [t for t,b in zip(tapes,runner.books) if b.get("block")], runner.days)
               if flags["block"] and runner.cfg.block_auto and runner.cfg.block_enabled else None)
     active, settled, returns = [], [], []
+    orders = []
     counts = Counter()
     adjusted = Counter()
     closed = Counter()
@@ -212,6 +238,9 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False):
             adjusted[c.set.step] += 1
         w = min(runner.cfg.block_max_mult, mult * book["weight"])
         counts[c.set.step] += 1
+        if report is not None:
+            orders.append(dict(t=int(t),symbol=s,set=c.set.id,step=c.set.step,group=groups[c.set.id],
+                weight=w,exit=row["exit"],net=row["net"],paths=row.get("paths",())))
         active.append((row["exit"] or end + 1, c, w, row["net"]))
     for x, c, w, n in active:
         if x <= end:
@@ -269,6 +298,8 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False):
         print("Overlapping cohorts of closed trades with qualifying Block components")
         for label in sorted(cohorts):
             print(label, json.dumps(component_stats(cohorts[label])))
+    if report is not None:
+        report[mode] = orders
     return history, counts
 
 
@@ -289,7 +320,18 @@ if __name__ == "__main__":
                         help="Use the previous volume-only matrix on the same rolling histories")
     parser.add_argument("--block-audit", action="store_true",
                         help="Show overlapping entry cohorts per relation, count and recovery mode")
+    parser.add_argument("--full-history-symbols", action="store_true",help="Choose complete series in overlay order")
+    parser.add_argument("--report",type=Path)
+    parser.add_argument("--unstaged",action="store_true")
     args = parser.parse_args()
+    symbols = None
+    if args.full_history_symbols:
+        names = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"]["symbols"]
+        symbols = [s for s in names if (args.folder/(s+".npy")).exists() and
+                   np.load(args.folder/(s+".npy"), mmap_mode="r").shape[1] >= args.minutes + 4320]
+        if len(symbols) < (args.symbols or len(names)):
+            raise ValueError("insufficient complete symbols")
+    report = {} if args.report else None
     replay(
         args.folder,
         args.minutes,
@@ -300,4 +342,7 @@ if __name__ == "__main__":
         legacy_block=args.legacy_block,
         previous_block=args.previous_block,
         block_audit=args.block_audit,
+        symbols=symbols, stages={} if args.unstaged else None, report=report,
     )
+    if args.report:
+        args.report.write_text(json.dumps(report))

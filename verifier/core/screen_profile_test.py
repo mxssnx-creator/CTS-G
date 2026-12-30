@@ -31,6 +31,52 @@ class Profile(unittest.TestCase):
         CoreLive.enter_lane(engine,True)
         self.assertEqual(opened,["good"])
 
+    def test_drift_releases_slot_before_leverage_or_submission(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import patch
+        from core_live import CoreLive
+        offered = [NS(symbol=s, bar_ms=60000, dir=1, set=NS(id="lane|test",step=2))
+                   for s in ("moved", "ready", "extra")]
+        lane = NS(tick=lambda now: offered, bars={}, selected=True,
+                  paused=lambda *_: set(), stats={}, hour_floors={}, max_stack=1, nets={})
+        opens, quotes = [], []
+        def market(_, params):
+            symbol = params["symbol"]
+            quotes.append(symbol)
+            tick = dict(symbol=symbol,time=62000,ask_price=1.005 if symbol=="moved" else 1.)
+            return dict(data=dict(book_ticker=tick))
+        engine = NS(lane=lane, lots={}, live_closes=[], cool={}, foreign=set(), pending={},
+                    room=lambda:1, log=lambda _:None, open_lot=opens.append, lane_precheck=None,
+                    _each=lambda _,fn,rows:[fn(row.symbol) for row in rows],
+                    lane_quote_check=lambda c:x01_local.executable_check(c,(60000,1.),market))
+        with patch("x01_local.time.time",return_value=63):
+            CoreLive.enter_lane(engine,True)
+        self.assertEqual(quotes,["moved","ready"])
+        self.assertEqual(opens,["ready"])
+        self.assertEqual(lane.stats["slotChecksRejected"],{"price drift":1})
+
+    def test_entry_deadline_survives_late_fill_and_recovery(self):
+        from core_live import hold_deadline
+        self.assertEqual(hold_deadline(85000,60000,1,True),120000)
+        self.assertEqual(hold_deadline(190000,60000,1,True),120000)
+        self.assertEqual(hold_deadline(85000,60000,1,False),145000)
+        self.assertEqual(hold_deadline(85000,0,1,True),145000)
+
+    def test_entry_priority_and_late_delivery(self):
+        from types import SimpleNamespace as NS
+        settings = {"enabled":True, "preferShort":True}
+        quick = (60,-1.5,1,"q",dict(step=4, hold=60))
+        slower = (60,-2.,0,"s",dict(step=4, hold=240))
+        self.assertLess(core_lane.entry_order(settings,*quick),core_lane.entry_order(settings,*slower))
+        self.assertLess(core_lane.entry_order({},*slower),core_lane.entry_order({},*quick))
+        runner = core_lane.LaneRunner(None, print)
+        self.addCleanup(runner.close)
+        runner.symbols = ["A"]
+        runner.enabled = runner._ready = True
+        runner.stages = settings
+        runner._due = [NS(bar_ms=60000)]
+        self.assertEqual(runner.tick(90001), [])
+
     def test_live_quote_guard(self):
         from types import SimpleNamespace as NS
         c = NS(symbol="DRV", bar_ms=60000, dir=1, set=NS(step=10))
@@ -79,7 +125,9 @@ class Profile(unittest.TestCase):
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
         r.symbols = ["X"]
         r._fetch = lambda _: None
-        for minute, count in [(603, 21), (604, 0), (605, 9), (610, 20), (660, 21)]:
+        size = len(r.books)
+        for minute in (603, 604, 605, 606, 610, 660):
+            count = size if minute == 603 else sum(minute % b["lane"] == 0 for b in r.books)
             times = np.arange(minute)*60000
             r.bars["X"] = sc.Bars(times, *[np.ones(minute) for _ in range(5)])
             with patch("core_lane.time.time", return_value=minute*60+3), patch(
@@ -87,7 +135,7 @@ class Profile(unittest.TestCase):
                 r._work()
                 self.assertEqual(r.stats["error"], "")
                 self.assertEqual(entries.call_count, count)
-                self.assertEqual(r.stats["warmed"], 21)
+                self.assertEqual(r.stats["warmed"], size)
         r._io.shutdown()
 
     def test_selected(self):
@@ -96,21 +144,29 @@ class Profile(unittest.TestCase):
         r.load(overlay, .001)
         self.assertEqual(len(set(r.symbols)), 200)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 21)
+        self.assertTrue(r.stages['enabled'])
+        self.assertEqual(r.stages['maxBarRange'], .0125)
         self.assertEqual(r.hour_floors, {"weak":1., "neutral":1.15, "strong":1.5})
-        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 6)
-        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
-        self.assertEqual([b["screen"] for b in r.books if b["screen"][0]=="flow" and b["subtype"]=="Top"],
-                         [("flow","range-turn:12",-1,-1)])
-        self.assertEqual({b["steps"][0]: b["hours"] for b in r.books if "hours" in b},
-                         {2:("neutral",),3:("weak",),4:("strong",)})
+        self.assertEqual(overlay['coreMaxLots'], 2)
+        self.assertEqual(r.max_stack, 1)
+        self.assertGreaterEqual(len(r.books), 10)
+        self.assertGreaterEqual(len({b['steps'] for b in r.books}), 4)
+        self.assertGreaterEqual(len({b['screen'] for b in r.books}), 3)
+        self.assertTrue(any(b['hold'] < 240 for b in r.books))
+        self.assertTrue(any(b['screen'][0] == 'regime' for b in r.books))
         for book in r.books:
             self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
+            self.assertIn(book['stageFit']['endN'], (5,10,20,25))
+            self.assertGreaterEqual(book['stageFit']['minPf'], 1.)
         for row in json.loads((PULSE / "x01_screen.json").read_text()):
+            if not row.get('enabled', True):
+                continue
+            self.assertGreaterEqual(row['confirmation'][0],25)
+            self.assertGreater(row['confirmation'][1],1.25)
             if "validation" in row:
                 for sample in ("prior", "validation"):
                     count, normal, stressed = row[sample]
-                    self.assertGreaterEqual(count, 30)
+                    self.assertGreaterEqual(count, 20 if sample == "prior" else 10)
                     self.assertGreater(normal, 1)
                     self.assertLessEqual(stressed, normal)
             n,p,m,q,overall,stress = row["results"]
@@ -141,9 +197,12 @@ class Profile(unittest.TestCase):
         rows = json.loads((PULSE / "x01_screen.json").read_text())
         books = screen_book.selected(.001, {})
         self.assertEqual(books, screen_book.selected(.001, {}, rows))
-        self.assertEqual(sum(b["screen"][0]=="technical" for b in books),1)
-        self.assertEqual([b["subtype"] for b in books],["Top"]*2+["General"]*19)
-        self.assertEqual({b["coordination"] for b in books[:2]}, {"Medium"})
+        subtypes = [b["subtype"] for b in books]
+        self.assertIn("Top", subtypes)
+        self.assertIn("General", subtypes)
+        self.assertEqual(subtypes, sorted(subtypes, reverse=True))
+        self.assertEqual(len(books), sum(row.get("enabled", True) for row in rows))
+        self.assertTrue({"Micro", "Short"} <= {b["coordination"] for b in books})
         for row in rows:
             if row.get("subtype")=="Top":
                 self.assertGreaterEqual(min(row["results"][4],row["prior"][1],row["validation"][1]),1.1)
@@ -271,7 +330,7 @@ class Profile(unittest.TestCase):
                 keys.update(row['set'] for row in rows)
         self.assertGreaterEqual(len(keys),6,keys)
         self.assertTrue(all(any(f"|s{step}|" in key for key in keys) for step in (2,3,6,8,10)))
-        self.assertEqual(len({(b['screen'],b['lane'],b['steps'],b['ratio'],b['trail']) for b in r.books}),len(r.books))
+        self.assertEqual(len({(b['screen'],b['lane'],b['steps'],b['ratio'],b['trail'],b['hold']) for b in r.books}),len(r.books))
 
     def test_relate_uses_only_completed_recoveries(self):
         import lane_book

@@ -490,6 +490,7 @@
     "base": false,
     "screen": true,
     "profile": "x01_screen",
+    "signedLanes": {"enabled": true, "minPf": 1.0, "endN": 5, "maxBarRange": 0.0125, "preferShort": true},
     "computeWorkers": 3,
     "axis": true,
     "axisVolume": 1.1,

@@ -45,6 +45,13 @@ STOP_TOO_CLOSE = re.compile(r"stop loss price should be (greater|lower|less|high
 TOO_LARGE = re.compile(r"insufficient margin|maximum position value", re.I)
 
 
+def hold_deadline(now, bar_ms, minutes, screened):
+    # Replay counts bars starting at the opening boundary. Keep a late
+    # confirmation or a recovered intent from adding another holding period.
+    start = bar_ms if screened and 0 < bar_ms <= now else now
+    return start + minutes * MINUTE
+
+
 def nearest_stop(stop: float, price: float, direction: int, gap: float) -> float:
     """The stop, moved just far enough that the exchange takes it at this price."""
     return min(stop, price * (1 - gap)) if direction > 0 else max(stop, price * (1 + gap))
@@ -168,6 +175,7 @@ class CoreLive:
         self._size_lock = threading.Lock()
         self.allow_entry_increase = True
         self.lane_precheck: Optional[Callable[[ce.Candidate], str]] = None
+        self.lane_quote_check: Optional[Callable[[ce.Candidate], str]] = None
         self.entry_size = entry_size  # optional fresh execution quote and reserved quantity
         self._last_eval = 0.0
         self._last_sync = 0.0
@@ -526,7 +534,8 @@ class CoreLive:
             id=_nonce(8), symbol=sym, side=side, set_id=it["set_id"], ind=it["ind"], lane=it["lane"], step=it["step"],
             qty=filled, entry=avg, tp=avg * (1 + dirn * it["tp"]) if it["tp"] > 0 else 0.0, stop=stop,
             initial_stop=stop, peak=avg, arm=it["arm"], give=it["give"], opened_ms=now,
-            expires_ms=now + it["hold_min"] * MINUTE,
+            expires_ms=hold_deadline(now, it["bar_ms"], it["hold_min"],
+                                     self.lane.selected and it["set_id"].startswith(cl.PREFIX)),
             # the bar that contains the fill is partly before it: start with the next one
             last_bar_ms=now // MINUTE * MINUTE, cid=it["cid"], mult=it["mult"], level=it["level"],
             entry_hour=entry_hour, trail=it["give"] if entry_hour else 0.0, pause_lost=it["pause_lost"],
@@ -978,7 +987,11 @@ class CoreLive:
         open_n = Counter(l.set_id for l in mine)  # Axis: positions of one Set across coins
         stopped: Counter = Counter()
         rejected = Counter()
+        free = max(0, self.room() - len(self.pending))
+        quote_check = getattr(self, "lane_quote_check", None)
         for c in todo:
+            if len(spread) >= free:
+                break
             if self.lane_precheck is not None:
                 reason = self.lane_precheck(c)
                 if reason:
@@ -992,11 +1005,17 @@ class CoreLive:
             if why:
                 stopped[why] += 1
                 continue
+            if quote_check:
+                reason = quote_check(c)
+                if reason:
+                    rejected[reason] += 1
+                    continue
             open_n[c.set.id] += 1
             stack[k] = stack.get(k, 0) + 1
             spread.append(c)
             if c.symbol in self.lane.bars:
                 self.bars[c.symbol] = self.lane.bars[c.symbol]
+        self.lane.stats.update(slotChecksRejected=dict(rejected), slotCandidates=len(spread))
         if rejected:
             self.log(f"LANE precheck skipped {dict(rejected)}")
         todo = spread[: max(0, self.room() - len(self.pending))]

@@ -203,3 +203,140 @@ void klinger_vf(int32_t n, const double *h, const double *l, const double *c, co
         out[i] = cm > 0 ? v[i] * fabs(2 * (dm / cm) - 1) * t * 100 : 0.0;
     }
 }
+
+/* Screened lane decisions. Every invocation is one exact configuration Set.
+ * Rows are ordered by open. Exit order is supplied separately and can overlap.
+ * Bits: admitted to Main, then Real(3), Exec(3), End(3).
+ * The index is long{0,4,8,12} x (direct + 6 lengths x 2 signs x 11 tactics).
+ */
+#include <stdlib.h>
+#define PATHS 532
+#define DEPTH 25
+
+typedef struct {
+    int used;
+    int64_t stamp[DEPTH];
+    double value[DEPTH];
+} PathTape;
+
+typedef struct {
+    int raw, filtered[4];
+    double all[12], tail[4][6];
+    unsigned char remaining[4][12][5];
+} SymbolTape;
+
+static void remember(PathTape *a, int64_t t, double v) {
+    int p = a->used++ % DEPTH;
+    a->stamp[p] = t;
+    a->value[p] = v;
+}
+
+/* Within one sleeve each simultaneous settlement is one equity increment.
+ * PF still counts distinct positions. DDT includes unresolved drawdowns. */
+static int passes(const PathTape *a, int n, int64_t now, double pf, int64_t limit) {
+    if (a->used < n) return 0;
+    double gain=0, loss=0, total=0, peak=0, group=0;
+    int64_t since=-1;
+    for (int i=a->used-n; i<a->used; ++i) {
+        int p=i%DEPTH;
+        double v=a->value[p];
+        if (v>0) gain+=v; else loss-=v;
+        group+=v;
+        if (limit && (i+1==a->used || a->stamp[p]!=a->stamp[(i+1)%DEPTH])) {
+            total+=group;
+            group=0;
+            if (since>=0 && a->stamp[p]-since>limit) return 0;
+            if (total>=peak-1e-12) {
+                since=-1;
+                if (total>peak) peak=total;
+            } else if (since<0) since=a->stamp[p];
+        }
+    }
+    return gain>loss+1e-12 && gain+1e-12>=pf*loss &&
+           (!limit || since<0 || now-since<=limit);
+}
+
+static int positive(const double *v, int used, int n) {
+    if (used<n) return 0;
+    double sum=0;
+    for (int i=used-n; i<used; ++i) sum+=v[i%12];
+    return sum>1e-12;
+}
+
+static void admit(SymbolTape *a, uint16_t *bits) {
+    for (int j=0; j<4; ++j) {
+        if (j && !positive(a->all,a->raw,4*j)) continue;
+        int offset=133*j, used=a->filtered[j];
+        bits[offset]=1;
+        double sum=0;
+        for (int k=0; k<6 && k<used; ++k) {
+            sum+=a->tail[j][(used-k-1)%6];
+            for (int sign=0; sign<2; ++sign) {
+                int rule=k*2+sign, id=offset+1+rule*11;
+                int match=sign ? sum < -1e-12 : sum > 1e-12;
+                bits[id]=match;
+                for (int m=0; m<5; ++m) {
+                    unsigned char *left=&a->remaining[j][rule][m];
+                    /* Pause and Next are complementary for the same trigger.
+                     * Do not refresh an active span. Consume eligible opens only. */
+                    if (!*left && match) *left=m+1;
+                    bits[id+1+m]=!*left;
+                    bits[id+6+m]=!!*left;
+                    if (*left) --*left;
+                }
+            }
+        }
+    }
+}
+
+int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *closed,
+        const int32_t *market, const int32_t *order, const double *net,
+        int end_n, double pf, int64_t ddt, uint16_t *out) {
+    if (size<0 || symbols<1 || end_n<1 || end_n>DEPTH || !isfinite(pf) || pf<1) return -1;
+    SymbolTape *local=calloc(symbols,sizeof(*local));
+    PathTape (*history)[7]=calloc(PATHS,sizeof(*history));
+    int status=0;
+    if (!local || !history) { status=-2; goto cleanup; }
+    int cursor=0;
+    for (int r=0; r<size; ++r) {
+        int64_t t=opened[r];
+        if (market[r]<0 || market[r]>=symbols) { status=-3; break; }
+        while (cursor<size) {
+            int k=order[cursor];
+            if (k<0 || k>=size) { status=-4; goto cleanup; }
+            if (closed[k]>t) break;
+            if (k>=r || closed[k]<=opened[k] || !isfinite(net[k])) { status=-5; goto cleanup; }
+            ++cursor;
+            SymbolTape *a=local+market[k];
+            const uint16_t *accepted=out+(size_t)k*PATHS;
+            a->all[a->raw++%12]=net[k];
+            for (int j=0; j<4; ++j)
+                if (accepted[j*133]) a->tail[j][a->filtered[j]++%6]=net[k];
+            for (int lane=0; lane<PATHS; ++lane) {
+                int flags=accepted[lane];
+                if (!flags) continue;
+                remember(&history[lane][0],closed[k],net[k]);
+                for (int j=1; j<=6; ++j)
+                    if (flags & (1<<j)) remember(&history[lane][j],closed[k],net[k]);
+            }
+        }
+        uint16_t *bits=out+(size_t)r*PATHS;
+        admit(local+market[r],bits);
+        for (int lane=0; lane<PATHS; ++lane) {
+            if (!bits[lane]) continue;
+            const PathTape *h=history[lane];
+            for (int j=0; j<3; ++j) {
+                int n=(j+1)*4;
+                if (!passes(h,n,t,pf,ddt)) continue;
+                bits[lane]|=2<<j;
+                if (!passes(h+1+j,n,t,pf,ddt)) continue;
+                bits[lane]|=16<<j;
+                if (passes(h+4+j,end_n,t,pf,ddt)) bits[lane]|=128<<j;
+            }
+        }
+    }
+cleanup:
+    free(local);
+    free(history);
+    return status;
+}

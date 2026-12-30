@@ -19,10 +19,12 @@ import core_engine as ce
 from block_matrix import BlockMatrix, supported
 import lane_book
 import screen_book
+import signed_lanes
 import strategy_core as sc
 
 KLINES = "/openApi/swap/v3/quote/klines"
 MINUTE = 60_000
+X01_FRESH_MS = 30_000
 FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
 
@@ -33,6 +35,15 @@ def closed_pf(tape, at, n=25):
     if len(tail) < n:
         return 0.
     return sum(v for v in tail if v > 0) / max(1e-10, -sum(v for v in tail if v < 0))
+
+
+def entry_order(settings, t, negative_pf, book, symbol, row):
+    """One ordering for live and replay. Short targets and earlier expiries
+    have priority at the same instant, then closed PF and Top book order.
+    """
+    quick = (row["step"] + row["hold"]/60 if settings.get("enabled")
+             and settings.get("preferShort") else 0)
+    return t, quick, negative_pf, book, symbol
 
 
 def prior_hour(closes, at):
@@ -87,6 +98,8 @@ class LaneRunner:
         self.entry_opens = {}
         self.hour_floors = {}
         self.scores = {}
+        self.stages = {}
+        self.paths = {}
         self.warmed = set()
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
@@ -111,6 +124,11 @@ class LaneRunner:
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         self.selected = cfg.get("profile") == "x01_screen"
+        self.stages = cfg.get("signedLanes", {}) if self.selected else {}
+        self.paths.clear()
+        self._seen.clear()
+        self._due = []
+        self._ready = False
         available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
         workers = max(1, min(int(cfg.get("computeWorkers", 1)), 8, max(1, available - 1)))
         if self._pool and workers != self.workers:
@@ -119,6 +137,8 @@ class LaneRunner:
         self.workers = workers
         if self.selected:
             self.books += screen_book.selected(cost, self.flags)
+            if self.stages.get('enabled'):
+                signed_lanes.validate(self.stages, self.books, self.cfg.max_ddt_h)
         elif cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
             self.books += screen_book.books(cost)
         if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
@@ -210,6 +230,11 @@ class LaneRunner:
         t0 = time.time()
         try:
             self.stats["error"] = ""
+            self.paths = {}
+            self.scores, self.nets, self.mult, self.related = {}, {}, {}, {}
+            self.stats.update(evaluated=0, computeWorkers=0, due=0, stageByStep={}, slotChecksRejected={}, slotCandidates=0)
+            self.stats.update(stageAdmissions=[0]*4, rawSignals=0, validSignals=0, endPaths=0,
+                              pathTypes={}, stageSets=0)
             if self.cfg.block_auto:
                 self.stats.update(blockHeld=0, blockEvaluations=0, blockPasses=0, blockRecovery=0, blockCounts=[])
             listed = set(self.symbols)
@@ -242,13 +267,16 @@ class LaneRunner:
             auto = self.cfg.block_auto and self.cfg.block_enabled and any(b.get("block") for b in self.books)
             cache: dict = {}
             last_lane = None
+            # Signed x01 quote checks expire at 30s. Do not warm a second
+            # copy of the same signal one minute later or publish it late.
+            fresh = X01_FRESH_MS if self.stages.get('enabled') else FRESH_MS
             evaluated = []
             for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
                 book = self.books[i]
                 # Screened signals occur only at UTC timeframe closes. Warm
                 # every cache once, then evaluate every book with a fresh close.
                 if (self.selected and i in self.warmed and book.get("screen")
-                        and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > FRESH_MS):
+                        and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > fresh):
                     continue
                 evaluated.append(i)
             if evaluated and auto and self.cfg.block_overall:
@@ -259,8 +287,9 @@ class LaneRunner:
             parallel = (self.selected and self.workers > 1 and len(live) >= self.workers
                         and bool(jobs) and all(b.get("per_coin") and b.get("screen")
                                              and b["screen"][0] != "own" for _, b in jobs))
-            since = now - FRESH_MS
+            since = now - fresh
             results = self._parallel(live, jobs, since) if parallel else {}
+            stage_jobs = {}
             for i, book in jobs:
                 if parallel:
                     per_book[i], tape = results.pop(i)
@@ -274,7 +303,40 @@ class LaneRunner:
                     scores = {t: closed_pf(tape or [], t) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
                         row.update(pf=scores[row["t"]], book=i)
+                    if self.stages.get('enabled'):
+                        # Native calls release the GIL. Dispatch only complete,
+                        # merged tapes and reduce in configuration order.
+                        rows = [r for r in per_book[i] if r['exit'] is None]
+                        per_book[i] = rows
+                        if rows:
+                            stage_jobs[i] = self._io.submit(
+                                signed_lanes.apply, rows, tape, book, self.stages,
+                                self.cfg.max_ddt_h, self.days, live)
                 tapes[i] = tape or []
+            if self.stages.get('enabled'):
+                self.stats["stageSets"] = len(jobs)
+                for i, book in jobs:
+                    step = f'{book["steps"][0]:g}'
+                    bucket = self.stats["stageByStep"].setdefault(step, dict(sets=0, raw=0, valid=0))
+                    bucket["sets"] += 1
+                    if i not in stage_jobs:
+                        continue
+                    rows = per_book[i]
+                    per_book[i] = stage_jobs[i].result()
+                    self.stats["rawSignals"] += len(rows)
+                    self.stats["validSignals"] += len(per_book[i])
+                    bucket["raw"] += len(rows)
+                    bucket["valid"] += len(per_book[i])
+                    for r in rows:
+                        for j, count in enumerate(r["stageCounts"]):
+                            self.stats["stageAdmissions"][j] += count
+                    for r in per_book[i]:
+                        self.paths[r['symbol'], PREFIX+r['set'], r['t']] = r['paths']
+                        for path, mask in r['paths']:
+                            kind = signed_lanes.RULES[path][3]
+                            counter = self.stats["pathTypes"]
+                            counter[kind] = counter.get(kind, 0) + mask.bit_count()
+                            self.stats["endPaths"] += mask.bit_count()
             matrix = (BlockMatrix(self.cfg, [tapes[i] for i,b in jobs if b.get("block")], self.days)
                       if auto and any(per_book) else None)
             for i, book in jobs:
@@ -283,18 +345,17 @@ class LaneRunner:
                 blocks[i] = {t: self._judge(book, tapes[i], t, matrix)
                              for t in {r["t"] for r in per_book[i] if r["net"] is None}}
             cache.clear()
-            self.nets, self.mult, self.related = {}, {}, {}
-            self.scores = {}
             up = lane_book.breadth_up(live)
             crowded = 0
             # the lanes take turns, so a short margin never leaves one of them out
             ordered = [x for turn in zip_longest(*per_book) for x in turn if x is not None]
             if self.selected:
                 ordered = sorted((row for rows in per_book for row in rows if row["pf"] >= self.entry_pf),
-                                 key=lambda row: (row["t"], -row["pf"], row["book"], row["symbol"]))
+                                 key=lambda row: entry_order(self.stages, row["t"], -row["pf"],
+                                                             row["book"], row["symbol"], row))
             for r in ordered:
                 key = (r["symbol"], r["set"])
-                if r["net"] is not None or not 0 <= now - r["t"] <= FRESH_MS or self._seen.get(key, -1) >= r["t"]:
+                if r["net"] is not None or not 0 <= now - r["t"] <= fresh or self._seen.get(key, -1) >= r["t"]:
                     continue
                 self._seen[key] = r["t"]
                 if r["set"].startswith("x:") and lane_book.crowded(up, r["side"], self.breadth_max):
@@ -340,6 +401,7 @@ class LaneRunner:
             self._due = []
             self._ready = False
             self.stats.update(coins=0, due=0)
+            self.paths.clear()
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
@@ -400,7 +462,8 @@ class LaneRunner:
             return None
         if self._ready:
             self._ready = False
-            return [c for c in self._due if 0 <= now_ms - c.bar_ms <= FRESH_MS]
+            age = X01_FRESH_MS if self.stages.get('enabled') else FRESH_MS
+            return [c for c in self._due if 0 <= now_ms - c.bar_ms <= age]
         self.start_minute(now_ms)
         return None
 

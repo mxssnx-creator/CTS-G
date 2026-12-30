@@ -11,6 +11,7 @@ PULSE = Path(__file__).resolve().parents[1] / "server/pulse"
 sys.path.insert(0, str(PULSE))
 import strategy_core as sc
 import screen_book
+import lane_book
 
 
 def index_exits():
@@ -19,7 +20,10 @@ def index_exits():
         src, name, mode, side = book["screen"]
         (step,) = book["steps"]
         label = f"lane|x:{src}:{name}#{book['ratio']:g}{book['trail']}@{book['lane']}m:{'follow' if mode>0 else 'fade'}|s{step}|{'L' if side>0 else 'S'}"
-        exits[label] = sc.ExitSpec(step, book["ratio"], book["trail"], book["hold"])
+        if book["hold"] != 240:
+            label = label.replace("@", f"~h{book['hold']}@", 1)
+        mode = book["trail"] if step >= book.get("trail_from",lane_book.TRAIL_MIN_STEP) else "off"
+        exits[label] = sc.ExitSpec(step, lane_book.capped_ratio(book,step,.001),mode,book["hold"])
     return exits
 
 

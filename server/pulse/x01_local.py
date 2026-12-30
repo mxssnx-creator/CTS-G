@@ -163,6 +163,19 @@ def entry_price(cand, reference, ticker, now):
     return (px if abs(drift) <= limit + 1e-8 else 0.), detail
 
 
+def executable_check(cand, reference, market):
+    """Public quote only. Sizing repeats this check after confirming leverage."""
+    try:
+        ticker = market('/openApi/swap/v2/quote/bookTicker',
+                        {'symbol': cand.symbol})['data']['book_ticker']
+        price, detail = entry_price(cand, reference, ticker, int(time.time()*1000))
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return "quote unavailable"
+    if price:
+        return ""
+    return "price drift" if "driftBps=" in detail else detail
+
+
 def watchdog(progress):
     """Report a responsive main loop only while lane cycles are finishing."""
     target = os.getenv("NOTIFY_SOCKET")
@@ -287,6 +300,8 @@ def main():
     engine.lane_precheck = lambda c: slot_check(
         c, contracts[c.symbol], engine.lane.entry_opens.get(c.symbol),
         int(time.time()*1000), min(4., cfg["coreMaxOrderNotional"]))
+    engine.lane_quote_check = lambda c: executable_check(
+        c, engine.lane.entry_opens.get(c.symbol), market)
     engine.allow_entry_increase = False
     cache = root/'candles'
     cache.mkdir(exist_ok=True)

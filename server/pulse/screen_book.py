@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|src|own|micro|technical):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|src|own|micro|technical|flow|regime):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -137,7 +137,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
         if cache is not None:
             cache[key] = columns
     t, o, h, low, c, v, at = columns
-    if source in ("micro", "technical", "flow"):
+    if source in ("micro", "technical", "flow", "regime"):
         from micro_patterns import patterns
         family, window = name.split(":")
         key = (sym, source, lane, window)
@@ -145,7 +145,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
         if group is None:
             from technical_patterns import technical
             from flow_patterns import flow
-            calculate = {"technical": technical, "micro": patterns, "flow": flow}[source]
+            from regime_patterns import regimes
+            calculate = {"regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
             group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group
@@ -211,14 +212,23 @@ def selected(cost: float, flags: dict, profile=None, include_disabled=False) -> 
         if not include_disabled and not row.get("enabled", True):
             continue
         book, = books(cost, [row["config"]])
+        if "stageFit" in row:
+            book["stageFit"] = dict(row["stageFit"])
+        if "hold" in row:
+            if type(row["hold"]) is not int or not 1 <= row["hold"] <= HOLD:
+                raise ValueError("invalid screened hold")
+            book["hold"] = row["hold"]
         if "trail_from" in row:
             book["trail_from"] = row["trail_from"]
         if "hours" in row:
             book["hours"] = tuple(row["hours"])
         step = book["steps"][0]
-        coordination = "Micro" if step <= 3 else "Short" if step <= 6 else "Medium"
+        coordination = "Micro" if step <= 3.5 else "Short" if step <= 6 else "Medium" if step <= 20 else "Long"
         result.append({**book, **flags, "weight": row["weight"], "per_coin": True,
                        "coordination": coordination, "subtype": row.get("subtype", "General")})
+    keys = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"], b["hold"]) for b in result]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate screened Set")
     # Live and replay order simultaneous candidates by closed PF then book index.
     # Top resolves equal scores without bypassing any gate or increasing leverage.
     return sorted(result, key=lambda b: b["subtype"] != "Top")
