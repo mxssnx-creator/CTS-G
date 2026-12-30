@@ -86,6 +86,33 @@ class SessionAudit(unittest.TestCase):
         self.assertEqual(pair["entryDelayMs"], 900)
         self.assertAlmostEqual(pair["deltaUsdt"], -0.06)
 
+    def test_shadow_uses_separate_portfolio_and_same_cutoff(self):
+        names = [str(i) for i in range(200)]
+        (self.root / "overlay-bingx-x01.json").write_text(
+            json.dumps({"laneBook": {"symbols": names}})
+        )
+        (self.root / "log").write_text("")
+        data = np.ones((6, 2))
+        data[0] = np.arange(2) * 60000
+        with (
+            patch.object(sa, "PULSE", self.root),
+            patch.object(sa.np, "load", return_value=data),
+            patch.object(sa.np, "save"),
+            patch.object(sa, "combine", return_value=data),
+            patch.object(sa, "rolling", return_value={"configured": []}) as roll,
+        ):
+            out = sa.run(self.root, self.root, 0, 3, True, 25, True)
+            self.assertEqual(out["replayedMinutes"], 2)
+            self.assertEqual(roll.call_count, 2)
+            control, shadow = roll.call_args_list
+            self.assertEqual(control.args, shadow.args)
+            self.assertEqual(control.kwargs, {})
+            self.assertEqual(shadow.kwargs, {"real_n": 25, "rising": True})
+            self.assertEqual(out["realShadow"]["simEntries"], 0)
+            self.assertIsNone(out["realShadow"]["localEstimatedUsdt"]["pf"])
+            with self.assertRaises(ValueError):
+                sa.run(self.root, self.root, 0, 3, True, None, True)
+
     def test_sampled_equity_window(self):
         start = sa.stamp("2026-12-30T13:01Z")
         (self.root / "log").write_text(

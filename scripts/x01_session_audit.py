@@ -204,7 +204,27 @@ def health(runtime, start, end):
     )
 
 
-def run(runtime, snapshot, start, minutes, partial):
+def replay_summary(folder, minutes, actual, **options):
+    """Use a fresh flat portfolio for each source on exactly the same history."""
+    with contextlib.redirect_stdout(sys.stderr):
+        orders = rolling(folder, minutes, **options)["configured"]
+    sim = audit(orders)
+    return dict(
+        simWeighted=sim["groups"].get("all", {}),
+        simByStep={k[3:]: v for k, v in sim["groups"].items() if k.startswith("tp/")},
+        simByGroup={
+            k[6:]: v for k, v in sim["groups"].items() if k.startswith("group/")
+        },
+        simBySignal={
+            k[7:]: v for k, v in sim["groups"].items() if k.startswith("signal/")
+        },
+        **diff(folder, orders, actual),
+    )
+
+
+def run(runtime, snapshot, start, minutes, partial, real_n=None, rising=False):
+    if (rising and real_n is None) or (real_n is not None and not 4 <= real_n <= 60):
+        raise ValueError("the optional Real comparison needs 4 to 60 outcomes")
     syms = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"][
         "symbols"
     ]
@@ -227,22 +247,23 @@ def run(runtime, snapshot, start, minutes, partial):
             f = s + ".npy"
             bars = combine(np.load(snapshot / f), np.load(last / f), start, size)
             np.save(folder / f, bars)
-        with contextlib.redirect_stdout(sys.stderr):
-            orders = rolling(folder, size)["configured"]
-        sim = audit(orders)
-        return dict(
+        actual = observations(runtime, start, end)
+        result = dict(
             startUtc=utc(start),
             endExclusiveUtc=utc(end),
             markets=len(syms),
             requestedMinutes=minutes,
             replayedMinutes=size,
             heartbeat=health(runtime, start, end),
-            simWeighted=sim["groups"].get("all", {}),
-            simByStep={
-                k[3:]: v for k, v in sim["groups"].items() if k.startswith("tp/")
-            },
-            **diff(folder, orders, observations(runtime, start, end)),
+            **replay_summary(folder, size, actual),
         )
+        if real_n is not None:
+            result["realShadow"] = dict(
+                coreN=real_n,
+                nondecreasingPF=rising,
+                **replay_summary(folder, size, actual, real_n=real_n, rising=rising),
+            )
+        return result
 
 
 if __name__ == "__main__":
@@ -252,10 +273,22 @@ if __name__ == "__main__":
     p.add_argument("--start", type=stamp, required=True)
     p.add_argument("--minutes", type=int, default=60)
     p.add_argument("--allow-partial", action="store_true")
+    p.add_argument(
+        "--real-core", type=int, help="also replay an independent Real portfolio"
+    )
+    p.add_argument("--nondecreasing-pf", action="store_true")
     a = p.parse_args()
     print(
         json.dumps(
-            run(a.runtime, a.snapshot, a.start, a.minutes, a.allow_partial),
+            run(
+                a.runtime,
+                a.snapshot,
+                a.start,
+                a.minutes,
+                a.allow_partial,
+                a.real_core,
+                a.nondecreasing_pf,
+            ),
             indent=2,
             allow_nan=False,
         )
