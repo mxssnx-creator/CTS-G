@@ -83,6 +83,46 @@ The columns show entries / PF. A dash means no entry, and n/a means no settled l
 | 55 | 29 / 2.14 | 17 / 0.551 | 23 / 0.592 | 17 / 1.118 | 30 / 2.062 |
 | 59 | — | — | 8 / 0.365 | — | — |
 
+## Lane activity and order attribution
+
+These are settled positions / weighted PF. Cohorts overlap. Boost means the component multiplier exceeded one before applying the common cap. A cohort is descriptive and cannot establish how profitable the strategy would be on its own. Small samples and loss-free samples give little evidence of consistency.
+
+| Cohort | Strict 200 × 7 | Combined 200 × 7 | Strict 100 × 30 | Combined 100 × 30 |
+|---|---:|---:|---:|---:|
+| group/Long/General | 3 / 0.0 | 7 / 12.615 | 9 / 0.043 | 24 / 1.846 |
+| group/Long/Top | — | — | 8 / 4.992 | 6 / 3.108 |
+| group/Medium/General | 2 / 1.104 | 10 / 0.549 | 24 / 1.092 | 33 / 1.459 |
+| group/Medium/Top | 15 / 1.94 | 18 / 2.217 | 22 / 1.264 | 98 / 1.1 |
+| group/Micro/Top | 23 / 3.246 | 86 / 1.108 | 34 / 0.76 | 133 / 0.962 |
+| group/Short/General | 52 / 2.088 | 56 / 1.079 | 142 / 0.915 | 123 / 1.181 |
+| group/Short/Top | 54 / 1.194 | 59 / 0.783 | 172 / 0.808 | 222 / 0.69 |
+| signal/micro:s-failure:16 | 31 / 1.438 | 54 / 1.343 | 78 / 1.233 | 111 / 0.699 |
+| signal/micro:s-failure:20 | 60 / 3.078 | 38 / 0.812 | 167 / 0.935 | 124 / 1.227 |
+| signal/micro:s-failure:24 | 27 / 1.611 | 62 / 1.348 | 70 / 0.598 | 119 / 0.517 |
+| signal/regime:channel-failure:16 | 2 / 1.104 | 10 / 0.549 | 32 / 1.804 | 39 / 1.792 |
+| signal/regime:shock-retreat:16 | 9 / 0.539 | 1 / n/a | 12 / 0.569 | 27 / 1.281 |
+| signal/regime:shock-retreat:8 | 4 / 0.0 | 18 / 1.725 | 31 / 0.288 | 89 / 1.589 |
+| signal/src:rsi-momentum:short | 16 / 1.169 | 53 / 0.872 | 21 / 0.853 | 130 / 0.932 |
+| hour/neutral | 54 / 1.401 | 61 / 1.229 | 159 / 1.094 | 233 / 0.825 |
+| hour/strong | 77 / 2.038 | 123 / 1.503 | 203 / 0.954 | 275 / 1.248 |
+| hour/weak | 18 / 0.588 | 52 / 0.605 | 49 / 0.532 | 131 / 1.232 |
+| boost/axis | 16 / 1.309 | 71 / 1.039 | 61 / 0.754 | 170 / 1.239 |
+| boost/block | 124 / 1.425 | 175 / 1.127 | 344 / 0.971 | 517 / 1.041 |
+| boost/relate | 6 / n/a | 12 / 0.707 | 9 / 0.623 | 12 / 0.819 |
+| overlap/direct | 102 / 1.652 | 173 / 1.09 | 254 / 0.831 | 460 / 1.038 |
+| overlap/last | 78 / 1.312 | 129 / 1.258 | 239 / 0.872 | 294 / 1.1 |
+| overlap/next | 108 / 1.268 | 179 / 1.067 | 303 / 0.842 | 416 / 1.155 |
+| overlap/pause | 90 / 1.368 | 147 / 1.378 | 285 / 0.969 | 335 / 1.138 |
+
+Each vote below is one qualified path and window behind an allocated position. Votes include positions still open at the cutoff. The allocator reached two concurrent positions in all four trials. The audit found no duplicate order keys, timestamps out of sequence or simultaneous positions on the same side of one market.
+
+| Votes | Strict 200 × 7 | Combined 200 × 7 | Strict 100 × 30 | Combined 100 × 30 |
+|---|---:|---:|---:|---:|
+| direct | 204 | 403 | 497 | 873 |
+| last | 261 | 565 | 868 | 1011 |
+| pause | 1034 | 2294 | 3689 | 4306 |
+| next | 1654 | 3225 | 4826 | 5859 |
+
 ## Engine behavior
 
 * Select the Real pathway with `laneBook.signedLanes.coreSource` set to `real`. The current default remains `raw`. Real requires signed per-coin Sets and a three-day cache. Each UTC day is reconstructed from that day and its two predecessors. Core uses `coreN` from 4 to 60, default 25. An individual `steps` entry can override it. The optional switches are `nondecreasingPF` and `confirmEndN`.
