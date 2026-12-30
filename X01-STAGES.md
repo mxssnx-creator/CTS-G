@@ -130,3 +130,26 @@ python scripts/x01_audit.py /tmp/rolling.json
 ```
 
 With the files cut at Dec 23 08:45 UTC, the rolling check matched the first hour of the seven-day batch on all three entry times, symbols, Sets, multipliers and path masks. Both closed exits matched. The remaining ARB position was still open at the cutoff and contributes no realized return for that hour.
+
+## Reproduction of the December 29 positive run
+
+The exact 150 markets from a5b77224 include POWER and MAGMA, both outside today's 200. This check uses 4,320 minutes **total** per market, matching the trimmed reference in X01.md. The first 1,440 warm the model. The last 2,880 span Dec 27 18:00 to Dec 29 18:00 UTC exclusive. This is separate from the seven comparisons with longer warm-up. The original software reproduced all four published aggregate measures for the trimmed sample.
+
+| Profile | Entries | Closed | PF | PF +5 bp | Positive hours / active hours |
+|---|---:|---:|---:|---:|---:|
+| Original a5b77224 | 89 | 87 | 1.202 | 1.069 | 21/37 |
+| Previous d34f3a58 | 92 | 90 | 1.283 | 1.114 | 23/36 |
+| Signed lanes | 83 | 81 | 1.102 | .960 | 20/34 |
+| Signed lanes without short-target priority | 72 | 70 | 1.431 | 1.250 | 22/36 |
+| Same 28 Sets without the signed-stage settings | 81 | 79 | 1.696 | 1.542 | 23/36 |
+
+The new profile underperformed both prior revisions on this window. TP4 had 29 closes at 0.693 compared with 16 at 1.305 on d34f3a58. Changing just the slot ordering traded 11 fewer times. The final row disables stage gates, market range protection and short priority together. On the 200-market week this alternative returned 1.185 PF with 240 entries and .167 DD versus 1.027, 240 and .158 with stages. These alternatives were measured offline. No live guard was removed.
+
+Use an archive that contains all 150 original markets. The slicing command rejects incomplete candles or an existing destination. Use the resulting directory with each revision, specifying the historical basket on the current code. In an isolated copy of d34f3a58 substitute just the original laneBook.symbols list. The legacy a5b77224 replay already has this list.
+
+```sh
+git show a5b77224:server/pulse/overlay-bingx-x01.json > /tmp/dec29-basket.json
+python scripts/x01_match.py "$ARCHIVE" /tmp/dec29-bars --basket /tmp/dec29-basket.json --end 2026-12-29T18:00Z --minutes 2880 --warmup 1440
+python scripts/x01_replay.py /tmp/dec29-bars --basket /tmp/dec29-basket.json --minutes 2880 --report /tmp/dec29.json
+python scripts/x01_audit.py /tmp/dec29.json
+```

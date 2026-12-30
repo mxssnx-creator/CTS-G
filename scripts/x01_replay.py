@@ -320,11 +320,18 @@ if __name__ == "__main__":
                         help="Use the previous volume-only matrix on the same rolling histories")
     parser.add_argument("--block-audit", action="store_true",
                         help="Show overlapping entry cohorts per relation, count and recovery mode")
-    parser.add_argument("--full-history-symbols", action="store_true",help="Choose complete series in overlay order")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--full-history-symbols", action="store_true",help="Choose complete series in overlay order")
+    selection.add_argument("--basket", type=Path, help="Use the exact ordered symbols from a historical overlay")
     parser.add_argument("--report",type=Path)
     parser.add_argument("--unstaged",action="store_true")
     args = parser.parse_args()
     symbols = None
+    if args.basket:
+        from x01_match import basket
+        symbols = basket(args.basket)
+        if args.symbols is not None and args.symbols != len(symbols):
+            parser.error("--symbols conflicts with the exact basket")
     if args.full_history_symbols:
         names = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"]["symbols"]
         symbols = [s for s in names if (args.folder/(s+".npy")).exists() and
