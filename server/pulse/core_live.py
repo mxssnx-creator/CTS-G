@@ -167,6 +167,7 @@ class CoreLive:
         self.capacity_until = 0.0
         self._size_lock = threading.Lock()
         self.allow_entry_increase = True
+        self.lane_precheck: Optional[Callable[[ce.Candidate], str]] = None
         self.entry_size = entry_size  # optional fresh execution quote and reserved quantity
         self._last_eval = 0.0
         self._last_sync = 0.0
@@ -976,7 +977,13 @@ class CoreLive:
         spread = []
         open_n = Counter(l.set_id for l in mine)  # Axis: positions of one Set across coins
         stopped: Counter = Counter()
+        rejected = Counter()
         for c in todo:
+            if self.lane_precheck is not None:
+                reason = self.lane_precheck(c)
+                if reason:
+                    rejected[reason] += 1
+                    continue
             k = (c.symbol, "LONG" if c.dir > 0 else "SHORT")
             if self.lane.max_stack and stack.get(k, 0) >= self.lane.max_stack:
                 continue
@@ -990,6 +997,8 @@ class CoreLive:
             spread.append(c)
             if c.symbol in self.lane.bars:
                 self.bars[c.symbol] = self.lane.bars[c.symbol]
+        if rejected:
+            self.log(f"LANE precheck skipped {dict(rejected)}")
         todo = spread[: max(0, self.room() - len(self.pending))]
         self.log(f"LANE entries: {len(todo)} due ({len(mine)} open)"
                  + (f", Axis held {dict(stopped)}" if stopped else ""))

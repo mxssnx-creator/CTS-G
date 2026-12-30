@@ -13,6 +13,24 @@ from pulse_trader import Contract
 
 
 class Profile(unittest.TestCase):
+    def test_minimum_and_age_checked_before_slot_assignment(self):
+        from types import SimpleNamespace as NS
+        from core_live import CoreLive
+        candidates = [NS(symbol=s, bar_ms=60000, dir=1, set=NS(id="lane|test"))
+                      for s in ("large","stale","missing","good")]
+        refs = {"large":(60000, 5.), "stale":(60000,3.), "good":(60000,4.)}
+        opened = []
+        lane = NS(tick=lambda now: candidates, bars={}, selected=True,
+                  paused=lambda *_: set(), stats={}, hour_floors={}, max_stack=1, nets={})
+        engine = NS(lane=lane, lots={}, live_closes=[], cool={}, foreign=set(), pending={},
+                    room=lambda:1, log=lambda _:None, open_lot=opened.append,
+                    _each=lambda _,fn,rows:[fn(row.symbol) for row in rows])
+        engine.lane_precheck = lambda c: x01_local.slot_check(
+            c, Contract(c.symbol,1.,1.,0,2,2.),refs.get(c.symbol),
+            90001 if c.symbol=="stale" else 90000,4.)
+        CoreLive.enter_lane(engine,True)
+        self.assertEqual(opened,["good"])
+
     def test_live_quote_guard(self):
         from types import SimpleNamespace as NS
         c = NS(symbol="DRV", bar_ms=60000, dir=1, set=NS(step=10))

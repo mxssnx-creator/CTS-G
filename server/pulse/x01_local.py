@@ -96,6 +96,20 @@ def entry_blocks(engine, armed, clear, equity, available, checked, expected):
     return [reason for reason, blocked in gates.items() if blocked]
 
 
+def slot_check(cand, contract, reference, now, cap):
+    """Reject impossible entries before assigning scarce slots. Reprice at submission."""
+    if not reference or reference[0] != cand.bar_ms:
+        return "missing open"
+    if not 0 <= now - cand.bar_ms <= 30000:
+        return "late signal"
+    px = reference[1]
+    if not math.isfinite(px) or px <= 0:
+        return "invalid open"
+    if contract.min_usdt > cap or contract.min_qty * px > cap:
+        return "contract minimum above cap"
+    return ""
+
+
 def entry_price(cand, reference, ticker, now):
     """Match replay's next-minute open against the executable side in bps."""
     if not reference or reference[0] != cand.bar_ms or not 0 <= now-cand.bar_ms <= 30000:
@@ -217,6 +231,9 @@ def main():
                       fmt_qty=lambda s,q: f'{q:.{contracts[s].qprec}f}',
                       price=price, log=log, on_close=settled, market=market)
     engine.load(cfg)
+    engine.lane_precheck = lambda c: slot_check(
+        c, contracts[c.symbol], engine.lane.entry_opens.get(c.symbol),
+        int(time.time()*1000), min(4., cfg["coreMaxOrderNotional"]))
     engine.allow_entry_increase = False
     cache = root/'candles'
     cache.mkdir(exist_ok=True)
