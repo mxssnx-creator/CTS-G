@@ -500,6 +500,9 @@ TRAILS: Dict[str, Tuple[bool, float, float]] = {
     "a": (True, 0.5, 0.25),
     "b": (True, 0.7, 0.3),
     "only": (False, 0.8, 0.35),
+    "tight": (True, 0.60, 0.15),
+    "late": (True, 0.90, 0.20),
+    "runner": (False, 1.0, 0.25),
 }
 
 
@@ -530,7 +533,7 @@ class ExitSpec:
     @staticmethod
     def parse(text: str) -> "ExitSpec":
         s, r, t, h = text.split(":")
-        return ExitSpec(int(s[1:]), float(r[1:]), t, int(h[1:]))
+        return ExitSpec(float(s[1:]) if "." in s else int(s[1:]), float(r[1:]), t, int(h[1:]))
 
 
 def hold_minutes(lane: int, step: int) -> int:
@@ -539,7 +542,7 @@ def hold_minutes(lane: int, step: int) -> int:
 
 
 def exit_grid(lane: int, steps: Sequence[int] = STEPS_DEFAULT, ratios: Sequence[float] = SL_RATIOS_DEFAULT,
-              trails: Sequence[str] = tuple(TRAILS), min_step: int = 1) -> List[ExitSpec]:
+              trails: Sequence[str] = ("off", "a", "b", "only"), min_step: int = 1) -> List[ExitSpec]:
     return [ExitSpec(s, r, t, hold_minutes(lane, s))
             for s in steps if s >= min_step for r in ratios for t in trails]
 

@@ -962,6 +962,9 @@ class CoreLive:
         due = [c for c in due if (c.set.id if self.lane.selected else cl.group_of(c.set.id)) not in paused]
         if not (allow and due):
             return
+        if self.lane.selected and self.lane.hour_floors:
+            closes = list(self.live_closes)
+            due = [c for c in due if self.lane.eligible_hour(c, closes)]
         held = {(l.symbol, l.set_id) for l in mine}
         todo = [c for c in due if (c.symbol, c.set.id) not in held and time.time() >= self.cool.get(c.symbol, 0)
                 and (c.symbol, "LONG" if c.dir > 0 else "SHORT") not in self.foreign]

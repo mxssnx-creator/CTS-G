@@ -15,7 +15,7 @@ import screen_book
 
 def index_exits():
     exits = {}
-    for book in screen_book.selected(0.001, {}):
+    for book in screen_book.selected(0.001, {}, include_disabled=True):
         src, name, mode, side = book["screen"]
         (step,) = book["steps"]
         label = f"lane|x:{src}:{name}#{book['ratio']:g}{book['trail']}@{book['lane']}m:{'follow' if mode>0 else 'fade'}|s{step}|{'L' if side>0 else 'S'}"

@@ -127,7 +127,7 @@ def main():
     lock = pulse.single_instance()
     cfg = json.loads(Path(__file__).with_name('overlay-bingx-x01.json').read_text())
     symbols = cfg['laneBook']['symbols']
-    if (len(symbols) != 150 or len(set(symbols)) != 150 or set(cfg["symbols"]) != set(symbols) or cfg['coreMaxLots'] != 2 or cfg['coreMinuteSets']
+    if (len(symbols) != 200 or len(set(symbols)) != 200 or cfg["symbolCap"] != 200 or set(cfg["symbols"]) != set(symbols) or cfg['coreMaxLots'] != 2 or cfg['coreMinuteSets']
             or cfg['hourSets']['enabled'] or cfg['laneBook']['profile'] != 'x01_screen'):
         raise SystemExit('Unexpected live profile')
     creds = json.loads(Path(os.environ['PULSE_CREDENTIAL_FILE']).read_text())
@@ -182,6 +182,10 @@ def main():
             return 0., 0.
         def permitted():
             return not entry_blocks(engine, armed(), clear, equity, available, checked, len(symbols))
+        reference = engine.lane.entry_opens.get(s)
+        if not reference or reference[0] != cand.bar_ms or not 0 <= int(time.time()*1000)-cand.bar_ms <= 30000:
+            log(f"ENTRY skip {s} {cand.set.id} missing open or late signal")
+            return 0., 0.
         quote = maximum_quote(api, s, engine.sizing_side, permitted)
         if not quote:
             log(f'Maximum leverage unconfirmed or entry blocked for {s} {engine.sizing_side}')

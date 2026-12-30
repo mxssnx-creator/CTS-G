@@ -102,7 +102,8 @@
       1.454,
       1.57,
       1.33
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -123,7 +124,8 @@
       1.938,
       1.726,
       1.46
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -144,7 +146,8 @@
       1.358,
       1.333,
       1.16
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -165,7 +168,8 @@
       1.387,
       1.396,
       1.203
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -207,7 +211,8 @@
       1.446,
       1.547,
       1.329
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -238,7 +243,8 @@
       1.149,
       2.75,
       1.438
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -290,7 +296,8 @@
       1.4545,
       3.6167,
       2.7941
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -311,7 +318,8 @@
       1.8026,
       1.4502,
       1.1366
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -342,7 +350,8 @@
       447,
       1.1285,
       0.9717
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -373,7 +382,8 @@
       438,
       1.048,
       0.9138
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -404,7 +414,8 @@
       427,
       1.0783,
       0.9559
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -435,7 +446,8 @@
       417,
       1.0496,
       0.9481
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -466,7 +478,8 @@
       149,
       1.1744,
       0.9452
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -497,7 +510,8 @@
       120,
       1.108,
       0.9974
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -528,7 +542,8 @@
       215,
       1.2532,
       1.0856
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -560,7 +575,8 @@
       1.7603,
       1.5344
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -591,7 +607,8 @@
       140,
       1.8497,
       1.6449
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -622,7 +639,8 @@
       139,
       1.9779,
       1.7617
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -653,7 +671,8 @@
       130,
       1.9755,
       1.7836
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -685,7 +704,8 @@
       2.3692,
       2.1296
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -716,7 +736,8 @@
       134,
       1.0644,
       0.8587
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -747,7 +768,8 @@
       133,
       1.2057,
       0.9722
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -778,7 +800,8 @@
       103,
       1.0665,
       0.8803
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -810,7 +833,8 @@
       1.1092,
       0.9542
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -841,7 +865,8 @@
       98,
       1.0512,
       0.9234
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -872,7 +897,8 @@
       94,
       1.0377,
       0.9211
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -903,7 +929,8 @@
       80,
       1.026,
       0.8173
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -935,7 +962,8 @@
       1.3019,
       1.0504
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -966,7 +994,8 @@
       60,
       1.1273,
       0.9095
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -997,7 +1026,8 @@
       219,
       1.8199,
       1.459
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1028,7 +1058,8 @@
       115,
       1.0807,
       0.8715
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1059,7 +1090,8 @@
       96,
       1.6204,
       1.3092
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1091,7 +1123,8 @@
       1.545,
       1.2541
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1123,7 +1156,8 @@
       2.9221,
       2.3578
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1154,7 +1188,8 @@
       97,
       1.1782,
       0.9478
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1185,7 +1220,8 @@
       96,
       1.5555,
       1.25
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1216,7 +1252,8 @@
       61,
       1.0638,
       0.8532
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1310,7 +1347,8 @@
       133,
       1.2234,
       1.121
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1342,7 +1380,8 @@
       1.372,
       1.2628
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1373,7 +1412,8 @@
       274,
       1.845,
       1.6645
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1404,7 +1444,8 @@
       256,
       1.8255,
       1.6671
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1436,7 +1477,8 @@
       1.7985,
       1.6464
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1468,7 +1510,8 @@
       1.1204,
       0.8973
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1499,7 +1542,8 @@
       137,
       1.3498,
       1.1653
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1531,7 +1575,8 @@
       1.5085,
       1.3277
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1562,7 +1607,8 @@
       127,
       1.7574,
       1.5772
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1594,7 +1640,8 @@
       1.9637,
       1.76
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1625,7 +1672,8 @@
       124,
       1.6701,
       1.5127
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1656,7 +1704,8 @@
       123,
       1.7679,
       1.6093
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1687,7 +1736,8 @@
       123,
       1.7735,
       1.6142
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1719,7 +1769,8 @@
       1.8017,
       1.5808
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -1750,7 +1801,8 @@
       60,
       1.9,
       1.6819
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1781,7 +1833,8 @@
       167,
       1.4574,
       1.3142
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -1813,7 +1866,8 @@
       1.5294,
       1.3884
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2092,7 +2146,8 @@
       47,
       1.0928,
       0.9715
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2124,7 +2179,8 @@
       1.2932,
       1.1509
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2155,7 +2211,8 @@
       185,
       1.4786,
       1.3344
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2186,7 +2243,8 @@
       107,
       1.0206,
       0.8132
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2218,7 +2276,8 @@
       1.5576,
       1.3633
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2249,7 +2308,8 @@
       95,
       1.2985,
       1.1675
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2281,7 +2341,8 @@
       1.3269,
       1.192
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2312,7 +2373,8 @@
       95,
       1.256,
       1.1394
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2343,7 +2405,8 @@
       95,
       1.2314,
       1.1201
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2374,7 +2437,8 @@
       95,
       1.229,
       1.1185
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2405,7 +2469,8 @@
       80,
       1.1534,
       1.011
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2437,7 +2502,8 @@
       1.8096,
       1.3168
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2468,7 +2534,8 @@
       63,
       1.4992,
       1.0966
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2500,7 +2567,8 @@
       1.2658,
       0.9186
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2532,7 +2600,8 @@
       1.6606,
       1.2007
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2595,7 +2664,8 @@
       1.1746,
       1.0308
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2627,7 +2697,8 @@
       1.3263,
       1.209
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2659,7 +2730,8 @@
       1.3873,
       1.2601
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2691,7 +2763,8 @@
       1.8806,
       1.6822
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2722,7 +2795,8 @@
       74,
       1.3551,
       1.2155
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2754,7 +2828,8 @@
       1.1044,
       0.8932
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2785,7 +2860,8 @@
       255,
       1.011,
       0.8692
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2816,7 +2892,8 @@
       227,
       1.0167,
       0.9258
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2847,7 +2924,8 @@
       206,
       1.0768,
       0.8707
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2879,7 +2957,8 @@
       1.1897,
       1.0471
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2910,7 +2989,8 @@
       332,
       1.1967,
       1.0815
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -2942,7 +3022,8 @@
       1.3359,
       1.2252
     ],
-    "subtype": "Top"
+    "subtype": "Top",
+    "enabled": false
   },
   {
     "config": [
@@ -2973,7 +3054,8 @@
       128,
       1.2063,
       1.1031
-    ]
+    ],
+    "enabled": false
   },
   {
     "config": [
@@ -3005,6 +3087,167 @@
       1.1797,
       1.0695
     ],
+    "subtype": "Top",
+    "enabled": false
+  },
+  {
+    "config": [
+      "technical",
+      "sar-adx:7",
+      30,
+      -1,
+      3,
+      3,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 3,
+    "results": [
+      337,
+      1.561,
+      205,
+      1.416,
+      1.501,
+      1.27
+    ],
+    "enabled": false
+  },
+  {
+    "config": [
+      "flow",
+      "range-turn:12",
+      15,
+      -1,
+      9,
+      2,
+      -1,
+      "runner"
+    ],
+    "weight": 1,
+    "prior": [
+      132,
+      1.262,
+      1.157
+    ],
+    "validation": [
+      70,
+      1.353,
+      1.221
+    ],
+    "results": [
+      132,
+      1.262,
+      70,
+      1.353,
+      1.29,
+      1.176
+    ],
     "subtype": "Top"
+  },
+  {
+    "config": [
+      "flow",
+      "drift-pullback:12",
+      10,
+      1,
+      2,
+      5,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "prior": [
+      140,
+      1.1069,
+      0.7905
+    ],
+    "validation": [
+      51,
+      1.1377,
+      0.8942
+    ],
+    "trail_from": 2,
+    "results": [
+      140,
+      1.1069,
+      51,
+      1.1377,
+      1.1169,
+      0.824
+    ],
+    "hours": [
+      "neutral"
+    ]
+  },
+  {
+    "config": [
+      "flow",
+      "drift-pullback:12",
+      10,
+      1,
+      3,
+      5,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "prior": [
+      138,
+      1.1845,
+      0.9408
+    ],
+    "validation": [
+      50,
+      1.1266,
+      0.9188
+    ],
+    "trail_from": 3,
+    "results": [
+      138,
+      1.1845,
+      50,
+      1.1266,
+      1.1674,
+      0.9342
+    ],
+    "hours": [
+      "weak"
+    ]
+  },
+  {
+    "config": [
+      "flow",
+      "drift-pullback:12",
+      10,
+      1,
+      4,
+      3,
+      -1,
+      "runner"
+    ],
+    "weight": 1,
+    "prior": [
+      137,
+      1.4088,
+      1.207
+    ],
+    "validation": [
+      48,
+      1.1644,
+      1.0
+    ],
+    "trail_from": 4,
+    "results": [
+      137,
+      1.4088,
+      48,
+      1.1644,
+      1.3376,
+      1.1464
+    ],
+    "hours": [
+      "strong"
+    ]
   }
 ]

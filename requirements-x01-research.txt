@@ -1,0 +1,2 @@
+-r requirements-x01.txt
+pandas>=2.2,<4

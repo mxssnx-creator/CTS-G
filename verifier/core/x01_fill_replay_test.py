@@ -13,7 +13,7 @@ from x01_fill_replay import compare, index_exits
 class Comparison(unittest.TestCase):
     def test_short_and_incomplete(self):
         exits = index_exits()
-        self.assertEqual(len(exits), 100)
+        self.assertEqual(len(exits), 105)
         label = next(
             k for k in exits if k.startswith("lane|x:technical:") and k.endswith("|S")
         )

@@ -53,7 +53,7 @@ class Profile(unittest.TestCase):
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
         r.symbols = ["X"]
         r._fetch = lambda _: None
-        for minute, count in [(603, 100), (604, 0), (605, 9), (610, 17), (660, 100)]:
+        for minute, count in [(603, 21), (604, 0), (605, 9), (610, 20), (660, 21)]:
             times = np.arange(minute)*60000
             r.bars["X"] = sc.Bars(times, *[np.ones(minute) for _ in range(5)])
             with patch("core_lane.time.time", return_value=minute*60+3), patch(
@@ -61,19 +61,23 @@ class Profile(unittest.TestCase):
                 r._work()
                 self.assertEqual(r.stats["error"], "")
                 self.assertEqual(entries.call_count, count)
-                self.assertEqual(r.stats["warmed"], 100)
+                self.assertEqual(r.stats["warmed"], 21)
         r._io.shutdown()
 
     def test_selected(self):
         overlay = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
         r = core_lane.LaneRunner(None, print)
         r.load(overlay, .001)
-        self.assertEqual(len(set(r.symbols)), 150)
+        self.assertEqual(len(set(r.symbols)), 200)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
-        self.assertEqual(len(r.books), 100)
-        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 24)
-        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 6)
-        self.assertEqual(max(b["weight"] for b in r.books if b["steps"][0] <= 3), 1.5)
+        self.assertEqual(len(r.books), 21)
+        self.assertEqual(r.hour_floors, {"weak":1., "neutral":1.15, "strong":1.5})
+        self.assertEqual(sum(b["screen"][0] == "src" for b in r.books), 6)
+        self.assertEqual(sum(b["steps"][0] == 2 for b in r.books), 2)
+        self.assertEqual([b["screen"] for b in r.books if b["screen"][0]=="flow" and b["subtype"]=="Top"],
+                         [("flow","range-turn:12",-1,-1)])
+        self.assertEqual({b["steps"][0]: b["hours"] for b in r.books if "hours" in b},
+                         {2:("neutral",),3:("weak",),4:("strong",)})
         for book in r.books:
             self.assertTrue(all(book[k] for k in ("axis", "block", "relate", "per_coin")))
         for row in json.loads((PULSE / "x01_screen.json").read_text()):
@@ -111,9 +115,9 @@ class Profile(unittest.TestCase):
         rows = json.loads((PULSE / "x01_screen.json").read_text())
         books = screen_book.selected(.001, {})
         self.assertEqual(books, screen_book.selected(.001, {}, rows))
-        self.assertEqual(sum(b["screen"][0]=="technical" for b in books),15)
-        self.assertEqual([b["subtype"] for b in books],["Top"]*28+["General"]*72)
-        self.assertEqual({b["coordination"] for b in books[:28]}, {"Micro","Short","Medium"})
+        self.assertEqual(sum(b["screen"][0]=="technical" for b in books),1)
+        self.assertEqual([b["subtype"] for b in books],["Top"]*2+["General"]*19)
+        self.assertEqual({b["coordination"] for b in books[:2]}, {"Medium"})
         for row in rows:
             if row.get("subtype")=="Top":
                 self.assertGreaterEqual(min(row["results"][4],row["prior"][1],row["validation"][1]),1.1)
@@ -232,6 +236,8 @@ class Profile(unittest.TestCase):
         bars = sc.Bars(np.arange(len(c))*60000,o,np.maximum(o,c)+.02,np.minimum(o,c)-.02,c,rng.lognormal(sigma=2,size=len(c)))
         r = core_lane.LaneRunner(None, print)
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()),.001)
+        import screen_book
+        r.books = screen_book.selected(.001,r.flags,include_disabled=True)
         keys=set()
         for book in r.books:
             if book['screen'][0] == 'micro':

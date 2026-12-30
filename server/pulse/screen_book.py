@@ -86,9 +86,16 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
     last = np.r_[first[1:], len(b)] - 1
     full = (last - first + 1) == minutes
     first, last = first[full], last[full]
-    return (b.t[first], b.o[first], np.array([b.h[i:j + 1].max() for i, j in zip(first, last)]),
-            np.array([b.l[i:j + 1].min() for i, j in zip(first, last)]), b.c[last],
-            np.array([b.v[i:j + 1].sum() for i, j in zip(first, last)]), last)
+    # Timeframe buckets are contiguous. Exclude any partial first/last bucket.
+    def reduce(values, operation):
+        if not len(first):
+            return values[:0]
+        matrix = values[first[0]:last[-1]+1]
+        if len(matrix) == minutes * len(first) and np.all(np.diff(first) == minutes):
+            return operation(matrix.reshape(-1, minutes), axis=1)
+        return np.array([operation(values[i:j+1]) for i, j in zip(first, last)])
+    return (b.t[first], b.o[first], reduce(b.h, np.max), reduce(b.l, np.min),
+            b.c[last], reduce(b.v, np.sum), last)
 
 
 _REVERSALS = {}
@@ -130,14 +137,15 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
         if cache is not None:
             cache[key] = columns
     t, o, h, low, c, v, at = columns
-    if source in ("micro", "technical"):
+    if source in ("micro", "technical", "flow"):
         from micro_patterns import patterns
         family, window = name.split(":")
         key = (sym, source, lane, window)
         group = cache.get(key) if cache is not None else None
         if group is None:
             from technical_patterns import technical
-            calculate = technical if source == "technical" else patterns
+            from flow_patterns import flow
+            calculate = {"technical": technical, "micro": patterns, "flow": flow}[source]
             group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group
@@ -151,6 +159,19 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
         return np.sign([x if x == x and x is not None else 0 for x in got]).astype(np.int8), at
     import indication_lib
     signal, width = indication_lib.LIB[name], indication_lib.rows_for(lane)
+    # For single-timeframe signals the library aggregates the same completed
+    # windows repeatedly. Reuse the complete candles with the exact OHLCV layout.
+    single = re.fullmatch(r"(rsirev|burstfade)_n(\d+)_t(\d+)", name)
+    if single and int(single[3]) == lane and np.all(np.diff(b.t) == 60000):
+        fn = indication_lib.FAMILIES[single[1]][1]
+        volume = [sum(map(float, b.v[j-lane+1:j+1])) for j in at]
+        candles = list(zip(o.tolist(), h.tolist(), low.tolist(), c.tolist(), volume))
+        out = np.zeros(len(at), dtype=np.int8)
+        for j in np.flatnonzero(at + 1 >= width // 2):
+            r = fn(candles[max(0, j+1-width//lane):j+1], int(single[2]))
+            if r:
+                out[j] = 1 if r[0] > 0 else -1
+        return out, at
     known = _STATES.setdefault((sym, name, lane), {})
     out = np.zeros(len(at), dtype=np.int8)
     rows = None
@@ -161,7 +182,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             if i + 1 < width // 2:
                 continue
             if rows is None:
-                rows = [list(r) for r in zip(b.t.tolist(), b.o.tolist(), b.h.tolist(), b.l.tolist(), b.c.tolist(), b.v.tolist())]
+                rows = [list(r) for r in zip(b.o.tolist(), b.h.tolist(), b.l.tolist(), b.c.tolist(), b.v.tolist())]
             r = signal(rows[max(0, i - width + 1):i + 1])
             got = known[stamp] = (1 if r[0] > 0 else -1) if r else 0
         out[j] = got
@@ -179,11 +200,17 @@ def edges(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) -
     new = np.flatnonzero((s != 0) & (s != np.r_[0, s[:-1]]))
     return at[new].astype(np.int32), s[new]
 
-def selected(cost: float, flags: dict, profile=None) -> list:
+def selected(cost: float, flags: dict, profile=None, include_disabled=False) -> list:
     """Exact screened exits. Additional cost is reported separately."""
     result = []
     for row in (_load("x01_screen.json") if profile is None else profile):
+        if not include_disabled and not row.get("enabled", True):
+            continue
         book, = books(cost, [row["config"]])
+        if "trail_from" in row:
+            book["trail_from"] = row["trail_from"]
+        if "hours" in row:
+            book["hours"] = tuple(row["hours"])
         step = book["steps"][0]
         coordination = "Micro" if step <= 3 else "Short" if step <= 6 else "Medium"
         result.append({**book, **flags, "weight": row["weight"], "per_coin": True,

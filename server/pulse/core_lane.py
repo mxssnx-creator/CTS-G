@@ -31,6 +31,13 @@ def closed_pf(tape, at, n=25):
     return sum(v for v in tail if v > 0) / max(1e-10, -sum(v for v in tail if v < 0))
 
 
+def prior_hour(closes, at):
+    """Sum unweighted net price returns in the last complete UTC hour."""
+    boundary = at // 3600000 * 3600000
+    net = sum(c[4] for c in closes if boundary - 3600000 < c[0] <= boundary and c[1].startswith(PREFIX))
+    return "weak" if net < -.001 else "strong" if net > .001 else "neutral"
+
+
 class LaneRunner:
     def __init__(self, market: Any, log: Any) -> None:
         self.market, self.log = market, log
@@ -55,6 +62,8 @@ class LaneRunner:
         self._due: List[ce.Candidate] = []
         self._ready = False
         self.entry_opens = {}
+        self.hour_floors = {}
+        self.scores = {}
         self.warmed = set()
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
@@ -86,6 +95,7 @@ class LaneRunner:
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
         self.entry_pf = max(1.0, float(cfg.get("entryPf", 1.1)))
+        self.hour_floors = {k: max(self.entry_pf, float(v)) for k, v in (cfg.get("hourFloors") or {}).items()}
         self.guard_pf = float(cfg.get("guardPf", 1.0))
         # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
         self.guard_since = int(cfg.get("guardSince") or 0)
@@ -180,6 +190,7 @@ class LaneRunner:
                              for t in {r["t"] for r in per_book[i] if r["net"] is None}}
             cache.clear()
             self.nets, self.mult, self.related = {}, {}, {}
+            self.scores = {}
             up = lane_book.breadth_up(live)
             crowded = 0
             # the lanes take turns, so a short margin never leaves one of them out
@@ -196,6 +207,9 @@ class LaneRunner:
                     crowded += 1
                     continue
                 due.append(candidate(r, self.cost))
+                if self.selected:
+                    self.scores[(r["symbol"], due[-1].set.id, r["t"])] = (
+                        r["pf"], self.books[r["book"]].get("hours"))
                 if "nets" in r:
                     self.related[(r["symbol"], due[-1].set.id)] = r["nets"]
                 if self.flags["axis"] and "nets" in r:
@@ -260,6 +274,11 @@ class LaneRunner:
                 if lane_book.axis_strong(nets):
                     mult, level = self.mult.get(key, (1.0, 0))
                     self.mult[key] = (min(mult * self.axis_volume, self.cfg.block_max_mult), level)
+
+    def eligible_hour(self, candidate, closes):
+        score, hours = self.scores.get((candidate.symbol, candidate.set.id, candidate.bar_ms), (0., None))
+        state = prior_hour(closes, candidate.bar_ms)
+        return (hours is None or state in hours) and score >= self.hour_floors.get(state, self.entry_pf)
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""
