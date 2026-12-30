@@ -114,3 +114,13 @@ python scripts/x01_confirm.py "$NOV" /tmp/reference.json /tmp/confirmed.json /tm
 The audit emits both realized statistics by UTC closing hour and performance by prior-hour state. It reports failed conditions individually. It never writes strategy defaults. Use fresh output filenames for new fits. The candidate catalogue combines the three independently confirmed trend, rest and hold lists with duplicate Sets removed.
 
 [Intraday momentum and reversal evidence](https://www.sciencedirect.com/science/article/pii/S1062940822000833) motivated testing continuation and reversal together. [The Probability of Backtest Overfitting](https://www.davidhbailey.com/dhbpapers/backtest-prob.pdf) describes the selection risk in large searches. The results here are specific to these replays.
+
+## First-hour live comparison
+
+For a flat restart save a private copy of the complete candle cache immediately before starting. Keep the same market order, pulse code and profile throughout the comparison. Supply the first intended minute boundary in UTC, including the timezone. The read-only audit uses the saved prefix and the later cache. It requires all 4,320 warm-up minutes and every comparison minute on all 200 markets. It rejects duplicates and gaps. If a final checkpoint is missing, `--allow-partial` reports only the shared interval, including its length. A snapshot of the worker is normally written about every five minutes.
+
+```bash
+python scripts/x01_session_audit.py "$RUNTIME" "$SNAPSHOT" --start "$FIRST_UTC_MINUTE" --minutes 60
+```
+
+The report matches signal timestamp, symbol and full directional Set. It separates local-only and simulation-only entries. Settlement times and entry delays use local confirmation timestamps. A positive entry drift in basis points means a worse price. Matched P&L uses the live quantity on both sides, a fixed round-trip cost and only outcomes closed by the cutoff. The full simulated book uses weighted returns. Account drawdown uses periodic equity samples and can miss intraperiod lows. Local journal entries and recorded stop IDs require separate exchange verification. Check heartbeat coverage and gaps before attributing a missing entry to strategy logic. No data here confirms operation outside the measured interval.
