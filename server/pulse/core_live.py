@@ -1063,6 +1063,7 @@ class CoreLive:
             self.sync()
 
     def close(self) -> None:
+        self.lane.close()
         if self._pool:
             self._pool.shutdown(wait=False, cancel_futures=True)
         self._io.shutdown(wait=False)

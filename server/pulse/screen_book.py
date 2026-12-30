@@ -163,9 +163,13 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
     # windows repeatedly. Reuse the complete candles with the exact OHLCV layout.
     single = re.fullmatch(r"(rsirev|burstfade)_n(\d+)_t(\d+)", name)
     if single and int(single[3]) == lane and np.all(np.diff(b.t) == 60000):
-        fn = indication_lib.FAMILIES[single[1]][1]
-        volume = [sum(map(float, b.v[j-lane+1:j+1])) for j in at]
-        candles = list(zip(o.tolist(), h.tolist(), low.tolist(), c.tolist(), volume))
+        if single[1] == "rsirev":
+            fn = indication_lib.rsirev_closes
+            candles = c.tolist()
+        else:
+            fn = indication_lib.FAMILIES[single[1]][1]
+            volume = [sum(map(float, b.v[j-lane+1:j+1])) for j in at]
+            candles = list(zip(o.tolist(), h.tolist(), low.tolist(), c.tolist(), volume))
         out = np.zeros(len(at), dtype=np.int8)
         for j in np.flatnonzero(at + 1 >= width // 2):
             r = fn(candles[max(0, j+1-width//lane):j+1], int(single[2]))

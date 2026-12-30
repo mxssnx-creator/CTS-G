@@ -168,7 +168,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
     for sym, b in bars.items():
         # indicators are built once per coin and lane, then shared by every book
         ls = None if cache is None else cache.get((sym, lane))
-        if ls is None:
+        if ls is None and (not book.get("screen") or book["screen"][0] == "own"):
             ls = sc.LaneSet(b, (lane,))
             if cache is not None:
                 cache[(sym, lane)] = ls

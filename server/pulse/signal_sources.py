@@ -201,9 +201,10 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     if source == "trend-eff":
         trend = ema(closes, 2 * n)
         out = [0] * m
+        changes = [abs(b - a) for a, b in zip(closes, closes[1:])]
         for i in range(max(n, new), m):
             move = closes[i] - closes[i - n]
-            path = math.fsum(abs(closes[k] - closes[k - 1]) for k in range(i - n + 1, i + 1))
+            path = math.fsum(changes[i-n:i])
             side = 1 if move > 0 else -1 if move < 0 else 0
             if side and path > 0 and abs(move) / path >= 0.5 and math.isfinite(trend[i]) and math.isfinite(trend[i - 1]) and (trend[i] - trend[i - 1]) * side > 0:
                 out[i] = side

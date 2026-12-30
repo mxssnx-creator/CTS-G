@@ -817,10 +817,13 @@ def f_maru(b, n):
 # ---- reversion -----------------------------------------------------------------------------------------------------
 
 def f_rsirev(b, n):
-    if len(b) < n + 3:
+    return rsirev_closes(_cl(b), n)
+
+
+def rsirev_closes(c, n):
+    if len(c) < n + 3:
         return None
-    r = _rsi(_cl(b), n)
-    c = _cl(b)
+    r = _rsi(c, n)
     if min(r[-3:-1]) <= 20 and c[-1] > c[-2] and r[-1] > r[-2]:
         return 1, _conf(0.6, (20 - min(r[-3:-1])) / 100.0)
     if max(r[-3:-1]) >= 80 and c[-1] < c[-2] and r[-1] < r[-2]:

@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
+import multiprocessing as mp
+import os
 from dataclasses import replace
 from itertools import zip_longest
 from typing import Any, Dict, List, Optional, Tuple
@@ -38,6 +41,25 @@ def prior_hour(closes, at):
     return "weak" if net < -.001 else "strong" if net > .001 else "neutral"
 
 
+def _screen_batch(args):
+    """Compute independent per-coin configurations without any exchange client."""
+    bars, cost, jobs, since, offset = args
+    result = {}
+    groups = {}
+    for i, book in jobs:
+        groups.setdefault(book["lane"], []).append((i, book))
+    lanes = list(groups.values())
+    # Stagger the timeframes across workers while retaining local indicator reuse.
+    offset %= len(lanes)
+    for group in lanes[offset:] + lanes[:offset]:
+        cache = {}
+        for i, book in group:
+            tape = []
+            rows = lane_book.entries(bars, cost, book, tape, cache, since=since)
+            result[i] = rows, tape
+    return result
+
+
 class LaneRunner:
     def __init__(self, market: Any, log: Any) -> None:
         self.market, self.log = market, log
@@ -68,6 +90,8 @@ class LaneRunner:
         self._minute = 0
         self._seen: Dict[Tuple[str, str], int] = {}
         self.stats: Dict[str, Any] = {"coins": 0, "due": 0, "tookS": 0.0, "error": "", "paused": False}
+        self._pool = None
+        self.workers = 1
         self._io = ThreadPoolExecutor(max_workers=10, thread_name_prefix="lane-io")
 
     def load(self, overlay: Dict[str, Any], cost: float) -> None:
@@ -85,6 +109,12 @@ class LaneRunner:
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         self.selected = cfg.get("profile") == "x01_screen"
+        available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+        workers = max(1, min(int(cfg.get("computeWorkers", 1)), 8, max(1, available - 1)))
+        if self._pool and workers != self.workers:
+            self._pool.shutdown(wait=True, cancel_futures=True)
+            self._pool = None
+        self.workers = workers
         if self.selected:
             self.books += screen_book.selected(cost, self.flags)
         elif cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
@@ -143,6 +173,37 @@ class LaneRunner:
             return
         self.bars[symbol] = updated
 
+    def close(self):
+        if self._thread and self._thread.is_alive():
+            self._thread.join()
+        if self._pool:
+            self._pool.shutdown(wait=True, cancel_futures=True)
+            self._pool = None
+        self._io.shutdown(wait=True, cancel_futures=True)
+
+    def _parallel(self, live, jobs, since):
+        if self._pool is None:
+            self._pool = ProcessPoolExecutor(max_workers=self.workers, mp_context=mp.get_context("spawn"))
+        # Merge contiguous partitions in input order. Block, Relate and PF must
+        # see the entire cross-symbol tape, never a partial worker result.
+        names = list(live)
+        size = min(32, (len(names) + self.workers - 1) // self.workers)
+        tasks = [({s: live[s] for s in names[j:j+size]}, self.cost, jobs, since, j//size)
+                 for j in range(0, len(names), size)]
+        combined = {i: ([], []) for i, _ in jobs}
+        try:
+            for batch in self._pool.map(_screen_batch, tasks):
+                for i, (rows, tape) in batch.items():
+                    combined[i][0].extend(rows)
+                    combined[i][1].extend(tape)
+        except BrokenProcessPool:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool = None
+            raise
+        for rows, _ in combined.values():
+            rows.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
+        return combined
+
     def _work(self) -> None:
         t0 = time.time()
         try:
@@ -175,15 +236,25 @@ class LaneRunner:
                         and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > FRESH_MS):
                     continue
                 evaluated.append(i)
-                if book["lane"] != last_lane:
-                    cache.clear()
-                    last_lane = book["lane"]
-                tape: Optional[list] = [] if self.selected or book.get("block") or book.get("relate") else None
-                per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
-                                                since=int(time.time() * 1000) - FRESH_MS)
+            jobs = [(i, self.books[i]) for i in evaluated]
+            parallel = (self.selected and self.workers > 1 and len(live) >= self.workers
+                        and bool(jobs) and all(b.get("per_coin") and b.get("screen")
+                                             and b["screen"][0] != "own" for _, b in jobs))
+            since = now - FRESH_MS
+            results = self._parallel(live, jobs, since) if parallel else {}
+            for i, book in jobs:
+                if parallel:
+                    per_book[i], tape = results.pop(i)
+                else:
+                    if book["lane"] != last_lane:
+                        cache.clear()
+                        last_lane = book["lane"]
+                    tape = [] if self.selected or book.get("block") or book.get("relate") else None
+                    per_book[i] = lane_book.entries(live, self.cost, book, tape, cache, since=since)
                 if self.selected:
+                    scores = {t: closed_pf(tape or [], t) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
-                        row.update(pf=closed_pf(tape or [], row["t"]), book=i)
+                        row.update(pf=scores[row["t"]], book=i)
                 # A late entry cannot learn from interim closes. Reuse a single
                 # judgment per signal time across all symbols in the book.
                 blocks[i] = {t: self._judge(book, tape, t)
@@ -229,10 +300,12 @@ class LaneRunner:
                     self.mult[key] = (mult * screen_book.TOP_MULT, level)
             self._due = due
             self.warmed.update(evaluated)
-            self.stats.update(evaluated=len(evaluated), warmed=len(self.warmed), fetchS=fetch_s,
+            self.stats.update(computeWorkers=self.workers if parallel else int(bool(jobs)), evaluated=len(evaluated), warmed=len(self.warmed), fetchS=fetch_s,
                               books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
+            self._due = []
+            self._ready = False
             self.stats.update(coins=0, due=0)
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")

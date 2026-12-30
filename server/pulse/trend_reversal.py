@@ -44,6 +44,14 @@ def reversal_at(rows, i, period, tactic):
     start = recent - period if related else recent
     if start < 0 or i >= len(rows) or not _valid(rows[start]):
         return 0
+    # Reject bars moving against the required reversal before scanning the
+    # whole window. The same signed body and change tests apply to every tactic.
+    o, high, low, close, vol = rows[i]
+    previous = rows[i - 1][3]
+    old_move = previous - rows[recent][3]
+    side = 1 if old_move < 0 else -1
+    if not (side * (close - o) > 0 and side * (close - previous) > 0):
+        return 0
     atr = volume = up = down = 0.0
     upper = swing_high = -math.inf
     lower = swing_low = math.inf

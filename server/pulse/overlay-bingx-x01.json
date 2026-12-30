@@ -483,6 +483,7 @@
     "base": false,
     "screen": true,
     "profile": "x01_screen",
+    "computeWorkers": 3,
     "axis": true,
     "axisVolume": 1.1,
     "block": true,
