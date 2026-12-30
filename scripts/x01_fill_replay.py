@@ -14,14 +14,21 @@ import screen_book
 import lane_book
 
 
+def label_for(book):
+    src, name, mode, side = book["screen"]
+    (step,) = book["steps"]
+    hold = "" if book["hold"] == 240 else f"~h{book['hold']}"
+    return (f"lane|x:{src}:{name}#{book['ratio']:g}{book['trail']}{hold}@{book['lane']}m:"
+            f"{'follow' if mode>0 else 'fade'}|s{step}|{'L' if side>0 else 'S'}")
+
+
 def index_exits():
     exits = {}
     for book in screen_book.selected(0.001, {}, include_disabled=True):
-        src, name, mode, side = book["screen"]
         (step,) = book["steps"]
-        label = f"lane|x:{src}:{name}#{book['ratio']:g}{book['trail']}@{book['lane']}m:{'follow' if mode>0 else 'fade'}|s{step}|{'L' if side>0 else 'S'}"
-        if book["hold"] != 240:
-            label = label.replace("@", f"~h{book['hold']}@", 1)
+        label = label_for(book)
+        if label in exits:
+            raise ValueError("ambiguous fill history")
         mode = book["trail"] if step >= book.get("trail_from",lane_book.TRAIL_MIN_STEP) else "off"
         exits[label] = sc.ExitSpec(step, lane_book.capped_ratio(book,step,.001),mode,book["hold"])
     return exits

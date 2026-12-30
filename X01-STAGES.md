@@ -117,3 +117,16 @@ for check in verifier/core/*test.py; do python "$check" || exit 1; done
 ```
 
 The audit checks duplicates, timestamps, simultaneous capacity, exposure weights and path identifiers and reports performance per signal, Set, TP and coordination. Historical data, exchange records and credentials remain outside source control.
+
+## Rolling decision comparison
+
+The long replays above generate indicator histories in a single batch. Live calculations rebuild them from the last 4,320 closed minutes. In a check of 12 historical decision times with the same preceding portfolio, the live code picked all 19 expected entries in order, including seven pairs. One snapshot had different supporting paths and another had a maximum absolute volume multiplier difference of 0.007167. Batch results are estimates of live decisions.
+
+For a short comparison, use this separate offline process. It starts flat with no account history and rebuilds the exact candle window for each decision. It runs the worker and slot selector with exchange access disabled. Fills, fees and exits are simulated. The program cannot reproduce the live order book, margin constraints, existing holdings, rejected orders or network delays.
+
+```sh
+python scripts/x01_live_window.py "$BARS" --symbols 200 --minutes 60 --report /tmp/rolling.json
+python scripts/x01_audit.py /tmp/rolling.json
+```
+
+With the files cut at Dec 23 08:45 UTC, the rolling check matched the first hour of the seven-day batch on all three entry times, symbols, Sets, multipliers and path masks. Both closed exits matched. The remaining ARB position was still open at the cutoff and contributes no realized return for that hour.
