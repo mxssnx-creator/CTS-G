@@ -44,6 +44,35 @@ class ParallelLane(unittest.TestCase):
         self.assertIs(pool, self.runner._pool)
         self.assertEqual(again, {i: got[i] for i in range(2)})
 
+    def test_overlapping_reads_keep_the_same_tape(self):
+        r = self.runner
+        r.symbols = list(self.bars)
+        r.bars = self.bars
+        r._fetch = lambda _: None
+        jobs = list(enumerate(r.books))
+        for real in (False, True):
+            stamp = 1500 * 60000
+            since = 0 if real else stamp
+            batches = r._fetch_batches(jobs, stamp, real)
+            self.assertEqual(len(batches), 2)
+            self.assertEqual(r._parallel(self.bars, jobs, since, batches),
+                             r._parallel(self.bars, jobs, since))
+
+    def test_lagging_final_batch_discards_completed_work(self):
+        r = self.runner
+        r.symbols = [str(i) for i in range(32)]
+        r.bars = {s: self.bars["0"] for s in r.symbols[:-1]}
+        r._fetch = lambda _: None
+        r._due = [object()]
+        with patch("core_lane.time.time", return_value=1500*60+2), patch.object(
+                r, "_parallel", side_effect=AssertionError("partial tape")) as merge:
+            r._work()
+        merge.assert_not_called()
+        self.assertEqual(r.stats["coins"], 31)
+        self.assertEqual(r.stats["stageSets"], 0)
+        self.assertFalse(r.warmed)
+        self.assertFalse(r._due)
+
     def test_partial_batch_never_published(self):
         r = self.runner
         r.symbols = list(self.bars)

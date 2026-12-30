@@ -12,7 +12,7 @@ from regime_patterns import regimes
 import strategy_core as sc
 
 
-def reference(rows, end, floor, ddt):
+def reference(rows, end, floor, ddt, allowed=None, rising=False):
     def passes(hist, count, t):
         if len(hist) < count:
             return False
@@ -37,6 +37,15 @@ def reference(rows, end, floor, ddt):
             and w + 1e-12 >= floor * loss
             and (since is None or not ddt or t - since <= ddt * 3600000)
         )
+
+    def strength(child, n, parent, m):
+        if not rising:
+            return True
+        def wl(rows):
+            return sum(max(v,0.) for _,v in rows), sum(max(-v,0.) for _,v in rows)
+        wc,lc=wl(child[-n:])
+        wp,lp=wl(parent[-m:])
+        return wc*lp >= wp*lc*(1-64*sys.float_info.epsilon)
 
     flags = np.zeros((len(rows), len(sl.RULES)), np.uint16)
     for k, (long, n, sign, kind, span) in enumerate(sl.RULES):
@@ -84,9 +93,11 @@ def reference(rows, end, floor, ddt):
             for j, window in enumerate((4, 8, 12)):
                 if passes(main, window, t):
                     flags[i, k] |= 2 << j
-                    if passes(real[j], window, t):
+                    if (allowed is None or allowed[i]) and passes(real[j], window, t):
+                        if not strength(real[j],window,main,window):
+                            continue
                         flags[i, k] |= 16 << j
-                        if passes(exe[j], end, t):
+                        if passes(exe[j], end, t) and strength(exe[j],end,real[j],window):
                             flags[i, k] |= 128 << j
     return flags
 

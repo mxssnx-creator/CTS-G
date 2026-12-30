@@ -29,9 +29,9 @@ END = 128 | 256 | 512
 assert len(RULES) == 532
 
 
-@lru_cache(maxsize=1)
-def _kernel():
-    fn = sc.lib().screen_stages
+@lru_cache(maxsize=2)
+def _kernel(rising=False):
+    fn = sc.lib().screen_rising if rising else sc.lib().screen_stages
 
     def arr(dtype):
         return np.ctypeslib.ndpointer(dtype, ndim=1, flags="C_CONTIGUOUS")
@@ -53,7 +53,7 @@ def _kernel():
     return fn
 
 
-def evaluate(rows, end_n=5, floor=1.0, max_ddt=18.0):
+def evaluate(rows, end_n=5, floor=1.0, max_ddt=18.0, *, rising=False):
     """Rows are (entry_ms, symbol, exit_ms or None, return or None), one exact Set.
 
     Sorting ties by entry and symbol prevents future P&L deciding event order.
@@ -83,7 +83,7 @@ def evaluate(rows, end_n=5, floor=1.0, max_ddt=18.0):
         codes.append(market_ids.setdefault(symbol, len(market_ids)))
         nets.append(0.0 if n is None else n)
     closes = np.asarray(closes, dtype=np.int64)
-    status = _kernel()(
+    status = _kernel(rising)(
         len(rows),
         len(market_ids),
         np.asarray(opens, dtype=np.int64),

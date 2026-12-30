@@ -11,6 +11,7 @@
  */
 #include <stdint.h>
 #include <math.h>
+#include <float.h>
 
 typedef struct {
     double tp;    /* fraction, 0 = no target */
@@ -289,7 +290,24 @@ static void admit(SymbolTape *a, uint16_t *bits) {
     }
 }
 
-int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *closed,
+/* Compare only windows that have independently passed their PF and DDT
+ * gates. A loss-free parent can be matched only by a loss-free child. */
+static int at_least(const PathTape *child, int m, const PathTape *parent, int n) {
+    if (child->used<m || parent->used<n) return 0;
+    double cg=0,cl=0,pg=0,pl=0;
+    for (int i=child->used-m;i<child->used;++i) {
+        double v=child->value[i%DEPTH];
+        if (v>0) cg+=v; else cl-=v;
+    }
+    for (int i=parent->used-n;i<parent->used;++i) {
+        double v=parent->value[i%DEPTH];
+        if (v>0) pg+=v; else pl-=v;
+    }
+    /* Summing equal outcomes in a different order can shift a few ulps. */
+    return cg*pl >= pg*cl*(1.0-64*DBL_EPSILON);
+}
+
+static int screen_impl(int rising, int size, int symbols, const int64_t *opened, const int64_t *closed,
         const int32_t *market, const int32_t *order, const double *net,
         int end_n, double pf, int64_t ddt, uint16_t *out) {
     if (size<0 || symbols<1 || end_n<1 || end_n>DEPTH || !isfinite(pf) || pf<1) return -1;
@@ -339,6 +357,7 @@ int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *c
                 if (!passes(h,n,t,pf,ddt)) continue;
                 bits[lane]|=2<<j;
                 if (!passes(h+1+j,n,t,pf,ddt)) continue;
+                if (rising && !at_least(h+1+j,n,h,n)) continue;
                 bits[lane]|=16<<j;
                 if (passes(h+4+j,end_n,t,pf,ddt)) bits[lane]|=128<<j;
             }
@@ -349,4 +368,58 @@ cleanup:
     free(local);
     free(history);
     return status;
+}
+
+int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *closed,
+        const int32_t *market, const int32_t *order, const double *net,
+        int end_n, double pf, int64_t ddt, uint16_t *out) {
+    return screen_impl(0,size,symbols,opened,closed,market,order,net,end_n,pf,ddt,out);
+}
+
+int screen_rising(int size, int symbols, const int64_t *opened, const int64_t *closed,
+        const int32_t *market, const int32_t *order, const double *net,
+        int end_n, double pf, int64_t ddt, uint16_t *out) {
+    return screen_impl(1,size,symbols,opened,closed,market,order,net,end_n,pf,ddt,out);
+}
+
+/* Replay Exec/End after the per-Set Real gate. Input masks come from
+ * screen_stages on the same ordered rows. Remove all provisional End votes.
+ * Neither failed Real entries nor sibling windows update Exec history. */
+int real_exec_end_v2(int rising, int size, const int64_t *opened, const int64_t *closed,
+        const int32_t *order, const double *net, const uint8_t *allowed,
+        int end_n, double pf, int64_t ddt, uint16_t *flags) {
+    if (size<0 || end_n<1 || end_n>DEPTH || !isfinite(pf) || pf<1) return -1;
+    PathTape (*exec)[6]=calloc(PATHS,sizeof(*exec));
+    if (!exec) return -2;
+    int cursor=0;
+    for (int i=0;i<size;++i) {
+        while (cursor<size) {
+            int k=order[cursor];
+            if (k<0 || k>=size) { free(exec); return -3; }
+            if (closed[k]>opened[i]) break;
+            if (k>=i || closed[k]<=opened[k] || !isfinite(net[k])) { free(exec); return -4; }
+            ++cursor;
+            if (!allowed[k] && !rising) continue;
+            uint16_t *old=flags+(size_t)k*PATHS;
+            for (int p=0;p<PATHS;++p) {
+                if (rising) for (int j=0;j<3;++j) if (old[p]&(2<<j))
+                    remember(&exec[p][j+3],closed[k],net[k]);
+                unsigned mask=(old[p]>>4)&7;
+                if (!mask) continue;
+                for (int j=0;j<3;++j) if (mask&(1u<<j))
+                    remember(&exec[p][j],closed[k],net[k]);
+            }
+        }
+        uint16_t *row=flags+(size_t)i*PATHS;
+        for (int p=0;p<PATHS;++p) {
+            row[p]&=allowed[i]?127:15;
+            unsigned mask=row[p]>>4;
+            if (!mask) continue;
+            for (int j=0;j<3;++j) if ((mask&(1u<<j)) && passes(&exec[p][j],end_n,opened[i],pf,ddt)
+                    && (!rising || at_least(&exec[p][j],end_n,&exec[p][j+3],4*(j+1))))
+                row[p]|=128<<j;
+        }
+    }
+    free(exec);
+    return 0;
 }

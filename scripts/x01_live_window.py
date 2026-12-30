@@ -35,7 +35,8 @@ def decide(runner, bars, j, orders):
         raise ValueError("full worker warm-up required")
     t = int(next(iter(bars.values())).t[j])
     runner.bars = {
-        s: sc.Bars(*(getattr(b, k)[first:j] for k in b.__slots__)) for s, b in bars.items()
+        s: sc.Bars(*(getattr(b, k)[first:j] for k in b.__slots__))
+        for s, b in bars.items()
     }
     active, closed, rest = {}, [], {}
     for i, o in enumerate(orders):
@@ -44,7 +45,9 @@ def decide(runner, bars, j, orders):
         side = 1 if o["set"].endswith("|L") else -1
         if o["exit"] is None or t < o["exit"]:
             active[i] = SimpleNamespace(
-                symbol=o["symbol"], side="LONG" if side > 0 else "SHORT", set_id=o["set"]
+                symbol=o["symbol"],
+                side="LONG" if side > 0 else "SHORT",
+                set_id=o["set"],
             )
         elif o["exit"] > t - (1440 + 2) * 60000:
             # A full-day pause also has the simulator's two-minute cooldown.
@@ -78,7 +81,11 @@ def decide(runner, bars, j, orders):
         patch.object(core_live, "_now_ms", lambda: t + 3000),
     ):
         runner._work()
-        if not runner._ready or runner.stats["coins"] != len(bars) or runner.stats["error"]:
+        if (
+            not runner._ready
+            or runner.stats["coins"] != len(bars)
+            or runner.stats["error"]
+        ):
             raise ValueError(f"incomplete snapshot {t} {runner.stats['error']}")
         core_live.CoreLive.enter_lane(engine, True)
     result = []
@@ -101,10 +108,21 @@ def decide(runner, bars, j, orders):
     return result
 
 
-def rolling(folder, minutes, symbols=200, workers=None):
+def rolling(
+    folder, minutes, symbols=200, workers=None, real_n=None, confirm_end=0, rising=False
+):
     if minutes < 1:
         raise ValueError("positive duration required")
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
+    if real_n is not None:
+        cfg["laneBook"]["signedLanes"].update(
+            coreSource="real",
+            coreN=real_n,
+            confirmEndN=confirm_end,
+            nondecreasingPF=rising,
+        )
+    elif confirm_end or rising:
+        raise ValueError("confirmation needs Real Core PF")
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
@@ -166,9 +184,20 @@ if __name__ == "__main__":
     p.add_argument("--minutes", type=int, default=60)
     p.add_argument("--symbols", type=int, default=200)
     p.add_argument("--workers", type=int)
+    p.add_argument("--real-core", type=int)
+    p.add_argument("--nondecreasing-pf", action="store_true")
+    p.add_argument("--confirm-end", type=int, choices=(5, 10, 12, 20, 25), default=0)
     p.add_argument("--report", type=Path)
     args = p.parse_args()
-    report = rolling(args.folder, args.minutes, args.symbols, args.workers)
+    report = rolling(
+        args.folder,
+        args.minutes,
+        args.symbols,
+        args.workers,
+        args.real_core,
+        args.confirm_end,
+        args.nondecreasing_pf,
+    )
     print(json.dumps(audit(report["configured"])))
     if args.report:
         args.report.write_text(json.dumps(report))

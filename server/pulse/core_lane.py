@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 import multiprocessing as mp
 import os
@@ -20,6 +20,7 @@ from block_matrix import BlockMatrix, supported
 import lane_book
 import screen_book
 import signed_lanes
+import real_core
 from relate_matrix import RelateMatrix
 import strategy_core as sc
 
@@ -147,6 +148,12 @@ class LaneRunner:
             self.books += screen_book.kept_books()
         self.symbols = list(dict.fromkeys(str(s) for s in cfg.get("symbols") or []))
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
+        if self.stages.get("coreSource", "raw") not in ("raw", "real"):
+            raise ValueError("Invalid Core PF source")
+        if self.stages.get("coreSource") == "real":
+            if self.days != 3 or not self.stages.get("enabled"):
+                raise ValueError("Real Core PF needs three days and signed lanes")
+            real_core.validate(self.stages, self.books)
         self.guard_n = int(cfg.get("guardN", 30))
         self.entry_pf = max(1.0, float(cfg.get("entryPf", 1.1)))
         self.hour_floors = {k: max(self.entry_pf, float(v)) for k, v in (cfg.get("hourFloors") or {}).items()}
@@ -205,34 +212,99 @@ class LaneRunner:
             self._pool = None
         self._io.shutdown(wait=True, cancel_futures=True)
 
-    def _parallel(self, live, jobs, since):
+    def _jobs(self, now, fresh, auto):
+        evaluated = []
+        for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
+            book = self.books[i]
+            # Screened signals occur only at UTC timeframe closes. Warm
+            # every cache once, then evaluate every book with a fresh close.
+            if (self.selected and i in self.warmed and book.get("screen")
+                    and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > fresh):
+                continue
+            evaluated.append(i)
+        if evaluated and auto and self.cfg.block_overall:
+            # A non-due timeframe can still have newly closed trades.
+            evaluated = sorted(set(evaluated).union(i for i,b in enumerate(self.books) if b.get("block")),
+                               key=lambda i: self.books[i]["lane"])
+        if evaluated and self.cfg.relate_overall:
+            evaluated = sorted(set(evaluated).union(i for i,b in enumerate(self.books) if b.get("relate")),
+                               key=lambda i: self.books[i]["lane"])
+        jobs = [(i, self.books[i]) for i in evaluated]
+        return jobs
+
+    def _can_split(self, jobs):
+        return (self.selected and self.workers > 1 and len(self.symbols) >= self.workers
+                and bool(jobs) and all(b.get("per_coin") and b.get("screen")
+                                       and b["screen"][0] != "own" for _, b in jobs))
+
+    def _submit_batch(self, names, jobs, since, index, bars):
         if self._pool is None:
             self._pool = ProcessPoolExecutor(max_workers=self.workers, mp_context=mp.get_context("spawn"))
+        reference = bars.get("BTC-USDT") if any(b["screen"][0] == "trend" for _, b in jobs) else None
+        args = ({s: bars[s] for s in names}, self.cost, jobs, since, index, reference)
+        return self._pool.submit(_screen_batch, args)
+
+    def _fetch_batches(self, jobs, stamp, real):
+        """Overlap per-coin screening with reads. Nothing can qualify
+        before the final coverage check and the complete tape merge.
+        """
+        names = list(self.symbols)
+        if "BTC-USDT" in names:
+            names.remove("BTC-USDT")
+            names.insert(0, "BTC-USDT")
+        fetch = {s: self._io.submit(self._fetch, s) for s in names + sorted(self.extra.difference(names))}
+        futures = []
+        size = min(32, (len(names) + self.workers - 1) // self.workers)
+        try:
+            for index, j in enumerate(range(0, len(names), size)):
+                chunk = names[j:j+size]
+                for sym in chunk:
+                    fetch[sym].result()
+                if any(s not in self.bars or int(self.bars[s].t[-1]) != stamp - MINUTE for s in chunk):
+                    # Retry any stale coins in the ordinary full-coverage path.
+                    for future in futures:
+                        future.cancel()
+                    return []
+                futures.append(self._submit_batch(chunk, jobs, 0 if real else stamp, index, self.bars))
+            return futures
+        finally:
+            # Even a failed batch must not leave a writer in the next cycle.
+            wait(fetch.values())
+            for f in fetch.values():
+                f.result()
+
+    def _parallel(self, live, jobs, since, batches=None):
         # Merge contiguous partitions in input order. Block, Relate and PF must
         # see the entire cross-symbol tape, never a partial worker result.
         names = list(live)
         size = min(32, (len(names) + self.workers - 1) // self.workers)
-        reference = live.get("BTC-USDT") if any(b["screen"][0] == "trend" for _, b in jobs) else None
-        tasks = [({s: live[s] for s in names[j:j+size]}, self.cost, jobs, since, j//size, reference)
-                 for j in range(0, len(names), size)]
         combined = {i: ([], []) for i, _ in jobs}
         try:
-            for batch in self._pool.map(_screen_batch, tasks):
+            if not batches:
+                batches = [self._submit_batch(names[j:j+size], jobs, since, j//size, live)
+                           for j in range(0, len(names), size)]
+            for future in batches:
+                batch = future.result()
                 for i, (rows, tape) in batch.items():
                     combined[i][0].extend(rows)
                     combined[i][1].extend(tape)
         except BrokenProcessPool:
-            self._pool.shutdown(wait=False, cancel_futures=True)
-            self._pool = None
+            self._discard_pool()
             raise
         for rows, _ in combined.values():
             rows.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
         return combined
 
+    def _discard_pool(self):
+        if self._pool:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool = None
+
     def _work(self) -> None:
         t0 = time.time()
         try:
             self.stats["error"] = ""
+            self.stats.update(realApproved=0, coreRejected=0, coreQualified=0)
             self.components.clear()
             self.stats.update(relateEvaluations=0, relatePasses=0, relateRecovery=0, relateRefits=0)
             self.paths = {}
@@ -243,7 +315,19 @@ class LaneRunner:
             if self.cfg.block_auto:
                 self.stats.update(blockHeld=0, blockEvaluations=0, blockPasses=0, blockRecovery=0, blockCounts=[])
             listed = set(self.symbols)
-            list(self._io.map(self._fetch, list(listed | self.extra)))
+            auto = self.cfg.block_auto and self.cfg.block_enabled and any(b.get("block") for b in self.books)
+            real = self.stages.get("coreSource") == "real"
+            fresh = X01_FRESH_MS if self.stages.get('enabled') else FRESH_MS
+            start = int(t0 * 1000)
+            stamp = start // MINUTE * MINUTE
+            planned = self._jobs(start, fresh, auto)
+            batches = []
+            self.stats.update(overlappedBatches=0, signalDelayMs=None)
+            if (self.stages.get("enabled") and len(listed) >= 32 and self._can_split(planned)
+                    and start - stamp <= fresh):
+                batches = self._fetch_batches(planned, stamp, real)
+            else:
+                list(self._io.map(self._fetch, list(listed | self.extra)))
             now = int(time.time() * 1000)
             if self.selected:
                 # A cached symbol from the prior cycle cannot contribute to
@@ -269,34 +353,22 @@ class LaneRunner:
             per_book: List[list] = [[] for _ in self.books]
             blocks: List[Any] = [None] * len(self.books)
             tapes = [[] for _ in self.books]
-            auto = self.cfg.block_auto and self.cfg.block_enabled and any(b.get("block") for b in self.books)
             cache: dict = {}
             last_lane = None
             # Signed x01 quote checks expire at 30s. Do not warm a second
             # copy of the same signal one minute later or publish it late.
-            fresh = X01_FRESH_MS if self.stages.get('enabled') else FRESH_MS
-            evaluated = []
-            for i in sorted(range(len(self.books)), key=lambda i: self.books[i]["lane"]):
-                book = self.books[i]
-                # Screened signals occur only at UTC timeframe closes. Warm
-                # every cache once, then evaluate every book with a fresh close.
-                if (self.selected and i in self.warmed and book.get("screen")
-                        and book["screen"][0] != "own" and now % (book["lane"] * MINUTE) > fresh):
-                    continue
-                evaluated.append(i)
-            if evaluated and auto and self.cfg.block_overall:
-                # A non-due timeframe can still have newly closed trades.
-                evaluated = sorted(set(evaluated).union(i for i,b in enumerate(self.books) if b.get("block")),
-                                   key=lambda i: self.books[i]["lane"])
-            if evaluated and self.cfg.relate_overall:
-                evaluated = sorted(set(evaluated).union(i for i,b in enumerate(self.books) if b.get("relate")),
-                                   key=lambda i: self.books[i]["lane"])
-            jobs = [(i, self.books[i]) for i in evaluated]
-            parallel = (self.selected and self.workers > 1 and len(live) >= self.workers
-                        and bool(jobs) and all(b.get("per_coin") and b.get("screen")
-                                             and b["screen"][0] != "own" for _, b in jobs))
+            jobs = self._jobs(now, fresh, auto)
+            evaluated = [i for i, _ in jobs]
+            parallel = self._can_split(jobs)
+            if batches and (stamp != now // MINUTE * MINUTE or planned != jobs or now - stamp > fresh):
+                for f in batches:
+                    f.cancel()
+                batches = []
+            self.stats["overlappedBatches"] = len(batches)
             since = now - fresh
-            results = self._parallel(live, jobs, since) if parallel else {}
+            self.stats["coreSource"] = "real" if real else "raw"
+            collect_since = 0 if real else since
+            results = self._parallel(live, jobs, collect_since, batches) if parallel else {}
             stage_jobs = {}
             for i, book in jobs:
                 if parallel:
@@ -306,8 +378,13 @@ class LaneRunner:
                         cache.clear()
                         last_lane = book["lane"]
                     tape = [] if self.selected or book.get("block") or book.get("relate") else None
-                    per_book[i] = lane_book.entries(live, self.cost, book, tape, cache, since=since)
-                if self.selected:
+                    per_book[i] = lane_book.entries(live, self.cost, book, tape, cache, since=collect_since)
+                if real:
+                    full = per_book[i]
+                    per_book[i] = [r for r in full if r["exit"] is None and r["t"] >= since]
+                    stage_jobs[i] = self._io.submit(real_core.route, full, tape, book, self.stages,
+                                                    self.cfg, live, since, self.entry_pf)
+                elif self.selected:
                     scores = {t: closed_pf(tape or [], t) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
                         row.update(pf=scores[row["t"]], book=i)
@@ -330,7 +407,22 @@ class LaneRunner:
                     if i not in stage_jobs:
                         continue
                     rows = per_book[i]
-                    per_book[i] = stage_jobs[i].result()
+                    if real:
+                        per_book[i], tapes[i] = stage_jobs[i].result()
+                        for row in per_book[i]:
+                            row["book"] = i
+                    else:
+                        per_book[i] = stage_jobs[i].result()
+                    if real:
+                        evaluated_real = sum(bool(r.get("realApproved")) for r in rows)
+                        entered_exec = sum(r["stageCounts"][2] > 0 for r in rows)
+                        self.stats["realApproved"] += evaluated_real
+                        self.stats["coreQualified"] += entered_exec
+                        self.stats["coreRejected"] += evaluated_real - entered_exec
+                    else:
+                        qualified = sum(r["pf"] >= self.entry_pf for r in per_book[i])
+                        self.stats["coreQualified"] += qualified
+                        self.stats["coreRejected"] += len(per_book[i]) - qualified
                     self.stats["rawSignals"] += len(rows)
                     self.stats["validSignals"] += len(per_book[i])
                     bucket["raw"] += len(rows)
@@ -402,6 +494,8 @@ class LaneRunner:
                     key = (c.symbol, c.set.id)
                     mult, level = self.mult.get(key, (1.0, 0))
                     self.mult[key] = (min(self.cfg.block_max_mult, mult * screen_book.TOP_MULT), level)
+            if due:
+                self.stats["signalDelayMs"] = int(time.time() * 1000) - min(c.bar_ms for c in due)
             self._due = due
             self.last_progress = time.monotonic()
             self.warmed.update(evaluated)
@@ -409,6 +503,8 @@ class LaneRunner:
                               books=len(self.books), coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))
             self._ready = True
         except Exception as exc:
+            if isinstance(exc, BrokenProcessPool):
+                self._discard_pool()
             self._due = []
             self._ready = False
             self.stats.update(coins=0, due=0)

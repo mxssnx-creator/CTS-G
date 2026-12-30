@@ -1,5 +1,7 @@
 # x01 trial results on 30 December 2026
 
+See [the Real Core PF trials](X01-REAL-CORE.md) for the later stage, portfolio and latency checks.
+
 **Decision — retain the 28-Set profile and existing sizing defaults.** The new sizing trial had the same entries as revision 54174451. It reduced drawdown in most windows but missed the profit factor (PF), net return and cost checks. Adding screened signals increased entry count while weakening performance in longer tests. No trial demonstrated consistent gains across all steps or all hours.
 
 ## Matched sizing comparison

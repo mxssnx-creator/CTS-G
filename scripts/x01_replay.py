@@ -15,6 +15,7 @@ from block_matrix import keys as block_keys
 import core_lane
 import lane_book
 import signed_lanes
+import real_core
 import strategy_core
 
 
@@ -37,8 +38,11 @@ def score_entries(entries, tape, end, i, runner):
         if score >= runner.entry_pf:
             history = local[row["set"], row["symbol"]]
             last = bisect_right(history, (t, float("inf")))
-            nets = [v for x, v in history[max(0, last-60):last]
-                    if x > t - runner.days * 86400000]
+            nets = [
+                v
+                for x, v in history[max(0, last - 60) : last]
+                if x > t - runner.days * 86400000
+            ]
             yield t, -score, i, row["symbol"], dict(row, nets=nets)
 
 
@@ -57,6 +61,12 @@ def replay(
     stages=None,
     report=None,
     overall=None,
+    real_n=None,
+    real_dca=False,
+    retain_legacy=False,
+    confirm_end=0,
+    rising=False,
+    stage_report=None,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
@@ -65,12 +75,28 @@ def replay(
     if overall is not None:
         runner.cfg.relate_overall = overall
         runner.cfg.block_complete_groups = overall
-        runner.cfg.block_unconfirmed = .9 if overall else 1.
-        runner.cfg.axis_windows = (4,8,12) if overall else ()
+        runner.cfg.block_unconfirmed = 0.9 if overall else 1.0
+        runner.cfg.axis_windows = (4, 8, 12) if overall else ()
     if symbols is not None:
         runner.symbols = symbols
     if stages is not None:
         runner.stages = stages
+    if real_n is not None:
+        runner.stages = dict(
+            runner.stages,
+            coreSource="real",
+            coreN=real_n,
+            paperDca=real_dca,
+            confirmEndN=confirm_end,
+            nondecreasingPF=rising,
+        )
+    real = runner.stages.get("coreSource") == "real"
+    if not real and (retain_legacy or real_dca or rising or confirm_end):
+        raise ValueError("These research options require Real Core PF")
+    if real and (compare or not runner.stages.get("enabled")):
+        raise ValueError(
+            "Real qualification needs signed lanes and independent strategy runs"
+        )
     if legacy_block:
         runner.cfg.block_auto = False
     if previous_block:
@@ -99,28 +125,113 @@ def replay(
     ):
         raise ValueError("incomplete history")
     tapes, cache, due = [], {}, []
+    legacy = [] if retain_legacy else None
     signals = 0
     admissions = np.zeros(4, dtype=int)
     paths = Counter()
+    ledger = defaultdict(list)
+    by_set = {}
     for i, book in enumerate(runner.books):
         tape = []
         tapes.append(tape)
         if compare:
             book["axis"] = True  # collect per-symbol history for all comparisons
-        entries = lane_book.entries(bars, runner.cost, book, tape, cache, since=start)
-        entries = [r for r in entries if r['t'] < end]
+        entries = lane_book.entries(
+            bars, runner.cost, book, tape, cache, since=0 if real else start
+        )
+        entries = [r for r in entries if r["t"] < end]
+        if retain_legacy:
+            # One portfolio and two independent qualification routes. Copy
+            # before either route assigns paths or adjusts paper outcomes.
+            legacy.append(tape)
+            original = [dict(r) for r in entries if r["t"] >= start]
+            old = signed_lanes.apply(
+                original,
+                tape,
+                book,
+                runner.stages,
+                runner.cfg.max_ddt_h,
+                runner.days,
+                bars,
+            )
+            due.extend(score_entries(old, tape, end, i, runner))
+        if real:
+            local = defaultdict(list)
+            passing, tapes[i] = real_core.route(
+                entries,
+                tape,
+                book,
+                runner.stages,
+                runner.cfg,
+                bars,
+                start,
+                runner.entry_pf,
+                local,
+            )
+            entries = [r for r in entries if r["t"] >= start]
+            if tape:
+                by_set[tape[0][1]] = {
+                    name: component_stats(local[name]) for name in real_core.STAGES
+                }
+            for name in real_core.STAGES:
+                ledger[name].extend(local[name])
+        else:
+            passing = signed_lanes.apply(
+                entries,
+                tape,
+                book,
+                runner.stages,
+                runner.cfg.max_ddt_h,
+                runner.days,
+                bars,
+            )
         signals += len(entries)
-        passing = signed_lanes.apply(entries, tape, book, runner.stages,
-                                     runner.cfg.max_ddt_h, runner.days, bars)
         if runner.stages.get("enabled"):
             for r in entries:
                 admissions += r["stageCounts"]
             for row in passing:
-                for path, mask in row['paths']:
+                for path, mask in row["paths"]:
                     paths[signed_lanes.RULES[path][3]] += mask.bit_count()
-        due.extend(score_entries(passing, tape, end, i, runner))
-    print("raw", signals, "Main/Real/Exec/End", admissions.tolist(), "overlapping paths",dict(paths))
-    due.sort(key=lambda item: core_lane.entry_order(runner.stages, *item))
+        if real:
+            for r in passing:
+                if r.get("dcaPlanned"):
+                    r["net"] = r.get("dcaNet")
+                due.append((r["t"], -r["pf"], i, r["symbol"], r))
+        else:
+            due.extend(score_entries(passing, tape, end, i, runner))
+    if real:
+        stages_summary = {
+            name: component_stats(ledger[name]) for name in real_core.STAGES
+        }
+        print("forward stage results", json.dumps(stages_summary), flush=True)
+        if stage_report is not None:
+            stage_report.update(stages=stages_summary, bySet=by_set)
+
+    if real and stage_report is not None:
+        stage_report.update(
+            coreN=real_n,
+            confirmEndN=confirm_end,
+            nondecreasingPF=rising,
+            retainLegacy=retain_legacy,
+            paperDca=real_dca,
+        )
+    print(
+        "raw",
+        signals,
+        "Main/Real/Exec/End",
+        admissions.tolist(),
+        "overlapping paths",
+        dict(paths),
+    )
+    # Preserve the old ranking at each instant. The common side/slot
+    # allocator coalesces overlaps after the independent PF and hour gates.
+    due.sort(
+        key=lambda item: (
+            item[0],
+            retain_legacy and "realSamples" in item[-1],
+            core_lane.entry_order(runner.stages, *item),
+        )
+    )
     modes = [("configured", runner.flags)]
     if compare:
         modes = [
@@ -130,39 +241,69 @@ def replay(
     for name, flags in modes:
         print(name)
         runner.books = [{**book, **flags} for book in runner.books]
-        history, counts = execute(runner, due, tapes, minutes, end, flags, block_audit=block_audit,
-                                  report=report, mode=name)
+        history, counts = execute(
+            runner,
+            due,
+            tapes,
+            minutes,
+            end,
+            flags,
+            block_audit=block_audit,
+            report=report,
+            mode=name,
+            legacy=legacy,
+        )
+    if real and stage_report is not None:
+        stage_report["executedWeighted"] = component_stats(
+            [(x, n * w) for x, _, _, n, w, _ in history]
+        )
     runner.close()
     return history, counts
 
 
 def audit_components(matrix, candidate):
     """Eligible components at entry. Return each overlapping cohort once."""
-    sid = candidate.set.id[len(core_lane.PREFIX):]
+    sid = candidate.set.id[len(core_lane.PREFIX) :]
     labels = set()
     for key in block_keys(sid, candidate.symbol, candidate.dir):
         for count, mode, _, _, _, ratio in matrix.evaluate(key, candidate.bar_ms):
             if ratio > 0:
-                labels.update((f"relation/{key[0]}", f"count/{count}",
-                               f"{key[0]}/{count}/{mode}"))
+                labels.update(
+                    (f"relation/{key[0]}", f"count/{count}", f"{key[0]}/{count}/{mode}")
+                )
     return labels
 
 
 def component_stats(closes):
     equity = Counter()
-    gain, loss = 0., 0.
+    gain, loss = 0.0, 0.0
     for t, n in closes:
         equity[t] += n
         gain += max(n, 0)
         loss += max(-n, 0)
-    curve = np.cumsum([0.] + [equity[t] for t in sorted(equity)])
-    return dict(n=len(closes), net=round(gain-loss, 6),
-                pf=round(gain/loss, 3) if loss else None,
-                drawdown=round(float(max(np.maximum.accumulate(curve)-curve)), 6))
+    curve = np.cumsum([0.0] + [equity[t] for t in sorted(equity)])
+    return dict(
+        n=len(closes),
+        net=round(gain - loss, 6),
+        pf=round(gain / loss, 3) if loss else None,
+        drawdown=round(float(max(np.maximum.accumulate(curve) - curve)), 6),
+    )
 
 
-def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=None, mode="configured"):
+def execute(
+    runner,
+    due,
+    tapes,
+    minutes,
+    end,
+    flags,
+    block_audit=False,
+    report=None,
+    mode="configured",
+    legacy=None,
+):
     matrix, relations = runner.matrices(tapes)
+    earlier = runner.matrices(legacy) if legacy is not None else None
     active, settled, returns = [], [], []
     orders = []
     counts = Counter()
@@ -179,7 +320,7 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
     def settle(x, c, w, n):
         if block_audit and matrix is not None:
             for label in audit_components(matrix, c):
-                cohorts[label].append((x, n*w))
+                cohorts[label].append((x, n * w))
         history.append((x, c.set.id, c.symbol, n, w, tags[c.symbol, c.set.id]))
         returns.append((n, w))
         closed[c.set.id] += 1
@@ -194,8 +335,13 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
                 settled.append((x, c.set.id, c.symbol, c.dir, n))
                 settle(x, c, w, n)
         active = [a for a in active if a[0] > t]
-        if (flags["block"] and runner.books[i].get("block") and
-                not core_lane.supported(runner.cfg, row["step"], row["nets"], -negative_pf)):
+        if (
+            flags["block"]
+            and runner.books[i].get("block")
+            and not core_lane.supported(
+                runner.cfg, row["step"], row["nets"], -negative_pf
+            )
+        ):
             held[row["step"]] += 1
             continue
         c = core_lane.candidate(row, runner.cost)
@@ -228,15 +374,13 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
         runner.nets = runner.related if flags["axis"] else {}
         runner.components.clear()
         runner.mult = {}
+        old_path = earlier is not None and "realSamples" not in row
+        source = legacy if old_path else tapes
+        engines = earlier if old_path else (matrix, relations)
         runner._block(
             [c],
             [[]] * i + [[row]],
-            [None] * i
-            + [
-                runner._judge(
-                    book, tapes[i], t, matrix, relations
-                )
-            ],
+            [None] * i + [runner._judge(book, source[i], t, *engines)],
             t,
         )
         mult, _ = runner.mult.get(key, (1, 0))
@@ -245,9 +389,34 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
         w = min(runner.cfg.block_max_mult, mult * book["weight"])
         counts[c.set.step] += 1
         if report is not None:
-            orders.append(dict(t=int(t),symbol=s,set=c.set.id,step=c.set.step,group=groups[c.set.id],
-                weight=w,exit=row["exit"],net=row["net"],paths=row.get("paths",()),
-                hour=state, components=runner.components.get(key,{})))
+            orders.append(
+                dict(
+                    t=int(t),
+                    symbol=s,
+                    set=c.set.id,
+                    step=c.set.step,
+                    group=groups[c.set.id],
+                    weight=w,
+                    exit=row["exit"],
+                    net=row["net"],
+                    paths=row.get("paths", ()),
+                    hour=state,
+                    components=runner.components.get(key, {}),
+                    **(
+                        {
+                            "coreSource": "real",
+                            "corePF": -negative_pf,
+                            "realSamples": row["realSamples"],
+                            "paperDca": row.get("dcaPlanned", False),
+                            "paperAdd": row.get("dcaAdded", False),
+                        }
+                        if "realSamples" in row
+                        else {"coreSource": "raw", "corePF": -negative_pf}
+                        if old_path
+                        else {}
+                    ),
+                )
+            )
         active.append((row["exit"] or end + 1, c, w, row["net"]))
     for x, c, w, n in active:
         if x <= end:
@@ -285,10 +454,18 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
     print("volume adjustments by TP", dict(adjusted))
     print("Block holds by TP", dict(held))
     for step in sorted(counts):
-        v = [n*w for _, sid, _, n, w, _ in history if f"|s{step}|" in sid]
+        v = [n * w for _, sid, _, n, w, _ in history if f"|s{step}|" in sid]
         loss = -sum(x for x in v if x < 0)
-        print("TP", step, "closes", len(v), "weighted net", round(sum(v), 6),
-              "PF", round(1+sum(v)/loss, 3) if loss else "undefined")
+        print(
+            "TP",
+            step,
+            "closes",
+            len(v),
+            "weighted net",
+            round(sum(v), 6),
+            "PF",
+            round(1 + sum(v) / loss, 3) if loss else "undefined",
+        )
     for extra in (0, 0.0005):
         values = [(n - extra) * w for n, w in returns]
         loss = -sum(v for v in values if v < 0)
@@ -300,9 +477,19 @@ def execute(runner, due, tapes, minutes, end, flags, block_audit=False, report=N
         )
 
     if relations is not None:
-        print("Relate tests", dict(relations.stats), "passes", dict(sorted(relations.passed.items())))
+        print(
+            "Relate tests",
+            dict(relations.stats),
+            "passes",
+            dict(sorted(relations.passed.items())),
+        )
     if matrix is not None:
-        print("Block tests", matrix.stats["evaluations"], "passes", dict(sorted(matrix.passed.items())))
+        print(
+            "Block tests",
+            matrix.stats["evaluations"],
+            "passes",
+            dict(sorted(matrix.passed.items())),
+        )
     if cohorts:
         print("Overlapping cohorts of closed trades with qualifying Block components")
         for label in sorted(cohorts):
@@ -325,50 +512,147 @@ if __name__ == "__main__":
     )
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
-    parser.add_argument("--previous-block", action="store_true",
-                        help="Use the previous volume-only matrix on the same rolling histories")
-    parser.add_argument("--block-audit", action="store_true",
-                        help="Show overlapping entry cohorts per relation, count and recovery mode")
+    parser.add_argument(
+        "--previous-block",
+        action="store_true",
+        help="Use the previous volume-only matrix on the same rolling histories",
+    )
+    parser.add_argument(
+        "--block-audit",
+        action="store_true",
+        help="Show overlapping entry cohorts per relation, count and recovery mode",
+    )
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--full-history-symbols", action="store_true",help="Choose complete series in overlay order")
-    selection.add_argument("--basket", type=Path, help="Use the exact ordered symbols from a historical overlay")
-    parser.add_argument("--report",type=Path)
-    parser.add_argument("--unstaged",action="store_true")
-    parser.add_argument("--paired",action="store_true",
-                        help="Also run the unchanged screened profile on these exact inputs")
-    parser.add_argument("--overall", action=argparse.BooleanOptionalAction, default=None,
-                        help="Override multi-window Axis and independent Relate-Overall evaluation")
-    profiles=parser.add_mutually_exclusive_group()
-    profiles.add_argument("--profile",type=Path,help="Use a separate offline screened profile")
-    profiles.add_argument("--additions",type=Path,help="Test screened candidates alongside the current book without changing the worker")
+    selection.add_argument(
+        "--full-history-symbols",
+        action="store_true",
+        help="Choose complete series in overlay order",
+    )
+    selection.add_argument(
+        "--basket",
+        type=Path,
+        help="Use the exact ordered symbols from a historical overlay",
+    )
+    parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--nondecreasing-pf",
+        action="store_true",
+        help="Require PF at least as high as the matching parent at each evaluation",
+    )
+    parser.add_argument(
+        "--confirm-end",
+        type=int,
+        choices=(5, 10, 12, 20, 25),
+        default=0,
+        help="Check previous independent End returns under another 5 bp",
+    )
+    parser.add_argument(
+        "--retain-legacy",
+        action="store_true",
+        help="Keep original candidates first, add eligible Real candidates to remaining slots",
+    )
+    parser.add_argument(
+        "--real-dca",
+        action="store_true",
+        help="Paper only, reserve one third of the budget for a Real-qualified add",
+    )
+    parser.add_argument(
+        "--real-core",
+        type=int,
+        metavar="N",
+        help="Core PF on the last N post-Real closed positions per Set",
+    )
+    parser.add_argument(
+        "--stage-report", type=Path, help="Real route forward PF by stage and Set"
+    )
+    parser.add_argument("--unstaged", action="store_true")
+    parser.add_argument(
+        "--paired",
+        action="store_true",
+        help="Also run the unchanged screened profile on these exact inputs",
+    )
+    parser.add_argument(
+        "--overall",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override multi-window Axis and independent Relate-Overall evaluation",
+    )
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--profile", type=Path, help="Use a separate offline screened profile"
+    )
+    profiles.add_argument(
+        "--additions",
+        type=Path,
+        help="Test screened candidates alongside the current book without changing the worker",
+    )
     args = parser.parse_args()
+    if args.nondecreasing_pf and not args.real_core:
+        parser.error("--nondecreasing-pf requires --real-core")
+    if args.confirm_end and not args.real_core:
+        parser.error("--confirm-end requires --real-core")
+    if args.retain_legacy and (not args.real_core or args.block_audit):
+        parser.error("--retain-legacy requires --real-core without --block-audit")
+    if args.real_dca and not args.real_core:
+        parser.error("--real-dca requires --real-core")
+    if args.real_core is not None and (
+        not 4 <= args.real_core <= 60 or args.unstaged or args.compare
+    ):
+        parser.error(
+            "--real-core needs 4..60 closes, enabled stages and one strategy mix"
+        )
+    if args.stage_report and (not args.real_core or args.stage_report == args.report):
+        parser.error("--stage-report needs --real-core and its own file")
+    stage_report = {}
     symbols = None
     if args.basket:
         from x01_match import basket
+
         symbols = basket(args.basket)
         if args.symbols is not None and args.symbols != len(symbols):
             parser.error("--symbols conflicts with the exact basket")
     if args.full_history_symbols:
-        names = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"]["symbols"]
-        symbols = [s for s in names if (args.folder/(s+".npy")).exists() and
-                   np.load(args.folder/(s+".npy"), mmap_mode="r").shape[1] >= args.minutes + 4320]
+        names = json.loads((PULSE / "overlay-bingx-x01.json").read_text())["laneBook"][
+            "symbols"
+        ]
+        symbols = [
+            s
+            for s in names
+            if (args.folder / (s + ".npy")).exists()
+            and np.load(args.folder / (s + ".npy"), mmap_mode="r").shape[1]
+            >= args.minutes + 4320
+        ]
         if len(symbols) < (args.symbols or len(names)):
             raise ValueError("insufficient complete symbols")
-    profile=json.loads(args.profile.read_text()) if args.profile else None
+    profile = json.loads(args.profile.read_text()) if args.profile else None
     if args.additions:
-        profile=json.loads((PULSE/"x01_screen.json").read_text())+json.loads(args.additions.read_text())
+        profile = json.loads((PULSE / "x01_screen.json").read_text()) + json.loads(
+            args.additions.read_text()
+        )
     if args.paired and not args.report:
         parser.error("--paired requires --report")
     report = {} if args.report else None
     if args.paired:
-        baseline={}
-        replay(args.folder,args.minutes,limit=args.symbols,symbols=symbols,report=baseline)
-        report["baseline"]=baseline["configured"]
+        baseline = {}
+        replay(
+            args.folder,
+            args.minutes,
+            limit=args.symbols,
+            symbols=symbols,
+            report=baseline,
+        )
+        report["baseline"] = baseline["configured"]
     replay(
         args.folder,
         args.minutes,
         profile=profile,
         overall=args.overall,
+        real_n=args.real_core,
+        stage_report=stage_report,
+        real_dca=args.real_dca,
+        retain_legacy=args.retain_legacy,
+        confirm_end=args.confirm_end,
+        rising=args.nondecreasing_pf,
         entry_pf=args.entry_pf,
         guard_pf=args.guard_pf,
         compare=args.compare,
@@ -376,7 +660,11 @@ if __name__ == "__main__":
         legacy_block=args.legacy_block,
         previous_block=args.previous_block,
         block_audit=args.block_audit,
-        symbols=symbols, stages={} if args.unstaged else None, report=report,
+        symbols=symbols,
+        stages={} if args.unstaged else None,
+        report=report,
     )
+    if args.stage_report:
+        args.stage_report.write_text(json.dumps(stage_report, indent=2))
     if args.report:
         args.report.write_text(json.dumps(report))
