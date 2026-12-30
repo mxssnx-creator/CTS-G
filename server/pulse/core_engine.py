@@ -113,6 +113,9 @@ class CoreConfig:
     block_enabled: bool = True
     block_auto: bool = False
     block_overall: bool = True
+    block_risk_adjust: bool = False
+    block_local_n: int = 0
+    block_cold_pf: float = 2.
     block_samples: int = 30
     block_counts: Tuple[int,...] = (1,2,3,4,5,6)
     block_window: int = 10
@@ -211,6 +214,9 @@ class CoreConfig:
         c.block_enabled = bool(ov.get("coreBlockEnabled", True))
         c.block_auto = bool(ov.get("coreBlockAuto", False))
         c.block_overall = bool(ov.get("coreBlockOverall", True))
+        c.block_risk_adjust = bool(ov.get("coreBlockRiskAdjust", False))
+        c.block_local_n = num("coreBlockLocalN", c.block_local_n, 0, 60, int)
+        c.block_cold_pf = num("coreBlockColdPf", c.block_cold_pf, 1., 10.)
         c.block_samples = num("coreBlockSamples", c.block_samples, 10, 200, int)
         c.block_counts = tuple(dict.fromkeys(int(n) for n in pick("coreBlockCounts", c.block_counts, range(1, 13))))
         c.block_window = num("coreBlockWindow", c.block_window, 3, 100, int)

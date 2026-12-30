@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 import core_engine as ce
-from block_matrix import BlockMatrix
+from block_matrix import BlockMatrix, supported
 import lane_book
 import screen_book
 import strategy_core as sc
@@ -211,17 +211,27 @@ class LaneRunner:
         try:
             self.stats["error"] = ""
             if self.cfg.block_auto:
-                self.stats.update(blockEvaluations=0, blockPasses=0, blockRecovery=0, blockCounts=[])
-            list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
-            now = int(time.time() * 1000)
-            fetch_s = round(time.time()-t0, 3)
-            # a coin whose candles stopped arriving is left out of this minute
+                self.stats.update(blockHeld=0, blockEvaluations=0, blockPasses=0, blockRecovery=0, blockCounts=[])
             listed = set(self.symbols)
+            list(self._io.map(self._fetch, list(listed | self.extra)))
+            now = int(time.time() * 1000)
+            if self.selected:
+                # A cached symbol from the prior cycle cannot contribute to
+                # a current pooled evaluation. Retry only lagging histories.
+                expected = now // MINUTE * MINUTE - MINUTE
+                stale = [s for s in listed if s not in self.bars or
+                         int(self.bars[s].t[-1]) != expected]
+                if stale and now % MINUTE < 25000 and len(stale) <= self.workers * 4:
+                    list(self._io.map(self._fetch, stale))
+                    now = int(time.time() * 1000)
+                expected = now // MINUTE * MINUTE - MINUTE
+            fetch_s = round(time.time()-t0, 3)
             live = {s: b for s, b in self.bars.items()
-                    if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
+                    if s in listed and len(b) > 600 and
+                    (int(b.t[-1]) == expected if self.selected else now - int(b.t[-1]) <= 3 * MINUTE)}
             if self.selected and len(live) != len(listed):
                 self.last_progress = time.monotonic()
-                self.stats.update(coins=len(live), due=0, tookS=round(time.time()-t0, 1))
+                self.stats.update(coins=len(live), due=0, evaluated=0, computeWorkers=0, tookS=round(time.time()-t0, 1))
                 self._due = []
                 self._ready = True
                 return
@@ -289,6 +299,10 @@ class LaneRunner:
                 self._seen[key] = r["t"]
                 if r["set"].startswith("x:") and lane_book.crowded(up, r["side"], self.breadth_max):
                     crowded += 1
+                    continue
+                if (self.selected and self.books[r["book"]].get("block")
+                        and not supported(self.cfg, r["step"], r.get("nets", ()), r["pf"])):
+                    self.stats["blockHeld"] = self.stats.get("blockHeld", 0) + 1
                     continue
                 due.append(candidate(r, self.cost))
                 if self.selected:

@@ -81,6 +81,37 @@ def affordable_size(contract, px, equity, available, factor, mult, limit, side, 
     return qty, reserve
 
 
+def orders_clear(lots, rows):
+    """Allow entries only when the exchange snapshot covers every open lot."""
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        return False
+    owned = {str(oid) for lot in lots for oid in (lot.sl_oid, lot.tp_oid) if oid}
+    orders = {str(row.get("orderId") or row.get("orderID") or ""): row for row in rows}
+    if len(orders) != len(rows) or not orders.keys() <= owned:
+        return False
+    used = set()
+    for lot in lots:
+        for oid, kind in ((lot.sl_oid, "STOP_MARKET"), (lot.tp_oid, "LIMIT")):
+            if kind == "LIMIT" and not lot.tp:
+                continue  # trailing-only exits still need the exchange stop
+            key = str(oid)
+            row = orders.get(key)
+            if not row or key in used:
+                return False
+            used.add(key)
+            if (row.get("symbol") != lot.symbol or row.get("positionSide") != lot.side
+                    or row.get("side") != ("SELL" if lot.side == "LONG" else "BUY")
+                    or row.get("type") != kind or row.get("status") != "NEW"):
+                return False
+            try:
+                remaining = float(row["origQty"]) - float(row.get("executedQty", 0))
+            except (TypeError, KeyError, ValueError):
+                return False
+            if not math.isclose(remaining, lot.qty, rel_tol=1e-8):
+                return False
+    return True
+
+
 def entry_blocks(engine, armed, clear, equity, available, checked, expected):
     now = time.time()
     gates = {
@@ -127,7 +158,9 @@ def entry_price(cand, reference, ticker, now):
     drift = cand.dir * (px/base - 1) * 10000
     limit = min(10., 2.5 * cand.set.step)
     detail = f"delayMs={now-cand.bar_ms} open={base} quote={px} driftBps={drift:.2f} limit={limit}"
-    return (px if drift <= limit + 1e-8 else 0.), detail
+    # A large move in either direction invalidates the simulated entry.
+    # A cheaper long or dearer short can already be crossing the planned stop.
+    return (px if abs(drift) <= limit + 1e-8 else 0.), detail
 
 
 def watchdog(progress):
@@ -280,9 +313,9 @@ def main():
                 snapshot = reads.submit(account_read, api, '/openApi/swap/v2/user/balance')
                 orders = account_read(api, OPEN_ORDERS)
                 if engine.ok(orders):
-                    owned = {oid for lot in engine.lots.values() for oid in (lot.sl_oid, lot.tp_oid) if oid}
-                    rows = (orders.get('data') or {}).get('orders')
-                    clear = isinstance(rows, list) and all(str(r.get('orderId')) in owned for r in rows)
+                    payload = orders.get('data')
+                    rows = payload.get('orders') if isinstance(payload, dict) else payload
+                    clear = orders_clear(list(engine.lots.values()), rows)
                 result = snapshot.result()
                 if engine.ok(result):
                     bal = result['data']['balance']

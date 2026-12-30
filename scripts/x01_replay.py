@@ -1,7 +1,7 @@
 """Replay the screened profile from an aligned directory of closed 1m numpy candles."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from bisect import bisect_right
 import json
 from pathlib import Path
@@ -11,6 +11,7 @@ import numpy as np
 PULSE = Path(__file__).resolve().parents[1] / "server/pulse"
 sys.path.insert(0, str(PULSE))
 import core_engine
+from block_matrix import keys as block_keys
 import core_lane
 import lane_book
 import strategy_core
@@ -19,6 +20,11 @@ import strategy_core
 def score_entries(entries, tape, end, i, runner):
     ordered = sorted(tape)
     times = [x[0] for x in ordered]
+    # In a long replay live Axis, Relate and Block still see only the live
+    # history horizon. Keep the same close boundary as the per-book PF check.
+    local = defaultdict(list)
+    for x, sid, symbol, _, net, _ in ordered:
+        local[sid, symbol].append((x, net))
     for row in entries:
         t = row["t"]
         if t >= end:
@@ -28,7 +34,11 @@ def score_entries(entries, tape, end, i, runner):
             continue
         score = core_lane.closed_pf(ordered[k - 25 : k], t)
         if score >= runner.entry_pf:
-            yield t, -score, i, row["symbol"], row
+            history = local[row["set"], row["symbol"]]
+            last = bisect_right(history, (t, float("inf")))
+            nets = [v for x, v in history[max(0, last-60):last]
+                    if x > t - runner.days * 86400000]
+            yield t, -score, i, row["symbol"], dict(row, nets=nets)
 
 
 def replay(
@@ -40,6 +50,8 @@ def replay(
     compare=False,
     limit=None,
     legacy_block=False,
+    previous_block=False,
+    block_audit=False,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
@@ -47,6 +59,9 @@ def replay(
     runner.load(cfg, runner.cfg.cost)
     if legacy_block:
         runner.cfg.block_auto = False
+    if previous_block:
+        runner.cfg.block_local_n = 0
+        runner.cfg.block_risk_adjust = False
     if entry_pf is not None:
         runner.entry_pf = max(1.0, entry_pf)
     if guard_pf is not None:
@@ -87,10 +102,35 @@ def replay(
     for name, flags in modes:
         print(name)
         runner.books = [{**book, **flags} for book in runner.books]
-        execute(runner, due, tapes, minutes, end, flags)
+        execute(runner, due, tapes, minutes, end, flags, block_audit=block_audit)
 
 
-def execute(runner, due, tapes, minutes, end, flags):
+def audit_components(matrix, candidate):
+    """Eligible components at entry. Return each overlapping cohort once."""
+    sid = candidate.set.id[len(core_lane.PREFIX):]
+    labels = set()
+    for key in block_keys(sid, candidate.symbol, candidate.dir):
+        for count, mode, _, _, _, ratio in matrix.evaluate(key, candidate.bar_ms):
+            if ratio > 0:
+                labels.update((f"relation/{key[0]}", f"count/{count}",
+                               f"{key[0]}/{count}/{mode}"))
+    return labels
+
+
+def component_stats(closes):
+    equity = Counter()
+    gain, loss = 0., 0.
+    for t, n in closes:
+        equity[t] += n
+        gain += max(n, 0)
+        loss += max(-n, 0)
+    curve = np.cumsum([0.] + [equity[t] for t in sorted(equity)])
+    return dict(n=len(closes), net=round(gain-loss, 6),
+                pf=round(gain/loss, 3) if loss else None,
+                drawdown=round(float(max(np.maximum.accumulate(curve)-curve)), 6))
+
+
+def execute(runner, due, tapes, minutes, end, flags, block_audit=False):
     matrix = (core_lane.BlockMatrix(runner.cfg, [t for t,b in zip(tapes,runner.books) if b.get("block")], runner.days)
               if flags["block"] and runner.cfg.block_auto and runner.cfg.block_enabled else None)
     active, settled, returns = [], [], []
@@ -103,8 +143,12 @@ def execute(runner, due, tapes, minutes, end, flags):
 
     history = []
     tags = {}
+    cohorts = defaultdict(list)
 
     def settle(x, c, w, n):
+        if block_audit and matrix is not None:
+            for label in audit_components(matrix, c):
+                cohorts[label].append((x, n*w))
         history.append((x, c.set.id, c.symbol, n, w, tags[c.symbol, c.set.id]))
         returns.append((n, w))
         closed[c.set.id] += 1
@@ -112,12 +156,17 @@ def execute(runner, due, tapes, minutes, end, flags):
         # A fill at the minute boundary belongs to the minute that just ended.
         hourly[(x - 1) // 3600000] += w * n
 
+    held = Counter()
     for t, negative_pf, i, s, row in due:
         for x, c, w, n in sorted(active, key=lambda a: a[0]):
             if x <= t:
                 settled.append((x, c.set.id, c.symbol, c.dir, n))
                 settle(x, c, w, n)
         active = [a for a in active if a[0] > t]
+        if (flags["block"] and runner.books[i].get("block") and
+                not core_lane.supported(runner.cfg, row["step"], row["nets"], -negative_pf)):
+            held[row["step"]] += 1
+            continue
         c = core_lane.candidate(row, runner.cost)
         if len(active) >= runner.cfg.max_lots:
             continue
@@ -198,6 +247,12 @@ def execute(runner, due, tapes, minutes, end, flags):
         f"{minutes} minutes, {len(due)} eligible, entries by TP {dict(counts)}, {len(returns)} closed"
     )
     print("volume adjustments by TP", dict(adjusted))
+    print("Block holds by TP", dict(held))
+    for step in sorted(counts):
+        v = [n*w for _, sid, _, n, w, _ in history if f"|s{step}|" in sid]
+        loss = -sum(x for x in v if x < 0)
+        print("TP", step, "closes", len(v), "weighted net", round(sum(v), 6),
+              "PF", round(1+sum(v)/loss, 3) if loss else "undefined")
     for extra in (0, 0.0005):
         values = [(n - extra) * w for n, w in returns]
         loss = -sum(v for v in values if v < 0)
@@ -210,6 +265,10 @@ def execute(runner, due, tapes, minutes, end, flags):
 
     if matrix is not None:
         print("Block tests", matrix.stats["evaluations"], "passes", dict(sorted(matrix.passed.items())))
+    if cohorts:
+        print("Overlapping cohorts of closed trades with qualifying Block components")
+        for label in sorted(cohorts):
+            print(label, json.dumps(component_stats(cohorts[label])))
     return history, counts
 
 
@@ -226,6 +285,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
+    parser.add_argument("--previous-block", action="store_true",
+                        help="Use the previous volume-only matrix on the same rolling histories")
+    parser.add_argument("--block-audit", action="store_true",
+                        help="Show overlapping entry cohorts per relation, count and recovery mode")
     args = parser.parse_args()
     replay(
         args.folder,
@@ -235,4 +298,6 @@ if __name__ == "__main__":
         compare=args.compare,
         limit=args.symbols,
         legacy_block=args.legacy_block,
+        previous_block=args.previous_block,
+        block_audit=args.block_audit,
     )

@@ -14,6 +14,40 @@ def keys(sid, symbol, direction):
             ("type", head.rsplit(":", 1)[-1]))
 
 
+def supported(cfg, step, nets, pf):
+    """Check the exact symbol/config/side before allocating a live slot.
+
+    TP5 requires its own observations. Other steps can start on sufficiently
+    strong pooled configuration evidence. Neither can override a losing window.
+    """
+    n = cfg.block_local_n
+    if not (cfg.block_enabled and cfg.block_auto and n):
+        return True
+    if len(nets) < n:
+        return step != 5 and pf >= cfg.block_cold_pf
+    return sum(nets[-n:]) > 1e-12
+
+
+def risk_edge(sample, timestamps=None):
+    """Bound each count by its weaker half and its peak-to-trough loss."""
+    mid = len(sample) // 2
+    increments = sample
+    if timestamps is not None:
+        # Simultaneous closes are one equity event. Do not divide a single
+        # event between the training and confirmation halves.
+        cuts = np.flatnonzero(np.diff(timestamps)) + 1
+        if not len(cuts):
+            return 0.
+        mid = int(cuts[np.argmin(abs(cuts - mid))])
+        increments = np.add.reduceat(sample, np.r_[0, cuts])
+    halves = (sample[:mid], sample[mid:])
+    edge = min(float(part.sum()) / max(float(abs(part).sum()), 1e-12) for part in halves)
+    curve = np.r_[0., increments.cumsum()]
+    drawdown = float((np.maximum.accumulate(curve) - curve).max())
+    net = float(curve[-1])
+    return max(0., edge) * max(0., net) / max(net + drawdown, 1e-12)
+
+
 class BlockMatrix:
     """One immutable cohort. Each count tests a different span of closed results.
 
@@ -77,10 +111,12 @@ class BlockMatrix:
                 ratio = 0.
                 if (mask[-1,j] and len(sample) >= self.cfg.block_samples and gain > loss
                     and gain >= max(1., self.cfg.block_performing)*loss
-                    and sample[:len(sample)//2].sum() > 0 and sample[len(sample)//2:].sum() > 0):
+                    and (self.cfg.block_risk_adjust or
+                         (sample[:len(sample)//2].sum() > 0 and sample[len(sample)//2:].sum() > 0))):
                     # Shrink small samples and cap each independent count's
                     # contribution. Never recover losses by increasing a loser.
-                    edge = (gain-loss)/(gain+loss)
+                    edge = (risk_edge(sample, closed[first:hi][mask[:-1,j]]) if self.cfg.block_risk_adjust
+                            else (gain-loss)/(gain+loss))
                     ratio = self.cfg.block_ratio * min(1., 2*edge) * len(sample)/(len(sample)+self.cfg.block_samples)
                 decisions.append((count,name,len(sample),gain,loss,float(ratio)))
         self.memo[key,at] = tuple(decisions)

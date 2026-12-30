@@ -50,6 +50,14 @@ class Profile(unittest.TestCase):
         self.assertEqual(price(), 0.)  # exceeds five bp
         tick.update(bid_price=.3065)
         self.assertEqual(price(), .3065)
+        tick.update(bid_price=.309)
+        self.assertEqual(price(), 0.)  # apparently favorable short, outside range
+        c.dir = 1
+        c.set.step = 4
+        tick.update(ask_price=.02056)
+        self.assertEqual(price(ref=(60000, .02064)), 0.)  # 38.76 bp cheaper long
+        tick.update(ask_price=.02063)
+        self.assertEqual(price(ref=(60000, .02064)), .02063)
         tick.update(symbol="OTHER")
         self.assertEqual(price(), 0.)
 

@@ -93,7 +93,7 @@ def test_scores():
     lane._io.shutdown()
     t = 400000000
     tape = [(t - i, "k", "A", 1, 0.01, t - 100) for i in range(25)]
-    entries = [{"t": t, "symbol": "A"}]
+    entries = [{"t": t, "symbol": "A", "set": "k"}]
     assert len(list(xr.score_entries(entries, tape, t + 1, 0, r))) == 1
     tape[-1] = (t + 1, "k", "A", 1, 1, t - 100)
     assert not list(xr.score_entries(entries, tape, t + 1, 0, r))

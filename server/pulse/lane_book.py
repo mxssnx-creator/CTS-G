@@ -267,7 +267,7 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]
-                if book.get("axis") or book.get("relate"):
+                if book.get("axis") or book.get("relate") or book.get("block"):
                     out[-1]["nets"] = net[max(0, k - 60):k].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out
