@@ -477,7 +477,8 @@ def lane_entries() -> None:
           sg.held(rows, "i", 2000, 30, 1.0) and not sg.held(rows, "g", 2000, 30, 1.0)
           and not sg.held(rows, "i", 2000 + sg.DAY_MS, 30, 1.0) and not sg.held(rows[:29], "i", 2000, 30, 1.0))
     run.guard_n, run.guard_pf = 30, 1.0
-    bad = [(10 ** 12, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001)] * 30
+    bad = [(10 ** 12 - i * 60_000, "lane|micro-rsi2@1m:follow|s2|L", "A-USDT", 1, -0.001) for i in range(30)]
+    check("lots of one coin closing together count once", run.paused([bad[0]] * 40, 10 ** 12 + 1) == set())
     check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
     check("Long and short screened Sets are guarded apart",
           cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|L") == "screen-long"
@@ -515,7 +516,7 @@ def lane_entries() -> None:
     check("Hourly lane holds while the book's last closes lose", not held and pg.ok("B-USDT", 1, "s", 10))
     gr = cl.LaneRunner(None, lambda *_: None)
     t_now = 10 ** 12
-    bad = [(t_now - 100 + i, "lane|x@1m:fade|s15|L", "A-USDT", 1, -0.01) for i in range(40)]
+    bad = [(t_now - i * 60_000, "lane|x@1m:fade|s15|L", "A-USDT", 1, -0.01) for i in range(40)]
     gr.load({"laneBook": {"enabled": True, "guardSince": 0}}, 0.001)
     held = gr.paused(bad, t_now)
     gr.load({"laneBook": {"enabled": True, "guardSince": t_now}}, 0.001)
@@ -530,7 +531,7 @@ def lane_entries() -> None:
     check("`since` only drops older entries", bool(full) and lane_book.entries(
         bar2, book=dict(lane_book.BOOKS[0], windows=(), min=0), since=cut) == [x for x in full if x["t"] >= cut])
     now = 10 ** 12
-    lost = [(now - 1000, "lane|x", "A", 1, -0.01)] * 30
+    lost = [(now - 1000 - i * 60_000, "lane|x", "A", 1, -0.01) for i in range(30)]
     check("the guard pauses on a losing day and releases after it", r.paused(lost, now) and not r.paused(lost, now + 2 * 86_400_000)
           and not r.paused(lost[:29], now))
 

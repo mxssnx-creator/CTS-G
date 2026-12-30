@@ -224,8 +224,12 @@ class LaneRunner:
         under the guard PF: no new entries until they age out."""
         held = set()
         for group in ("lane", "micro", "screen-long", "screen-short", "top-long", "top-short"):
-            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
-                    and group_of(c[1]) == group]
+            # lots of one coin and side closing in the same minute are one event, not many
+            events: Dict[tuple, List[float]] = {}
+            for c in closes:
+                if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since) and group_of(c[1]) == group:
+                    events.setdefault((c[2], c[3], c[0] // MINUTE), []).append(c[4])
+            nets = [sum(x) / len(x) for x in events.values()]
             if self.guard_n <= 0 or len(nets) < self.guard_n:
                 continue
             nets = nets[-self.guard_n:]
