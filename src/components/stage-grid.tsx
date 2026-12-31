@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourHalfStep, hourRelateMode, relateRun, withRelateRun, HOUR_BLOCK_AUTO, HOUR_PARTIES, HOUR_RELATE_BACK, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockMode, hourOverallOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_PARTIES, HOUR_RELATE_BACK, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -420,11 +420,12 @@ function RaisesEditor({ value, onChange }: { value: Record<string, unknown>; onC
         {relateMode === "set" && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => setRelate({ steps })} />}
         {relateMode === "set" && <NumberField label="Active: first losses not raised" value={Number(relate.active) || 0} min={0} max={12} onChange={(active) => onChange({ relate: { ...relate, active } })} />}
         {relateMode === "overall" && <PickField label="Volumes" value={relate.raise === false ? "paper" : "raise"} options={[["paper", "followed on paper only"], ["raise", "raised"]]} onChange={(pick) => setRelate({ raise: pick === "raise" })} />}
-        {relateMode === "overall" && <ListField label="Active: first losses not raised" value={Array.isArray(relate.active) ? relate.active : [0]} lo={0} hi={12} onChange={(list) => { const active = [...new Set(list.length ? list.map(Math.round) : [0])]; onChange({ relate: withRelateRun({ ...relate, active }, relateRun(relate)) }); }} />}
+        {relateMode === "overall" && <ListField label="Active: first losses not raised" value={Array.isArray(relate.active) ? relate.active : [0]} lo={0} hi={12} onChange={(list) => { const active = [...new Set(list.length ? list.map(Math.round) : [0])]; onChange({ relate: withRelateRun({ ...relate, active }, relateRun(relate), relateLeast(relate)) }); }} />}
         {relateMode === "overall" && <NumberField label="Ratio per loss (0 = back to net positive)" value={typeof relate.ratio === "number" ? relate.ratio : 0} min={0} max={3} step={0.05} onChange={(ratio) => setRelate({ ratio: ratio > 0 ? ratio : "back" })} />}
         {relateMode === "overall" && <NumberField label="At most on top, volumes" value={relate.most ?? 1} min={0.05} max={26} step={0.25} onChange={(most) => setRelate({ most })} />}
         {relateMode === "overall" && <PickField label="Wider stops than the target" value={relate.byStop === true ? "less" : "same"} options={[["same", "same limit"], ["less", "lower limit"]]} onChange={(pick) => setRelate({ byStop: pick === "less" })} />}
         {relateMode === "overall" && <NumberField label="Only after at most so many losses in a row, last 20 (0 = any)" value={relateRun(relate) ?? 0} min={0} max={20} onChange={(n) => onChange({ relate: withRelateRun(relate, n > 0 ? n : undefined) })} />}
+        {relateMode === "overall" && relateRun(relate) !== undefined && <NumberField label="and at least so many (-Active: only Sets with a longer run)" value={relateLeast(relate)} min={0} max={20} onChange={(n) => onChange({ relate: withRelateRun(relate, relateRun(relate), n) })} />}
         {relateMode === "overall" && judge(relate, setRelate, "strong", 20)}
       </div>
     </>
@@ -527,7 +528,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </table>
       </details>
       <PathsEditor value={value} onChange={patch} />
-      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).filter((name) => name !== "flash").map((name) => {
+      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).filter((name) => name !== "flash" && name !== "slow" && name !== "far").map((name) => {
         const groups = (value.groups ?? {}) as Record<string, Record<string, unknown> | undefined>;
         const group = groups[name] ?? {};
         const own = Array.isArray(group.lanes);
@@ -598,11 +599,18 @@ function FlashEditor({ value, onChange }: { value: Record<string, unknown>; onCh
     <div className="space-y-3">
       <p className="text-xs text-muted">Buys when a coin and the market have fallen together within minutes and both turn. Such falls come on a few days a month. Every step and stop is judged on paper; only the ones named here open orders.</p>
       <div className="flex flex-wrap items-end gap-2">
-        <ListField label="TP steps that trade (empty = none)" value={flash.trade} lo={1} hi={100} onChange={(trade) => set({ trade: trade.map(hourHalfStep) })} />
-        <ListField label="TP steps after a three-minute fall only" value={flash.tradeFast} lo={1} hi={100} onChange={(tradeFast) => set({ tradeFast: tradeFast.map(hourHalfStep) })} />
+        <ListField label="TP steps that trade (empty = none)" value={flash.trade} lo={1} hi={10} onChange={(trade) => set({ trade: trade.map(hourHalfStep) })} />
+        <ListField label="TP steps after a three-minute fall only" value={flash.tradeFast} lo={1} hi={10} onChange={(tradeFast) => set({ tradeFast: tradeFast.map(hourHalfStep) })} />
         <ListField label="Stops that trade, %, cost on top" value={flash.tradeStops} lo={0.1} hi={5} onChange={some("tradeStops")} />
         <PickField label="Short orders" value={flash.short ? "trade" : "paper"} options={[["paper", "on paper"], ["trade", "trade"]]} onChange={(pick) => set({ short: pick === "trade" })} />
-        <ListField label="TP steps judged (1.5 = 0.15 %)" value={flash.steps} lo={1} hi={100} onChange={some("steps")} />
+        <PickField label="Turn after an hour's sell-off" value={!flash.slow ? "off" : flash.slow.losing ? "losing" : "always"} options={[["off", "off"], ["losing", "only while the last hour lost"], ["always", "always"]]}
+          onChange={(pick) => set({ slow: pick === "off" ? undefined : { trade: flash.slow?.trade ?? [8, 10], losing: pick === "losing" } })} />
+        {flash.slow && <ListField label="Its TP steps that trade (empty = none)" value={flash.slow.trade} lo={1} hi={10} onChange={(trade) => set({ slow: { trade: trade.map(hourHalfStep), losing: flash.slow!.losing } })} />}
+        <PickField label="TP steps above 10 (1.2 % and more), a group of their own" value={flash.far ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ far: pick === "on" ? { ...HOUR_FAR, trade: HOUR_FAR.steps } : undefined })} />
+        {flash.far && <ListField label="Those steps judged" value={flash.far.steps} lo={11} hi={100} onChange={(steps) => set({ far: { ...flash.far!, steps } })} />}
+        {flash.far && <ListField label="Those that trade (empty = none)" value={flash.far.trade} lo={11} hi={100} onChange={(trade) => set({ far: { ...flash.far!, trade } })} />}
+        {flash.far && <ListField label="Their stops, % (0.4 = 0.40 %)" value={flash.far.stops} lo={0.1} hi={5} onChange={(stops) => set({ far: { ...flash.far!, stops } })} />}
+        <ListField label="TP steps judged (1.5 = 0.15 %)" value={flash.steps} lo={1} hi={10} onChange={some("steps")} />
         <ListField label="Stops judged, %" value={flash.stops} lo={0.1} hi={5} onChange={some("stops")} />
         <label className="text-xs text-muted">Largest stop per TP, up to step (100:4)
           <input key={hourCapsText(value.slMaxByStep)} className={`mt-1 block w-44 ${FIELD}`} defaultValue={hourCapsText(value.slMaxByStep)}
@@ -611,6 +619,7 @@ function FlashEditor({ value, onChange }: { value: Record<string, unknown>; onCh
       </div>
       <div className="flex flex-wrap gap-4 text-xs">
         <label className="flex items-center gap-2"><input type="checkbox" checked={hourOverallOn(value)} onChange={(e) => patch({ overall: e.target.checked })} />Block -Overall (Auto)</label>
+        <NumberField label="Size by target: 0 = every TP the same, 1 = every TP the same money at its target" value={Number(value.byTarget) || 0} min={0} max={1} step={0.25} onChange={(tilt) => patch({ byTarget: tilt > 0 ? tilt : undefined })} />
       </div>
       <RaisesEditor value={value} onChange={patch} />
       <PathsEditor value={value} onChange={patch} />

@@ -116,6 +116,7 @@ def main():
         pt.SYMBOLS[:] = names
         p.halted, p.available, p.equity, p.boot_ts = False, 1e6, 1e6, 0.0
         p.hours.pause = lambda s: time.sleep(s)
+        p.closed = type(p.closed)(p.closed, maxlen=20000)                      # the engine keeps its last 80 closes; a fall of the whole market closes more than that within one step
         p.hours.configure(cfg["hourSets"], pt.cost_as_frac(p.position_cost_pct))
         for frame in p.hours.frames.values():
             frame.pause = p.hours.pause

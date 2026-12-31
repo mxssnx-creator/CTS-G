@@ -1,3 +1,39 @@
+# 10-second book, TP 0.10 - 4.0 % (2026-12-31; demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/ten-second-flash-relate-block-20261231.md`, page: `reports/ten_second_sim_20261231.html`.
+
+**TP steps**
+- [x] TP 0.15, 0.20, 0.25, 0.30 %: trade, PF 1.34 / 1.26 / 1.30 / 1.49 over 24 months, over 1 in both years.
+- [x] TP 0.40 - 1.00 %: trade, PF 1.84 - 2.92.
+- [x] TP 1.2 - 4.0 % (steps 12 - 40): trade, PF 2.39 - 3.23, over 2 in both years; own group, so the small steps did not change by one order.
+- [-] TP 0.10 %: PF 0.86, judged on paper only.
+- [x] Stops at most 4 x TP, the cost on top, nothing wider opens an order.
+
+**Block, Relate, Axis**
+- [x] Block: 1,488 -> 63,820 adds in 24 months at PF 2.75 (before 2.79). Each size and relation judges itself.
+- [x] Relate back to net positive, up to 7 volumes: raised orders PF 2.90.
+- [x] Real judges after Block and Relate at PF 1, Base from 0.8.
+- [-] Relate -Active on runs of 3 - 6 losses: a setting; the small steps got worse with it (TP 0.15 % 1.33 -> 0.97).
+- [x] Axis measured beside Block and Relate in the 24-hour simulation (0.97 - 0.99 against 0.95 without).
+- [x] Other branches searched for a stronger Block: none (best 1.43 on 124 orders, about 1.0 on longer runs).
+
+**24 hours, 100 symbols, every indication**
+- [x] 125,184 Sets, 259 million paper orders, every TP, stop, stage, trailing, Axis, Block, Relate; the page has all of it.
+- [-] Direction, move, active, RSI, PSAR, ADX and the combinations as defaults: PF 0.98 after all stages that day, 0.46 - 0.92 per TP group on four other days; no group over 1 on all five days. Off.
+- [-] Every hour positive: 7 of 24 hours on that day. The 24-month book: 111 of 194 hours (57 %), before 45 of 73 (62 %).
+
+**Losing and neutral hours**
+- [x] 28 new rules x mirror x 7 larger and 10 smaller TP steps, chosen on 2025, read on 2026.
+- [-] None holds in neutral hours (0.71 - 0.98 in 2026). The turn after an hour's sell-off is built and off (2025 0.39, 2026 3.08 behind the stages).
+- [x] Sizes that even the TP steps out (`byTarget` 0.5): positive hours of the small steps 61.6 -> 65.8 %, of all 55.7 -> 57.2 %.
+
+**Engine**
+- [x] Orders of a 10-second candle open coin by coin in turn, largest target first.
+- [x] Replay defect fixed: Block adds due at a quiet candle were left out.
+- [x] Settings page: larger steps, their stops, size by target; a new 10-second frame starts with the shipped settings.
+- [ ] Start on the x02 demo: needs the owner's word.
+- [ ] Fewer, larger positions in a big fall (19 moments ask for more than 1,000 positions each and bring 85 % of the net): the largest open gain.
+
 # CTS-G work checklist (updated 2026-11-15 10:15 UTC)
 
 `[x]` done and verified · `[~]` running or partly done · `[ ]` open · `[-]` measured and not shipped (with the reason).

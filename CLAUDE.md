@@ -2,7 +2,13 @@
 
 ## Standing owner rules (newest first)
 
-- **2026-12-31 (newest, evening), owner: "TP steps 1-3 with step 0.05 (and SL steps from 0.15-0.5 with step 0.05)", "min PF can be from 0.8 (Base, Main), on Real always from 1+", "before stages val doesn't matter .. on stage Real (after Axis,Block,Relate) the positive min PF eval does Matter".**
+- **2026-12-31 (newest, night), owner: "Make TP steps 10-30 completly and fully work", "all TP steps up to 40 .. optimize vol ratios .. to equalize", "find where Block works very effective", "all indications .. 24hours .. 100 symbols on 10 sec".**
+  Record: section 00 of `docs/verification/ten-second-flash-relate-block-20261231.md`, state per request at the top of `docs/CHECKLIST.md`, page `reports/ten_second_sim_20261231.html`. Demo overlays only, nothing was started.
+  **`flash.far`** (TP 1.2 - 4.0 %, stops 0.40 - 1.00): a group of its own that shares no window and no Block / Relate / -Overall procedure with the smaller steps (`hour_book._own`); pooled with them TP 0.15 fell to 0.84. Real asks the same TP and stop, last 10 / 20 / 30 / 50.
+  24 months PF 2.06 -> 2.65, orders 37,128 -> 92,593, Block adds 1,488 -> 63,820 at 2.75, the smaller steps unchanged to the order. **Positive hours 61.6 % of 73 -> 57.2 % of 194.** In-sample; three days bring 65 % of the net (without them 1.67).
+  **`byTarget` 0.5**: size (1 % / TP) ^ 0.5, only a size. **Live** the 10-second orders open coin by coin in turn, largest target first: 19 candles in 24 months bring 85 % of the net and ask for over 1,000 positions in 20 seconds each; at 200 a candle PF 1.86. Do not quote 2.65 as a live figure.
+  **Not again:** 47 indications as plain entries on 10 s - 5 min candles (125,184 Sets; 0 of 3,840 groups over 1 at Base on five days), 28 stress and losing-hour rules (none holds in neutral hours), `flash.slow` (0.39 / 3.08, off), -Active on runs of 3 - 6 and one-vote Block (the small steps got worse).
+- **2026-12-31 (evening), owner: "TP steps 1-3 with step 0.05 (and SL steps from 0.15-0.5 with step 0.05)", "min PF can be from 0.8 (Base, Main), on Real always from 1+", "before stages val doesn't matter .. on stage Real (after Axis,Block,Relate) the positive min PF eval does Matter".**
   Record: section 0 of `docs/verification/ten-second-flash-relate-block-20261231.md`; it replaces the flash settings of the entry below. Demo overlays only, nothing was started.
   **A configuration is judged by what it delivers after the stages, not by its PF before them.** **`"after": true`** (a window of any stage behind Base): it reads each order with its Relate volume and Block adds; both also work on paper while the window is shut.
   Flash: half TP steps (1.5 = 0.15 %), SL 0.15 - 0.50 judged, 0.40 / 0.45 / 0.50 trade, Base 0.8, Real = last 200 of the direction at PF 1 after Block and Relate, Relate per step and Set up to 7 volumes and only while the last 20 hold no run over 2 losses.

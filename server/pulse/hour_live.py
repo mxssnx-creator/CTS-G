@@ -503,7 +503,7 @@ class HourLive:
                 raised[key] = raised.get(key, 0.0) + row.raised * volume * row.volume
         if self.book.agree:                                          # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= self.book.agree * max(1, volume) and (not self.book.agree_lanes or self.book.agreed.get(key))}
-        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf, len(ids) + (0.0 if self.book.agree else raised.get((symbol, side, stop, target, hour), 0.0)))
+        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour if add else -1, self.tf, (len(ids) + (0.0 if self.book.agree else raised.get((symbol, side, stop, target, hour), 0.0))) * self.book.share(target))
                 for (symbol, side, stop, target, hour), ids in sorted(groups.items())]
 
     def add_bundles(self) -> List[Bundle]:
@@ -515,7 +515,7 @@ class HourLive:
             got = groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour, size), [[], []])
             got[0] += [s.id] * row.volume
             got[1].append(much * row.volume)
-        return out + [Bundle(bundle_id(side, stop, hour, size, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour, self.tf, math.fsum(volume))
+        return out + [Bundle(bundle_id(side, stop, hour, size, self.tf, target, self.book.own_hours(stop, target)), symbol, side, stop, self.book.held(stop, target), hour, tuple(ids), self.book.hour, self.tf, math.fsum(volume) * self.book.share(target))
                       for (symbol, side, stop, target, hour, size), (ids, volume) in sorted(groups.items())]
 
     # ---- what the trader reads ------------------------------------------------------------------------------------------------------
@@ -523,6 +523,20 @@ class HourLive:
         with self._lock:
             mine = [b for key, b in self.due.items() if key not in self.taken and now - (max(b.hour, b.at) + 1) * self.sec <= self.fresh]
         return mine + [b for f in self.frames.values() for b in f.candidates(now)]
+
+    def turns(self) -> Dict[Tuple[str, str], int]:
+        """Ten-second frames: whose turn an order of the newest candle is, 0 first: every coin's largest target, then every coin's next. A fall of the whole market can bring more orders than a venue takes
+        within their 20 seconds; opened coin by coin, the last coins got none."""
+        out: Dict[Tuple[str, str], int] = {}
+        for f in self.frames.values():
+            if f.tf < 0:
+                with f._lock:
+                    due = list(f.due.values())
+                seen: Dict[str, int] = {}
+                for b in sorted(due, key=lambda b: (-parse(b.set_id).target, b.stop, b.set_id)):
+                    out[b.symbol, b.set_id] = seen.get(b.symbol, 0)
+                    seen[b.symbol] = out[b.symbol, b.set_id] + 1
+        return out
 
     def take(self, symbol: str, set_id: str) -> None:
         self.frame(set_id).taken.add((symbol, set_id))
@@ -533,8 +547,9 @@ class HourLive:
 
     def volume_of(self, symbol: str, set_id: str) -> float:
         """The volumes of one order this position opens with: one for each of its orders, and what Relate adds."""
-        b = self.frame(set_id).due.get((symbol, set_id))
-        return max(0.05 if b.at >= 0 else 1.0, float(b.volume or len(b.sets))) if b else 1.0      # an Auto size may be made with a part of a volume
+        frame = self.frame(set_id)
+        b = frame.due.get((symbol, set_id))
+        return max(0.05 if b.at >= 0 or frame.book.tilt else 1.0, float(b.volume or len(b.sets))) if b else 1.0      # an Auto size may be made with a part of a volume
 
     def too_late(self, symbol: str, set_id: str, price: float) -> bool:
         """Whether the price already sits more than half the target worse than the close the replay entered at: the order waits, as long as its entry window lasts, instead of running after it."""

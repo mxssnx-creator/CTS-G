@@ -1110,12 +1110,14 @@
     "frames": [
       {
         "tf": "10s",
-        "flash": {"steps": [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], "stops": [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], "trade": [3, 4, 5, 6, 8, 10], "tradeFast": [1.5, 2, 2.5], "tradeStops": [0.4, 0.45, 0.5], "short": false},
+        "flash": {"steps": [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], "stops": [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], "trade": [3, 4, 5, 6, 8, 10], "tradeFast": [1.5, 2, 2.5], "tradeStops": [0.4, 0.45, 0.5], "short": false, "far": {"steps": [12, 15, 18, 20, 25, 30, 35, 40], "stops": [0.4, 0.5, 0.75, 1]}},
         "slMaxByStep": [[100, 4]],
         "block": {"auto": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "last": 10, "atLeast": 1.5, "ask": "strong", "votes": 4}, "sizes": [0.25, 0.5, 0.75, 1], "ratio": "stop"},
         "relate": {"relations": ["step", "set"], "active": [0], "runs": [[0, 2]], "ratio": "back", "most": 6, "byStop": true, "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 1},
         "overall": true,
-        "lanes": [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}, {"n": 20, "below": 1.0, "by": "all"}], [{"n": 200, "atLeast": 1.0, "by": "side", "after": true}]]
+        "lanes": [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}, {"n": 20, "below": 1.0, "by": "all"}], [{"n": 200, "atLeast": 1.0, "by": "side", "after": true}]],
+        "groups": {"far": {"lanes": [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}], [{"n": 10, "atLeast": 1.0, "by": "exit+side", "after": true}]], "paths": [[[{"n": 30, "atLeast": 0.8, "by": "exit+side"}], [{"n": 10, "atLeast": 1.0, "by": "exit+side", "after": true}]], [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}], [{"n": 20, "atLeast": 1.0, "by": "exit+side", "after": true}]], [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}], [{"n": 30, "atLeast": 1.0, "by": "exit+side", "after": true}]], [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}], [{"n": 50, "atLeast": 1.0, "by": "exit+side", "after": true}]]]}},
+        "byTarget": 0.5
       },
       {
         "tf": 1,

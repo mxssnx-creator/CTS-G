@@ -6,7 +6,79 @@ No engine was started. Only the demo overlays (`bingx-x02`, `bybit-x02`) got new
 
 PF = gains over losses of the closed orders after costs (0.12 %). TP and SL are the named distance plus the cost once.
 
-**Section 0 is the state that ships. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
+**Sections 00 and 0 are the state that ships. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
+
+## 00. TP 1.2 - 4.0 %, sizes that even the steps out, all indications over 24 hours (newest, shipped)
+
+Owner: "Make TP steps 10-30 completly and fully work too", "all TP steps up to 40 .. optimize vol ratios for indications and configs to equalize", "find where Block strategy works very effective", "create new indications .. which perform on loosing and
+neutral hours", "intense trade sim .. 24hours .. 100 symbols on 10 sec". Demo overlays only (`bingx-x02`, `bybit-x02`); nothing was started. Page with charts: `reports/ten_second_sim_20261231.html`.
+
+**What ships on top of section 0** (which stays as it is, order for order):
+
+- **`flash.far`**: TP 1.2, 1.5, 1.8, 2.0, 2.5, 3.0, 3.5, 4.0 % with stops 0.40, 0.50, 0.75, 1.00 %, the same entry, at most four hours. A group of its own (`far`): it shares no window and no Block, Relate or -Overall procedure with the smaller steps.
+  Pooled with them, TP 0.15 % fell to 0.84. Base: last 30 of the same TP and stop at 0.8. Real: the same TP and stop, last 10, 20, 30 and 50 at PF 1 after Block and Relate, four windows side by side, each an order of its own.
+- **`byTarget` 0.5**: an order's size is (1 % / its TP) to this power: TP 0.20 % 2.2 times, TP 4 % half the usual size, raises and adds with it. A size only: orders and windows are the same with and without it.
+- **Live: the 10-second orders open coin by coin in turn, the largest target first** (`HourLive.turns`).
+
+**Before and after, the engine itself, 188 coins, 24 months:**
+
+| | before (section 0) | now |
+|---|---|---|
+| PF (2025 / 2026) | 2.06 (2.44 / 1.71) | **2.65 (2.82 / 2.48)** |
+| orders | 37,128 | **92,593** |
+| Block adds, their PF | 1,488, 2.79 | **63,820, 2.75** |
+| orders Relate raised, their PF at one volume | 21,424, 1.95 | 41,039, 2.90 |
+| positive hours | **61.6 % of 73** (45) | 57.2 % of 194 (**111**) |
+| positive days | 57.6 % of 59 | 55.1 % of 78 |
+| net / drawdown | 8.4 | 12.0 |
+
+| TP % | orders | PF | 2025 | 2026 | positive hours |
+|---|---|---|---|---|---|
+| 0.15 - 1.00 | 37,128 | as in section 0 | | | |
+| 1.20 | 8,745 | 2.74 | 3.04 | 2.45 | 56 % |
+| 1.50 | 8,570 | 3.08 | 4.04 | 2.27 | 53 % |
+| 1.80 | 7,480 | 3.23 | 3.47 | 2.94 | 50 % |
+| 2.00 | 6,144 | 2.39 | 2.36 | 2.41 | 47 % |
+| 2.50 | 6,599 | 3.15 | 2.84 | 3.52 | 48 % |
+| 3.00 | 6,781 | 3.02 | 2.88 | 3.18 | 48 % |
+| 3.50 | 5,419 | 2.72 | 2.54 | 2.94 | 41 % |
+| 4.00 | 5,727 | 2.42 | 2.50 | 2.36 | 48 % |
+
+**Read with it.**
+- Chosen on the 24 months it is shown on. **The three best days bring 65 % of the net; without them PF 1.67** (TP 3.5 1.15, TP 4.0 1.09).
+- **The share of positive hours went down**, 61.6 -> 57.2 %: the larger targets win less often. In the 73 hours that had orders before it is 54.8 % now. There are 111 positive hours instead of 45.
+- **A venue cannot take the big moments whole.** 19 candles in 24 months bring 85 % of the net, and each asks for more than 1,000 positions within 20 seconds (the largest 3,470; before 2,286). With 200 positions a candle: coin by coin PF 1.77 and 20 % of the
+  net; in turn, largest target first 1.86 and 27 % (100: 1.58 -> 1.75, 400: 2.07 -> 2.25; better in both years at each). Smallest target first 1.41, largest volume first 1.50. **Expect about that live, not 2.65.**
+
+**Sizes tried** (the final orders; PF / positive hours / positive days): no tilt 2.73 / 55.7 / 53.8 %, 0.25 2.70 / 57.2 / 53.8, **0.5 2.65 / 57.2 / 55.1**, 0.75 2.57 / 57.2 / 56.4, 1.0 2.46 / 58.2 / 56.4. The small steps alone: 61.6 -> 65.8 % of the hours. On a
+sister configuration also: by stop 53.4 % hours; one volume per signal PF 2.23; smaller the more coins fall at once PF 1.24 - 1.69 (the big falls are the good ones); no raises 1.88.
+
+**Variants tried and not shipped** (PF, positive hours, engine): four Real windows for the small steps too, -Active on runs of 3 - 6, Block with one vote 2.56, 57.5 % (TP 0.15 1.10, TP 0.25 2026 0.93); the same with one Real window 2.66, 56.0 % (TP 0.15 0.97);
+only Block with one vote 2.61, 55.4 %. More than twice as many adds in each, at a lower PF, and the small steps got worse.
+
+**Block in the other branches** (303 remote branches, documents and results): none is stronger. `Stable-03#` 1.425 on 124 orders, then 1.127 / 0.971 / 1.041 on longer runs, Block alone 0.79; Block rounds 0.648 -> 0.750; "Reversion Block only" 1.144 / 1.331
+raised no entry later. Here the adds went from 1,488 to 63,820 at the same PF, because an order with a larger target has room for them.
+
+**24 hours, 100 coins, 10-second candles, every indication** (`scripts/ten_second_grid.py`; to 2026-12-31 19:50 UTC): 47 variants (direction, move, active, channel, turn, RSI, PSAR, ADX and their combinations, Bollinger, EMA, MACD, Supertrend, burst, pin, sweep,
+engulfing) x candles of 10 s, 30 s, 1 and 5 minutes x long, short x with, against x 16 TP steps with up to 12 stops and 16 trailing exits = 125,184 Sets, 259 million paper orders. `--check` reads Sets again in plain Python: 0 of 24 differ.
+
+| | paper | Base | Main | Real | Axis prev | Block | Relate | -Active | Block + Relate | all three |
+|---|---|---|---|---|---|---|---|---|---|---|
+| PF | 0.65 | 0.79 | 0.88 | 0.95 | 0.99 | 0.97 | 0.96 | 0.97 | 0.98 | 0.99 |
+
+- After Real with Block and Relate, TP 0.80 - 2.50 % read 1.02 - 1.16 that day, 0.10 - 0.60 % 0.36 - 0.93; 7 of 24 hours positive.
+- **It does not hold on other days.** 12-29, 12-27, 12-24, 12-20: every TP step under 1 (0.21 - 0.98). Of 3,840 groups (indication x candle x direction x exit band) **none has a Base PF over 1 on all five days**. These indications stay off.
+
+**New indications for neutral and losing hours** (28 rules x mirror, TP 0.1 - 4.0 %, 1.6 million events, chosen on 2025, read on 2026): in neutral hours (99.6 % of the time) the rules over 1 in both halves of 2025 read 0.71 - 0.98 in 2026, except the flash entry itself.
+With the majors down only 1 - 2 %: 468 signals on 193 days, 1.12 / 0.97 at TP 2 %. The turn after an hour's sell-off in losing hours (`flash.slow`) reads 1.97 / 2.55 raw but on 22 days, and 0.39 / 3.08 behind the stages: built, a setting, **off**.
+
+**Live = replay** (`hour_live_sim.py --tf=-10`, the shipped steps and stops behind an open gate, 17 coins): 536 of 536 positions, up to 269 at once, every one with its own working stop, 0 control faults, 23 exits at a slightly better or worse fill (at most
+0.13 %). The tool had looked at the engine's last 80 closes only; it keeps all of them now.
+
+**Defect fixed (replay only):** `flash_replay.py` left out Block adds due at a quiet candle. **Checks:** `the-larger-steps-reach-nothing-of-the-smaller-ones`, `a-slow-sell-off-is-bought-only-while-the-falls-lose`, `a-size-by-target-is-only-a-size`,
+`the-ten-second-replay-steps-only-the-busy-hours-and-loses-nothing`, `ten-second-orders-open-coin-by-coin`; 13 planted faults, all caught. The hourly books of x01 and x02 give the same bits as before.
+
+**Do not build again:** the 47 indications as plain 10-second to 5-minute entries, the 28 rules above, Block sizes over one stop distance (2.42 -> 2.30), one Real window for all large steps (2.43), sizes that shrink with the number of coins.
 
 ## 0. TP 0.10 - 0.30 % in 0.05 steps, Real judged after Block and Relate (shipped)
 

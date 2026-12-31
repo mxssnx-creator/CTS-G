@@ -3936,7 +3936,25 @@
             0.45,
             0.5
           ],
-          "short": false
+          "short": false,
+          "far": {
+            "steps": [
+              12,
+              15,
+              18,
+              20,
+              25,
+              30,
+              35,
+              40
+            ],
+            "stops": [
+              0.4,
+              0.5,
+              0.75,
+              1
+            ]
+          }
         },
         "slMaxByStep": [
           [
@@ -4011,7 +4029,99 @@
           "atLeast": 1.0,
           "ask": "weak",
           "votes": 1
-        }
+        },
+        "groups": {
+          "far": {
+            "lanes": [
+              [
+                {
+                  "n": 30,
+                  "atLeast": 0.8,
+                  "by": "exit+side"
+                }
+              ],
+              [
+                {
+                  "n": 10,
+                  "atLeast": 1.0,
+                  "by": "exit+side",
+                  "after": true
+                }
+              ]
+            ],
+            "paths": [
+              [
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 0.8,
+                    "by": "exit+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 10,
+                    "atLeast": 1.0,
+                    "by": "exit+side",
+                    "after": true
+                  }
+                ]
+              ],
+              [
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 0.8,
+                    "by": "exit+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 20,
+                    "atLeast": 1.0,
+                    "by": "exit+side",
+                    "after": true
+                  }
+                ]
+              ],
+              [
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 0.8,
+                    "by": "exit+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 1.0,
+                    "by": "exit+side",
+                    "after": true
+                  }
+                ]
+              ],
+              [
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 0.8,
+                    "by": "exit+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 50,
+                    "atLeast": 1.0,
+                    "by": "exit+side",
+                    "after": true
+                  }
+                ]
+              ]
+            ]
+          }
+        },
+        "byTarget": 0.5
       },
       {
         "tf": 1,

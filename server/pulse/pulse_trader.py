@@ -7603,14 +7603,17 @@ class Pulse:
         return not int(cov.get("product") or 0) and isinstance(raw, dict) and raw.get("enabled") is True
 
     def hour_candidates(self, now: Optional[float] = None) -> Dict[str, Tuple[float, str, int, str, str]]:
-        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets, the largest first."""
+        """The Exec orders of the hour that just completed (hour_live), one per symbol, direction and stop distance with the volume of all its Sets, the largest first; before them those of
+        the ten-second candle, which wait 20 seconds only, coin by coin in turn (HourLive.turns)."""
         now = time.time() if now is None else now
         hours = getattr(self, "hours", None)
         out = {}
-        for b in hours.candidates(now) if hours is not None and self.sets.enabled else ():
+        due = hours.candidates(now) if hours is not None and self.sets.enabled else ()
+        turns = hours.turns() if due and any(b.tf < 0 for b in due) else {}
+        for b in due:
             side = "LONG" if b.side > 0 else "SHORT"
             if b.symbol in SYMBOLS and not self.occupying(b.symbol, side, "hour", b.set_id) and not self.entry_slot_rests(b.symbol, side, now, b.set_id):
-                out[self.position_key(b.symbol, side, b.set_id)] = (1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{hour_live.hb.label(b.tf)} {len(b.sets)} volumes", b.set_id)
+                out[self.position_key(b.symbol, side, b.set_id)] = (1000.0 - turns[b.symbol, b.set_id] if (b.symbol, b.set_id) in turns else 1.0 + len(b.sets) / 1000, b.symbol, b.side, f"set:hour:{hour_live.hb.label(b.tf)} {len(b.sets)} volumes", b.set_id)
         return out
 
     def _hour_fetch(self, batch):

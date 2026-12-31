@@ -109,11 +109,11 @@ class Tape:
         return out
 
 
-def busy(tapes, a, b, least):
-    """The candles at which the majors' median move over one of the flash windows, now or up to three minutes ago, reaches `least`."""
+def busy(tapes, a, b, slow=False):
+    """The candles at which the majors' median move over one of the flash windows (`slow`: the hour's too), now or up to three minutes ago, is as large as its signal asks for."""
     logs = np.stack([np.log(tapes[s].read(a, b)[:, 3]) for s in hb.FLASH_MAJORS if s in tapes])
     hot = np.zeros(b - a, bool)
-    for k in {row[1] for row in hb.FLASH}:
+    for k, least in {**{row[1]: hb.FLASH_MARKET * 0.999 for row in hb.FLASH}, **({row[1]: hb.SLOW_MARKET * 0.999 for row in hb.SLOW} if slow else {})}.items():
         moved = np.full(logs.shape, np.nan)
         moved[:, k:] = logs[:, k:] - logs[:, :-k]
         with warnings.catch_warnings():
@@ -129,11 +129,11 @@ def busy(tapes, a, b, least):
 def run(folder, months, config, symbols=None, log=print, book=None):
     names = symbols or sorted({f.split("-")[0] + "-USDT" for f in os.listdir(folder) if f.endswith(".npy")})
     tapes = {s: t for s in names for t in (Tape(folder, s, months),) if t.parts}
-    first, end = span(months[0])[0], sum(span(months[-1]))
-    least = hb.FLASH_MARKET * 0.999
-    hot = np.concatenate([busy(tapes, max(first, a - 200), min(end, a + 200000), least) for a in range(first, end, 200000)])
-    hot = np.unique(hot[hot >= first + BEFORE])
     book = book or hb.HourBook({**config, "tf": "10s", "enabled": True}, 0.0012)
+    slow = any(s.signal == hb.SLOW_AT for s in book.sets)
+    first, end = span(months[0])[0], sum(span(months[-1]))
+    hot = np.concatenate([busy(tapes, max(first, a - 200), min(end, a + 200000), slow) for a in range(first, end, 200000)])
+    hot = np.unique(hot[hot >= first + BEFORE])
     closed, opened, k, t = [], [], 0, time.time()
     while k < len(hot):
         a = int(hot[k])
@@ -154,7 +154,7 @@ def run(folder, months, config, symbols=None, log=print, book=None):
             who = lists if at <= last else [s for s in lists if book.holds(s)]
             if not who:
                 break
-            new, done = book.step(at, {s: (r[0], r[1], r[2], r[3], r[4] / r[3]) for s in who for r in (lists[s][at - a],) if r[3] == r[3]}, None if at in hotter else set())
+            new, done = book.step(at, {s: (r[0], r[1], r[2], r[3], r[4] / r[3]) for s in who for r in (lists[s][at - a],) if r[3] == r[3]}, None if at in hotter else {s for s in who if book.holds(s)})      # an order that is open may still get its Block adds; there is no signal outside the busy candles
             opened += new
             closed += done
         for s in list(book.bars):
@@ -170,8 +170,9 @@ def pf(nets):
 
 def figures(book, closed, executed):
     rows = [r for r in closed if r.volume or not executed]
-    size = lambda r: r.volume * (1 + r.raised) if executed else 1.0
-    adds = lambda r: [x * much * r.volume for _, _, x, much in r.sizes if much] if executed else []      # the Block sizes that were made
+    share = lambda r: book.share(book.sets[r.set_i].target)
+    size = lambda r: r.volume * (1 + r.raised) * share(r) if executed else 1.0
+    adds = lambda r: [x * much * r.volume * share(r) for _, _, x, much in r.sizes if much] if executed else []      # the Block sizes that were made
     whole = lambda r: r.net * size(r) + sum(adds(r))
     hours, days, entry = {}, {}, {}
     for r in rows:
