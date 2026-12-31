@@ -153,7 +153,7 @@
     "exitBeBuffer": 0.04,
     "exitBestOf": true,
     "exitDeactN": 25,
-    "exitEnabled": true,
+    "exitEnabled": false,
     "exitIgnoreTp": true,
     "exitLockOn": true,
     "exitLockPct": 0.15,
