@@ -1,0 +1,775 @@
+{
+  "source": "https://api.gateio.ws/api/v4/futures/usdt/candlesticks",
+  "barSeconds": 10,
+  "start": 1798639200,
+  "end": 1798725600,
+  "files": {
+    "AAVE-USDT.json": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+    "ADA-USDT.json": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+    "AVAX-USDT.json": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+    "BCH-USDT.json": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+    "BNB-USDT.json": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+    "BTC-USDT.json": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+    "DOGE-USDT.json": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+    "DOT-USDT.json": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+    "ETH-USDT.json": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+    "LINK-USDT.json": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+    "LTC-USDT.json": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+    "NEAR-USDT.json": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+    "SOL-USDT.json": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+    "SUI-USDT.json": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+    "XRP-USDT.json": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+  },
+  "runs": {
+    "recent-legacy-matched": {
+      "start_utc": 1798653600.0,
+      "end_utc": 1798725600.0,
+      "data_coverage": {
+        "prehistory_hours": 4.0,
+        "common_last_open": 1798725590,
+        "common_last_close": 1798725600,
+        "complete_hour_end": 1798725600.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "ao_axisrev_n5_t1~cfgfe33e83f864314e2",
+          "failed_breakout~cfg3d882da30acc9fb5",
+          "micro_compression_break~cfgd5e75aff38eecd80",
+          "micro_impulse_retest~cfgf81c5a7f14b7e836"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "bb6952341fa8d471027ab689ca909bc32865ed1efed2e66ba3deff2cb17eabdb",
+        "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+      },
+      "record": "../recent-legacy-matched.json.gz"
+    },
+    "recent-masked-matched": {
+      "start_utc": 1798653600.0,
+      "end_utc": 1798725600.0,
+      "data_coverage": {
+        "prehistory_hours": 4.0,
+        "common_last_open": 1798725590,
+        "common_last_close": 1798725600,
+        "complete_hour_end": 1798725600.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "ao_axisrev_n5_t1~cfgfe33e83f864314e2",
+          "failed_breakout~cfg3d882da30acc9fb5",
+          "micro_compression_break~cfgd5e75aff38eecd80",
+          "micro_impulse_retest~cfgf81c5a7f14b7e836"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "bb6952341fa8d471027ab689ca909bc32865ed1efed2e66ba3deff2cb17eabdb",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../recent-masked-matched.json.gz"
+    },
+    "recent-end-matched": {
+      "start_utc": 1798653600.0,
+      "end_utc": 1798725600.0,
+      "data_coverage": {
+        "prehistory_hours": 4.0,
+        "common_last_open": 1798725590,
+        "common_last_close": 1798725600,
+        "complete_hour_end": 1798725600.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 1,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "ao_axisrev_n5_t1~cfgfe33e83f864314e2",
+          "failed_breakout~cfg3d882da30acc9fb5",
+          "micro_compression_break~cfgd5e75aff38eecd80",
+          "micro_impulse_retest~cfgf81c5a7f14b7e836"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "bb6952341fa8d471027ab689ca909bc32865ed1efed2e66ba3deff2cb17eabdb",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../recent-end-matched.json.gz"
+    },
+    "axis-selected-control": {
+      "start_utc": 1798653600.0,
+      "end_utc": 1798725600.0,
+      "data_coverage": {
+        "prehistory_hours": 4.0,
+        "common_last_open": 1798725590,
+        "common_last_close": 1798725600,
+        "complete_hour_end": 1798725600.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "ao_axisrev_n5_t1~cfgfe33e83f864314e2",
+          "failed_breakout~cfg3d882da30acc9fb5",
+          "micro_compression_break~cfgd5e75aff38eecd80",
+          "micro_impulse_retest~cfgf81c5a7f14b7e836"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "bb6952341fa8d471027ab689ca909bc32865ed1efed2e66ba3deff2cb17eabdb",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../axis-selected-control.json.gz"
+    },
+    "axis-selected": {
+      "start_utc": 1798653600.0,
+      "end_utc": 1798725600.0,
+      "data_coverage": {
+        "prehistory_hours": 4.0,
+        "common_last_open": 1798725590,
+        "common_last_close": 1798725600,
+        "complete_hour_end": 1798725600.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "ao_axisrev_n5_t1~cfgfe33e83f864314e2",
+          "failed_breakout~cfg3d882da30acc9fb5",
+          "micro_compression_break~cfgd5e75aff38eecd80",
+          "micro_impulse_retest~cfgf81c5a7f14b7e836"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "overlay settings",
+      "replayFingerprint": {
+        "settings": "bb6952341fa8d471027ab689ca909bc32865ed1efed2e66ba3deff2cb17eabdb",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../axis-selected.json.gz"
+    }
+  }
+}

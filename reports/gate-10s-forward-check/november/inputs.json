@@ -1,0 +1,638 @@
+{
+  "source": "https://gateio-public-data.s3.amazonaws.com/futures_usdt",
+  "barSeconds": 10,
+  "start": 1793491200,
+  "end": 1795219200,
+  "symbols": {
+    "BTC-USDT": {
+      "observedCandles": 171946,
+      "zeroTradeCandles": 854,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202611/BTC_USDT-202611.csv.gz",
+          "sha256": "4313a25428e43e388d33b693613143fcdf8a9d2eeca3ffa428b05198683045cc"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202611/BTC_USDT-202611.csv.gz",
+          "sha256": "066a9f224048b4e987997336897c4d1872c518053a2b6c83f0218cd90726bafc"
+        }
+      ]
+    },
+    "NEAR-USDT": {
+      "observedCandles": 169784,
+      "zeroTradeCandles": 3016,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202611/NEAR_USDT-202611.csv.gz",
+          "sha256": "a174d4139bebdc3dfde6602b33957a22a29cc58fd951bc124d07c34f3ae57734"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202611/NEAR_USDT-202611.csv.gz",
+          "sha256": "98325101cd42a85020660e94fe0a1469fbbad7fed070924db87935faefc0f011"
+        }
+      ]
+    }
+  },
+  "files": {
+    "BTC-USDT.json": "f7968f8079fcea8135892e9fa286aa772c100d5984c0c33d641bf9d58a0b5cdd",
+    "NEAR-USDT.json": "7273edde76dc173e630cdd2ba1e0389d78b74bd91fe56daf4f429d8065140936"
+  },
+  "runs": {
+    "november-ratio-masked": {
+      "start_utc": 1794355200.0,
+      "end_utc": 1795219200.0,
+      "data_coverage": {
+        "prehistory_hours": 240.0,
+        "common_last_open": 1795219190,
+        "common_last_close": 1795219200,
+        "complete_hour_end": 1795219200.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {},
+        "sl_price_floor_by_step": {},
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "failed_breakout~cfgb07be93eb32e4e00",
+          "micro_compression_break~cfg58356d0fcf3512b5",
+          "micro_impulse_retest~cfg5ebaefa687136e24"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "f3712a247dab9f9026fe864873445de9d98881f25bd0a3a1fb645dc23a3d016a",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../november-ratio-masked.json.gz"
+    },
+    "november-candidates-ordinary": {
+      "start_utc": 1794355200.0,
+      "end_utc": 1795219200.0,
+      "data_coverage": {
+        "prehistory_hours": 240.0,
+        "common_last_open": 1795219190,
+        "common_last_close": 1795219200,
+        "complete_hour_end": 1795219200.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "failed_breakout~cfg9e442a79490b4927",
+          "mean_stretch_revert~cfg59c229d28ba62430"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "8b2b2b333442c6ee3fd8b6d63b176ab411646b01acd65529c88c8a09ce571801",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../november-candidates-ordinary.json.gz"
+    },
+    "november-candidates-end": {
+      "start_utc": 1794355200.0,
+      "end_utc": 1795219200.0,
+      "data_coverage": {
+        "prehistory_hours": 240.0,
+        "common_last_open": 1795219190,
+        "common_last_close": 1795219200,
+        "complete_hour_end": 1795219200.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 1,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "failed_breakout~cfg9e442a79490b4927",
+          "mean_stretch_revert~cfg59c229d28ba62430"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "8b2b2b333442c6ee3fd8b6d63b176ab411646b01acd65529c88c8a09ce571801",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../november-candidates-end.json.gz"
+    },
+    "november-compression-tp4": {
+      "start_utc": 1794355200.0,
+      "end_utc": 1795219200.0,
+      "data_coverage": {
+        "prehistory_hours": 240.0,
+        "common_last_open": 1795219190,
+        "common_last_close": 1795219200,
+        "complete_hour_end": 1795219200.0,
+        "partial_tail_seconds": 0.0
+      },
+      "config": {
+        "honor_tp_trail": false,
+        "exit_sets": false,
+        "time_bars": 360,
+        "scratch_bars": 1000000000,
+        "scratch_min_pct": 0.16,
+        "exec_end_max_volume_units": 0,
+        "base_min_pf_by_step": {
+          "1": 0.9,
+          "2": 0.9,
+          "3": 0.86,
+          "4": 0.9
+        },
+        "sl_ratios_by_step": {},
+        "sl_max_by_step": {
+          "1": 1.25,
+          "2": 1.25,
+          "3": 1.5,
+          "4": 2.0
+        },
+        "sl_price_floor_by_step": {
+          "1": 0.1,
+          "2": 0.1,
+          "3": 0.1,
+          "4": 0.1
+        },
+        "mirrored_position_cap": 0,
+        "paper_only_packs": [],
+        "cost_pct": 0.15,
+        "taker_fee_rate": 0.00075,
+        "extra_indicators": [
+          "micro_compression_break~cfg6c93b4350bb4788b"
+        ]
+      },
+      "stage_last_n": {
+        "enabled": true,
+        "base": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            20,
+            30
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            3,
+            4,
+            6
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ],
+          "long": [
+            2,
+            3,
+            4
+          ]
+        },
+        "exec": {
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "shortNegative": [],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ],
+          "longModes": [
+            "none"
+          ]
+        }
+      },
+      "validation_scope": "Base only; executable_pct is the full Base/Main/Real/Exec grid",
+      "execution_axis": "off (parent control)",
+      "replayFingerprint": {
+        "settings": "a51129b007fca0bfc280c7dda6196d083444d0cec1fe949a76eecccb2fad8877",
+        "simulator": "b3e727fdff45918d15ccb72b39a252578ecbd610a08f9924a81e4f9df536d100"
+      },
+      "record": "../november-compression-tp4.json.gz"
+    }
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "stratGeneral": false,
+  "stratIndications": false,
+  "stratShortRange": false,
+  "stratTrend": false,
+  "stratReversion": false,
+  "stratFlow": false,
+  "stratMulti": false,
+  "stratBreakout": false,
+  "stratSignals": false,
+  "extraIndicators": [],
+  "indicationConfigs": [
+    {
+      "label": "Micro compression breakout",
+      "names": [
+        "micro_compression_break"
+      ],
+      "stepMin": 1,
+      "stepMax": 4,
+      "types": [
+        "base"
+      ],
+      "slRatios": [
+        1.25
+      ],
+      "holdMinutes": 4
+    },
+    {
+      "label": "Micro impulse retest",
+      "names": [
+        "micro_impulse_retest"
+      ],
+      "stepMin": 1,
+      "stepMax": 4,
+      "types": [
+        "base"
+      ],
+      "slRatios": [
+        1.25
+      ],
+      "holdMinutes": 4
+    },
+    {
+      "label": "Failed breakout reversal",
+      "names": [
+        "failed_breakout"
+      ],
+      "stepMin": 1,
+      "stepMax": 4,
+      "types": [
+        "base"
+      ],
+      "slRatios": [
+        1.25
+      ],
+      "holdMinutes": 4
+    }
+  ],
+  "tpStepMin": 1,
+  "setStepMax": 4,
+  "setMinStep": 1,
+  "directionMode": "split",
+  "positionCostPct": 0.15,
+  "stageLastN": {
+    "enabled": true,
+    "base": {
+      "long": [
+        20,
+        30
+      ],
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4,
+        8
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "main": {
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "long": [
+        6,
+        10
+      ]
+    },
+    "real": {
+      "shortPositive": [
+        0,
+        5
+      ],
+      "shortNegative": [
+        4
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "lastNegative": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "long": [
+        4,
+        8
+      ]
+    },
+    "exec": {
+      "longModes": [
+        "none"
+      ],
+      "shortPositive": [
+        4,
+        8,
+        12
+      ],
+      "lastPositive": [
+        0,
+        1,
+        2
+      ],
+      "lastNegative": [
+        1,
+        2
+      ]
+    }
+  },
+  "execEnd": {
+    "enabled": false,
+    "windows": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "pause": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "next": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "maxVolumeUnits": 1
+  },
+  "baseMinPfByStep": {
+    "1": 0.9,
+    "2": 0.9,
+    "3": 0.86,
+    "4": 0.9
+  },
+  "histLookbackBars": 240,
+  "histLookbackAuto": false,
+  "replayTakerFeeRate": 0.00075,
+  "pauseMode": "off",
+  "pauseLossMode": "off",
+  "holdAuto": false,
+  "setCooldownBars": 0,
+  "exitSets": false
+}

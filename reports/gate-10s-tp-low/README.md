@@ -1,5 +1,7 @@
 # Gate.io 10-second TP1–4 replay
 
+The December figures on this page precede the correction for entries on empty ten-second candles. The follow-up contains the corrected 15-symbol comparison and two independent ten-day archive replays. [Corrected results](../gate-10s-forward-check/README.md)
+
 CTS-G can now qualify and replay native 10-second USDT futures candles with separate timeframe identities. Entry and exit clocks use the completed ten-second bar. Last N, Exec End, Pause and Next keep their order-count semantics, while time holds, cooldown and drawdown use elapsed time. The absolute stop grid accepts 0.10%–0.80% in 0.05% steps alongside the per-TP ratio grid.
 
 ## December 30–31 UTC
