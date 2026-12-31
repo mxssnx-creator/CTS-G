@@ -26,6 +26,7 @@
       "guardPf": 1,
       "equityFloor": 5,
       "coordMinPf": 1.5
-    }
+    },
+    "axisContEnabled": false
   }
 }
