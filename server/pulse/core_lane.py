@@ -27,16 +27,20 @@ FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
 REFERENCE = "BTC-USDT"  # the trend and research families are read against it
 CACHE_EVERY_S = 900  # the warm-up cache is written this often
+SIGNAL_CODE = ("screen_book.py", "lane_book.py", "strategy_core.py", "signal_sources.py", "trend_reversal.py",
+               "indication_lib.py", "indication_extra.py", "indication_ao.py", "indication_ao_lowrange.py",
+               "indication_engine.py", "indication_rel.py", "ported_indications.py", "ind_ported.py")
 COORD_MIN_PF = 1.5   # best on the selection month of the preset replay; Nov and Dec rose at every floor 1.0 to 1.5
 _UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
 
 
 def cache_tag() -> str:
-    """Changes with the code that computes signals, so an old cache is never taken over."""
+    """Changes with the code that computes signals, so an old cache is never taken over. Other engine code
+    (orders, volume, guards) leaves it valid: a restart after such a change needs no warm-up."""
     digest = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
     for name in sorted(os.listdir(here)):
-        if name.endswith(".py"):
+        if name.endswith(("_patterns.py", ".json")) and not name.startswith("overlay") or name in SIGNAL_CODE:
             with open(os.path.join(here, name), "rb") as f:
                 digest.update(f.read())
     return digest.hexdigest()[:16]
@@ -58,6 +62,9 @@ class LaneRunner:
         self.last_n = 0  # longest last-N lane
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.coord_floor = COORD_MIN_PF
+        self.block_step: Optional[float] = None
+        self.overall_step: Optional[float] = None
+        self.coord_sizes = coord_auto.SIZES
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
         self._restored, self._stored = False, 0.0
@@ -120,6 +127,13 @@ class LaneRunner:
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
         # a block count, the Relate run or Axis adds volume only while its own last N results reach this PF
         self.coord_floor = max(1.0, min(3.0, float(cfg.get("coordMinPf") or COORD_MIN_PF)))
+        # volume steps of a Set's own block count and of -Overall (0 = that type off), and the evaluation windows
+        step = cfg.get("blockStep")
+        self.block_step = None if step is None else max(0.0, min(2.0, float(step)))
+        over = cfg.get("blockOverallStep")
+        self.overall_step = None if over is None else max(0.0, min(2.0, float(over)))
+        sizes = tuple(int(n) for n in cfg.get("coordSizes") or () if 5 <= int(n) <= 1000)
+        self.coord_sizes = sizes or coord_auto.SIZES
         self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
         self.cost = cost
 
@@ -271,14 +285,18 @@ class LaneRunner:
             return
         use: Dict[str, Tuple[str, ...]] = {}
         for book, rows in zip(self.books, per_book):
-            on = tuple(k for k in ("block", "relate") if book.get(k))
+            on = ("block", "overall") if book.get("block") else ()
+            on += ("relate",) if book.get("relate") else ()
             on += ("axis",) if book.get("axis") and self.axis_volume > 1.0 else ()
             for r in rows:
                 use[r["set"]] = on
         cfg = self.cfg
-        coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, cfg.block_ratio, cfg.block_max_mult,
-                                     self.axis_volume)
-        coord.replay((t for t in history if t[0] <= now), until=now)
+        step = cfg.block_ratio if self.block_step is None else self.block_step
+        coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, step, cfg.block_max_mult, self.axis_volume,
+                                     overall_ratio=step if self.overall_step is None else self.overall_step,
+                                     sizes=self.coord_sizes)
+        coord.replay((t for t in history if t[0] <= now), until=now,
+                     use=tuple(sorted({k for on in use.values() for k in on})))
         for c in due:
             name = c.set.id[len(PREFIX):]
             on = use.get(name)

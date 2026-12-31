@@ -477,7 +477,7 @@ def lane_entries() -> None:
         run.books = [dict(micro, axis=False, **flags)]
         run._block([c], [[rows[-1]]], mixed, now)
         got = run.mult[("A-USDT", c.set.id)][0]
-        expect = {"block": up[0], "relate": 1.5, "both": min(3.0, up[0] * 1.5)}[want]
+        expect = {"block": up[0], "relate": 1.5, "both": min(3.0, up[0] + 0.5)}[want]
         check(f"volume with {want}", abs(got - expect) < 1e-9, f"{got} {expect}")
     run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
     check("Axis, Block and Relate switch separately on every book",
@@ -704,21 +704,28 @@ def coordination_auto() -> None:
         rows.append(((i + 1) * minute, f"x:lib:{'good' if good else 'bad'}#0.8off@5m:follow|s4|L", f"C{i % 5}-USDT", 1, net,
                      i * minute))
     c = ca.CoordAuto(floor=1.1).replay(rows)
-    good = c.multiplier(rows[0][1], "C0-USDT", 1)
-    bad = c.multiplier(rows[1][1], "C1-USDT", 1)
-    check("Block volume goes to the Set whose own record passes, not to the losing one", good[0] > 1.0 and bad[0] == 1.0,
+    good_id, bad_id = rows[0][1], rows[1][1]
+    good = c.added(good_id, {"block": 3, "relate": 0, "axis": 0}, use=("block",))
+    bad = c.added(bad_id, {"block": 3, "relate": 0, "axis": 0}, use=("block",))
+    check("Block volume goes to the Set whose own record passes, not to the losing one", sum(good.values()) > 0 and not bad,
           f"{good} {bad}")
-    check("volume stays under the ceiling", good[0] <= c.max_mult)
-    sizes = {scope: len(rec.nets) for (tag, k, scope), rec in c.records.items() if (tag, k) == ("block", 1)}
-    check("-Overall records span the Sets",
-          sizes[ca.OVERALL] == sum(v for k, v in sizes.items() if k != ca.OVERALL) > 0, str(sizes))
-    new = "x:lib:new#0.8off@5m:follow|s4|L"
-    check("a Set without results of its own is judged by -Overall",
-          c.active("block", 1, new) == c.records[("block", 1, ca.OVERALL)].passes(c.floor))
+    check("every passing block count adds its own step, and the types add up",
+          c.volume(good_id, {"block": 3, "relate": 0, "axis": 0}, use=("block",)) == 1.0 + 0.25 * len(good)
+          and c.volume(good_id, {"block": 6, "relate": 2, "axis": 1}) <= c.max_mult)
+    sizes = {scope: len(rec.nets) for (tag, k, scope), rec in c.records.items() if (tag, k) == ("overall", 1)}
+    check("-Overall records span the Sets, per stop ratio and across all",
+          sizes.get(ca.OVERALL, 0) == sizes.get("sl0.8", -1) > 0, str(sizes))
+    new = "x:lib:new#1.4off@5m:follow|s4|L"
+    check("a new Set earns no own Block volume but takes the -Overall steps",
+          not c.added(new, {"block": 2, "relate": 0, "axis": 0}, use=("block",))
+          and c.active("overall", 1, ("sl1.4", ca.OVERALL)) == c.records[("overall", 1, ca.OVERALL)].passes(c.floor))
     part = ca.CoordAuto(floor=1.1).replay(rows[:200])
     again = ca.CoordAuto(floor=1.1).replay(rows, until=rows[199][0])
     check("a replay never reads results that closed later",
-          part.records[("block", 1, ca.OVERALL)].nets == again.records[("block", 1, ca.OVERALL)].nets)
+          part.records[("overall", 1, ca.OVERALL)].nets == again.records[("overall", 1, ca.OVERALL)].nets)
+    earned = {(r["tag"], r["count"]): r for r in c.summary()["counts"]}
+    check("statistics show per type and count what was raised and what it earned",
+          earned[("overall", 1)]["raised"] > 0 and earned[("overall", 1)]["addedPf"] > 1.0, str(earned.get(("overall", 1))))
     r = cl.LaneRunner(None, lambda *_: None)
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "block": True,
                          "relate": True, "axis": True, "axisVolume": 1.5}}, 0.001)

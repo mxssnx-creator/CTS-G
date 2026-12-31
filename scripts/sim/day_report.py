@@ -145,8 +145,8 @@ def coordinate(rows, picks) -> dict:
     return mults
 
 
-AUTO = {"Auto Block": ("block",), "Auto Relate": ("relate",), "Auto Axis": ("axis",),
-        "Auto Axis+Block+Relate": ("axis", "block", "relate")}
+AUTO = {"Auto Block": ("block",), "Auto Block -Overall": ("overall",), "Auto Relate": ("relate",), "Auto Axis": ("axis",),
+        "Auto Axis+Block+Relate": ("axis", "block", "overall", "relate")}
 
 
 def auto_mults(rows, picks, floor=1.5) -> dict:
@@ -159,7 +159,7 @@ def auto_mults(rows, picks, floor=1.5) -> dict:
     out = {name: np.ones(len(rows)) for name in AUTO}
     coord = coord_auto.CoordAuto(floor=floor, block_ratio=0.25, max_mult=ce.CoreConfig().block_max_mult)
 
-    def sized(row, tags):
+    def sized(row, tags, _added):
         for name, use in AUTO.items():
             out[name][row[6]] = coord.volume(row[1], tags, use)
 

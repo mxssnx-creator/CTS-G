@@ -463,6 +463,12 @@ class CoreLive:
             self.sizing_hour = bool(entry_hour)  # the hourly rule may use the reserved margin
             self.sizing_side = "LONG" if cand.dir > 0 else "SHORT"
             qty = self.size(sym, px, mult)
+            if mult != 1.0:
+                base = self.size(sym, px, 1.0)
+                if qty <= 0 and mult > 1.0:  # the raised order does not fit the margin: the signal still trades
+                    qty = base
+                if qty > 0 and base > 0:
+                    mult = round(qty / base, 3)  # what the quantity steps really gave, for the statistics
         if qty <= 0:
             return None
         self.leverage(sym)
