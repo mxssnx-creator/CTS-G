@@ -106,10 +106,10 @@ def settlement_hours(trades, open_at_end, hours):
     return out
 
 
-def complete_report_hours(start, last_open):
+def complete_report_hours(start, last_open, bar_seconds=60):
     """Only whole hours whose closing minute exists in every input symbol."""
     first=((int(start)+3599)//3600)*3600
-    last_end=((int(last_open)+60)//3600)*3600
+    last_end=((int(last_open)+bar_seconds)//3600)*3600
     return [float(h)for h in range(first,last_end,3600)]
 
 
@@ -131,8 +131,9 @@ def future_entries(txa, tea, ppa, now, count, cost, symbols=None):
 class FutureEntryTapes:
     """Merge only the next N entries from sorted symbol tapes; bounded memory."""
 
-    def __init__(self, names, times, shadow, cost):
+    def __init__(self, names, times, shadow, cost, bar_seconds=60):
         self.names, self.times, self.shadow, self.cost = sorted(names), times, shadow, cost
+        self.bar_seconds = bar_seconds
         # Values contain only optional per-symbol integer permutations, never
         # materialized future clocks/returns. Keep the existing cache surface
         # for callers, with explicit entry and byte caps.
@@ -173,11 +174,11 @@ class FutureEntryTapes:
         for order, name in enumerate(self.names):
             entries, _exits, _returns=self.shadow[name][3][idx]
             view=views[name];ordered_entries=view[1]if view else entries
-            first_bar=bisect.bisect_left(self.times[name],now-60)
+            first_bar=bisect.bisect_left(self.times[name],now-self.bar_seconds)
             k=bisect.bisect_left(ordered_entries,first_bar)
             if k<len(entries):
                 original=view[0][k]if view else k
-                heapq.heappush(pending,(self.times[name][entries[original]]+60,order,original,k))
+                heapq.heappush(pending,(self.times[name][entries[original]]+self.bar_seconds,order,original,k))
         values=[]
         first=None
         while pending and len(values)<count:
@@ -190,7 +191,7 @@ class FutureEntryTapes:
             k+=1
             if k<len(entries):
                 view=views[name];original=view[0][k]if view else k
-                heapq.heappush(pending,(self.times[name][entries[original]]+60,order,original,k))
+                heapq.heappush(pending,(self.times[name][entries[original]]+self.bar_seconds,order,original,k))
         return values, first if first is not None else float("inf")
 
 
@@ -223,6 +224,7 @@ def main() -> int:
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
+    ap.add_argument("--bar-seconds", type=int, choices=(10, 60), default=60, help="length of the source candles")
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
@@ -231,7 +233,7 @@ def main() -> int:
     ap.add_argument("--sealed", action="store_true", help="read the sealed window (finalists only, once)")
     ap.add_argument("--patch", default="", help="overlay patch: JSON object or a path to a JSON file")
     ap.add_argument("--refresh", type=int, default=0, help="seconds between gate evaluations of the execution; 0 = per order")
-    ap.add_argument("--eval-every", type=int, default=600, help="seconds between listing samples; 0 skips the listing and only runs the 1-minute trade sim")
+    ap.add_argument("--eval-every", type=int, default=600, help="seconds between listing samples; 0 skips the listing and runs only the trade simulation")
     ap.add_argument("--last-hours", type=int, default=0, help="simulate only the last N hours of the data (a report window)")
     ap.add_argument("--trades", action="store_true", help="print every executed position")
     ap.add_argument("--stage-details", action="store_true", help="export each hourly last-N stage by type and TP range")
@@ -248,9 +250,11 @@ def main() -> int:
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
-    # 0 disables the per-minute validation listing. The trade sim itself always
-    # steps one 1-minute bar at a time, not the live engine's 250ms scan.
-    args_refresh = 0 if int(a.eval_every) <= 0 else max(60, min(3600, int(a.eval_every)))
+    bar_seconds = a.bar_seconds
+    os.environ["CTS_REPLAY_BAR_SECONDS"] = str(bar_seconds)
+    if a.eval_every > 0 and a.eval_every % bar_seconds and bar_seconds != 60:
+        ap.error("Evaluation interval must be a multiple of the candle length")
+    args_refresh = 0 if a.eval_every <= 0 else max(bar_seconds, min(3600, a.eval_every))
     if a.patch:
         try:
             patch = json.loads(a.patch if a.patch.lstrip().startswith('{') else Path(a.patch).read_text())
@@ -285,12 +289,12 @@ def main() -> int:
         is only judged at that direction's signals (execution drops it at the others before it reads the verdict) and at every hour."""
         pack_by_hour = {}
         pre_times = {}
-        hour_times = {float(h) + 60.0 for h in hours}
+        hour_times = {float(h) + bar_seconds for h in hours}
         for h in hours:
             per_pack = {}
-            for minute in range(60):
-                t = int(h) + minute * 60
-                entry_t = float(t + 60)
+            for offset in range(0, 3600, bar_seconds):
+                t = int(h) + offset
+                entry_t = float(t + bar_seconds)
                 for s in names:
                     i = idx_of[s].get(t)
                     if i is None:
@@ -409,7 +413,7 @@ def main() -> int:
                                 continue
                             apply_hour(float(h))
                             per_pack = pack_by_hour[float(h)]
-                            first = float(h) + 60.0
+                            first = float(h) + bar_seconds
                             seq_by_pack = {p: [first] + [x for x in xs if x != first] for p, xs in per_pack.items()}
                             hist_map = tapes.__dict__.get("_exec_grid_history") or {}
                             for st in share:
@@ -497,10 +501,10 @@ def main() -> int:
         from indexed_stage_query import IndexedStages
         stage_index = IndexedStages(sg).install()
     cf = cost_as_frac(book.cost_pct)
-    future_tapes = FutureEntryTapes(names, times, shadow, cf)
+    future_tapes = FutureEntryTapes(names, times, shadow, cf, bar_seconds)
     start = max(times[s][0] for s in names) + book.lookback * 60
     end = min(times[s][-1] for s in names)
-    hours = complete_report_hours(start,end)
+    hours = complete_report_hours(start, end, bar_seconds)
     if not hours:
         raise ValueError("No complete report hour remains after prehistory")
     split = hours[len(hours) * 2 // 3]
@@ -694,7 +698,7 @@ def main() -> int:
             nxt_hour = (hour + 1) * 3600.0
             history = held[3] if held else None
             if history is None or history._slot is None or history.entry_floor is not None:
-                return min(now + 60.0, nxt_hour)
+                return min(now + bar_seconds, nxt_hour)
             t1 = float(history._slot[2])
             if t1 <= now:
                 t1 = math.inf
@@ -706,7 +710,7 @@ def main() -> int:
             age = math.nextafter(float(closes[lo]) + look, math.inf) if lo < len(closes) else math.inf
             deadline = min(t1, nxt_close, age, nxt_hour)
             if deadline <= now:
-                deadline = min(now + 60.0, nxt_hour)
+                deadline = min(now + bar_seconds, nxt_hour)
             return deadline
 
         def watch(st, now, hour):
@@ -827,7 +831,7 @@ def main() -> int:
     evals, stage_evals = [], []
     import sim_workers
     if not slots:
-        print("validation listing skipped; trade sim cycle is 1 minute", flush=True)
+        print(f"validation listing skipped; trade sim cycle is {bar_seconds} seconds", flush=True)
         workers = 0
     else:
         requested = int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)
@@ -1047,10 +1051,10 @@ def main() -> int:
            "start_utc": lo, "end_utc": hi, "replay_fingerprint": manifest,
            'memory_storage':memory_accelerator.provenance() if memory_accelerator else {'implementation':'native unpacked reference'},
            "data_coverage": {"prehistory_hours": (lo - max(times[s][0] for s in names)) / 3600,
-                             "common_last_open": end, "common_last_close": end+60,
+                             "common_last_open": end, "common_last_close": end+bar_seconds,
                              "complete_hour_end": hours[-1]+3600,
-                             "partial_tail_seconds": end+60-(hours[-1]+3600)},
-           "hours": len(run_hours), "gate": {"window": book.gate_window, "short": book.base_short, "main_n": book.main_n, "min": book.gate_min, "min_pf": book.min_pf,
+                             "partial_tail_seconds": end+bar_seconds-(hours[-1]+3600)},
+           "hours": len(run_hours), "bar_seconds": bar_seconds, "gate": {"window": book.gate_window, "short": book.base_short, "main_n": book.main_n, "min": book.gate_min, "min_pf": book.min_pf,
                                               "real_n": book.realst_n, "max_ddt_h": book.max_ddt_h, "lookback_bars": book.lookback},
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
@@ -1058,7 +1062,8 @@ def main() -> int:
                       "base_min_pf_by_step": book.base_pf_by_step, "sl_ratios_by_step": book.sl_by_step,
                       "sl_max_by_step": book.sl_max_by_step, "sl_price_floor_by_step": book.sl_floor_by_step,
                       "mirrored_position_cap": max_open, "paper_only_packs": sorted(book.packs_on_paper) if book.stage_grid and book.exec_all_sets else [],
-                      "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
+                      "cost_pct": book.cost_pct, "taker_fee_rate": book.replay_taker_fee_rate,
+                      "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
            "all": summary(("all", "all")),
@@ -1107,9 +1112,9 @@ def main() -> int:
                        "weighted_net_pct": round(100 * r["net"] * r.get("vol", 1.0), 6),
                        "tp_range": tp_range_name(by_id[r["set"]]), "side": int(r["tr"]["dir"])} for r in trades]}
     out["signal_coverage"] = [{"pack": pack,
-        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "shadow_closes": sum(sum(lo < times[s][xi]+60 <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
+        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + bar_seconds < hi) for s in names),
+        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + bar_seconds < hi) for s in names),
+        "shadow_closes": sum(sum(lo < times[s][xi]+bar_seconds <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
         for pack in book.packs]
     out["runtime"] = {"elapsed_s": round(time.time() - t0, 3), "jobs": a.jobs,
                       "parent_peak_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,

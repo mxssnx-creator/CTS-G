@@ -1,0 +1,2995 @@
+{
+  "market": {
+    "source": "https://api.gateio.ws/api/v4/futures/usdt/candlesticks",
+    "barSeconds": 10,
+    "start": 1798639200,
+    "end": 1798725600,
+    "files": {
+      "AAVE-USDT.json": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+      "ADA-USDT.json": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+      "AVAX-USDT.json": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+      "BCH-USDT.json": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+      "BNB-USDT.json": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+      "BTC-USDT.json": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+      "DOGE-USDT.json": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+      "DOT-USDT.json": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+      "ETH-USDT.json": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+      "LINK-USDT.json": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+      "LTC-USDT.json": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+      "NEAR-USDT.json": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+      "SOL-USDT.json": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+      "SUI-USDT.json": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+      "XRP-USDT.json": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+    }
+  },
+  "fee": {
+    "source": "https://api.gateio.ws/api/v4/futures/usdt/contracts/",
+    "contracts": {
+      "AAVE_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "ADA_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "AVAX_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "BCH_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "BNB_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "BTC_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "DOGE_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "DOT_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "ETH_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "LINK_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "LTC_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "NEAR_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "SOL_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "SUI_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      },
+      "XRP_USDT": {
+        "taker_fee_rate": "0.00075",
+        "maker_fee_rate": "-0.0001"
+      }
+    }
+  },
+  "selection": "Four hours of prehistory and twenty trading hours. Shorter-window and longer-hold runs are diagnostics on the same captured period.",
+  "stageCheck": "60 independent gate and rank comparisons per profile",
+  "cli": "python -B scripts/trade_sim.py --data DATA --bar-seconds 10 --cache CACHE --symbols 15 --jobs 3 --eval-workers 2 --patch PATCH --last-hours 20 --eval-every 3600 --stage-details --native-stage --out JSON",
+  "replayCommit": "3a989f8",
+  "patches": {
+    "ratio": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false
+    },
+    "absolute-cap125": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 1.25,
+        "2": 1.25,
+        "3": 1.25,
+        "4": 1.25
+      }
+    },
+    "absolute-cap250": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 2.5,
+        "2": 2.5,
+        "3": 2.5,
+        "4": 2.5
+      }
+    },
+    "absolute-end": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "main": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            6,
+            10
+          ]
+        },
+        "real": {
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "long": [
+            4,
+            8
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            4,
+            8,
+            12
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": true,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 1.25,
+        "2": 1.25,
+        "3": 1.25,
+        "4": 1.25
+      }
+    },
+    "absolute-lean": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "main": {
+          "long": [
+            3,
+            4,
+            6
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "real": {
+          "long": [
+            2,
+            3,
+            4
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 0.8,
+        "2": 0.8,
+        "3": 1.0,
+        "4": 1.25
+      }
+    },
+    "absolute-lean-wide": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "main": {
+          "long": [
+            3,
+            4,
+            6
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "real": {
+          "long": [
+            2,
+            3,
+            4
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 1.25,
+        "2": 1.25,
+        "3": 1.5,
+        "4": 2.0
+      }
+    },
+    "absolute-lean-end": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 4
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "main": {
+          "long": [
+            3,
+            4,
+            6
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "real": {
+          "long": [
+            2,
+            3,
+            4
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": true,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 0.8,
+        "2": 0.8,
+        "3": 1.0,
+        "4": 1.25
+      }
+    },
+    "context-12min": {
+      "stratGeneral": false,
+      "stratIndications": false,
+      "stratShortRange": false,
+      "stratTrend": false,
+      "stratReversion": false,
+      "stratFlow": false,
+      "stratMulti": false,
+      "stratBreakout": false,
+      "stratSignals": false,
+      "extraIndicators": [],
+      "indicationConfigs": [
+        {
+          "label": "Micro compression breakout",
+          "names": [
+            "micro_compression_break"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 12
+        },
+        {
+          "label": "Micro impulse retest",
+          "names": [
+            "micro_impulse_retest"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 12
+        },
+        {
+          "label": "Failed breakout reversal",
+          "names": [
+            "failed_breakout"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 12
+        },
+        {
+          "label": "CTS-A-O Axis reversal",
+          "names": [
+            "ao_axisrev_n5_t1"
+          ],
+          "stepMin": 1,
+          "stepMax": 4,
+          "types": [
+            "base"
+          ],
+          "slRatios": [
+            1.25
+          ],
+          "holdMinutes": 12
+        }
+      ],
+      "tpStepMin": 1,
+      "setStepMax": 4,
+      "setMinStep": 1,
+      "directionMode": "split",
+      "positionCostPct": 0.15,
+      "stageLastN": {
+        "enabled": true,
+        "base": {
+          "long": [
+            20,
+            30
+          ],
+          "shortPositive": [
+            0,
+            5
+          ],
+          "shortNegative": [
+            4,
+            8
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "main": {
+          "long": [
+            3,
+            4,
+            6
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "real": {
+          "long": [
+            2,
+            3,
+            4
+          ],
+          "shortPositive": [
+            0,
+            2
+          ],
+          "shortNegative": [
+            3
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            0,
+            1,
+            2
+          ]
+        },
+        "exec": {
+          "longModes": [
+            "none"
+          ],
+          "shortPositive": [
+            2,
+            3,
+            4
+          ],
+          "lastPositive": [
+            0,
+            1,
+            2
+          ],
+          "lastNegative": [
+            1,
+            2
+          ]
+        }
+      },
+      "execEnd": {
+        "enabled": false,
+        "windows": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "pause": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "next": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "maxVolumeUnits": 1
+      },
+      "baseMinPfByStep": {
+        "1": 0.9,
+        "2": 0.9,
+        "3": 0.86,
+        "4": 0.9
+      },
+      "histLookbackBars": 240,
+      "histLookbackAuto": false,
+      "replayTakerFeeRate": 0.00075,
+      "pauseMode": "off",
+      "pauseLossMode": "off",
+      "holdAuto": false,
+      "setCooldownBars": 0,
+      "exitSets": false,
+      "setPriceDistanceGrid": true,
+      "setPriceSlDistances": [
+        0.1,
+        0.15,
+        0.25,
+        0.35,
+        0.5,
+        0.65,
+        0.8
+      ],
+      "slPriceFloorByStep": {
+        "1": 0.1,
+        "2": 0.1,
+        "3": 0.1,
+        "4": 0.1
+      },
+      "slMaxByStep": {
+        "1": 1.25,
+        "2": 1.25,
+        "3": 1.5,
+        "4": 2.0
+      }
+    }
+  },
+  "fingerprints": {
+    "ratio": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "a5dd4accf48cbcff2e4808975ca956e81b53628791f57a45fc18b933fd34347a",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-cap125": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-cap250": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-end": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-lean": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-lean-wide": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "absolute-lean-end": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "29181e3d95884bdecea0133f9d389c9d98d544d0d6e238dcb78a0cb0584b793f",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    },
+    "context-12min": {
+      "version": 1,
+      "markets": {
+        "AAVE-USDT": "480f1db2deb2e30d0854141b874566148aee351cdb06edef065a2a40bf558167",
+        "ADA-USDT": "04b9315dc901d3a319c4849ea990013abb2dbd7915a71ec787594d08f9f26198",
+        "AVAX-USDT": "bd39f3a65279147ea395004b28574dc9aa4c5fbf6979966651b2ef93e429f223",
+        "BCH-USDT": "f15e3b76ef337cc56648011006b505b4d937fbf52654faacc3fcb7ffbd976cbd",
+        "BNB-USDT": "8ef6fe552c4b0939642f84253b9800b9ad9d33fea912de26e987778b9169a680",
+        "BTC-USDT": "85e983f4a28d8fc908778bfd5f865af6551022cefef802d17d2023a75f94b093",
+        "DOGE-USDT": "6d47b84c4811e39fd1b27aff491a9a76433b4e5b7618ef91b11570563705e63b",
+        "DOT-USDT": "d912f09288a71bb4bcef8a43d5124f195c055b50cc21c00a976d1ddc2aaf89cb",
+        "ETH-USDT": "a9efdf6041c78d297f1688670f3f809d0eb78760c11017cf7f7a9dcc4c6380f8",
+        "LINK-USDT": "a3e80663ddbc8ed3070acb8d88f766816478a00171c6f12683152527dc14c896",
+        "LTC-USDT": "033b46a9a6177c67038c3560cd9e647c9bf09ecd302e3f152d9d7846e4c3e829",
+        "NEAR-USDT": "d6bcd5b9328b84d67d9f47d4df99efecca6350d402b02cf9b495f73557278004",
+        "SOL-USDT": "986f91c5b32fe4ef56eb982422090c53a32343389ebbc34a84deb0c542e2f7b8",
+        "SUI-USDT": "30331456dc4d6465b833498dbd9671254440927325f7d97a4cb1d3790f6f29b6",
+        "XRP-USDT": "feaa4585ca26c551c266e71d06ad0818dc663ceeb7620de80a0e8eff5243548a"
+      },
+      "settings": "3d70671ef83f0a0fc45475bd4bba73e70f9971332f953019be30cd78e1fd6ec2",
+      "engine": {
+        "auto_set_pf.py": "ec57d75378edaf3a216e69b37096b17367b435ed980e10cfe2ecba933da5d6c9",
+        "axis_sets.py": "88a7165a67bb7d933b8f0bccdb287a8bf82aa731b506864717005c941baa683c",
+        "bingx_fast.py": "a8ffcead8dde5c7c4adf678a3df54b2d6753d34862f33a9bb72463a05419b2dd",
+        "block_engine.py": "a8af426c77853b90a95153163fa135c0a61b513506444660177a6a9dcb332493",
+        "block_rounds.py": "92be381a265da462a9ff39627d4d5a152370d50e7cafdc6245294e1df1690108",
+        "block_rules.py": "b95a0aaa16bb6ac5bb7c3b52557f855059bd4b7196b93919c5b28fed26772d6a",
+        "bybit_fast.py": "9341ff18c8f11b64b045a6dc216b20ef4c5012adb9cfe5749ded9432ab486b28",
+        "bybit_limits.py": "a2c9a926de0cb20c31c1625e01a89ffd45eb3c414447e2ca9125caef28861be0",
+        "config_num.py": "292ee052a21d70195b13c2c9686fcd2e1b9315c42e8fa9ef95b4da8be5ded6d7",
+        "conn_guard.py": "907239a22cb3e8c5c96a26fd32e59ad82f3f7279b15e7dd8df5431a798e301b7",
+        "coord_engine.py": "eabfff3e0a146bb75fdbc2d07606828184e8302b90263f96c3bf014faae2dbe1",
+        "dca_engine.py": "7b3dc60608758a4aec8064f95ee94599871e69033098614143098114198f5767",
+        "exec_lanes.py": "59ceb403c521bcfda9e8d9af5fb205a609415378954858b757e89299e472f106",
+        "execution_cost.py": "d2014d146968f70fecf809833f5b0638d3f4e3bcd60b285e0627b60509473199",
+        "exit_engine.py": "e55389f0a815e2262433ac09728d68709a5d090b7d2489d8ae5e4028e4f737c4",
+        "fastcore.py": "0e1eb95cdaac2426176aa7e4c047a2ca22a3de3b3c3f35f48546634840ed24d9",
+        "fee_policy.py": "9ed487fecb58c2e4ea6f7151367380d450abdacca1d48cd330430f2ba3d05506",
+        "hour_book.py": "272bee252a1e0c0873d393f772d6d2a46e33e7b32e62855546fd770db0410ca1",
+        "hour_live.py": "a2eb62fc9ea83ee410a65cba4658fe680cbc3c3dae2dcd316e33b21f332f112c",
+        "indication_ao.py": "d583eb2f6b67dd3cb8d0c6d45d4f5d873317f3ecb1b051305679af99affa18ee",
+        "indication_ao_lowrange.py": "57e69703b891629d0b0511c15f8328d1c69caf34b2a53e0341457ce1fcdd27a9",
+        "indication_config.py": "c4c830223c8eee1f515cc84054f6c6c27705c73f2e14edec2b2a234910c280d0",
+        "indication_engine.py": "875099b554228e8d8c61e6762574ae3fcd587e136181aecc5ab4c37eeff54947",
+        "indication_extra.py": "7db7ef6c7e294b15a0190abe720d1458e0c27aa5a49e244d2c4c1ff61d959386",
+        "indication_lib.py": "011edd3a40d61518ea9d3fa2bcf0441608086af45060ff8c83cc98961346b58d",
+        "indication_rel.py": "a5fb9fa0d24fb66789ab53c16fa41b130ad2b702c6061964da0e2040833f6bfb",
+        "lane_policy.py": "d669d000cc9982501d6649d7f9175d99900b844fa2f8971e391cc64ce201b623",
+        "load_engine.py": "79b42f2504b332173fb8e2c494eea932d24213a6de5f96fb769da1226fb0093d",
+        "market_features.py": "d764e5f1f12435e4bc0c2d9632d1e43289580a16be754f01f2067615e8bfa3dd",
+        "modules.py": "85a2934f3ee8388d56d5fca625dc4d3e743cedae35be5e03070090073923e255",
+        "orangex_fast.py": "2a4d656f566b83960b865c76c9cd143e62cfb3e28693d777f2d9581c1448735b",
+        "order_group.py": "7fd5f9e791f9d435a5b7f399d6090bebe380fb2d1e0147d156f80a0058f0a4cb",
+        "pionex_fast.py": "b4b1ead7f3423f98d056532d884036a6eb9c5063c077339c08584d7815ec9b5b",
+        "ported_indications.py": "f3086e0f3042b77cdeb1d6b6234f22e22082b956807a724429d8d40c3dfb14c2",
+        "position_cost.py": "00eb3d0358c8026f553707d900d8badeefd8fadbada07666e5ab8ea27ab455b9",
+        "position_settlement.py": "47be2efe24c3f3c9ffb4388f3a59106c35fb9e5746c227c80eb79ee3ba3537ca",
+        "postbase_guard.py": "ae5af04a49e5ef9c161c709a9dacb8b40a1a45dc2c2cf761a977d056f2a071a6",
+        "pulse_http.py": "bbc0d8859c3d930c308861a4e7a958e2faa83a26eb75076c716dedda14bbf7d5",
+        "pulse_trader.py": "e7a619902e8e2eda8f468bbd18fdaac6a7ecc0294cd2213daf734996d232a563",
+        "redis_reads.py": "be3f15c70ab8b0ddc9207d6ba395a362541f9cb7b8cea083d4e1f65a211f43eb",
+        "relate_engine.py": "437ab6f7cdf507acea516f15b95bcb26578ecd9a63c686c0f521acbc9509924a",
+        "relation_lanes.py": "16caae30890d505748c0ce620921baa3237958086d59b7f44cb98221f257bc13",
+        "relational_volume.py": "a1934d48d0fde30c9cdad9c0f8b258b75f86dadc94beb89cbf3eda06e9a38da2",
+        "risk_variants.py": "7efe5be944e8a943e6d1452f99b40e202165af1c0341ed3b77960d06428b707f",
+        "set_block.py": "9de6ee1993edba825175689483ffdc136d885ae051a8e530529a3214e6c9d173",
+        "set_engine.py": "6780486a5fd3b671162663f622e76976c6a6a8a8f34482db183946c0ba0a01cc",
+        "signal_packs.py": "06f35544e25d51ee8c0922b7d245ac35f2cafa3439ea9b7f65ce02b96b462a7f",
+        "signal_pool.py": "bdb522ed2db050d2e5d4c381bed8d6f3df33dc2cc9882c19a384309661bb411b",
+        "signal_progress.py": "5c66a592db633875fa690f1ab6b52524f942b889a4bab3c1c0c377f294f658b6",
+        "signal_replay.py": "e22296d449513df39f6e557403576d5fb82796c2a1ab893e4d3127851c3c9dec",
+        "signal_sources.py": "0b6940679e28f73d6edf6bbb5a57054f0c1a7cfd6196ba2e9c949634fabe7ad9",
+        "signal_windows.py": "1187edd3edb2a31aa9a41305d5501d47cc1d22db7548284e2f0a430de4c68c1e",
+        "signal_worker.py": "09ced5a9fb0b21400afce1f568f8b59121a447dd492a8ef92ecbbd0c02697953",
+        "sim_diff.py": "efd3e6d49f6d9a8f045a00dfba08fbcb44b62fc455e9aa175275732307e68afc",
+        "stage_grid.py": "0f0254a967aaddf015bc8f9015a57406c9a42aea6b43d44504f4ae7383fb08b1",
+        "stats_report.py": "b10e235304533a27b0abf7df3d61b1a89b8f4c609e16362856f92ff49fdb11c8",
+        "stress_vst.py": "7b01463701af5c45542cf047751e5a0e5bc4b4d841999e831afb40c75b045b73",
+        "trend_reversal.py": "50c000a4d69f4fa7d9ebd7a85ac7080a84b61207f65f71d1e11bee336971f4c1",
+        "venue_base.py": "373bc8d45d2b2c7c7ccc18f6c4536871e600cd6bb828df3d3d327b2bc35e72ba",
+        "venue_fill_fees.py": "513255c2baef16cfdba0b346ec703f523566fd5d8079cec7ce8525f5995935cc",
+        "venues.py": "559edd319483101219678adcc1a0387d7f3c043d6541430257ceab0ddef3161e",
+        "vst_live_qa.py": "ef15ee2cc85246ea817d53ad14393665972bb5c311e21bb308865f8c4867b144"
+      },
+      "native": "097cdb62b5d7bee2887949a89fa99e7e3d650c57507cf2c2d9a5b23f1eba8d39",
+      "sourceAssets": {
+        "aligned.ts": "b71a552926a0c73eaff694590c5febb08352d6cb7220ad0a5d4c98bf6403914b",
+        "catalog.json": "8aac3805aa64d90abbde4f28460e0f1aa03718f59abe106b98fa30ffaad6329c",
+        "catalog.ts": "ed0b2d0276dbedcf16cb9614196d2dce5d52ac1f874eb5e5387212e86044c71c",
+        "fixtures.ts": "7af0702d6ee92a8acd7381657e1f34b0aa95f11e622941fd5ec4645b532c48da",
+        "golden.json": "dbc77060d78a502ab55e8bb5f042f00a633a3e5768f4e3ba8d6aa26623423ba7",
+        "index.ts": "b418112e3e00ad1b33a9d7904bdefeaf57a7caa5fe5387ad2d97170bc6d3e878",
+        "origin/domain/types.ts": "f6b02128888afc990952350dc67f01977580d604706d85dd33e0adc06b4c98cf",
+        "origin/fee-policy.ts": "aa195c3473f7d322f9bca65bdd239f3da9b9ec1468e560f8ec8bc2637a6b3c99",
+        "origin/indications/break-config.ts": "4c163759a58fc985d0fca4721cdea6cccf0454a36feec79aed2755f09d1afafb",
+        "origin/indications/break.ts": "d119a91055dced95a749c81c4e929899ccd8a63da07da95cfbdfc3d32913506b",
+        "origin/indications/cache.ts": "f75792e9e7b2f74c50e59ef4f1cfbaa1a4cc7f02b0dae84f179be7ba501f48fa",
+        "origin/indications/dca-tactic.ts": "e0ed37b80458b2d5a835c4dd1eaf9474a1372355dfa828fc50cd294a99d7d9bf",
+        "origin/indications/inverse-config.ts": "9040992177fcc3f47e976f6a0f967792d75aef5426a932bc37a8f9a4006ad720",
+        "origin/indications/inverse.ts": "eb4199bdd78c210f895f27ada4a2cd25f8a09ddce3849ca25be8f972a35c8f6c",
+        "origin/indications/low-range-research.ts": "c6de8e5b0f3d5b5a62de484f6a6a12fda60cee928ddf7182718bc2b232a4fccb",
+        "origin/indications/low-range.ts": "79763dfe766934a47f3a6c13039bf3e2a06350bb25b4cc4bf2ff13d1b833723a",
+        "origin/indications/market.ts": "62ff4c0ad4f6f9d2778d76a2be00cce51f011d304f1abde2c2e3631d4f55a3dd",
+        "origin/indications/micro-family.ts": "420e1828d2fa9b68360ef8781ffa85dedb3823371250423ffee347aa65c9c727",
+        "origin/indications/micro.ts": "a39aa60e5eb8a3b5dd674d9ca91217f895aeaeacc0973a7396b9b310f94da82f",
+        "origin/indications/range-families.ts": "7727bf1f3b92786dcdb92d87c9308df08e7aa9323b6db559b5e32166917bcc2d",
+        "origin/indications/registry.ts": "3c11c960eb10235e35a56dcd90c5bbe813dbd8283165b0513dc47fef3e9abd57",
+        "origin/indications/relate.ts": "e5cb00c35f6968fea8a83f3eb830389f295fd31199b76d5f57a28ef4364e4991",
+        "origin/indications/research.ts": "fabfbbc2f03ca04204cacb5b668f921fe1e30aa59ed5d0ce8470e9dbbf916ead",
+        "origin/indications/research2.ts": "8b9cba9d970bf5b1bd0661fc38f24e77f481befb5a06952e672b6662cc6289c5",
+        "origin/indications/research3.ts": "3eba19e75ef751dc3d98c1ff6019d49819b3359c3f625b0228c4b5c8f752eedd",
+        "origin/indications/research4.ts": "37ea0b5e205c3a3d2a0dac975700236b8f411eb0633d1eac4a5c05386058488d",
+        "origin/indications/research5.ts": "c438fa3e3ceeb5ac13e9a01d43e17c1a65fdf009e91ce47d87f4a214e83c27a5",
+        "origin/indications/stable02.ts": "78a1215c16495af37325a2d0be7226b216e582e57f0af17cfa73ff273b11ce87",
+        "origin/indications/stream-math.ts": "8566ef3aa323ed9abeeb1a5e0479a8faf5e343d4573d880f13a3068551b68fa4",
+        "origin/indications/tactic.ts": "560f0755b0514cdb532a6b0a016ae1a4d4c909c1d17ca0ae91b13399f3cd026e",
+        "origin/math/indicators.ts": "948c163cd7d9e18acc57a4757c698115c034ef1d657e033b1d2e1536e60ccd93",
+        "origin/minimal-coord.ts": "a23e5e74c584d8fda030764d6e2b5a11a059ee6482efee68f5ab59d324399cef",
+        "origin/model-cost.ts": "6e1d47390a3b763a758a94b0c7654001cc1b43581d59588e4ae7b432059d6700",
+        "origin/protection-policy.ts": "fcf759a63ba46003e8ef88f963f5a9323982d88f8bc46002c9916bf114990e97",
+        "origin/signal-config.ts": "41ec967b54699e3e874ed3a32a47ea14232d2e5c3ada5458b6169c290957d988",
+        "origin/signal-coordination.ts": "9b80aa116d35676bc329a205f4b1f8dbf37376c906926caacfe17300b7d64819",
+        "origin/signal-policy.ts": "1fe9786b951baf26b05ed1e4955fcf284f587eb15e0c7ca003491775ac8dc3b9",
+        "origin/step-pf.ts": "c2126c731b30e9015e5a09371803dd108af5e4f0e196d1c5a78b9996a419c692",
+        "origin/volume-ratio.ts": "6ad04baa7605855edb8aace91b685dfedd826cfb0216a714abc4ad743acfcd51",
+        "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+        "ported.test.ts": "d161617731987115f559e89dfc455dbef6604757f8e320adf0b3dfdb9ca274d8",
+        "source-manifest.json": "ae18ea514458532321cdf3784459fd960012e5fc645027ec5c0a5ad5a228f7ae",
+        "worker.ts": "4dfb6e026d862b22dbec0ad4eaf9cf73ced14ea05bc2374294953797c692a542"
+      },
+      "simulator": "239d01031662a797f4a0907f8c9e322831bbc11f5003d4cb4ae55b3f68648cd7"
+    }
+  }
+}

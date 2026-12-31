@@ -1,0 +1,23 @@
+{
+  "source": "https://data.binance.vision/data/futures/um/daily/aggTrades",
+  "barSeconds": 10,
+  "start": 1794355200,
+  "end": 1794441600,
+  "symbols": {
+    "BTC-USDT": {
+      "observedCandles": 8640,
+      "zeroTradeCandles": 0,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://data.binance.vision/data/futures/um/daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-2026-11-11.zip",
+          "sha256": "9cdece2417cba6f9a4758a29c4cbae38c1b071aa2bd6c976020af0307d5045bc"
+        }
+      ]
+    }
+  },
+  "files": {
+    "BTC-USDT.json": "da9757b828b51346a537cb111b09de11111421176aa258444c2e26a8bad4c4c7"
+  }
+}

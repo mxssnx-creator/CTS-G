@@ -2,6 +2,7 @@
 """Independent, causal oracle for disjoint windows and Exec attribution."""
 from dataclasses import asdict
 from collections import OrderedDict
+from datetime import date
 import json
 import math
 from pathlib import Path
@@ -23,7 +24,7 @@ import exec_lanes
 import fastcore
 from indication_extra import (CTS_C_TECHNICAL, THIN_INDICATOR_SETTINGS, bollinger_reclaim, keltner_cross,
                               resolve, rsi_trend_reclaim, sar_retest, sar_signal, sar_state)
-from stage_eval import AutoFloors, execute, gate_metrics, grid_at, relation_rows
+from stage_eval import AutoFloors, Tapes, execute, fill_net, gate_metrics, grid_at, lane_cfg, relation_rows, replay_lane
 
 
 def plain(grid, rows, now, lookback, floor):
@@ -343,6 +344,46 @@ class StageGridTest(unittest.TestCase):
         tapes = SimpleNamespace(by_set=by_set, symbols_by_set=symbols, cf=.001)
         AutoFloors(book, tapes)._apply_sl(book, hour)
         self.assertEqual(book.step_sl_auto, expected)
+
+    def test_ten_second_tapes_keep_physical_holds_ids_and_exact_fill_cost(self):
+        book = se.SetBook(frame="10s")
+        book.load({"stratGeneral": True, "stratIndications": False, "stratTrailing": False,
+                   "exitSets": False, "setMinStep": 1, "setStepMax": 1, "setPriceDistanceGrid": True,
+                   "setPriceSlDistances": [.1, .15, .55, .8, .83], "slPriceFloorByStep": {1: .1}})
+        self.assertEqual(book.price_sl_distances, [.1, .15, .55, .8])
+        self.assertTrue(all(st.tf == "10s" and ":10s:" in st.id for st in book.by_idx))
+        st = book.by_idx[0]
+        st.hold_bars = 1
+        candles = [[100, 100.01, 99.99, 100, 1]] * 9
+        cfg = lane_cfg(book, 10)
+        got = replay_lane(st, "BTC-USDT", 10).scan(0, 9, candles, [1] * 9, [1.0] * 9, True, cfg, (0,), se.BarIndex(candles))[0]
+        self.assertEqual((got["entry_i"], got["exit_i"], got["hold_s"]), (0, 6, 60))
+        with patch.dict(os.environ, {"CTS_REPLAY_BAR_SECONDS": "10"}):
+            tapes = Tapes(book, ["BTC-USDT"], {"BTC-USDT": list(range(0, 90, 10))},
+                          {"BTC-USDT": (0, {}, {}, {s.idx: ([0], [6], [0.0]) for s in book.by_idx})})
+        self.assertEqual(tuple(map(list, tapes.by_set[st.idx])), ([70.0], [10.0], [0.0]))
+        self.assertEqual(len(tapes.window(st.idx, 70, 3600, 1)[0]), 0)
+        self.assertEqual(len(tapes.window(st.idx, 80, 3600, 1)[0]), 1)
+        self.assertAlmostEqual(fill_net(.01, 100, 101, .0015, .00075), .01 - .00075 * 2.01)
+
+    def test_gate_archive_only_restores_proven_empty_intervals(self):
+        from fetch_10s_archive import epoch, read_gate
+        day, end = date(2026, 11, 1), date(2026, 11, 2)
+        t = epoch(day)
+        observed = {t: [t * 1000, 100, 102, 99, 101, 2],
+                    t + 20: [(t + 20) * 1000, 101, 103, 100, 102, 4]}
+        minute = {t: [t * 1000, 100, 103, 99, 102, 6]}
+        cases = ((6, 4), (7, 0))
+        for volume, want in cases:
+            with self.subTest(volume=volume):
+                minute[t][-1] = volume
+                with patch("fetch_10s_archive.gate_rows", side_effect=[(dict(observed), []), (minute, [])]):
+                    got, _, confirmed = read_gate(Path("."), "BTC-USDT", day, end)
+                self.assertEqual(confirmed, want)
+                if want:
+                    self.assertEqual(got[t + 10], [(t + 10) * 1000, 101, 101, 101, 101, 0.0])
+                else:
+                    self.assertNotIn(t + 10, got)
 
     def test_base_floor_cap_reaches_only_the_listed_steps(self):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
