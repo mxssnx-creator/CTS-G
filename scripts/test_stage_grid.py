@@ -19,6 +19,7 @@ import pulse_trader as pt
 import set_engine as se
 import stage_grid as sg
 import auto_set_pf
+import exec_lanes
 import fastcore
 from indication_extra import (CTS_C_TECHNICAL, THIN_INDICATOR_SETTINGS, bollinger_reclaim, keltner_cross,
                               resolve, rsi_trend_reclaim, sar_retest, sar_signal, sar_state)
@@ -540,6 +541,40 @@ class StageGridTest(unittest.TestCase):
         final = replay(1)
         self.assertEqual([r['symbol'] for r in final], names)
         self.assertLess(final[0]['t'], final[1]['t_in'])
+
+    def test_mirrored_replay_keeps_paper_packs_off_and_prioritizes_eligible_entries(self):
+        win = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
+        book = se.SetBook()
+        book.load({"stageLastN": {"base": {**win, "long": [10]},
+                                  **{stage: {**win, "longModes": ["none"]} for stage in sg.STAGES[1:]}},
+                   "execAllSets": True, "execEnd": {"enabled": True, "windows": [1]},
+                   "packsOnPaper": ["general"], "minPfStepAuto": False, "setMinStep": 4, "setStepMax": 4,
+                   "stratGeneral": True, "stratIndications": True, "stratTrailing": False, "exitSets": False,
+                   "setSlRatios": [1.0], "directionMode": "split"})
+        names, hour = ["AAA-USDT", "BBB-USDT"], 200 * 3600
+        history = [hour - 60 * i for i in range(160, 0, -1)]
+        tapes = SimpleNamespace(by_set={st.idx: (history, [t - 30 for t in history], [.02] * len(history))
+                                        for st in book.by_idx}, cf=se.cost_as_frac(book.cost_pct))
+        times = {s: [hour, hour + 60] for s in names}
+        bars = {s: [[100., 100.1, 99.9, 100.]] * 2 for s in names}
+        shadow = {s: (0, {p: [1, 0] for p in book.packs},
+                      {"general": [.99, .99], "indications": [conf, conf]}, {})
+                  for s, conf in zip(names, (.8, .9))}
+
+        def replay(cap=0, predicate=None):
+            return execute(book, names, bars, times, shadow, tapes, [hour], include_open=True,
+                           max_open=cap, candidate_filter=predicate)
+
+        with patch("stage_eval.exec_lanes.after_exec", wraps=exec_lanes.after_exec) as after_exec:
+            all_rows = replay()
+        self.assertEqual(after_exec.call_count, 1)
+        self.assertEqual(all_rows[0]["valid"], len(book.by_idx))
+        self.assertEqual([(r["symbol"], r["pack"]) for r in all_rows if "symbol" in r],
+                         [(s, "indications") for s in names])
+        self.assertEqual([r["symbol"] for r in replay(1) if "symbol" in r], [names[1]])
+        for cap in (0, 1):
+            filtered = replay(cap, lambda st, symbol, *_: symbol == names[0])
+            self.assertEqual([r["symbol"] for r in filtered if "symbol" in r], [names[0]])
 
     @patch.object(auto_set_pf, "REFIT_SECONDS", 3600)       # the rule is per refit slot; this fixture is laid out in hourly slots
     def test_auto_pf_independence_and_strict_boundaries(self):

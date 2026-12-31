@@ -7796,11 +7796,7 @@ class Pulse:
             self.maybe_block_adds()
             self.maybe_dca_adds()
             return
-        n_l = sum(1 for r in ranked if r[2] > 0)
-        n_s = sum(1 for r in ranked if r[2] < 0)
-        prefer = -1 if n_s >= n_l + 3 else (1 if n_l >= n_s + 3 else 0)
-        if prefer:
-            ranked = [r for r in ranked if r[2] == prefer] + [r for r in ranked if r[2] != prefer]
+        ranked = order_group.prefer_entry_side(ranked)
         if float(self.available or 0) < 8.0:
             def _min_n(row: Tuple[float, str, int, str]) -> float:
                 s = row[1]

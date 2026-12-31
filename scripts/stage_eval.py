@@ -45,6 +45,7 @@ PULSE = os.path.join(HERE, "..", "server", "pulse")
 sys.path.insert(0, PULSE)
 import set_engine as se  # noqa: E402
 import auto_set_pf  # noqa: E402
+import order_group  # noqa: E402
 import exec_lanes  # noqa: E402
 from position_cost import cost_as_frac, signed_result_r
 from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
@@ -1319,6 +1320,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     # execAllSets: every Set validated through Exec at a signal opens its own order; only its own open position and its own rest hold it back, and nothing after
     # Exec judges it again (owner 2026-12-24: "Live stage dont do any further evals"). Off: one position per symbol and direction, the best-ranked Set's.
     exec_all = grid_enabled and bool(getattr(book, "exec_all_sets", False))
+    paper_packs = getattr(book, "packs_on_paper", ()) if exec_all else ()
+    end_lanes = book.exec_end if exec_all else ()
     if exec_all:
         axis_coord = None
     busy = {} if grid_enabled else {s: -1 for s in names}
@@ -1399,17 +1402,20 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         pre, pre_times, hour_times = precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_sets, sets_by_pack,
                                                          idx_of, verdict_workers, checkpoint=verdict_checkpoint)
 
-    def open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t) -> None:
-        """One order of Set st at bar i of symbol s, on the Set's own lane until its own exit; slot rests until that exit and the rest after it."""
-        _, dirs, confs, _ = shadow[s]
-        ends = book.exec_end if exec_all else ()
+    def entry_scope(st, ranked_t, ends=()):
         result = grid_at(book, tapes, st, ranked_t, streams=bool(ends)) if grid_enabled else None
         path_id = lane_id(st.id, result.path) if result else ""
         open_ends = ()
-        if ends:                                     # the lanes judge the Exec stream; none open = no order
-            open_ends = exec_lanes.after_exec(result, ends, book.floor_of(st)[0])
+        if ends:
+            open_ends = tuple(lane.key for lane in exec_lanes.after_exec(result, ends, book.floor_of(st)[0]))
             if not open_ends:
-                return
+                return None
+        return path_id, open_ends
+
+    def open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t, scope=None) -> None:
+        """One order of Set st at bar i of symbol s, on the Set's own lane until its own exit; slot rests until that exit and the rest after it."""
+        _, dirs, confs, _ = shadow[s]
+        path_id, open_ends = scope if scope is not None else entry_scope(st, ranked_t)
         lane = se.SetLane(st, s)
         end = end_of[s]
         # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
@@ -1419,7 +1425,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         from relational_volume import set_factor, strategy_weight
         weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
         axis_weight = strategy_weight(weights, "axis") if any(a.enabled for a in getattr(axis_coord, "axes", {}).values()) else 1.0
-        lane_units = exec_lanes.volume_units(len(open_ends), book.exec_end_max_volume_units if ends else 0)
+        lane_units = exec_lanes.volume_units(len(open_ends), book.exec_end_max_volume_units if open_ends else 0)
         volume = lane_units * vol_pick * set_factor(weights, st, s) * axis_weight
         if not tr:
             # An unfinished position still occupies its symbol and Axis continuation slot.
@@ -1433,7 +1439,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 executed.append({"open_at_end": True, "t_in": float(t + 60),
                                  "t_mark": float(times[s][end - 1] + 60),
                                  "symbol": s, "set": st.id, "pack": pack,
-                                 "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": tuple(x.key for x in open_ends),
+                                 "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": open_ends,
                                  "lane_volume_units": lane_units, "vol": volume,
                                  "side": "LONG" if pos["side"] > 0 else "SHORT",
                                  "entry": pos["entry"], "mark": mark,
@@ -1449,7 +1455,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         legs = block_legs(bars[s], tr, block, book.cost_pct) if block else []
         rec = {"t": float(times[s][tr["exit_i"]] + 60), "t_in": float(t + 60), "symbol": s, "set": st.id,
                "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": tr["pnl_pct"] - cf, "legs": legs,
-               "tr": tr, "fracs": book.lane_fracs(st), "ends": tuple(x.key for x in open_ends), "lane_volume_units": lane_units, "vol": volume}
+               "tr": tr, "fracs": book.lane_fracs(st), "ends": open_ends, "lane_volume_units": lane_units, "vol": volume}
         executed.append(rec)
         closes.append((rec["t"], rec["net"]))
         opened.append((rec["t"], st.id, lane_pick))
@@ -1476,6 +1482,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             if refresh_s and minute and minute % every == 0:
                 ranked, _ = rank_at(entry_t, eligible_sets)
                 ranked_t = entry_t
+            scopes, due = {}, []
             slots = ((s, d) for s in names for d in (1, -1)) if grid_enabled else ((s, 0) for s in names)
             for s, desired in slots:
                 if max_open > 0 and len(active_ends) >= max_open:
@@ -1488,18 +1495,25 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if i < w:
                     continue
                 signals = sorted(((p, confs[p][i], dirs[p][i]) for p in book.packs
-                                  if book.symbol_allows(p, s) and dirs[p][i] != 0 and (not desired or dirs[p][i] == desired)
+                                  if p not in paper_packs and book.symbol_allows(p, s) and dirs[p][i] != 0 and (not desired or dirs[p][i] == desired)
                                   and confs[p][i] >= cfg["entry_conf"]), key=lambda x: -x[1])
                 if not signals:
                     continue
                 if exec_all:
-                    for pack, _conf, d in signals:
+                    for pack, conf, d in signals:
                         for st in sets_by_pack.get(pack, ()):
-                            if st.side not in (0, d) or i <= busy.get((s, desired, st.idx), -1) or not verdict(st, entry_t)[0]:
+                            part = (s, desired, st.idx)
+                            if st.side not in (0, d) or i <= busy.get(part, -1) or not verdict(st, entry_t)[0]:
                                 continue
-                            if max_open > 0 and len(active_ends) >= max_open:
-                                break
-                            open_order(s, i, t, entry_t, st, pack, "pos", 1.0, (s, desired, st.idx), entry_t)
+                            if st.idx not in scopes:
+                                scopes[st.idx] = entry_scope(st, entry_t, end_lanes)
+                            scope = scopes[st.idx]
+                            if scope is None or (candidate_filter and not candidate_filter(st, s, d, entry_t, entry_t)):
+                                continue
+                            if max_open > 0:
+                                due.append((conf, s, d, f"set:{pack}:", st.id, i, st, scope))
+                            else:
+                                open_order(s, i, t, entry_t, st, pack, "pos", 1.0, part, entry_t, scope)
                     continue
                 if not refresh_s and ranked_t != entry_t:
                     # The hour's diagnostic needs every Set. Exact entry ranking
@@ -1583,6 +1597,13 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 else:
                     continue
                 open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t)
+            if due:
+                # The live mirror orders the full batch before a position cap stops it.
+                due.sort(key=lambda row: row[:5], reverse=True)
+                for _, s, d, _, _, i, st, scope in order_group.prefer_entry_side(due):
+                    if len(active_ends) >= max_open:
+                        break
+                    open_order(s, i, t, entry_t, st, st.pack, "pos", 1.0, (s, d, st.idx), entry_t, scope)
     return executed
 
 

@@ -931,9 +931,10 @@ def main() -> int:
         verdict_rules = {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}
         key = json.dumps([manifest, verdict_rules, replay_cache.file_sha(__file__)], sort_keys=True, default=str)
         verdict_checkpoint = f"{a.out}.verdicts-{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+    max_open = max(0, int(overlay.get("maxOpen") or 0)) if book.stage_grid and book.exec_all_sets else 0
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
                       axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
-                      verdict_checkpoint=verdict_checkpoint)
+                      verdict_checkpoint=verdict_checkpoint, max_open=max_open)
     apply_portfolio_weights(book, overlay, rows, coordinator)
     if a.execution_cache:
         with open(a.execution_cache, 'wb') as stream:
@@ -1044,6 +1045,7 @@ def main() -> int:
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
                       "exec_end_max_volume_units": book.exec_end_max_volume_units,
+                      "mirrored_position_cap": max_open, "paper_only_packs": sorted(book.packs_on_paper) if book.stage_grid and book.exec_all_sets else [],
                       "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},

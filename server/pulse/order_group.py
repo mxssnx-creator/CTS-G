@@ -16,6 +16,14 @@ GATHER_S = 0.06          # how long the first waiting order lets the next ones j
 LOST = {"code": -1, "error": True, "msg": "batch answer names no such order"}
 
 
+def prefer_entry_side(rows: list) -> list:
+    """Keep the queue order within each side while preferring a clear majority side."""
+    longs = sum(row[2] > 0 for row in rows)
+    shorts = sum(row[2] < 0 for row in rows)
+    side = -1 if shorts >= longs + 3 else (1 if longs >= shorts + 3 else 0)
+    return [row for row in rows if row[2] == side] + [row for row in rows if row[2] != side] if side else rows
+
+
 def client_id(row: Dict[str, Any]) -> str:
     return str(row.get("clientOrderID") or row.get("clientOrderId") or "").lower()
 

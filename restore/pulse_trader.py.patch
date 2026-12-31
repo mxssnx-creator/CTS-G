@@ -5467,12 +5467,14 @@
 -            opens.append({"symbol": p.symbol, "uPnlPct": u, "ageS": time.time() - p.opened_at, "conf": p.conf})
 -        swap = self.coord.pick_rearrange(opens, ranked, slot_cap)
 +        swap = None if self.exec_stage_enabled() else self.coord.pick_rearrange(self.rearrange_opens(), ranked, slot_cap)
-@@ -3850,2 +7799,2 @@
+@@ -3850,5 +7799 @@
 -        n_l = sum(1 for _, _, d, _ in ranked if d > 0)
 -        n_s = sum(1 for _, _, d, _ in ranked if d < 0)
-+        n_l = sum(1 for r in ranked if r[2] > 0)
-+        n_s = sum(1 for r in ranked if r[2] < 0)
-@@ -3866 +7815,7 @@
+-        prefer = -1 if n_s >= n_l + 3 else (1 if n_l >= n_s + 3 else 0)
+-        if prefer:
+-            ranked = [r for r in ranked if r[2] == prefer] + [r for r in ranked if r[2] != prefer]
++        ranked = order_group.prefer_entry_side(ranked)
+@@ -3866 +7811,7 @@
 -        for conf, s, d, why in ranked:
 +        # Yield between slow synchronous venue placements so the next cycle can
 +        # manage held positions. Eligible candidates remain available next cycle.
@@ -5481,9 +5483,9 @@
 +            self.place_together([r for r in ranked if len(r) > 4][:ENTRY_GROUP])
 +            ranked = []
 +        for at, (conf, s, d, why, *set_id) in enumerate(ranked):
-@@ -3868,0 +7824 @@
+@@ -3868,0 +7820 @@
 +            self.books_ahead([row[1] for row in ranked[at:at + 40] if time.time() >= self.cooldown.get(row[1], 0)])
-@@ -3871,10 +7827 @@
+@@ -3871,10 +7823 @@
 -            pack = "indications" if str(why).startswith("ind:") else "general"
 -            if self.sets.enabled and self.sets.use_historic_gate and self.sets.progress.ready:
 -                if not intern.get(pack):
@@ -5495,22 +5497,22 @@
 -                    else:
 -                        pack = "general"
 +            # the pack is the signal's own (place() reads it from the reason): a signal never borrows another pack's Sets
-@@ -3882 +7829 @@
+@@ -3882 +7825 @@
 -            self.place(s, d, why, conf)
 +            self.place(s, d, why, conf, *set_id)
-@@ -3884,0 +7832,4 @@
+@@ -3884,0 +7828,4 @@
 +                if set_id:
 +                    if hour_live.is_hour(set_id[0]):
 +                        self.hours.take(s, set_id[0])       # one position per bundle: closed again inside the hour's window it does not reopen
 +                    self.mirror_note(opened=self.position_key(s, "LONG" if d > 0 else "SHORT", set_id[0]))
-@@ -3888 +7839 @@
+@@ -3888 +7835 @@
 -            burst = 1 if int(getattr(self, "_order_est", 0) or 0) >= 180 else (16 if MAX_OPEN <= 0 else 6)
 +            burst = 16 if MAX_OPEN <= 0 else 6  # unlimited: no order-count throttle
-@@ -3891 +7842,2 @@
+@@ -3891 +7838,2 @@
 -            if placed >= burst or (slot_cap > 0 and len(self.open) >= slot_cap):
 +            if (time.monotonic() >= entry_deadline or placed >= burst
 +                    or (slot_cap > 0 and len(self.open) >= slot_cap)):
-@@ -3902,0 +7855,102 @@
+@@ -3902,0 +7851,102 @@
 +    def recover_relate_intent(self, pos: Position) -> bool:
 +        """Recover only an exact confirmed entry identity, never a symbol-level guess."""
 +        relate = getattr(self, "relate", None)
@@ -5613,14 +5615,14 @@
 +            return True
 +        except (ValueError,TypeError,KeyError,OverflowError):return False
 +
-@@ -3911,2 +7965,4 @@
+@@ -3911,2 +7961,4 @@
 -        rows = r.get("data") or []
 -        if not isinstance(rows, list):
 +        live_rows = venue_position_rows(r.get("data"))
 +        if live_rows is None:
 +            self.recon_ok = False
 +            self.recon_detail = "adopt invalid positions"
-@@ -3914,8 +7970,29 @@
+@@ -3914,8 +7966,29 @@
 -        live_n = 0
 -        for p in rows:
 -            try:
@@ -5658,9 +5660,9 @@
 +                    self.drop_ghost(pos, 'stale')
 +                    self.rest_position_slot(pos, 90.0)
 +                self.save_open_book()
-@@ -3923,0 +8001 @@
+@@ -3923,0 +7997 @@
 +        self._adopt_empty_n = 0
-@@ -3926,11 +8004 @@
+@@ -3926,11 +8000 @@
 -        for p in rows:
 -            try:
 -                amt = float(p.get("positionAmt") or p.get("availableAmt") or 0)
@@ -5673,19 +5675,19 @@
 -                continue
 -            side = (p.get("positionSide") or "").upper() or ("LONG" if amt > 0 else "SHORT")
 +        for sym, side, qty, p in live_rows:
-@@ -3938,3 +8006,2 @@
+@@ -3938,3 +8002,2 @@
 -            qty = abs(amt)
 -            ours = next((pos for pos in self.open.values() if pos.symbol == sym and pos.side == side), None)
 -            live.add(sym)
 +            ours = self.tracked_position(sym, side)
 +            live.add(self.position_key(sym, side))
-@@ -3946,5 +8012,0 @@
+@@ -3946,5 +8008,0 @@
 -            tagged = []
 -            try:
 -                tagged = [o for o in self.our_orders(sym) if str(o.get("positionSide") or "").upper() in (side, "")]
 -            except Exception:
 -                tagged = []
-@@ -3952 +8014,27 @@
+@@ -3952 +8010,27 @@
 -            if not tagged and not owned:
 +            tagged = []
 +            if not owned or not ours.set_id:
@@ -5714,10 +5716,10 @@
 +                        break
 +            unknown = not self.exec_stage_enabled() and time.time() - float((getattr(self, "unknown_entry", {}) or {}).get(f"{sym}:{side}", 0) or 0) < 180.0
 +            if not tagged and not owned and not unknown:
-@@ -3956 +8044 @@
+@@ -3956 +8040 @@
 -            if live_lev and live_lev < int(self.lev_max.get(sym) or self.lev_map.get(sym) or 0):
 +            if live_lev and live_lev != self.target_leverage(int(self.lev_max.get(sym) or 0), sym):
-@@ -3962,0 +8051,11 @@
+@@ -3962,0 +8047,11 @@
 +            if ours is not None and self.in_parts(sym, side):
 +                if not self.reconcile_parts(sym, side, qty, liq, pid):
 +                    continue
@@ -5729,11 +5731,11 @@
 +                if recovered_exec is None:
 +                    self.last_error = f"unattributed position increase ignored: {sym} {side}; waiting for exact own fills"
 +                    continue
-@@ -3963,0 +8063,3 @@
+@@ -3963,0 +8059,3 @@
 +                if ours.close_pending:
 +                    self.settle_pending_close(ours)
 +                    continue
-@@ -3968,5 +8070,19 @@
+@@ -3968,5 +8066,19 @@
 -                if px > 0:
 -                    ours.qty = qty
 -                    ours.entry = px
@@ -5758,18 +5760,18 @@
 +                    # The snapshot average can be rounded by a whole tick.
 +                    # Keep the confirmed fill ledger even when quantity agrees.
 +                    ours.notional=ours.qty*ours.entry
-@@ -3977,0 +8094 @@
+@@ -3977,0 +8090 @@
 +                            ours.lane = str(trk.get("lane") or "pos")
-@@ -3982,0 +8100 @@
+@@ -3982,0 +8096 @@
 +                self.recover_relate_intent(ours)
-@@ -3987,0 +8106,4 @@
+@@ -3987,0 +8102,4 @@
 +            if recovered_exec:
 +                client_id, intent, order = recovered_exec
 +                track = {"set_id": intent["base"], "pack": intent["pack"], "lane": intent["lane"], "idx": None}
 +                px = float(order.get("avgPrice") or px)
-@@ -3992,0 +8115 @@
+@@ -3992,0 +8111 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -3998,0 +8122,15 @@
+@@ -3998,0 +8118,15 @@
 +            rec_id = str(track.get("set_id") or "")
 +            rec_set = ((getattr(self.sets, "sets", None) or {}).get(rec_id) or getattr(self.sets, "retired", {}).get(rec_id)
 +                       or hour_live.state_of(rec_id, SetState))
@@ -5785,13 +5787,13 @@
 +                    rec_trail_id = rec_set.id
 +                else:
 +                    trail_key, trail_arm, trail_give = "", 0.0, 0.0
-@@ -4001 +8139 @@
+@@ -4001 +8135 @@
 -            cid = (self.order_cid(tagged[0]) if tagged else "") or self.cid("o")
 +            cid = recovered_exec[0] if recovered_exec else (self.order_cid(tagged[0]) if tagged else "") or self.cid("o")
-@@ -4004 +8142 @@
+@@ -4004 +8138 @@
 -            self.open[sym] = Position(
 +            rec_pos = Position(
-@@ -4012 +8150,6 @@
+@@ -4012 +8146,6 @@
 -                liq=liq, position_id=pid,
 +                trail_set_id=rec_trail_id,
 +                exec_lane_id=recovered_exec[1]["id"] if recovered_exec else "",
@@ -5799,7 +5801,7 @@
 +                base_entry=px if rec_set is not None else 0.0, base_qty=qty if rec_set is not None else 0.0,
 +                set_hold_bars=self.sets.hold_bars_for(rec_set) if rec_set is not None else 0,
 +                liq=liq, position_id=pid, lane=str(track.get("lane") or ("pos" if set_id else "")),
-@@ -4014 +8157,8 @@
+@@ -4014 +8153,8 @@
 -            rec_pos = self.open[sym]
 +            if recovered_exec:
 +                fee, source = self.fill_cost(recovered_exec[2], qty, px, sym, rec_pos)
@@ -5809,7 +5811,7 @@
 +            if recovered_exec and self.save_open_book():
 +                self.clear_exec_intent(cid)
 +            self.recover_relate_intent(rec_pos)
-@@ -4022,3 +8172,6 @@
+@@ -4022,3 +8168,6 @@
 -        for sym in list(self.open):
 -            pos = self.open.get(sym)
 -            if not pos or pos.symbol in live:
@@ -5819,7 +5821,7 @@
 +                continue
 +            if pos.close_pending:
 +                self.settle_pending_close(pos)
-@@ -4032,3 +8185,5 @@
+@@ -4032,3 +8181,5 @@
 -            log(f"DROP stale local {sym} age={age:.0f}s")
 -            self.open.pop(sym, None)
 -            self.cooldown[sym] = time.time() + 90.0
@@ -5828,7 +5830,7 @@
 +                continue
 +            self.drop_ghost(pos,'stale')
 +            self.rest_position_slot(pos, 90.0)
-@@ -4036,8 +8191,7 @@
+@@ -4036,8 +8187,7 @@
 -        ours_live = {k.split(":")[0] for k in live if k not in {x.split(":")[0] for x in foreign}}
 -        book_syms = set(self.open)
 -        issues = []
@@ -5844,7 +5846,7 @@
 +        issues = [f"book-only {slot}" for slot in sorted(missing)]
 +        if missing:
 +            issues.append(f"count book={len(book_slots)} live_ours={len(live - foreign)}")
-@@ -4051,0 +8206,69 @@
+@@ -4051,0 +8202,69 @@
 +    def shrink_part(self, part: Position, less: float, price: Optional[float]) -> None:
 +        """Another order closed `less` of this part (at `price`, None = not known): the book holds what is left, and its stop and target are placed anew for that quantity."""
 +        part.exit_price_estimated = part.exit_price_estimated or price is None
@@ -5914,27 +5916,27 @@
 +            self.__dict__.get("short_since", {}).pop(f"{sym}:{side}", None)
 +        return bool(parts) and held < venue_qty - tol
 +
-@@ -4055 +8278,3 @@
+@@ -4055 +8274,3 @@
 -        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 50})
 +        # without a start BingX answers with orders of the day before (x02 2026-12-26: the newest was 18 hours old), so no new fill was ever seen here
 +        window = {"startTime": int((time.time() - 600) * 1000)} if getattr(self.api, "LISTS_FIRED_ORDERS", False) else {}
 +        r = self.api.get("/openApi/swap/v2/trade/allOrders", {"limit": 500 if window else 50, **window})
-@@ -4070,0 +8296,3 @@
+@@ -4070,0 +8292,3 @@
 +            if str(o.get("orderId") or o.get("orderID") or "") in self.seen_fill_oids:
 +                self.seen_fill_cids.add(cid)
 +                continue
-@@ -4072 +8300 @@
+@@ -4072 +8296 @@
 -            if status and status not in ("FILLED", "FINISHED", "SUCCESS", "FILLED_FULLY"):
 +            if status and status not in ("FILLED", "FINISHED", "SUCCESS", "FILLED_FULLY", "PARTIALLY_FILLED"):
-@@ -4076 +8304 @@
+@@ -4076 +8300 @@
 -            if kind not in ("c", "s", "t"):
 +            if kind not in ("c", "s", "t", "u", "v"):
-@@ -4085 +8312,0 @@
+@@ -4085 +8308,0 @@
 -                pnl = float(o.get("profit") or o.get("realizedPnl") or o.get("pnl") or 0)
-@@ -4088 +8315 @@
+@@ -4088 +8311 @@
 -            if qty <= 0 or px <= 0:
 +            if not math.isfinite(qty) or not math.isfinite(px) or qty <= 0 or px <= 0:
-@@ -4090,20 +8317,17 @@
+@@ -4090,20 +8313,17 @@
 -            pnl_pct = pnl / (qty * px) if qty * px else 0.0
 -            rec = {
 -                "t": time.time(),
@@ -5972,39 +5974,39 @@
 +                continue
 +            # An orphan fill has no verified entry price or fee basis. Scoring an exchange-reported
 +            # profit divided by the exit notional (or a missing profit as zero) invents a Set return.
-@@ -4111,4 +8335 @@
+@@ -4111,4 +8331 @@
 -            try:
 -                self.sets.on_live_close(rec)
 -            except Exception:
 -                pass
 +            self._exec_inc("skipped")
-@@ -4118,0 +8340,4 @@
+@@ -4118,0 +8336,4 @@
 +    def listed(self, names) -> List[str]:
 +        """The symbols this venue trades. Asking for another one is an error each time, and five of them close the whole request path for 15 minutes (x02, 2026-12-25: ICP, all candles)."""
 +        return [s for s in names if s in self.contracts or not self.contracts]
 +
-@@ -4120,3 +8345 @@
+@@ -4120,3 +8341 @@
 -        """Actively keep every desk symbol at its own exchange max leverage."""
 -        global LEVERAGE
 -        self.use_max_leverage = True
 +        """Actively keep every desk symbol at its target leverage (exchange max, or the pulse leverage when max is off)."""
-@@ -4126 +8349,2 @@
+@@ -4126 +8345,2 @@
 -        need = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) < int(self.lev_max.get(s) or 1) or s not in self.lev_max]
 +        names = self.listed(SYMBOLS)
 +        need = [s for s in names if (int(self.lev_map.get(s) or 0) < self.target_leverage(int(self.lev_max.get(s) or 0), s) or s not in self.lev_max)]
-@@ -4128,2 +8351,0 @@
+@@ -4128,2 +8347,0 @@
 -            if self.lev_map:
 -                LEVERAGE = max(int(v) for v in self.lev_map.values() if v)
-@@ -4131 +8353 @@
+@@ -4131 +8349 @@
 -            if now - getattr(self, "_lev_rot_ts", 0) > 90 and SYMBOLS:
 +            if now - getattr(self, "_lev_rot_ts", 0) > 90 and names:
-@@ -4133 +8355 @@
+@@ -4133 +8351 @@
 -                rot = SYMBOLS[int(now / 90) % len(SYMBOLS)]
 +                rot = names[int(now / 90) % len(names)]
-@@ -4138,2 +8359,0 @@
+@@ -4138,2 +8355,0 @@
 -        if self.lev_map:
 -            LEVERAGE = max(int(v) for v in self.lev_map.values() if v)
-@@ -4194,3 +8414,7 @@
+@@ -4194,3 +8410,7 @@
 -        tr = self.parse_track(sample)
 -        self.record_test("cid-parse", bool(tr and tr.get("pack") == "general" and abs(float(tr.get("sl") or 0) - 0.6) < 1e-9), str(tr))
 -        self.record_test("cid-idx", int((tr or {}).get("idx", -1)) == 0 and int((tr or {}).get("step", 0)) == 8, str(tr))
@@ -6015,40 +6017,40 @@
 +        rt = [x for x in list(getattr(self.sets, "sets", {}).values())[:: max(1, len(getattr(self.sets, "sets", {})) // 40 or 1)]]
 +        bad_rt = [x.id for x in rt if (self.parse_track(self.cid("o", set_id=x.id, pack=x.pack, set_idx=x.idx)) or {}).get("set_id") != x.id]
 +        self.record_test("cid-roundtrip", not bad_rt, f"checked={len(rt)} wrong={bad_rt[:3]}")
-@@ -4226 +8450 @@
+@@ -4226 +8446 @@
 -            bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
 +            self.hours_alone(cov) or bool(cov.get("trailCover") and cov.get("slCover") and cov.get("independentTrail") and fam.get("trail", 0) >= 5 and fam.get("base", 0) >= 8),
-@@ -4239 +8463,2 @@
+@@ -4239 +8459,2 @@
 -        self.record_test("dca-enabled", bool(self.dca.enabled), f"steps={self.dca.max_steps} dist={self.dca.distances}")
 +        dca_want = bool(self.mods.get("strategy.dca", False)) and bool(self.overlay.get("dcaEnabled", False)) and bool(getattr(self, "strat_dca", False))
 +        self.record_test("dca-enabled", bool(self.dca.enabled) == dca_want, f"en={self.dca.enabled} want={dca_want} steps={self.dca.max_steps} dist={self.dca.distances}")
-@@ -4241,0 +8467 @@
+@@ -4241,0 +8463 @@
 +            min_sl_distance_pct=getattr(self.sets, "min_sl_distance_pct", 0.1),
-@@ -4267 +8493 @@
+@@ -4267 +8489 @@
 -        dd = ((self.start_eq - self.equity) / self.start_eq * 100) if self.start_eq else 0
 +        dd = self.dd_now() * 100.0
-@@ -4273 +8499 @@
+@@ -4273 +8495 @@
 -        pc["pass"] = bool(pc["count"] < 8 or pc["ratio"] + 1e-9 >= self.coord.min_pf)
 +        pc["pass"] = bool(pc["count"] < MIN_VALIDATION_N or pc["pf"] + 1e-9 >= self.coord.min_pf)
-@@ -4279 +8505 @@
+@@ -4279 +8501 @@
 -            "mode": "VST_DEMO" if "x02" in CONN_SHORT else "LIVE_MAINNET",
 +            "mode": _mode_label(),
-@@ -4281,3 +8507,3 @@
+@@ -4281,3 +8503,3 @@
 -            "connType": "vst" if "x02" in CONN_SHORT else "live",
 -            "unit": "VST" if "x02" in CONN_SHORT else "USDT",
 -            "exchange": "BingX VST" if "x02" in CONN_SHORT else "BingX",
 +            "connType": VENUE.type if VENUE else ("vst" if "x02" in CONN_SHORT else "live"),
 +            "unit": "USDT" if VENUE else ("VST" if "x02" in CONN_SHORT else "USDT"),
 +            "exchange": VENUE.label if VENUE else ("BingX VST" if "x02" in CONN_SHORT else "BingX"),
-@@ -4288,0 +8515,4 @@
+@@ -4288,0 +8511,4 @@
 +            "sessionStartEquity": round(float(getattr(self, "session_eq", 0.0) or 0.0), 4),
 +            "ddBasis": getattr(self, "dd_basis", "session"),
 +            "transfers": list(getattr(self, "transfers", []))[-5:],
 +            "transferAdjust": bool(getattr(self, "transfer_adjust", True)),
-@@ -4306 +8536 @@
+@@ -4306 +8532 @@
 -            "useMaxLeverage": True,
 +            "useMaxLeverage": bool(self.use_max_leverage),
-@@ -4312 +8542,8 @@
+@@ -4312 +8538,8 @@
 -            "volumeFactor": float(getattr(self, "volume_factor", 1.0) or 1.0),
 +            "volumeFactor": volume_factor_of(getattr(self, "volume_factor", VOLUME_FACTOR_MIN)),
 +            "sizingVolumeFactor": self.sizing_volume_factor(),
@@ -6058,13 +6060,13 @@
 +            "maxEntrySlipPct": round(float(getattr(self, "max_entry_slip", 0.0075)) * 100.0, 4),
 +            "sizedNotional": round(self.sized_notional(), 6),
 +            "ddHaltPct": round(float(getattr(self, "dd_halt", DD_HALT)) * 100.0, 4),
-@@ -4323 +8560,2 @@
+@@ -4323 +8556,2 @@
 -            "block": self.block.snapshot(),
 +            "block": {**self.block.snapshot(), "setLanes": self.set_block.snapshot(time.time(), self.block, self.position_cost_pct,
 +                                                                                   self.sets.lookback * 60) if getattr(self, "set_block", None) else {}},
-@@ -4325,0 +8564 @@
+@@ -4325,0 +8560 @@
 +            "relate": self.relate.snapshot() if getattr(self, "relate", None) else {},
-@@ -4327,2 +8566,5 @@
+@@ -4327,2 +8562,5 @@
 -            "profitFactor": pc["ratio"],
 -            "pf": pc["ratio"],
 +            "costModel": self.fee_schedule.snapshot(time.time(), self.active_fee_contracts(),
@@ -6072,32 +6074,32 @@
 +            "blockRiskPctOfBalance": self.block_risk_pct,
 +            "profitFactor": pc["pf"],
 +            "pf": pc["pf"],
-@@ -4330,2 +8572,2 @@
+@@ -4330,2 +8568,2 @@
 -            "pfPlus1xCost": 1.1,
 -            "pfScale": "1.00=neutral · 1.10=+1×PositionCost",
 +            "returnScorePlus1xCost": 1.1,
 +            "pfScale": "net gains / net losses",
-@@ -4333 +8575,3 @@
+@@ -4333 +8571,3 @@
 -            "sets": self.sets.snapshot(),
 +            "sets": self.sets.snapshot_cached() if hasattr(self.sets, "snapshot_cached") else self.sets.snapshot(),
 +            "execution": self.execution_snapshot(),
 +            "hourSets": self.hours.report() if getattr(self, "hours", None) is not None else {},
-@@ -4357,2 +8601,4 @@
+@@ -4357,2 +8597,4 @@
 -                    "controls": p.controls_ok,
 -                    "overall": bool(getattr(p, "overall", True)),
 +                    "controls": p.controls_ok and not self.missing_controls(p),
 +                    "overall": bool(getattr(p, "overall", False)) and not self.missing_controls(p),
 +                    "ctrlVerified": bool(p.ctrl_verified),
 +                    "ctrlUndercovered": bool(p.ctrl_undercovered),
-@@ -4367,0 +8614,2 @@
+@@ -4367,0 +8610,2 @@
 +                    "execLaneId": p.exec_lane_id,
 +                    "filledOrders": count_position_orders(p),
-@@ -4383,0 +8632 @@
+@@ -4383,0 +8628 @@
 +            "system": self.system_info(),
-@@ -4485 +8734 @@
+@@ -4485 +8730 @@
 -                "activeCount": sum(1 for s in self.sets.sets.values() if s.active),
 +                "activeCount": int((self.sets.counts_cached() if hasattr(self.sets, "counts_cached") else self.sets.counts()).get("valid", 0)),
-@@ -4507,3 +8756,4 @@
+@@ -4507,3 +8752,4 @@
 -                "ok": sum(1 for p in self.open.values() if p.controls_ok and p.sl_oid and p.tp_oid),
 -                "missing": sum(1 for p in self.open.values() if not (p.sl_oid and p.tp_oid)),
 -                "security": sum(1 for p in self.open.values() if getattr(p, "sec_sl_oid", "") and getattr(p, "sec_tp_oid", "")),
@@ -6105,7 +6107,7 @@
 +                "missing": sum(1 for p in self.open.values() if self.missing_controls(p)),
 +                "security": sum(1 for p in self.open.values() if p.sec_sl_oid and not self.missing_controls(p)),
 +                "undercovered": sum(1 for p in self.open.values() if p.ctrl_undercovered),
-@@ -4524,0 +8775,122 @@
+@@ -4524,0 +8771,122 @@
 +    def note_restore(self, what: str, symbol: str, side: str, detail: str) -> None:
 +        """One event of the start-up reconciliation (a restored position dropped, closed by the venue while down), shown in the desk's restore dialog."""
 +        ev = self.__dict__.setdefault("restore_events", [])
@@ -6228,44 +6230,44 @@
 +            "pin": RESTORE_PIN if "RESTORE_PIN" in globals() else "",
 +        }
 +
-@@ -4531,0 +8904,3 @@
+@@ -4531,0 +8900,3 @@
 +        # State dir may be missing on a fresh box (or after a manual wipe):
 +        # recreate it instead of dropping every stats write on the floor.
 +        os.makedirs(DIR, exist_ok=True)
-@@ -4563,2 +8938,2 @@
+@@ -4563,2 +8934,2 @@
 -                "pf": round(float(cost["ratio"]), 4),
 -                "classicPf": round(float(cost["classicPf"]), 4),
 +                "pf": round(float(cost["pf"]), 4),
 +                "ratio": round(float(cost["ratio"]), 4),
-@@ -4605 +8980 @@
+@@ -4605 +8976 @@
 -                "pf": round(99.0 if gp > 0 and gl <= 0 else (gp / gl if gl else 0.0), 4),
 +                "pf": round(99.0 if gp > 0 and gl <= 0 else (gp / gl if gl else (1.0 if pnls else 0.0)), 4),     # neutral 1.0 on results that all net zero
-@@ -4646 +9021,3 @@
+@@ -4646 +9017,3 @@
 -        self.record_test("qa-rss", rss < (110 if len(SYMBOLS) <= 80 else 520), f"{rss:.1f}MB n={len(SYMBOLS)}")
 +        # the governor's own hard limit (machine-scaled): a fixed 110 MB was under the Set book's working set and failed on every healthy run
 +        hard = self.load.hard_limit(len(SYMBOLS)) if hasattr(self, "load") else 520.0
 +        self.record_test("qa-rss", rss < hard, f"{rss:.1f}MB n={len(SYMBOLS)} hard={hard:.0f}MB")
-@@ -4652 +9029,5 @@
+@@ -4652 +9025,5 @@
 -        self.record_test("qa-unlimited", MAX_OPEN <= 0 and int(getattr(self, "symbol_cap", 0) or 0) == 0 and int(getattr(self.block, "max_stack", 0) or 0) == 0 and int(getattr(self.dca, "max_steps", 0) or 0) == 0, f"maxOpen={MAX_OPEN} cap={getattr(self, 'symbol_cap', 0)} stack={getattr(self.block, 'max_stack', None)} dca={getattr(self.dca, 'max_steps', None)}")
 +        # open positions are unlimited (maxOpen 0); the symbol cap and Block's max stack are settings (50 and 8 shipped)
 +        self.record_test("qa-unlimited", MAX_OPEN <= 0, f"maxOpen={MAX_OPEN} cap={getattr(self, 'symbol_cap', 0)} stack={getattr(self.block, 'max_stack', None)} dca={getattr(self.dca, 'max_steps', None)}")
 +        book_cap = self.max_book_notional()
 +        sane_cap = max(self.notional_cap() * 32.0, 64.0)
 +        self.record_test("qa-book-cap", book_cap <= sane_cap * 1.001, f"book={book_cap:.2f} sane={sane_cap:.2f}")
-@@ -4660 +9041 @@
+@@ -4660 +9037 @@
 -            if not (real_oid(p.sl_oid) and real_oid(p.tp_oid) or (real_oid(getattr(p, "sec_sl_oid", "")) and real_oid(getattr(p, "sec_tp_oid", "")))):
 +            if self.missing_controls(p):
-@@ -4696 +9077 @@
+@@ -4696 +9073 @@
 -        miss = [s for s in SYMBOLS if int(self.lev_map.get(s) or 0) <= 0]
 +        miss = [s for s in SYMBOLS if (s in self.contracts or not self.contracts) and int(self.lev_map.get(s) or 0) <= 0]
-@@ -4734 +9115 @@
+@@ -4734 +9111 @@
 -        scored = [s for s in SYMBOLS if len((self.klines_tf.get("1m") or {}).get(s) or self.klines.get(s) or []) >= 20]
 +        scored = [s for s in SYMBOLS if self.ready_1m(s) >= 20]
-@@ -4756 +9137,2 @@
+@@ -4756 +9133,2 @@
 -        self.record_test("qa-dca-on", bool(self.dca.enabled), f"en={self.dca.enabled} act={self.dca.active} steps={self.dca.max_steps} lanes={len(self.dca.lanes)}")
 +        dca_want = bool(self.mods.get("strategy.dca", False)) and bool(self.overlay.get("dcaEnabled", False)) and bool(getattr(self, "strat_dca", False))
 +        self.record_test("qa-dca-on", bool(self.dca.enabled) == dca_want, f"en={self.dca.enabled} want={dca_want} act={self.dca.active} steps={self.dca.max_steps} lanes={len(self.dca.lanes)}")
-@@ -4759,6 +9141 @@
+@@ -4759,6 +9137 @@
 -            consec_g = 0
 -            for c in reversed(rows_g):
 -                if float(getattr(c, "pnl", 0) or 0) < 0:
@@ -6273,13 +6275,13 @@
 -                else:
 -                    break
 +            consec_g = self.coord.net_streak(rows_g)
-@@ -4772 +9149 @@
+@@ -4772 +9145 @@
 -                intern_m = {"pf": float(stg.last15_ratio), "n": float(stg.last15_n), "pack": stg.pack}
 +                intern_m = {"pf": float(stg.last15_pf), "n": float(stg.last15_n), "pack": stg.pack}
-@@ -4786 +9163 @@
+@@ -4786 +9159 @@
 -            bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
 +            self.hours_alone(cov) or bool(cov.get("slCover") and cov.get("trailCover") and cov.get("independentTrail") and int(cov.get("product") or 0) >= 10),
-@@ -4789,12 +9166,4 @@
+@@ -4789,12 +9162,4 @@
 -        sample_g = self.cid("o", set_id="general:1m:sl0.6:tr0.3:0.1:st8", pack="general", set_idx=0)
 -        tr_g = self.parse_track(sample_g)
 -        self.record_test(
@@ -6296,7 +6298,7 @@
 +        tr_g = self.parse_track(self.cid("o", set_id=real_g.id, pack=real_g.pack, set_idx=real_g.idx)) if real_g is not None else None
 +        self.record_test("qa-cid-parse", real_g is None or bool(tr_g and tr_g.get("set_id") == real_g.id), str(tr_g))
 +        self.record_test("qa-cid-idx", real_g is None or (int((tr_g or {}).get("idx", -1)) == real_g.idx and int((tr_g or {}).get("step", 0)) == 8), str(tr_g))
-@@ -4802 +9171,12 @@
+@@ -4802 +9167,12 @@
 -    def _hist_fetch(self) -> None:
 +    @staticmethod
 +    def _kline_time(row: Any) -> int:
@@ -6310,10 +6312,10 @@
 +        limit is refused with code 109400 and returns nothing), so a symbol that is short of its lookback gets the
 +        newest HIST_PAGE bars and then older pages through endTime; a symbol that already has its history only needs the
 +        newest minutes, which the join onto the stored series takes care of."""
-@@ -4804 +9184 @@
+@@ -4804 +9180 @@
 -            return
 +            return set()
-@@ -4806,2 +9186,9 @@
+@@ -4806,2 +9182,9 @@
 -        limit = str(self.sets.lookback)
 -        reqs = [("/openApi/swap/v2/quote/klines", {"symbol": s, "interval": "1m", "limit": limit}) for s in SYMBOLS]
 +        # Fetch earlier entry-time context as well as the current evaluation
@@ -6325,7 +6327,7 @@
 +        for key in list(short_cache):
 +            if short_cache[key].get("expires", 0) <= cache_now:
 +                short_cache.pop(key, None)
-@@ -4810,6 +9197,4 @@
+@@ -4810,6 +9193,4 @@
 -        for i in range(0, len(reqs), chunk):
 -            self.sets.progress.detail = f"fetch {i}/{len(reqs)}"
 -            self.sets.progress.pct = (i / max(1, len(reqs))) * 8.0
@@ -6336,7 +6338,7 @@
 +        refreshed: set[str] = set()
 +
 +        def _gather(batch: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
-@@ -4817,8 +9202,92 @@
+@@ -4817,8 +9198,92 @@
 -                rows = self.api.gather_public(batch, timeout=6.0)
 -            else:
 -                for path, extra in batch:
@@ -6437,7 +6439,7 @@
 +                failed.update(str(extra.get("symbol")) for _p, extra in reqs if str(extra.get("symbol")) not in answered)
 +            for s in names:
 +                bars, last_t = self._closed_klines(rows_by.get(s) or [])     # the forming minute is not a bar yet
-@@ -4826 +9295,8 @@
+@@ -4826 +9291,8 @@
 -                    self.sets.ingest_bars(s, bars)
 +                    old_last = self.sets.bar_t.get(s)
 +                    first_new = last_t - (len(bars) - 1) * 60 if last_t is not None else None
@@ -6447,7 +6449,7 @@
 +                        # despite a timestamp gap.  Do not join across it.
 +                        self.sets.discard_bars(s)
 +                    self.sets.ingest_bars(s, bars, last_t=last_t)
-@@ -4827,0 +9304,29 @@
+@@ -4827,0 +9300,29 @@
 +                    # A valid shorter page can mean a newly listed symbol has no older
 +                    # bars. A failed/missing page is different: retry it before treating
 +                    # this symbol as replayed at an expanded history length.
@@ -6477,7 +6479,7 @@
 +                                              "oldest": first_bar, "target": lookback}
 +                    if len(held) >= lookback - 1:
 +                        short_cache.pop(s, None)
-@@ -4829 +9334,50 @@
+@@ -4829 +9330,50 @@
 -        self.sets.progress.detail = f"fetched {stored}/{len(SYMBOLS)}"
 +        self.sets.progress.detail = f"fetched {stored}/{len(all_names)}"
 +        sizes = sorted(len(self.sets.bars.get(s) or []) for s in all_names)
@@ -6529,7 +6531,7 @@
 +                                     abort=lambda: self.load.last_budget.level == "critical" and not self.load.last_budget.hist_run)   # memory, not slow cycles
 +        finally:
 +            self.hist_busy = False
-@@ -4834,30 +9388 @@
+@@ -4834,30 +9384 @@
 -                for s in SYMBOLS:
 -                    bars = self.klines_tf.get("1m", {}).get(s) or self.klines.get(s) or []
 -                    if bars:
@@ -6561,11 +6563,11 @@
 -                    finally:
 -                        self.hist_busy = False
 +                self._hist_tick()
-@@ -4878,0 +9404 @@
+@@ -4878,0 +9400 @@
 +                self.refresh_fees()
-@@ -4891 +9416,0 @@
+@@ -4891 +9412,0 @@
 -            sd_notify("WATCHDOG=1")
-@@ -4895,0 +9421,16 @@
+@@ -4895,0 +9417,16 @@
 +    def _ctrl_watch_loop(self) -> None:
 +        """Event-based control coordination: any create/delete/touch of the
 +        control files (STOP / PAUSE / STOP_ALL / reset-eq) wakes the main
@@ -6582,36 +6584,36 @@
 +                pass
 +            time.sleep(0.15)
 +
-@@ -4904,0 +9446,2 @@
+@@ -4904,0 +9442,2 @@
 +            self.refresh_tickers()
 +            self.seed_px_bars()
-@@ -4906,2 +9449,4 @@
+@@ -4906,2 +9445,4 @@
 -            self.write_stats(force=True)
 -            time.sleep(0.4)
 +            self.manage()   # open positions keep their local SL, TP, trail and time exits while stopped
 +            self.write_stats(force=not self.exec_stage_enabled())
 +            self.wake_ev.clear()
 +            self.wake_ev.wait(timeout=0.4)
-@@ -4918,2 +9463,3 @@
+@@ -4918,2 +9459,3 @@
 -            self.write_stats(force=True)
 -            time.sleep(0.4)
 +            self.write_stats(force=not self.exec_stage_enabled())
 +            self.wake_ev.clear()
 +            self.wake_ev.wait(timeout=0.4)
-@@ -4923,0 +9470,5 @@
+@@ -4923,0 +9466,5 @@
 +            if os.path.exists(RESET_EQ_PATH):
 +                # Explicit Start: fresh session — the reset-eq rescue in
 +                # refresh_balance re-baselines equity; never restore the
 +                # pre-stop economic halt across an explicit start.
 +                pre = None
-@@ -4930 +9481 @@
+@@ -4930 +9477 @@
 -            elif self.start_eq > 0 and self.equity > 0 and (self.start_eq - self.equity) / self.start_eq >= DD_HALT:
 +            elif self.dd_halt > 0 and self.dd_now() >= self.dd_halt:
-@@ -4967,0 +9519 @@
+@@ -4967,0 +9515 @@
 +        self.mark_run_start()
-@@ -4973,0 +9526 @@
+@@ -4973,0 +9522 @@
 +        self.refresh_fees()
-@@ -4986,0 +9540,8 @@
+@@ -4986,0 +9536,8 @@
 +        try:
 +            self.credit_restart_downtime()
 +        except Exception:
@@ -6620,23 +6622,23 @@
 +            self.reconcile_restored_book()
 +        except Exception:
 +            log("reconcile_restored_book failed: " + traceback.format_exc()[-160:])
-@@ -5003,0 +9565,3 @@
+@@ -5003,0 +9561,3 @@
 +        threading.Thread(target=self._hour_loop, name="hour-sets", daemon=True).start()
 +        ctrl = threading.Thread(target=self._ctrl_watch_loop, name="ctrl-watch", daemon=True)
 +        ctrl.start()
-@@ -5032,2 +9596,2 @@
+@@ -5032,2 +9592,2 @@
 -            remain = SCAN_S - wall
 -            self.cycle_wait_ms = max(0.0, remain) * 1000.0
 +            gap = pace_gap_s(t0, time.perf_counter(), SCAN_S)
 +            self.cycle_wait_ms = gap * 1000.0
-@@ -5035,3 +9599,3 @@
+@@ -5035,3 +9595,3 @@
 -            if remain > 0:
 -                self.wake_ev.clear()
 -                self.wake_ev.wait(timeout=remain)
 +            # a tick never starts a cycle early: the next one starts at least SCAN_S after this one began
 +            if gap > 0:
 +                time.sleep(gap)
-@@ -5041,0 +9606,19 @@
+@@ -5041,0 +9602,19 @@
 +def read_account(api: Any, mode: str) -> Tuple[str, bool]:
 +    """What is wrong with the account behind the key (conn_guard.account_problem), read from the venue."""
 +    try:
@@ -6656,13 +6658,13 @@
 +    return FastBingX(key, secret, ErrorLog(ERR_PATH), base=base)
 +
 +
-@@ -5042,0 +9626,3 @@
+@@ -5042,0 +9622,3 @@
 +    if VENUE:
 +        return {c["symbol"]: Contract(c["symbol"], c["min_qty"], c["step"], c["qprec"], c["pprec"], c["min_usdt"], c["max_lev"], fee_rate(c.get("maker")), fee_rate(c.get("taker")))
 +                for c in VENUE.load().fetch_contract_rows(BASE, want)}
-@@ -5072,0 +9659 @@
+@@ -5072,0 +9655 @@
 +            fee_rate(c.get("makerFeeRate")), fee_rate(c.get("takerFeeRate")),
-@@ -5088,0 +9676,7 @@
+@@ -5088,0 +9672,7 @@
 +def _mode_label() -> str:
 +    try:
 +        return mode_of(BASE)
@@ -6670,12 +6672,12 @@
 +        return "UNPINNED"
 +
 +
-@@ -5093,2 +9687,2 @@
+@@ -5093,2 +9683,2 @@
 -    key = redis_hget("api_key")
 -    secret = redis_hget("api_secret")
 +    key = connection_field("api_key")
 +    secret = connection_field("api_secret")
-@@ -5097,7 +9691,17 @@
+@@ -5097,7 +9687,17 @@
 -    test = (redis_hget("is_testnet") or "").strip().lower()
 -    if test in ("1", "true", "yes") or "vst" in (redis_hget("base_url") or "").lower():
 -        BASE = (redis_hget("base_url") or "https://open-api-vst.bingx.com").rstrip("/")
