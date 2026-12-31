@@ -34,6 +34,7 @@ class LaneRunner:
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
         self.guard_since = 0
+        self.net_hours = 0.0  # longest net-gate window
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
@@ -66,6 +67,11 @@ class LaneRunner:
             self.books += screen_book.books(cost)
         if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
             self.books += screen_book.kept_books()
+        # relations on paper until their own closed results are net positive again (hours; several windows at once)
+        hours = tuple(float(h) for h in cfg.get("netHours") or () if 0 < float(h) <= 72)
+        self.net_hours = max(hours, default=0.0)
+        if hours:
+            self.books = [{**b, "net_hours": hours} for b in self.books]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -113,7 +119,7 @@ class LaneRunner:
         t0 = time.time()
         try:
             screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis")
-                                              for b in self.books) else 8 * 3_600_000
+                                              for b in self.books) else int((8 + self.net_hours) * 3_600_000)
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute

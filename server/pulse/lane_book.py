@@ -247,6 +247,10 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         if tape is not None:
             name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
             tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
+        # net gate: the relation (signal, mode, side, TP step over all coins) trades only while what it closed in
+        # each window is positive. It is judged on every signal, ordered or not, so it comes back on its own.
+        hours = book.get("net_hours") or ()
+        cum = np.r_[0.0, np.cumsum(net)] if hours else None
         for t, sym, x, n, price in got:
             if t < since:
                 continue  # gated and collected only from here on
@@ -258,6 +262,11 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                 v = net[max(0, k - last):k]
                 win, loss = float(v[v > 0].sum()), float(-v[v <= 0].sum())
                 if not (win >= floor * loss and win > 0):
+                    ok = False
+                    break
+            for h in hours:
+                lo = int(np.searchsorted(ex, t - int(h * 3_600_000), side="right"))
+                if not (k > lo and cum[k] - cum[lo] > 0):
                     ok = False
                     break
             if ok:

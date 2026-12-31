@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|src|own):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -94,9 +94,45 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
     return b.t[first], b.o[first], high, low, b.c[last], volume, last
 
 
+# signal families imported from Stable-03#: source -> (module, function); name is "family:window"
+PATTERNS = {"micro": ("micro_patterns", "patterns"), "technical": ("technical_patterns", "technical"),
+            "flow": ("flow_patterns", "flow"), "regime": ("regime_patterns", "regimes"),
+            "channel": ("channel_patterns", "channels")}
+REFERENCE = None  # BTC-USDT 1m bars, needed by "trend" names; set by the caller
+_GROUPS: Dict[tuple, tuple] = {}  # every family of one (coin, source, timeframe, window), per newest bar
+
+
+def _pattern(sym: str, b: sc.Bars, source: str, name: str, lane: int, cols: tuple) -> np.ndarray:
+    family, window = name.split(":")
+    t, o, h, low, c, v = cols
+    if not len(t):
+        return np.zeros(0, dtype=np.int8)
+    key = (sym, source, lane, int(window))
+    stamp = (len(t), int(t[0]), int(t[-1]), float(c[-1]))
+    held = _GROUPS.get(key)
+    if held is None or held[0] != stamp:
+        if source == "trend":
+            if REFERENCE is None:
+                return np.zeros(len(t), dtype=np.int8)
+            from trend_patterns import trends
+            # both series on the minutes they share
+            _, mine, theirs = np.intersect1d(b.t, REFERENCE.t, return_indices=True)
+            if len(mine) != len(b) or len(b) < 2:
+                return np.zeros(len(t), dtype=np.int8)
+            anchor = sc.Bars(*(getattr(REFERENCE, k)[theirs] for k in "tohlcv"))
+            group = trends(b, _bars(b, lane), anchor, lane, int(window))
+        else:
+            module, fn = PATTERNS[source]
+            group = getattr(__import__(module), fn)(t, o, h, low, c, v, int(window))
+        held = _GROUPS[key] = (stamp, group)
+    return np.sign(np.nan_to_num(held[1][family])).astype(np.int8)
+
+
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
     t, o, h, low, c, v, at = _bars(b, lane)
+    if source in PATTERNS or source == "trend":
+        return _pattern(sym, b, source, name, lane, (t, o, h, low, c, v)), at
     known = _STATES.setdefault((sym, source, name, lane), {})
     stamps = b.t[at].tolist()
     since = stamps[-1] - HISTORY_MS if HISTORY_MS and stamps else 0
@@ -125,7 +161,12 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
             if i + 1 < width // 2:
                 continue
             if rows is None:
-                rows = [list(r) for r in zip(b.t.tolist(), b.o.tolist(), b.h.tolist(), b.l.tolist(), b.c.tolist(), b.v.tolist())]
+                # the library reads [o, h, l, c, v]. "libt" keeps the earlier time-first rows, under which its
+                # Sets were screened (every column one place off).
+                cols = [b.o.tolist(), b.h.tolist(), b.l.tolist(), b.c.tolist(), b.v.tolist()]
+                if source == "libt":
+                    cols = [b.t.tolist()] + cols
+                rows = [list(r) for r in zip(*cols)]
             r = signal(rows[max(0, i - width + 1):i + 1])
             known[stamps[j]] = (1 if r[0] > 0 else -1) if r else 0
     out = np.fromiter((known.get(s, 0) for s in stamps), dtype=np.int8, count=len(stamps))

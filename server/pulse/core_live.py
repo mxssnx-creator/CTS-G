@@ -38,6 +38,8 @@ ORDER = "/openApi/swap/v2/trade/order"
 OPEN_ORDERS = "/openApi/swap/v2/trade/openOrders"
 POSITIONS = "/openApi/swap/v2/user/positions"
 MINUTE = 60_000
+MAKER_WAIT_MS = 30_000    # an unfilled post-only entry is cancelled after this
+MAKER_OFFSET = 0.0001     # limit this far inside the current price, so it rests
 
 
 MIN_STOP_GAP = 0.001  # first distance from the current price a rejected stop is moved to
@@ -164,6 +166,7 @@ class CoreLive:
         self._short: Dict[Tuple[str, str], int] = {}
         self.capacity = 0
         self.capacity_until = 0.0
+        self.maker_entry = False  # post-only entries (laneBook.makerEntry)
         self.one_side = False  # set once the exchange refuses a coin both ways (trial funds)
         self._size_lock = threading.Lock()
         self._last_eval = 0.0
@@ -205,6 +208,7 @@ class CoreLive:
         self.hour.load(overlay, self.cfg.cost)
         self.lane.cfg = self.cfg  # Axis and Block of the Micro books
         self.lane.load(overlay, self.cfg.cost)
+        self.maker_entry = bool((overlay.get("laneBook") or {}).get("makerEntry"))
 
     def load_state(self) -> None:
         try:
@@ -470,6 +474,11 @@ class CoreLive:
                   "step": s.step, "sl": s.sl, "tp": s.tp, "arm": s.arm, "give": s.give, "hold_min": s.hold_min,
                   "pause_lost": s.pause_lost, "pause_won": s.pause_won, "mult": round(mult, 3), "level": level,
                   "entry_hour": entry_hour, "bar_ms": cand.bar_ms, "cid": cid, "qty": qty, "px": px, "at": _now_ms()}
+        if self.maker_entry and not entry_hour:
+            # a resting post-only limit just inside the price; recover() books or cancels it
+            limit = px * (1 - cand.dir * MAKER_OFFSET)
+            body.update(type="LIMIT", price=self.fmt_px(sym, limit), timeInForce="PostOnly")
+            intent.update(maker=True, px=limit)
         with self.lock:
             self.pending[key] = intent
         self.save_state()  # before the order: a crash after it is recovered
@@ -505,6 +514,9 @@ class CoreLive:
                 self.one_side = True
             self._err(f"entry {sym} {side}", r.get("msg"))
             return None  # recover() asks the exchange whether it filled after all
+        if intent.get("maker"):
+            self.stats["makerPlaced"] = self.stats.get("makerPlaced", 0) + 1
+            return None  # booked by recover() once the exchange reports a fill
         avg, filled = self._fill(r, sym, px, qty)
         return self._book_lot(key, intent, avg, filled)
 
@@ -554,13 +566,22 @@ class CoreLive:
         lost connection): a filled one becomes a lot with a stop."""
         now = _now_ms()
         for key, it in list(self.pending.items()):
-            if now - it["at"] < 5_000 or (it["symbol"], it["side"]) in self.opening:
+            maker = bool(it.get("maker"))
+            if now - it["at"] < (2_000 if maker else 5_000) or (it["symbol"], it["side"]) in self.opening:
                 continue
             r = self.api.get(ORDER, {"symbol": it["symbol"], "clientOrderID": it["cid"]})
             o = (r.get("data") or {}).get("order") or r.get("data") or {} if isinstance(r, dict) else {}
             status = str(o.get("status") or "").upper()
             filled = float(o.get("executedQty") or 0)
+            if maker and (status == "PARTIALLY_FILLED" or
+                          (status in ("NEW", "PENDING") and now - it["at"] >= MAKER_WAIT_MS)):
+                # a partial fill needs its stop now, an unfilled order has waited long enough: cancel the rest,
+                # the next pass reads what was filled
+                self.api.delete(ORDER, {"symbol": it["symbol"], "clientOrderID": it["cid"]})
+                continue
             gone = status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED") and filled <= 0
+            if maker and gone:
+                self.stats["makerUnfilled"] = self.stats.get("makerUnfilled", 0) + 1
             missing = "not exist" in str(r.get("msg") or "").lower() or str(r.get("code")) == "80016"
             if filled > 0 and status in ("FILLED", "PARTIALLY_FILLED", "CANCELLED", "CANCELED"):
                 if not any(l.cid == it["cid"] for l in list(self.lots.values())):
@@ -1031,7 +1052,8 @@ class CoreLive:
         """One pass; call it about every second from a single thread."""
         now = _now_ms()
         minute = now // MINUTE
-        if self.pending and time.time() - self._last_recover >= 5:
+        resting = any(it.get("maker") for it in list(self.pending.values()))
+        if self.pending and time.time() - self._last_recover >= (2 if resting else 5):
             self._last_recover = time.time()
             self.recover()
         if time.time() - self._last_positions >= 20:

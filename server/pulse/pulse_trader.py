@@ -3804,6 +3804,10 @@ class Pulse:
                 if self.core is not None:
                     allow = (self.core_on and not self.halted and not os.path.exists(STOP_PATH)
                              and not os.path.exists(PAUSE_PATH) and not os.path.exists(STOP_ALL))
+                    floor = float((self.overlay.get("laneBook") or {}).get("equityFloor") or 0)
+                    if allow and floor > 0 and 0 < float(self.equity or 0) < floor:
+                        log(f"CORE no new entries: equity {self.equity:.2f} under the floor {floor:.2f}", every=60.0, key="eqfloor")
+                        allow = False
                     self.core.step(allow_entries=allow)
             except Exception:
                 self.errors += 1

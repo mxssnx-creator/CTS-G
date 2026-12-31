@@ -567,6 +567,73 @@ def lane_order_path() -> None:
         core.close()
 
 
+def maker_entry() -> None:
+    """A post-only entry rests; only what the exchange reports filled becomes a lot."""
+    import core_lane as cl
+
+    class Maker(FakeExchange):
+        def by_cid(self, cid):
+            return next((o for o in self.orders.values() if o.get("clientOrderID") == cid), None)
+
+        def get(self, path, extra=None):
+            if extra and "clientOrderID" in extra:
+                o = self.by_cid(extra["clientOrderID"])
+                return {"code": 0, "data": {"order": o}} if o else {"code": 80016, "msg": "order not exist"}
+            return super().get(path, extra)
+
+        def delete(self, path, extra=None):
+            if "clientOrderID" in extra:
+                extra = {"orderId": self.by_cid(extra["clientOrderID"])["orderId"]}
+            return super().delete(path, extra)
+
+    for case, fill, lots in (("filled", "all", 1), ("partly filled", "part", 1), ("unfilled", "none", 0)):
+        with tempfile.TemporaryDirectory() as d:
+            ex, closed = Maker(), []
+            core = make(ex, os.path.join(d, "lots.json"), closed)
+            core.maker_entry = True
+            cand = cl.candidate({"set": "axis@5m:fade|s3|L", "symbol": "AAA-USDT", "side": 1, "step": 3, "t": 1}, 0.001)
+            core.open_lot(cand)
+            entry = next(iter(ex.orders.values()))
+            resting = entry["type"] == "LIMIT" and entry["timeInForce"] == "PostOnly" and float(entry["price"]) < ex.px
+            check(f"maker entry {case}: a post-only limit rests below the price, no lot yet", resting and not core.lots)
+            it = next(iter(core.pending.values()))
+            if fill == "all":
+                entry.update(status="FILLED", executedQty=entry["quantity"], avgPrice=entry["price"])
+            elif fill == "part":
+                entry.update(status="PARTIALLY_FILLED", executedQty=0.4, avgPrice=entry["price"])
+            it["at"] -= 60_000
+            core.recover()
+            if fill == "part":
+                entry["status"] = "CANCELLED"  # the rest was cancelled above; the fill stays
+                core.recover()
+            elif fill == "none":
+                core.recover()
+            stops = [o for o in ex.orders.values() if o["type"] == "STOP_MARKET"]
+            check(f"maker entry {case}: {lots} lot with a stop of the filled size, nothing left resting",
+                  len(core.lots) == lots and len(stops) == lots and not core.pending and entry["status"] != "NEW"
+                  and (not lots or float(stops[0]["quantity"]) == float(entry["executedQty"])),
+                  f"{len(core.lots)} {len(stops)} {entry['status']}")
+            core.close()
+
+
+def net_gate() -> None:
+    """A relation is ordered only while its own closed results in the window are positive."""
+    b = synth(5000, 11)
+    book = {"lane": 5, "screen": ("lib", "ker_n55_t5", 1, 1), "steps": (3,), "ratio": 1.5, "trail": "off",
+            "hold": 240, "stop_cap": 0.025, "confirm": (), "windows": (), "after_loss": False, "min": 0,
+            "axis": False, "block": False, "relate": False}
+    free = lane_book.entries({"A-USDT": b}, 0.001, book)
+    held = lane_book.entries({"A-USDT": b}, 0.001, {**book, "net_hours": (24.0,)})
+
+    def window(t):
+        return [r["net"] for r in free if r["exit"] is not None and t - 86_400_000 < r["exit"] <= t]
+
+    check("the net gate only orders after a positive 24 h of that relation", 0 < len(held) < len(free)
+          and all(sum(window(r["t"])) > 0 for r in held), f"{len(held)} of {len(free)}")
+    check("every entry of a positive window stays", [r["t"] for r in held]
+          == [r["t"] for r in free if window(r["t"]) and sum(window(r["t"])) > 0])
+
+
 def recovery() -> None:
     """Manual closes, partial closes, restarts and lost order replies."""
     import core_lane as cl
@@ -715,7 +782,8 @@ def screen_books() -> None:
     b = sc.Bars(np.arange(n, dtype=np.int64) * 60_000, opened, np.maximum(opened, close) * 1.001,
                 np.minimum(opened, close) * 0.999, close, 50 + 100 * rng.random(n))
     cut = sc.Bars(*[getattr(b, f)[:4400] for f in ("t", "o", "h", "l", "c", "v")])
-    for source, name, lane in (("src", "rsi-momentum:short", 15), ("lib", "ker_n55_t5", 5), ("lib", "emax_n55_t15", 15)):
+    for source, name, lane in (("src", "rsi-momentum:short", 15), ("lib", "ker_n55_t5", 5), ("libt", "emax_n55_t15", 15), ("micro", "s-failure:16", 5),
+                               ("technical", "adx-cross:21", 5), ("regime", "channel-failure:16", 5)):
         screen_book._STATES.clear()
         whole = screen_book.edges("A-USDT", b, source, name, lane)
         screen_book._STATES.clear()
@@ -735,7 +803,7 @@ def screen_books() -> None:
     check("an entry that runs with most coins is skipped, one against them is not",
           lane_book.crowded(0.8, 1, 0.5) and not lane_book.crowded(0.8, -1, 0.5)
           and lane_book.crowded(0.2, -1, 0.5) and not lane_book.crowded(0.8, 1, 0.0))
-    top = "x:lib:ker_n55_t5#16.0off@5m:fade|s3|L"
+    top = "x:libt:ker_n55_t5#16.0off@5m:fade|s3|L"
     check("the Top Sets are the 11 first performers, by their own key, not their stop",
           screen_book.is_top(top) and screen_book.is_top(top.replace("16.0off", "5.0only"))
           and not screen_book.is_top(top.replace("fade", "follow"))
@@ -883,6 +951,8 @@ if __name__ == "__main__":
     lane_audit()
     lane_entries()
     lane_order_path()
+    maker_entry()
+    net_gate()
     recovery()
     lane_stacking()
     both_pipelines()
