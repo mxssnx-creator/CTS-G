@@ -147,7 +147,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             if cache is not None:
                 cache[key] = group
         return group[family], at
-    if source in ("micro", "technical", "flow", "regime", "channel", "pressure"):
+    if source in ("micro", "technical", "flow", "regime", "channel", "pressure", "turn"):
         from micro_patterns import patterns
         family, window = name.split(":")
         key = (sym, source, lane, window)
@@ -158,7 +158,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             from regime_patterns import regimes
             from channel_patterns import channels
             from pressure_patterns import pressure
-            calculate = {"pressure": pressure, "channel": channels, "regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
+            from turn_patterns import turns
+            calculate = {"turn": turns, "pressure": pressure, "channel": channels, "regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
             group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group
@@ -224,6 +225,15 @@ def selected(cost: float, flags: dict, profile=None, include_disabled=False) -> 
         if not include_disabled and not row.get("enabled", True):
             continue
         book, = books(cost, [row["config"]])
+        if "rankExits" in row:
+            if type(row["rankExits"]) is not bool:
+                raise ValueError("invalid exit ranking option")
+            book["rankExits"] = row["rankExits"]
+        if "entryMinPf" in row:
+            minimum = row["entryMinPf"]
+            if type(minimum) not in (int, float) or not 1 <= minimum < float("inf"):
+                raise ValueError("invalid Set entry PF")
+            book["entryMinPf"] = minimum
         if "stopBps" in row:
             bp = row["stopBps"]
             if type(bp) is not int or bp not in sc.STOP_BPS:

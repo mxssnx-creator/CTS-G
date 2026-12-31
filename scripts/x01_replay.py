@@ -19,7 +19,8 @@ import real_core
 import strategy_core
 
 
-def score_entries(entries, tape, end, i, runner):
+def score_entries(entries, tape, end, i, runner, book=None):
+    floor = core_lane.entry_floor(book or {}, runner.entry_pf)
     ordered = sorted(tape)
     times = [x[0] for x in ordered]
     # In a long replay live Axis, Relate and Block still see only the live
@@ -35,7 +36,7 @@ def score_entries(entries, tape, end, i, runner):
         if k < 25 or times[k - 25] <= t - runner.days * 86400000:
             continue
         score = core_lane.trailing_pf(ordered, k)
-        if score >= runner.entry_pf:
+        if score >= floor:
             history = local[row["set"], row["symbol"]]
             last = bisect_right(history, (t, float("inf")))
             nets = [
@@ -163,7 +164,7 @@ def replay(
                 runner.days,
                 bars,
             )
-            due.extend(score_entries(old, tape, end, i, runner))
+            due.extend(score_entries(old, tape, end, i, runner, book))
         if real:
             local = defaultdict(list)
             passing, tapes[i] = real_core.route(
@@ -174,7 +175,7 @@ def replay(
                 runner.cfg,
                 bars,
                 start,
-                runner.entry_pf,
+                core_lane.entry_floor(book, runner.entry_pf),
                 local,
                 execution=execution,
             )
@@ -208,7 +209,7 @@ def replay(
                     r["net"] = r.get("dcaNet")
                 due.append((r["t"], -r["pf"], i, r["symbol"], r))
         else:
-            due.extend(score_entries(passing, tape, end, i, runner))
+            due.extend(score_entries(passing, tape, end, i, runner, book))
     if real:
         stages_summary = {
             name: component_stats(ledger[name]) for name in real_core.STAGES
@@ -242,6 +243,7 @@ def replay(
             core_lane.entry_order(runner.stages, *item),
         )
     )
+    due = core_lane.rank_exits(due, runner.books)
     modes = [("configured", runner.flags)]
     if compare:
         modes = [

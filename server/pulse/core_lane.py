@@ -50,6 +50,11 @@ def closed_pf(tape, at, n=25, *, since=None):
     return trailing_pf(ordered, len(ordered), n)
 
 
+def entry_floor(book, default):
+    """A Set may tighten, never relax, the shared entry requirement."""
+    return max(default, book.get("entryMinPf", default))
+
+
 def entry_order(settings, t, negative_pf, book, symbol, row):
     """One ordering for live and replay. Short targets and earlier expiries
     have priority at the same instant, then closed PF and Top book order.
@@ -57,6 +62,24 @@ def entry_order(settings, t, negative_pf, book, symbol, row):
     quick = (row["step"] + row["hold"]/60 if settings.get("enabled")
              and settings.get("preferShort") else 0)
     return t, quick, negative_pf, book, symbol
+
+
+def rank_exits(ordered, books):
+    """Sort competing exits within their existing slots, preserving all other signals."""
+    if not any(b.get("rankExits") for b in books):
+        return ordered
+    groups = {}
+    for j, (t, _, i, sym, row) in enumerate(ordered):
+        book = books[i]
+        if book.get("rankExits"):
+            key = t, sym, book["screen"], book["lane"], "realSamples" in row
+            groups.setdefault(key, []).append(j)
+    for indices in groups.values():
+        if len(indices) > 1:
+            ranked = sorted((ordered[j] for j in indices), key=lambda item: item[1])
+            for j, item in zip(indices, ranked):
+                ordered[j] = item
+    return ordered
 
 
 def prior_hour(closes, at):
@@ -402,7 +425,7 @@ class LaneRunner:
                     full = per_book[i]
                     per_book[i] = [r for r in full if r["exit"] is None and r["t"] >= since]
                     stage_jobs[i] = self._io.submit(real_core.route, full, tape, book, self.stages,
-                                                    self.cfg, live, since, self.entry_pf)
+                                                    self.cfg, live, since, entry_floor(book, self.entry_pf))
                 elif self.selected:
                     scores = {t: closed_pf(tape or [], t, since=t-self.days*86400000) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
@@ -439,7 +462,7 @@ class LaneRunner:
                         self.stats["coreQualified"] += entered_exec
                         self.stats["coreRejected"] += evaluated_real - entered_exec
                     else:
-                        qualified = sum(r["pf"] >= self.entry_pf for r in per_book[i])
+                        qualified = sum(r["pf"] >= entry_floor(book, self.entry_pf) for r in per_book[i])
                         self.stats["coreQualified"] += qualified
                         self.stats["coreRejected"] += len(per_book[i]) - qualified
                     self.stats["rawSignals"] += len(rows)
@@ -468,9 +491,11 @@ class LaneRunner:
             # the lanes take turns, so a short margin never leaves one of them out
             ordered = [x for turn in zip_longest(*per_book) for x in turn if x is not None]
             if self.selected:
-                ordered = sorted((row for rows in per_book for row in rows if row["pf"] >= self.entry_pf),
-                                 key=lambda row: entry_order(self.stages, row["t"], -row["pf"],
-                                                             row["book"], row["symbol"], row))
+                candidates = [(row["t"], -row["pf"], i, row["symbol"], row)
+                              for i, rows in enumerate(per_book) for row in rows
+                              if row["pf"] >= entry_floor(self.books[i], self.entry_pf)]
+                candidates.sort(key=lambda item: entry_order(self.stages, *item))
+                ordered = [item[-1] for item in rank_exits(candidates, self.books)]
             for r in ordered:
                 key = (r["symbol"], r["set"])
                 if r["net"] is not None or not 0 <= now - r["t"] <= fresh or self._seen.get(key, -1) >= r["t"]:
