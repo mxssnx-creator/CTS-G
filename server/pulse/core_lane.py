@@ -3,6 +3,7 @@ lane_book.entries (the same code as the replay) off the main thread and hand
 back the entries that are due now."""
 from __future__ import annotations
 
+import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, wait
@@ -31,12 +32,22 @@ FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
 
 
-def closed_pf(tape, at, n=25):
-    """One screened configuration across symbols, up to the entry time."""
-    tail = [row[4] for row in sorted(tape) if row[0] <= at][-n:]
-    if len(tail) < n:
+def trailing_pf(ordered, end, n=25):
+    """Use at least n closes, including the entire oldest settlement event."""
+    if n <= 0 or end < n:
         return 0.
-    return sum(v for v in tail if v > 0) / max(1e-10, -sum(v for v in tail if v < 0))
+    first = end - n
+    while first and ordered[first - 1][0] == ordered[first][0]:
+        first -= 1
+    nets = [row[4] for row in ordered[first:end]]
+    return math.fsum(v for v in nets if v > 0) / max(1e-10, -math.fsum(v for v in nets if v < 0))
+
+
+def closed_pf(tape, at, n=25, *, since=None):
+    """One screened configuration across symbols, up to the entry time."""
+    ordered = sorted((row for row in tape if row[0] <= at and (since is None or row[0] > since)),
+                     key=lambda row: row[0])
+    return trailing_pf(ordered, len(ordered), n)
 
 
 def entry_order(settings, t, negative_pf, book, symbol, row):
@@ -393,7 +404,7 @@ class LaneRunner:
                     stage_jobs[i] = self._io.submit(real_core.route, full, tape, book, self.stages,
                                                     self.cfg, live, since, self.entry_pf)
                 elif self.selected:
-                    scores = {t: closed_pf(tape or [], t) for t in {row["t"] for row in per_book[i]}}
+                    scores = {t: closed_pf(tape or [], t, since=t-self.days*86400000) for t in {row["t"] for row in per_book[i]}}
                     for row in per_book[i]:
                         row.update(pf=scores[row["t"]], book=i)
                     if self.stages.get('enabled'):

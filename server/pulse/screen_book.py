@@ -147,7 +147,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             if cache is not None:
                 cache[key] = group
         return group[family], at
-    if source in ("micro", "technical", "flow", "regime", "channel"):
+    if source in ("micro", "technical", "flow", "regime", "channel", "pressure"):
         from micro_patterns import patterns
         family, window = name.split(":")
         key = (sym, source, lane, window)
@@ -157,7 +157,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             from flow_patterns import flow
             from regime_patterns import regimes
             from channel_patterns import channels
-            calculate = {"channel": channels, "regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
+            from pressure_patterns import pressure
+            calculate = {"pressure": pressure, "channel": channels, "regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
             group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group

@@ -34,7 +34,7 @@ def score_entries(entries, tape, end, i, runner):
         k = bisect_right(times, t)
         if k < 25 or times[k - 25] <= t - runner.days * 86400000:
             continue
-        score = core_lane.closed_pf(ordered[k - 25 : k], t)
+        score = core_lane.trailing_pf(ordered, k)
         if score >= runner.entry_pf:
             history = local[row["set"], row["symbol"]]
             last = bisect_right(history, (t, float("inf")))
@@ -68,6 +68,7 @@ def replay(
     rising=False,
     stage_report=None,
     ten_second=False,
+    hour_risk=False,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
@@ -261,6 +262,7 @@ def replay(
             report=report,
             mode=name,
             legacy=legacy,
+            hour_risk=hour_risk,
         )
     if real and stage_report is not None:
         stage_report["executedWeighted"] = component_stats(
@@ -299,6 +301,22 @@ def component_stats(closes):
     )
 
 
+def risk_weight(weight, stop, cost, realized, reserved, outcomes, *, cap=.008, probe=.25, reduction=.5):
+    """Paper only. Closed evidence and stop budget known before this entry."""
+    risk = stop + cost
+    # Limit estimated loss per fill before gaps.
+    size = min(weight, cap / risk)
+    if len(outcomes) >= 3:
+        first = outcomes[-3][0]
+        if sum(net for x, net in outcomes if x >= first) < 0:
+            size *= reduction
+    if realized > 0:
+        # Keep a small probe when there is too little surplus.
+        budget = max(0., .75 * realized - reserved)
+        size = min(size, max(probe * size, budget / risk))
+    return size
+
+
 def execute(
     runner,
     due,
@@ -310,6 +328,7 @@ def execute(
     report=None,
     mode="configured",
     legacy=None,
+    hour_risk=False,
 ):
     matrix, relations = runner.matrices(tapes)
     earlier = runner.matrices(legacy) if legacy is not None else None
@@ -396,6 +415,11 @@ def execute(
         if mult != 1:
             adjusted[c.set.step] += 1
         w = min(runner.cfg.block_max_mult, mult * book["weight"])
+        if hour_risk:
+            reserved = sum(open_weight * (other.set.sl + runner.cost)
+                           for _, other, open_weight, _ in active)
+            outcomes = [(x, net) for x, sid, _, _, net in settled if sid == c.set.id]
+            w = risk_weight(w, c.set.sl, runner.cost, hourly[t // 3600000], reserved, outcomes)
         counts[c.set.step] += 1
         if report is not None:
             orders.append(
@@ -519,6 +543,8 @@ if __name__ == "__main__":
         action="store_true",
         help="Compare ordinary, Axis, Block, Relate and configured execution",
     )
+    parser.add_argument("--hour-risk",action="store_true",
+                        help="Size paper entries from stop risk, prior Set losses and realized hour surplus")
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
     parser.add_argument(
@@ -662,7 +688,7 @@ if __name__ == "__main__":
     replay(
         args.folder,
         args.minutes,
-        profile=profile, ten_second=args.ten_second,
+        profile=profile, ten_second=args.ten_second, hour_risk=args.hour_risk,
         overall=args.overall,
         real_n=args.real_core,
         stage_report=stage_report,
