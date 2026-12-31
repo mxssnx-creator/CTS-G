@@ -76,6 +76,8 @@ def _signals(arg):
     names = [n for src, n, lane in keys if src == "lib" and lane == scr.LIB_LANE]
     for path in files:
         sym = os.path.basename(path)[:-4]
+        if os.path.exists(os.path.join(sigdir, sym + ".npz")):  # a stopped run is taken up where it ended
+            continue
         screen_book._STATES.clear()
         screen_book._GROUPS.clear()
         fine, one = cs.load(path)
@@ -103,7 +105,8 @@ def _signals(arg):
             idx, d = idx[keep], np.asarray(d)[keep]
             out[f"t{k}"] = one.t[idx]  # open time of the 1m bar the signal closed on
             out[f"d{k}"] = d.astype(np.int8)
-        np.savez_compressed(os.path.join(sigdir, sym + ".npz"), **out)
+        np.savez_compressed(os.path.join(sigdir, sym + ".tmp.npz"), **out)
+        os.replace(os.path.join(sigdir, sym + ".tmp.npz"), os.path.join(sigdir, sym + ".npz"))
         print("done", sym, flush=True)
 
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 import threading
 
 import numpy as np
@@ -498,8 +499,8 @@ def lane_entries() -> None:
     check("lots of one coin closing together count once", run.paused([bad[0]] * 40, 10 ** 12 + 1) == set())
     check("Micro is paused apart from the other lanes", run.paused(bad, 10 ** 12 + 1) == {"micro"})
     check("Long and short screened Sets are guarded apart",
-          cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|L") == "screen-long"
-          and cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|S") == "screen-short")
+          cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|L") == "screen-long-5m-tp4"
+          and cl.group_of(cl.PREFIX + "x:src:a:b#1.5off@5m:follow|s4|S") == "screen-short-5m-tp4")
     n2 = np.arange(4000, dtype=np.int64) * 60_000
     c2 = 100 * np.exp(np.cumsum(np.random.default_rng(7).normal(0, 0.002, 4000)))
     wave = sc.Bars(n2, c2, c2 * 1.001, c2 * 0.999, c2, np.ones(4000))
@@ -633,6 +634,41 @@ def connection_and_load() -> None:
     check("a forced cleanup runs once, not on every cycle", not first["skipped"] and again["skipped"])
     check("a 200-coin universe with 700 MB on a 16 GB machine is not overload",
           le.machine_mb() < 8000 or governor.observe(n_sym=200, rss_mb=700).level in ("normal", "busy"))
+
+
+def lane_independence() -> None:
+    """Screened lanes take Block and Relate when switched on, a broken Set does not stop the others, and the
+    warm-up survives a restart."""
+    import core_lane as cl
+    r = cl.LaneRunner(None, lambda *_: None)
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "block": True,
+                         "relate": True}}, 0.001)
+    check("screened books take Block and Relate when switched on", r.books and all(b["block"] and b["relate"] for b in r.books))
+    bars = synth(3000, 5)
+    now = int(time.time() * 1000) // 60_000 * 60_000
+    rows = [{"time": int(t), "open": float(o), "high": float(h), "low": float(low), "close": float(c), "volume": float(v)}
+            for t, o, h, low, c, v in zip(now - 60_000 * np.arange(3000, 0, -1), bars.o, bars.h, bars.l, bars.c, bars.v)]
+
+    def market(_path, params):
+        return {"code": 0, "data": [x for x in rows if x["time"] <= params["endTime"]][-params["limit"]:]}
+
+    with tempfile.TemporaryDirectory() as folder:
+        old = os.environ.get("PULSE_DIR")
+        os.environ["PULSE_DIR"] = folder
+        try:
+            a = cl.LaneRunner(market, lambda *_: None)
+            a.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "days": 2,
+                                 "symbols": ["AAA-USDT"]}}, 0.001)
+            a.books = [{**a.books[0], "screen": ("lib", "no_such_signal", 1, 1)}] + a.books
+            a._work()
+            check("a broken Set is reported and the other lanes still run",
+                  "no_such_signal" in a.stats.get("bookError", "") and a._ready and a.stats["coins"] == 1)
+            b = cl.LaneRunner(market, lambda *_: None)
+            b._restore()
+            check("candles and signal states are restored after a restart",
+                  "AAA-USDT" in b.bars and len(b.bars["AAA-USDT"]) == len(a.bars["AAA-USDT"]))
+        finally:
+            os.environ.pop("PULSE_DIR") if old is None else os.environ.__setitem__("PULSE_DIR", old)
 
 
 def step_exit_and_dynamic_trail() -> None:
@@ -874,8 +910,8 @@ def screen_books() -> None:
               and np.array_equal(whole[0][keep], part[0]) and np.array_equal(whole[1][keep], part[1]))
     r = core_lane.LaneRunner(None, lambda *_: None)
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "axis": True, "block": True}}, 0.001)
-    check("the screened configs run alone, without Axis, Block and Relate",
-          len(r.books) == len(books) and not any(x["axis"] or x["block"] or x["relate"] for x in r.books))
+    check("the screened configs run alone, with Axis, Block and Relate as switched",
+          len(r.books) == len(books) and all(x["axis"] and x["block"] and not x["relate"] for x in r.books))
     every = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"]) for b in books]
     check("every screened exit has a Set name of its own", len(set(map(str, every))) == len(books))
     falling, rising = [sc.Bars(b.t, b.o, b.h, b.l, np.linspace(100, end, n), b.v) for end in (50, 150)]
@@ -889,8 +925,8 @@ def screen_books() -> None:
           screen_book.is_top(top) and screen_book.is_top(top.replace("16.0off", "5.0only"))
           and not screen_book.is_top(top.replace("fade", "follow"))
           and len(screen_book.TOP) == 11 and screen_book.TOP_MULT == 4.0)
-    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top) in ("top-long", "top-short"))
-    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen-long"
+    check("Top has a loss guard of its own", core_lane.group_of("lane|" + top).startswith(("top-long-", "top-short-")))
+    check("screened configs have a loss guard of their own", core_lane.group_of("lane|x:lib:ker_n55_t5@5m:fade|s3|L") == "screen-long-5m-tp3"
           and core_lane.group_of("lane|move@1m:fade|s3|L") == "micro")
 
 
@@ -1037,6 +1073,7 @@ if __name__ == "__main__":
     low_sl_preset()
     step_exit_and_dynamic_trail()
     connection_and_load()
+    lane_independence()
     recovery()
     lane_stacking()
     both_pipelines()

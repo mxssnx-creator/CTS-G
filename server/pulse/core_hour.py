@@ -43,12 +43,22 @@ def settings(raw: Any) -> Dict[str, Any]:
 MARKET = "https://open-api.bingx.com"
 
 
+try:  # one kept-alive connection pool: the lane's warm-up is over a thousand candle reads
+    import httpx
+    _POOL = httpx.Client(timeout=20.0, limits=httpx.Limits(max_connections=8, max_keepalive_connections=8))
+except Exception:
+    _POOL = None
+
+
 def market_get(path: str, params: Dict[str, Any], tries: int = 4) -> Dict[str, Any]:
     url = f"{MARKET}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
     for i in range(tries):
         try:
-            with urllib.request.urlopen(url, timeout=20) as r:
-                body = json.load(r)
+            if _POOL is not None:
+                body = _POOL.get(url).json()
+            else:
+                with urllib.request.urlopen(url, timeout=20) as r:
+                    body = json.load(r)
             if body.get("code") == 0:
                 return body
         except Exception:

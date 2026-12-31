@@ -3,6 +3,10 @@ lane_book.entries (the same code as the replay) off the main thread and hand
 back the entries that are due now."""
 from __future__ import annotations
 
+import hashlib
+import os
+import pickle
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +25,19 @@ KLINES = "/openApi/swap/v3/quote/klines"
 MINUTE = 60_000
 FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
+CACHE_EVERY_S = 900  # the warm-up cache is written this often
+_UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
+
+
+def cache_tag() -> str:
+    """Changes with the code that computes signals, so an old cache is never taken over."""
+    digest = hashlib.sha256()
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in sorted(os.listdir(here)):
+        if name.endswith(".py"):
+            with open(os.path.join(here, name), "rb") as f:
+                digest.update(f.read())
+    return digest.hexdigest()[:16]
 
 
 class LaneRunner:
@@ -40,6 +57,7 @@ class LaneRunner:
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
+        self._restored, self._stored = False, 0.0
         self.cfg = ce.CoreConfig()
         self.nets: Dict[Tuple[str, str], List[float]] = {}  # Axis: closes of a due entry's Set
         self.mult: Dict[Tuple[str, str], Tuple[float, int]] = {}  # Block/Relate: volume and Block level
@@ -67,9 +85,10 @@ class LaneRunner:
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         # stop floor of the lane Sets (0.2 % unless a preset goes lower)
         sc.MIN_SL = max(0.0008, min(0.002, float(cfg.get("minStop") or 0.002)))
-        if cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
+        if cfg.get("screen"):  # screened configs; Axis, Block and Relate as switched on for the lanes
             named = str(cfg.get("screenSet") or "")
-            self.books += screen_book.books(cost, screen_book.load_set(named) if named else None)
+            rows = screen_book.books(cost, screen_book.load_set(named) if named else None)
+            self.books += [{**b, **self.flags} for b in rows]
         if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
             self.books += screen_book.kept_books()
         # stop ratio and trail type of each TP step: for Sets without their own exit, or for every Set (stepExitAll)
@@ -131,9 +150,48 @@ class LaneRunner:
         else:
             self.bars[symbol] = have.append(a, want)
 
+    # -- warm-up cache -------------------------------------------------------
+    def _cache_path(self) -> str:
+        folder = os.environ.get("PULSE_DIR") or ""
+        return os.path.join(folder, "lane-cache.pkl") if folder else ""
+
+    def _restore(self) -> None:
+        """Candles and signal states of the last run: a restart then only reads and computes what is new."""
+        self._restored = True
+        path = self._cache_path()
+        if not path or not os.path.exists(path):
+            return
+        try:
+            with open(path, "rb") as f:
+                got = pickle.load(f)
+            if got.get("tag") != cache_tag():
+                return  # other signal code: computed afresh
+            screen_book._STATES.update(got["states"])
+            for sym, cols in got["bars"].items():
+                self.bars.setdefault(sym, sc.Bars(*cols))
+            self.log(f"LANE cache: {len(got['bars'])} coins restored")
+        except Exception as exc:
+            self.log(f"LANE cache not read: {str(exc)[:120]}")
+
+    def _store(self) -> None:
+        path = self._cache_path()
+        if not path or time.time() - self._stored < CACHE_EVERY_S:
+            return
+        self._stored = time.time()
+        try:
+            got = {"tag": cache_tag(), "states": screen_book._STATES,
+                   "bars": {s: tuple(getattr(b, k) for k in "tohlcv") for s, b in self.bars.items()}}
+            with open(path + ".tmp", "wb") as f:
+                pickle.dump(got, f, protocol=5)
+            os.replace(path + ".tmp", path)
+        except Exception as exc:
+            self.log(f"LANE cache not written: {str(exc)[:120]}")
+
     def _work(self) -> None:
         t0 = time.time()
         try:
+            if not self._restored:
+                self._restore()
             # a last-N gate needs the whole fetched history, so does a book judged on past results
             screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis") or b.get("last_lanes")
                                               for b in self.books) else int(
@@ -157,10 +215,16 @@ class LaneRunner:
                     cache.clear()
                     last_lane = book["lane"]
                 tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
-                per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
-                                                since=int(time.time() * 1000) - FRESH_MS)
-                blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+                try:
+                    per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
+                                                    since=int(time.time() * 1000) - FRESH_MS)
+                    blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+                except Exception as exc:  # each lane stands alone: the others still run
+                    per_book[i], failed = [], f"{book.get('screen') or book.get('signal') or book['lane']}: {str(exc)[:120]}"
+                    self.log(f"LANE book error: {failed}")
+                    self.stats["bookError"] = failed
             cache.clear()
+            self._store()
             self.nets, self.mult, self.related = {}, {}, {}
             up = lane_book.breadth_up(live)
             crowded = 0
@@ -247,7 +311,7 @@ class LaneRunner:
         """The groups ("lane", "micro") whose live results of the last 24 h read
         under the guard PF: no new entries until they age out."""
         held = set()
-        for group in ("lane", "micro", "screen-long", "screen-short", "top-long", "top-short"):
+        for group in sorted({group_of(c[1]) for c in closes if c[1].startswith(PREFIX)}):
             # lots of one coin and side closing in the same minute are one event, not many
             events: Dict[tuple, List[float]] = {}
             for c in closes:
@@ -264,10 +328,13 @@ class LaneRunner:
 
 
 def group_of(set_id: str) -> str:
-    """Micro (TP steps 1 to 3) is judged on its own, apart from the other lanes."""
+    """The loss guard's unit. A screened Set is judged with its own timeframe, TP step and side only, so one
+    lane never pauses another; Micro (TP steps 1 to 3) of the older lanes is judged on its own."""
     if set_id.startswith(PREFIX + "x:"):
         kind = "top" if screen_book.is_top(set_id[len(PREFIX):]) else "screen"
-        return f"{kind}-{'short' if set_id.endswith('|S') else 'long'}"  # each side is judged alone
+        got = _UNIT.search(set_id)
+        unit = f"-{got.group(1)}m-tp{got.group(2)}" if got else ""
+        return f"{kind}-{'short' if set_id.endswith('|S') else 'long'}{unit}"
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 
