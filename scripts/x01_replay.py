@@ -70,11 +70,21 @@ def replay(
     stage_report=None,
     ten_second=False,
     hour_risk=False,
+    hour_floors=None,
+    prefer_pf=False,
+    block_step_periods=False,
+    block_stress_bps=0.,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if not 0 <= block_stress_bps <= 20:
+        raise ValueError("invalid Block cost stress")
+    if block_step_periods:
+        runner.cfg.block_step_periods = True
+    if block_stress_bps:
+        runner.cfg.block_stress_bps = block_stress_bps
     if overall is not None:
         runner.cfg.relate_overall = overall
         runner.cfg.block_complete_groups = overall
@@ -84,6 +94,12 @@ def replay(
         runner.symbols = symbols
     if stages is not None:
         runner.stages = stages
+    if prefer_pf:
+        runner.stages = dict(runner.stages, preferPf=True)
+    if hour_floors is not None:
+        if len(hour_floors) != 3 or any(not 1 <= v < float("inf") for v in hour_floors):
+            raise ValueError("invalid hourly entry floors")
+        runner.hour_floors = dict(zip(("weak", "neutral", "strong"), hour_floors))
     if real_n is not None:
         runner.stages = dict(
             runner.stages,
@@ -547,6 +563,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--hour-risk",action="store_true",
                         help="Size paper entries from stop risk, prior Set losses and realized hour surplus")
+    parser.add_argument("--block-step-periods", action="store_true", help="Size Block from independent TP/side period histories")
+    parser.add_argument("--block-stress-bps",type=float,default=0.,help="Additional cost for Block period evidence")
+    parser.add_argument("--prefer-pf", action="store_true", help="Rank simultaneous candidates by closed PF")
+    parser.add_argument("--hour-floors", type=float, nargs=3, metavar=("WEAK", "NEUTRAL", "STRONG"),
+                        help="Override completed-hour PF entry floors in paper replay")
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
     parser.add_argument(
@@ -691,6 +712,8 @@ if __name__ == "__main__":
         args.folder,
         args.minutes,
         profile=profile, ten_second=args.ten_second, hour_risk=args.hour_risk,
+        hour_floors=args.hour_floors, prefer_pf=args.prefer_pf,
+        block_step_periods=args.block_step_periods, block_stress_bps=args.block_stress_bps,
         overall=args.overall,
         real_n=args.real_core,
         stage_report=stage_report,

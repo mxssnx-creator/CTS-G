@@ -1,0 +1,132 @@
+[
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      6,
+      2,
+      -1,
+      "extend"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": true,
+    "subtype": "Reverse",
+    "enabled": false
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      7,
+      3,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": true,
+    "subtype": "Reverse",
+    "enabled": false
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      7,
+      2,
+      -1,
+      "extend"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": true,
+    "subtype": "Reverse",
+    "enabled": false
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      8,
+      3,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": true,
+    "subtype": "Reverse",
+    "enabled": false
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      9,
+      3,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": true,
+    "subtype": "Reverse",
+    "enabled": false
+  }
+]

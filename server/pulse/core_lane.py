@@ -60,7 +60,7 @@ def entry_order(settings, t, negative_pf, book, symbol, row):
     have priority at the same instant, then closed PF and Top book order.
     """
     quick = (row["step"] + row["hold"]/60 if settings.get("enabled")
-             and settings.get("preferShort") else 0)
+             and settings.get("preferShort") and not settings.get("preferPf") else 0)
     return t, quick, negative_pf, book, symbol
 
 

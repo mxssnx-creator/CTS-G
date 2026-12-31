@@ -14,6 +14,14 @@ def keys(sid, symbol, direction):
             ("type", head.rsplit(":", 1)[-1]))
 
 
+def step_period_key(sid, direction):
+    """Separate TP and side even when indications share the Overall matrix."""
+    parts = sid.rsplit("|", 2)
+    if len(parts) != 3 or not parts[-2].startswith("s") or not parts[-2][1:].isdigit():
+        return None
+    return ("step-side", f"{parts[-2]}:{direction}")
+
+
 def supported(cfg, step, nets, pf):
     """Check the exact symbol/config/side before allocating a live slot.
 
@@ -73,6 +81,10 @@ class BlockMatrix:
             for key in keys(sid, symbol, direction):
                 if key[0] == "config" or cfg.block_overall:
                     self.groups[key].append(item)
+            if getattr(cfg, "block_step_periods", False) and cfg.block_overall:
+                key = step_period_key(sid, direction)
+                if key is not None:
+                    self.groups[key].append(item)
 
     def history(self, key):
         if key not in self.arrays:
@@ -98,7 +110,7 @@ class BlockMatrix:
         for start, minimum, penalty in ((day, 24, .45), (hour, 6, .25)):
             if end - start >= minimum and closed[start] < closed[end-1]:
                 sample = values[start:end]
-                if sample.sum() < -1e-12:
+                if sample.sum() - len(sample)*getattr(self.cfg, "block_stress_bps", 0.)/10000 < -1e-12:
                     scale *= 1. - penalty
         self.periods[key] = (stamp, scale)
         return scale
@@ -170,6 +182,10 @@ class BlockMatrix:
         increments = []
         scale = 1.
         relations = keys(s.id,symbol,direction)
+        if getattr(self.cfg, "block_step_periods", False) and self.cfg.block_overall:
+            key = step_period_key(s.id,direction)
+            if key is not None:
+                scale = self.period_scale(key, at)
         for key in relations:
             if key[0] != "config" and not self.cfg.block_overall:
                 continue

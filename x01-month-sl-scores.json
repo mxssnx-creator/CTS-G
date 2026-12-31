@@ -1,0 +1,1064 @@
+{
+  "caps": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 200,
+    "9": null,
+    "12": 200,
+    "15": null,
+    "55": null
+  },
+  "steps": {
+    "1": [
+      {
+        "cap": null,
+        "lossHours": 4,
+        "entries": 10,
+        "wins": 4,
+        "stressedPf": 0.225,
+        "n": 10,
+        "net": -0.006957,
+        "pf": 0.355,
+        "drawdown": 0.009918
+      },
+      {
+        "cap": 10,
+        "lossHours": 0
+      },
+      {
+        "cap": 15,
+        "lossHours": 1,
+        "entries": 2,
+        "wins": 1,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": -0.000632,
+        "pf": 0.081,
+        "drawdown": 0.000688
+      },
+      {
+        "cap": 20,
+        "lossHours": 0,
+        "entries": 2,
+        "wins": 1,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": 2.7e-05,
+        "pf": 1.362,
+        "drawdown": 0.0
+      },
+      {
+        "cap": 25,
+        "lossHours": 1,
+        "entries": 3,
+        "wins": 1,
+        "stressedPf": 0.113,
+        "n": 3,
+        "net": -0.001698,
+        "pf": 0.254,
+        "drawdown": 0.002276
+      },
+      {
+        "cap": 30,
+        "lossHours": 1,
+        "entries": 3,
+        "wins": 1,
+        "stressedPf": 0.066,
+        "n": 3,
+        "net": -0.003451,
+        "pf": 0.137,
+        "drawdown": 0.004
+      },
+      {
+        "cap": 35,
+        "lossHours": 2,
+        "entries": 5,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 5,
+        "net": -0.004676,
+        "pf": 0.0,
+        "drawdown": 0.004676
+      },
+      {
+        "cap": 40,
+        "lossHours": 3,
+        "entries": 8,
+        "wins": 2,
+        "stressedPf": 0.638,
+        "n": 8,
+        "net": 0.000484,
+        "pf": 1.17,
+        "drawdown": 0.002676
+      },
+      {
+        "cap": 45,
+        "lossHours": 3,
+        "entries": 10,
+        "wins": 4,
+        "stressedPf": 0.418,
+        "n": 10,
+        "net": -0.002275,
+        "pf": 0.668,
+        "drawdown": 0.005872
+      },
+      {
+        "cap": 50,
+        "lossHours": 4,
+        "entries": 11,
+        "wins": 3,
+        "stressedPf": 0.266,
+        "n": 11,
+        "net": -0.004454,
+        "pf": 0.436,
+        "drawdown": 0.006844
+      },
+      {
+        "cap": 55,
+        "lossHours": 4,
+        "entries": 11,
+        "wins": 5,
+        "stressedPf": 0.383,
+        "n": 11,
+        "net": -0.003064,
+        "pf": 0.619,
+        "drawdown": 0.007212
+      },
+      {
+        "cap": 60,
+        "lossHours": 5,
+        "entries": 10,
+        "wins": 4,
+        "stressedPf": 0.239,
+        "n": 10,
+        "net": -0.0051,
+        "pf": 0.405,
+        "drawdown": 0.007359
+      },
+      {
+        "cap": 65,
+        "lossHours": 4,
+        "entries": 10,
+        "wins": 4,
+        "stressedPf": 0.261,
+        "n": 10,
+        "net": -0.005264,
+        "pf": 0.422,
+        "drawdown": 0.008225
+      },
+      {
+        "cap": 70,
+        "lossHours": 4,
+        "entries": 11,
+        "wins": 6,
+        "stressedPf": 0.405,
+        "n": 11,
+        "net": -0.003604,
+        "pf": 0.623,
+        "drawdown": 0.008682
+      },
+      {
+        "cap": 75,
+        "lossHours": 3,
+        "entries": 10,
+        "wins": 6,
+        "stressedPf": 0.4,
+        "n": 10,
+        "net": -0.004023,
+        "pf": 0.597,
+        "drawdown": 0.009102
+      }
+    ],
+    "2": [
+      {
+        "cap": null,
+        "lossHours": 6,
+        "entries": 12,
+        "wins": 6,
+        "stressedPf": 0.172,
+        "n": 12,
+        "net": -0.01379,
+        "pf": 0.265,
+        "drawdown": 0.01792
+      },
+      {
+        "cap": 10,
+        "lossHours": 0
+      },
+      {
+        "cap": 15,
+        "lossHours": 3,
+        "entries": 5,
+        "wins": 1,
+        "stressedPf": 0.001,
+        "n": 5,
+        "net": -0.002438,
+        "pf": 0.054,
+        "drawdown": 0.002438
+      },
+      {
+        "cap": 20,
+        "lossHours": 0,
+        "entries": 2,
+        "wins": 2,
+        "stressedPf": null,
+        "n": 2,
+        "net": 0.000813,
+        "pf": null,
+        "drawdown": 0.0
+      },
+      {
+        "cap": 25,
+        "lossHours": 0,
+        "entries": 7,
+        "wins": 6,
+        "stressedPf": 1.414,
+        "n": 7,
+        "net": 0.002128,
+        "pf": 2.216,
+        "drawdown": 0.00175
+      },
+      {
+        "cap": 30,
+        "lossHours": 1,
+        "entries": 5,
+        "wins": 4,
+        "stressedPf": 0.563,
+        "n": 5,
+        "net": 0.00016,
+        "pf": 1.08,
+        "drawdown": 0.002
+      },
+      {
+        "cap": 35,
+        "lossHours": 1,
+        "entries": 4,
+        "wins": 2,
+        "stressedPf": 0.134,
+        "n": 4,
+        "net": -0.003533,
+        "pf": 0.255,
+        "drawdown": 0.004486
+      },
+      {
+        "cap": 40,
+        "lossHours": 3,
+        "entries": 7,
+        "wins": 3,
+        "stressedPf": 0.057,
+        "n": 7,
+        "net": -0.009095,
+        "pf": 0.114,
+        "drawdown": 0.010006
+      },
+      {
+        "cap": 45,
+        "lossHours": 3,
+        "entries": 10,
+        "wins": 5,
+        "stressedPf": 0.109,
+        "n": 10,
+        "net": -0.011826,
+        "pf": 0.184,
+        "drawdown": 0.014208
+      },
+      {
+        "cap": 50,
+        "lossHours": 4,
+        "entries": 13,
+        "wins": 8,
+        "stressedPf": 0.309,
+        "n": 13,
+        "net": -0.005122,
+        "pf": 0.522,
+        "drawdown": 0.006462
+      },
+      {
+        "cap": 55,
+        "lossHours": 6,
+        "entries": 13,
+        "wins": 7,
+        "stressedPf": 0.3,
+        "n": 13,
+        "net": -0.007502,
+        "pf": 0.449,
+        "drawdown": 0.008836
+      },
+      {
+        "cap": 60,
+        "lossHours": 6,
+        "entries": 13,
+        "wins": 7,
+        "stressedPf": 0.231,
+        "n": 13,
+        "net": -0.009212,
+        "pf": 0.365,
+        "drawdown": 0.012337
+      },
+      {
+        "cap": 65,
+        "lossHours": 6,
+        "entries": 13,
+        "wins": 7,
+        "stressedPf": 0.22,
+        "n": 13,
+        "net": -0.010029,
+        "pf": 0.346,
+        "drawdown": 0.013171
+      },
+      {
+        "cap": 70,
+        "lossHours": 6,
+        "entries": 12,
+        "wins": 6,
+        "stressedPf": 0.198,
+        "n": 12,
+        "net": -0.011102,
+        "pf": 0.309,
+        "drawdown": 0.013883
+      },
+      {
+        "cap": 75,
+        "lossHours": 6,
+        "entries": 12,
+        "wins": 6,
+        "stressedPf": 0.19,
+        "n": 12,
+        "net": -0.011868,
+        "pf": 0.294,
+        "drawdown": 0.014649
+      }
+    ],
+    "3": [
+      {
+        "cap": null,
+        "lossHours": 1,
+        "entries": 2,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": -0.024,
+        "pf": 0.0,
+        "drawdown": 0.024
+      },
+      {
+        "cap": 10,
+        "lossHours": 0
+      },
+      {
+        "cap": 15,
+        "lossHours": 0
+      },
+      {
+        "cap": 20,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.00225,
+        "pf": 0.0,
+        "drawdown": 0.00225
+      },
+      {
+        "cap": 25,
+        "lossHours": 1,
+        "entries": 5,
+        "wins": 3,
+        "stressedPf": 2.028,
+        "n": 5,
+        "net": 0.011002,
+        "pf": 2.532,
+        "drawdown": 0.007184
+      },
+      {
+        "cap": 30,
+        "lossHours": 1,
+        "entries": 3,
+        "wins": 1,
+        "stressedPf": 0.05,
+        "n": 3,
+        "net": -0.007096,
+        "pf": 0.119,
+        "drawdown": 0.008052
+      },
+      {
+        "cap": 35,
+        "lossHours": 3,
+        "entries": 3,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 3,
+        "net": -0.011475,
+        "pf": 0.0,
+        "drawdown": 0.011475
+      },
+      {
+        "cap": 40,
+        "lossHours": 4,
+        "entries": 8,
+        "wins": 4,
+        "stressedPf": 0.563,
+        "n": 8,
+        "net": -0.005551,
+        "pf": 0.692,
+        "drawdown": 0.016321
+      },
+      {
+        "cap": 45,
+        "lossHours": 3,
+        "entries": 3,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 3,
+        "net": -0.01594,
+        "pf": 0.0,
+        "drawdown": 0.01594
+      },
+      {
+        "cap": 50,
+        "lossHours": 2,
+        "entries": 2,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": -0.012221,
+        "pf": 0.0,
+        "drawdown": 0.012221
+      },
+      {
+        "cap": 55,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.006688,
+        "pf": 0.0,
+        "drawdown": 0.006688
+      },
+      {
+        "cap": 60,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.007171,
+        "pf": 0.0,
+        "drawdown": 0.007171
+      },
+      {
+        "cap": 65,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.007651,
+        "pf": 0.0,
+        "drawdown": 0.007651
+      },
+      {
+        "cap": 70,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.008043,
+        "pf": 0.0,
+        "drawdown": 0.008043
+      },
+      {
+        "cap": 75,
+        "lossHours": 1,
+        "entries": 1,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 1,
+        "net": -0.005338,
+        "pf": 0.0,
+        "drawdown": 0.005338
+      },
+      {
+        "cap": 80,
+        "lossHours": 0
+      }
+    ],
+    "4": [
+      {
+        "cap": null,
+        "lossHours": 3,
+        "entries": 51,
+        "wins": 43,
+        "stressedPf": 1.241,
+        "n": 51,
+        "net": 0.033256,
+        "pf": 1.524,
+        "drawdown": 0.038487
+      },
+      {
+        "cap": 10,
+        "lossHours": 1,
+        "entries": 2,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": -0.00165,
+        "pf": 0.0,
+        "drawdown": 0.00165
+      },
+      {
+        "cap": 15,
+        "lossHours": 3,
+        "entries": 15,
+        "wins": 6,
+        "stressedPf": 0.581,
+        "n": 15,
+        "net": -0.002546,
+        "pf": 0.806,
+        "drawdown": 0.00879
+      },
+      {
+        "cap": 20,
+        "lossHours": 3,
+        "entries": 15,
+        "wins": 8,
+        "stressedPf": 0.831,
+        "n": 15,
+        "net": 0.001985,
+        "pf": 1.131,
+        "drawdown": 0.009054
+      },
+      {
+        "cap": 25,
+        "lossHours": 4,
+        "entries": 13,
+        "wins": 6,
+        "stressedPf": 0.543,
+        "n": 13,
+        "net": -0.004488,
+        "pf": 0.73,
+        "drawdown": 0.011229
+      },
+      {
+        "cap": 30,
+        "lossHours": 5,
+        "entries": 12,
+        "wins": 3,
+        "stressedPf": 0.257,
+        "n": 12,
+        "net": -0.017042,
+        "pf": 0.347,
+        "drawdown": 0.023074
+      },
+      {
+        "cap": 35,
+        "lossHours": 8,
+        "entries": 19,
+        "wins": 6,
+        "stressedPf": 0.194,
+        "n": 19,
+        "net": -0.029372,
+        "pf": 0.264,
+        "drawdown": 0.035466
+      },
+      {
+        "cap": 40,
+        "lossHours": 8,
+        "entries": 21,
+        "wins": 10,
+        "stressedPf": 0.684,
+        "n": 21,
+        "net": -0.005215,
+        "pf": 0.846,
+        "drawdown": 0.022059
+      },
+      {
+        "cap": 45,
+        "lossHours": 7,
+        "entries": 21,
+        "wins": 9,
+        "stressedPf": 0.372,
+        "n": 21,
+        "net": -0.020757,
+        "pf": 0.476,
+        "drawdown": 0.028574
+      },
+      {
+        "cap": 50,
+        "lossHours": 6,
+        "entries": 23,
+        "wins": 11,
+        "stressedPf": 0.503,
+        "n": 23,
+        "net": -0.013987,
+        "pf": 0.631,
+        "drawdown": 0.021881
+      },
+      {
+        "cap": 55,
+        "lossHours": 5,
+        "entries": 30,
+        "wins": 16,
+        "stressedPf": 0.629,
+        "n": 30,
+        "net": -0.01047,
+        "pf": 0.778,
+        "drawdown": 0.026478
+      },
+      {
+        "cap": 60,
+        "lossHours": 6,
+        "entries": 32,
+        "wins": 21,
+        "stressedPf": 0.698,
+        "n": 32,
+        "net": -0.00531,
+        "pf": 0.878,
+        "drawdown": 0.021762
+      },
+      {
+        "cap": 65,
+        "lossHours": 6,
+        "entries": 31,
+        "wins": 20,
+        "stressedPf": 0.659,
+        "n": 31,
+        "net": -0.009047,
+        "pf": 0.813,
+        "drawdown": 0.023091
+      },
+      {
+        "cap": 70,
+        "lossHours": 5,
+        "entries": 33,
+        "wins": 23,
+        "stressedPf": 0.748,
+        "n": 33,
+        "net": -0.004349,
+        "pf": 0.916,
+        "drawdown": 0.028809
+      },
+      {
+        "cap": 75,
+        "lossHours": 4,
+        "entries": 28,
+        "wins": 19,
+        "stressedPf": 0.722,
+        "n": 28,
+        "net": -0.00504,
+        "pf": 0.883,
+        "drawdown": 0.026738
+      },
+      {
+        "cap": 80,
+        "lossHours": 5,
+        "entries": 29,
+        "wins": 20,
+        "stressedPf": 0.722,
+        "n": 29,
+        "net": -0.005187,
+        "pf": 0.886,
+        "drawdown": 0.028011
+      }
+    ],
+    "5": [
+      {
+        "cap": null,
+        "lossHours": 4,
+        "entries": 25,
+        "wins": 19,
+        "stressedPf": 0.466,
+        "n": 25,
+        "net": -0.037477,
+        "pf": 0.546,
+        "drawdown": 0.04821
+      },
+      {
+        "cap": 80,
+        "lossHours": 2,
+        "entries": 11,
+        "wins": 6,
+        "stressedPf": 0.558,
+        "n": 11,
+        "net": -0.017717,
+        "pf": 0.629,
+        "drawdown": 0.027304
+      },
+      {
+        "cap": 120,
+        "lossHours": 6,
+        "entries": 17,
+        "wins": 9,
+        "stressedPf": 0.194,
+        "n": 17,
+        "net": -0.057529,
+        "pf": 0.229,
+        "drawdown": 0.057529
+      },
+      {
+        "cap": 160,
+        "lossHours": 4,
+        "entries": 21,
+        "wins": 15,
+        "stressedPf": 0.372,
+        "n": 21,
+        "net": -0.044289,
+        "pf": 0.432,
+        "drawdown": 0.056295
+      },
+      {
+        "cap": 200,
+        "lossHours": 5,
+        "entries": 26,
+        "wins": 19,
+        "stressedPf": 0.406,
+        "n": 26,
+        "net": -0.044605,
+        "pf": 0.48,
+        "drawdown": 0.060209
+      }
+    ],
+    "6": [
+      {
+        "cap": null,
+        "lossHours": 6,
+        "entries": 14,
+        "wins": 6,
+        "stressedPf": 0.147,
+        "n": 14,
+        "net": -0.041871,
+        "pf": 0.169,
+        "drawdown": 0.044538
+      },
+      {
+        "cap": 80,
+        "lossHours": 5,
+        "entries": 12,
+        "wins": 3,
+        "stressedPf": 0.362,
+        "n": 12,
+        "net": -0.01536,
+        "pf": 0.406,
+        "drawdown": 0.020012
+      },
+      {
+        "cap": 120,
+        "lossHours": 7,
+        "entries": 11,
+        "wins": 1,
+        "stressedPf": 0.033,
+        "n": 11,
+        "net": -0.047156,
+        "pf": 0.037,
+        "drawdown": 0.047156
+      },
+      {
+        "cap": 160,
+        "lossHours": 5,
+        "entries": 9,
+        "wins": 2,
+        "stressedPf": 0.074,
+        "n": 9,
+        "net": -0.030782,
+        "pf": 0.083,
+        "drawdown": 0.033579
+      },
+      {
+        "cap": 200,
+        "lossHours": 5,
+        "entries": 14,
+        "wins": 6,
+        "stressedPf": 0.157,
+        "n": 14,
+        "net": -0.038595,
+        "pf": 0.181,
+        "drawdown": 0.041263
+      }
+    ],
+    "7": [
+      {
+        "cap": null,
+        "lossHours": 0
+      },
+      {
+        "cap": 80,
+        "lossHours": 0
+      },
+      {
+        "cap": 120,
+        "lossHours": 0
+      }
+    ],
+    "8": [
+      {
+        "cap": null,
+        "lossHours": 5,
+        "entries": 23,
+        "wins": 14,
+        "stressedPf": 0.679,
+        "n": 23,
+        "net": -0.031803,
+        "pf": 0.757,
+        "drawdown": 0.060244
+      },
+      {
+        "cap": 80,
+        "lossHours": 3,
+        "entries": 13,
+        "wins": 6,
+        "stressedPf": 0.652,
+        "n": 13,
+        "net": -0.01131,
+        "pf": 0.748,
+        "drawdown": 0.026302
+      },
+      {
+        "cap": 120,
+        "lossHours": 9,
+        "entries": 23,
+        "wins": 11,
+        "stressedPf": 0.549,
+        "n": 23,
+        "net": -0.048559,
+        "pf": 0.612,
+        "drawdown": 0.088349
+      },
+      {
+        "cap": 160,
+        "lossHours": 4,
+        "entries": 18,
+        "wins": 12,
+        "stressedPf": 0.962,
+        "n": 18,
+        "net": 0.005814,
+        "pf": 1.074,
+        "drawdown": 0.034938
+      },
+      {
+        "cap": 200,
+        "lossHours": 4,
+        "entries": 21,
+        "wins": 15,
+        "stressedPf": 1.078,
+        "n": 21,
+        "net": 0.017574,
+        "pf": 1.197,
+        "drawdown": 0.038726
+      }
+    ],
+    "9": [
+      {
+        "cap": null,
+        "lossHours": 8,
+        "entries": 24,
+        "wins": 14,
+        "stressedPf": 0.682,
+        "n": 24,
+        "net": -0.031715,
+        "pf": 0.756,
+        "drawdown": 0.062534
+      },
+      {
+        "cap": 80,
+        "lossHours": 5,
+        "entries": 15,
+        "wins": 7,
+        "stressedPf": 0.563,
+        "n": 15,
+        "net": -0.023938,
+        "pf": 0.631,
+        "drawdown": 0.047479
+      },
+      {
+        "cap": 120,
+        "lossHours": 10,
+        "entries": 23,
+        "wins": 10,
+        "stressedPf": 0.404,
+        "n": 23,
+        "net": -0.072264,
+        "pf": 0.45,
+        "drawdown": 0.074295
+      },
+      {
+        "cap": 160,
+        "lossHours": 6,
+        "entries": 21,
+        "wins": 13,
+        "stressedPf": 0.862,
+        "n": 21,
+        "net": -0.00323,
+        "pf": 0.962,
+        "drawdown": 0.0516
+      },
+      {
+        "cap": 200,
+        "lossHours": 7,
+        "entries": 22,
+        "wins": 13,
+        "stressedPf": 0.772,
+        "n": 22,
+        "net": -0.01578,
+        "pf": 0.855,
+        "drawdown": 0.061546
+      }
+    ],
+    "12": [
+      {
+        "cap": null,
+        "lossHours": 5,
+        "entries": 16,
+        "wins": 11,
+        "stressedPf": 0.819,
+        "n": 16,
+        "net": -0.009597,
+        "pf": 0.892,
+        "drawdown": 0.054334
+      },
+      {
+        "cap": 80,
+        "lossHours": 7,
+        "entries": 13,
+        "wins": 4,
+        "stressedPf": 0.489,
+        "n": 13,
+        "net": -0.034702,
+        "pf": 0.54,
+        "drawdown": 0.075512
+      },
+      {
+        "cap": 120,
+        "lossHours": 7,
+        "entries": 17,
+        "wins": 9,
+        "stressedPf": 0.982,
+        "n": 17,
+        "net": 0.006209,
+        "pf": 1.07,
+        "drawdown": 0.038045
+      },
+      {
+        "cap": 160,
+        "lossHours": 6,
+        "entries": 14,
+        "wins": 7,
+        "stressedPf": 0.514,
+        "n": 14,
+        "net": -0.041725,
+        "pf": 0.56,
+        "drawdown": 0.056255
+      },
+      {
+        "cap": 200,
+        "lossHours": 5,
+        "entries": 17,
+        "wins": 12,
+        "stressedPf": 1.075,
+        "n": 17,
+        "net": 0.013776,
+        "pf": 1.17,
+        "drawdown": 0.043695
+      }
+    ],
+    "15": [
+      {
+        "cap": null,
+        "lossHours": 5,
+        "entries": 13,
+        "wins": 6,
+        "stressedPf": 0.471,
+        "n": 13,
+        "net": -0.028876,
+        "pf": 0.513,
+        "drawdown": 0.032367
+      },
+      {
+        "cap": 80,
+        "lossHours": 2,
+        "entries": 2,
+        "wins": 0,
+        "stressedPf": 0.0,
+        "n": 2,
+        "net": -0.009,
+        "pf": 0.0,
+        "drawdown": 0.009
+      },
+      {
+        "cap": 120,
+        "lossHours": 6,
+        "entries": 13,
+        "wins": 6,
+        "stressedPf": 0.546,
+        "n": 13,
+        "net": -0.0216,
+        "pf": 0.595,
+        "drawdown": 0.02723
+      }
+    ],
+    "55": [
+      {
+        "cap": null,
+        "lossHours": 6,
+        "entries": 17,
+        "wins": 9,
+        "stressedPf": 0.923,
+        "n": 17,
+        "net": -2.7e-05,
+        "pf": 1.0,
+        "drawdown": 0.044045
+      },
+      {
+        "cap": 80,
+        "lossHours": 14,
+        "entries": 26,
+        "wins": 8,
+        "stressedPf": 1.185,
+        "n": 26,
+        "net": 0.02412,
+        "pf": 1.278,
+        "drawdown": 0.02475
+      },
+      {
+        "cap": 120,
+        "lossHours": 9,
+        "entries": 20,
+        "wins": 8,
+        "stressedPf": 0.67,
+        "n": 20,
+        "net": -0.028764,
+        "pf": 0.725,
+        "drawdown": 0.063506
+      },
+      {
+        "cap": 160,
+        "lossHours": 11,
+        "entries": 23,
+        "wins": 10,
+        "stressedPf": 0.675,
+        "n": 23,
+        "net": -0.038452,
+        "pf": 0.722,
+        "drawdown": 0.074203
+      },
+      {
+        "cap": 200,
+        "lossHours": 8,
+        "entries": 22,
+        "wins": 9,
+        "stressedPf": 1.01,
+        "n": 22,
+        "net": 0.008895,
+        "pf": 1.067,
+        "drawdown": 0.080481
+      }
+    ]
+  }
+}

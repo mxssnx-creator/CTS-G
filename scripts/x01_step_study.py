@@ -40,7 +40,7 @@ def capped(rows, ceiling):
 
 def variants(rows):
     step = rows[0]["config"][4]
-    limits = [40, 60, 80] if step <= 4 else [80, 120, 160, 200]
+    limits = list(range(10, 81, 5)) if step <= 4 else [80, 120, 160, 200]
     seen = []
     for cap in [None] + limits:
         trial = capped(rows, cap)
@@ -50,12 +50,20 @@ def variants(rows):
 
 
 def run(args):
-    folder, step, rows = args
+    folder, step, rows, *options = args
+    minutes, symbols = options[0] if options else (4320, None)
     results = []
     for cap, trial in variants(rows):
         report = {}
         with open(os.devnull, "w") as null, redirect_stdout(null):
-            xr.replay(folder, 4320, profile=trial, limit=100, report=report)
+            xr.replay(
+                folder,
+                minutes,
+                profile=trial,
+                limit=100,
+                symbols=symbols,
+                report=report,
+            )
         a = audit(report["configured"])
         stats = a["groups"].get("all", {})
         results.append(dict(cap=cap, lossHours=a["negativeHours"], **stats))
@@ -155,6 +163,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("history", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--profile", type=Path)
+    parser.add_argument("--minutes", type=int, default=4320)
+    parser.add_argument("--full-history-symbols", action="store_true")
     parser.add_argument(
         "--pressure", action="store_true", help="Also screen 144 weak-hour candidates"
     )
@@ -170,7 +181,23 @@ def main():
     parser.add_argument("--minimum", type=int, default=10)
     parser.add_argument("--factor", type=float, default=0.5)
     opts = parser.parse_args()
-    rows = profile()
+    rows = json.loads(opts.profile.read_text()) if opts.profile else profile()
+    symbols = None
+    if opts.full_history_symbols:
+        import numpy as np
+
+        names = json.loads((xr.PULSE / "overlay-bingx-x01.json").read_text())[
+            "laneBook"
+        ]["symbols"]
+        symbols = [
+            s
+            for s in names
+            if (opts.history / (s + ".npy")).exists()
+            and np.load(opts.history / (s + ".npy"), mmap_mode="r").shape[1]
+            >= opts.minutes + 4320
+        ][:100]
+        if len(symbols) != 100:
+            parser.error("requires 100 complete markets")
     if opts.reports:
         if (
             opts.before is None
@@ -192,7 +219,15 @@ def main():
         for s in sorted({r["config"][4] for r in rows})
     }
     with ProcessPoolExecutor(4) as pool:
-        scores = dict(pool.map(run, [(opts.history, s, g) for s, g in groups.items()]))
+        scores = dict(
+            pool.map(
+                run,
+                [
+                    (opts.history, s, g, (opts.minutes, symbols))
+                    for s, g in groups.items()
+                ],
+            )
+        )
     caps = {s: choose(v) for s, v in scores.items()}
     new = [capped([r], caps[r["config"][4]])[0] for r in rows]
     opts.out.write_text(json.dumps(new, indent=2) + "\n")

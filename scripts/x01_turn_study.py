@@ -84,7 +84,7 @@ def trials(family, n, short=False):
 
 
 def screen(args):
-    folder, end, family, n, limit, short = args
+    folder, end, family, n, limit, short, *factory = args
     cfg = json.loads((xr.PULSE / "overlay-bingx-x01.json").read_text())
     r = xr.core_lane.LaneRunner(None, print)
     r.cfg = xr.core_engine.CoreConfig.from_overlay(cfg)
@@ -106,7 +106,7 @@ def screen(args):
         raise ValueError("incomplete training basket")
     cache = {}
     scores = []
-    for row in trials(family, n, short):
+    for row in (factory[0] if factory else trials)(family, n, short):
         (book,) = screen_book.selected(r.cost, r.flags, [row])
         tape = []
         entries = [
