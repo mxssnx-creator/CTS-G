@@ -245,7 +245,7 @@ def main():
                       "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow}, indent=1))
     for row in shown:
         print("control", row)
-    for w in wrong[:10]:
+    for w in sorted(wrong, key=lambda w: -abs(w[1] - w[3]))[:10]:             # the largest gaps first
         print("differs", w)
     for k in sorted(set(sim) - set(live))[:5]:
         print("only replay", k, sim[k])

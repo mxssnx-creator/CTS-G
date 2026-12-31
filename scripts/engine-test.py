@@ -116,7 +116,9 @@ def overlay_test() -> None:
         and (x02.get("hourSets") or {}).get("enabled") is True and (x02["hourSets"].get("block") is not False)
         and len(x02["hourSets"].get("paths") or ()) >= 7 and [f.get("tf") for f in x02["hourSets"].get("frames") or ()] == ["10s", 1, 5, 30]
         and [f["steps"][0] for f in x02["hourSets"]["frames"] if f.get("steps")] == [1, 1]      # the lowest TP steps are always evaluated
-        and all(min(f["steps"]) == 1 and 0 < max(f["tradeStops"]) <= 0.4 * min(f["trade"] + f["tradeFast"]) for f in [x02["hourSets"]["frames"][0]["flash"]])      # on 10-second candles too; a stop that trades is at most 4 targets
+        and min(x02["hourSets"]["frames"][0]["flash"]["steps"]) == 1      # on 10-second candles too; a stop that trades is at most 4 targets, read from the Sets the engine builds
+        and (lambda book: {x.step for x, off in zip(book.sets, book.paper) if not off} >= {1, 1.5, 2, 3, 10, 40} and all(x.ratio <= 0.4 * x.step + 1e-9 for x, off in zip(book.sets, book.paper) if not off))(
+            __import__("hour_book").HourBook({**x02["hourSets"]["frames"][0], "enabled": True}, 0.0012))
         and not any(x02.get(k) for k in ("stratGeneral", "stratShortRange", "stratTrend", "stratBreakout", "stratReversion", "stratFlow", "stratMulti", "stratSignals")),
         f"cap={x02.get('symbolCap')} hourSets={x02.get('hourSets')}")
     rec("x02-step-defaults", x02.get("setMinStep") == x02.get("tpStepMin") == 5

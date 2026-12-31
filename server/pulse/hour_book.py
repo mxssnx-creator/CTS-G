@@ -53,6 +53,11 @@ Block -Overall (`overall`, of the book or of a group; owner 2026-12-26). Every r
 block count is a procedure of its own per group of orders: blocks of n closed Exec results in a row, a losing block raises by one level, the raise holds until the group is back at zero.
 All of them always run on paper. With `auto` a procedure adds volume only while the orders it had raised (on paper too) earned it: the PF of its newest `last` ones. Only the relations in
 `raise` add volume; a relation adds the mean over its counts, times `ratio`. Results count at one volume, so a raise never feeds itself.
+Only orders that opened teach a procedure, of Block -Overall and of Relate alike: one that a window behind Block keeps on paper is raised for that window and lost nothing. `windows` with `every`, here and in `block.auto`: each
+procedure follows several lengths of its own results and judges by the one that earned most, anew after so many results; `weigh`: a raise is worth 2 - 2 / PF of them (1 at PF 2). Auto block sizes: `within`, only so many
+candles after the order; `room`, only with so much left to the target; `times`, the volume. A fast rise right after the entry is what the adds of a sudden fall earn on (2026-12-31: PF 6.5 / 6.3 on the first candle, under 1 after a minute).
+
+Bundles (`bundle`, live only): more positions than that on one candle open as fewer (`packed`); every Set, window and figure stays.
 
 Even volumes (`even`, of the book or of a group; owner 2026-12-26: "increase vol ratios of performing configs which have high pf but less orders to equal"). {"by": "signal+stop+side", "last": 100,
 "atLeast": 1.1, "most": 2, "days": 30}: a configuration (its scope) whose own last orders read at least that PF and which closed less volume in the last days than the average one opens with
@@ -387,6 +392,65 @@ class _Overall:
             return False
         return math.fsum(x for x in self.seen if x > 0) >= least * -math.fsum(x for x in self.seen if x < 0)
 
+    def note(self, net: float, least: float) -> None:
+        self.seen.append(net)
+
+    def edge(self) -> float:
+        return _edge(self.seen)
+
+
+def _edge(rows: Iterable[float]) -> float:
+    """How much of a raise its results are worth (`weigh`): 1 at PF 2, 0.67 at 1.5, 1.33 at 3, at most 2; nothing at 1 and under."""
+    up = down = 0.0
+    for x in rows:
+        if x > 0:
+            up += x
+        else:
+            down -= x
+    return max(0.0, 2.0 * (1.0 - down / up)) if up else 0.0
+
+
+class _Windowed(_Overall):
+    """The same with a window of its own (`windows`, `every`): each length follows on paper what its verdicts let through, and after every so many results the one that earned the most judges on."""
+    __slots__ = ("windows", "every", "left", "last", "let")
+
+    def __init__(self, n: int, levels: int, last: int, windows: Tuple[int, ...], every: int) -> None:
+        super().__init__(n, levels, max(*windows, last))
+        self.windows, self.every, self.left, self.last = windows, every, every, last
+        self.let = [deque(maxlen=WINDOW_MEMORY) for _ in windows]
+
+    def _passes(self, n: int, least: float) -> bool:
+        rows = self.seen
+        n = min(n, len(rows))
+        if n < RELATE_MIN:
+            return False
+        up = down = 0.0
+        for k in range(1, n + 1):
+            x = rows[-k]
+            if x > 0:
+                up += x
+            else:
+                down -= x
+        return up >= least * down
+
+    def works(self, least: float) -> bool:
+        return self._passes(self.last, least)
+
+    def edge(self) -> float:
+        return _edge(list(self.seen)[-self.last:])
+
+    def note(self, net: float, least: float) -> None:
+        for n, let in zip(self.windows, self.let):
+            let.append(net if self._passes(n, least) else 0.0)
+        self.seen.append(net)
+        self.left -= 1
+        if self.left <= 0:
+            earned = [math.fsum(let) for let in self.let]
+            self.left, self.last = self.every, self.windows[earned.index(max(earned))]
+
+
+WINDOW_MEMORY = 60                                                    # results of a procedure its window lengths are compared on
+
 
 def _own(s: "HourSet") -> int:
     """The groups that share their procedures with nobody: what follows all orders, a symbol or an indication keeps them apart. 0 = the groups that go together."""
@@ -398,8 +462,8 @@ RELATIONS = {"indication": lambda s, symbol: (s.signal, s.side, _own(s)), "type"
 
 
 def overall_of(raw: Any) -> Optional[Tuple[Any, ...]]:
-    """{"relations": [...], "counts": [1, ..., 6], "raise": ["type"], "ratio": 1.0, "levels": 1, "last": 30, "atLeast": 1.0, "auto": true}
-    as (relations, counts, those that raise, ratio, levels, last, least PF, auto). On by default (owner 2026-12-26), with these values; False or {"enabled": false} = off, None. `raise` [] = every relation is only followed."""
+    """{"relations": [...], "counts": [1, ..., 6], "raise": ["type"], "ratio": 1.0, "levels": 1, "last": 30, "atLeast": 1.0, "auto": true, "windows": [5, 10, 20, 40, 80], "every": 12}
+    as (relations, counts, those that raise, ratio, levels, last, least PF, auto, windows, every). `windows`: every procedure picks the length it is judged by itself, anew after `every` results; none = `last` for all. On by default (owner 2026-12-26), with these values; False or {"enabled": false} = off, None. `raise` [] = every relation is only followed."""
     if raw is False or isinstance(raw, dict) and raw.get("enabled") is False:
         return None
     raw = raw if isinstance(raw, dict) else {}
@@ -409,7 +473,7 @@ def overall_of(raw: Any) -> Optional[Tuple[Any, ...]]:
     whole = lambda key, default, low, high: raw[key] if type(raw.get(key)) is int and low <= raw[key] <= high else default
     real = lambda key, default, low, high: float(raw[key]) if type(raw.get(key)) in (int, float) and low <= raw[key] <= high else default
     return (relations, counts, tuple(x for x in names("raise", ("type",)) if x in relations), real("ratio", 1.0, 0.05, 3.0), whole("levels", 1, 1, 5), whole("last", 30, 5, 250), real("atLeast", 1.0, 0.5, 5.0),
-            raw.get("auto") is not False) if relations and counts else None
+            raw.get("auto") is not False, *_windows_of(raw), raw.get("weigh") is True) if relations and counts else None
 
 
 PARTIES = {"overall": lambda s, symbol: _own(s), "type": lambda s, symbol: (s.group, s.side), "indication": lambda s, symbol: (s.signal, s.side, _own(s)), "symbol": lambda s, symbol: (symbol, s.side, _own(s)),
@@ -441,6 +505,48 @@ class _Moments:
             self.known = len(means) >= RELATE_MIN and enough != weak
         return self.known
 
+    def edge(self) -> float:
+        return _edge([total / count for _, total, count in self.rows])
+
+
+class _Chosen(_Moments):
+    """The same with a window of its own (`windows`, `every`), chosen as in `_Windowed`, an hour with results being one."""
+    __slots__ = ("windows", "every", "left", "last", "let")
+
+    def __init__(self, last: int, windows: Tuple[int, ...], every: int) -> None:
+        super().__init__(max(*windows, last) + 1)                     # the hour that is judged beside the longest length before it
+        self.windows, self.every, self.left, self.last = windows, every, every, last
+        self.let = [deque(maxlen=WINDOW_MEMORY) for _ in windows]
+
+    def _passes(self, means: List[float], n: int, least: float, weak: bool) -> bool:
+        means = means[-n:]
+        return len(means) >= RELATE_MIN and (math.fsum(x for x in means if x > 0) >= least * -math.fsum(x for x in means if x < 0)) != weak
+
+    def push(self, moment: int, net: float, least: float = 1.0, weak: bool = False) -> None:
+        if self.rows and self.rows[-1][0] != moment:                  # the hour before is complete: what each length had let through of it
+            means = [total / count for _, total, count in self.rows]
+            for n, let in zip(self.windows, self.let):
+                let.append(means[-1] if self._passes(means[:-1], n, least, weak) else 0.0)
+            self.left -= 1
+            if self.left <= 0:
+                earned = [math.fsum(let) for let in self.let]
+                self.left, self.last = self.every, self.windows[earned.index(max(earned))]
+        super().push(moment, net)
+
+    def works(self, least: float, weak: bool) -> bool:
+        if self.known is None:
+            self.known = self._passes([total / count for _, total, count in self.rows], self.last, least, weak)
+        return self.known
+
+    def edge(self) -> float:
+        return _edge([total / count for _, total, count in self.rows][-self.last:])
+
+
+def _windows_of(raw: Dict[str, Any]) -> Tuple[Tuple[int, ...], int]:
+    """`windows`, `every`: the lengths a procedure chooses from by itself, and after how many results anew; () = `last` for all."""
+    rows = tuple(sorted({n for n in raw["windows"] if type(n) is int and RELATE_MIN <= n <= 250})) if isinstance(raw.get("windows"), (list, tuple)) else ()
+    return rows, raw["every"] if type(raw.get("every")) is int and 1 <= raw["every"] <= 500 else 12
+
 
 def _judge_of(raw: Dict[str, Any], last: int) -> Tuple[Any, ...]:
     """What the Auto evaluations share: "relations", "last" (hours with results), "atLeast" (PF), "ask" "strong" / "weak", "votes" (0 = each relation that works gives its share, n = all of it from n on)."""
@@ -456,7 +562,8 @@ def sizes_of(raw: Any) -> Optional[Tuple[Any, ...]]:
     if not isinstance(raw, dict) or raw.get("enabled") is False or not (raw.get("auto") is True or isinstance(raw.get("auto"), dict)):
         return None
     sizes, share = _numbers(raw.get("sizes"), BLOCK_SIZES, 0.1, 10.0), raw.get("ratio")
-    volumes = tuple(float(share) if type(share) in (int, float) and 0.05 <= share <= 3 else 1.0 / (1.0 + x) for x in sizes)
+    times = float(raw["times"]) if type(raw.get("times")) in (int, float) and 0.1 <= raw["times"] <= 5 else 1.0
+    volumes = tuple(times * (float(share) if type(share) in (int, float) and 0.05 <= share <= 3 else 1.0 / (1.0 + x)) for x in sizes)
     return (sizes, volumes, *_judge_of(raw["auto"] if isinstance(raw["auto"], dict) else {}, 50))
 
 
@@ -770,6 +877,15 @@ def slow_of(raw: Any) -> Tuple[Tuple[float, ...], bool]:
     return flash_of({"trade": raw.get("trade", [8, 10])})[2] or (0,), raw.get("losing") is not False
 
 
+def together_of(raw: Any) -> Tuple[float, int]:
+    """`flash` {"together": {"steps": 4, "coins": 3}}: its TP steps up to there open only on a candle at which at least so many coins turn at once, a smaller one is judged on paper; (0, 0) = always."""
+    rule = raw.get("together") if isinstance(raw, dict) else None
+    if not isinstance(rule, dict) or rule.get("enabled") is False:
+        return 0.0, 0
+    steps, coins = rule.get("steps", 4), rule.get("coins", 3)
+    return (float(steps), coins) if type(steps) in (int, float) and 0 < steps <= 50 and type(coins) is int and 2 <= coins <= 100 else (0.0, 0)
+
+
 def caps_of(raw: Any) -> Tuple[Tuple[int, float], ...]:
     """`slMaxByStep` [[6, 4], [12, 2], [100, 1]]: up to TP step 6 a stop of at most 4 targets, up to 12 of 2, beyond of 1; absent = every ratio at every step."""
     rows = [x for x in raw if isinstance(x, (list, tuple)) and len(x) == 2 and type(x[0]) is int and 1 <= x[0] <= 100 and isinstance(x[1], (int, float)) and not isinstance(x[1], bool) and 0.25 <= x[1] <= 5] if isinstance(raw, (list, tuple)) else []
@@ -874,8 +990,15 @@ class HourBook:
         self._tried: Dict[Tuple[int, int], deque] = {}                # (group, direction) -> per day [day, gains, losses, orders] of what every candidate let in
         tilt = cfg.get("byTarget")                                    # the size of a fixed target's order: (1 % / its target) to this power, so that the small targets weigh as much as the large ones. Only the size: no window reads it
         self.tilt = float(tilt) if type(tilt) in (int, float) and 0 < tilt <= 1 else 0.0
+        self.bundle = cfg["bundle"] if type(cfg.get("bundle")) is int and 10 <= cfg["bundle"] <= 1000 else 0      # live: more positions than this on one candle open as fewer (`packed`); every window and figure of the Sets stays
         self.agree = cfg["agree"] if type(cfg.get("agree")) is int and 0 < cfg["agree"] <= 100000 else 0        # live: one volume for a position at least so many orders agree on, none under it
         self.sizes = None if self.agree else sizes_of(cfg.get("block"))
+        auto = cfg["block"].get("auto") if self.sizes else None
+        self.size_windows = _windows_of(auto if isinstance(auto, dict) else {})
+        self.size_weigh = isinstance(auto, dict) and auto.get("weigh") is True
+        rule = cfg["block"] if self.sizes else {}
+        self.within = rule["within"] if type(rule.get("within")) is int and 1 <= rule["within"] <= 100000 else 1 << 60      # an add is made, and followed, only so many candles after its order; none = as long as it is open
+        self.room = float(rule["room"]) / 100 + self.cost if type(rule.get("room")) in (int, float) and 0 < rule["room"] <= 50 else 0.0      # and only while its target is so far away, percent after the cost
         self.block = (0.0, 0) if self.sizes else block_of(cfg.get("block"))
         self._sizes: Dict[Any, _Moments] = {}                         # (relation, its group, size) -> its procedure
         self.sized = [[0, 0.0, 0.0, 0, 0.0, 0.0, 0.0] for _ in (self.sizes or ((),))[0]]      # per size: results on paper, gains, losses; made, gains, losses with their volume, that volume
@@ -930,6 +1053,8 @@ class HourBook:
         self.sets += [HourSet(i, 0.0, round(x + self.cost * 100, 4), FLASH_HOLD, side, False, self.tf, n, round(n * 0.1 + self.cost * 100, 4), x) for i in self._flash for n in far
                       for x in wide_stops if x <= next((k for at_most, k in caps if n <= at_most), caps[-1][1] if caps else 100.0) * n * 0.1 + 1e-9 for side in (1, -1)]
         self._slow = bool(slowly and falls)
+        self.together = together_of(cfg.get("flash") if self.tf < 0 else None)
+        self._few = False                                              # this candle has fewer coins turning than `together` asks for
         self._lately: deque = deque()                                  # (candle, result with Block and Relate) of the flash orders closed within the last hour
         self._rested: Dict[Tuple[str, int, int], int] = {}             # (symbol, flash signal, direction) -> the candle of its last signal
         self._at: Tuple[int, Dict[str, Any]] = (-1, {})                # the candle being stepped
@@ -942,6 +1067,7 @@ class HourBook:
         self.part = [part(s) for s in self.sets]                       # whose lanes, windows and pre-test: its group's or its range's
         self._bound: Dict[Tuple[int, int, bool], Tuple[int, float]] = {(s.signal, s.side, s.step > 0): self._pretests[k] for s, k in zip(self.sets, self.part) if self._pretests[k][0]}
         self.group = [s.group for s in self.sets]
+        self._share = [self.share(s.target if s.step else 0.0) for s in self.sets]
         self.by_id = {s.id: i for i, s in enumerate(self.sets)}
         self._of: Dict[Tuple[int, int], List[int]] = {}
         for i, s in enumerate(self.sets):
@@ -1355,7 +1481,7 @@ class HourBook:
                         if not s.step:
                             row.level = max(row.level, trail_level(best, s.stop / 100, self.trails(s.stop)))
                     ahead = s.side * (c / e - 1)
-                    if self.sizes and (row.volume or row.judged) and len(row.sizes) < len(self.sizes[0]) and ahead > row.level and (enter is None or symbol in enter):
+                    if self.sizes and (row.volume or row.judged) and len(row.sizes) < len(self.sizes[0]) and ahead > row.level and (enter is None or symbol in enter) and hour - row.entry_hour <= self.within and (not self.room or not s.step or s.target / 100 - ahead >= self.room):
                         while len(row.sizes) < len(self.sizes[0]) and ahead >= self.sizes[0][len(row.sizes)] * s.stop / 100:
                             k = len(row.sizes)
                             much = self._sized(i, symbol, k)
@@ -1384,9 +1510,11 @@ class HourBook:
         busy = {(row.symbol, row.set_i) for row in closed}
         opened: List[Order] = []
         self._at, self._majors = (hour, candles), {}
-        for symbol in names:
+        due = [(symbol, self._entries(symbol) if enter is None or symbol in enter else ()) for symbol in names]
+        self._few = bool(self.together[1]) and sum(bool(sets) for _, sets in due) < self.together[1]
+        for symbol, sets in due:
             self.last[symbol] = hour
-            for i in self._entries(symbol) if enter is None or symbol in enter else ():
+            for i in sets:
                 book = self._open.setdefault(symbol, {})
                 if i in book or (symbol, i) in busy:                  # one position per Set and symbol; the candle that closed one opens none
                     continue
@@ -1396,10 +1524,12 @@ class HourBook:
                 own = row.judged or row.volume and self._volume(row.levels)[1]      # opened by an Auto lane alone: beside the procedures, neither raised by them nor teaching them
                 if own and self.relate[self.part[i]]:
                     mine = self._relates(i, symbol)
-                    row.ratios, k = mine.volumes(), mine.choose()
-                    row.raised = row.ratios[k] - 1.0 if k >= 0 else 0.0
+                    ratios, k = mine.volumes(), mine.choose()
+                    row.ratios = ratios if row.volume else None
+                    row.raised = ratios[k] - 1.0 if k >= 0 else 0.0
                 if own and self.overall[self.part[i]]:
-                    row.blocks, more = self._raise(i, symbol)
+                    blocks, more = self._raise(i, symbol)
+                    row.blocks = blocks if row.volume else ()         # an order on paper is raised for the windows after Block, and lost nothing: it teaches no procedure
                     row.raised += more
                 if self.auto[self.part[i]] and not self.paper[i]:
                     row.auto = self._lets_in(self.auto[self.part[i]][0], i, symbol)
@@ -1407,7 +1537,8 @@ class HourBook:
                     rule, row.even = self._evens(self.part[i]), (self.part[i], self._key(self.even[self.part[i]][0], i, symbol))
                     row.raised += rule.volume(row.even[1]) - 1.0
                 if (row.volume or row.judged) and self.back:
-                    row.backs, more = self._more(i, symbol)
+                    asked, more = self._more(i, symbol)
+                    row.backs = asked if row.volume else ()       # the same: a loss on paper is no deficit to bring back
                     row.raised += more
                 opened.append(row)
         for row, passed in zip(closed, levels):                       # booked after the entries: a verdict reads only what closed on an earlier candle
@@ -1417,7 +1548,7 @@ class HourBook:
                 self._relates(i, symbol).push(net, volumes)
             for level, got in zip(blocks, self._procedures(i, symbol) if blocks else ()):
                 if level:
-                    got.seen.append(net * level)
+                    got.note(net * level, self.overall[self.part[i]][6])
                 got.round.push(net)
         moment = hour * self.sec // 3600
         for i, symbol, net, asked in backs:
@@ -1429,14 +1560,18 @@ class HourBook:
         for row in closed if self.sizes else ():
             for k, (_, _, net, much) in enumerate(row.sizes):
                 for got in self._size_of(row.set_i, row.symbol, k):
-                    got.push(moment, net)
+                    if self.size_windows[0]:
+                        got.push(moment, net, self.sizes[4], self.sizes[5])
+                    else:
+                        got.push(moment, net)
                 seen = self.sized[k]
                 seen[0] += 1
                 seen[1 if net > 0 else 2] += abs(net)
                 if much:
+                    whole = much * row.volume * self._share[row.set_i]
                     seen[3] += row.volume
-                    seen[4 if net > 0 else 5] += abs(net) * much * row.volume
-                    seen[6] += much * row.volume
+                    seen[4 if net > 0 else 5] += abs(net) * whole
+                    seen[6] += whole
         for part, side, mask, net in autos:
             self._try(part, side, mask, net)
         for (part, key), net, volume in evens:
@@ -1445,15 +1580,17 @@ class HourBook:
             if row.volume and (self.back or self.relate[self.part[row.set_i]] or self.overall[self.part[row.set_i]] or self.even[self.part[row.set_i]]):
                 self.relating[0] += 1
                 self.relating[1] += row.raised > 0
-                self.relating[2 if row.net > 0 else 3] += abs(row.net) * row.volume
-                self.relating[4 if row.net > 0 else 5] += abs(row.net) * row.volume * (1 + row.raised)
+                whole = row.volume * self._share[row.set_i]
+                self.relating[2 if row.net > 0 else 3] += abs(row.net) * whole
+                self.relating[4 if row.net > 0 else 5] += abs(row.net) * whole * (1 + row.raised)
         self._at = (hour, {})                                          # the kept book holds no candle twice
         self.adds, self.sized_adds = adds, sized
-        more = [self.block[1] * row.add for row in closed if row.add is not None for _ in range(row.volume)] + [net * much for row in closed for _, _, net, much in row.sizes if much for _ in range(row.volume)]
+        share = self._share                                            # what is opened: every figure in the volumes the trader gets
+        more = [self.block[1] * row.add * share[row.set_i] for row in closed if row.add is not None for _ in range(row.volume)] + [net * much * share[row.set_i] for row in closed for _, _, net, much in row.sizes if much for _ in range(row.volume)]
         self.added[0] += len(more)
         self.added[1] += math.fsum(x for x in more if x > 0)
         self.added[2] -= math.fsum(x for x in more if x < 0)
-        done = [row.net * (1 + row.raised) for row in closed for _ in range(row.volume)] + more
+        done = [row.net * (1 + row.raised) * share[row.set_i] for row in closed for _ in range(row.volume)] + more
         if done:
             self.hours[0] += 1
             self.hours[1] += math.fsum(done) > 0
@@ -1562,7 +1699,7 @@ class HourBook:
         s = self.sets[set_i]
         if s.signal == SLOW_AT and self._losing and not self._losing_now():
             return tuple(min(done, 0) for done in levels), 0           # another hour than it trades in: only its Base learns from it
-        if self.paper[set_i] or self._off and (s.signal, s.side, s.step > 0) in self._off:
+        if self.paper[set_i] or self._few and s.step <= self.together[0] or self._off and (s.signal, s.side, s.step > 0) in self._off:
             got = self._capped.get(levels)
             if got is None:
                 got = self._capped[levels] = tuple(min(done, n - 1) for done, n in zip(levels, self._lengths))
@@ -1578,24 +1715,24 @@ class HourBook:
 
     def _procedures(self, set_i: int, symbol: str) -> List[_Overall]:
         part, s, out = self.part[set_i], self.sets[set_i], []
-        relations, counts, _, _, levels, last, _, _ = self.overall[part]
+        relations, counts, _, _, levels, last, _, _, windows, every, _ = self.overall[part]
         for name in relations:
             group = RELATIONS[name](s, symbol)
             for n in counts:
                 key = (-1 if self._shared[part] else part, name, n, group)
                 got = self._blocks.get(key)
                 if got is None:
-                    got = self._blocks[key] = _Overall(n, levels, last)
+                    got = self._blocks[key] = _Windowed(n, levels, last, windows, every) if windows else _Overall(n, levels, last)
                 out.append(got)
         return out
 
     def _raise(self, set_i: int, symbol: str) -> Tuple[Tuple[int, ...], float]:
         """The level of every procedure now, and the volume the ones that may and earned it add."""
-        relations, counts, raising, ratio, _, _, least, auto = self.overall[self.part[set_i]]
+        relations, counts, raising, ratio, _, _, least, auto, _, _, weigh = self.overall[self.part[set_i]]
         mine = self._procedures(set_i, symbol)
         levels = tuple(got.round.level for got in mine)
         at = {name: k * len(counts) for k, name in enumerate(relations)}
-        total = sum(levels[k] for name in raising for k in range(at[name], at[name] + len(counts)) if levels[k] and (not auto or mine[k].works(least)))
+        total = sum(levels[k] * (mine[k].edge() if weigh else 1) for name in raising for k in range(at[name], at[name] + len(counts)) if levels[k] and (not auto or mine[k].works(least)))
         return levels, ratio * total / len(counts)
 
     def _size_of(self, set_i: int, symbol: str, size: int) -> List[_Moments]:
@@ -1604,15 +1741,17 @@ class HourBook:
             key = (name, PARTIES[name](s, symbol) if PARTIES[name] else set_i, size)
             got = self._sizes.get(key)
             if got is None:
-                got = self._sizes[key] = _Moments(self.sizes[3])
+                got = self._sizes[key] = _Chosen(self.sizes[3], *self.size_windows) if self.size_windows[0] else _Moments(self.sizes[3])
             out.append(got)
         return out
 
     def _sized(self, set_i: int, symbol: str, size: int) -> float:
         """The volume a Block add of this size is made with now, 0 = on paper only."""
         _, volumes, names, _, least, weak, votes = self.sizes
-        good = sum(got.works(least, weak) for got in self._size_of(set_i, symbol, size))
-        return volumes[size] * (float(good >= votes) if votes else good / len(names))
+        working = [got for got in self._size_of(set_i, symbol, size) if got.works(least, weak)]
+        good = len(working)
+        worth = math.fsum(got.edge() for got in working) / good if self.size_weigh and good else 1.0
+        return volumes[size] * worth * (float(good >= votes) if votes else good / len(names))
 
     def _back_of(self, set_i: int, symbol: str) -> List[_Back]:
         s, out = self.sets[set_i], []
@@ -1682,6 +1821,12 @@ class HourBook:
     def report(self) -> Dict[str, Any]:
         """Per stage: the Sets that hold orders, those passing now, the orders and the PF they delivered (all orders of the stage's Sets, gains over losses)."""
         totals = self._totals
+        def spread(lengths: Iterable[int]) -> Dict[str, int]:
+            """How many procedures judge by which length now."""
+            out: Dict[int, int] = {}
+            for n in lengths:
+                out[n] = out.get(n, 0) + 1
+            return {str(n): out[n] for n in sorted(out)}
         def figures(rows: Iterable[Sequence[float]]) -> Dict[str, Any]:
             rows = [r for r in rows if r[0]]
             gain, loss = math.fsum(r[1] for r in rows), math.fsum(r[2] for r in rows)
@@ -1731,7 +1876,8 @@ class HourBook:
         if any(self.overall):
             rows = list(self._blocks.items())
             out["overall"] = [{"relation": name, "count": n, "groups": len(mine), "raised": sum(1 for x in mine if x.round.level), "working": sum(1 for x in mine if x.works(1.0)), "orders": sum(len(x.seen) for x in mine),
-                               "pf": figures([[1, sum(y for y in x.seen if y > 0), -sum(y for y in x.seen if y < 0)] for x in mine])["pf"], "raises": any(rule and name in rule[2] for rule in self.overall)}
+                               "pf": figures([[1, sum(y for y in x.seen if y > 0), -sum(y for y in x.seen if y < 0)] for x in mine])["pf"], "raises": any(rule and name in rule[2] for rule in self.overall),
+                               **({"windows": spread(x.last for x in mine)} if all(isinstance(x, _Windowed) for x in mine) else {})}
                               for name, n in dict.fromkeys(key[1:3] for key, _ in rows) for mine in ([x for key, x in rows if key[1:3] == (name, n)],)]
         if self.back or any(self.relate) or any(self.overall) or any(self.even):
             n, raised, gain, loss, more, less = self.relating
@@ -1751,6 +1897,7 @@ class HourBook:
             pf = lambda a, b: round(a / b, 3) if b > 0 else (99.0 if a > 0 else 0.0)
             out["block"] = {"adds": self.added[0], "pf": pf(self.added[1], self.added[2]), "with": figures([p[-1] for t in totals for p in t] + [[0.5, self.added[1], self.added[2]]])["pf"],
                             "sizes": [{"at": x, "ratio": round(v, 3), "followed": n, "pfPaper": pf(a, b), "adds": m[0], "volume": round(row[6], 2), "pf": pf(m[1], m[2]),
+                                       **({"windows": spread(got.last for key, got in list(self._sizes.items()) if key[2] == k)} if self.size_windows[0] else {}),
                                        "works": {name: [sum(got.works(self.sizes[4], self.sizes[5]) for key, got in rows), len(rows)] for name in self.sizes[2] for rows in ([(key, got) for key, got in list(self._sizes.items()) if key[0] == name and key[2] == k],)}}
                                       for k, (x, v, row, m) in enumerate(zip(self.sizes[0], self.sizes[1], self.sized, whole)) for n, a, b in (row[:3],)]}
         if self.block[1]:
@@ -1768,6 +1915,31 @@ class HourBook:
             out["paperOnly"] = sum(self.paper)
         out["open"] = sum(len(b) for b in self._open.values())
         return out
+
+
+PACKS: Tuple[Tuple[float, ...], ...] = ((1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35), (2, 3, 5, 8, 12, 18, 25), (3, 5, 10, 15, 25), (3, 6, 10, 20), (3, 8, 18), (4, 12), (8,), ())      # up to which TP step each part of a coin goes, finest first
+
+
+def packed(rows: Sequence[Tuple[Any, float, float, float]], most: int, cost: float) -> List[Tuple[int, float, Tuple[int, ...]]]:
+    """The positions one candle asks for, as at most `most` (owner 2026-12-31: "Bundle positions first"). `rows`: whose they are (coin, direction, entry or Block add), TP step, stop in percent, volume. As (its row, volume,
+    the rows it stands for). A fall of the whole market asks for thousands of positions within twenty seconds, a venue takes about seventy; what came too late was lost. The parts of one coin next to each other
+    in their TP step go together, in as many parts as still fit: the one with the largest target and the widest stop stands for them, with the volume that loses at its stop what all of them would have lost at theirs. It is one of the
+    configured pairs, so no stop is wider than its cap. A trailing position (step 0) stays as it is. No more than one position a coin can be left: then the coins decide."""
+    alone = [(k, row[3], (k,)) for k, row in enumerate(rows)]
+    if not most or len(rows) <= most:
+        return alone
+    for cuts in PACKS:
+        parts: Dict[Any, List[int]] = {}
+        for k, (whose, step, _, _) in enumerate(rows):
+            parts.setdefault((whose, sum(step > c for c in cuts)) if step else (whose, -1 - k), []).append(k)
+        if len(parts) <= most:
+            break
+    out = []
+    for ks in parts.values():
+        lead = max(ks, key=lambda k: (rows[k][1], rows[k][2], -k))
+        lost = math.fsum(rows[k][3] * (rows[k][2] + cost * 100) for k in ks)
+        out.append((lead, lost / (rows[lead][2] + cost * 100) if len(ks) > 1 else rows[lead][3], tuple(ks)))
+    return out
 
 
 def hourly(rows: Sequence[Sequence[float]], tf: int = 60) -> List[List[float]]:

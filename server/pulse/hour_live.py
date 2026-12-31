@@ -28,6 +28,7 @@ PATH = "/openApi/swap/v2/quote/klines"
 PAGE = 1000
 HISTORY_H = 730 * 24
 FRAME_HISTORY = {-10: 1, 1: 14, 3: 30, 5: 35, 15: 88, 30: 365}      # days: what the venue still gives of each length
+ADDS_FIRST = 400                 # turns the entries of a ten-second candle stand behind its Block adds
 FLASH_FRESH_S = 20.0             # an entry of the 10-second frame: ten seconds late it still held on every period, later it was not measured
 FRESH_S = 600.0                  # an entry may still open this long after its hour closed: a position with its stop and target takes the venue 3 s, the fullest hour of two years had 152
 SETTLE_S = 2.0                   # the venue finishes the candle
@@ -233,6 +234,7 @@ class HourLive:
         self.closing = False                                               # switched off with positions open: candles only
         self._report: Dict[str, Any] = {}
         self._lock = threading.Lock()
+        self.packed = [0, 0]                                               # `bundle`: positions asked for on the candles that were bundled, and those they became
         self._kept_at = self._told_at = 0.0
 
     # ---- configuration ------------------------------------------------------------------------------------------------------------
@@ -465,14 +467,14 @@ class HourLive:
                     candles[s] = rows.get(hour) or (c, c, c, c, 0.0)
                 opened, _ = book.step(hour, candles, enter=mine)
                 if self.tf < 0 and now - (hour + 1) * self.sec <= self.fresh:             # a candle ago may still open: a pass now and then takes longer than ten seconds
-                    fresh += self.bundles(opened)
+                    fresh += self.fewer(self.bundles(opened) + self.add_bundles())
             for s, rows in got.items():
                 self._append(s, rows, last)
         with self._lock:
             if book is not self.book:
                 return False
             if self.tf < 0:
-                kept = {k: b for k, b in self.due.items() if now - (b.hour + 1) * self.sec <= self.fresh}
+                kept = {k: b for k, b in self.due.items() if now - (max(b.hour, b.at) + 1) * self.sec <= self.fresh}
                 self.taken &= set(kept)
                 self.due = {**kept, **{(b.symbol, b.set_id): b for b in fresh}} if not self.closing else {}
             else:
@@ -487,6 +489,17 @@ class HourLive:
                 book.seed(s, rows)
             self.phase = "live"
         return True
+
+    def fewer(self, due: List[Bundle]) -> List[Bundle]:
+        """`bundle` of the frame: what one candle asks for as no more positions than that, a coin's parts gone together (hour_book.packed)."""
+        most = self.book.bundle
+        if not most or len(due) <= most:
+            return due
+        cost = self.book.cost
+        rows = [((b.symbol, b.side, b.at >= 0), round(b_id.target * 10 - cost * 1000, 6) if (b_id := parse(b.set_id)).target else 0.0, b.stop, b.volume or len(b.sets)) for b in due]
+        out = [due[k]._replace(volume=volume, sets=tuple(x for j in ks for x in due[j].sets)) for k, volume, ks in hb.packed(rows, most, cost)]
+        self.packed = [self.packed[0] + len(due), self.packed[1] + len(out)]
+        return out
 
     def bundles(self, opened: Sequence[hb.Order]) -> List[Bundle]:
         """One position for the orders with the same entry, stop and target, with the volume of all of them (one per parallel path that passed)."""
@@ -526,16 +539,17 @@ class HourLive:
 
     def turns(self) -> Dict[Tuple[str, str], int]:
         """Ten-second frames: whose turn an order of the newest candle is, 0 first: every coin's largest target, then every coin's next. A fall of the whole market can bring more orders than a venue takes
-        within their 20 seconds; opened coin by coin, the last coins got none."""
+        within their 20 seconds; opened coin by coin, the last coins got none. Block adds go before entries: ten seconds cost them more (PF 7.9 -> 6.0 -> 4.0 at once, after 10 and after 20 seconds; entries 3.1 -> 3.4 -> 2.6)."""
         out: Dict[Tuple[str, str], int] = {}
         for f in self.frames.values():
             if f.tf < 0:
                 with f._lock:
                     due = list(f.due.values())
-                seen: Dict[str, int] = {}
+                seen: Dict[Tuple[str, bool], int] = {}
                 for b in sorted(due, key=lambda b: (-parse(b.set_id).target, b.stop, b.set_id)):
-                    out[b.symbol, b.set_id] = seen.get(b.symbol, 0)
-                    seen[b.symbol] = out[b.symbol, b.set_id] + 1
+                    who = b.symbol, b.at >= 0
+                    out[b.symbol, b.set_id] = seen.get(who, 0) + (0 if b.at >= 0 else ADDS_FIRST)
+                    seen[who] = seen.get(who, 0) + 1
         return out
 
     def take(self, symbol: str, set_id: str) -> None:
@@ -598,6 +612,6 @@ class HourLive:
 
     def report(self) -> Dict[str, Any]:
         with self._lock:
-            out = {"enabled": self.book.enabled, "phase": self.phase, "due": len(self.due), "taken": len(self.taken), "costPct": round(self.book.cost * 100, 6), **self._report}
+            out = {"enabled": self.book.enabled, "phase": self.phase, "due": len(self.due), "taken": len(self.taken), **({"bundled": self.packed} if self.packed[0] else {}), "costPct": round(self.book.cost * 100, 6), **self._report}
         frames = [f.report() for _, f in sorted(self.frames.items()) if f.book.enabled]
         return {**out, "frames": frames} if frames else out

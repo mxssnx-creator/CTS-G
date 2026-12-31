@@ -1,3 +1,20 @@
+# 10-second book, night of 2026-12-31: bundles, Block, every TP step (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: section 000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
+
+- [x] Bundle positions: a big fall opens as at most 60 a candle, the loss at the stops unchanged. Live estimate PF 1.27 -> 3.59, with everything below 5.53.
+- [x] Block adds open live (they never did on 10-second candles) and leave with the target of their orders.
+- [x] Block adds only on the first candle and with room to the target, three times the volume: PF 2.76 -> 7.94.
+- [x] Every block size x relation judges itself by its own number of samples (20 - 160), chosen anew after 12 results; the volume follows its own PF and the stop distance.
+- [x] Block -Overall: its six counts were one state (paper orders taught it); only opened orders teach it and Relate now.
+- [x] Statistics on the desk: the size by target counted, the samples each procedure uses shown.
+- [x] All TP steps 0.10 - 4.00 % over PF 1 in both years (TP 0.20 and 0.25 only just in 2026: 1.01 and 1.00).
+- [x] Positive hours 57 -> 68 %: orders only when at least 4 coins turn together.
+- [-] Every hour positive: 70 of 103 hours. Orders exist on 38 days in two years.
+- [-] More hours from smaller market falls (0.5 - 2 %): 106,114 turns, nothing over 1 in both years.
+- [-] Block per Set, per configuration and symbol, best count only, pause after a win (CTS-A-O, CTS-C, CTS-K-N): measured, weaker than the type relation.
+- [ ] Demo run on x02: only on the owner's word.
+
 # 10-second book, TP 0.10 - 4.0 % (2026-12-31; demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/ten-second-flash-relate-block-20261231.md`, page: `reports/ten_second_sim_20261231.html`.

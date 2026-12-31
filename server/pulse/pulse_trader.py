@@ -4520,6 +4520,11 @@ class Pulse:
                     now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
                     if now and direction * (px - now[1]) > 0:
                         chosen.price_sl_pct = direction * (1 - now[1] / px) * 100       # a Block add opens with the stop of the orders it follows
+                    goal = self.hours.goal(sym, exec_set) if now and hour_live.parse(exec_set).target else None
+                    if goal:                                                                 # and with their target: its own would lie farther out, and a short spike through theirs would pass it by
+                        if direction * (goal - px) <= 0:
+                            return self.no_entry(sym, direction, exec_set, "its target is reached")
+                        chosen.tp_pct = direction * (goal / px - 1)
                     exec_lane_id = exec_set if chosen is not None and chosen.exec_ends else ""
                 else:
                     chosen = self.sets.sets.get(exec_set)

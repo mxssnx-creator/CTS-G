@@ -6,9 +6,78 @@ No engine was started. Only the demo overlays (`bingx-x02`, `bybit-x02`) got new
 
 PF = gains over losses of the closed orders after costs (0.12 %). TP and SL are the named distance plus the cost once.
 
-**Sections 00 and 0 are the state that ships. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
+**Section 000 is the state that ships; its settings replace those of 00 and 0. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
 
-## 00. TP 1.2 - 4.0 %, sizes that even the steps out, all indications over 24 hours (newest, shipped)
+## 000. Block repaired, bundles, enough coins together: every TP step over 1 (newest, shipped)
+
+Owner, night of 2026-12-31: "Bundle positions first"; "axis, Block, Relate has to work for each set and relation and block count with auto evals .. optimal N samples and recalc after N samples .. Block type -Overall should work much better";
+"check from other cts projects and branches"; "Work out Block for consistent success .. high N samples .. vol ratios optimal for each SL value .. correct volumes stackings, calculations, statistics"; "Make all TP steps work and every hour turn positive .. new indications and tactics".
+
+| 188 coins, 24 months, same engine | before (section 00) | now |
+|---|---|---|
+| PF (2025 / 2026) | 2.65 (2.82 / 2.48) | **4.97 (4.89 / 5.02)** |
+| PF without the three best days | 1.67 | 2.59 |
+| orders | 92,533 | 80,362 |
+| Block adds, their PF | 63,755, 2.76 | 51,611, **7.94** |
+| positive hours | 57.2 % of 194 | **68.0 % of 103** |
+| net / largest drawdown | 12 | 32 (hours: 44) |
+| **live estimate** PF (2025 / 2026) | **1.27 (1.46 / 1.07)** | **5.53 (5.53 / 5.54)** |
+| live estimate, positions / positive hours / without the three best days | 17,632 / 50.5 % / 0.97 | 3,802 / 64.6 % of 99 / 2.73 |
+
+The live estimate opens a position when the exchange client can send it (2.4 order requests a second, 5 saved up, 0.7 a position, 20 seconds) at the price of that second; what comes later is lost. **The 1.86 "at 200 positions a candle" of section 00 was too good: the client gets about 75 positions out in 20 seconds.**
+
+PF per TP step (2025 / 2026): 0.10 1.31 (1.33 / 1.29), 0.15 1.73 (1.58 / 2.07), 0.20 1.41 (1.93 / 1.01), 0.25 1.48 (2.34 / 1.00), 0.30 1.63 (2.40 / 1.19), 0.40 1.96, 0.50 2.28, 0.60 2.51, 0.80 3.28, 1.0 3.98, 1.2 4.55, 1.5 4.45, 1.8 5.89, 2.0 4.79,
+2.5 5.95, 3.0 5.30, 3.5 5.11, 4.0 6.03. TP 0.20 and 0.25 only just reach 1 in 2026. Stops 0.40 5.66, 0.45 2.38, 0.50 5.44, 0.75 5.43, 1.00 3.81.
+
+**What limits it.** 78 candles on 38 days in two years have orders at all, ten of them bring 94 % of the net, three days 63 %. The settings were chosen on these two years. Every hour positive is not reached (70 of 103).
+
+### Defects fixed
+1. **The live 10-second book never opened a Block add** (`HourLive.tick` handed on the entries only): 63,820 adds of the replay, none live. The stub comparison had been run without adds. Now 891 of 891 positions, 355 of them adds.
+2. **An add's target order stood at its own distance** from where it opened, beyond that of the orders it follows; a short spike through theirs passed it by and it ran into its stop. Largest gap to the replay 1.93 % -> 0.19 %.
+3. **Block -Overall had one state, not six counts:** since the evening of 12-31 orders on paper taught it too. Their losses sank every group for good (-27, -104 in units), 94.6 % of all orders stood on "raised", counts 1 - 3 and 1 - 6 gave the same result to the order.
+   Only orders that opened teach it and Relate now. Hourly books never had this.
+4. Hour, Block and Relate figures of the desk left the size by target out.
+
+### Bundles (`bundle` 60, live only)
+More than 60 positions on one candle open as fewer: a coin's neighbouring TP steps are carried by the one with the largest target and the widest stop, with the volume that loses at its stop what all would have lost. Always a configured pair, so never a stop over 4 x TP.
+Live estimate on the old book: 1.27 -> 3.59. Limits 40 - 70 read 3.2 - 3.4, a client 25 % slower 3.3; the part nearest the group's mean target instead of the largest: 2.4 - 2.5. Adds go before entries (`ADDS_FIRST`): ten seconds cost them more.
+
+### Block adds
+| candles after the entry | PF 2025 / 2026 |
+|---|---|
+| 1 | 6.49 / 6.31 |
+| 2 | 1.60 / 1.88 |
+| 3 - 6 | 3.2 - 3.8 / 0.6 - 0.8 |
+| 7 - 12 | 0.99 / 0.28 |
+
+`within` 1 and `room` 0.3 (percent left to the target after the cost; under that 0.5 - 0.6 in both years); `times` 3: three times the volume that loses what the order loses. Opened 10 and 20 seconds late the adds still read 5.98 and 3.97. `windows` 20 / 40 / 80 / 160: every size x relation picks its own number of
+samples, anew after 12 results; 5 - 40 read 3.66, 10 - 80 3.75, 20 - 160 3.86. `weigh`: the volume follows the procedure's own PF (3.75 -> 3.91). Votes 0 - 4 all between 3.6 and 3.8.
+
+### Block -Overall and Relate
+Scopes measured for the raise (PF of the book, extra PF): type 2.74 / 2.89, TP step and stop 2.43 / 2.00, Set 2.42 / 1.88, configuration x symbol 2.51 / 1.38, all six 2.61 / 2.42; best count only = all counts; blocks counted in candles instead of orders 2.32. So: type, one level, own number of samples (10 - 160).
+On random halves of the coins three levels lowered the PF (first half, 2 coins: 3.57 against 4.93 without) and one level hardly (first half, 4 coins: 5.99 against 6.21 without, 13 % more net). Relate: 3.10 without, 3.10 with, more net.
+
+### Enough coins together (`flash.together`)
+| coins turning on the candle | positive hours | net of those hours |
+|---|---|---|
+| 1 | 43 % of 53 | -9 |
+| 2 - 3 | 51 % of 37 | +9 |
+| 4 and more | 66 % of 104 | all the rest |
+
+From 4 coins on, for every TP step. Three random halves of the coins: PF 5.3 - 5.5, positive hours 66 - 74 % (old settings 2.6 - 2.7, 58 - 62 %). 2 coins: 63 % of 137 hours at 4.1; 6 coins: 74 % of 81. Set `coins` 2 for more orders.
+
+### Smaller falls: nothing (do not run it again)
+106,114 turns after a fall or rise of the majors of 0.5 - 2 %, 188 coins, 24 months, long and short, by the coin's own fall (1.5 - 2.5 - 4 % and over), 1 - 2 / 3 - 9 / 10 - 24 / 25 and more coins together, TP 0.2 - 3 %, stops 0.4 - 1 %: no cell with 100 hours or more is over 1 in both years. The edge begins at a market fall of 2 % with
+the coin down 4 %; there is no way from here to more hours.
+
+### Other CTS projects (main branches of 12-31 and the Block branches)
+CTS-A-O (a Block book per configuration x symbol x direction, beside overall / symbol / direction / indication): six arms, no difference to Block off. CTS-C (Auto per level, 30 samples, at least 15, PF 1.1): over 1 in two of four windows. CTS-K-N (only the count with the best own PF, recalculated after 12 results, pause of
+count x 4 after a win): off by default there, it lowered the live PF. Taken over: the recalculation after 12 results. Best count only, pause and configuration scope were measured here and brought nothing.
+
+### Checks
+Seven new or extended in `hour_sets.py`, 14 planted faults. Study: the replay on the busy hours of the recordings (92,533 of 92,593 orders of the full one, PF the same).
+
+## 00. TP 1.2 - 4.0 %, sizes that even the steps out, all indications over 24 hours (replaced in part by 000)
 
 Owner: "Make TP steps 10-30 completly and fully work too", "all TP steps up to 40 .. optimize vol ratios for indications and configs to equalize", "find where Block strategy works very effective", "create new indications .. which perform on loosing and
 neutral hours", "intense trade sim .. 24hours .. 100 symbols on 10 sec". Demo overlays only (`bingx-x02`, `bybit-x02`); nothing was started. Page with charts: `reports/ten_second_sim_20261231.html`.

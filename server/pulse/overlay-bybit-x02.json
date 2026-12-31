@@ -3927,6 +3927,7 @@
             10
           ],
           "tradeFast": [
+            1,
             1.5,
             2,
             2.5
@@ -3954,6 +3955,10 @@
               0.75,
               1
             ]
+          },
+          "together": {
+            "steps": 50,
+            "coins": 4
           }
         },
         "slMaxByStep": [
@@ -3975,7 +3980,15 @@
             "last": 10,
             "atLeast": 1.5,
             "ask": "strong",
-            "votes": 4
+            "votes": 3,
+            "windows": [
+              20,
+              40,
+              80,
+              160
+            ],
+            "every": 12,
+            "weigh": true
           },
           "sizes": [
             0.25,
@@ -3983,9 +3996,27 @@
             0.75,
             1
           ],
-          "ratio": "stop"
+          "ratio": "stop",
+          "times": 3,
+          "within": 1,
+          "room": 0.3
         },
-        "overall": true,
+        "overall": {
+          "relations": [
+            "type",
+            "indication",
+            "overall"
+          ],
+          "levels": 1,
+          "windows": [
+            10,
+            20,
+            40,
+            80,
+            160
+          ],
+          "every": 12
+        },
         "lanes": [
           [
             {
@@ -4121,7 +4152,8 @@
             ]
           }
         },
-        "byTarget": 0.5
+        "byTarget": 0.5,
+        "bundle": 60
       },
       {
         "tf": 1,

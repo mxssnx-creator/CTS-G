@@ -12,6 +12,7 @@ import argparse
 import calendar
 import gzip
 import json
+import math
 import os
 import sys
 import time
@@ -189,6 +190,52 @@ def figures(book, closed, executed):
             "adds": sum(len(adds(r)) for r in rows), "net": round(total, 3), "drawdown": round(draw, 3)}
 
 
+def as_live(book, closed, rate=2.4, hand=5.0, each=0.7, late=2.0):
+    """What of the executed orders a venue takes: the positions of every candle, bundled as the frame says (`bundle`), Block adds before entries, coin by coin in turn, the largest target first, while the client's request budget lasts (BingX: `rate` order
+    requests a second, `hand` of them saved up; a position is a fifth of an entry request and half of one with its stop and target). `late`: seconds after the candle's close its orders are known. What does not open within
+    the frame's twenty seconds never does. Figures of the positions that opened, `late` those that did not."""
+    due, sets = {}, book.sets
+    for r in closed:
+        if r.volume:
+            s, k = sets[r.set_i], book.share(sets[r.set_i].target)
+            for at, add, volume, net in ((r.entry_hour, 0.0, r.volume * (1 + r.raised) * k, r.net), *((at, size, r.volume * much * k, net) for size, at, net, much in r.sizes if much)):
+                got = due.setdefault(at, {}).setdefault((r.symbol, s.side, add > 0, s.step, s.stop, r.entry_hour, add), [0.0, net, r.exit_hour])
+                got[0] += volume
+    waiting, opened, lost, left, now, asked = [], [], 0, hand, 0.0, 0
+    candles = sorted(due)
+    for k, at in enumerate(candles):
+        rows = sorted(due[at].items())
+        asked += len(rows)
+        turns, start = {}, (at + 1) * STEP + late
+        for i, volume, _ in sorted(hb.packed([(key[:3], key[3], key[4], got[0]) for key, got in rows], book.bundle, book.cost), key=lambda x: (-rows[x[0]][0][3], rows[x[0]][0][4], x[0])):
+            coin = rows[i][0][0], rows[i][0][2]
+            waiting.append((turns.setdefault(coin, 0 if coin[1] else hl.ADDS_FIRST), coin[0], at, i, volume, rows[i][0][3], rows[i][1][1], rows[i][1][2]))
+            turns[coin] += 1
+        waiting.sort()
+        left, now = min(hand, left + (max(start, now) - now) * rate), max(start, now)
+        until = (candles[k + 1] + 1) * STEP + late if k + 1 < len(candles) else math.inf
+        while waiting and now < until:
+            row = waiting.pop(0)
+            if now > (row[2] + 1) * STEP + hl.FLASH_FRESH_S:
+                lost += 1
+                continue
+            if left < each:
+                now, left = now + (each - left) / rate, each
+            left -= each
+            opened.append(row)
+    hours, steps = {}, {}
+    for _, _, _, _, volume, step, net, end in opened:
+        hours[end // 360] = hours.get(end // 360, 0.0) + volume * net
+        steps.setdefault(step, []).append(volume * net)
+    total = peak = draw = 0.0
+    for h in sorted(hours):
+        total += hours[h]
+        peak = max(peak, total)
+        draw = max(draw, peak - total)
+    return {"asked": asked, "positions": len(opened), "late": lost + len(waiting), "pf": pf([x for v in steps.values() for x in v]), "hours": len(hours), "positiveHours": round(sum(x > 0 for x in hours.values()) / max(1, len(hours)), 3),
+            "net": round(total, 3), "drawdown": round(draw, 3), "steps": {n: [len(v), pf(v)] for n, v in sorted(steps.items())}}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", required=True)
@@ -217,7 +264,7 @@ def main():
     if a.keep:
         live._keep()
     steps = sorted({s.step for s in book.sets})
-    out = {"months": months, "all": figures(book, closed, False), "executed": figures(book, closed, True),
+    out = {"months": months, "all": figures(book, closed, False), "executed": figures(book, closed, True), "live": as_live(book, closed),
            "steps": {f"{'long' if side > 0 else 'short'} {n}": figures(book, [r for r in closed if book.sets[r.set_i].step == n and book.sets[r.set_i].side == side], False) for side in (1, -1) for n in steps},
            "executedSteps": {n: figures(book, [r for r in closed if book.sets[r.set_i].step == n], True) for n in steps}}
     print(json.dumps(out, indent=1))
