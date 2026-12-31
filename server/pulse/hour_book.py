@@ -444,8 +444,8 @@ def sizes_of(raw: Any) -> Optional[Tuple[Any, ...]]:
     Every size x relation is a procedure of its own over what that add would have brought every order, made or not. `ratio` "stop": the add risks no more than its order, 1 / (1 + size). None = one fixed add."""
     if not isinstance(raw, dict) or raw.get("enabled") is False or not (raw.get("auto") is True or isinstance(raw.get("auto"), dict)):
         return None
-    sizes, ratio = _numbers(raw.get("sizes"), BLOCK_SIZES, 0.1, 10.0), raw.get("ratio")
-    volumes = tuple(float(ratio) if type(ratio) in (int, float) and 0.05 <= ratio <= 3 else 1.0 / (1.0 + x) for x in sizes)
+    sizes, share = _numbers(raw.get("sizes"), BLOCK_SIZES, 0.1, 10.0), raw.get("ratio")
+    volumes = tuple(float(share) if type(share) in (int, float) and 0.05 <= share <= 3 else 1.0 / (1.0 + x) for x in sizes)
     return (sizes, volumes, *_judge_of(raw["auto"] if isinstance(raw["auto"], dict) else {}, 50))
 
 
