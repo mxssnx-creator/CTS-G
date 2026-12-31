@@ -121,9 +121,18 @@ The windows an order is judged by are looked up once per Set and kept, paths tha
 | x02 30-minute, 6,000 candles | 17.2 -> 13.4 s | 104 -> 59 MB | 16.6 -> 8.2 MB |
 | x02 5-minute, 40 coins, 20,000 candles | 7.7 -> 8.3 s | 1 -> 1 MB | 4.3 -> 4.2 MB |
 
+The stable volume-shock setup (default lanes, no overlay) on 75 of its 80 reference coins and 8,657 of its 17,983 hours, the rest is not on this machine: 67,543 orders identical, time the same within the noise (four runs each 9.8 - 13.6 s against
+8.8 - 16.2 s): it has one path, the gain comes with many. `--check` against the recorded reference itself was not possible here.
+
 Start of the 10-second book on live Gate candles, 72 coins: 83 -> 50 s.
 
 ## 7. Do not build again
 
 Entries for TP 1 and 2 under the 4 x TP cap from price, turnover, market and Bitcoin moves on 10-second candles (12 cells, 42 features, 0 over 1). Recovery volumes on a losing entry, with or without Active. Relate back to net positive on
 the hourly and 5-minute books. A calm-market limit on the flash entry.
+
+## 8. Checks
+
+New checks (`hour-sets.block-sizes-run-only-where-they-work`, `relate-goes-back-to-net-positive`, `every-block-size-is-a-position-of-its-own`, `shared-beginnings-count-as-each-path-alone`, `a-young-position-is-booked-by-its-own-fill`, beside those
+of the flash group) and 30 planted faults, all caught. Two survived at first: an add beyond the stop it had just moved, and an order on paper that reached the last tape; the checks read those cases now.
+Not touched: the Axis windows of the older Sets.
