@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import source_guard
+from strategy_core import DYNAMIC_STEP
 import hmac
 import hashlib
 import fcntl
@@ -513,6 +514,7 @@ class Position:
     tp: float
     peak: float
     trail_armed: bool = False
+    trail_anchor: float = 0.0  # dynamic trailing: the peak of the last calculation
     trail: Optional[float] = None
     order_id: str = ""
     sl_oid: str = ""
@@ -3177,15 +3179,20 @@ class Pulse:
             if self.strat_trail and pnl_pct >= (pos.trail_arm or TRAIL_ARM) and (now - pos.opened_at) >= self.coord.trailing_min_step:
                 pos.trail_armed = True
                 give = pos.trail_give or TRAIL_GIVE
-                if TRAIL_DYNAMIC > 0:  # dynamic: ratio x (peak - open) behind the peak
-                    give = TRAIL_DYNAMIC * abs(pos.peak - pos.entry) / pos.peak
+                base = pos.peak
+                if TRAIL_DYNAMIC > 0:  # dynamic: ratio x (peak - open) behind the peak, recalculated in steps
+                    held = abs(pos.trail_anchor - pos.entry) if pos.trail_anchor else 0.0
+                    if not held or abs(pos.peak - pos.entry) - held >= DYNAMIC_STEP * TRAIL_DYNAMIC * held:
+                        pos.trail_anchor = pos.peak
+                    base = pos.trail_anchor
+                    give = TRAIL_DYNAMIC * abs(base - pos.entry) / base
                 if pos.side == "LONG":
-                    trail = max(pos.peak * (1 - give), pos.entry * (1 + 0.0004))
+                    trail = max(base * (1 - give), pos.entry * (1 + 0.0004))
                     if pos.trail is None or trail > pos.trail + 1e-12:
                         pos.trail = trail
                         self.replace_sl(pos, trail)
                 else:
-                    trail = min(pos.peak * (1 + give), pos.entry * (1 - 0.0004))
+                    trail = min(base * (1 + give), pos.entry * (1 - 0.0004))
                     if pos.trail is None or trail < pos.trail - 1e-12:
                         pos.trail = trail
                         self.replace_sl(pos, trail)

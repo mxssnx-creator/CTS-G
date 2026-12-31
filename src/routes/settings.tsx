@@ -949,7 +949,7 @@ function SettingsPage() {
                     if (v) patch("trailGivePct", trailGiveFromArm(overlay.trailArmPct, overlay.trailGiveFactor, overlay.trailGiveMin, overlay.trailGiveMax));
                   }}
                 />
-                <Num label="Dynamic trailing ratio" value={overlay.trailDynamicRatio ?? 0} min={0} max={0.9} step={0.05} hint="Gap = ratio x (peak − open), 0.3 = 30% of the peak gain · 0 = fixed give" onChange={(v) => patch("trailDynamicRatio", v)} />
+                <Num label="Dynamic trailing ratio" value={overlay.trailDynamicRatio ?? 0} min={0} max={0.9} step={0.05} hint="Gap = ratio x (peak − open), 0.3 = 30% of the peak gain; recalculated after the peak moved half that gap further · 0 = fixed give" onChange={(v) => patch("trailDynamicRatio", v)} />
               </Grid>
               <p className="font-mono text-xs text-muted">CTS variants · arm:give · filtered by optimal range</p>
               <div className="flex flex-wrap gap-2">

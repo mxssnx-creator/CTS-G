@@ -53,10 +53,10 @@ def exit_parity() -> None:
         entry = float(b.o[i])
         stop = entry * (1 - d * sl)
         target = entry * (1 + d * tp) if tp > 0 else 0.0
-        peak, out, px = entry, -1, 0.0
+        peak, anchor, out, px = entry, 0.0, -1, 0.0
         for k in range(i, len(b)):
-            why, stop, peak = sc.exit_step(d, entry, stop, target, arm, give, peak, float(b.h[k]), float(b.l[k]),
-                                           spec.ratio())
+            why, stop, peak, anchor = sc.exit_step(d, entry, stop, target, arm, give, peak, float(b.h[k]), float(b.l[k]),
+                                                   spec.ratio(), anchor)
             if why:
                 out = k
                 level = stop if why == "sl" else target
@@ -633,9 +633,9 @@ def step_exit_and_dynamic_trail() -> None:
     check("a broken step row is ignored", core_lane.step_exits([own], {"12": {"ratio": "x", "trail": "a"}}, True)[0]["ratio"] == 0.4)
 
     def walk(ratio: float, prices: list, side: int = 1) -> tuple:
-        stop, peak, why = 100.0 - side, 100.0, None
+        stop, peak, anchor, why = 100.0 - side, 100.0, 0.0, None
         for x in prices:
-            why, stop, peak = sc.exit_step(side, 100.0, stop, 0.0, 0.006, 0.006, peak, x, x, ratio)
+            why, stop, peak, anchor = sc.exit_step(side, 100.0, stop, 0.0, 0.006, 0.006, peak, x, x, ratio, anchor)
         return why, round(stop, 3)
 
     check("fixed trailing follows every new high at the same distance",
@@ -645,6 +645,9 @@ def step_exit_and_dynamic_trail() -> None:
     check("dynamic trailing mirrors for shorts", walk(0.3, [99.0, 98.0], -1) == (None, 98.6))
     check("a price back inside the gap leaves the dynamic stop where it is", walk(0.3, [102.0, 101.5]) == (None, 101.4))
     check("the dynamic stop closes the trade when the price reaches it", walk(0.3, [102.0, 101.3])[0] == "sl")
+    # first calculation at 102: gap 0.6, so the next one needs the peak at 102.3 (0.5 x gap further)
+    check("dynamic trailing recalculates only after the peak moved half the gap further",
+          walk(0.3, [102.0, 102.2]) == (None, 101.4) and walk(0.3, [102.0, 102.2, 102.4]) == (None, 101.68))
     tp, sl, arm, give, = sc.ExitSpec(1, 1.0, "od30-50", 240).fracs(0.001)
     check("an armed dynamic trail never books a loss", tp == 0 and give == 0 and arm * (1 - 0.5) >= 0.001 - 1e-12, str((arm, give)))
     check("only real trail names are accepted", sc.is_trail("bd80-30") and sc.is_trail("only")

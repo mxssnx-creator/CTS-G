@@ -664,7 +664,8 @@ export type StepExit = { ratio: number; trail: string };
 export const TP_STEPS = [1, 2, 3, 4, 6, 8, 10, 12, 15, 21];
 
 /** Trail names as the engine reads them (strategy_core.trail_params). Fixed keeps one gap; dynamic keeps the stop
- * ratio x (peak - open) behind the peak, recalculated at every new peak. */
+ * ratio x (peak - open) behind the peak, recalculated once the peak moved another 50 % of that gap
+ * (strategy_core.DYNAMIC_STEP). */
 export const TRAIL_TYPES: [string, string][] = [
   ["off", "fixed target, no trailing"],
   ["a", "target + trailing (early)"],

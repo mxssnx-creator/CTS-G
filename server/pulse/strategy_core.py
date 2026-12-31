@@ -38,7 +38,7 @@ class _ExitCfg(ctypes.Structure):
         ("tp", ctypes.c_double), ("sl", ctypes.c_double), ("arm", ctypes.c_double),
         ("give", ctypes.c_double), ("cost", ctypes.c_double), ("hold", ctypes.c_int32),
         ("pause_lost", ctypes.c_int32), ("pause_won", ctypes.c_int32), ("pad", ctypes.c_int32),
-        ("ratio", ctypes.c_double),
+        ("ratio", ctypes.c_double), ("restep", ctypes.c_double),
     ]
 
 
@@ -508,7 +508,9 @@ TRAILS: Dict[str, Tuple[bool, float, float]] = {
 # further trail names, shares in percent: <b|o>f<arm>-<give> or <b|o>d<arm>-<ratio>
 #   b = bracket (target, stop and trailing), o = trailing only; arm = share of the target distance that starts it
 #   f = fixed: the stop follows the peak at give x target distance
-#   d = dynamic: the stop follows the peak at ratio x (peak - entry), recalculated at every new peak
+#   d = dynamic: the stop sits ratio x (peak - entry) behind the peak, recalculated once the peak moved another
+#       DYNAMIC_STEP x that gap past the last calculation
+DYNAMIC_STEP = 0.5
 _TRAIL_NAME = re.compile(r"^([bo])(?:f(\d+)-(\d+)|d(\d+)-(\d+))$")
 
 
@@ -586,7 +588,7 @@ def _cfg_array(specs: Sequence[ExitSpec], cost: float):
     arr = (_ExitCfg * len(specs))()
     for i, sp in enumerate(specs):
         tp, sl, arm, give = sp.fracs(cost)
-        arr[i] = _ExitCfg(tp, sl, arm, give, cost, sp.hold_min, sp.pause_lost, sp.pause_won, 0, sp.ratio())
+        arr[i] = _ExitCfg(tp, sl, arm, give, cost, sp.hold_min, sp.pause_lost, sp.pause_won, 0, sp.ratio(), DYNAMIC_STEP)
     return arr
 
 
@@ -608,29 +610,37 @@ def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[Exit
 
 
 def exit_step(direction: int, entry: float, stop: float, tp: float, arm: float, give: float,
-              peak: float, high: float, low: float, ratio: float = 0.0) -> Tuple[Optional[str], float, float]:
+              peak: float, high: float, low: float, ratio: float = 0.0,
+              anchor: float = 0.0) -> Tuple[Optional[str], float, float, float]:
     """One closed bar of the live exit, identical to the kernel.
 
-    Returns (reason or None, new stop, new peak). ratio > 0 is dynamic trailing: the gap is ratio x (peak - entry).
+    Returns (reason or None, new stop, new peak, anchor). ratio > 0 is dynamic trailing: the gap is
+    ratio x (peak - entry); anchor is the peak it was last calculated at.
     """
     if direction > 0:
         if low <= stop:
-            return "sl", stop, peak
+            return "sl", stop, peak, anchor
         if tp > 0 and high >= tp:
-            return "tp", stop, peak
+            return "tp", stop, peak, anchor
         peak = max(peak, high)
     else:
         if high >= stop:
-            return "sl", stop, peak
+            return "sl", stop, peak, anchor
         if tp > 0 and low <= tp:
-            return "tp", stop, peak
+            return "tp", stop, peak, anchor
         peak = min(peak, low)
     if arm > 0 and (peak - entry) * direction >= arm * entry:
-        gap = ratio * (peak - entry) * direction if ratio > 0 else give * entry
+        gap, recalc = give * entry, True
+        if ratio > 0:
+            recalc = not anchor or ((peak - anchor) * direction
+                                    >= DYNAMIC_STEP * ratio * (anchor - entry) * direction - entry * 1e-12)
+            gap = ratio * (peak - entry) * direction
+            if recalc:
+                anchor = peak
         ts = peak - direction * gap
-        if (ts - stop) * direction > 0:
+        if recalc and (ts - stop) * direction > 0:
             stop = ts
-    return None, stop, peak
+    return None, stop, peak, anchor
 
 
 # ---------------------------------------------------------------- evaluation
