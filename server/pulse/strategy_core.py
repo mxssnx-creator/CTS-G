@@ -505,9 +505,11 @@ TRAILS: Dict[str, Tuple[bool, float, float]] = {
 }
 
 
-# further trail names: <b|o><f|d><arm>-<give>[-<ratio>], shares in percent of the target distance
-#   b = bracket (target, stop and trailing), o = trailing only; f = fixed gap, d = dynamic gap
-_TRAIL_NAME = re.compile(r"^([bo])(?:f(\d+)-(\d+)|d(\d+)-(\d+)-(\d+))$")
+# further trail names, shares in percent: <b|o>f<arm>-<give> or <b|o>d<arm>-<ratio>
+#   b = bracket (target, stop and trailing), o = trailing only; arm = share of the target distance that starts it
+#   f = fixed: the stop follows the peak at give x target distance
+#   d = dynamic: the stop follows the peak at ratio x (peak - entry), recalculated at every new peak
+_TRAIL_NAME = re.compile(r"^([bo])(?:f(\d+)-(\d+)|d(\d+)-(\d+))$")
 
 
 def trail_params(name: str) -> Tuple[bool, float, float, float]:
@@ -518,11 +520,19 @@ def trail_params(name: str) -> Tuple[bool, float, float, float]:
     m = _TRAIL_NAME.match(name)
     if not m:
         raise KeyError(name)
-    kind, fa, fg, da, dg, ratio = m.groups()
+    kind, fa, fg, da, ratio = m.groups()
     r = int(ratio or 0) / 100.0
-    if ratio and not 0 < r < 1:
+    if (ratio is not None and not 0 < r < 1) or not int(fa or da):
         raise KeyError(name)
-    return kind == "b", int(fa or da) / 100.0, int(fg or dg) / 100.0, r
+    return kind == "b", int(fa or da) / 100.0, int(fg or 0) / 100.0, r
+
+
+def is_trail(name: str) -> bool:
+    try:
+        trail_params(name)
+        return True
+    except KeyError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -540,11 +550,11 @@ class ExitSpec:
         sl = max(MIN_SL, base * self.sl_ratio)
         has_tp, a, g, ratio = trail_params(self.trail)
         arm = give = 0.0
-        if a > 0:
+        if ratio:
+            arm = max(base * a, cost / (1 - ratio))  # an armed trail never books a loss
+        elif a > 0:
             give = max(cost * 0.67, base * g)
-            arm = max(base * a, give + cost)  # an armed trail never books a loss
-            if ratio:
-                arm = max(arm, cost / (1 - ratio))
+            arm = max(base * a, give + cost)
         return (base if has_tp else 0.0), sl, arm, give
 
     def ratio(self) -> float:
@@ -598,36 +608,29 @@ def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[Exit
 
 
 def exit_step(direction: int, entry: float, stop: float, tp: float, arm: float, give: float,
-              peak: float, high: float, low: float, ratio: float = 0.0,
-              anchor: float = 0.0) -> Tuple[Optional[str], float, float, float]:
+              peak: float, high: float, low: float, ratio: float = 0.0) -> Tuple[Optional[str], float, float]:
     """One closed bar of the live exit, identical to the kernel.
 
-    Returns (reason or None, new stop, new peak, new anchor; the anchor is used by dynamic trailing only).
+    Returns (reason or None, new stop, new peak). ratio > 0 is dynamic trailing: the gap is ratio x (peak - entry).
     """
     if direction > 0:
         if low <= stop:
-            return "sl", stop, peak, anchor
+            return "sl", stop, peak
         if tp > 0 and high >= tp:
-            return "tp", stop, peak, anchor
+            return "tp", stop, peak
         peak = max(peak, high)
     else:
         if high >= stop:
-            return "sl", stop, peak, anchor
+            return "sl", stop, peak
         if tp > 0 and low <= tp:
-            return "tp", stop, peak, anchor
+            return "tp", stop, peak
         peak = min(peak, low)
     if arm > 0 and (peak - entry) * direction >= arm * entry:
-        gap, move = give * entry, True
-        if ratio > 0:
-            held = max(gap, ratio * (anchor - entry) * direction) if anchor else 0.0
-            move = not anchor or (peak - anchor) * direction >= ratio * held - entry * 1e-12
-            gap = max(gap, ratio * (peak - entry) * direction)
-            if move:
-                anchor = peak
+        gap = ratio * (peak - entry) * direction if ratio > 0 else give * entry
         ts = peak - direction * gap
-        if move and (ts - stop) * direction > 0:
+        if (ts - stop) * direction > 0:
             stop = ts
-    return None, stop, peak, anchor
+    return None, stop, peak
 
 
 # ---------------------------------------------------------------- evaluation

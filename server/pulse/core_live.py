@@ -88,8 +88,7 @@ class Lot:
     pause_won: int = 0
     entry_hour: int = 0  # hourly Sets only: trail by completed hours, software target
     trail: float = 0.0  # hourly Sets: trailing distance as a fraction, 0 = fixed stop
-    ratio: float = 0.0  # dynamic trailing: share of the move given back, 0 = fixed gap
-    anchor: float = 0.0  # dynamic trailing: the peak at the last stop update
+    ratio: float = 0.0  # dynamic trailing: the stop sits ratio x (peak - entry) behind the peak, 0 = fixed gap
 
 
 def _now_ms() -> int:
@@ -783,8 +782,8 @@ class CoreLive:
         start = int(np.searchsorted(b.t, lot.last_bar_ms, side="right"))
         stop, peak = lot.stop, lot.peak
         for i in range(start, len(b)):
-            why, stop, peak, lot.anchor = sc.exit_step(d, lot.entry, stop, lot.tp, lot.arm, lot.give, peak,
-                                                       float(b.h[i]), float(b.l[i]), lot.ratio, lot.anchor)
+            why, stop, peak = sc.exit_step(d, lot.entry, stop, lot.tp, lot.arm, lot.give, peak,
+                                           float(b.h[i]), float(b.l[i]), lot.ratio)
             lot.last_bar_ms = int(b.t[i])
             if why:
                 # The resting order normally filled already (sync() settles it).

@@ -22,7 +22,7 @@ typedef struct {
     int32_t pause_lost; /* bars without new entries after a lost trade */
     int32_t pause_won;  /* ... after a won one */
     int32_t pad;
-    double ratio; /* > 0: dynamic trailing, gap = max(give, ratio x move), moved in steps of ratio x gap */
+    double ratio; /* > 0: dynamic trailing, gap = ratio x (peak - entry) instead of the fixed give */
 } ExitCfg;
 
 typedef struct {
@@ -61,7 +61,7 @@ int64_t simulate(int32_t n, const float *o, const float *h, const float *l, cons
             if (!(entry > 0)) continue;
             double stop = entry * (1.0 - d * x.sl);
             const double target = x.tp > 0 ? entry * (1.0 + d * x.tp) : 0.0;
-            double peak = entry, anchor = 0.0; /* dynamic: the peak at the last stop update */
+            double peak = entry;
             int trailed = 0;
             int32_t j = e;
             double px = 0.0;
@@ -78,16 +78,9 @@ int64_t simulate(int32_t n, const float *o, const float *h, const float *l, cons
                     if (lo < peak && !(wait > 0 && j == e)) peak = lo;
                 }
                 if (x.arm > 0 && (peak - entry) * d >= x.arm * entry) {
-                    double gap = x.give * entry;
-                    int move = 1;
-                    if (x.ratio > 0) {
-                        const double held = anchor == 0 ? 0 : fmax(gap, x.ratio * (anchor - entry) * d);
-                        move = anchor == 0 || (peak - anchor) * d >= x.ratio * held - entry * 1e-12;
-                        gap = fmax(gap, x.ratio * (peak - entry) * d);
-                        if (move) anchor = peak;
-                    }
+                    const double gap = x.ratio > 0 ? x.ratio * (peak - entry) * d : x.give * entry;
                     const double ts = peak - d * gap;
-                    if (move && (ts - stop) * d > 0) { stop = ts; trailed = 1; }
+                    if ((ts - stop) * d > 0) { stop = ts; trailed = 1; }
                 }
                 if (j - e + 1 >= x.hold) { px = c[j]; why = 3; break; }
             }

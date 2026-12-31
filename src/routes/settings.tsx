@@ -682,7 +682,7 @@ function SettingsPage() {
                       onChange={(v) => patch("coreModes", toggled(overlay.coreModes, m, v))}
                     />
                   ))}
-                  {[["off", "Fixed target"], ["a", "Trailing early"], ["b", "Trailing wide"], ["only", "Trailing only"]].map(([id, label]) => (
+                  {[["off", "Fixed target"], ["a", "Trailing early"], ["b", "Trailing wide"], ["only", "Trailing only"], ["bd80-30", "Target + dynamic trailing 30%"], ["od30-30", "Dynamic trailing only 30%"], ["od80-50", "Dynamic trailing only 50%"]].map(([id, label]) => (
                     <Toggle
                       key={id}
                       label={label}
@@ -949,6 +949,7 @@ function SettingsPage() {
                     if (v) patch("trailGivePct", trailGiveFromArm(overlay.trailArmPct, overlay.trailGiveFactor, overlay.trailGiveMin, overlay.trailGiveMax));
                   }}
                 />
+                <Num label="Dynamic trailing ratio" value={overlay.trailDynamicRatio ?? 0} min={0} max={0.9} step={0.05} hint="Gap = ratio x (peak − open), 0.3 = 30% of the peak gain · 0 = fixed give" onChange={(v) => patch("trailDynamicRatio", v)} />
               </Grid>
               <p className="font-mono text-xs text-muted">CTS variants · arm:give · filtered by optimal range</p>
               <div className="flex flex-wrap gap-2">

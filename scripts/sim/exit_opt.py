@@ -7,7 +7,7 @@
 
 relations.json: rows [source, name, lane, mode, side]. Signals are computed once from data that starts before the
 first period (warm-up). Trail types: off (fixed target), a, b, only, and bracket (b) / trailing-only (o) with a fixed
-(f) or dynamic (d) gap (names as strategy_core.trail_params). Taker costs, one open position per relation, exit, coin.
+(f) or dynamic (d, ratio x (peak - entry)) gap (names as strategy_core.trail_params). Taker costs, one open position per relation, exit, coin.
 """
 import json
 import multiprocessing as mp
@@ -23,10 +23,10 @@ from catalog_sim import sc, screen_book
 WORKERS = 4
 STEPS = (1, 2, 3, 4, 6, 8, 10, 12, 15, 21)
 RATIOS = (0.4, 0.8, 1.0, 1.4, 1.8, 2.2)
-ARMS, GIVES, DYN = (30, 80, 120), (20, 50), (30, 50)
+ARMS, GIVES, DYN = (30, 80, 120), (20, 50), (20, 30, 40, 50)
 TRAILS = (["off", "a", "b", "only"]
           + [f"{k}f{a}-{g}" for k in "bo" for a in ARMS for g in GIVES]
-          + [f"{k}d{a}-{g}-{r}" for k in "bo" for a in ARMS for g in GIVES for r in DYN])
+          + [f"{k}d{a}-{r}" for k in "bo" for a in ARMS for r in DYN])
 SPECS = [(s, r, t) for s in STEPS for r in RATIOS for t in TRAILS]
 FAMILIES = {"fest": ("off",), "a/b": ("a", "b"), "nur Trailing": ("only",), "TP+SL+Trail fixed": ("bf",),
             "TP+SL+Trail dynamic": ("bd",), "nur Trail fixed": ("of",), "nur Trail dynamic": ("od",)}

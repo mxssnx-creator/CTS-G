@@ -40,7 +40,7 @@ def synth(n: int = 6000, seed: int = 1, t0: int = 1_700_000_040_000) -> sc.Bars:
 
 def exit_parity() -> None:
     b = synth()
-    trails = (*sc.TRAILS, "bf50-25", "bd50-25-50", "of80-35", "od80-35-30")
+    trails = (*sc.TRAILS, "bf50-25", "bd50-30", "of80-35", "od80-30")
     specs = [sc.ExitSpec(s, r, t, 120) for s in (1, 4, 11) for r in (0.6, 1.5) for t in trails]
     idx = np.arange(300, 5800, 41)
     dirs = np.where(np.arange(len(idx)) % 2 == 0, 1, -1).astype(np.int8)
@@ -53,10 +53,10 @@ def exit_parity() -> None:
         entry = float(b.o[i])
         stop = entry * (1 - d * sl)
         target = entry * (1 + d * tp) if tp > 0 else 0.0
-        peak, anchor, out, px = entry, 0.0, -1, 0.0
+        peak, out, px = entry, -1, 0.0
         for k in range(i, len(b)):
-            why, stop, peak, anchor = sc.exit_step(d, entry, stop, target, arm, give, peak, float(b.h[k]), float(b.l[k]),
-                                                   spec.ratio(), anchor)
+            why, stop, peak = sc.exit_step(d, entry, stop, target, arm, give, peak, float(b.h[k]), float(b.l[k]),
+                                           spec.ratio())
             if why:
                 out = k
                 level = stop if why == "sl" else target
@@ -622,29 +622,33 @@ def step_exit_and_dynamic_trail() -> None:
     import core_lane
     book = {"lane": 15, "steps": (3,), "ratio": 0, "trail": "", "hold": 240}
     own = {"lane": 15, "steps": (12,), "ratio": 0.4, "trail": "only", "hold": 240}
-    table = {"3": {"ratio": 1.8, "trail": "bd50-20-30"}, "12": {"ratio": 0.8, "trail": "of80-50"},
+    table = {"3": {"ratio": 1.8, "trail": "bd50-30"}, "12": {"ratio": 0.8, "trail": "of80-50"},
              "8": {"ratio": 1.0, "trail": "nonsense"}}
     got = core_lane.step_exits([book, own], table, False)
     check("a Set without its own exit takes its step's default, others keep theirs",
-          [(b["ratio"], b["trail"]) for b in got] == [(1.8, "bd50-20-30"), (0.4, "only")] and got[0]["trail_from"] == 0, str(got))
+          [(b["ratio"], b["trail"]) for b in got] == [(1.8, "bd50-30"), (0.4, "only")] and got[0]["trail_from"] == 0, str(got))
     got = core_lane.step_exits([book, own], table, True)
     check("step exits for every Set override the Sets' own", [(b["ratio"], b["trail"]) for b in got]
-          == [(1.8, "bd50-20-30"), (0.8, "of80-50")], str(got))
+          == [(1.8, "bd50-30"), (0.8, "of80-50")], str(got))
     check("a broken step row is ignored", core_lane.step_exits([own], {"12": {"ratio": "x", "trail": "a"}}, True)[0]["ratio"] == 0.4)
 
-    def walk(ratio: float, prices: list) -> tuple:
-        stop, peak, anchor, why = 99.0, 100.0, 0.0, None
+    def walk(ratio: float, prices: list, side: int = 1) -> tuple:
+        stop, peak, why = 100.0 - side, 100.0, None
         for x in prices:
-            why, stop, peak, anchor = sc.exit_step(1, 100.0, stop, 0.0, 0.006, 0.006, peak, x, x, ratio, anchor)
+            why, stop, peak = sc.exit_step(side, 100.0, stop, 0.0, 0.006, 0.006, peak, x, x, ratio)
         return why, round(stop, 3)
 
-    check("fixed trailing follows every new high", walk(0.0, [100.65, 100.75]) == (None, 100.15))
-    check("dynamic trailing waits for ratio x gap before it moves", walk(0.5, [100.65, 100.75]) == (None, 100.05))
-    check("dynamic trailing then moves to the new high less the gap", walk(0.5, [100.65, 101.05]) == (None, 100.45))
-    check("the dynamic gap grows with the move", walk(0.5, [100.65, 102.05]) == (None, 101.025))
-    armed = sc.ExitSpec(1, 1.0, "od30-20-50", 240).fracs(0.001)
-    check("an armed dynamic trail never books a loss", armed[2] >= 0.001 / 0.5 - 1e-12 and armed[2] - armed[3] >= 0.001 - 1e-12,
-          str(armed))
+    check("fixed trailing follows every new high at the same distance",
+          walk(0.0, [101.0]) == (None, 100.4) and walk(0.0, [101.0, 102.0]) == (None, 101.4))
+    check("dynamic trailing sits ratio x (peak - open) behind the peak",
+          walk(0.3, [101.0]) == (None, 100.7) and walk(0.3, [101.0, 102.0]) == (None, 101.4))
+    check("dynamic trailing mirrors for shorts", walk(0.3, [99.0, 98.0], -1) == (None, 98.6))
+    check("a price back inside the gap leaves the dynamic stop where it is", walk(0.3, [102.0, 101.5]) == (None, 101.4))
+    check("the dynamic stop closes the trade when the price reaches it", walk(0.3, [102.0, 101.3])[0] == "sl")
+    tp, sl, arm, give, = sc.ExitSpec(1, 1.0, "od30-50", 240).fracs(0.001)
+    check("an armed dynamic trail never books a loss", tp == 0 and give == 0 and arm * (1 - 0.5) >= 0.001 - 1e-12, str((arm, give)))
+    check("only real trail names are accepted", sc.is_trail("bd80-30") and sc.is_trail("only")
+          and not any(sc.is_trail(x) for x in ("bd80-30-20", "od80-0", "od80-100", "xf1-2", "")))
 
 
 def net_gate() -> None:

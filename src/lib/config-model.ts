@@ -111,6 +111,7 @@ export type PulseOverlay = {
   tpPct: number;
   trailArmPct: number;
   trailGivePct: number;
+  trailDynamicRatio?: number;
   timeStopS: number;
   scratchS: number;
   scratchMinPct: number;
@@ -305,6 +306,7 @@ export const DEFAULT_OVERLAY: PulseOverlay = {
   tpPct: 0.75,
   trailArmPct: 0.3,
   trailGivePct: 0.1,
+  trailDynamicRatio: 0,
   timeStopS: 21600,
   scratchS: 600,
   scratchMinPct: 0.16,
@@ -661,23 +663,22 @@ export type StepExit = { ratio: number; trail: string };
 
 export const TP_STEPS = [1, 2, 3, 4, 6, 8, 10, 12, 15, 21];
 
-/** Trail names as the engine reads them (strategy_core.trail_params). */
+/** Trail names as the engine reads them (strategy_core.trail_params). Fixed keeps one gap; dynamic keeps the stop
+ * ratio x (peak - open) behind the peak, recalculated at every new peak. */
 export const TRAIL_TYPES: [string, string][] = [
   ["off", "fixed target, no trailing"],
   ["a", "target + trailing (early)"],
   ["b", "target + trailing (late)"],
   ["only", "trailing only"],
   ...["b", "o"].flatMap((k) =>
-    [30, 80, 120].flatMap((arm) =>
-      [20, 50].flatMap((give) => {
-        const where = k === "b" ? "target + " : "only ";
-        const at = `from ${arm}% of target, gap ${give}%`;
-        return [
-          [`${k}f${arm}-${give}`, `${where}fixed trailing ${at}`],
-          ...[30, 50].map((r) => [`${k}d${arm}-${give}-${r}`, `${where}dynamic trailing ${at}, ratio ${r}%`]),
-        ] as [string, string][];
-      }),
-    ),
+    (k === "b" ? [30, 80] : [30, 80, 120]).flatMap((arm) => {
+      const where = k === "b" ? "target + " : "only ";
+      const from = `from ${arm}% of target`;
+      return [
+        ...[20, 50].map((give) => [`${k}f${arm}-${give}`, `${where}fixed trailing ${from}, gap ${give}% of target`]),
+        ...[20, 30, 40, 50].map((r) => [`${k}d${arm}-${r}`, `${where}dynamic trailing ${from}, gap ${r}% of the peak gain`]),
+      ] as [string, string][];
+    }),
   ),
 ];
 

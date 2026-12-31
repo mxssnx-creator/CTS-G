@@ -156,7 +156,9 @@ class CoreConfig:
         raw_r = ov.get("coreSlRatios")
         if isinstance(raw_r, list) and raw_r:
             c.sl_ratios = tuple(sorted({round(max(0.3, min(3.0, float(x))), 1) for x in raw_r}))
-        c.trails = pick("coreTrails", c.trails, sc.TRAILS)
+        raw_t = ov.get("coreTrails")
+        if isinstance(raw_t, (list, tuple)):
+            c.trails = tuple(x for x in raw_t if isinstance(x, str) and sc.is_trail(x)) or c.trails
         c.history_min = num("coreHistoryMin", c.history_min, 720, 20160, int)
         c.refresh_s = num("coreRefreshS", c.refresh_s, 60, 3600, int)
         raw_w = ov.get("coreWindows")

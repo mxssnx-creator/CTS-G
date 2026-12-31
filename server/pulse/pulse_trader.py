@@ -132,6 +132,7 @@ SL_PCT = 0.0048
 TP_PCT = 0.0075
 TRAIL_ARM = 0.0032
 TRAIL_GIVE = 0.0016
+TRAIL_DYNAMIC = 0.0  # > 0: the classic trailing stop sits this ratio x (peak - entry) behind the peak
 TIME_STOP_S = 21600
 MAX_HOLD_S = 21600
 SCRATCH_S = 600
@@ -3176,6 +3177,8 @@ class Pulse:
             if self.strat_trail and pnl_pct >= (pos.trail_arm or TRAIL_ARM) and (now - pos.opened_at) >= self.coord.trailing_min_step:
                 pos.trail_armed = True
                 give = pos.trail_give or TRAIL_GIVE
+                if TRAIL_DYNAMIC > 0:  # dynamic: ratio x (peak - open) behind the peak
+                    give = TRAIL_DYNAMIC * abs(pos.peak - pos.entry) / pos.peak
                 if pos.side == "LONG":
                     trail = max(pos.peak * (1 - give), pos.entry * (1 + 0.0004))
                     if pos.trail is None or trail > pos.trail + 1e-12:
@@ -3251,7 +3254,7 @@ class Pulse:
 
     def apply_live_config(self, initial: bool = False) -> None:
         global TARGET_NOTIONAL, LEVERAGE, MAX_OPEN, MAX_PER_GROUP, SL_PCT, TP_PCT, USE_MAX_LEVERAGE
-        global TRAIL_ARM, TRAIL_GIVE, TIME_STOP_S, SCRATCH_S, SCRATCH_MIN, SCAN_S, COOLDOWN_S, STAGGER_S, SYMBOLS
+        global TRAIL_ARM, TRAIL_GIVE, TRAIL_DYNAMIC, TIME_STOP_S, SCRATCH_S, SCRATCH_MIN, SCAN_S, COOLDOWN_S, STAGGER_S, SYMBOLS
         cts = dump_cts_settings()
         self.cts = cts
         ov = load_json_file(OVERLAY_PATH)
@@ -3283,6 +3286,8 @@ class Pulse:
             TP_PCT = float(ov["tpPct"]) / 100.0 if float(ov["tpPct"]) > 0.05 else float(ov["tpPct"])
         if ov.get("trailArmPct") is not None:
             TRAIL_ARM = float(ov["trailArmPct"]) / 100.0 if float(ov["trailArmPct"]) > 0.02 else float(ov["trailArmPct"])
+        if ov.get("trailDynamicRatio") is not None:
+            TRAIL_DYNAMIC = max(0.0, min(0.9, float(ov["trailDynamicRatio"])))
         if ov.get("trailGivePct") is not None:
             TRAIL_GIVE = float(ov["trailGivePct"]) / 100.0 if float(ov["trailGivePct"]) > 0.02 else float(ov["trailGivePct"])
         if ov.get("timeStopS") is not None:
@@ -3490,6 +3495,7 @@ class Pulse:
             "tpPct": TP_PCT * 100,
             "trailArmPct": TRAIL_ARM * 100,
             "trailGivePct": TRAIL_GIVE * 100,
+            "trailDynamicRatio": TRAIL_DYNAMIC,
             "timeStopS": TIME_STOP_S,
             "scratchS": SCRATCH_S,
             "scratchMinPct": SCRATCH_MIN * 100,
