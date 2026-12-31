@@ -119,9 +119,10 @@ def report(cands_path, out, result_path, confirmed_path):
         gate = max(usable or ["ohne Gate"], key=lambda k: table[k]["first"]["pf"])
         sub = rows[of & keeps[gate]]
         mults = rp.coordinate(sub, cands)
+        mults.update(rp.auto_mults(sub, cands))
         coords = {}
         for cname, parts in {"Basis": (), "Axis": ("Axis",), "Relate": ("Relate",),
-                             **{b: (b,) for b in rp.BLOCKS}}.items():
+                             **{b: (b,) for b in rp.BLOCKS}, **{a: (a,) for a in rp.AUTO}}.items():
             m = rp.combine(mults, parts) if parts else np.ones(len(sub))
             got = {}
             for label, sel in (("first", sub["day"] == 0), ("second", sub["day"] == 1)):

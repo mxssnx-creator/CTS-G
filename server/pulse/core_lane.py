@@ -27,6 +27,7 @@ FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
 REFERENCE = "BTC-USDT"  # the trend and research families are read against it
 CACHE_EVERY_S = 900  # the warm-up cache is written this often
+COORD_MIN_PF = 1.5   # best on the selection month of the preset replay; Nov and Dec rose at every floor 1.0 to 1.5
 _UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
 
 
@@ -56,6 +57,7 @@ class LaneRunner:
         self.top_volume = screen_book.TOP_MULT
         self.last_n = 0  # longest last-N lane
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
+        self.coord_floor = COORD_MIN_PF
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
         self._restored, self._stored = False, 0.0
@@ -116,6 +118,8 @@ class LaneRunner:
         # screened entries only against the market: skipped when more than this share of coins already moved their way
         self.breadth_max = max(0.0, float(cfg.get("breadthMax", 0) or 0))
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
+        # a block count, the Relate run or Axis adds volume only while its own last N results reach this PF
+        self.coord_floor = max(1.0, min(3.0, float(cfg.get("coordMinPf") or COORD_MIN_PF)))
         self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
         self.cost = cost
 
@@ -272,7 +276,7 @@ class LaneRunner:
             for r in rows:
                 use[r["set"]] = on
         cfg = self.cfg
-        coord = coord_auto.CoordAuto(cfg.block_performing, cfg.block_window, cfg.block_ratio, cfg.block_max_mult,
+        coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, cfg.block_ratio, cfg.block_max_mult,
                                      self.axis_volume)
         coord.replay((t for t in history if t[0] <= now), until=now)
         for c in due:

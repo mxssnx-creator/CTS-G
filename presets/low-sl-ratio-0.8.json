@@ -3,11 +3,29 @@
   "hint": "5 library Sets (15m), TP steps 12, 15 and 21, stop 0.4 or 0.8 x the target distance, each behind its own last-N gate",
   "overlay": {
     "laneBook": {
-      "enabled": true, "screen": true, "screenSet": "low_sl", "days": 6,
-      "base": false, "micro": false, "signals": false, "kept": false, "low": false,
-      "axis": false, "block": false, "relate": false, "axisVolume": 1, "topVolume": 1,
-      "lastN": [], "netHours": [], "makerEntry": false,
-      "breadthMax": 0, "maxStack": 6, "guardN": 30, "guardPf": 1, "equityFloor": 5
+      "enabled": true,
+      "screen": true,
+      "screenSet": "low_sl",
+      "days": 6,
+      "base": false,
+      "micro": false,
+      "signals": false,
+      "kept": false,
+      "low": false,
+      "axis": true,
+      "block": true,
+      "relate": true,
+      "axisVolume": 1.5,
+      "topVolume": 1,
+      "lastN": [],
+      "netHours": [],
+      "makerEntry": false,
+      "breadthMax": 0,
+      "maxStack": 6,
+      "guardN": 30,
+      "guardPf": 1,
+      "equityFloor": 5,
+      "coordMinPf": 1.5
     }
   }
 }

@@ -21,6 +21,7 @@ import day_full as df
 import exit_opt as ex
 from catalog_sim import sc  # noqa: F401  (puts server/pulse on the path)
 import core_engine as ce
+import coord_auto
 import lane_book
 
 HOUR = 3_600_000
@@ -142,6 +143,29 @@ def coordinate(rows, picks) -> dict:
             mults[name][i], levels[name][i] = book.multiplier(s, str(coin), s.dir)
         heapq.heappush(closing, (int(r["x"]), i))
     return mults
+
+
+AUTO = {"Auto Block": ("block",), "Auto Relate": ("relate",), "Auto Axis": ("axis",),
+        "Auto Axis+Block+Relate": ("axis", "block", "relate")}
+
+
+def auto_mults(rows, picks, floor=1.1) -> dict:
+    """Volume of every order under the engine's own coordination (coord_auto), walked in time: the same code as live."""
+    ids = []
+    for p in picks:
+        src, name, lane, mode, side = p["rel"]
+        ids.append(f"x:{src}:{name}#{p['ratio']:g}{p['trail']}@{lane}m:{'follow' if mode > 0 else 'fade'}|s{p['step']}"
+                   f"|{'L' if side > 0 else 'S'}")
+    out = {name: np.ones(len(rows)) for name in AUTO}
+    coord = coord_auto.CoordAuto(floor=floor, block_ratio=0.25, max_mult=ce.CoreConfig().block_max_mult)
+
+    def sized(row, tags):
+        for name, use in AUTO.items():
+            out[name][row[6]] = coord.volume(row[1], tags, use)
+
+    coord.replay(((int(r["x"]), ids[int(r["pick"])], str(int(r["coin"])), int(picks[int(r["pick"])]["rel"][4]),
+                   float(r["net"]), int(r["t"]), i) for i, r in enumerate(rows)), on_entry=sized)
+    return out
 
 
 def combine(mults: dict, names) -> np.ndarray:
@@ -368,11 +392,12 @@ def main(out, picks_path, tape_path, report, summary_path, enabled_path):
     for sname, keep in streams.items():
         sub = rows[keep]  # history included, so the coordinations know the days before
         mults = coordinate(sub, picks)
+        mults.update(auto_mults(sub, picks))
         of_day = sub["day"] == 1
         d = sub[of_day]
         net = d["net"].astype(float)
         coords[sname] = {}
-        for cname, parts in combos.items():
+        for cname, parts in {**combos, **{name: (name,) for name in AUTO}}.items():
             m = combine(mults, parts)[of_day] if parts else np.ones(len(d))
             s = stats(net, m)
             good, traded = hours_ok(d["x"], net, start, m)
@@ -465,7 +490,8 @@ def main(out, picks_path, tape_path, report, summary_path, enabled_path):
                            f"{v['pf_raised']:.2f}" if v["raised"] else "–", f"{v['hours']}/{v['traded']}"] for k, v in got.items()]))
     best_c = coords[f"mit Gate „{chosen}“"]
     H.append("<h3>Verlauf mit Gate: Basis, bestes Block, Relate</h3>"
-             + lines([(k, best_c[k]["curve"]) for k in ("Basis", max(BLOCKS, key=lambda b: best_c[b]["per_unit"]), "Relate")], labels))
+             + lines([(k, best_c[k]["curve"]) for k in ("Basis", max(BLOCKS, key=lambda b: best_c[b]["per_unit"]),
+                                                         "Auto Axis+Block+Relate")], labels))
 
     fam_rows = sorted(((f, v) for f, v in by_family.items() if v["n"]), key=lambda kv: -kv[1]["pf"])
     H.append("<h2>7. Indikationen und Signale (vorher gewählt, auf den 24 h)</h2>"

@@ -145,7 +145,7 @@ class CoordAuto:
         return self.volume(set_id, tags, use), tags["block"]
 
     # -- history -------------------------------------------------------------
-    def replay(self, rows: Iterable[Tuple], until: Optional[int] = None) -> "CoordAuto":
+    def replay(self, rows: Iterable[Tuple], until: Optional[int] = None, on_entry: Any = None) -> "CoordAuto":
         """rows: (exit_ms, set_id, symbol, dir, net, entry_ms), in any order; only what had closed by `until`."""
         if until is not None:
             rows = [r for r in rows if r[0] <= until]
@@ -158,7 +158,10 @@ class CoordAuto:
 
         for k, row in enumerate(sorted(rows, key=lambda r: (r[5], r[0]))):
             settle_to(row[5])
-            heapq.heappush(open_, (row[0], k, row, self.tags(row[1], row[2], row[3])))
+            tags = self.tags(row[1], row[2], row[3])
+            if on_entry is not None:
+                on_entry(row, tags)  # the order as it is sized, before its own result exists
+            heapq.heappush(open_, (row[0], k, row, tags))
         settle_to(float("inf"))
         return self
 
