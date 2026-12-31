@@ -2,6 +2,9 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-26 (newest), owner: "Exchanges: Verbinde immer alle, zuerst demo".** Every exchange is to be connected, the demo account first (`bingx-x02`, `bybit-x02`), real money after it.
+  Pionex and OrangeX have no demo: connecting them reads a real account. Read only first (balance, hedge mode, positions); ask before the first real order. x01 stays stopped on the chat that stopped it.
+  State: only `bingx-x02` runs; Bybit, Pionex and OrangeX have no key here, and Bybit refuses this host by country (do not go around it).
 - **2026-12-26 (newest), owner: "Make ByBit,OrangeX,Pionex fully work.. exchange api, settings , progresses etc fully..".** See "Venues". Nothing was started, and no real-money connection is started without a word from the owner and an own key.
 - **2026-12-26 (newest), owner: "Run on x02 completly with 100 symbols, fix all issues, check diffs, min step 1", "Low vol factor", "30 Min weiterhandeln".** Record: `docs/verification/x02-orders-together-20261226.md`. Demo x02 only.
   **Orders of one candle open together** (`order_group.Together`, `Pulse.place_together`): `place` is unchanged, one worker at a time, up to five orders per batchOrders request; do not go back to one request per order.
