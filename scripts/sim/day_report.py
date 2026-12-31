@@ -149,7 +149,7 @@ AUTO = {"Auto Block": ("block",), "Auto Relate": ("relate",), "Auto Axis": ("axi
         "Auto Axis+Block+Relate": ("axis", "block", "relate")}
 
 
-def auto_mults(rows, picks, floor=1.1) -> dict:
+def auto_mults(rows, picks, floor=1.5) -> dict:
     """Volume of every order under the engine's own coordination (coord_auto), walked in time: the same code as live."""
     ids = []
     for p in picks:
