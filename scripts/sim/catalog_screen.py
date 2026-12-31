@@ -52,6 +52,8 @@ def library_states(one, names, first):
     fns = [screen_book.library(n) for n in names]
     out = np.zeros((len(names), len(at)), np.int8)
     dead = set()
+    import indication_lib
+    indication_lib.use_series(rows)
     for j, i in enumerate(at.tolist()):
         if int(one.t[i]) < first - LIB_LANE * 60_000 or i + 1 < width // 2:
             continue
@@ -66,6 +68,7 @@ def library_states(one, names, first):
                 continue
             if r and r[0]:
                 out[k, j] = 1 if r[0] > 0 else -1
+    indication_lib.use_series(None)
     return out, at
 
 

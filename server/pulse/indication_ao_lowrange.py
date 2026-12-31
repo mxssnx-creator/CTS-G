@@ -26,12 +26,16 @@ def features(rows, window):
         return {}
     tail = rows[max(0, i - max(2 * window, window + 2)):]
     run = 0
+    finite = math.isfinite
     for r in tail:
-        if len(r) < 5 or not all(math.isfinite(float(v)) for v in r[:5]):
+        if len(r) < 5:
             run = 0
             continue
-        o, h, l, c, v = r[:5]
-        if l <= 0 or h < max(o, c) or l > min(o, c) or v < 0:
+        o, h, l, c, v = r if len(r) == 5 else r[:5]
+        if not (finite(o) and finite(h) and finite(l) and finite(c) and finite(v)):
+            run = 0
+            continue
+        if l <= 0 or h < (o if o > c else c) or l > (o if o < c else c) or v < 0:
             run = 0
         else:
             run += 1

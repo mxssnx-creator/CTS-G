@@ -182,6 +182,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
         import indication_lib
         signal, width = library(name), indication_lib.rows_for(lane)
         rows = None
+        indication_lib.use_series(None)
         for j in missing:
             i = int(at[j])
             if i + 1 < width // 2:
@@ -193,8 +194,11 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
                 if source == "libt":
                     cols = [b.t.tolist()] + cols
                 rows = [list(r) for r in zip(*cols)]
+                if len(missing) > 20:  # a warm-up over many bars: build the higher timeframes once
+                    indication_lib.use_series(rows)
             r = signal(rows[max(0, i - width + 1):i + 1])
             known[stamps[j]] = (1 if r[0] > 0 else -1) if r else 0
+        indication_lib.use_series(None)
     out = np.fromiter((known.get(s, 0) for s in stamps), dtype=np.int8, count=len(stamps))
     if len(known) > 2 * len(at) + 8:
         for s in sorted(known)[:-len(at) - 4]:

@@ -122,6 +122,34 @@ def _conf(base: float, extra: float, cap: float = 0.93) -> float:
 MEMO_CAP = 4096                 # entries of the per-thread memo before it is cleared (bars and single results; bounded memory)
 
 
+class Series:
+    """One coin's whole 1m history while its signals are computed: the higher-timeframe bars are built once per
+    alignment and every window slices them, instead of adding up its 1m rows again (bit-identical: the same C
+    aggregation over the same rows). Set with use_series(); rows must not change while it is set."""
+
+    def __init__(self, rows: Sequence[Row]):
+        self.rows = rows
+        self.at = {id(r): i for i, r in enumerate(rows)}
+        self.built: Dict[Tuple[int, int], Optional[list]] = {}
+
+    def window(self, rows: Sequence[Row], tf: int) -> Optional[list]:
+        n = len(rows)
+        first, end = self.at.get(id(rows[0])), self.at.get(id(rows[-1]))
+        if first is None or end is None or end - first + 1 != n or fastcore.lib is None:
+            return None
+        count, phase = n // tf, (end + 1) % tf
+        bars = self.built.get((tf, phase))
+        if bars is None:
+            whole = (len(self.rows) - phase) // tf * tf
+            bars = self.built[(tf, phase)] = fastcore.lib.aggregate(self.rows[phase:phase + whole], 0, tf) or []
+        last = (end + 1 - phase) // tf
+        return bars[last - count:last] if count <= last <= len(bars) else None
+
+
+def use_series(rows: Optional[Sequence[Row]]) -> None:
+    _tls.series = Series(rows) if rows else None
+
+
 class _AggregatedBars(list):
     """Owned, read-only indicator input; derived features share its lifetime."""
     __slots__ = ('true_ranges', 'closes', 'highs', 'lows', 'volumes')
@@ -160,7 +188,10 @@ def _agg(rows: Sequence[Row], tf: int) -> List[List[float]]:
         return got[2]
     if len(rows) > rows_for(tf):
         rows = rows[-rows_for(tf):]
-    out = fastcore.lib.aggregate(rows, 0, tf) if fastcore.lib is not None and type(rows) is list else None
+    series = getattr(_tls, "series", None)
+    out = series.window(rows, tf) if series is not None and len(rows) else None
+    if out is None:
+        out = fastcore.lib.aggregate(rows, 0, tf) if fastcore.lib is not None and type(rows) is list else None
     if out is not None:
         pass
     elif tf == 1:
