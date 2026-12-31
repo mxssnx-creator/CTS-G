@@ -7,6 +7,7 @@ import math
 import os
 import pickle
 import random
+import re
 
 import subprocess
 import sys
@@ -218,6 +219,152 @@ def block_overall_judges_every_relation_and_count():
     rows = book.report()["overall"]
     return wrong == 0 and apart and raised > 20 and held > 20 and len(rows) == 8 and own.overall[0] and own.overall[1] == own.overall[2] != own.overall[0] and default, (f"{len(done)} orders, {wrong} differ, {raised} raised, {held} raises held back, "
                                                                                                                              f"alone = beside {apart}, {len(rows)} procedures shown")
+
+
+def shared_beginnings_count_as_each_path_alone():
+    """Paths that begin with the same stages share windows and tapes: every tape again from the orders, and a Set on paper never gets into the last one, whatever a longer path beside it says."""
+    history = _history(5, 2200)
+    first, second, third = [{"n": 4, "below": 1.0}], [{"n": 6, "below": 1.0, "by": "symbol+side"}], [{"n": 3, "atLeast": 0.5}]
+    one = {**CONFIG, "lanes": [first, second], "paths": [[first], [first, second, third], [first, third]], "overall": False}
+    quiet = hb.HourBook({**one, "enabled": True}).sets[0].pack
+    book, _, closed = _runs({**one, "paperOnly": [quiet]}, history)
+    tapes, lengths = book._totals, [len(p) for p in book.paths]
+    alone = [_runs({**one, "lanes": path, "paths": [], "paperOnly": [quiet]}, history)[0]._totals for path in ([first, second], [first], [first, second, third], [first, third])]
+    order = [[list(p) for p in ([first, second], [first], [first, second, third], [first, third])].index([[{"n": w[0], ("below" if w[2] else "atLeast"): w[1], **({"by": w[5]} if len(w) > 5 and w[5] != "set" else {})} for w in stage] for stage in path]) for path in book.paths]
+    near = lambda a, b: a[0] == b[0] and abs(a[1] - b[1]) < 1e-9 and abs(a[2] - b[2]) < 1e-9
+    wrong = sum(not near(x, y) for i in range(len(book.sets)) for k, at in enumerate(order) for x, y in zip(tapes[i][k], alone[at][i][0]))
+    paper = [i for i, x in enumerate(book.sets) if x.pack == quiet]
+    reached = sum(tapes[i][k][n - 1][0] for i in paper for k, n in enumerate(lengths) if n > 1)
+    last = sum(tapes[i][k][-1][0] for i in paper for k in range(len(lengths)))
+    return wrong == 0 and last == 0 and reached > 20 and len(set(order)) == 4, f"{len(closed)} orders, 4 paths, {wrong} tapes differ from the path alone; on paper {reached} orders at the stage before, {last} in the last"
+
+
+def block_sizes_run_only_where_they_work():
+    """Owner 2026-12-30 (Block for every size and relation, only performing ones run): each size x relation follows what that add would have brought every order; the volume of every add again
+    from the results before it, one per hour, and an add never risks more than its order. Following alone changes no order."""
+    history, rnd = _history(3, 1500), random.Random(9)
+    for rows in history.values():                                         # wicks: a candle that ran far and closed beyond the stop it had just moved gets no add
+        for r in rows:
+            k = rnd.choice((0, 0, 0, 0, 0, 0, 0, 1, 2))
+            r[2], r[3] = r[2] * (1.05 if k == 1 else 1), r[3] * (0.95 if k == 2 else 1)
+    names = {"overall": lambda s, r: 0, "type": lambda s, r: (s.group, s.side), "indication": lambda s, r: (s.signal, s.side), "symbol": lambda s, r: (r.symbol, s.side),
+             "step": lambda s, r: (s.step, s.stop, s.side), "set": lambda s, r: r.set_i}
+    base, sizes = {**CONFIG, "lanes": [[{"n": 0}]], "paths": [], "overall": False}, [0.5, 1, 1.5]
+    good, made, held, seen = True, 0, 0, 0
+    for auto in ({"last": 8, "ask": "weak"}, {"last": 6, "ask": "strong", "atLeast": 1.2, "votes": 3}):
+        book, _, closed = _runs({**base, "block": {"auto": auto, "sizes": sizes}}, history)
+        plain = _runs({**base, "block": False}, history)[2]
+        good &= [r[:7] for r in closed] == [r[:7] for r in plain]
+        at = {x: {r[0]: r for r in rows} for x, rows in history.items()}
+        for r in closed:
+            s, want, best = book.sets[r.set_i], [], 0.0
+            e = at[r.symbol][r.entry_hour][4]
+            for hour in range(r.entry_hour + 1, r.exit_hour):
+                _, _, h, l, c, _ = at[r.symbol][hour]
+                best = max(best, h / e - 1 if s.side > 0 else 1 - l / e)
+                while len(want) < 3 and s.side * (c / e - 1) >= sizes[len(want)] * s.stop / 100 and s.side * (c / e - 1) > best - s.stop / 100:
+                    want.append((sizes[len(want)], hour, s.side * (e * (1 + s.side * (r.net + 0.0012)) / c - 1) - 0.0012))
+            good &= len(want) == len(r.sizes) and all(a == b and abs(x - y) < 1e-12 and h == g for (a, h, x), (b, g, y, _) in zip(want, r.sizes))
+            seen += len(want)
+        for r in closed[::3]:
+            for k, (size, hour, _, much) in enumerate(r.sizes):
+                votes = 0
+                for key in names.values():
+                    me, hours = key(book.sets[r.set_i], r), {}
+                    for x in closed:
+                        if x.exit_hour < hour and len(x.sizes) > k and key(book.sets[x.set_i], x) == me:
+                            hours.setdefault(x.exit_hour, []).append(x.sizes[k][2])
+                    means = [sum(v) / len(v) for _, v in sorted(hours.items())][-auto["last"]:]
+                    enough = sum(x for x in means if x > 0) >= auto.get("atLeast", 1.0) * -sum(x for x in means if x < 0)
+                    votes += len(means) >= 5 and enough != (auto["ask"] == "weak")
+                share = float(votes >= 3) if "votes" in auto else votes / 6
+                good &= abs(much - share / (1 + size)) < 1e-12
+                made += much > 0
+                held += much == 0
+        done = [net * much for r in closed for _, _, net, much in r.sizes if much]
+        good &= book.report()["block"]["adds"] == len(done) and abs(book.added[1] - book.added[2] - sum(done)) < 1e-9
+    absent = [hb.sizes_of(x) for x in (None, True, False, {"at": 2}, {"auto": False}, {"enabled": False, "auto": True})]
+    return bool(good) and made > 20 and held > 20 and not any(absent) and hb.HourBook({**base, "block": {"auto": True}, "agree": 5}).sizes is None, f"{seen} sizes reached, {made} made and {held} held back of those read again; {bool(good)}"
+
+
+def relate_goes_back_to_net_positive():
+    """Owner 2026-12-30 (Relate -Overall for every relation and +Active beside it): what every procedure asks for again from the orders closed before: as much as brings its open deficit back with one
+    target, the first `active` losses raise nothing; only procedures whose raised part earned are opened, `raise` false changes no volume."""
+    history = _history(3, 1500)
+    base = {**CONFIG, "lanes": [[{"n": 0}]], "paths": [], "overall": False, "block": False}
+    names = {"overall": lambda s, r: 0, "symbol": lambda s, r: (r.symbol, s.side), "set": lambda s, r: r.set_i}
+    good, raised, held, asked = True, 0, 0, 0
+    for rule in ({"relations": list(names), "active": [0, 2], "ratio": "back", "most": 1.5, "last": 8}, {"relations": list(names), "active": [1], "ratio": 0.5, "steps": 3, "last": 8, "ask": "weak", "votes": 2}):
+        book, _, closed = _runs({**base, "relate": rule}, history)
+        plain = _runs(base, history)[2]
+        paper = _runs({**base, "relate": {**rule, "raise": False}}, history)
+        good &= [r[:10] for r in closed] == [r[:10] for r in plain] and not any(r.raised for r in paper[2]) and [x[0] for x in paper[0].backed] == [x[0] for x in book.backed]
+        want = {}
+        for r in sorted(closed, key=lambda x: x.entry_hour):
+            s = book.sets[r.set_i]
+            each = []
+            for name, key in names.items():
+                part = []
+                for active in rule["active"]:
+                    losses, net, hours = 0, 0.0, {}
+                    for x in closed:
+                        if x.exit_hour >= r.entry_hour or key(book.sets[x.set_i], x) != key(s, r):
+                            continue
+                        more = want[name, active, x.symbol, x.set_i, x.entry_hour]
+                        if x.net < 0:
+                            losses, net = losses + 1, net + x.net * (1 + more)
+                        elif losses:
+                            net += x.net * (1 + more)
+                            if net >= 0:
+                                losses, net = 0, 0.0
+                        if more:
+                            hours.setdefault(x.exit_hour, []).append(x.net * more)
+                    n = losses - active
+                    more = 0.0 if n <= 0 else min(rule.get("most", 1.0), 0.5 * min(3, n) if rule["ratio"] == 0.5 else -net / ((s.step * 0.1 or s.stop) / 100))
+                    want[name, active, r.symbol, r.set_i, r.entry_hour] = more
+                    means = [sum(v) / len(v) for _, v in sorted(hours.items())][-8:]
+                    enough = sum(x for x in means if x > 0) >= -sum(x for x in means if x < 0)
+                    part.append(more if len(means) >= 5 and enough != (rule.get("ask") == "weak") else 0.0)
+                    asked += more > 0
+                    held += more > 0 and not part[-1]
+                each.append(sum(part) / len(part))
+            count = sum(x > 0 for x in each)
+            now = sum(each) / (count if "votes" in rule else 3) if count >= rule.get("votes", 1) else 0.0
+            good &= abs(now - r.raised) < 1e-9
+            raised += now > 0
+    keeps = hb.relate_of({"relations": ["set"]}) is None and hb.back_of({"by": "set"}) is None and hb.back_of(None) is None
+    return bool(good) and keeps and raised > 20 and held > 20, f"{len(closed)} orders, {asked} asked, {held} of them held back, {raised} orders raised; {bool(good)}"
+
+
+def every_block_size_is_a_position_of_its_own():
+    """Live: every Auto size opens as its own position with its procedures' volume, a part of one included; the id says the size and keeps stop, target and hold of its orders."""
+    history, folder = _history(3, 1500), tempfile.mkdtemp()
+    book = hb.HourBook({**CONFIG, "enabled": True, "lanes": [[{"n": 0}]], "paths": [], "overall": False, "block": {"auto": {"last": 8, "ask": "weak"}, "sizes": [0.5, 1, 1.5]}})
+    frame = hl.HourLive(folder, lambda batch: [])
+    frame.book, wrong, seen, parts = book, 0, 0, 0
+    at = {}
+    for x, rows in history.items():
+        for r in rows:
+            at.setdefault(r[0], {})[x] = r[1:]
+    for hour in sorted(at):
+        book.step(hour, at[hour])
+        want = {}
+        for row, size, much in book.sized_adds:
+            s = book.sets[row.set_i]
+            key = (row.symbol, s.side, s.stop, row.entry_hour, size)
+            want[key] = want.get(key, 0.0) + much * row.volume
+        got = {}
+        for b in frame.add_bundles():
+            p = hl.parse(b.set_id)
+            got[b.symbol, p.side, p.stop, p.hour, float(re.search(r"b([0-9.]+):@", b.set_id).group(1))] = b.volume
+            wrong += not p.add or not hl.is_add(b.set_id) or p.hold != b.hold
+            frame.due = {(b.symbol, b.set_id): b}
+            wrong += abs(frame.volume_of(b.symbol, b.set_id) - max(0.05, b.volume)) > 1e-12
+            parts += b.volume < 1
+        wrong += got.keys() != want.keys() or any(abs(got[k] - want[k]) > 1e-9 for k in want)
+        seen += len(got)
+    old = hl.parse(hl.bundle_id(1, 5.0, 77, True))
+    return wrong == 0 and seen > 20 and parts > 5 and old.add and old.hour == 77, f"{seen} positions of Block sizes, {parts} with a part of a volume, {wrong} differ"
 
 
 def even_volumes_lift_good_configs_with_few_orders():
@@ -730,8 +877,185 @@ def a_sell_off_is_bought_on_its_first_rising_candle():
     traded = {book.sets[r.set_i].step for r in mine if r.volume}
     form = {(s.side, s.ratio, s.hold, s.stop == round(16 * s.target, 4)) for s in book.sets if s.group == 6} == {(1, 16.0, 240, True)}
     hour_only = not any(s.group == 6 for s in hb.HourBook({"enabled": True, "climax": {}}).sets)
+    quiet, on_paper = run({**cfg, "climax": {"trade": []}})
+    hour_only = hour_only and not any(r.volume for r in on_paper if quiet.sets[r.set_i].group == 6) and sum(quiet.sets[r.set_i].group == 6 for r in on_paper) == len(mine)      # none trades, all are judged
     ok = got == want and len(want) > 50 and {x[3] for x in want} >= {"tp", "sl"} and traded == {3, 4, 5} and others and form and hour_only
     return ok, f"{len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; exits {sorted({x[3] for x in want})}; traded steps {sorted(traded)}; other groups unchanged {others} ({len(plain)}); form {form}; not on the hour {hour_only}"
+
+
+def _falls(seed=3, length=14000, base=5_000_000):
+    """Ten-second candles of the ten majors and two coins: quiet, and now and then a fall (or a rise) of all together that turns; every fourth one goes on falling."""
+    import random
+    rnd, rows = random.Random(seed), {}
+    names = [*hb.FLASH_MAJORS, "AAA-USDT", "BBB-USDT", "CCC-USDT", "DDD-USDT"]
+    starts = [(i, rnd.choice((17, 46)), rnd.choice((1, 1, 1, -1)), rnd.choice((0.021, 0.026, 0.019)), rnd.random() < 0.25) for i in range(1700, length - 1600, 230)]
+    for name in names:
+        price, out, big = 100.0, [], name[:3] in ("AAA", "BBB", "CCC", "DDD")
+        for i in range(length):
+            move, turn = rnd.gauss(0, 0.0001) + (100 / price - 1) * 0.0005, 3000 * (0.6 + 0.8 * rnd.random())
+            for a, k, side, size, on in starts:
+                if a <= i < a + k:
+                    move, turn = -side * size * (rnd.choice((2.1, 2.6)) if big else 1) / k, turn * (rnd.choice((12, 5)) if big else 8)
+                elif a + k <= i < a + k + 4:
+                    move, turn = side * (0.0012 if big else 0.0005), turn * 5
+                elif a + k + 4 <= i < a + k + 40:
+                    move = side * (-0.0009 if on else rnd.choice((0.0009, 0.0003)))
+            o, c = price, price * (1 + move)
+            out.append((o, max(o, c) * (1 + rnd.random() * 0.0002), min(o, c) * (1 - rnd.random() * 0.0002), c, turn / c))
+            price = c
+        rows[name] = out
+    return base, rows
+
+
+FLASH_CFG = {"enabled": True, "tf": "10s", "flash": {}, "slMaxByStep": [[100, 4]], "overall": False, "lanes": [[{"n": 0, "atLeast": 1}]]}
+
+
+def a_sudden_fall_is_bought_as_coin_and_market_turn():
+    """`flash` (2026-12-31), ten-second candles: every order against a plain reading of the rule (entry, exit, net). The stop never passes 4 x TP and the cost is on top of it; TP 1 and 2, the other
+    stops and the shorts are judged on paper; TP 3 opens only after the three-minute fall; no other Set runs on these candles, and none of these on others."""
+    import math, statistics
+    base, rows = _falls()
+    names, length = sorted(rows), len(next(iter(rows.values())))
+    close = {s: [r[3] for r in rows[s]] for s in names}
+    turn = {s: [r[3] * r[4] for r in rows[s]] for s in names}
+    major = lambda i, k: statistics.median([math.log(close[s][i] / close[s][i - k]) for s in hb.FLASH_MAJORS])
+    signals = []
+    for s in names:
+        rest = {}
+        for i in range(1440, length):
+            side = 1 if close[s][i] > close[s][i - 3] else -1 if close[s][i] < close[s][i - 3] else 0
+            for k, fall in ((18, 0.04), (48, 0.05)):
+                if not side or not any(side * (close[s][i - a] / close[s][i - a - k] - 1) <= -fall for a in range(0, 19, 3)) or side * major(i, 3) <= 0.001 or not any(side * major(i - a, k) <= -0.02 for a in range(0, 19, 3)):
+                    continue
+                mean = sum(turn[s][i - 1439:i + 1]) / 1440
+                if mean * 8640 > 2e6 and sum(turn[s][i - 29:i + 1]) >= 90 * mean and i - rest.get((k, side), -999) >= 180:
+                    rest[k, side] = i
+                    signals.append((s, i, k, side))
+    book, closed = hb.HourBook(FLASH_CFG), []
+    for i in range(length):
+        closed += book.step(base + i, {s: rows[s][i] for s in names})[1]
+    want, free = set(), {}
+    for s, i, k, side in signals:
+        for step in (1, 2, 3, 4, 5, 6, 8, 10):
+            for pct in [x / 100 for x in range(10, 85, 5) if x <= 40 * step]:
+                key, goal, stop, e = (s, k, side, step, pct), (step * 0.1 + 0.12) / 100, (pct + 0.12) / 100, close[s][i]
+                if free.get(key, -1) > i:
+                    continue
+                for j in range(i + 1, min(i + 1441, length)):
+                    o, h, l, c, _ = rows[s][j]
+                    worst, best, first = (l, h, o) if side > 0 else (h, l, o)
+                    got = min(-stop, side * (first / e - 1)) if side * (worst / e - 1) <= -stop else goal if side * (best / e - 1) >= goal else side * (c / e - 1) if j - i == 1440 else None
+                    if got is not None:
+                        want.add((*key, i + base, j + base, round(got - 0.0012, 6)))
+                        free[key] = j
+                        break
+                else:
+                    free[key] = length
+    of = lambda r: book.sets[r.set_i]
+    got = {(r.symbol, hb.ALL_SIGNALS[of(r).signal][1], of(r).side, of(r).step, of(r).ratio, r.entry_hour, r.exit_hour, round(r.net, 6)) for r in closed}
+    traded = {(of(r).step, hb.ALL_SIGNALS[of(r).signal][1]) for r in closed if r.volume}
+    paper = all(not r.volume or of(r).ratio == 0.5 and of(r).side > 0 for r in closed) and {of(r).side for r in closed} == {1, -1}
+    capped = all(s.ratio <= 0.4 * s.step + 1e-9 and abs(s.stop - s.ratio - 0.12) < 1e-9 and abs(s.target - 0.1 * s.step - 0.12) < 1e-9 for s in book.sets)
+    alone = {s.group for s in book.sets} == {7} and not any(s.group == 7 for tf in (1, 5, 60) for s in hb.HourBook({**FLASH_CFG, "tf": tf}).sets)
+    none = not any(o.volume for o in _opened({**FLASH_CFG, "flash": {"trade": [], "tradeFast": []}}, base, rows))
+    ok = got == want and len(signals) > 40 and {k for _, _, k, _ in signals} == {18, 48} and traded == {(n, k) for n in (4, 5, 6, 8, 10) for k in (18, 48)} | {(3, 18)} and paper and capped and alone and none
+    return ok, f"{len(signals)} signals, {len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; traded {sorted(traded)}; paper {paper}, capped {capped}, alone {alone}, none trades on an empty list {none}"
+
+
+def _opened(cfg, base, rows):
+    book, out = hb.HourBook(cfg), []
+    for i in range(len(next(iter(rows.values())))):
+        out += book.step(base + i, {s: rows[s][i] for s in rows})[0]
+    return out
+
+
+def ten_second_candles_live_equal_the_replay():
+    """The 10-second frame in the engine: what is due after each candle is what the replay opened on it, for 20 seconds and no longer; a coin outside the universe lends its candles as a major and opens
+    nothing; a restart weeks later keeps the results the windows judge by; Gate's answers are read in BingX's shape, 1000PEPE as a thousand PEPE; the id names seconds and the four-hour hold."""
+    base, rows = _falls(5, 9000)
+    cfg = {**FLASH_CFG, "lanes": [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}, {"n": 20, "below": 1.0, "by": "all"}]]}
+    mine = ["AAA-USDT", "BBB-USDT", "BTC-USDT"]
+    want, due = hb.HourBook(cfg), {}
+    for i in range(9000):
+        for o in want.step(base + i, {s: rows[s][i] for s in rows}, set(mine))[0]:
+            if o.volume:
+                due.setdefault(base + i, set()).add((o.symbol, want.sets[o.set_i].id))
+    clock, asked = [0.0], set()
+    def fetch(batch):
+        out = []
+        for path, e in batch:
+            a, b = int(e["startTime"]) // 10000, int(e["endTime"]) // 10000
+            asked.add((e["interval"], e["symbol"]))
+            out.append((path, e, {"code": 0, "data": [[h * 10000, *rows[e["symbol"]][h - base]] for h in range(max(a, base), min(b, base + 8999, int(clock[0]) // 10 - 1) + 1)]}))
+        return out
+    folder, first = tempfile.mkdtemp(), base + 1600
+    def start():
+        live = hl.HourLive(folder, fetch, history_h=8640, pause=lambda s: None, tf=-10)
+        live.configure(cfg, 0.0012)
+        return live
+    live, bad, seen, late = start(), 0, 0, 0
+    for h in range(first, base + 9000):
+        clock[0] = h * 10 + 13.0
+        live.tick(mine, clock[0])
+        now = live.candidates(clock[0])
+        new = {(b.symbol, i) for b in now if b.hour == h for i in b.sets}
+        bad += new != due.get(h, set()) and h > first
+        seen += len(new)
+        if new:
+            b = next(b for b in now if b.hour == h)
+            late += (b.symbol, b.set_id) in {(x.symbol, x.set_id) for x in live.candidates(h * 10 + 29.0)} and not live.candidates(h * 10 + 31.0)
+            got = hl.parse(b.set_id)
+            bad += got.tf != -10 or got.hold != 1440 or hl.state_of(b.set_id, pt.SetState).hold_bars != 240 or live.stop(b.symbol, b.set_id, rows[b.symbol][h - base][3]) is None
+    windows = lambda book: {k: list(v.rows) for k, v in book._groups.items()}
+    live._keep()
+    kept, again = windows(live.book), start()
+    far = base + 8999 + 60480                                             # a week later: another day of quiet candles
+    calm = {s: [(100.0, 100.01, 99.99, 100.0, 30.0)] * 1 for s in rows}
+    def quiet(batch):
+        return [(p, e, {"code": 0, "data": [[h * 10000, *calm[e["symbol"]][0]] for h in range(int(e["startTime"]) // 10000, min(int(e["endTime"]) // 10000, far) + 1)]}) for p, e in batch]
+    again.fetch, again.history_h = quiet, 8640
+    again.tick(mine, far * 10 + 13.0)
+    stays = again.ready and windows(again.book) == kept and sum(map(len, kept.values())) > 30 and again.book.hour == far
+    names, get = {"BTC_USDT", "PEPE_USDT"}, hl._get
+    hl._LISTED.update(at=time.time(), names=names)
+    try:
+        hl._get = lambda url, *a: [{"t": 5000, "o": "1", "h": "3", "l": "0.5", "c": "2", "sum": "700"}] if "contract=PEPE_USDT" in url and "interval=10s" in url else []
+        answers = {e["symbol"]: a for _, e, a in hl.gate_fetch([(hl.PATH, {"symbol": x, "interval": "10s", "startTime": "5000000", "endTime": "5009999"}) for x in ("1000PEPE-USDT", "XYZ-USDT")])}
+    finally:
+        hl._get = get
+        hl._LISTED.update(at=0.0, names=set())
+    gate = hl.rows_of(answers["1000PEPE-USDT"].get("data"), -10) == {500: [1000.0, 3000.0, 500.0, 2000.0, 0.35]} and bool(answers["XYZ-USDT"].get("error"))
+    total = sum(len(v) for k, v in due.items() if k > first)
+    files = [f for f in os.listdir(folder) if not f.endswith(".state")]
+    alien = not any(s in str(due) for s in ("ETH-USDT", "SOL-USDT")) and ("10s", "ETH-USDT") in asked
+    return bad == 0 and seen >= total > 20 and late and stays and gate and not files and alien, \
+        f"{seen} orders due live, {total} in the replay, {bad} candles differ; open 19 s and not 21 s after {late} times; results kept over a week {stays}; Gate read {gate}; candle files {files}; majors only lend candles {alien}"
+
+
+def a_young_position_is_booked_by_its_own_fill():
+    """A 10-second position whose own stop or target filled leaves the book with the next read of the venue, not after three minutes; without such a fill it waits: a new one can be missing from the list."""
+    def run(fill, others, age):
+        venue = HedgeVenue()
+        p, _ = _pulse(venue, (1,))
+        p.open.clear()
+        hour = int(time.time()) // 10 - 1
+        b = hl.Bundle(hl.bundle_id(1, 0.62, hour, tf=-10, target=0.52), SYM, 1, 0.62, 1440, hour, ("a",), tf=-10)
+        p.hours.due = {(SYM, b.set_id): b}
+        p.place(SYM, 1, "t", 1.0, b.set_id)
+        pos = next(iter(p.open.values()))
+        pos.opened_at = time.time() - age
+        if fill:
+            venue.trigger(pos.tp_oid if fill == "tp" else pos.sl_oid, 100.52 if fill == "tp" else 99.38)
+        venue.net[SYM, "LONG"] = 0.0
+        if others:
+            venue.net["OTHER-USDT", "LONG"] = 1.0                      # the list is not empty, only this side is gone
+        for _ in range(3):
+            p.adopt_exchange_positions()
+        last = p.closed[-1] if p.closed else None
+        return len(p.open), last and last.reason
+    got = [_isolated(lambda f=f, o=o, a=a: run(f, o, a)) for f, o, a in (("tp", True, 30), ("sl", True, 30), ("tp", False, 30), ("", True, 30), ("", False, 30), ("tp", True, 2))]
+    want = [(0, "tp"), (0, "sl"), (0, "tp"), (1, None), (1, None), (1, None)]
+    return got == want, f"(open, reason) {got}"
 
 
 def an_entry_never_runs_after_a_price_that_left():
@@ -1999,6 +2323,8 @@ CHECKS = [
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
+    ("hour-sets.a-sudden-fall-is-bought-as-coin-and-market-turn", a_sudden_fall_is_bought_as_coin_and_market_turn),
+    ("hour-sets.ten-second-candles-live-equal-the-replay", ten_second_candles_live_equal_the_replay),
     ("hour-sets.the-newest-signals-are-read-without-the-older-ones", the_newest_signals_are_read_without_the_older_ones),
     ("hour-sets.a-book-is-marked-with-the-rules-that-made-it", a_book_is_marked_with_the_rules_that_made_it),
     ("hour-sets.a-restart-goes-on-from-the-kept-book", a_restart_goes_on_from_the_kept_book),
@@ -2024,6 +2350,11 @@ CHECKS = [
     ("hour-sets.an-order-left-working-is-no-close-by-hand", an_order_left_working_is_no_close_by_hand),
     ("hour-sets.parallel-paths-and-scopes-judge-their-own-sets", parallel_paths_and_scopes_follow_the_rule),
     ("hour-sets.relate-raises-after-every-loss-of-its-own-set", relate_raises_after_every_loss_of_its_own_set),
+    ("hour-sets.a-young-position-is-booked-by-its-own-fill", a_young_position_is_booked_by_its_own_fill),
+    ("hour-sets.shared-beginnings-count-as-each-path-alone", shared_beginnings_count_as_each_path_alone),
+    ("hour-sets.block-sizes-run-only-where-they-work", block_sizes_run_only_where_they_work),
+    ("hour-sets.relate-goes-back-to-net-positive", relate_goes_back_to_net_positive),
+    ("hour-sets.every-block-size-is-a-position-of-its-own", every_block_size_is_a_position_of_its_own),
     ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),
     ("hour-sets.even-volumes-lift-good-configs-with-few-orders", even_volumes_lift_good_configs_with_few_orders),
     ("hour-sets.many-windows-at-once-equal-each-alone", many_windows_at_once_equal_each_alone),

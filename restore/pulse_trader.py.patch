@@ -4145,7 +4145,7 @@
          log(f"OPEN {sym} {side} qty={filled} px={avg} sl={pos.sl} tp={pos.tp} sl_oid={pos.sl_oid} tp_oid={pos.tp_oid}")
          self._stats_force = True
  
-@@ -2702,96 +5044,645 @@
+@@ -2702,96 +5044,651 @@
              return False
          if not self.ok(r):
              return False
@@ -4406,6 +4406,12 @@
 +        self.close_pos(pos, hit[1], hit[0], exchange=False)
          return True
  
++    def book_own_fill(self, pos: Position) -> bool:
++        """A young position the venue no longer lists is booked at once when its own stop or target reads as filled. A 10-second position often lives under a minute: three minutes in the book after its
++        end kept its slot, and every cycle asked for a close the venue had nothing left for. Without that proof it waits as before: a new position can be missing from the list for a moment."""
++        age = time.time() - float(pos.opened_at or 0)
++        return 5.0 <= age < 180.0 and hour_live.is_hour(pos.set_id) and self.close_from_venue(pos, "own order")
++
 +    def went_first(self, pos: Position, is_sl: bool = True) -> bool:
 +        """The venue already filled this part's own stop (or target) while other parts are open on the same side. A new control for it would close their quantity: found live on
 +        x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
@@ -4827,7 +4833,7 @@
          self.save_open_book()
          try:
              with open(TRADES_PATH, "a") as f:
-@@ -2801,19 +5692,322 @@
+@@ -2801,19 +5698,322 @@
          log(f"CLOSE {pos.symbol} {pos.side} pnl={pnl:.4f} ({pnl_pct*100:.3f}%) {reason} hold={hold:.0f}s")
          self._stats_force = True
  
@@ -4962,7 +4968,7 @@
 +        side, hold, hour = got.side, got.hold, got.hour
 +        now = self.hours.stop(pos.symbol, pos.set_id, entry)
 +        if now is None:
-+            if age >= (hold + 1) * got.tf * 60.0:           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
++            if age >= (hold + 1) * hour_live.hb.seconds(got.tf):           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
 +                self.close_pos(pos, px, "time")
 +            return
 +        at, level = now
@@ -5153,7 +5159,7 @@
                      if self.missing_controls(pos):
                          self.ensure_controls(pos)
              if pos.side == "LONG":
-@@ -2822,17 +6016,19 @@
+@@ -2822,17 +6022,19 @@
              else:
                  pnl_pct = (pos.entry - px) / pos.entry
                  pos.peak = min(pos.peak, px) if pos.peak else px
@@ -5179,7 +5185,7 @@
                      self.close_pos(pos, px, "tp")
                      continue
              sig = 0
-@@ -2864,26 +6060,32 @@
+@@ -2864,26 +6066,32 @@
                      continue
                  if dec.action == "tighten" and dec.sl:
                      moved = abs(dec.sl - pos.sl) / max(pos.entry, 1e-9)
@@ -5221,7 +5227,7 @@
                  if age >= TIME_STOP_S and (pnl_pct >= 0.0012 or pnl_pct <= -0.0025):
                      self.close_pos(pos, px, "time")
                      continue
-@@ -2893,14 +6095,263 @@
+@@ -2893,14 +6101,263 @@
  
  
  
@@ -5486,7 +5492,7 @@
                  c = Closed(
                      t=float(rec.get("t") or 0),
                      symbol=str(rec.get("symbol") or ""),
-@@ -2917,17 +6368,25 @@
+@@ -2917,17 +6374,25 @@
                      sl_pct=float(rec.get("sl_pct") or rec.get("slPct") or 0),
                      tp_pct=float(rec.get("tp_pct") or rec.get("tpPct") or 0),
                      set_id=str(rec.get("set_id") or rec.get("setId") or ""),
@@ -5515,7 +5521,7 @@
                      continue
                  if c.conn and c.conn != CONN_SHORT:
                      continue
-@@ -2944,6 +6403,42 @@
+@@ -2944,6 +6409,42 @@
          except Exception:
              pass
  
@@ -5558,7 +5564,7 @@
      def apply_live_config(self, initial: bool = False) -> None:
          global TARGET_NOTIONAL, LEVERAGE, MAX_OPEN, MAX_PER_GROUP, SL_PCT, TP_PCT, USE_MAX_LEVERAGE
          global TRAIL_ARM, TRAIL_GIVE, TIME_STOP_S, SCRATCH_S, SCRATCH_MIN, SCAN_S, COOLDOWN_S, STAGGER_S, SYMBOLS
-@@ -2951,35 +6446,64 @@
+@@ -2951,35 +6452,64 @@
          self.cts = cts
          ov = load_json_file(OVERLAY_PATH)
          self.overlay = ov
@@ -5636,7 +5642,7 @@
          else:
              TIME_STOP_S = MAX_HOLD_S
          if ov.get("scratchS"):
-@@ -2992,12 +6516,25 @@
+@@ -2992,12 +6522,25 @@
              COOLDOWN_S = float(ov["cooldownS"])
          if ov.get("staggerS"):
              STAGGER_S = float(ov["staggerS"])
@@ -5666,7 +5672,7 @@
          self.tp_cost_ratio = float(ov.get("tpCostRatio") or 5)
          self.variants.load(ov, cts)
          self.sl_to_tp = self.variants.current_sl()
-@@ -3009,11 +6546,13 @@
+@@ -3009,11 +6552,13 @@
          }
          self.strat_ind = bool(ov.get("stratIndications", True))
          self.strat_block = bool(ov.get("stratBlock", True))
@@ -5682,7 +5688,7 @@
          try:
              self.symbol_cap = max(0, int(ov.get("symbolCap") if ov.get("symbolCap") is not None else 0))
          except Exception:
-@@ -3044,7 +6583,12 @@
+@@ -3044,7 +6589,12 @@
              names = [s for s in extra.keys() if str(s).endswith("-USDT") and not str(s).startswith(("NCCO", "NCS", "NCFX"))]
              names.sort()
              if names:
@@ -5696,7 +5702,7 @@
                  self.contracts.update(extra)
          elif cleaned:
              SYMBOLS[:] = cleaned
-@@ -3058,22 +6602,23 @@
+@@ -3058,22 +6608,23 @@
          # CTS Block defaults, overlay wins
          b_en = ov.get("blockEnabled", cts.get("variantBlockEnabled", True))
          try:
@@ -5726,7 +5732,7 @@
          try:
              self.load.configure(ov)
          except Exception:
-@@ -3083,11 +6628,22 @@
+@@ -3083,11 +6634,22 @@
          self.block.pause_ratio = max(0, b_pause)
          self.block.active_live = bool(ov.get("blockActiveLive", cts.get("blockActiveLiveEnabled", True)))
          self.block.active_real = bool(ov.get("blockActiveReal", cts.get("blockActiveRealEnabled", True)))
@@ -5750,7 +5756,7 @@
          self.exits.load(ov, cts)
          self.dca.load(ov, cts)
          if initial:
-@@ -3096,7 +6652,7 @@
+@@ -3096,7 +6658,7 @@
              except Exception:
                  pass
              try:
@@ -5759,7 +5765,7 @@
                  self.sets.adapt_from_live(list(self.strategy_closes()))
              except Exception:
                  pass
-@@ -3116,7 +6672,7 @@
+@@ -3116,7 +6678,7 @@
          else:
              self.indications.settings["enabled"] = bool(ov.get("indEnabled", True))
              self.strat_ind = True
@@ -5768,7 +5774,7 @@
          if not self.mods.get("strategy.coord", True):
              for ax in self.coord.axes.values():
                  ax.enabled = False
-@@ -3163,7 +6719,7 @@
+@@ -3163,7 +6725,7 @@
              mt = os.path.getmtime(OVERLAY_PATH)
          except Exception:
              mt = 0.0
@@ -5777,7 +5783,7 @@
              self.apply_live_config()
              if hasattr(self.api, "hub"):
                  self.api.hub.set_symbols(list(SYMBOLS))
-@@ -3171,9 +6727,12 @@
+@@ -3171,9 +6733,12 @@
      def pulse_snapshot(self) -> Dict[str, Any]:
          return {
              "targetNotional": TARGET_NOTIONAL,
@@ -5792,7 +5798,7 @@
              "leverageMap": dict(getattr(self, "lev_map", {})),
              "leverageMax": dict(getattr(self, "lev_max", {})),
              "maxOpen": MAX_OPEN,
-@@ -3249,12 +6808,9 @@
+@@ -3249,12 +6814,9 @@
              "setPfWindow": self.sets.pf_n,
              "setDeactN": self.sets.deact_n,
              "setMinPf": self.sets.min_pf,
@@ -5807,7 +5813,7 @@
              "exitEnabled": self.exits.enabled,
              "exitIgnoreTp": self.exits.ignore_tp,
              "exitBestOf": self.exits.best_of,
-@@ -3301,11 +6857,69 @@
+@@ -3301,11 +6863,69 @@
              "symbolsAll": bool(getattr(self, "overlay_wild", False)),
              "symbolsDynamic": bool(getattr(self, "symbols_dynamic", True)),
              "symbolSort": getattr(self, "symbol_sort", "vol1h"),
@@ -5877,7 +5883,7 @@
          if self.halted or not self.block.enabled or not self.strat_block:
              return
          if self.entries_blocked():
-@@ -3340,6 +6954,10 @@
+@@ -3340,6 +6960,10 @@
          for pos in list(self.open.values()):
              if emitted >= add_budget:
                  break
@@ -5888,7 +5894,7 @@
              if self.missing_controls(pos):
                  self.ensure_controls(pos)
                  if self.missing_controls(pos):
-@@ -3348,18 +6966,9 @@
+@@ -3348,18 +6972,9 @@
              lane = self.block.lanes.get(k)
              if not lane or lane.base_qty <= 0:
                  continue
@@ -5910,7 +5916,7 @@
              d, why, conf = self.score(pos.symbol)
              same = (pos.side == "LONG" and d > 0) or (pos.side == "SHORT" and d < 0)
              if not same:
-@@ -3371,11 +6980,12 @@
+@@ -3371,11 +6986,12 @@
                      same = True
              if not same:
                  continue
@@ -5925,7 +5931,7 @@
                      continue
              rows = self.block.evaluate_counts(lane, live_n=live_n_by.get(k, 1), intern_pf=intern_pf)
              row = self.block.pick_emit(rows)
-@@ -3385,14 +6995,11 @@
+@@ -3385,14 +7001,11 @@
              px = self.px.get(pos.symbol) or pos.entry
              if not c or px <= 0:
                  continue
@@ -5943,7 +5949,7 @@
              if qty < c.min_qty or qty <= 0:
                  bumped = self.min_order_qty(c, px)
                  if bumped > 0 and (pos.qty + bumped) * px <= self.max_book_notional() * 1.15:
-@@ -3467,7 +7074,14 @@
+@@ -3467,7 +7080,14 @@
                      continue
              data = (r.get("data") or {}).get("order") or r.get("data") or {}
              avg = float(data.get("avgPrice") or data.get("price") or px) or px
@@ -5959,7 +5965,7 @@
              oid = str(data.get("orderId") or "")
              row["emitted"] = 1
              self.block.record_fill(lane, row, filled, cid, oid)
-@@ -3477,10 +7091,11 @@
+@@ -3477,10 +7097,11 @@
              pos.notional = pos.qty * pos.entry
              self.available = max(0.0, self.available - margin)
              if getattr(self, "control_orders", True):
@@ -5974,7 +5980,7 @@
                  self.ensure_controls(pos)
              self.block_last_emit = time.time()
              emitted += 1
-@@ -3491,7 +7106,143 @@
+@@ -3491,7 +7112,143 @@
                  f"minPF={row['blockMinPF']:.3f} {row['setKey']}"
              )
  
@@ -6118,7 +6124,7 @@
          """Independent CTS DCA adds — own distances/mults/PF, not Block."""
          if not getattr(self.dca, "enabled", False) or self.halted:
              return
-@@ -3504,6 +7255,8 @@
+@@ -3504,6 +7261,8 @@
          for pos in list(self.open.values()):
              if emitted >= add_budget:
                  break
@@ -6127,7 +6133,7 @@
              if time.time() < self.dca_fail_cd.get(pos.symbol, 0):
                  continue
              if self.missing_controls(pos):
-@@ -3524,7 +7277,7 @@
+@@ -3524,7 +7283,7 @@
                  continue
              parent = float(getattr(self.dca.lanes.get(self.dca.key(pos.symbol, pos.side), None), "parent_qty", 0) or 0)
              seed = parent if parent > 0 else pos.qty
@@ -6136,7 +6142,7 @@
              if not row:
                  continue
              c = self.contracts.get(pos.symbol)
-@@ -3532,15 +7285,21 @@
+@@ -3532,15 +7291,21 @@
                  continue
              room = max(0.0, self.max_book_notional() - pos.qty * px)
              add_cap = min(self.notional_cap() * max(1.0, float(row.get("mult") or 1)), room)
@@ -6160,7 +6166,7 @@
              if (pos.qty + qty) * px > self.max_book_notional() * 1.02:
                  self.dca.skips += 1
                  continue
-@@ -3563,6 +7322,16 @@
+@@ -3563,6 +7328,16 @@
              self.did_io = True
              if not self.ok(r):
                  msg = str(r.get("msg") or "")
@@ -6177,7 +6183,7 @@
                  self.dca_fail_cd[pos.symbol] = time.time() + (180.0 if is_transient_api(msg) else 25.0)
                  if is_transient_api(msg):
                      log(f"DCA SKIP {pos.symbol} #{row['n']} {short_api_msg(msg)}", every=20.0, key=f"dcaf:{pos.symbol}")
-@@ -3574,29 +7343,41 @@
+@@ -3574,29 +7349,41 @@
                  continue
              data = (r.get("data") or {}).get("order") or r.get("data") or {}
              avg = float(data.get("avgPrice") or data.get("price") or px) or px
@@ -6232,7 +6238,7 @@
                  self.ensure_controls(pos)
              self.dca_last_emit = time.time()
              emitted += 1
-@@ -3688,8 +7469,8 @@
+@@ -3688,8 +7475,8 @@
              fp_map = {}
              self._ind_fp = fp_map
          for s in window:
@@ -6243,7 +6249,7 @@
                  continue
              last_c = float(bars[-1][3]) if bars else 0.0
              px = self.px.get(s) or 0
-@@ -3699,7 +7480,7 @@
+@@ -3699,7 +7486,7 @@
              fp_map[s] = fp
              d, _, conf = self.score(s)
              bars_by_tf = {
@@ -6252,7 +6258,7 @@
                  for tf in TIMEFRAMES
                  if self.tf_on.get(tf, True)
              }
-@@ -3716,9 +7497,11 @@
+@@ -3716,9 +7503,11 @@
              )
  
      def strategy_closes(self) -> List[Closed]:
@@ -6266,7 +6272,7 @@
          for c in self.closed:
              if getattr(c, "ours", True) is False:
                  continue
-@@ -3728,64 +7511,264 @@
+@@ -3728,64 +7517,264 @@
              conn = getattr(c, "conn", "") or ""
              if conn and conn != CONN_SHORT:
                  continue
@@ -6389,7 +6395,7 @@
 +                frame.phase = "error"
 +                self.last_error = traceback.format_exc()[-300:]
 +                if hasattr(self.api, "err"):
-+                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[-200:]}")
++                    self.api.err.write("hour", msg=f"{hour_live.hb.label(frame.tf)} {self.last_error[-200:]}")
 +                time.sleep(20.0)
 +            time.sleep(0.2)                                                 # between candles a tick only looks at the clock: up to a second of every entry was this wait
 +
@@ -6400,7 +6406,7 @@
 +                self.hours.configure(hour_live.for_account((getattr(self, "overlay", None) or {}).get("hourSets"), self.equity, self.hours.levels), cost_as_frac(self.position_cost_pct))
 +                for tf, frame in self.hours.frames.items():
 +                    if frame.book.enabled and not (tf in threads and threads[tf].is_alive()):       # each frame on its own thread: a long history of one never holds another's candle
-+                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{tf}m", daemon=True)
++                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{hour_live.hb.label(tf)}", daemon=True)
 +                        threads[tf].start()
 +                if self.hours.book.enabled:                                 # after the frames' threads: at a start the years of the hour would hold every one of them
 +                    self.hours.tick(self._hour_symbols())
@@ -6553,7 +6559,7 @@
                              picked = (one, float(one.confidence), 1)
                      except Exception:
                          picked = None
-@@ -3795,7 +7778,7 @@
+@@ -3795,7 +7784,7 @@
                  d = 1 if pick.direction == "long" else -1
                  why = f"ind:{pick.kind}:{pick.mode}:{pick.agreement:.2f}:a{agree_n}:{','.join(pick.sources[:3])}"
                  best[s] = (float(conf), s, d, why)
@@ -6562,7 +6568,7 @@
              for s in SYMBOLS:
                  if s in self.open:
                      continue
-@@ -3817,28 +7800,11 @@
+@@ -3817,28 +7806,11 @@
          if not intern_any and self.sets.enabled:
              intern_any = True
              intern["indications"] = intern["general"] = True
@@ -6592,7 +6598,7 @@
          if swap and swap["from"] in self.open:
              pos = self.open[swap["from"]]
              self.close_pos(pos, self.px.get(pos.symbol) or pos.entry, f"rearr->{swap['to']}")
-@@ -3847,8 +7813,8 @@
+@@ -3847,8 +7819,8 @@
              self.maybe_block_adds()
              self.maybe_dca_adds()
              return
@@ -6603,7 +6609,7 @@
          prefer = -1 if n_s >= n_l + 3 else (1 if n_l >= n_s + 3 else 0)
          if prefer:
              ranked = [r for r in ranked if r[2] == prefer] + [r for r in ranked if r[2] != prefer]
-@@ -3863,32 +7829,35 @@
+@@ -3863,32 +7835,35 @@
              ranked = sorted(ranked, key=_min_n)
          placed = 0
          skipped = 0
@@ -6653,7 +6659,7 @@
                  break
          if placed == 0 and ranked and (time.time() - self.skip_log.get("entry0", 0) > 30):
              log(f"ENTRY none n={len(ranked)} skip={skipped} intern={intern} cap={slot_cap} open={len(self.open)} avail={self.available:.4f}", every=30.0, key="entry0")
-@@ -3900,6 +7869,108 @@
+@@ -3900,6 +7875,108 @@
          for pos in list(self.open.values()):
              self.close_pos(pos, self.px.get(pos.symbol) or pos.entry, why)
  
@@ -6762,7 +6768,7 @@
      def adopt_exchange_positions(self) -> None:
          """Refresh OUR book only. Ignore any exchange position/order without our tracking id."""
          self.did_io = True
-@@ -3908,100 +7979,184 @@
+@@ -3908,100 +7985,184 @@
              self.recon_ok = False
              self.recon_detail = f"adopt {(r.get('msg') or r.get('code'))}"[:120]
              return
@@ -6802,7 +6808,7 @@
 +                    if pos and pos.close_pending:
 +                        self.settle_pending_close(pos)
 +                        continue
-+                    if not pos or time.time() - float(pos.opened_at or 0) < 180.0 or not self._exchange_flat(pos):
++                    if not pos or self.book_own_fill(pos) or time.time() - float(pos.opened_at or 0) < 180.0 or not self._exchange_flat(pos):
 +                        continue
 +                    if self.close_from_venue(pos, "stale"):
 +                        self.rest_position_slot(pos, 90.0)
@@ -6985,7 +6991,7 @@
                  symbol=sym, side=side, qty=qty, entry=px, opened_at=time.time(),
                  sl=sl, tp=tp, peak=px, notional=qty * px, reason=f"recover {src} set={set_id or 'def'}", conf=0.35,
                  sl_ratio=sl_ratio, trail_key=trail_key,
-@@ -4009,9 +8164,21 @@
+@@ -4009,9 +8170,21 @@
                  sl_pct=sl_pct, tp_pct=tp_pct, client_id=cid, ours=True,
                  overall=True, close_position=True,
                  set_id=set_id, pack=pack, set_idx=int(track["idx"]) if track.get("idx") is not None else -1,
@@ -7009,7 +7015,7 @@
              rec_pos.sl, rec_pos.tp = self.security_prices(rec_pos)
              log(f"RECOVER {sym} {side} qty={qty} cid={cid}", every=20.0, key=f"rec:{sym}")
              if getattr(self, "control_orders", True):
-@@ -4019,9 +8186,12 @@
+@@ -4019,28 +8192,33 @@
                  self.place_ctrl_pair(rec_pos)
                  if self.missing_controls(rec_pos):
                      self.ensure_controls(rec_pos)
@@ -7025,7 +7031,8 @@
                  continue
              age = time.time() - float(pos.opened_at or 0)
              if age < 180.0:
-@@ -4029,18 +8199,19 @@
++                self.book_own_fill(pos)
+                 continue
              if pos.sl_oid or pos.tp_oid or getattr(pos, "sec_sl_oid", "") or getattr(pos, "sec_tp_oid", ""):
                  if not self._exchange_flat(pos):
                      continue
@@ -7056,7 +7063,7 @@
          self.recon_ok = not issues
          self.recon_detail = (
              f"ok ours={len(self.open)} foreign={len(foreign)} live={len(live)}"
-@@ -4049,10 +8220,81 @@
+@@ -4049,10 +8227,81 @@
          )[:160]
          self.save_open_book()
  
@@ -7139,7 +7146,7 @@
          data = r.get("data") or {}
          orders = data.get("orders") if isinstance(data, dict) else data
          if not isinstance(orders, list) or not orders:
-@@ -4068,12 +8310,15 @@
+@@ -4068,12 +8317,15 @@
              cid = self.order_cid(o)
              if not cid or not self.cid_ours(cid) or cid in self.seen_fill_cids:
                  continue
@@ -7157,7 +7164,7 @@
                  if kind == "o":
                      self.seen_fill_cids.add(cid)
                      if o.get("symbol"):
-@@ -4082,61 +8327,53 @@
+@@ -4082,61 +8334,53 @@
              try:
                  qty = float(o.get("executedQty") or o.get("origQty") or o.get("quantity") or 0)
                  px = float(o.get("avgPrice") or o.get("price") or 0)
@@ -7247,7 +7254,7 @@
  
      def run_self_tests(self) -> None:
          r = self.api.get("/openApi/swap/v3/user/balance")
-@@ -4191,9 +8428,13 @@
+@@ -4191,9 +8435,13 @@
          other = "Gx02oig060308000aaaaa" if TAG.lower() == "gx01" else "Gx01oig060308000aaaaa"
          self.record_test("cid-conn-only", not self.cid_ours(other) and not self.cid_ours("ctsbingxx02secbtc") and not self.cid_ours("ctsbingxx01tp"), f"other={other}")
          self.record_test("cid-set-bits", "g06" in sample or "g0603" in sample[4:14], sample)
@@ -7264,7 +7271,7 @@
          dummy = Position("BTC-USDT", "LONG", 0.001, 80000.0, time.time(), 0, 0, 80000.0, sl_pct=0.006, tp_pct=0.01)
          dummy.peak = 80000.0
          slp, tpp = self.security_prices(dummy)
-@@ -4223,7 +8464,7 @@
+@@ -4223,7 +8471,7 @@
          fam = cov.get("families") or {}
          self.record_test(
              "qa-set-grid",
@@ -7273,7 +7280,7 @@
              f"n={cov.get('product')} fam={fam} trails={cov.get('trails')}",
          )
          for name, ok, detail in exit_self_test():
-@@ -4236,9 +8477,11 @@
+@@ -4236,9 +8484,11 @@
              self.record_test(name, ok, detail)
          dca_ms = (time.perf_counter() - t_dca) * 1000
          self.record_test("ind-enabled", bool(self.indications.settings.get("enabled")) and self.strat_ind, f"en={self.indications.settings.get('enabled')} strat={self.strat_ind}")
@@ -7286,7 +7293,7 @@
              base_sl=0.0048, base_tp=0.0075,
              sl_min=0.002, sl_max=0.02, tp_min=0.0035, tp_max=0.024,
              sl_to_tp=1.5,
-@@ -4264,28 +8507,32 @@
+@@ -4264,28 +8514,32 @@
      def stats(self) -> Dict[str, Any]:
          realized = sum(c.pnl for c in self.closed)
          wr = (self.wins / (self.wins + self.losses) * 100) if (self.wins + self.losses) else 0
@@ -7325,7 +7332,7 @@
              "available": round(self.available, 4),
              "usedMargin": round(self.used, 4),
              "unrealized": round(self.upnl, 4),
-@@ -4303,13 +8550,20 @@
+@@ -4303,13 +8557,20 @@
              "halted": self.halted,
              "haltReason": self.halt_reason,
              "leverage": LEVERAGE,
@@ -7348,7 +7355,7 @@
              "paused": os.path.exists(PAUSE_PATH),
              "activityPerMin": round(per_min, 2),
              "consecLoss": self.consec_loss,
-@@ -4320,17 +8574,24 @@
+@@ -4320,17 +8581,24 @@
              "eventN": getattr(self, "event_n", 0),
              "maxHoldS": MAX_HOLD_S,
              "tests": self.tests[-24:],
@@ -7379,7 +7386,7 @@
              "exits": self.exits.snapshot(),
              "indications": self.indications.snapshot(),
              "dca": self.dca.snapshot(),
-@@ -4354,8 +8615,10 @@
+@@ -4354,8 +8622,10 @@
                      "secTp": getattr(p, "sec_tp", 0.0),
                      "secSlOid": getattr(p, "sec_sl_oid", ""),
                      "secTpOid": getattr(p, "sec_tp_oid", ""),
@@ -7392,7 +7399,7 @@
                      "closePosition": bool(getattr(p, "close_position", True)),
                      "ctrlQty": getattr(p, "ctrl_qty", p.qty),
                      "slRangePct": [round(self.opt_fracs(p)[2] * 100, 3), round(self.opt_fracs(p)[3] * 100, 3)],
-@@ -4365,6 +8628,8 @@
+@@ -4365,6 +8635,8 @@
                      "slPct": round(p.sl_pct * 100, 3),
                      "tpPct": round(p.tp_pct * 100, 3),
                      "setId": p.set_id,
@@ -7401,7 +7408,7 @@
                      "setIdx": getattr(p, "set_idx", -1),
                      "trailSetId": getattr(p, "trail_set_id", ""),
                      "trailIdx": getattr(p, "trail_idx", -1),
-@@ -4381,6 +8646,7 @@
+@@ -4381,6 +8653,7 @@
              "symbolMax": MAX_SYMBOLS,
              "scanMs": round(self.last_scan_ms, 1),
              "rssMb": round(rss_mb(), 1),
@@ -7409,7 +7416,7 @@
              "klinesReady": sum(1 for s in SYMBOLS if s in self.klines),
              "klinesTf": {tf: sum(1 for s in SYMBOLS if s in self.klines_tf.get(tf, {})) for tf in TIMEFRAMES},
              "prices": {s: self.px.get(s) for s in (SYMBOLS if (not hasattr(self, "load") or self.load.last_budget.stats_full or len(SYMBOLS) <= 64) else [p.symbol for p in self.open.values()][:64])},
-@@ -4482,7 +8748,7 @@
+@@ -4482,7 +8755,7 @@
              "sets": {
                  "families": scov.get("families"),
                  "setCount": len(self.sets.sets),
@@ -7418,7 +7425,7 @@
                  "histFills": sum(s.n for s in self.sets.sets.values()),
                  "trailCover": scov.get("trailCover"),
                  "slCover": scov.get("slCover"),
-@@ -4504,9 +8770,10 @@
+@@ -4504,9 +8777,10 @@
              },
              "controls": {
                  "open": len(self.open),
@@ -7432,7 +7439,7 @@
              },
              "recon": {"ok": self.recon_ok, "detail": self.recon_detail},
              "px": sum(1 for s in SYMBOLS if (self.px.get(s) or 0) > 0),
-@@ -4522,6 +8789,128 @@
+@@ -4522,6 +8796,128 @@
              },
          }
  
@@ -7561,7 +7568,7 @@
      def write_stats(self, force: bool = False) -> None:
          now = time.monotonic()
          if not force and not self._stats_force and now - self._stats_ts < 0.95:
-@@ -4529,6 +8918,9 @@
+@@ -4529,6 +8925,9 @@
          self._stats_ts = now
          self._stats_force = False
          blob = json.dumps(self.stats(), separators=(",", ":"))
@@ -7571,7 +7578,7 @@
          tmp = STATS_PATH + ".tmp"
          with open(tmp, "w") as f:
              f.write(blob)
-@@ -4560,8 +8952,8 @@
+@@ -4560,8 +8959,8 @@
                  "gp": round(gp, 6),
                  "gl": round(gl, 6),
                  "net": round(gp - gl, 6),
@@ -7582,7 +7589,7 @@
                  "avgR": cost["avgR"],
                  "wr": round(100.0 * wins / max(1, wins + losses), 1),
                  "scale": "1.00=neutral 1.10=+1×cost",
-@@ -4602,7 +8994,7 @@
+@@ -4602,7 +9001,7 @@
                  "wins": sum(1 for x in pnls if x > 0),
                  "losses": sum(1 for x in pnls if x < 0),
                  "net": round(sum(pnls), 6),
@@ -7591,7 +7598,7 @@
                  "maxDdS": d.get("maxS"),
                  "avgDdS": d.get("avgS"),
              })
-@@ -4643,13 +9035,19 @@
+@@ -4643,13 +9042,19 @@
          self.record_test("qa-trail-indep", self.variants.trail_arm >= 0.3, f"{self.variants.trail_key}")
          self.record_test("qa-hot-budget", self.last_scan_ms <= (SCAN_S * 1000.0 + 40.0) or self.last_scan_io or self.hist_busy or self.cycle < 40, f"{self.last_scan_ms:.0f}ms budget={SCAN_S*1000:.0f} io={int(self.last_scan_io)} hist={int(self.hist_busy)}")
          rss = rss_mb()
@@ -7613,7 +7620,7 @@
          missing = sum(1 for p in self.open.values() if self.missing_controls(p) and (time.time() - p.opened_at) > 90.0)
          cooling = self.api.path_cd.get("/openApi/swap/v2/trade/order", 0) > time.time() or time.time() < self.ctrl_skip.get("__order_cap__", 0)
          self.record_test("qa-controls", missing == 0 or cooling, f"missing={missing} open={len(self.open)} cool={int(cooling)}")
-@@ -4657,7 +9055,7 @@
+@@ -4657,7 +9062,7 @@
          for p in self.open.values():
              if (time.time() - p.opened_at) <= 90.0:
                  continue
@@ -7622,7 +7629,7 @@
                  overall_ok = False
          range_ok = True
          for p in self.open.values():
-@@ -4693,7 +9091,7 @@
+@@ -4693,7 +9098,7 @@
                  self.available = held_avail
          else:
              self.record_test("qa-size-min", True, "no btc px")
@@ -7631,7 +7638,7 @@
          self.record_test("qa-lev-each", not miss or self.cycle < max(400, len(SYMBOLS)), f"missing={len(miss)} map={len(self.lev_map)}")
  
          occ = {}
-@@ -4731,7 +9129,7 @@
+@@ -4731,7 +9136,7 @@
          snap_ind = self.indications.snapshot()
          self.record_test("qa-ind-on", bool(snap_ind.get("enabled")), f"syms={snap_ind.get('symbols')} lanes={len(snap_ind.get('primary') or [])}")
          have = set(s for s, rows in (getattr(self.indications, "last", {}) or {}).items() if rows)
@@ -7640,7 +7647,7 @@
          miss = [s for s in scored if s not in have][:4]
          warm_ind = self.cycle < max(80, len(SYMBOLS))
          need = max(8, min(len(scored), max(8, len(scored) // 8))) if scored else 8
-@@ -4753,15 +9151,11 @@
+@@ -4753,15 +9158,11 @@
              self.record_test("qa-ind-self", not fails, f"fail={fails[:4]}")
          except Exception as e:
              self.record_test("qa-ind-self", False, str(e)[:80])
@@ -7659,7 +7666,7 @@
              intern_m: Dict[str, Any] = {"pf": 0.0, "n": 0}
              stg = None
              try:
-@@ -4769,7 +9163,7 @@
+@@ -4769,7 +9170,7 @@
              except Exception:
                  stg = None
              if stg:
@@ -7668,7 +7675,7 @@
              self.coord.gate(rows_g, consec_g, intern=intern_m)
          except Exception:
              pass
-@@ -4783,84 +9177,239 @@
+@@ -4783,84 +9184,239 @@
          fam = cov.get("families") or {}
          self.record_test(
              "qa-set-cover",
@@ -7971,7 +7978,7 @@
              except Exception:
                  self.hist_busy = False
                  self.sets.progress.phase = "error"
-@@ -4876,6 +9425,7 @@
+@@ -4876,6 +9432,7 @@
          while not self._warm_stop:
              t0 = time.time()
              try:
@@ -7979,7 +7986,7 @@
                  if time.time() - self.last_bal > BALANCE_EVERY:
                      self.refresh_balance()
                  self.refresh_klines()
-@@ -4888,11 +9438,26 @@
+@@ -4888,11 +9445,26 @@
                  if hasattr(self.api, "err"):
                      self.api.err.write("warm", msg=self.last_error[:220])
              self.warm_ms = (time.time() - t0) * 1000
@@ -8007,7 +8014,7 @@
      def _one_cycle(self) -> None:
          sd_notify("WATCHDOG=1")
          paused = os.path.exists(PAUSE_PATH)
-@@ -4902,9 +9467,13 @@
+@@ -4902,9 +9474,13 @@
                  self._pre_pause_halt = self.halt_reason
              self.halted = True
              self.halt_reason = "stopped"
@@ -8023,7 +8030,7 @@
              return
          if paused:
              self.halted = True
-@@ -4915,19 +9484,25 @@
+@@ -4915,19 +9491,25 @@
              self.seed_px_bars()
              self.priority_controls()
              self.manage()
@@ -8052,7 +8059,7 @@
                  self.halted = True
                  self.halt_reason = "drawdown halt"
              else:
-@@ -4965,12 +9540,14 @@
+@@ -4965,12 +9547,14 @@
  
      def run(self) -> None:
          log(f"pulse start {CONN_SHORT} {BASE}")
@@ -8067,7 +8074,7 @@
          sd_notify("WATCHDOG=1")
          self.refresh_tickers()
          sd_notify("WATCHDOG=1")
-@@ -4984,6 +9561,14 @@
+@@ -4984,6 +9568,14 @@
          except Exception:
              pass
          sd_notify("WATCHDOG=1")
@@ -8082,7 +8089,7 @@
          self.adopt_exchange_positions()
          sd_notify("WATCHDOG=1")
          try:
-@@ -5001,6 +9586,9 @@
+@@ -5001,6 +9593,9 @@
          warm.start()
          hist = threading.Thread(target=self._hist_loop, name="hist-1m", daemon=True)
          hist.start()
@@ -8092,7 +8099,7 @@
          self.cycle_busy = False
          self.cycle_wait_ms = 0.0
          self.cycle_overrun = False
-@@ -5029,17 +9617,39 @@
+@@ -5029,17 +9624,39 @@
                  pass
              sd_notify("WATCHDOG=1")
              wall = time.perf_counter() - t0
@@ -8137,7 +8144,7 @@
      url = BASE + "/openApi/swap/v2/quote/contracts"
      with urllib.request.urlopen(url, timeout=15) as r:
          data = json.loads(r.read().decode()).get("data") or []
-@@ -5070,6 +9680,7 @@
+@@ -5070,6 +9687,7 @@
              int(c.get("pricePrecision") or 4),
              float(c.get("tradeMinUSDT") or 2),
              int(c.get("maxLongLeverage") or c.get("maxLeverage") or c.get("maxleverage") or 150),
@@ -8145,7 +8152,7 @@
          )
      return out
  
-@@ -5086,21 +9697,38 @@
+@@ -5086,21 +9704,38 @@
              pass
  
  

@@ -5291,6 +5291,12 @@ class Pulse:
         self.close_pos(pos, hit[1], hit[0], exchange=False)
         return True
 
+    def book_own_fill(self, pos: Position) -> bool:
+        """A young position the venue no longer lists is booked at once when its own stop or target reads as filled. A 10-second position often lives under a minute: three minutes in the book after its
+        end kept its slot, and every cycle asked for a close the venue had nothing left for. Without that proof it waits as before: a new position can be missing from the list for a moment."""
+        age = time.time() - float(pos.opened_at or 0)
+        return 5.0 <= age < 180.0 and hour_live.is_hour(pos.set_id) and self.close_from_venue(pos, "own order")
+
     def went_first(self, pos: Position, is_sl: bool = True) -> bool:
         """The venue already filled this part's own stop (or target) while other parts are open on the same side. A new control for it would close their quantity: found live on
         x02 2026-12-25 (a 5-minute trail moved one second after its stop had filled; the second stop took 5,432 pieces of the part beside it)."""
@@ -5823,7 +5829,7 @@ class Pulse:
         side, hold, hour = got.side, got.hold, got.hour
         now = self.hours.stop(pos.symbol, pos.set_id, entry)
         if now is None:
-            if age >= (hold + 1) * got.tf * 60.0:           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
+            if age >= (hold + 1) * hour_live.hb.seconds(got.tf):           # no candles (the history still loads, or the symbol is gone): the clock alone, one candle later
                 self.close_pos(pos, px, "time")
             return
         at, level = now
@@ -7623,7 +7629,7 @@ class Pulse:
                 frame.phase = "error"
                 self.last_error = traceback.format_exc()[-300:]
                 if hasattr(self.api, "err"):
-                    self.api.err.write("hour", msg=f"{frame.tf}m {self.last_error[-200:]}")
+                    self.api.err.write("hour", msg=f"{hour_live.hb.label(frame.tf)} {self.last_error[-200:]}")
                 time.sleep(20.0)
             time.sleep(0.2)                                                 # between candles a tick only looks at the clock: up to a second of every entry was this wait
 
@@ -7634,7 +7640,7 @@ class Pulse:
                 self.hours.configure(hour_live.for_account((getattr(self, "overlay", None) or {}).get("hourSets"), self.equity, self.hours.levels), cost_as_frac(self.position_cost_pct))
                 for tf, frame in self.hours.frames.items():
                     if frame.book.enabled and not (tf in threads and threads[tf].is_alive()):       # each frame on its own thread: a long history of one never holds another's candle
-                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{tf}m", daemon=True)
+                        threads[tf] = threading.Thread(target=self._frame_loop, args=(frame,), name=f"hour-sets-{hour_live.hb.label(tf)}", daemon=True)
                         threads[tf].start()
                 if self.hours.book.enabled:                                 # after the frames' threads: at a start the years of the hour would hold every one of them
                     self.hours.tick(self._hour_symbols())
@@ -8005,7 +8011,7 @@ class Pulse:
                     if pos and pos.close_pending:
                         self.settle_pending_close(pos)
                         continue
-                    if not pos or time.time() - float(pos.opened_at or 0) < 180.0 or not self._exchange_flat(pos):
+                    if not pos or self.book_own_fill(pos) or time.time() - float(pos.opened_at or 0) < 180.0 or not self._exchange_flat(pos):
                         continue
                     if self.close_from_venue(pos, "stale"):
                         self.rest_position_slot(pos, 90.0)
@@ -8195,6 +8201,7 @@ class Pulse:
                 continue
             age = time.time() - float(pos.opened_at or 0)
             if age < 180.0:
+                self.book_own_fill(pos)
                 continue
             if pos.sl_oid or pos.tp_oid or getattr(pos, "sec_sl_oid", "") or getattr(pos, "sec_tp_oid", ""):
                 if not self._exchange_flat(pos):

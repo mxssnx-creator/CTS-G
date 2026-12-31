@@ -2,6 +2,14 @@
 
 ## Standing owner rules (newest first)
 
+- **2026-12-31 (newest), owner: "Make TP 1-4 fully work", "Cap is absolute", "make Block be enabled and perform .. do auto evals", "Relate .. for each Set and at type -Overall .. +Active", "Fix all mem and Performance Issues", "24 hours with 100 symbols".**
+  Record: `docs/verification/ten-second-flash-relate-block-20261231.md`. Demo overlays only (x02, bybit-x02); nothing was started. **The stop of a TP step is at most 4 targets, the cost on top; nothing wider opens an order** (the `climax` steps are on paper for that).
+  **`flash`** (frame `"10s"`, Gate's public candles): long when the market and the coin fell within minutes and both turn. TP 4 - 10 with stops 0.40 / 0.45 / 0.50 trade, TP 3 after the three-minute fall only, **TP 1 and 2 stay under PF 1 at every stop: paper**. 24 months
+  PF 1.81 on 45,877 orders, but only 104 hours on about 75 days had any, 54 % of them positive; the rules were chosen on all the data there is. Demo until live orders agree.
+  **Not possible, do not promise it:** every hour positive. On the last 24 h (100 coins, 10-second candles) 12 TP 1-4 cells with a trained model read 0.30 - 0.84; Relate with a volume limit gave 0 of 24 positive hours, without one it asked for 93 million volumes.
+  **Block Auto** (`block.auto` + `sizes`): every size x relation judges itself by what its add would have brought, results of one hour count once. On an unread year and 66 coins PF and positive hours at least as before, no quarter of the adds under 1.
+  **Relate -Overall** (`relate.relations`, `active`): raises on the flash book only; on the hourly and 5-minute books it lowered net per drawdown on unread data, so it is followed there (`raise` false). The 5-minute book read PF 0.74 on 59 unread coins.
+  **Live:** a position under three minutes old is booked at once when its own stop or target reads as filled (`Pulse.book_own_fill`). Hour books: about 45 % less memory, same bits.
 - **2026-12-28, main merged a third time (88 commits); main itself failed 25 regression checks.** Real defects fixed, record in the last section of `docs/verification/merge-audit-20261224.md`:
   the C walk admitted nothing through a block that is off (size 0, "long only" lanes); the simulator crashed when a tape with the stress test grew; a Set Block lane waited for good for a parent
   that left without a close record; **an hour bundle opened one volume instead of the volume of all its Sets** (the Executed Core gate reads the lane id, which names the hour, so it could never qualify).

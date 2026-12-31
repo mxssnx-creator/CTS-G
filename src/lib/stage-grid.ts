@@ -113,6 +113,29 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
   return !(block === false || (typeof block === "object" && block !== null && block.enabled === false));
 }
 
+/** Whose orders a procedure of the Auto block sizes and of Relate -Overall follows. */
+export const HOUR_PARTIES = [["overall", "all orders"], ["type", "type"], ["indication", "indication"], ["symbol", "symbol"], ["step", "TP step and stop"], ["set", "each Set"]] as const;
+type HourJudge = { relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number };
+export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop" };
+export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean };
+
+export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [1, 1.5, 2, 3], ratio: "stop" };
+export const HOUR_RELATE_BACK: HourRelate = { relations: HOUR_PARTIES.map((x) => x[0]), active: [0, 1, 2], ratio: "back", most: 1, last: 50, atLeast: 1, ask: "weak", votes: 3 };
+
+/** How the Block add runs: off, one fixed size, or every size x relation a procedure of its own (the engine reads any `auto` part as Auto). */
+export function hourBlockMode(config: Record<string, unknown>): "off" | "fixed" | "auto" {
+  if (!hourBlockOn(config as HourSetsConfig)) return "off";
+  const auto = (config.block as HourBlock | undefined)?.auto;
+  return auto === true || (typeof auto === "object" && auto !== null) ? "auto" : "fixed";
+}
+
+/** How Relate runs: off, one ratio per Set, or -Overall: every relation x Active a procedure of its own, back to net positive. */
+export function hourRelateMode(config: Record<string, unknown>): "off" | "set" | "overall" {
+  const raw = config.relate as HourRelate | null | undefined;
+  if (typeof raw !== "object" || raw === null || raw.enabled === false) return "off";
+  return Array.isArray(raw.relations) ? "overall" : "set";
+}
+
 /** Block -Overall (every relation x block count a procedure of its own, Auto lets the ones that earn it raise) is on unless it was switched off. */
 export function hourOverallOn(config: Record<string, unknown>): boolean {
   const raw = config.overall as { enabled?: unknown } | boolean | undefined;
@@ -133,7 +156,30 @@ export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   "stop+side": "stop + direction", "signal+side": "signal + direction", side: "direction", all: "all Sets",
   "step+side": "TP step + direction", "exit+side": "TP step, stop + direction", "signal+stop+side": "signal, stop + direction",
 };
-export const HOUR_FRAMES = [1, 3, 5, 15, 30] as const;
+export const HOUR_FRAMES = ["10s", 1, 3, 5, 15, 30] as const;
+export type HourFrame = (typeof HOUR_FRAMES)[number];
+/** Seconds a candle of a frame lasts, for the order they are listed in. */
+export const hourFrameSeconds = (tf: HourFrame): number => (tf === "10s" ? 10 : tf * 60);
+/** "1-minute candles"; the engine's own figures name the 10-second frame -10. */
+export const hourLabel = (tf?: HourFrame | number): string => (!tf || tf === 60 ? "hourly candles" : tf === "10s" ? "10-second candles" : tf < 0 ? `${-tf}-second candles` : `${tf}-minute candles`);
+
+/** `flash` of the 10-second frame: a sudden fall of coin and market bought as both turn. Everything not listed to trade is judged on paper (hour_book.flash_of). */
+export type HourFlash = { steps: number[]; stops: number[]; trade: number[]; tradeFast: number[]; tradeStops: number[]; short: boolean };
+export function hourFlashOf(raw: unknown): HourFlash {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const kept = (key: string, lo: number, hi: number, fallback: number[], none = false) => {
+    const list = row[key];
+    if (!Array.isArray(list)) return fallback;
+    const good = [...new Set(list.filter((x): x is number => typeof x === "number" && x >= lo && x <= hi))].sort((a, b) => a - b);
+    return good.length || (none && !list.length) ? good : fallback;
+  };
+  return { steps: kept("steps", 1, 100, [1, 2, 3, 4, 5, 6, 8, 10]), stops: kept("stops", 0.1, 5, Array.from({ length: 15 }, (_, k) => Math.round(10 + 5 * k) / 100)),
+    trade: kept("trade", 1, 100, [4, 5, 6, 8, 10], true), tradeFast: kept("tradeFast", 1, 100, [3], true), tradeStops: kept("tradeStops", 0.1, 5, [0.5]), short: row.short === true };
+}
+/** What a frame added in the desk starts with. */
+export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
+  ? { tf, flash: hourFlashOf(undefined), slMaxByStep: [[100, 4]], block: false, overall: true, lanes: [[{ n: 30, atLeast: 1, by: "exit+side" }, { n: 20, below: 1, by: "all" }]] }
+  : { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] });
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
 /** One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
 export type HourLane = { n: number; below?: number; atLeast?: number; pause?: number; next?: number; by?: string };
@@ -183,7 +229,7 @@ export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw 
 export const hourCapsOf = (text: string): [number, number][] =>
   text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
     .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
-export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps" } as const;
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps", flash: "Sudden fall bought, 10-second candles" } as const;
 
 /** Which ranges of an indication run, as hour_book.indications_of reads them. */
 export function hourRangesOf(raw: unknown, kind: string): string[] {
@@ -228,9 +274,9 @@ export type HourSetsReport = {
   /** Block adds of the Exec orders: closed adds, their PF, and the PF of Exec orders and adds together. */
   /** Auto lanes per group and direction: the windows chosen for today. */
   auto?: Record<string, string[]>;
-  relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number };
+  relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number; raises?: boolean; back?: { relation: string; active: number; groups: number; raised: number; pf: number; works: number }[] };
   overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean }[];
-  block?: { at: number; volume: number; adds: number; pf: number; with: number };
+  block?: { at?: number; volume?: number; adds: number; pf: number; with: number; sizes?: { at: number; ratio: number; followed: number; pfPaper: number; adds: number; volume: number; pf: number; works: Record<string, [number, number]> }[] };
   stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
 };
 
