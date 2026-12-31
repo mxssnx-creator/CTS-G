@@ -481,7 +481,8 @@ class CoreLive:
             msg = str(r.get("msg") or "")
             low = re.search(r"minimum order amount is ([0-9.]+)", msg)
             less = smaller_qty(msg, float(body["quantity"]))
-            if str(r.get("code")) == "101222" and self.lower_leverage(sym):  # leverage too high
+            if ((str(r.get("code")) == "101222" or "maximum leverage" in msg.lower())
+                    and self.lower_leverage(sym)):  # leverage too high
                 pass
             elif low and float(low.group(1)) > float(body["quantity"]):
                 # the minimum follows the price, so add 1% headroom
