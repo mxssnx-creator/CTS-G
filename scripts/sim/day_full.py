@@ -2,7 +2,8 @@
 
   grid  <datadir> <sigdir> <out>              totals per relation x exit: selection (the days before, 1m exits)
                                               and the last 24 h (10s exits); hourly totals per exit
-  pick  <out> <picks.json>                    per relation and TP step the exit that did best BEFORE the day
+  pick  <out> <picks.json> [per_step]         per relation and TP step the exit that did best BEFORE the day; with
+                                              per_step only the best that many per TP step (for the trade tape)
   tape  <datadir> <sigdir> <picks.json> <tape.npz>
                                               every trade of the picks, both periods, in close order
 
@@ -28,6 +29,7 @@ SPECS = [(s, r, t) for s in STEPS for r in RATIOS for t in TRAILS]
 COST, STRESS = 0.001, 0.0015
 MIN_N = 60          # trades over all coins a config needs before the day to be picked
 PICK_PF = 1.1
+TOP_N = 150         # trades before the day a config needs to enter the per-step top list
 
 
 def day_start(data: str) -> int:
@@ -112,7 +114,7 @@ def grid(data, sigdir, out):
     print("written", out, flush=True)
 
 
-def pick(out, picks_path):
+def pick(out, picks_path, per_step=0):
     """Per relation and TP step the exit with the best PF before the day (MIN_N trades, PF >= PICK_PF, still
     positive with the stress cost). The day itself plays no part in the choice."""
     acc = np.load(out + ".acc.npy", mmap_mode="r")
@@ -128,6 +130,12 @@ def pick(out, picks_path):
             j = cols[k]
             picks.append({"rel": rels[ri], "step": step, "ratio": SPECS[j][1], "trail": SPECS[j][2], "spec": j,
                           "pf": round(float(score[ri, k]), 4), "n": int(n[ri, k])})
+    if int(per_step):
+        top = []
+        for step in STEPS:  # the best before the day, on enough trades to mean something
+            rows = sorted((p for p in picks if p["step"] == step and p["n"] >= TOP_N), key=lambda p: -p["pf"])
+            top += rows[:int(per_step)]
+        picks = top
     json.dump(picks, open(picks_path, "w"), separators=(",", ":"))
     print("picks", len(picks), "relations", len({tuple(p["rel"]) for p in picks}), flush=True)
 

@@ -301,7 +301,25 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}td,t
 td:first-child,th:first-child{text-align:left}.note{border-left:3px solid var(--s2);padding:6px 12px}"""
 
 
-def main(out, picks_path, tape_path, report, summary_path, enabled_path):
+def whole(acc, all_picks) -> dict:
+    """Every config picked before the day, on the day, from the grid totals."""
+    index = {tuple(r): i for i, r in enumerate(json.load(open(all_picks[0]))["rels"])}
+    picks = json.load(open(all_picks[1]))
+    groups = collections.defaultdict(lambda: np.zeros(4))
+    good = collections.Counter()
+    for p in picks:
+        t = acc[index[tuple(p["rel"])], p["spec"], 1]
+        for key in (("alle", ""), ("TP", p["step"]), ("SL", p["ratio"]), ("Trail", p["trail"])):
+            groups[key] += t
+        if t[2] >= ENABLE_N and t[0] >= ENABLE_PF * t[1] and t[3] > 0:
+            good[p["step"]] += 1
+    return {"groups": {f"{a} {b}".strip(): {"pf": v[0] / max(v[1], 1e-12), "n": int(v[2]), "net": (v[0] - v[1]) * 100,
+                                             "stress": v[3] * 100} for (a, b), v in groups.items()},
+            "picks": len(picks), "held": {str(k): v for k, v in sorted(good.items())},
+            "picked": dict(collections.Counter(p["step"] for p in picks))}
+
+
+def main(out, picks_path, tape_path, report, summary_path, enabled_path, all_path=""):
     meta = json.load(open(out + ".json"))
     rels, start, coins = meta["rels"], meta["start"], meta["coins"]
     acc = np.load(out + ".acc.npy").astype(float)
@@ -312,6 +330,8 @@ def main(out, picks_path, tape_path, report, summary_path, enabled_path):
     day = rows["day"] == 1
     labels = [time.strftime("%H", time.gmtime((start + i * HOUR) / 1000)) for i in range(24)]
     summary = {"start": start, "coins": coins, "relations": len(rels), "exits": len(df.SPECS), "picks": len(picks)}
+    if all_path:
+        summary["whole"] = whole(acc, (out + ".json", all_path))
 
     # -- the whole grid: every relation and exit, the day ------------------
     def pooled(cols, p=1):
@@ -446,6 +466,17 @@ def main(out, picks_path, tape_path, report, summary_path, enabled_path):
          + tile(f"Mit Gate: PF", f"{gated['pf']:.2f}", f"{chosen}; {gated['n']:,} Orders")
          + tile("Aktiviert", f"{len(enabled):,}", "Configs (in-sample)")
          + tile("Alle Configs PF≥1.1", f"{good_configs:,}", f"von {total_configs:,} gehandelten") + "</div>"]
+    if all_path:
+        w = summary["whole"]
+        order = ["alle"] + [f"TP {s}" for s in df.STEPS] + [f"SL {r}" for r in df.RATIOS] + [f"Trail {t}" for t in df.TRAILS]
+        H.append(f"<h2>0. Alle vorher gewählten Configs ({w['picks']:,})</h2><p class=muted>Ein Exit je Relation und TP-Step, "
+                 "nur aus den Tagen davor bestimmt, ohne Gate. Die Abschnitte 1 ff. zeigen die je TP-Step besten "
+                 f"{len(picks):,} davon mit Stufen und Koordination.</p>"
+                 + table(["Gruppe", "Orders", "PF", "Netto %", "Netto % (0.15)"],
+                         [[esc(k), f"{v['n']:,}", f"{v['pf']:.2f}", f"{v['net']:+.0f}", f"{v['stress']:+.0f}"]
+                          for k in order if (v := w["groups"].get(k))])
+                 + "<h3>PF je TP-Step (alle gewählten)</h3>"
+                 + bars([(f"TP{s}", w["groups"][f"TP {s}"]["pf"]) for s in df.STEPS if f"TP {s}" in w["groups"]], ref=1.0))
     H.append("<h2>1. Stunden: Netto je Stunde (vorher gewählt)</h2>" + columns(curves["alle vorher gewählten"], labels, title="Netto je Stunde"))
     H.append(f"<h3>mit Gate „{esc(chosen)}“</h3>" + columns(curves[f"mit Gate „{chosen}“"], labels, title="Netto je Stunde mit Gate"))
     H.append("<h3>Kumuliert</h3>" + lines([(k, np.cumsum(v).tolist()) for k, v in curves.items()], labels))
