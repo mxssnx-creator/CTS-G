@@ -22,9 +22,8 @@ from catalog_sim import sc
 
 DAY_MS = 86_400_000
 STEPS = (1, 2, 3, 4, 6, 8, 10, 12, 15, 21)
-RATIOS = (0.4, 0.8, 1.0, 1.4, 1.8, 2.2)
-TRAILS = ("off", "a", "b", "only", "bf80-50", "bd30-30", "bd80-30", "of30-20", "of80-50", "od30-30", "od80-30",
-          "od80-50")
+RATIOS = (0.4, 0.8, 1.4, 2.2)
+TRAILS = ("off", "b", "only", "bf80-50", "bd80-30", "of80-50", "od30-30", "od80-50")
 SPECS = [(s, r, t) for s in STEPS for r in RATIOS for t in TRAILS]
 COST, STRESS = 0.001, 0.0015
 MIN_N = 60          # trades over all coins a config needs before the day to be picked
