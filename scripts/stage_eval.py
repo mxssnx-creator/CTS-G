@@ -1090,7 +1090,7 @@ class AutoFloors:
             first, cut = bisect.bisect_left(tx, oldest), bisect.bisect_left(tx, boundary)
             if cut <= first:
                 continue
-            copy = (key[1], ratio, sig[first:cut].tobytes())
+            copy = (key, ratio, sig[first:cut].tobytes())
             if copy in seen:
                 continue
             seen.add(copy)

@@ -319,6 +319,31 @@ class StageGridTest(unittest.TestCase):
         third = [s for s in book.by_idx if s.side == 1 and s.step == 3]
         self.assertEqual([s.sl_ratio for s in third], [1.25])
 
+    def test_auto_sl_keeps_identical_tp12_tapes_in_their_own_steps(self):
+        book = se.SetBook()
+        book.load({"stratGeneral": True, "stratIndications": False, "stratTrailing": False,
+                   "exitSets": False, "setMinStep": 1, "setStepMax": 2, "positionCostPct": .1,
+                   "directionMode": "split", "slAutoRange": True, "slAutoMin": 10,
+                   "slRatiosByStep": {"1": [.5, .8], "2": [.5, .8]},
+                   "slPriceFloorByStep": {"1": .02, "2": .02}})
+        hour = 360000.0
+        boundary = hour - book.lookback * 60
+        closes = [boundary - 1800 + 60 * i for i in range(20)]
+        entries = [t - 30 for t in closes]
+        rows, by_set, symbols = {}, {}, {}
+        for st in book.by_idx:
+            profits = [.005 if st.sl_ratio == .8 and i % 2 else -.001 for i in range(20)]
+            by_set[st.idx] = (closes, entries, profits)
+            symbols[st.idx] = ["BTC-USDT"] * len(closes)
+            rows[st.id] = [(t, "BTC-USDT", st.side, 0.0, p, 30, "tp", st.id) for t, p in zip(closes, profits)]
+        with patch.object(book, "_tape_rows", side_effect=lambda sid, *_args, **_kw: rows[sid]):
+            book._learn_step_sl_ranges(["BTC-USDT"], boundary)
+        expected = {(step, side): (.8, .8) for step in (1, 2) for side in (-1, 1)}
+        self.assertEqual(book.step_sl_auto, expected)
+        tapes = SimpleNamespace(by_set=by_set, symbols_by_set=symbols, cf=.001)
+        AutoFloors(book, tapes)._apply_sl(book, hour)
+        self.assertEqual(book.step_sl_auto, expected)
+
     def test_base_floor_cap_reaches_only_the_listed_steps(self):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         grid = {"stageLastN": {"base": {**small, "long": [10]}, **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}}

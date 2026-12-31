@@ -5031,10 +5031,12 @@ class SetBook:
             sig = 0
             for r in rows:
                 sig = hash((sig, auto_evidence_key(r[0], r[1], r[4], float(r[0]) - float(r[5]), st.side)))
-            if (sig, st.sl_ratio) in seen:
+            scope = (self.auto_step_bucket(st), st.side)
+            copy = (scope, st.sl_ratio, sig)
+            if copy in seen:
                 continue                       # a copy of a Set already read
-            seen.add((sig, st.sl_ratio))
-            by.setdefault((self.auto_step_bucket(st), st.side), {}).setdefault(round(float(st.sl_ratio), 4), []).extend(finite(r[4]) - cf for r in rows)
+            seen.add(copy)
+            by.setdefault(scope, {}).setdefault(round(float(st.sl_ratio), 4), []).extend(finite(r[4]) - cf for r in rows)
         learned: Dict[Tuple[int, int], Tuple[float, float]] = {}
         report: List[Dict[str, Any]] = []
         for (bucket, side), by_ratio in sorted(by.items()):
