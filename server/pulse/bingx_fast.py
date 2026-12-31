@@ -62,7 +62,7 @@ LIMITS = {
     "order": (2.4, 5.0),
 }
 
-RATE_CODES = {100410, 100421, 109421, 109429, 100429, 101209}
+RATE_CODES = {100410, 100421, 109429, 100429, 101209}
 SKIP_API_LOG = {110424, 101204, 100421, 101209, 109429}
 
 
@@ -211,7 +211,10 @@ class PriceHub:
             if isinstance(data, dict) and data.get("ping") is not None:
                 try:
                     ping = data.get("ping")
-                    ws.send(dumps({"pong": ping if ping not in (True, False) else int(time.time() * 1000)}))
+                    if ping == "text":
+                        ws.send("Pong")
+                    else:
+                        ws.send(dumps({"pong": ping if ping not in (True, False) else int(time.time() * 1000)}))
                 except Exception:
                     break
                 self.last_msg = time.time()
@@ -233,7 +236,7 @@ def _decode_ws(raw: Any) -> Optional[Any]:
                 raw = gzip.decompress(raw)
             raw = raw.decode("utf-8", "ignore")
         if not raw or raw == "Ping" or raw == "ping":
-            return {"ping": True}
+            return {"ping": "text"}  # the server's text ping: it wants the text "Pong" back
         return loads(raw)
     except Exception:
         return None
@@ -384,7 +387,8 @@ class FastBingX:
         if isinstance(body, dict) and body.get("code") not in (0, None):
             if body.get("code") not in (100404, 109400, 100001, *SKIP_API_LOG) or "signature" in str(body.get("msg") or "").lower():
                 if body.get("code") not in (109400, 100404, *SKIP_API_LOG):
-                    self.err.write("api", method=method, path=path, code=body.get("code"), msg=str(body.get("msg"))[:220])
+                    self.err.write("api", method=method, path=path, code=body.get("code"), msg=str(body.get("msg"))[:220],
+                                   symbol=params.get("symbol"))
             self._trip(path, body)
         return body if isinstance(body, dict) else {"code": -1, "msg": "bad-json", "error": True}
 
@@ -411,6 +415,15 @@ class FastBingX:
         except Exception as e:
             return {"code": -1, "msg": str(e)[:400], "error": True}
 
+    def _pooled(self, url: str) -> Dict[str, Any]:
+        """Unsigned reads over kept-alive connections: a candle sweep otherwise pays a TLS handshake per coin."""
+        if self.http is None:
+            return self._http("GET", url)
+        try:
+            return loads(self.http.get(url, timeout=5.0).content)
+        except Exception:
+            return self._http("GET", url)
+
     def get(self, path: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         return self._req("GET", path, extra)
 
@@ -426,7 +439,7 @@ class FastBingX:
         url = path + (f"?{qs}" if qs else "")
         self.stats["rest"] += 1
         try:
-            body = self._http("GET", url)
+            body = self._pooled(url)
         except Exception as e:
             self.stats["err"] += 1
             self.err.write("public", path=path, msg=str(e)[:220])

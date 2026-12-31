@@ -34,6 +34,18 @@ def rss_mb() -> float:
         return 0.0
 
 
+def machine_mb() -> float:
+    try:
+        with open("/proc/meminfo") as f:
+            return float(f.readline().split()[1]) / 1024.0
+    except Exception:
+        return 0.0
+
+
+# a full collection walks the whole heap (seconds of interpreter time on a big process): never every cycle
+GC_EVERY_S, GC_FORCED_S = 180.0, 45.0
+
+
 def malloc_trim() -> bool:
     """Give freed heap pages back to the OS. Python GC alone will not."""
     try:
@@ -185,12 +197,14 @@ class LoadGovernor:
     def soft_limit(self, n_sym: int) -> float:
         if self.soft_mb > 0:
             return self.soft_mb
-        return 90.0 + max(0, n_sym) * 0.35
+        # the lane keeps days of 1m candles per coin: the limit follows the machine, not only the universe, or the
+        # engine counts as overloaded for good and throttles itself
+        return max(90.0 + max(0, n_sym) * 0.35, min(0.10 * machine_mb(), 1200.0))
 
     def hard_limit(self, n_sym: int) -> float:
         if self.hard_mb > 0:
             return self.hard_mb
-        return 140.0 + max(0, n_sym) * 0.55
+        return max(140.0 + max(0, n_sym) * 0.55, min(0.16 * machine_mb(), 2000.0))
 
     def observe(
         self,
@@ -399,15 +413,13 @@ class LoadGovernor:
 
     def free(self, force: bool = False) -> Dict[str, Any]:
         now = time.time()
-        if not force and now - self.last_gc < 6.0:
+        if now - self.last_gc < (GC_FORCED_S if force else GC_EVERY_S):
             return {"skipped": True, "rssMb": round(self.rss, 1)}
         before = rss_mb()
         try:
-            n0 = gc.collect(0)
-            n1 = gc.collect(1)
-            n2 = gc.collect(2)
+            collected = gc.collect()  # generation 2 covers the younger ones
         except Exception:
-            n0 = n1 = n2 = 0
+            collected = 0
         trimmed = malloc_trim()
         after = rss_mb()
         self.last_gc = now
@@ -417,7 +429,7 @@ class LoadGovernor:
             "skipped": False,
             "rssBefore": round(before, 1),
             "rssAfter": round(after, 1),
-            "collected": n0 + n1 + n2,
+            "collected": collected,
             "trim": trimmed,
         }
 

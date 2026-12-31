@@ -23,7 +23,7 @@ LIB_LANE = 15  # the whole library is read on the 15m clock; a name carries its 
 
 def relations():
     import flow_patterns, micro_patterns, regime_patterns, channel_patterns, technical_patterns, trend_patterns
-    import research_patterns
+    import research_patterns, tuned_patterns
     import signal_sources as ss
     import indication_extra
     out = []
@@ -37,6 +37,8 @@ def relations():
         for src, mod in (("flow", flow_patterns), ("regime", regime_patterns), ("channel", channel_patterns),
                          ("trend", trend_patterns), ("research", research_patterns)):
             out += [(src, f"{n}:{w}", lane) for n in mod.NAMES for w in (8, 16, 24)]
+    out += [("tuned", f"{n}:{w}", lane) for lane in (1, 5, 15) for n in tuned_patterns.NAMES
+            for w in (tuned_patterns.WINDOWS if not n.startswith("psar") else (14,))]
     out += [("lib", n, LIB_LANE) for n in indication_extra.INDICATORS if not n.startswith("ao__")]
     out += [(r[0], r[1], r[2]) for r in cs.CATALOG]
     return list(dict.fromkeys(tuple(x) for x in out))

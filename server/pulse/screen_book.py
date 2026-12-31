@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend|research):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend|research|tuned):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -108,7 +108,7 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
 # signal families imported from Stable-03#: source -> (module, function); name is "family:window"
 PATTERNS = {"micro": ("micro_patterns", "patterns"), "technical": ("technical_patterns", "technical"),
             "flow": ("flow_patterns", "flow"), "regime": ("regime_patterns", "regimes"),
-            "channel": ("channel_patterns", "channels")}
+            "channel": ("channel_patterns", "channels"), "tuned": ("tuned_patterns", "tuned")}
 REFERENCE = None  # BTC-USDT 1m bars, needed by "trend" names; set by the caller
 _GROUPS: Dict[tuple, tuple] = {}  # every family of one (coin, source, timeframe, window), per newest bar
 

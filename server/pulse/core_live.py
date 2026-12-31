@@ -633,7 +633,8 @@ class CoreLive:
         status = str(o.get("status") or "").upper()
         if status == "FILLED":
             return "filled", float(o.get("avgPrice") or o.get("stopPrice") or 0) or self.price(lot.symbol)
-        if status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED"):
+        # an order the venue does not know is not resting: without this the lot would wait on it for good
+        if status in ("CANCELLED", "CANCELED", "EXPIRED", "FAILED") or "order not exist" in str(q.get("msg") or "").lower():
             setattr(lot, f"{kind}_oid", "")
             return "free", 0.0
         return "unknown", 0.0

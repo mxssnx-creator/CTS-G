@@ -618,6 +618,23 @@ def maker_entry() -> None:
             core.close()
 
 
+def connection_and_load() -> None:
+    """The live process: text pings, an unknown order is no rate limit, and no full collection every cycle."""
+    import gzip
+    import bingx_fast as bf
+    import load_engine as le
+
+    check("the server's gzip text ping is recognised, to be answered with Pong",
+          bf._decode_ws(gzip.compress(b"Ping")) == {"ping": "text"})
+    check("an unknown order is not a rate limit (it would close the order endpoint)",
+          109421 not in bf.RATE_CODES and 100410 in bf.RATE_CODES)
+    governor = le.LoadGovernor()
+    first, again = governor.free(force=True), governor.free(force=True)
+    check("a forced cleanup runs once, not on every cycle", not first["skipped"] and again["skipped"])
+    check("a 200-coin universe with 700 MB on a 16 GB machine is not overload",
+          le.machine_mb() < 8000 or governor.observe(n_sym=200, rss_mb=700).level in ("normal", "busy"))
+
+
 def step_exit_and_dynamic_trail() -> None:
     import core_lane
     book = {"lane": 15, "steps": (3,), "ratio": 0, "trail": "", "hold": 240}
@@ -1019,6 +1036,7 @@ if __name__ == "__main__":
     net_gate()
     low_sl_preset()
     step_exit_and_dynamic_trail()
+    connection_and_load()
     recovery()
     lane_stacking()
     both_pipelines()
