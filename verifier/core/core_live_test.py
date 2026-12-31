@@ -252,6 +252,21 @@ def independence() -> None:
         core.close()
         again.close()
 
+    with tempfile.TemporaryDirectory() as d2:  # stops fill together: the race that left a position unguarded
+        ex2, closed2 = FakeExchange(), []
+        race = make(ex2, os.path.join(d2, "lots.json"), closed2)
+        old = race.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("macd"), 1))
+        new = race.open_lot(ce.Candidate("AAA-USDT", 1, valid_set("sar"), 1))
+        old.opened_ms -= 120_000
+        new.opened_ms -= 60_000
+        ex2.orders[old.sl_oid].update(status="FILLED", avgPrice=99.0)
+        ex2.positions = [{"symbol": "AAA-USDT", "positionSide": "LONG", "positionAmt": str(new.qty)}]
+        race.scan_foreign()
+        race.scan_foreign()
+        check("the lot whose stop filled is settled, the newer one keeps its stop",
+              old.id not in race.lots and new.id in race.lots and new.sl_oid in ex2.resting()
+              and closed2[-1]["reason"] == "sl" and closed2[-1]["exit"] == 99.0)
+
 
 def block_levels() -> None:
     cfg = ce.CoreConfig()

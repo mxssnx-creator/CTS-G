@@ -615,6 +615,19 @@ class CoreLive:
             return "free", 0.0
         return "unknown", 0.0
 
+    def _filled_order(self, lot: Lot) -> Optional[Tuple[str, float]]:
+        """("sl" or "tp", fill price) when one of the lot's resting orders has
+        filled; reads only, nothing is cancelled."""
+        for kind in ("sl", "tp"):
+            oid = getattr(lot, f"{kind}_oid")
+            if not oid:
+                continue
+            q = self.api.get(ORDER, {"symbol": lot.symbol, "orderId": oid})
+            o = (q.get("data") or {}).get("order") or q.get("data") or {}
+            if str(o.get("status") or "").upper() == "FILLED":
+                return kind, float(o.get("avgPrice") or o.get("stopPrice") or 0) or self.price(lot.symbol)
+        return None
+
     def _filled_reason(self, lot: Lot, kind: str) -> str:
         return "tp" if kind == "tp" else ("trail" if lot.stop != lot.initial_stop else "sl")
 
@@ -871,7 +884,14 @@ class CoreLive:
             if short[key] < 2:
                 continue
             rows = sorted((l for l in list(self.lots.values()) if (l.symbol, l.side) == key), key=lambda l: -l.opened_ms)
+            # first the lots whose own order filled: they are what is missing, and
+            # the others keep their stops
             for lot in rows:
+                got = self._filled_order(lot)
+                if got:
+                    self._settle(lot, got[1], self._filled_reason(lot, got[0]), filled_oid=getattr(lot, f"{got[0]}_oid"))
+                    qty -= lot.qty
+            for lot in (l for l in rows if l.id in self.lots):
                 if qty <= have * 1.001:
                     break
                 if now - lot.opened_ms < 15_000:
