@@ -25,6 +25,7 @@ KLINES = "/openApi/swap/v3/quote/klines"
 MINUTE = 60_000
 FRESH_MS = 2 * MINUTE  # an entry older than this is not chased
 PREFIX = "lane|"
+REFERENCE = "BTC-USDT"  # the trend and research families are read against it
 CACHE_EVERY_S = 900  # the warm-up cache is written this often
 _UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
 
@@ -196,7 +197,11 @@ class LaneRunner:
             screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis") or b.get("last_lanes")
                                               for b in self.books) else int(
                 (8 + self.net_hours) * 3_600_000)
-            list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
+            wanted = set(self.symbols) | self.extra
+            against_btc = any(b.get("screen") and b["screen"][0] in ("trend", "research") for b in self.books)
+            list(self._io.map(self._fetch, list(wanted | ({REFERENCE} if against_btc else set()))))
+            if against_btc:
+                screen_book.REFERENCE = self.bars.get(REFERENCE)
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute
             listed = set(self.symbols)

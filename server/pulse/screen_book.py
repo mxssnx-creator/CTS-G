@@ -75,6 +75,7 @@ def books(cost: float, configs: Any = None) -> List[Dict[str, Any]]:
         lanes = tuple((int(n), float(gate[0][1])) for n in gate[0][0]) if gate else ()
         out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": trail,
                     "hold": HOLD, "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
+                    "trail_from": 0,  # a screened row names its exit: it holds on the short TP steps too, as screened
                     "after_loss": False, "min": 0, "axis": False, "block": False, "relate": False})
         if lanes:
             out[-1]["last_lanes"] = lanes
@@ -129,11 +130,12 @@ def _pattern(sym: str, b: sc.Bars, source: str, name: str, lane: int, cols: tupl
                 from trend_patterns import trends as read
             else:
                 from research_patterns import research as read
-            # both series on the minutes they share
-            _, mine, theirs = np.intersect1d(b.t, REFERENCE.t, return_indices=True)
-            if len(mine) != len(b) or len(b) < 2:
+            # BTC on the coin's own minutes: the latest one up to each (a minute missing on either side never
+            # silences the family)
+            at = np.searchsorted(REFERENCE.t, b.t, side="right") - 1
+            if len(b) < 2 or not len(REFERENCE) or at[0] < 0 or b.t[-1] - REFERENCE.t[at[-1]] > 5 * 60_000:
                 return np.zeros(len(t), dtype=np.int8)
-            anchor = sc.Bars(*(getattr(REFERENCE, k)[theirs] for k in "tohlcv"))
+            anchor = sc.Bars(b.t, *(getattr(REFERENCE, k)[at] for k in "ohlcv"))
             group = read(b, _bars(b, lane), anchor, lane, int(window))
         else:
             module, fn = PATTERNS[source]

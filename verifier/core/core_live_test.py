@@ -671,6 +671,24 @@ def lane_independence() -> None:
             os.environ.pop("PULSE_DIR") if old is None else os.environ.__setitem__("PULSE_DIR", old)
 
 
+def screen_parity() -> None:
+    """A screened row trades the exit it names on every TP step, and families read against BTC work live."""
+    import screen_book
+    row = ["lib", "ker_n55_t5", 5, 1, 1, 0.8, 1, "od30-30"]
+    check("a screened short step keeps its trailing", screen_book.books(0.001, [row])[0]["trail_from"] == 0)
+    b, btc = synth(4000, 3), synth(4000, 4)
+    gap = sc.Bars(*(np.delete(getattr(btc, k), 1500) for k in ("t", "o", "h", "l", "c", "v")))  # one minute missing
+    old = screen_book.REFERENCE
+    try:
+        screen_book.REFERENCE = gap
+        screen_book._GROUPS.clear()
+        s, _ = screen_book.states("B-USDT", b, "research", "btc-lead:8", 5)
+    finally:
+        screen_book.REFERENCE = old
+        screen_book._GROUPS.clear()
+    check("a BTC-relative family still signals with a minute missing in BTC", np.count_nonzero(s) > 0)
+
+
 def step_exit_and_dynamic_trail() -> None:
     import core_lane
     book = {"lane": 15, "steps": (3,), "ratio": 0, "trail": "", "hold": 240}
@@ -1074,6 +1092,7 @@ if __name__ == "__main__":
     step_exit_and_dynamic_trail()
     connection_and_load()
     lane_independence()
+    screen_parity()
     recovery()
     lane_stacking()
     both_pipelines()
