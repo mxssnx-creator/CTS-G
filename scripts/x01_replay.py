@@ -74,11 +74,38 @@ def replay(
     prefer_pf=False,
     block_step_periods=False,
     block_stress_bps=0.,
+    paper_slots=None,
+    paper_per_step=None,
+    paper_cohort_n=0,
+    paper_step_caps=None,
+    paper_pool=None,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    runner.paper_weight_scale = 1.0
+    if paper_slots is not None:
+        runner.paper_weight_scale = paper_slot_scale(runner.cfg.max_lots, paper_slots)
+        runner.cfg.max_lots = paper_slots
+    if paper_per_step is not None and (type(paper_per_step) is not int or not 1 <= paper_per_step <= runner.cfg.max_lots):
+        raise ValueError("invalid maximum paper lots per TP step")
+    runner.paper_per_step = paper_per_step
+    if type(paper_cohort_n) is not int or not 0 <= paper_cohort_n <= 30:
+        raise ValueError("invalid paper cohort risk window")
+    runner.paper_cohort_n = paper_cohort_n
+    caps = {}
+    for step, count in paper_step_caps or ():
+        if step in caps or step <= 0 or type(count) is not int or not 1 <= count <= runner.cfg.max_lots:
+            raise ValueError("invalid or duplicate paper TP cap")
+        caps[step] = count
+    runner.paper_step_caps = caps
+    runner.paper_pool = None
+    if paper_pool is not None:
+        count, *steps = paper_pool
+        if not steps or len(set(steps)) != len(steps) or min(steps) <= 0 or not 1 <= count <= runner.cfg.max_lots:
+            raise ValueError("invalid paper TP pool")
+        runner.paper_pool = (count, frozenset(steps))
     if not 0 <= block_stress_bps <= 20:
         raise ValueError("invalid Block cost stress")
     if block_step_periods:
@@ -319,6 +346,38 @@ def component_stats(closes):
     )
 
 
+def paper_cohort_scale(settled, step, direction, n):
+    """Scale down only the same TP/side on previously settled paper outcomes."""
+    if not n:
+        return 1.0
+    marker = f"s{step:g}"
+    sample = [(t, net) for t, sid, _, side, net in settled
+              if side == direction and sid.rsplit("|", 2)[-2] == marker]
+    if len(sample) < n:
+        return 1.0
+    start = sorted(sample)[-n][0]
+    net = sum(net - .0005 for t, net in sample if t >= start)
+    return .35 if net < 0 else 1.0
+
+
+def paper_pool_available(active, step, pool):
+    if pool is None or step not in pool[1]:
+        return True
+    return sum(c.set.step in pool[1] for _, c, _, _ in active) < pool[0]
+
+
+def paper_step_available(active, step, limit):
+    """Prevent one fast TP cohort from occupying every independent paper slot."""
+    return limit is None or sum(c.set.step == step for _, c, _, _ in active) < limit
+
+
+def paper_slot_scale(default, slots):
+    """Preserve the configured maximum concurrent notional, paper only."""
+    if type(slots) is not int or not 1 <= default <= slots <= 6:
+        raise ValueError("paper slots must be between the configured limit and six")
+    return default / slots
+
+
 def risk_weight(weight, stop, cost, realized, reserved, outcomes, *, cap=.008, probe=.25, reduction=.5):
     """Paper only. Closed evidence and stop budget known before this entry."""
     risk = stop + cost
@@ -404,6 +463,9 @@ def execute(
             a[1].symbol == s and a[1].dir == c.dir for a in active
         ):
             continue
+        step_limit = getattr(runner, "paper_step_caps", {}).get(c.set.step, getattr(runner, "paper_per_step", None))
+        if not paper_step_available(active, c.set.step, step_limit) or not paper_pool_available(active, c.set.step, getattr(runner, "paper_pool", None)):
+            continue
         book = runner.books[i]
         # Only the preceding complete UTC hour is available at entry.
         state = core_lane.prior_hour(settled, t)
@@ -432,7 +494,8 @@ def execute(
         mult, _ = runner.mult.get(key, (1, 0))
         if mult != 1:
             adjusted[c.set.step] += 1
-        w = min(runner.cfg.block_max_mult, mult * book["weight"])
+        w = min(runner.cfg.block_max_mult, mult * book["weight"]) * getattr(runner, "paper_weight_scale", 1.0)
+        w *= paper_cohort_scale(settled, c.set.step, c.dir, getattr(runner, "paper_cohort_n", 0))
         if hour_risk:
             reserved = sum(open_weight * (other.set.sl + runner.cost)
                            for _, other, open_weight, _ in active)
@@ -568,6 +631,11 @@ if __name__ == "__main__":
     parser.add_argument("--prefer-pf", action="store_true", help="Rank simultaneous candidates by closed PF")
     parser.add_argument("--hour-floors", type=float, nargs=3, metavar=("WEAK", "NEUTRAL", "STRONG"),
                         help="Override completed-hour PF entry floors in paper replay")
+    parser.add_argument("--paper-slots", type=int, help="Increase parallel paper allocations while scaling down each position")
+    parser.add_argument("--paper-per-step", type=int, help="Limit concurrent paper positions of the same TP step")
+    parser.add_argument("--paper-cohort-n", type=int, default=0, help="Shrink paper position sizes on weak recently settled TP/side cohorts")
+    parser.add_argument("--paper-step-cap", type=int, nargs=2, action="append", metavar=("STEP","COUNT"), help="Override the paper allocation cap for one TP step")
+    parser.add_argument("--paper-pool", type=int, nargs="+", help="Shared concurrent cap followed by its TP steps")
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
     parser.add_argument(
@@ -714,6 +782,7 @@ if __name__ == "__main__":
         profile=profile, ten_second=args.ten_second, hour_risk=args.hour_risk,
         hour_floors=args.hour_floors, prefer_pf=args.prefer_pf,
         block_step_periods=args.block_step_periods, block_stress_bps=args.block_stress_bps,
+        paper_slots=args.paper_slots, paper_per_step=args.paper_per_step, paper_cohort_n=args.paper_cohort_n, paper_step_caps=args.paper_step_cap, paper_pool=args.paper_pool,
         overall=args.overall,
         real_n=args.real_core,
         stage_report=stage_report,

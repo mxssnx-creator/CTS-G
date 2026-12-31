@@ -1,0 +1,2496 @@
+[
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-return:10",
+        5,
+        -1,
+        9,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 731,
+        "net": 0.639978,
+        "pf": 1.227,
+        "drawdown": 0.762543,
+        "stress": 1.093
+      },
+      {
+        "n": 676,
+        "net": 0.636656,
+        "pf": 1.245,
+        "drawdown": 0.933459,
+        "stress": 1.111
+      }
+    ],
+    "oct": [
+      {
+        "n": 671,
+        "net": 0.084224,
+        "pf": 1.035,
+        "drawdown": 0.812474,
+        "stress": 0.902
+      },
+      {
+        "n": 610,
+        "net": -0.054137,
+        "pf": 0.976,
+        "drawdown": 0.943912,
+        "stress": 0.846
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-return:10",
+        5,
+        -1,
+        15,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 565,
+        "net": 1.043933,
+        "pf": 1.396,
+        "drawdown": 0.950274,
+        "stress": 1.275
+      },
+      {
+        "n": 526,
+        "net": 0.997617,
+        "pf": 1.454,
+        "drawdown": 0.718024,
+        "stress": 1.321
+      }
+    ],
+    "oct": [
+      {
+        "n": 495,
+        "net": 0.29647,
+        "pf": 1.155,
+        "drawdown": 0.363703,
+        "stress": 1.024
+      },
+      {
+        "n": 427,
+        "net": -0.017708,
+        "pf": 0.991,
+        "drawdown": 0.83534,
+        "stress": 0.883
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-return:10",
+        5,
+        -1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 450,
+        "net": 1.312322,
+        "pf": 1.54,
+        "drawdown": 0.704679,
+        "stress": 1.431
+      },
+      {
+        "n": 411,
+        "net": 0.411079,
+        "pf": 1.161,
+        "drawdown": 1.08851,
+        "stress": 1.078
+      }
+    ],
+    "oct": [
+      {
+        "n": 401,
+        "net": 0.748785,
+        "pf": 1.424,
+        "drawdown": 0.353767,
+        "stress": 1.296
+      },
+      {
+        "n": 410,
+        "net": -0.052006,
+        "pf": 0.978,
+        "drawdown": 1.056092,
+        "stress": 0.895
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-trend:10",
+        5,
+        1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 97,
+        "net": 0.068021,
+        "pf": 1.183,
+        "drawdown": 0.138779,
+        "stress": 1.05
+      },
+      {
+        "n": 131,
+        "net": 0.116431,
+        "pf": 1.251,
+        "drawdown": 0.16024,
+        "stress": 1.105
+      }
+    ],
+    "oct": [
+      {
+        "n": 188,
+        "net": 0.506598,
+        "pf": 1.997,
+        "drawdown": 0.169706,
+        "stress": 1.769
+      },
+      {
+        "n": 124,
+        "net": -0.112799,
+        "pf": 0.827,
+        "drawdown": 0.371788,
+        "stress": 0.745
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-trend:10",
+        10,
+        -1,
+        6,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 65,
+        "net": 0.166047,
+        "pf": 2.096,
+        "drawdown": 0.087431,
+        "stress": 1.837
+      },
+      {
+        "n": 16,
+        "net": 0.009534,
+        "pf": 1.218,
+        "drawdown": 0.041216,
+        "stress": 1.033
+      }
+    ],
+    "oct": [
+      {
+        "n": 46,
+        "net": -0.046462,
+        "pf": 0.74,
+        "drawdown": 0.102955,
+        "stress": 0.636
+      },
+      {
+        "n": 62,
+        "net": -0.082446,
+        "pf": 0.682,
+        "drawdown": 0.167748,
+        "stress": 0.59
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-trend:10",
+        10,
+        -1,
+        15,
+        2,
+        1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 41,
+        "net": 0.053175,
+        "pf": 1.381,
+        "drawdown": 0.062951,
+        "stress": 1.225
+      },
+      {
+        "n": 50,
+        "net": 0.031139,
+        "pf": 1.107,
+        "drawdown": 0.209089,
+        "stress": 1.02
+      }
+    ],
+    "oct": [
+      {
+        "n": 107,
+        "net": -0.147239,
+        "pf": 0.766,
+        "drawdown": 0.29677,
+        "stress": 0.693
+      },
+      {
+        "n": 8,
+        "net": -0.008694,
+        "pf": 0.588,
+        "drawdown": 0.020046,
+        "stress": 0.469
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "cci-trend:20",
+        5,
+        -1,
+        6,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 58,
+        "net": 0.056286,
+        "pf": 1.398,
+        "drawdown": 0.090319,
+        "stress": 1.185
+      },
+      {
+        "n": 32,
+        "net": 0.060611,
+        "pf": 1.772,
+        "drawdown": 0.033154,
+        "stress": 1.541
+      }
+    ],
+    "oct": [
+      {
+        "n": 35,
+        "net": -0.136914,
+        "pf": 0.385,
+        "drawdown": 0.200523,
+        "stress": 0.335
+      },
+      {
+        "n": 50,
+        "net": -0.003663,
+        "pf": 0.978,
+        "drawdown": 0.08012,
+        "stress": 0.837
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-return:10",
+        5,
+        -1,
+        15,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 464,
+        "net": 0.460543,
+        "pf": 1.201,
+        "drawdown": 0.914416,
+        "stress": 1.096
+      },
+      {
+        "n": 453,
+        "net": 0.290231,
+        "pf": 1.139,
+        "drawdown": 0.743805,
+        "stress": 1.029
+      }
+    ],
+    "oct": [
+      {
+        "n": 487,
+        "net": 0.734467,
+        "pf": 1.42,
+        "drawdown": 0.476354,
+        "stress": 1.265
+      },
+      {
+        "n": 403,
+        "net": -0.025393,
+        "pf": 0.984,
+        "drawdown": 0.658287,
+        "stress": 0.864
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-return:10",
+        5,
+        -1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 444,
+        "net": 0.748353,
+        "pf": 1.284,
+        "drawdown": 1.245296,
+        "stress": 1.193
+      },
+      {
+        "n": 396,
+        "net": 0.468372,
+        "pf": 1.216,
+        "drawdown": 0.901783,
+        "stress": 1.12
+      }
+    ],
+    "oct": [
+      {
+        "n": 348,
+        "net": 0.994413,
+        "pf": 1.721,
+        "drawdown": 0.2743,
+        "stress": 1.566
+      },
+      {
+        "n": 338,
+        "net": -0.453036,
+        "pf": 0.771,
+        "drawdown": 0.924292,
+        "stress": 0.701
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-return:10",
+        10,
+        -1,
+        9,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 302,
+        "net": 0.18286,
+        "pf": 1.134,
+        "drawdown": 0.503451,
+        "stress": 1.022
+      },
+      {
+        "n": 294,
+        "net": 0.236219,
+        "pf": 1.198,
+        "drawdown": 0.451876,
+        "stress": 1.071
+      }
+    ],
+    "oct": [
+      {
+        "n": 296,
+        "net": 0.957443,
+        "pf": 2.174,
+        "drawdown": 0.11852,
+        "stress": 1.939
+      },
+      {
+        "n": 314,
+        "net": -0.271661,
+        "pf": 0.816,
+        "drawdown": 0.513915,
+        "stress": 0.724
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-return:20",
+        10,
+        -1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 172,
+        "net": 0.170601,
+        "pf": 1.264,
+        "drawdown": 0.179395,
+        "stress": 1.125
+      },
+      {
+        "n": 106,
+        "net": 0.104624,
+        "pf": 1.293,
+        "drawdown": 0.155222,
+        "stress": 1.138
+      }
+    ],
+    "oct": [
+      {
+        "n": 78,
+        "net": 0.020605,
+        "pf": 1.078,
+        "drawdown": 0.168587,
+        "stress": 0.935
+      },
+      {
+        "n": 155,
+        "net": 0.023261,
+        "pf": 1.04,
+        "drawdown": 0.155727,
+        "stress": 0.912
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-return:20",
+        10,
+        -1,
+        8,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 167,
+        "net": 0.225734,
+        "pf": 1.334,
+        "drawdown": 0.216306,
+        "stress": 1.202
+      },
+      {
+        "n": 106,
+        "net": 0.063434,
+        "pf": 1.147,
+        "drawdown": 0.168827,
+        "stress": 1.023
+      }
+    ],
+    "oct": [
+      {
+        "n": 65,
+        "net": -0.063077,
+        "pf": 0.772,
+        "drawdown": 0.199653,
+        "stress": 0.672
+      },
+      {
+        "n": 146,
+        "net": 0.034999,
+        "pf": 1.056,
+        "drawdown": 0.180189,
+        "stress": 0.943
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "atr-retest:10",
+        5,
+        -1,
+        8,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 231,
+        "net": 0.16209,
+        "pf": 1.161,
+        "drawdown": 0.25516,
+        "stress": 1.044
+      },
+      {
+        "n": 172,
+        "net": 0.130842,
+        "pf": 1.181,
+        "drawdown": 0.237695,
+        "stress": 1.06
+      }
+    ],
+    "oct": [
+      {
+        "n": 225,
+        "net": 0.243864,
+        "pf": 1.306,
+        "drawdown": 0.33501,
+        "stress": 1.156
+      },
+      {
+        "n": 184,
+        "net": -0.090281,
+        "pf": 0.887,
+        "drawdown": 0.28107,
+        "stress": 0.783
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "atr-retest:10",
+        10,
+        -1,
+        6,
+        1.25,
+        1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 60,
+        "net": 0.033894,
+        "pf": 1.204,
+        "drawdown": 0.064692,
+        "stress": 1.022
+      },
+      {
+        "n": 54,
+        "net": 0.043298,
+        "pf": 1.313,
+        "drawdown": 0.052587,
+        "stress": 1.109
+      }
+    ],
+    "oct": [
+      {
+        "n": 34,
+        "net": -0.192828,
+        "pf": 0.142,
+        "drawdown": 0.195602,
+        "stress": 0.116
+      },
+      {
+        "n": 45,
+        "net": -0.021279,
+        "pf": 0.842,
+        "drawdown": 0.096224,
+        "stress": 0.697
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "atr-retest:10",
+        10,
+        -1,
+        7,
+        1.25,
+        1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 65,
+        "net": 0.043018,
+        "pf": 1.206,
+        "drawdown": 0.077692,
+        "stress": 1.048
+      },
+      {
+        "n": 51,
+        "net": 0.035562,
+        "pf": 1.269,
+        "drawdown": 0.04403,
+        "stress": 1.07
+      }
+    ],
+    "oct": [
+      {
+        "n": 19,
+        "net": -0.110275,
+        "pf": 0.243,
+        "drawdown": 0.110275,
+        "stress": 0.216
+      },
+      {
+        "n": 86,
+        "net": 0.012357,
+        "pf": 1.045,
+        "drawdown": 0.120321,
+        "stress": 0.896
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "atr-retest:20",
+        10,
+        -1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 251,
+        "net": 0.476676,
+        "pf": 1.606,
+        "drawdown": 0.159434,
+        "stress": 1.425
+      },
+      {
+        "n": 145,
+        "net": 0.08191,
+        "pf": 1.159,
+        "drawdown": 0.163237,
+        "stress": 1.017
+      }
+    ],
+    "oct": [
+      {
+        "n": 207,
+        "net": 0.244999,
+        "pf": 1.414,
+        "drawdown": 0.277435,
+        "stress": 1.224
+      },
+      {
+        "n": 133,
+        "net": -0.056591,
+        "pf": 0.89,
+        "drawdown": 0.166387,
+        "stress": 0.775
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "atr-retest:20",
+        10,
+        -1,
+        15,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 143,
+        "net": 0.810715,
+        "pf": 2.759,
+        "drawdown": 0.114848,
+        "stress": 2.514
+      },
+      {
+        "n": 111,
+        "net": 0.195363,
+        "pf": 1.447,
+        "drawdown": 0.233127,
+        "stress": 1.306
+      }
+    ],
+    "oct": [
+      {
+        "n": 158,
+        "net": 0.0059,
+        "pf": 1.011,
+        "drawdown": 0.255194,
+        "stress": 0.872
+      },
+      {
+        "n": 104,
+        "net": -0.175296,
+        "pf": 0.669,
+        "drawdown": 0.330704,
+        "stress": 0.594
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        7,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 111,
+        "net": 0.106963,
+        "pf": 1.333,
+        "drawdown": 0.144232,
+        "stress": 1.153
+      },
+      {
+        "n": 43,
+        "net": 0.056124,
+        "pf": 1.502,
+        "drawdown": 0.085,
+        "stress": 1.297
+      }
+    ],
+    "oct": [
+      {
+        "n": 38,
+        "net": -0.160847,
+        "pf": 0.29,
+        "drawdown": 0.166322,
+        "stress": 0.243
+      },
+      {
+        "n": 83,
+        "net": -0.04252,
+        "pf": 0.845,
+        "drawdown": 0.123201,
+        "stress": 0.711
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 96,
+        "net": 0.181231,
+        "pf": 1.577,
+        "drawdown": 0.085147,
+        "stress": 1.405
+      },
+      {
+        "n": 56,
+        "net": 0.080809,
+        "pf": 1.488,
+        "drawdown": 0.081674,
+        "stress": 1.304
+      }
+    ],
+    "oct": [
+      {
+        "n": 46,
+        "net": -0.142038,
+        "pf": 0.477,
+        "drawdown": 0.161108,
+        "stress": 0.421
+      },
+      {
+        "n": 69,
+        "net": -0.013724,
+        "pf": 0.948,
+        "drawdown": 0.080954,
+        "stress": 0.827
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        8,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 99,
+        "net": 0.092982,
+        "pf": 1.286,
+        "drawdown": 0.13986,
+        "stress": 1.128
+      },
+      {
+        "n": 60,
+        "net": 0.101144,
+        "pf": 1.621,
+        "drawdown": 0.095,
+        "stress": 1.418
+      }
+    ],
+    "oct": [
+      {
+        "n": 53,
+        "net": -0.117096,
+        "pf": 0.584,
+        "drawdown": 0.147097,
+        "stress": 0.512
+      },
+      {
+        "n": 74,
+        "net": -0.067984,
+        "pf": 0.754,
+        "drawdown": 0.140736,
+        "stress": 0.642
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        8,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 94,
+        "net": 0.193601,
+        "pf": 1.62,
+        "drawdown": 0.126884,
+        "stress": 1.449
+      },
+      {
+        "n": 53,
+        "net": 0.039323,
+        "pf": 1.194,
+        "drawdown": 0.131625,
+        "stress": 1.06
+      }
+    ],
+    "oct": [
+      {
+        "n": 61,
+        "net": -0.091213,
+        "pf": 0.709,
+        "drawdown": 0.143768,
+        "stress": 0.629
+      },
+      {
+        "n": 50,
+        "net": -0.055095,
+        "pf": 0.717,
+        "drawdown": 0.079391,
+        "stress": 0.615
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        9,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 90,
+        "net": 0.095486,
+        "pf": 1.289,
+        "drawdown": 0.172155,
+        "stress": 1.147
+      },
+      {
+        "n": 62,
+        "net": 0.123716,
+        "pf": 1.7,
+        "drawdown": 0.105,
+        "stress": 1.504
+      }
+    ],
+    "oct": [
+      {
+        "n": 55,
+        "net": -0.159556,
+        "pf": 0.512,
+        "drawdown": 0.188507,
+        "stress": 0.451
+      },
+      {
+        "n": 65,
+        "net": -0.057515,
+        "pf": 0.775,
+        "drawdown": 0.106144,
+        "stress": 0.667
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        9,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 104,
+        "net": 0.337699,
+        "pf": 2.101,
+        "drawdown": 0.104898,
+        "stress": 1.888
+      },
+      {
+        "n": 63,
+        "net": 0.218078,
+        "pf": 2.099,
+        "drawdown": 0.125858,
+        "stress": 1.901
+      }
+    ],
+    "oct": [
+      {
+        "n": 62,
+        "net": -0.101405,
+        "pf": 0.69,
+        "drawdown": 0.164701,
+        "stress": 0.613
+      },
+      {
+        "n": 70,
+        "net": -0.103845,
+        "pf": 0.67,
+        "drawdown": 0.158947,
+        "stress": 0.585
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        15,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 102,
+        "net": 0.188783,
+        "pf": 1.425,
+        "drawdown": 0.239921,
+        "stress": 1.297
+      },
+      {
+        "n": 62,
+        "net": 0.140292,
+        "pf": 1.584,
+        "drawdown": 0.156,
+        "stress": 1.438
+      }
+    ],
+    "oct": [
+      {
+        "n": 52,
+        "net": -0.156826,
+        "pf": 0.531,
+        "drawdown": 0.163043,
+        "stress": 0.474
+      },
+      {
+        "n": 76,
+        "net": 0.063561,
+        "pf": 1.267,
+        "drawdown": 0.058515,
+        "stress": 1.1
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "mfi-slope-return:20",
+        5,
+        -1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 80,
+        "net": 0.314332,
+        "pf": 1.785,
+        "drawdown": 0.248923,
+        "stress": 1.66
+      },
+      {
+        "n": 65,
+        "net": 0.270068,
+        "pf": 2.052,
+        "drawdown": 0.193555,
+        "stress": 1.893
+      }
+    ],
+    "oct": [
+      {
+        "n": 52,
+        "net": -0.221244,
+        "pf": 0.473,
+        "drawdown": 0.239791,
+        "stress": 0.43
+      },
+      {
+        "n": 84,
+        "net": -0.067515,
+        "pf": 0.834,
+        "drawdown": 0.137026,
+        "stress": 0.745
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        6,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 126,
+        "net": 0.159274,
+        "pf": 1.406,
+        "drawdown": 0.15001,
+        "stress": 1.233
+      },
+      {
+        "n": 103,
+        "net": 0.086999,
+        "pf": 1.268,
+        "drawdown": 0.089744,
+        "stress": 1.103
+      }
+    ],
+    "oct": [
+      {
+        "n": 147,
+        "net": 0.136667,
+        "pf": 1.269,
+        "drawdown": 0.163572,
+        "stress": 1.118
+      },
+      {
+        "n": 126,
+        "net": 0.014567,
+        "pf": 1.03,
+        "drawdown": 0.213383,
+        "stress": 0.907
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 124,
+        "net": 0.245556,
+        "pf": 1.604,
+        "drawdown": 0.175868,
+        "stress": 1.432
+      },
+      {
+        "n": 113,
+        "net": 0.100494,
+        "pf": 1.261,
+        "drawdown": 0.145813,
+        "stress": 1.108
+      }
+    ],
+    "oct": [
+      {
+        "n": 140,
+        "net": 0.153557,
+        "pf": 1.296,
+        "drawdown": 0.193462,
+        "stress": 1.153
+      },
+      {
+        "n": 118,
+        "net": -0.0316,
+        "pf": 0.941,
+        "drawdown": 0.238623,
+        "stress": 0.839
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        8,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 118,
+        "net": 0.075287,
+        "pf": 1.162,
+        "drawdown": 0.226525,
+        "stress": 1.034
+      },
+      {
+        "n": 116,
+        "net": 0.241142,
+        "pf": 1.786,
+        "drawdown": 0.115455,
+        "stress": 1.567
+      }
+    ],
+    "oct": [
+      {
+        "n": 138,
+        "net": -0.085924,
+        "pf": 0.881,
+        "drawdown": 0.27432,
+        "stress": 0.794
+      },
+      {
+        "n": 150,
+        "net": 0.139334,
+        "pf": 1.328,
+        "drawdown": 0.118349,
+        "stress": 1.142
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        8,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 128,
+        "net": 0.30735,
+        "pf": 1.688,
+        "drawdown": 0.19727,
+        "stress": 1.522
+      },
+      {
+        "n": 118,
+        "net": 0.167886,
+        "pf": 1.433,
+        "drawdown": 0.116868,
+        "stress": 1.266
+      }
+    ],
+    "oct": [
+      {
+        "n": 138,
+        "net": 0.147863,
+        "pf": 1.26,
+        "drawdown": 0.216605,
+        "stress": 1.132
+      },
+      {
+        "n": 123,
+        "net": -0.05659,
+        "pf": 0.904,
+        "drawdown": 0.280405,
+        "stress": 0.811
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        9,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 115,
+        "net": 0.20295,
+        "pf": 1.516,
+        "drawdown": 0.159085,
+        "stress": 1.355
+      },
+      {
+        "n": 119,
+        "net": 0.169053,
+        "pf": 1.457,
+        "drawdown": 0.139146,
+        "stress": 1.281
+      }
+    ],
+    "oct": [
+      {
+        "n": 140,
+        "net": -0.097143,
+        "pf": 0.882,
+        "drawdown": 0.362352,
+        "stress": 0.804
+      },
+      {
+        "n": 143,
+        "net": 0.085022,
+        "pf": 1.176,
+        "drawdown": 0.133735,
+        "stress": 1.026
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        9,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 122,
+        "net": 0.341937,
+        "pf": 1.753,
+        "drawdown": 0.218611,
+        "stress": 1.594
+      },
+      {
+        "n": 111,
+        "net": 0.132964,
+        "pf": 1.321,
+        "drawdown": 0.157855,
+        "stress": 1.178
+      }
+    ],
+    "oct": [
+      {
+        "n": 138,
+        "net": 0.243798,
+        "pf": 1.429,
+        "drawdown": 0.230908,
+        "stress": 1.293
+      },
+      {
+        "n": 117,
+        "net": -0.12278,
+        "pf": 0.809,
+        "drawdown": 0.400974,
+        "stress": 0.732
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "vwap-reclaim:20",
+        5,
+        -1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 107,
+        "net": 0.307176,
+        "pf": 1.524,
+        "drawdown": 0.345053,
+        "stress": 1.419
+      },
+      {
+        "n": 133,
+        "net": 0.103461,
+        "pf": 1.152,
+        "drawdown": 0.39375,
+        "stress": 1.052
+      }
+    ],
+    "oct": [
+      {
+        "n": 118,
+        "net": 0.006627,
+        "pf": 1.008,
+        "drawdown": 0.350825,
+        "stress": 0.936
+      },
+      {
+        "n": 64,
+        "net": 0.015243,
+        "pf": 1.034,
+        "drawdown": 0.332584,
+        "stress": 0.964
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:10",
+        5,
+        1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 227,
+        "net": 0.82888,
+        "pf": 1.693,
+        "drawdown": 0.365848,
+        "stress": 1.578
+      },
+      {
+        "n": 148,
+        "net": 0.086478,
+        "pf": 1.089,
+        "drawdown": 0.432434,
+        "stress": 1.012
+      }
+    ],
+    "oct": [
+      {
+        "n": 224,
+        "net": 0.389402,
+        "pf": 1.378,
+        "drawdown": 0.297968,
+        "stress": 1.257
+      },
+      {
+        "n": 65,
+        "net": -0.436419,
+        "pf": 0.413,
+        "drawdown": 0.679904,
+        "stress": 0.388
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:10",
+        10,
+        1,
+        8,
+        2,
+        1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 123,
+        "net": 0.193668,
+        "pf": 1.476,
+        "drawdown": 0.135064,
+        "stress": 1.309
+      },
+      {
+        "n": 148,
+        "net": 0.157082,
+        "pf": 1.294,
+        "drawdown": 0.283276,
+        "stress": 1.148
+      }
+    ],
+    "oct": [
+      {
+        "n": 70,
+        "net": -0.110947,
+        "pf": 0.585,
+        "drawdown": 0.134212,
+        "stress": 0.491
+      },
+      {
+        "n": 84,
+        "net": -0.237006,
+        "pf": 0.448,
+        "drawdown": 0.315418,
+        "stress": 0.386
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:10",
+        10,
+        1,
+        9,
+        2,
+        1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 111,
+        "net": 0.233649,
+        "pf": 1.634,
+        "drawdown": 0.137012,
+        "stress": 1.459
+      },
+      {
+        "n": 139,
+        "net": 0.10949,
+        "pf": 1.199,
+        "drawdown": 0.294388,
+        "stress": 1.069
+      }
+    ],
+    "oct": [
+      {
+        "n": 61,
+        "net": -0.085695,
+        "pf": 0.612,
+        "drawdown": 0.098508,
+        "stress": 0.514
+      },
+      {
+        "n": 85,
+        "net": -0.138513,
+        "pf": 0.635,
+        "drawdown": 0.226992,
+        "stress": 0.552
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:10",
+        10,
+        -1,
+        15,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 126,
+        "net": 0.290003,
+        "pf": 1.457,
+        "drawdown": 0.385924,
+        "stress": 1.345
+      },
+      {
+        "n": 163,
+        "net": 0.369944,
+        "pf": 1.424,
+        "drawdown": 0.507747,
+        "stress": 1.32
+      }
+    ],
+    "oct": [
+      {
+        "n": 154,
+        "net": 0.284006,
+        "pf": 1.323,
+        "drawdown": 0.266187,
+        "stress": 1.227
+      },
+      {
+        "n": 120,
+        "net": -0.200962,
+        "pf": 0.741,
+        "drawdown": 0.320323,
+        "stress": 0.678
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        5,
+        1,
+        6,
+        2,
+        1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 85,
+        "net": 0.080741,
+        "pf": 1.313,
+        "drawdown": 0.151952,
+        "stress": 1.141
+      },
+      {
+        "n": 139,
+        "net": 0.093151,
+        "pf": 1.197,
+        "drawdown": 0.185986,
+        "stress": 1.048
+      }
+    ],
+    "oct": [
+      {
+        "n": 97,
+        "net": -0.281238,
+        "pf": 0.478,
+        "drawdown": 0.30252,
+        "stress": 0.414
+      },
+      {
+        "n": 52,
+        "net": -0.052776,
+        "pf": 0.697,
+        "drawdown": 0.118339,
+        "stress": 0.576
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        5,
+        1,
+        7,
+        2,
+        1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 93,
+        "net": 0.05029,
+        "pf": 1.144,
+        "drawdown": 0.18208,
+        "stress": 1.01
+      },
+      {
+        "n": 146,
+        "net": 0.256637,
+        "pf": 1.634,
+        "drawdown": 0.177153,
+        "stress": 1.435
+      }
+    ],
+    "oct": [
+      {
+        "n": 87,
+        "net": -0.235544,
+        "pf": 0.505,
+        "drawdown": 0.248203,
+        "stress": 0.438
+      },
+      {
+        "n": 46,
+        "net": -0.032279,
+        "pf": 0.793,
+        "drawdown": 0.13047,
+        "stress": 0.667
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        5,
+        -1,
+        7,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 117,
+        "net": 0.192676,
+        "pf": 1.518,
+        "drawdown": 0.15627,
+        "stress": 1.344
+      },
+      {
+        "n": 101,
+        "net": 0.069265,
+        "pf": 1.186,
+        "drawdown": 0.165,
+        "stress": 1.048
+      }
+    ],
+    "oct": [
+      {
+        "n": 167,
+        "net": 0.256615,
+        "pf": 1.397,
+        "drawdown": 0.125577,
+        "stress": 1.254
+      },
+      {
+        "n": 85,
+        "net": -0.021751,
+        "pf": 0.942,
+        "drawdown": 0.188208,
+        "stress": 0.839
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        5,
+        -1,
+        9,
+        1.25,
+        -1,
+        "runner"
+      ],
+      "hold": 180,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 104,
+        "net": 0.238187,
+        "pf": 1.678,
+        "drawdown": 0.215693,
+        "stress": 1.507
+      },
+      {
+        "n": 84,
+        "net": 0.102108,
+        "pf": 1.277,
+        "drawdown": 0.1755,
+        "stress": 1.157
+      }
+    ],
+    "oct": [
+      {
+        "n": 133,
+        "net": 0.190343,
+        "pf": 1.296,
+        "drawdown": 0.1349,
+        "stress": 1.184
+      },
+      {
+        "n": 122,
+        "net": 0.149093,
+        "pf": 1.334,
+        "drawdown": 0.165485,
+        "stress": 1.187
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        10,
+        1,
+        8,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 78,
+        "net": 0.10177,
+        "pf": 1.353,
+        "drawdown": 0.152,
+        "stress": 1.21
+      },
+      {
+        "n": 64,
+        "net": 0.042938,
+        "pf": 1.202,
+        "drawdown": 0.066222,
+        "stress": 1.05
+      }
+    ],
+    "oct": [
+      {
+        "n": 71,
+        "net": -0.043173,
+        "pf": 0.853,
+        "drawdown": 0.254193,
+        "stress": 0.747
+      },
+      {
+        "n": 36,
+        "net": -0.053175,
+        "pf": 0.522,
+        "drawdown": 0.09156,
+        "stress": 0.408
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        10,
+        1,
+        15,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "General",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 82,
+        "net": 0.282973,
+        "pf": 2.148,
+        "drawdown": 0.110454,
+        "stress": 1.934
+      },
+      {
+        "n": 50,
+        "net": 0.106885,
+        "pf": 1.469,
+        "drawdown": 0.094364,
+        "stress": 1.346
+      }
+    ],
+    "oct": [
+      {
+        "n": 72,
+        "net": 0.035302,
+        "pf": 1.11,
+        "drawdown": 0.178842,
+        "stress": 0.998
+      },
+      {
+        "n": 9,
+        "net": -0.072175,
+        "pf": 0.009,
+        "drawdown": 0.072175,
+        "stress": 0.002
+      }
+    ]
+  },
+  {
+    "row": {
+      "config": [
+        "oscillator",
+        "efficiency-pull:20",
+        10,
+        -1,
+        7,
+        2,
+        -1,
+        "only"
+      ],
+      "hold": 120,
+      "trail_from": 1,
+      "weight": 0.5,
+      "subtype": "Reverse",
+      "stageFit": {
+        "endN": 10,
+        "additionalEndN": [
+          20,
+          30
+        ],
+        "minPf": 1.1
+      }
+    },
+    "nov": [
+      {
+        "n": 31,
+        "net": 0.052143,
+        "pf": 1.836,
+        "drawdown": 0.037443,
+        "stress": 1.539
+      },
+      {
+        "n": 57,
+        "net": 0.036839,
+        "pf": 1.184,
+        "drawdown": 0.108242,
+        "stress": 1.04
+      }
+    ],
+    "oct": [
+      {
+        "n": 32,
+        "net": -0.006653,
+        "pf": 0.962,
+        "drawdown": 0.06405,
+        "stress": 0.875
+      },
+      {
+        "n": 49,
+        "net": 0.05738,
+        "pf": 1.486,
+        "drawdown": 0.047721,
+        "stress": 1.263
+      }
+    ]
+  }
+]

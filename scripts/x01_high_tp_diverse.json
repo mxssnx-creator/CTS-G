@@ -1,0 +1,638 @@
+[
+  {
+    "config": [
+      "regime",
+      "channel-failure:16",
+      15,
+      -1,
+      12,
+      1.9230769230769231,
+      -1,
+      "runner"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 25,
+      "minPf": 1.0
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "regime",
+      "channel-failure:16",
+      15,
+      -1,
+      55,
+      0.44642857142857145,
+      -1,
+      "runner"
+    ],
+    "weight": 0.5,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.1
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "regime",
+      "shock-retreat:8",
+      5,
+      -1,
+      55,
+      0.44642857142857145,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.1
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "regime",
+      "shock-retreat:16",
+      10,
+      -1,
+      4,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.1
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:16",
+      10,
+      -1,
+      5,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 0.5,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 20,
+      "minPf": 1.0
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:20",
+      10,
+      -1,
+      4,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.0
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      3,
+      4,
+      1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 10,
+      "minPf": 1.0
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:16",
+      10,
+      -1,
+      8,
+      2,
+      -1,
+      "runner"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 10,
+      "minPf": 1.0
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:20",
+      5,
+      -1,
+      4,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 0.5,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.0
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:24",
+      5,
+      -1,
+      4,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 10,
+      "minPf": 1.2
+    },
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:16",
+      5,
+      -1,
+      5,
+      4,
+      -1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 20,
+      "minPf": 1.0
+    },
+    "hold": 60,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:24",
+      5,
+      -1,
+      2,
+      2.5,
+      -1,
+      "scalp"
+    ],
+    "weight": 0.5,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 25,
+      "minPf": 1.0
+    },
+    "hold": 60,
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      3,
+      4,
+      1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 20,
+      "minPf": 1.0
+    },
+    "hold": 60,
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      8,
+      4,
+      1,
+      "only"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.0
+    },
+    "hold": 60,
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      8,
+      2,
+      1,
+      "runner"
+    ],
+    "weight": 1,
+    "trail_from": 1,
+    "stageFit": {
+      "endN": 5,
+      "minPf": 1.0
+    },
+    "hold": 60,
+    "subtype": "Top",
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:24",
+      5,
+      -1,
+      1,
+      0,
+      -1,
+      "scalp"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "stopBps": 80,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 20,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.25
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      2,
+      0,
+      1,
+      "only"
+    ],
+    "stopBps": 80,
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:20",
+      5,
+      -1,
+      4,
+      0,
+      -1,
+      "only"
+    ],
+    "stopBps": 80,
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": false
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      6,
+      2,
+      -1,
+      "extend"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": false,
+    "subtype": "Reverse",
+    "enabled": true
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      7,
+      3,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": false,
+    "subtype": "Reverse",
+    "enabled": true
+  },
+  {
+    "config": [
+      "rotation",
+      "stoch-reset:10",
+      10,
+      -1,
+      7,
+      2,
+      -1,
+      "extend"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 0.5,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "rankExits": false,
+    "subtype": "Reverse",
+    "enabled": true
+  },
+  {
+    "config": [
+      "oscillator",
+      "mfi-return:10",
+      5,
+      -1,
+      15,
+      2,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "mfi-return:10",
+      10,
+      -1,
+      9,
+      1.25,
+      -1,
+      "runner"
+    ],
+    "hold": 180,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "atr-retest:20",
+      10,
+      -1,
+      7,
+      1.25,
+      -1,
+      "runner"
+    ],
+    "hold": 180,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "vwap-reclaim:20",
+      5,
+      -1,
+      6,
+      1.25,
+      -1,
+      "runner"
+    ],
+    "hold": 180,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "efficiency-pull:20",
+      5,
+      -1,
+      7,
+      1.25,
+      -1,
+      "runner"
+    ],
+    "hold": 180,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "efficiency-pull:20",
+      5,
+      -1,
+      9,
+      1.25,
+      -1,
+      "runner"
+    ],
+    "hold": 180,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  },
+  {
+    "config": [
+      "oscillator",
+      "efficiency-pull:20",
+      10,
+      -1,
+      7,
+      2,
+      -1,
+      "only"
+    ],
+    "hold": 120,
+    "trail_from": 1,
+    "weight": 0.5,
+    "subtype": "Reverse",
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        20,
+        30
+      ],
+      "minPf": 1.1
+    },
+    "enabled": true,
+    "rankExits": false
+  }
+]

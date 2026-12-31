@@ -9,8 +9,10 @@ from pathlib import Path
 from x01_replay import component_stats, signed_lanes
 
 
-def audit(orders, require_paths=True):
+def audit(orders, require_paths=True, max_open_limit=2):
     """Validate actual economic entries and distinguish them from overlapping path support."""
+    if type(max_open_limit) is not int or not 1 <= max_open_limit <= 6:
+        raise ValueError("invalid paper allocation limit")
     live = []
     seen = set()
     path_votes = Counter()
@@ -29,9 +31,9 @@ def audit(orders, require_paths=True):
         seen.add(key)
         previous = t
         live = [x for x in live if x[0] is None or x[0] > t]
-        if len(live) >= 2 or any(x[1:] == (row["symbol"], direction) for x in live):
+        if len(live) >= max_open_limit or any(x[1:] == (row["symbol"], direction) for x in live):
             raise ValueError("simultaneous order limit exceeded")
-        if not 0 < row["weight"] <= 2 or (row["exit"] is None) != (row["net"] is None):
+        if not 0 < row["weight"] <= min(2, 4/max_open_limit) or (row["exit"] is None) != (row["net"] is None):
             raise ValueError("invalid weight or outcome")
         if row["exit"] is not None and row["exit"] <= t:
             raise ValueError("close before entry")
@@ -176,9 +178,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--unstaged", action="store_true")
+    parser.add_argument("--max-open", type=int, default=2)
     args = parser.parse_args()
     results = {
-        mode: audit(rows, not args.unstaged)
+        mode: audit(rows, not args.unstaged, 2 if mode == "baseline" else args.max_open)
         for mode, rows in json.loads(args.report.read_text()).items()
     }
     if "baseline" in results and "configured" in results:
