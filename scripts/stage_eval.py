@@ -67,24 +67,43 @@ def replay_bar_seconds() -> int:
     return seconds
 
 
-def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
-    bar_seconds = replay_bar_seconds()
+def replay_candle_files(data_dir: str, n_symbols: int, bar_seconds: int):
     capture = os.path.join(data_dir, "capture.json")
+    manifest = {}
     if os.path.isfile(capture):
         with open(capture) as stream:
-            declared = json.load(stream).get("barSeconds")
+            manifest = json.load(stream)
+        declared = manifest.get("barSeconds")
         if declared is not None and declared != bar_seconds:
             raise ValueError(f"Capture uses {declared}-second candles; run with --bar-seconds {declared}")
-    names = sorted(f[:-5] for f in os.listdir(data_dir) if f.endswith("-USDT.json"))[:n_symbols]
+    verified = manifest.get("files") if bar_seconds == 10 else None
+    if verified is not None and not isinstance(verified, dict):
+        raise ValueError("The capture's files field must record candle filenames and hashes")
+    files = verified if verified is not None else os.listdir(data_dir)
+    chosen = sorted(f for f in files if f == os.path.basename(f) and f.endswith("-USDT.json"))[:n_symbols]
+    return chosen, manifest, verified
+
+
+def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
+    bar_seconds = replay_bar_seconds()
+    chosen, manifest, verified = replay_candle_files(data_dir, n_symbols, bar_seconds)
+    names = [name[:-5] for name in chosen]
     bars, times = {}, {}
-    for s in names:
-        rows = json.load(open(os.path.join(data_dir, s + ".json")))
+    for s, filename in zip(names, chosen):
+        with open(os.path.join(data_dir, filename), "rb") as stream:
+            body = stream.read()
+        if verified is not None and hashlib.sha256(body).hexdigest() != verified[filename]:
+            raise ValueError(f"{s}: the replay candle hash does not match the capture manifest")
+        rows = json.loads(body)
         rows.sort(key=lambda r: r[0])
         times[s] = [int(r[0]) // 1000 for r in rows]
         bars[s] = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
         if bar_seconds == 10:
             if not rows or any(r[0] % 10000 for r in rows) or any(b - a != 10 for a, b in zip(times[s], times[s][1:])):
                 raise ValueError(f"{s}: the 10-second replay needs contiguous 10-second candles")
+            if (times[s][0] != manifest.get("start", times[s][0])
+                    or times[s][-1] + 10 != manifest.get("end", times[s][-1] + 10)):
+                raise ValueError(f"{s}: the replay candles do not span the capture window")
             if any(not (0 < low <= min(op, close) <= max(op, close) <= high and vol >= 0)
                    or not all(map(math.isfinite, (op, high, low, close, vol))) for op, high, low, close, vol in bars[s]):
                 raise ValueError(f"{s}: invalid 10-second OHLCV")

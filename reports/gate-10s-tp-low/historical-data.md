@@ -2,6 +2,8 @@
 
 **Use Gate.io's native archive for same-venue history.** Its public bucket lists USDT perpetual 10-second candle directories from November 2019 through December 2026. November uses monthly files. December 29 is available as a daily file. The REST endpoint supplies the most recent 10,000 ten-second candles, about 27 hours and 47 minutes. [Gate archive index](https://gateio-public-data.s3.amazonaws.com/?prefix=futures_usdt%2Fcandlesticks_10s%2F&delimiter=%2F&max-keys=100) · [November BTC file](https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202611/BTC_USDT-202611.csv.gz) · [Gate API reference](https://github.com/gateio/gateapi-python/blob/master/docs/FuturesApi.md#list_futures_candlesticks)
 
+**Gate's public raw futures trades resolve older archive gaps.** The September and October 2026 raw files verified 5,318 empty intervals across two 20-day captures and increased coverage to all 15 audited symbols in both. The importer supports this reconciliation with `--source gate-repair`. [Raw-trade coverage and reproduction](../gate-trade-archive-10s/README.md)
+
 | Source | Best use | Verified evidence |
 | --- | --- | --- |
 | Gate.io native candle archive | Same-venue historical replay | BTC and NEAR each supplied 172,800 usable buckets for November 1–20 UTC after reconciliation |

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Audit Gate candle archives or build CTS replay candles from Binance USD-M trades."""
+"""Audit Gate candle archives and rebuild verified candles from public futures trades."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from functools import partial
 import gzip
 import hashlib
@@ -82,29 +83,33 @@ def gate_rows(cache, contract, start, end, frame):
     return rows, sources
 
 
-def agrees_with_minute(bars, minute):
+def agrees_with_minute(bars, minute, *, raw_trades=False):
     if minute is None:
         return False
     if not bars:
         return minute[5] == 0 and minute[1] == minute[2] == minute[3] == minute[4]
-    open_price, high, low, close, volume = (
+    open_price, high, low, close = (
         bars[0][1], max(c[2] for c in bars), min(c[3] for c in bars), bars[-1][4],
-        math.fsum(c[5] for c in bars),
     )
-    return (open_price, high, low, close, volume) == tuple(minute[1:])
+    if (open_price, high, low, close) != tuple(minute[1:5]):
+        return False
+    if raw_trades:
+        return gate_volume_agrees(sum(row[5] for row in bars), minute[5])
+    return math.fsum(c[5] for c in bars) == minute[5]
 
 
-def read_gate(cache, symbol, start, end):
-    contract = symbol.replace("-", "_")
-    rows, sources = gate_rows(cache, contract, start, end, "10s")
-    if len(rows) == (epoch(end) - epoch(start)) // INTERVAL:
-        return rows, sources, 0
-    minutes, checks = gate_rows(cache, contract, start, end, "1m")
+def gate_volume_agrees(raw, native):
+    # Gate's archived candle volumes may store whole contracts whereas raw
+    # trade sizes retain the fractional contracts. Truncation is per bucket.
+    return float(raw) == native or (native % 1 == 0 and math.floor(raw) == native)
+
+
+def fill_gate_empty(rows, minutes, start, end, verified=()):
     filled, previous = 0, None
     for minute in range(epoch(start), epoch(end), 60):
         clocks = range(minute, minute + 60, INTERVAL)
         bars = [rows[at] for at in clocks if at in rows]
-        confirmed = len(bars) < 6 and agrees_with_minute(bars, minutes.get(minute))
+        confirmed = len(bars) < 6 and (minute in verified or agrees_with_minute(bars, minutes.get(minute)))
         for at in clocks:
             if at in rows:
                 previous = rows[at][4]
@@ -113,6 +118,100 @@ def read_gate(cache, symbol, start, end):
                 filled += 1
             else:
                 previous = None
+    return filled
+
+
+def gate_trade_buckets(path, wanted):
+    """Build traded buckets in selected UTC minutes from Gate's signed trade sizes."""
+    bars, previous, rejected, empty = {}, {}, set(), set()
+    last_minute, last_values = None, None
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
+        for line in stream:
+            stamp, _, values = line.partition(",")
+            seconds = int(stamp.partition(".")[0])
+            minute = seconds - seconds % 60
+            if last_minute is not None and minute - last_minute > 60:
+                skipped = wanted.intersection(range(last_minute + 60, minute, 60))
+                if skipped and int(values.partition(",")[0]) == int(last_values.partition(",")[0]) + 1:
+                    empty.update(skipped)
+            last_minute, last_values = minute, values
+            if minute not in wanted or minute in rejected:
+                continue
+            trade_id, price, size = values.split(",")
+            trade_id, price, size = int(trade_id), float(price), abs(Decimal(size))
+            when = float(stamp)
+            last = previous.get(minute)
+            if (not all(map(math.isfinite, (when, price))) or price <= 0 or not size.is_finite() or size <= 0
+                    or (last is not None and (trade_id != last[0] + 1 or when < last[1]))):
+                rejected.add(minute)
+                continue
+            previous[minute] = (trade_id, when)
+            at = seconds - seconds % INTERVAL
+            row = bars.get(at)
+            if row is None:
+                bars[at] = [at * 1000, price, price, price, price, size]
+            else:
+                row[2:6] = [max(row[2], price), min(row[3], price), price, row[5] + size]
+    return bars, rejected, empty.difference(previous, rejected)
+
+
+def recover_gate_trades(cache, contract, rows, minutes, start, end):
+    """Restore missing traded buckets only when raw trades match both candle archives."""
+    cache = cache / "gate-trades"
+    cache.mkdir(parents=True, exist_ok=True)
+    needed = {}
+    for minute in range(epoch(start), epoch(end), 60):
+        clocks = range(minute, minute + 60, INTERVAL)
+        native = [rows[at] for at in clocks if at in rows]
+        if len(native) < 6 and not agrees_with_minute(native, minutes.get(minute)):
+            month = datetime.fromtimestamp(minute, timezone.utc).strftime("%Y%m")
+            needed.setdefault(month, set()).add(minute)
+    sources, verified = [], set()
+    for month, wanted in needed.items():
+        try:
+            path, source = archive(cache, f"{GATE}/trades/{month}/{contract}-{month}.csv.gz")
+        except HTTPError as exc:
+            if exc.code != 404:
+                raise
+            continue
+        bars, rejected, empty = gate_trade_buckets(path, wanted)
+        recovered = 0
+        for minute in sorted(wanted - rejected):
+            clocks = range(minute, minute + 60, INTERVAL)
+            traded = [bars[at] for at in clocks if at in bars]
+            candle = minutes.get(minute)
+            if candle is None:
+                if minute in empty and not any(at in rows for at in clocks):
+                    verified.add(minute)
+                continue
+            if not agrees_with_minute(traded, candle, raw_trades=True):
+                continue
+            if any(at not in bars or rows[at][:5] != bars[at][:5]
+                   or not gate_volume_agrees(bars[at][5], rows[at][5]) for at in clocks if at in rows):
+                continue
+            verified.add(minute)
+            for bar in traded:
+                at = bar[0] // 1000
+                if at not in rows:
+                    rows[at] = [*bar[:5], float(bar[5])]
+                    recovered += 1
+        sources.append({**source, "recoveredTradedCandles": recovered,
+                        "verifiedMinutes": len(verified & wanted),
+                        "minutesWithInvalidSequence": len(rejected)})
+    return sources, verified
+
+
+def read_gate(cache, symbol, start, end, *, repair_from_trades=False):
+    contract = symbol.replace("-", "_")
+    rows, sources = gate_rows(cache, contract, start, end, "10s")
+    if len(rows) == (epoch(end) - epoch(start)) // INTERVAL:
+        return rows, sources, 0
+    minutes, checks = gate_rows(cache, contract, start, end, "1m")
+    verified = ()
+    if repair_from_trades:
+        raw_sources, verified = recover_gate_trades(cache, contract, rows, minutes, start, end)
+        checks += raw_sources
+    filled = fill_gate_empty(rows, minutes, start, end, verified)
     return rows, sources + checks, filled
 
 
@@ -169,7 +268,8 @@ def read_binance(cache, symbol, start, end, *, aggregate=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    sources = {"gate": (GATE, read_gate), "binance": (f"{BINANCE}/trades", read_binance),
+    sources = {"gate": (GATE, read_gate), "gate-repair": (GATE, partial(read_gate, repair_from_trades=True)),
+               "binance": (f"{BINANCE}/trades", read_binance),
                "binance-agg": (f"{BINANCE}/aggTrades", partial(read_binance, aggregate=True))}
     parser.add_argument("--source", choices=sources, required=True)
     parser.add_argument("--start", type=date.fromisoformat, required=True)

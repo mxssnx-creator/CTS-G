@@ -3,6 +3,8 @@
 from dataclasses import asdict
 from collections import OrderedDict
 from datetime import date
+import gzip
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -384,6 +386,62 @@ class StageGridTest(unittest.TestCase):
                     self.assertEqual(got[t + 10], [(t + 10) * 1000, 101, 101, 101, 101, 0.0])
                 else:
                     self.assertNotIn(t + 10, got)
+
+    def test_gate_trade_repair_checks_fractional_sizes_prices_and_empty_bounds(self):
+        from fetch_10s_archive import epoch, read_gate
+
+        day, end = date(2026, 10, 1), date(2026, 10, 2)
+        t = epoch(day)
+        minute = {t: [t * 1000, 100, 103, 100, 103, 7]}
+        native = {t: [t * 1000, 100, 100, 100, 100, 2],
+                  t + 20: [(t + 20) * 1000, 103, 103, 103, 103, 4]}
+        for case in ("match", "changed-price", "missing-id", "unbounded-empty"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                archive = root / "trades.csv.gz"
+                middle_id = 14 if case == "missing-id" else 11
+                after_gap_id = 15 if case == "unbounded-empty" else 13
+                records = [f"{t}.99,10,100,-2.4", f"{t + 10}.01,{middle_id},102,0.8",
+                           f"{t + 20},12,103,4.2", f"{t + 120},{after_gap_id},103,-2.5"]
+                archive.write_bytes(gzip.compress(("\n".join(records) + "\n").encode()))
+                candle_rows = dict(native)
+                if case == "changed-price":
+                    candle_rows[t + 20] = [(t + 20) * 1000, 102, 103, 102, 103, 4]
+                with patch("fetch_10s_archive.gate_rows", side_effect=[(candle_rows, []), (minute, [])]), \
+                        patch("fetch_10s_archive.archive", return_value=(archive, {"url": "sample"})):
+                    got, sources, confirmed = read_gate(root, "BTC-USDT", day, end, repair_from_trades=True)
+                verified_trade = case in ("match", "unbounded-empty")
+                self.assertEqual(sources[0]["recoveredTradedCandles"], int(verified_trade))
+                if verified_trade:
+                    self.assertEqual(got[t + 10], [(t + 10) * 1000, 102, 102, 102, 102, .8])
+                else:
+                    self.assertNotIn(t + 10, got)
+                if case == "match":
+                    self.assertEqual(got[t + 60], [(t + 60) * 1000, 103, 103, 103, 103, 0.0])
+                    self.assertEqual(confirmed, 9)
+                else:
+                    self.assertNotIn(t + 60, got)
+
+    def test_subminute_capture_excludes_stale_symbol_and_checks_hash_and_window(self):
+        from stage_eval import load_bars
+
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, {"CTS_REPLAY_BAR_SECONDS": "10"}):
+            root = Path(work)
+            valid = b"[[10000, 100, 101, 100, 101, 2]]"
+            for name in ("ADA-USDT.json", "BTC-USDT.json"):
+                (root / name).write_bytes(valid)
+            manifest = {"barSeconds": 10, "start": 10, "end": 20,
+                        "files": {"BTC-USDT.json": hashlib.sha256(valid).hexdigest()}}
+            capture = root / "capture.json"
+            capture.write_text(json.dumps(manifest))
+            self.assertEqual(load_bars(work, 2)[0], ["BTC-USDT"])
+            capture.write_text(json.dumps({**manifest, "end": 30}))
+            with self.assertRaisesRegex(ValueError, "capture window"):
+                load_bars(work, 2)
+            capture.write_text(json.dumps(manifest))
+            (root / "BTC-USDT.json").write_bytes(valid + b"\n")
+            with self.assertRaisesRegex(ValueError, "candle hash"):
+                load_bars(work, 2)
 
     def test_base_floor_cap_reaches_only_the_listed_steps(self):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}

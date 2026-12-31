@@ -463,7 +463,8 @@ def main() -> int:
     print('Loading replay configuration', flush=True)
     book = sg.make_book()
     # hold Auto is modelled: stage_eval.build_hold_auto takes each Set's tape from the engine's own lane with the hold chosen from earlier orders
-    names = sorted(f[:-5] for f in os.listdir(a.data) if f.endswith("-USDT.json"))[:a.symbols]
+    files, _, _ = sg.replay_candle_files(a.data, a.symbols, bar_seconds)
+    names = [name[:-5] for name in files]
     if not names:
         print("No market data found")
         return 2
@@ -944,7 +945,9 @@ def main() -> int:
     if a.out:
         verdict_rules = {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}
         key = json.dumps([manifest, verdict_rules, replay_cache.file_sha(__file__)], sort_keys=True, default=str)
-        verdict_checkpoint = f"{a.out}.verdicts-{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+        # End and Pause/Next run after the stage verdict. Reuse matching
+        # checkpoints across outputs built from the same trusted local tape.
+        verdict_checkpoint = f"{a.cache}.verdicts-{hashlib.sha256(key.encode()).hexdigest()[:16]}"
     max_open = max(0, int(overlay.get("maxOpen") or 0)) if book.stage_grid and book.exec_all_sets else 0
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
                       axis_pick=axis_pick, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
@@ -1103,6 +1106,9 @@ def main() -> int:
            "exits": dict(collections.Counter(r["reason"] for r in trades)),
            "trades": [{"t_in": r["t_in"], "t_out": r["t"], "symbol": r["symbol"], "set": r["set"], "pack": r["pack"],
                        "kind": r["kind"], "reason": r["reason"], "net_pct": round(100 * r["net"], 4), "lane": r.get("lane", ""),
+                       "entry_price": r["tr"]["entry_px"], "exit_price": r["tr"]["exit_px"],
+                       "gross_pct": 100 * r["tr"]["pnl_pct"],
+                       "modeled_cost_pct": 100 * (r["tr"]["pnl_pct"] - r["net"]),
                        "exec_lane_id": r.get("execLaneId") or None, "ends": list(r.get("ends") or ()),
                        "step": by_id[r["set"]].step, "sl_ratio": by_id[r["set"]].sl_ratio, "trail": by_id[r["set"]].trail_key,
                        "step_bucket": book.step_bucket(by_id[r["set"]]), "tf": by_id[r["set"]].tf,

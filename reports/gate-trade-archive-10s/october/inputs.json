@@ -1,0 +1,329 @@
+{
+  "source": "https://gateio-public-data.s3.amazonaws.com/futures_usdt",
+  "barSeconds": 10,
+  "start": 1790812800,
+  "end": 1792540800,
+  "symbols": {
+    "AAVE-USDT": {
+      "observedCandles": 172211,
+      "zeroTradeCandles": 589,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/AAVE_USDT-202610.csv.gz",
+          "sha256": "6ed2c82d3ec4b5f6e66aa31b8a8a4215b20b4b70de9420581027f69178cc964b"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/AAVE_USDT-202610.csv.gz",
+          "sha256": "0ab7f32d3e8f879b57bc65b3671b9942a8a207001a577abb4d13504088994a82"
+        }
+      ]
+    },
+    "ADA-USDT": {
+      "observedCandles": 170883,
+      "zeroTradeCandles": 1917,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/ADA_USDT-202610.csv.gz",
+          "sha256": "82fe06f66e3f09d590fdd8c311d7f90a5fa6a3d21f80dca068a2029b2c392579"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/ADA_USDT-202610.csv.gz",
+          "sha256": "2d5f9019038d6493f99ac6a428fbc6b4c5d693ba496e1c79d23f69799db7e419"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/ADA_USDT-202610.csv.gz",
+          "sha256": "35fdec8da196e64aaa431a167eea3ce1c3f30e9c5170fa65b4f0631bd277a984",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 11,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "AVAX-USDT": {
+      "observedCandles": 172149,
+      "zeroTradeCandles": 651,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/AVAX_USDT-202610.csv.gz",
+          "sha256": "8b0af36a9aa930a4445bf6bb98b7ed180fa5c97b53dc7c688bf055b756c2610b"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/AVAX_USDT-202610.csv.gz",
+          "sha256": "ddb6fdb04875ebf0c63f3635cb9058687df7d41e123d49bb3479057a2c6f4281"
+        }
+      ]
+    },
+    "BCH-USDT": {
+      "observedCandles": 172021,
+      "zeroTradeCandles": 779,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/BCH_USDT-202610.csv.gz",
+          "sha256": "3fbd122fba34402d839ddecab3432f99b70918b27484eac8cd5838c9a9188352"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/BCH_USDT-202610.csv.gz",
+          "sha256": "2364219b2a314e3e69d13193d41aca7314a41fccc2b15f6b970b2b3e90238d98"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/BCH_USDT-202610.csv.gz",
+          "sha256": "2810a1c4c90e2b89f760cc3673c9a72bd806e94d5771ec763d83dda03b4e5db8",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 1,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "BNB-USDT": {
+      "observedCandles": 170614,
+      "zeroTradeCandles": 2186,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/BNB_USDT-202610.csv.gz",
+          "sha256": "e66963d28d51edfa18ffd5f387072787ded61e956478a9ca635b0acf12617709"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/BNB_USDT-202610.csv.gz",
+          "sha256": "2105f4c74776b99af25506927958ed958a723cc969b2e6d1d0b17b0c3a33cc0f"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/BNB_USDT-202610.csv.gz",
+          "sha256": "ab40b454209ebecbc92e677e7c0a04ccd52c83a6ec84b235a57bab3d6e5b993e",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 4,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "BTC-USDT": {
+      "observedCandles": 170939,
+      "zeroTradeCandles": 1861,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/BTC_USDT-202610.csv.gz",
+          "sha256": "a7fcb8031b8402f03479d17541a99567557e91a94355d694f67d6d3c07e74f45"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/BTC_USDT-202610.csv.gz",
+          "sha256": "67ab1ff5acb1d9faadcb77569bd0c8d313528dd2bf8bfa94b46f37e29752f077"
+        }
+      ]
+    },
+    "DOGE-USDT": {
+      "observedCandles": 170498,
+      "zeroTradeCandles": 2302,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/DOGE_USDT-202610.csv.gz",
+          "sha256": "2ada207c876ef3a288cd545f39ba106c6b1514581ded1dcb775d25d83e12c374"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/DOGE_USDT-202610.csv.gz",
+          "sha256": "7ed3a583f96c3f765bdfadbb95ed5e783db21807ae6ae9674cb8b8ae9d0df0b8"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/DOGE_USDT-202610.csv.gz",
+          "sha256": "f19b5d55dac69458ee1dd779c57b6382eb126ea278661bc974dde4ec5bab9af9",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 1,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "DOT-USDT": {
+      "observedCandles": 169018,
+      "zeroTradeCandles": 3782,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/DOT_USDT-202610.csv.gz",
+          "sha256": "d943e310e7fde8f05560898ec877f944cc36bc6359ea0068287f7a3babff8f77"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/DOT_USDT-202610.csv.gz",
+          "sha256": "5995e715276892094ab4ccc2e2b2b93317db0546f3904435432cc1de8ca96bc3"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/DOT_USDT-202610.csv.gz",
+          "sha256": "c569685c988db3db30fec54fc0ebbb635c478631eb788bc0bb1e4b63d7d45a09",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 43,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "ETH-USDT": {
+      "observedCandles": 172261,
+      "zeroTradeCandles": 539,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/ETH_USDT-202610.csv.gz",
+          "sha256": "58df5cd8ddcb896e38da6baa90b369ae13984673b77c10fb6a655eb8a99ce42b"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/ETH_USDT-202610.csv.gz",
+          "sha256": "539fab7f08610133b84f44b9adbf902a73348f5d7cb3183d683636ea9f9ed12a"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/ETH_USDT-202610.csv.gz",
+          "sha256": "7d30eafb4a0d48f6a652de6ed5e8b5bff26350d30d5828056f4c041808c9efca",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 427,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "LINK-USDT": {
+      "observedCandles": 172155,
+      "zeroTradeCandles": 645,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/LINK_USDT-202610.csv.gz",
+          "sha256": "e56bf49851e09f1f6bad1f4987fb79dce5eef4f1718d261e21ed1cad008daead"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/LINK_USDT-202610.csv.gz",
+          "sha256": "47074edd56a9be8d9a350829613490afc89c4ce28d15878f840a3c4bf632671d"
+        }
+      ]
+    },
+    "LTC-USDT": {
+      "observedCandles": 171839,
+      "zeroTradeCandles": 961,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/LTC_USDT-202610.csv.gz",
+          "sha256": "9224cb12562041f733b6c5ea75c712cbc6ede869e617508f51b53fe6ddcd2755"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/LTC_USDT-202610.csv.gz",
+          "sha256": "4b09c0ad1e226ac90b4501c6813d60646f475f978e421b14ad7d4b7214a3794c"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/LTC_USDT-202610.csv.gz",
+          "sha256": "997ef877fd316f0099f6d9dca028136d9a1c42ea5dd2ae39e362f7e07a3c6fbc",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 4,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "NEAR-USDT": {
+      "observedCandles": 172741,
+      "zeroTradeCandles": 59,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/NEAR_USDT-202610.csv.gz",
+          "sha256": "97bd2639743f739109f450122849180eb4d0e5a4ab1cbd40cf4d2009bc0e6104"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/NEAR_USDT-202610.csv.gz",
+          "sha256": "2e8a060025cfe6037a04d7f05e36c3a7aa21c7827fe68c7e8e88ef832c98c218"
+        }
+      ]
+    },
+    "SOL-USDT": {
+      "observedCandles": 170838,
+      "zeroTradeCandles": 1962,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/SOL_USDT-202610.csv.gz",
+          "sha256": "11df0f5bf68f03cc6b45da34e0ea1c399226418a6390c55bed7251717506bf6c"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/SOL_USDT-202610.csv.gz",
+          "sha256": "966144ad59491e321ee062b1331d5a4850280ac79101c960317282de0f24aa03"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/SOL_USDT-202610.csv.gz",
+          "sha256": "1924d687b956676c1c8f2b268e2819cda48ef46c79239ebcf8e788e51dfd444a",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 967,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    },
+    "SUI-USDT": {
+      "observedCandles": 172457,
+      "zeroTradeCandles": 343,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/SUI_USDT-202610.csv.gz",
+          "sha256": "eb8a9f2b9054e8f37fd9f8c06d934886932d83bd0a6095a1a097222d5767f888"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/SUI_USDT-202610.csv.gz",
+          "sha256": "9cc81988442424338547e30f0160a9ec17d0d92050841e7016574995e5892f3a"
+        }
+      ]
+    },
+    "XRP-USDT": {
+      "observedCandles": 171038,
+      "zeroTradeCandles": 1762,
+      "missingCandles": 0,
+      "firstMissing": [],
+      "archives": [
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_10s/202610/XRP_USDT-202610.csv.gz",
+          "sha256": "3388141aca860afcafdddd4e738b1702a1d8ee2a7ef468c85abda50d2bfb42d9"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/candlesticks_1m/202610/XRP_USDT-202610.csv.gz",
+          "sha256": "7372c2b2222962f1c336dcfee9aa9a8edd6058ca25190e23f50905503d623026"
+        },
+        {
+          "url": "https://gateio-public-data.s3.amazonaws.com/futures_usdt/trades/202610/XRP_USDT-202610.csv.gz",
+          "sha256": "b6449cc28b037fa5667299eefa2e8d6f977e5dfb98b41ff5da39f5c46b64f16c",
+          "recoveredTradedCandles": 0,
+          "verifiedMinutes": 838,
+          "minutesWithInvalidSequence": 0
+        }
+      ]
+    }
+  },
+  "files": {
+    "AAVE-USDT.json": "ccb89594284194e4f0aea312269a068fe74d8fa0395d5a23859ad800987f796e",
+    "ADA-USDT.json": "67173666306fe378e579899ca3c52c9871aac8769942086ef4e8cbdc11968e18",
+    "AVAX-USDT.json": "86a7e5682235cb05b672a84d32092dcedf00d89f032ef39b4fb33bbebb14bf16",
+    "BCH-USDT.json": "bfcfff092d522601c92fbfa37029c2c246f504146c573df41398fb90017c4fce",
+    "BNB-USDT.json": "3ccc3332233fa358fca7864da537c55f18bc91b1593f8ad1d9ccb03cc91d0f75",
+    "BTC-USDT.json": "27a981355fff5345235e1dc1dde5434cf7d0111262ba6efae85795d72311417d",
+    "DOGE-USDT.json": "95c80b22d031457c6b09972fb89f1236af3f05322658eff690f1927801b7d476",
+    "DOT-USDT.json": "c9cf540d90a2c0dbd1c019b1cfd6ba3954cc8ab0258e00fda28c49bc43d0a9e8",
+    "ETH-USDT.json": "7e14be66ea91d7910bc6c0b69a234dc92aa4419406c3e9522b1a54e464a4fb53",
+    "LINK-USDT.json": "4543368fc3050292a22be5583ea6b3e77139958495ea3c46066b9201bafa466f",
+    "LTC-USDT.json": "5d315d446f0d2b5727b55fbce03e1c00b963606d2e6d222961e684767d44eaed",
+    "NEAR-USDT.json": "ef9f099743fb0ca21681988f7b6e9819d1a88824d62545d20212528a2cec1f63",
+    "SOL-USDT.json": "373e9ee71622a32e8363eb93279d89193e985fc116db7b43a1d9b14121f2cf79",
+    "SUI-USDT.json": "faa584f7c792dcc8bcb0ff57f098f77c0d9fbd710c0ca88a3077c92471e64e1e",
+    "XRP-USDT.json": "88d12016016fa4e0f3a1842850dac6204b735f3cef77f712a8e96c4f0f3542a0"
+  },
+  "runs": {}
+}

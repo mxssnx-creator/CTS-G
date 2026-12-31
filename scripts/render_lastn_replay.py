@@ -164,9 +164,11 @@ def write_report(cases, out):
         for t in data["trades"]:
             subminute = data.get("bar_seconds", 60) < 60
             trades.append((profile, utc(t["t_in"], seconds=subminute), utc(t["t_out"], seconds=subminute), t["symbol"], t["side"],
+                           *(format(t[key], ".15g") if key in t else None for key in ("entry_price", "exit_price")),
                            t["step"], t["sl_ratio"], t.get("tp_distance_pct"), t.get("sl_distance_pct"),
                            t["set"], t["exec_lane_id"] or "",
-                           ", ".join(t["ends"]), lane_units(t)[1], t["reason"], t["net_pct"], t["volume_multiple"]))
+                           ", ".join(t["ends"]), lane_units(t)[1], t["reason"],
+                           t.get("gross_pct"), t.get("modeled_cost_pct"), t["net_pct"], t["volume_multiple"]))
     data = cases[0][1]
     summary_html = table(("Profile", "Sets", "Closed", "Passing units", "Sized units", "Exec PF", "Weighted PF",
                           "Net %", "Closed DD %", "Weighted closed DD %", "Peak gross volume ×", "Peak same-side symbol volume ×", "Base valid %",
@@ -178,23 +180,28 @@ def write_report(cases, out):
     four_html = table(("Profile", "Start UTC", "Closed", "Wins", "Losses", "PF", "Net %",
                        "Passing units", "Weighted PF", "Weighted net %", "Sized units"),
                       ([row[k] for k in BIN_FIELDS] for row in four_hour))
-    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "TP step", "SL ratio", "Target distance %", "Stop distance %",
-                         "Set", "Exec path", "End lanes", "Sized units", "Exit reason", "Net %", "Volume multiple"), trades)
+    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "Entry price", "Exit price",
+                         "TP step", "SL ratio", "Target distance %", "Stop distance %",
+                         "Set", "Exec path", "End lanes", "Sized units", "Exit reason",
+                         "Gross %", "Modeled cost %", "Net %", "Volume multiple"), trades)
     sizes_html = table(("Profile", "Lane size cap", "Closed parents", "Nominal lane units", "Weighted PF",
                         "Weighted net %", "Weighted closed DD %", "Maximum size ×", "Peak gross volume ×", "Peak same-side symbol volume ×",
                         "Positive hours", "Negative hours"), sizes)
     inputs_link = '<p><a href="inputs.json">Replay settings, target and stop distances, and candle hashes</a></p>' if (out / "inputs.json").exists() else ""
+    tp_steps = [row["step"] for _, case in cases for row in case.get("configurations", ())
+                if row["kind"] != "trail" and row["step"] > 0]
+    title = f"CTS-G TP{min(tp_steps)}–{max(tp_steps)} Last N replay" if tp_steps else "CTS-G Last N replay"
     cadence = f"{data['bar_seconds']}-second" if data.get("bar_seconds", 60) != 60 else "one-minute"
     rate = data["config"].get("taker_fee_rate")
     cost = (f"a {rate * 100:.3f}% taker fee on each simulated fill's notional" if rate is not None
             else f"a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost")
     (out / "index.html").write_text(f"""<!doctype html>
 <html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
-<title>CTS-G TP1–4 Last N replay</title>
+<title>{title}</title>
 <style>body{{font:15px system-ui;color:#162636;background:#f7f9fa;margin:2rem auto;max-width:95rem;padding:0 1rem}}
 p{{max-width:90ch}}.table{{overflow:auto;max-height:34rem;background:white}}table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}
 td,th{{border-bottom:1px solid #d5dee4;text-align:left;padding:.5rem .65rem;white-space:nowrap}}th{{position:sticky;top:0;background:#e8eff4}}</style>
-<h1>CTS-G TP1–4 Last N replay</h1>
+<h1>{title}</h1>
 <p>{len(data['symbols'])} symbols, {data['hours']} paper trading hours, {utc(data['start_utc'])} through {utc(data['end_utc'])} UTC.
 The engine runs on {cadence} candles with {data['data_coverage']['prehistory_hours']:g} hours of prehistory
 and {cost}.</p>
