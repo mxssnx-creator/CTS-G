@@ -1,0 +1,19 @@
+profile,method,closed_parents,admitted,raised,weighted_pf,weighted_net_pct,weighted_closed_dd_pct,positive_hours,negative_hours
+base-090,Fixed,832,832,0,0.5772033441101103,-74.5281,81.4932,52,53
+base-090,Axis,832,0,0,,0.0,0.0,0,0
+base-090,Auto Block,832,832,0,0.5772033441101103,-74.5281,81.4932,52,53
+base-090,Axis + Auto Block,832,0,0,,0.0,0.0,0,0
+base-090,Relate,832,832,94,0.5755972347030337,-77.39784,85.1189,52,53
+base-090,Axis + Auto Block + Relate,832,0,0,,0.0,0.0,0,0
+thin-grid,Fixed,620,620,0,0.6642529445646173,-45.0589,52.624,47,52
+thin-grid,Axis,620,0,0,,0.0,0.0,0,0
+thin-grid,Auto Block,620,620,0,0.6642529445646173,-45.0589,52.624,47,52
+thin-grid,Axis + Auto Block,620,0,0,,0.0,0.0,0,0
+thin-grid,Relate,620,620,94,0.6583837278556095,-47.92864,56.2497,47,52
+thin-grid,Axis + Auto Block + Relate,620,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Fixed,2352,2352,0,0.6690715005250198,-167.4435,169.8814,91,100
+thin-grid-no-end,Axis,2352,18,18,0.11428571428571428,-7.75,8.75,0,1
+thin-grid-no-end,Auto Block,2352,2352,0,0.6690715005250198,-167.4435,169.8814,91,100
+thin-grid-no-end,Axis + Auto Block,2352,18,18,0.11428571428571428,-7.75,8.75,0,1
+thin-grid-no-end,Relate,2352,2352,253,0.6670600135800342,-173.417655,176.2756,93,100
+thin-grid-no-end,Axis + Auto Block + Relate,2352,18,18,0.11428571428571428,-7.75,8.75,0,1

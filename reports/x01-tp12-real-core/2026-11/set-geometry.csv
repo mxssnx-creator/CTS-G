@@ -1,0 +1,289 @@
+profile,set,tp_step,nominal_ratio,target_pct,stop_pct,effective_ratio,passes_modeled_cap
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+Previous Base caps,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+Previous Base caps,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st1,1,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st2,2,1.25,0.2,0.4,2.0,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+TP1–2 Base cap 0.90 and thin SL grid,extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:L:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.ignite_n5_t1@T5~cfg44c8de78db236b0e:S:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:L:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st3,3,1.25,0.3,0.4,1.33333333,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl1.25:st4,4,1.25,0.4,0.5,1.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.10:st1,1,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.10:st2,2,0.1,0.2,0.02,0.1,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.15:st1,1,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.15:st2,2,0.15,0.2,0.03,0.15,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.20:st1,1,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.20:st2,2,0.2,0.2,0.04,0.2,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.25:st1,1,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.25:st2,2,0.25,0.2,0.05,0.25,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.30:st1,1,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.30:st2,2,0.3,0.2,0.06,0.3,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.35:st1,1,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.35:st2,2,0.35,0.2,0.07,0.35,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.40:st1,1,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.40:st2,2,0.4,0.2,0.08,0.4,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.45:st1,1,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.45:st2,2,0.45,0.2,0.09,0.45,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.50:st1,1,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.50:st2,2,0.5,0.2,0.1,0.5,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.55:st1,1,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.55:st2,2,0.55,0.2,0.11,0.55,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.60:st1,1,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.60:st2,2,0.6,0.2,0.12,0.6,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.65:st1,1,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.65:st2,2,0.65,0.2,0.13,0.65,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.70:st1,1,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.70:st2,2,0.7,0.2,0.14,0.7,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.75:st1,1,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.75:st2,2,0.75,0.2,0.15,0.75,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.80:st1,1,0.8,0.2,0.16,0.8,True
+"Thin SL grid, End off",extra.mean_stretch_revert~cfgf18df5e9999b1f03:S:1m:sl0.80:st2,2,0.8,0.2,0.16,0.8,True

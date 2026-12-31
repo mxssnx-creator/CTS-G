@@ -1,0 +1,19 @@
+profile,method,closed_parents,admitted,raised,weighted_pf,weighted_net_pct,weighted_closed_dd_pct,positive_hours,negative_hours
+base-090,Fixed,0,0,0,,0.0,0.0,0,0
+base-090,Axis,0,0,0,,0.0,0.0,0,0
+base-090,Auto Block,0,0,0,,0.0,0.0,0,0
+base-090,Axis + Auto Block,0,0,0,,0.0,0.0,0,0
+base-090,Relate,0,0,0,,0.0,0.0,0,0
+base-090,Axis + Auto Block + Relate,0,0,0,,0.0,0.0,0,0
+thin-grid,Fixed,0,0,0,,0.0,0.0,0,0
+thin-grid,Axis,0,0,0,,0.0,0.0,0,0
+thin-grid,Auto Block,0,0,0,,0.0,0.0,0,0
+thin-grid,Axis + Auto Block,0,0,0,,0.0,0.0,0,0
+thin-grid,Relate,0,0,0,,0.0,0.0,0,0
+thin-grid,Axis + Auto Block + Relate,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Fixed,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Axis,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Auto Block,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Axis + Auto Block,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Relate,0,0,0,,0.0,0.0,0,0
+thin-grid-no-end,Axis + Auto Block + Relate,0,0,0,,0.0,0.0,0,0

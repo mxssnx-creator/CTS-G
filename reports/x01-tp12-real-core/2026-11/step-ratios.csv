@@ -1,0 +1,73 @@
+profile,tp_step,nominal_ratio,sets,closed,tp_pct,min_stop_pct,max_stop_pct,effective_max_sl_ratio,executed_pf,net_pct
+Previous Base caps,1,1.25,4,151,0.2,0.4,0.4,2.0,0.4042527388123055,-14.737
+Previous Base caps,2,1.25,4,136,0.2,0.4,0.4,2.0,0.37391755117996484,-14.7346
+Previous Base caps,3,1.25,4,281,0.3,0.4,0.4,1.33333333,0.5756843501654241,-24.0214
+Previous Base caps,4,1.25,4,339,0.4,0.5,0.5,1.25,0.7288730397665762,-21.0375
+TP1–2 Base cap 0.90,1,1.25,4,106,0.2,0.4,0.4,2.0,0.2995065273406673,-14.7346
+TP1–2 Base cap 0.90,2,1.25,4,106,0.2,0.4,0.4,2.0,0.2995065273406673,-14.7346
+TP1–2 Base cap 0.90,3,1.25,4,281,0.3,0.4,0.4,1.33333333,0.5756843501654241,-24.0214
+TP1–2 Base cap 0.90,4,1.25,4,339,0.4,0.5,0.5,1.25,0.7288730397665762,-21.0375
+TP1–2 Base cap 0.90 and thin SL grid,1,0.1,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.15,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.2,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.25,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.3,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.35,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.4,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.45,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.5,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.55,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.6,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.65,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.7,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.75,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,1,0.8,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.1,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.15,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.2,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.25,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.3,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.35,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.4,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.45,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.5,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.55,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.6,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.65,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.7,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.75,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,2,0.8,4,0,,,,,,0.0
+TP1–2 Base cap 0.90 and thin SL grid,3,1.25,4,281,0.3,0.4,0.4,1.33333333,0.5756843501654241,-24.0214
+TP1–2 Base cap 0.90 and thin SL grid,4,1.25,4,339,0.4,0.5,0.5,1.25,0.7288730397665762,-21.0375
+"Thin SL grid, End off",1,0.1,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.15,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.2,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.25,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.3,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.35,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.4,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.45,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.5,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.55,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.6,4,1,0.2,0.12,0.12,0.6,0.0,-0.22
+"Thin SL grid, End off",1,0.65,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.7,4,0,,,,,,0.0
+"Thin SL grid, End off",1,0.75,4,1,0.2,0.15,0.15,0.75,0.0,-0.25
+"Thin SL grid, End off",1,0.8,4,12,0.2,0.16,0.16,0.8,0.0,-3.12
+"Thin SL grid, End off",2,0.1,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.15,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.2,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.25,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.3,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.35,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.4,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.45,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.5,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.55,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.6,4,1,0.2,0.12,0.12,0.6,0.0,-0.22
+"Thin SL grid, End off",2,0.65,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.7,4,0,,,,,,0.0
+"Thin SL grid, End off",2,0.75,4,1,0.2,0.15,0.15,0.75,0.0,-0.25
+"Thin SL grid, End off",2,0.8,4,12,0.2,0.16,0.16,0.8,0.0,-3.12
+"Thin SL grid, End off",3,1.25,4,1061,0.3,0.4,0.4,1.33333333,0.5816290768835859,-88.3381
+"Thin SL grid, End off",4,1.25,4,1263,0.4,0.5,0.5,1.25,0.7499578485335288,-71.9254

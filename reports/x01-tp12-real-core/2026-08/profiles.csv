@@ -1,0 +1,5 @@
+profile,sets,orders,real_core_pf,real_min_pf,real_core_set_hours,executed_pf,weighted_pf,net_pct,closed_dd_pct,positive_hours,negative_hours,weighted_positive_hours,weighted_negative_hours,max_concurrent_units,max_same_symbol_side_units
+Previous Base caps,16,0,2.2461,1.0581201204827761,12,,,0.0,0.0,0,0,0,0,0.0,0.0
+TP1–2 Base cap 0.90,16,0,2.2461,1.0581201204827761,12,,,0.0,0.0,0,0,0,0,0.0,0.0
+TP1–2 Base cap 0.90 and thin SL grid,128,0,2.2461,1.0581201204827761,12,,,0.0,0.0,0,0,0,0,0.0,0.0
+"Thin SL grid, End off",128,0,2.2461,1.0581201204827761,12,,,0.0,0.0,0,0,0,0,0.0,0.0
