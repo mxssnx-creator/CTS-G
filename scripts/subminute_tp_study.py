@@ -23,14 +23,17 @@ SL_RATIOS = (.25, .45, .65, .85)
 DAY = 86400
 
 
-def target(step):
-    return se.target_frac(step / 1000, COST_PCT / 100, step == 1) * 100
+def target(step, add_cost_through=1):
+    return se.target_frac(step / 1000, COST_PCT / 100, step <= add_cost_through) * 100
 
 
-def stop_ratios(step):
+def stop_ratios(step, add_cost_through=1, micro_grid=False):
     """Use the production ratio precision after quantizing the proposed price stop."""
-    tp = target(step)
-    stops = sorted({min(.8, max(.1, round(ratio * tp / .05) * .05)) for ratio in SL_RATIOS})
+    tp = target(step, add_cost_through)
+    if micro_grid:
+        stops = (.05, .1, .15, .2, .25, .3, .4)
+    else:
+        stops = sorted({min(.8, max(.1, round(ratio * tp / .05) * .05)) for ratio in SL_RATIOS})
     ceiling = math.floor((.8 / tp) * 100 + 1e-9) / 100
     return tuple(sorted({min(round(stop / tp, 2), ceiling) for stop in stops if stop / tp <= 1.25}))
 
@@ -67,13 +70,17 @@ def study_signals(o, h, l, c, volume):
             (impulse < -.003) & (fast_move > .0005) & (location >= .6),
             (impulse > .003) & (fast_move < -.0005) & (location <= .4),
         ),
+        'shock-reclaim': sides(
+            (impulse < -.0035) & (l[i] < low) & (c[i] >= low) & (fast_move > .0006) & (location >= .75),
+            (impulse > .0035) & (h[i] > high) & (c[i] <= high) & (fast_move < -.0006) & (location <= .25),
+        ),
     }
     bank['prior-wick'] = signals(o, h, l, c, volume)['wick-reclaim-0.0004']
     return bank
 
 
 def scan_symbol(args):
-    path, digest, manifest_begin, manifest_end, begin, until, choices, controls = args
+    path, digest, manifest_begin, manifest_end, begin, until, choices, controls, add_cost_through, stop_floor = args
     body = path.read_bytes()
     if sha256(body).hexdigest() != digest:
         raise ValueError(f'Capture hash mismatch for {path}')
@@ -93,8 +100,8 @@ def scan_symbol(args):
             seeds = (None, *SEEDS) if controls else (None,)
             columns[key] = [candidate_columns(bank[name], volume, times, begin, until, hold, seed) for seed in seeds]
         state = se.SetState(id='research', pack=name, tf='10s', sl_ratio=ratio, trail_key='', trail_arm=0,
-                            trail_give=0, step=step, tp_pct=step / 1000, tp_add_cost=step == 1,
-                            micro_sl_floor=.001, step_sl_frac=ratio * target(step) / 100)
+                            trail_give=0, step=step, tp_pct=step / 1000, tp_add_cost=step <= add_cost_through,
+                            micro_sl_floor=stop_floor / 100, step_sl_frac=ratio * target(step, add_cost_through) / 100)
         cfg = {'time_bars': hold * 6, 'scratch_bars': 0, 'scratch_min': 1.0, 'cooldown': 0,
                'cost_pct': COST_PCT, 'honor_tp': True}
         ledgers = []
@@ -141,13 +148,14 @@ def ranking(stats):
             pf, -stats['hourlyDrawdownPct'], stats['n'])
 
 
-def detail(key, sample):
+def detail(key, sample, add_cost_through, stop_floor):
     name, step, ratio, hold = key
-    return dict(name=name, step=step, stopRatio=ratio, stopPct=max(.1, ratio * target(step)),
-                tpPct=target(step), holdMin=hold, **sample)
+    tp = target(step, add_cost_through)
+    return dict(name=name, step=step, stopRatio=ratio, stopPct=max(stop_floor, ratio * tp),
+                tpPct=tp, stopFloorPct=stop_floor, holdMin=hold, **sample)
 
 
-def run(data, out, max_step, workers):
+def run(data, out, max_step, workers, add_cost_through=1, micro_grid=False):
     capture = json.loads((data / 'capture.json').read_text())
     if capture['barSeconds'] != 10 or capture['end'] - capture['start'] != 4 * DAY:
         raise ValueError('This protocol needs one 10-second development day followed by three evaluation days')
@@ -155,14 +163,20 @@ def run(data, out, max_step, workers):
     if not files:
         raise ValueError('No verified market files')
     start, boundary, end = capture['start'], capture['start'] + DAY, capture['end']
-    candidates = [(name, step, ratio, hold) for name, step, hold in product((*NAMES, 'prior-wick'), range(1, max_step + 1), HOLDS)
-                  for ratio in stop_ratios(step)]
+    names = (*NAMES, 'prior-wick', 'shock-reclaim') if micro_grid else (*NAMES, 'prior-wick')
+    holds = (4, 12, 25) if micro_grid else HOLDS
+    stop_floor = .05 if micro_grid else .1
+    ratios = {step: stop_ratios(step, add_cost_through, micro_grid) for step in range(1, max_step + 1)}
+    candidates = [(name, step, ratio, hold)
+                  for name, step, hold in product(names, ratios, holds) for ratio in ratios[step]]
     output = {'symbols': [name.removesuffix('.json') for name, _ in files], 'caseCount': len(candidates),
               'developmentStart': start, 'evaluationStart': boundary, 'end': end, 'feeRate': FEE_RATE,
+              'tpAddCostThrough': add_cost_through,
               'archiveSha256': sha256((data / 'capture.json').read_bytes()).hexdigest()}
 
     def inputs(begin, until, choices, controls):
-        return [(data / name, digest, start, end, begin, until, choices, controls) for name, digest in files]
+        return [(data / name, digest, start, end, begin, until, choices, controls, add_cost_through, stop_floor)
+                for name, digest in files]
 
     scored = {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -177,7 +191,7 @@ def run(data, out, max_step, workers):
         tighter = {}
         for key in selected:
             name, step, ratio, hold = key
-            lower = max((candidate for candidate in stop_ratios(step) if candidate < ratio), default=ratio)
+            lower = max((candidate for candidate in ratios[step] if candidate < ratio), default=ratio)
             tighter[key] = (name, step, lower, hold)
         open_cases = list(dict.fromkeys((*selected, *tighter.values())))
         ledgers = {key: [[], [], [], []] for key in open_cases}
@@ -191,10 +205,11 @@ def run(data, out, max_step, workers):
     for key in selected:
         actual, *random = ledgers[key]
         narrow = tighter[key]
+        narrower = detail(narrow, {'evaluation': measure(ledgers[narrow][0])}, add_cost_through, stop_floor)
         rows.append(detail(key, {'training': scored[key], 'evaluation': measure(actual),
-                                 'matchedRandom': [measure(ledger) for ledger in random],
-                                 'tightStop': detail(narrow, {'evaluation': measure(ledgers[narrow][0])})}))
-    output.update(rows=rows, development=[detail(key, stats) for key, stats in scored.items()])
+                                 'matchedRandom': [measure(ledger) for ledger in random], 'tightStop': narrower},
+                           add_cost_through, stop_floor))
+    output.update(rows=rows, development=[detail(key, stats, add_cost_through, stop_floor) for key, stats in scored.items()])
     out.write_text(json.dumps(output, indent=2) + '\n')
 
 
@@ -204,8 +219,10 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--max-step', type=int, default=15, choices=range(1, 16))
     parser.add_argument('--workers', type=int, default=3, choices=range(1, 9))
+    parser.add_argument('--tp-add-cost-through', type=int, default=1, choices=range(1, 16))
+    parser.add_argument('--micro-grid', action='store_true', help='screen thinner stops and short Micro holds')
     args = parser.parse_args()
-    run(args.data, args.out, args.max_step, args.workers)
+    run(args.data, args.out, args.max_step, args.workers, args.tp_add_cost_through, args.micro_grid)
 
 
 if __name__ == '__main__':

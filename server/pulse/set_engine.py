@@ -4561,7 +4561,7 @@ class SetBook:
                                 # outside the lock used by order management and entry picks.
                                 self._lock.release()
                                 try:
-                                    grid_result = grid_history.evaluate(now, streams=True, limit=PROC_KEEP)
+                                    grid_result = grid_history.evaluate(now, streams=True, limit=self.grid_stream_limit())
                                     held_evidence = {}
                                     for identity in held_paths:
                                         path = grid_history.grid.path(st.id, identity)
@@ -5569,6 +5569,10 @@ class SetBook:
                 return st.exe
             return st.held_exec_evidence.get(identity)
 
+    def grid_stream_limit(self) -> int | None:
+        """End needs the full visible Exec tape to recover its Pause/Next state."""
+        return None if self.exec_end else PROC_KEEP
+
     def set_processed(self, st: SetState, full: Sequence[tuple], now: Optional[float] = None,
                       relations: Optional["relation_lanes.Accumulator"] = None,
                       grid_result: Optional[stage_grid.GridResult] = None) -> None:
@@ -5579,11 +5583,11 @@ class SetBook:
             self._stage_score_keys.pop(st.id, None)
             if grid_result is None:
                 decision = now if now is not None else math.nextafter(full[-1][0], math.inf) if full else 0.0
-                grid_result = self.grid_history(st, full).evaluate(decision, streams=True, limit=PROC_KEEP)
+                grid_result = self.grid_history(st, full).evaluate(decision, streams=True, limit=self.grid_stream_limit())
             # Keep the published decision and its figures. Main and Real
             # already retain the orders they need below.
             st.exec_grid = replace(grid_result, streams=(), row_ids=(), validated_base_ids=(),
-                                   stream_sizes=tuple(map(len, grid_result.streams)))
+                                   stream_sizes=tuple(min(len(tape), PROC_KEEP) for tape in grid_result.streams))
             candidates = self._exec_candidates.setdefault((st.pack, st.kind), {})
             if grid_result.ready:
                 candidates[st.id] = st
@@ -5593,6 +5597,7 @@ class SetBook:
             # related_tapes yields the child of each stage: Main, Real, Exec, then the orders opened while Exec passed.
             # proc is the Main Set, real is the Real Set, exe is the Exec Set the Axis reads (axisOnExec).
             main, real, exe = (tuple(streams) + ((), (), ()))[:3]
+            main, real, exe = main[-PROC_KEEP:], real[-PROC_KEEP:], exe[-PROC_KEEP:]
             st.proc = [(row.close, row.net) for row in main]
             st.real = [(row.close, row.net) for row in real]
             st.exe = [(row.close, row.net) for row in exe]

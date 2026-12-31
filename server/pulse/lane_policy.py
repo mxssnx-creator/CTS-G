@@ -107,7 +107,7 @@ def profiles(raw):
             for k,v in m.items():
                 try: x=float(k)
                 except (TypeError,ValueError): raise ValueError('Invalid '+key+' index')
-                if not (number(x,2,50,True) if key=='minPfByStep' else number(x,.25,2.5)): raise ValueError('Invalid '+key+' index')
+                if not (number(x,1,50,True) if key=='minPfByStep' else number(x,.05,5)): raise ValueError('Invalid '+key+' index')
                 if not number(v,1.000001,100): raise ValueError('PF must be finite and positive above 1')
                 checked[str(int(x)) if x==int(x) else str(x)]=v
             p[key]=checked

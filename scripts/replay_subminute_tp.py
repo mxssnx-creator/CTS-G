@@ -20,6 +20,7 @@ ALIASES = {
     'quiet-reclaim': 'failed_breakout',
     'burst-fade': 'mean_stretch_revert',
     'prior-wick': 'donchian_break',
+    'shock-reclaim': 'ao_axisrev_n5_t1',
 }
 
 
@@ -39,16 +40,28 @@ def main():
     patch['slRatiosByStep'] = {}
     patch['slMaxByStep'] = {}
     patch['slPriceFloorByStep'] = {}
-    for row in rows:
+    for selected, row in zip(frozen['rows'], rows, strict=True):
         step, ratio, hold = row['step'], row['stopRatio'], row['holdMin']
         name = 'prior-wick' if options.control else row['name']
-        patch['indicationConfigs'].append(dict(
+        config = dict(
             label=f'{name} TP{step}', names=[ALIASES[name]], stepMin=step, stepMax=step,
             types=['base'], slRatios=[ratio], holdMinutes=hold,
-        ))
+        )
+        if 'minPf' in selected:
+            config['lastNLanes'] = [{'id': f'tp-{step}', 'minPfByStep': {str(step): selected['minPf']}}]
+        if 'baseMinPf' in selected:
+            patch.setdefault('baseMinPfByStep', {})[str(step)] = selected['baseMinPf']
+        patch['indicationConfigs'].append(config)
+        stop_floor = row.get('stopFloorPct', .10)
         patch['slRatiosByStep'][str(step)] = [ratio]
-        patch['slMaxByStep'][str(step)] = max(ratio, .1 / row['tpPct'])
-        patch['slPriceFloorByStep'][str(step)] = .10
+        patch['slMaxByStep'][str(step)] = max(ratio, stop_floor / row['tpPct'])
+        patch['slPriceFloorByStep'][str(step)] = stop_floor
+    if 'tpAddCostThrough' in frozen:
+        patch['tpAddCost'] = frozen['tpAddCostThrough']
+    if frozen.get('fixedManualPf'):
+        if not all('minPf' in row for row in frozen['rows']):
+            raise ValueError('A fixed PF study must provide a floor for every selected step')
+        patch['minPfStepAuto'] = False
     code = b''.join(Path(path).read_bytes() for path in (__file__, study.__file__, price_action.__file__))
     patch.update(setMinStep=1, tpStepMin=1, setStepMax=max(row['step'] for row in rows),
                  setPriceDistanceGrid=False, setPriceSlDistances=[], researchSignalHash=sha256(code).hexdigest())

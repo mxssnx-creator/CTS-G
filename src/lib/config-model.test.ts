@@ -312,11 +312,14 @@ test("Absolute SL distances preserve half steps without changing old defaults", 
 
 test("per-config lane policy, major/minor identity and quarter SL survive settings round-trip", () => {
   const entry = {label:"Micro", names:["momchg_n5_t1"], major:"trend", minor:"additional", coordination:"independent", symbols:["BTC-USDT"], slRatios:[.25,.5],
-    lastNLanes:[{id:"minor",role:"minor",scope:"symbol",lastN:{baseLong:20,realN:5},minPfByStep:{"2":1.01}}]};
+    lastNLanes:[{id:"minor",role:"minor",scope:"symbol",lastN:{baseLong:20,realN:5},
+      minPfByStep:{"1":1.04,"2":1.01},minPfBySlRatio:{".15":1.03}}]};
   const parsed = indicationConfigList([entry])[0];
   assert.deepEqual(parsed.slRatios,[.25,.5]);
   assert.equal(parsed.major,"trend"); assert.equal(parsed.minor,"additional");
   assert.equal(parsed.lastNLanes![0].lastN.realN,5);
+  assert.deepEqual(parsed.lastNLanes![0].minPfByStep,{"1":1.04,"2":1.01});
+  assert.deepEqual(parsed.lastNLanes![0].minPfBySlRatio,{"0.15":1.03});
   const ov = overlayFromCts(cts({indicationConfigs:[entry]}));
   assert.deepEqual(overlayFromCts(cts(), syncOverlayFlags(ov)).indicationConfigs,ov.indicationConfigs);
   assert.throws(()=>indicationConfigList([{...entry,lastNLanes:[{id:"bad",lastN:{realN:0}}]}]));

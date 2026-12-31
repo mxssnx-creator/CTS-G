@@ -566,6 +566,7 @@ def source_is_static(tapes) -> bool:
 
 def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
     """The same stage query as the live scorer, on the snapshot's closed prefix."""
+    limit = book.grid_stream_limit()
     # A Set's rules change only with the settings or the learned floors, and a replay replaces those as whole objects.
     rules = tapes.__dict__.setdefault("_exec_grid_rules", {})
     basis = (book.set_floor_auto, book.step_floor_auto, book._evaluation_config, book.stage_grid, book.lookback, tapes.cf)
@@ -593,7 +594,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
         # the slice must still be the one this minute reads.
         if (held is not None and held[0] is columns and held[1] == policy
                 and held[2] == (bisect.bisect_left(close, now - book.history_bars() * 60.0), bisect.bisect_left(close, now))):
-            hit = held[3]._cached(now, streams, se.PROC_KEEP)
+            hit = held[3]._cached(now, streams, limit)
             if hit is not None:
                 had = bool(held[3]._slot and held[3]._slot[3])
                 cache[st.idx] = _GridQuery(columns, policy, now, ("stable", now), hit, had)
@@ -647,7 +648,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
                                         floor_cache=floor_cache, floor_offset=cutoff)
             if histories is not None:
                 histories[st.idx] = (columns, policy, (cutoff, end), history)
-        result = history.evaluate(now, streams=streams, limit=se.PROC_KEEP)
+        result = history.evaluate(now, streams=streams, limit=limit)
     cache[st.idx] = _GridQuery(columns, policy, now, key, result, streams)
     return result
 

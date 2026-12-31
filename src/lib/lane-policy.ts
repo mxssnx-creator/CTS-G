@@ -69,7 +69,7 @@ export function lastNLanes(raw: unknown): LastNLane[] {
       const checked: Record<string,number> = {};
       for (const [key,v] of Object.entries(m)) {
         const x = Number(key);
-        if (!key.trim() || !(k === "minPfByStep" ? number(x,2,50,true) : number(x,.25,2.5)) || !number(v,1.000001,100)) throw new Error(`Invalid ${k} floor`);
+        if (!key.trim() || !(k === "minPfByStep" ? number(x,1,50,true) : number(x,.05,5)) || !number(v,1.000001,100)) throw new Error(`Invalid ${k} floor`);
         checked[String(x)] = v;
       }
       p[k] = checked;

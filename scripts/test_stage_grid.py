@@ -299,6 +299,74 @@ class StageGridTest(unittest.TestCase):
             child, = history.related_tapes((grid.windows(0, 0)[0],))
             self.assertEqual(child.floor(2, 0, "pf", 601), 1.15)
 
+    def test_micro_lane_policy_custom_floors_reach_tp1_and_tp2(self):
+        overlay = {"stageLastN": {}, "stratGeneral": False, "stratIndications": False,
+                   "setMinStep": 1, "setStepMax": 2, "minPfStepAuto": False,
+                   "baseMinPfByStep": {1: .86, 2: .80}, "directionMode": "split",
+                   "indicationConfigs": [
+                       {"names": ["momchg_n5_t1"], "stepMin": 1, "stepMax": 2, "types": ["base"],
+                        "slRatios": [.15], "lastNLanes": [{"id": "micro", "minPfByStep": {1: 1.04, 2: 1.02},
+                                                           "minPfBySlRatio": {".15": 1.03}}]}
+                   ]}
+        book = se.SetBook()
+        book.load(overlay)
+        self.assertEqual(len(book.by_idx), 4)
+        for st in book.by_idx:
+            floor = 1.04 if st.step == 1 else 1.03
+            self.assertEqual(book.floor_of(st), (floor, "lanePolicy"))
+            history = book.grid_history(st, closes=[1.0], entries=[0.5], nets=[0.01])
+            self.assertEqual(history.root.floor(1, 0, "pf", 2.), overlay["baseMinPfByStep"][st.step])
+            self.assertEqual(history.floors[1], floor)
+
+    def test_end_counts_the_full_exec_prefix_before_trimming_display_history(self):
+        block = {"shortPositive": [1], "lastPositive": [0]}
+        end_settings = {"enabled": True, "windows": [1], "pause": [1], "next": [2]}
+        book = se.SetBook()
+        book.load({"stageLastN": {"base": {**block, "long": [10]},
+                                  **{stage: {**block, "longModes": ["none"]} for stage in sg.STAGES[1:]}},
+                   "execAllSets": True, "execEnd": end_settings, "setMinStep": 2, "setStepMax": 2,
+                   "minPfStepAuto": False, "stratGeneral": True, "stratIndications": False,
+                   "stratTrailing": False, "exitSets": False, "setSlRatios": [1.0],
+                   "histLookbackBars": 180, "histLookbackAuto": False})
+        st = book.by_idx[0]
+        now = 48 * 3600.
+        close = [now - t * 10 for t in range(330, 0, -1)]
+        entry = [t - 5 for t in close]
+        gross = [.01] * len(close)
+        tapes = {candidate.idx: ([], [], []) for candidate in book.by_idx}
+        tapes[st.idx] = (close, entry, gross)
+        tape = SimpleNamespace(by_set=tapes, cf=se.cost_as_frac(book.cost_pct))
+        result = grid_at(book, tape, st, now)
+        self.assertTrue(result.ready)
+        self.assertGreater(len(result.streams[-1]), se.PROC_KEEP)
+
+        with patch.object(exec_lanes, "after_exec", wraps=exec_lanes.after_exec) as end:
+            rows = [(t, "BTC-USDT", "LONG", 0., g, t - e, "tp", st.id)
+                    for t, e, g in zip(close, entry, gross, strict=True)]
+            book.set_processed(st, rows, now=now)
+        actual = end.call_args.args[0]
+        self.assertEqual(result.streams[-1], actual.streams[-1])
+        self.assertEqual(len(st.exe), se.PROC_KEEP)
+
+        symbol = "BTC-USDT"
+        bars = {symbol: [[100., 100., 100., 100.], [100., 101., 100., 100.5]]}
+        times = {symbol: [now, now + 60.]}
+        shadow = {symbol: (0, {st.pack: [1, 0]}, {st.pack: [1., 1.]}, {})}
+        executed = [order for order in execute(book, [symbol], bars, times, shadow, tape, [now])
+                    if "set" in order]
+        self.assertEqual([(order["set"], order["ends"]) for order in executed],
+                         [(st.id, ("e1p1n2",))])
+
+        # A long-lived losing order enters during the initial closed state.
+        # Dropping the oldest completion shifts Next(2) and opens the capped
+        # lane when the complete paper prefix has already closed it.
+        history = tuple(sg.StageOrder(t, 0. if t == 201 else t - .5, -.01 if t == 201 else .01)
+                        for t in range(1, 202))
+        for rows, expected in ((history, ()), (history[-se.PROC_KEEP:], book.exec_end)):
+            probe = SimpleNamespace(ready=True, path=result.path, selected_floors=(),
+                                    streams=(*result.streams[:-1], rows))
+            self.assertEqual(exec_lanes.after_exec(probe, book.exec_end, 1.0), expected)
+
     def test_tp12_step_grid_uses_effective_target_and_applies_actual_sl_cap(self):
         ratios = tuple(i / 100 for i in range(10, 81, 5))
         overlay = {"stratGeneral": True, "stratIndications": False, "stratTrailing": False,
