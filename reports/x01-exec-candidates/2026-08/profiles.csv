@@ -1,0 +1,8 @@
+profile,entry_symbols,distinct_signal_clocks,closed_positions,exec_pf,net_pct,positive_hours,negative_hours,flat_hours
+"x01 windows, End off",0,0,0,,0.0,0,0,240
+"Shorter windows, End off",0,0,0,,0.0,0,0,240
+"Shorter windows, End at one unit",0,0,0,,0.0,0,0,240
+"Shorter windows, End and frozen entry screen",0,0,0,,0.0,0,0,240
+"Diagnostic, Exec N 2–4",3,4,4,0.4,-0.6,2,1,237
+"Diagnostic, shorter Main, Real and Exec",11,20,21,0.203,-4.53,3,9,228
+"Diagnostic, Last N counted across held history",8,10,11,0.636,-0.8,3,3,234
