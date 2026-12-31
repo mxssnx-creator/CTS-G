@@ -174,7 +174,9 @@ class Tape:
         cum = np.r_[0.0, np.cumsum(net)]
         win = np.r_[0.0, np.cumsum(np.where(net > 0, net, 0))]
         loss = np.r_[0.0, np.cumsum(np.where(net > 0, 0, -net))]
-        k = np.searchsorted(x, t, side="right")
+        # closed strictly before the entry: an exit in the entry bar (same time stamp) is not yet known, and is often
+        # the trade itself
+        k = np.searchsorted(x, t, side="left")
         out = {"ohne": np.ones(len(g), bool)}
         for h in NET_HOURS:
             lo = np.searchsorted(x, t - h * 3_600_000, side="right")

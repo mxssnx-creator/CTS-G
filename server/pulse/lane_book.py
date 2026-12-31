@@ -14,6 +14,7 @@ the market's direction, and the settings were chosen on this data; there is no f
 from __future__ import annotations
 
 import bisect
+import heapq
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -156,6 +157,33 @@ def capped_ratio(book: Dict[str, Any], step: float, cost: float) -> float:
     return min(book["ratio"], cap / (cost * (1 + step))) if cap else book["ratio"]
 
 
+def cascade(got: list, stages) -> List[int]:
+    """For every row (entry ms, coin, exit ms or None, net, price) of one Set, how many stages its entry passed.
+
+    Stage k judges the Set's last n closed results of the orders that had passed stage k-1 when they were opened
+    (stage 1: all of them): net positive with PF at or over its floor. Each entry is judged the moment it is made,
+    from what had closed by then; a stage without n results of its own passes nothing."""
+    order = sorted(range(len(got)), key=lambda i: got[i][0])
+    records: List[List[float]] = [[] for _ in stages]
+    pending: list = []  # (exit, row) not yet closed
+    depth = [0] * len(got)
+    for i in order:
+        t = got[i][0]
+        while pending and pending[0][0] <= t:
+            _, j = heapq.heappop(pending)
+            for k in range(min(depth[j] + 1, len(stages))):
+                records[k].append(got[j][3])
+        for k, (n, floor) in enumerate(stages):
+            tail = records[k][-int(n):]
+            win, loss = sum(x for x in tail if x > 0), -sum(x for x in tail if x <= 0)
+            if len(tail) < int(n) or not (win > 0 and win >= float(floor) * loss):
+                break
+            depth[i] = k + 1
+        if got[i][2] is not None:
+            heapq.heappush(pending, (got[i][2], i))
+    return depth
+
+
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
             tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
@@ -244,22 +272,32 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
         net = np.array([n for _, n in closed], dtype=np.float64)
         if only_sets and f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}" not in only_sets:
             continue
-        if tape is not None:
-            name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
-            tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in got if x is not None)
         # net gate: the relation (signal, mode, side, TP step over all coins) trades only while what it closed in
         # each window is positive. It is judged on every signal, ordered or not, so it comes back on its own.
         hours = book.get("net_hours") or ()
         cum = np.r_[0.0, np.cumsum(net)] if hours else None
-        for t, sym, x, n, price in got:
+        stages = book.get("stages") or ()
+        passed = cascade(got, stages) if stages else None
+        # Block, Relate and Axis are judged at the end of the stages: from the orders that passed them
+        kept = [row for i, row in enumerate(got) if not stages or passed[i] >= len(stages)]
+        if tape is not None:
+            name = f"{ind}@{lane}m:{mode}|s{step}|{'L' if side > 0 else 'S'}"
+            tape.extend((x, name, sym, side, n, t) for t, sym, x, n, _ in kept if x is not None)
+        if stages:
+            done = sorted((x, n) for _, _, x, n, _ in kept if x is not None)
+            kept_ex = np.array([x for x, _ in done], dtype=np.int64)
+            kept_net = np.array([n for _, n in done], dtype=np.float64)
+        for row_i, (t, sym, x, n, price) in enumerate(got):
             if t < since:
                 continue  # gated and collected only from here on
+            if stages and passed[row_i] < len(stages):
+                continue
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue
             # last-N lanes: parallel routes in, one passing window is enough. Each needs its full N closes of the
             # relation and a PF at or over its floor.
-            gates = book.get("last_lanes") or ()
+            gates = () if stages else book.get("last_lanes") or ()  # the stages replace the single gate
             ok = not gates
             for last, floor in gates:
                 if k >= last:
@@ -287,7 +325,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]
                 if book.get("axis") or book.get("relate"):
-                    out[-1]["nets"] = net[max(0, k - 60):k].tolist()
+                    j = int(np.searchsorted(kept_ex, t, side="right")) if stages else k
+                    out[-1]["nets"] = (kept_net if stages else net)[max(0, j - 60):j].tolist()
     out.sort(key=lambda r: (r["t"], r["symbol"], r["set"]))
     return out
 

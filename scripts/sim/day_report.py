@@ -64,7 +64,8 @@ def closed_before(rows) -> list:
         by[p].append(i)
     for idx in by.values():
         idx = np.asarray(idx)
-        out[idx] = np.searchsorted(rows["x"][idx], rows["t"][idx], side="right")
+        # strictly before: an exit in the entry bar is not yet known when the order is sent (and can be itself)
+        out[idx] = np.searchsorted(rows["x"][idx], rows["t"][idx], side="left")
     return out, by
 
 

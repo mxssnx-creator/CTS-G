@@ -736,6 +736,38 @@ def coordination_auto() -> None:
     check("the lane sizes a due entry from all lanes' history", got[0] > 1.0 and "coord" in r.stats, str(got))
 
 
+def cascaded_stages() -> None:
+    """Each stage judges a Set on the orders that passed the stage before, at the moment of each entry."""
+    import core_lane as cl
+    # one Set on one coin, orders 10 minutes apart, each closed before the next: + + - + + - ...
+    got = [(i * 600_000, "A", i * 600_000 + 60_000, 0.01 if i % 3 != 2 else -0.012, 1.0) for i in range(60)]
+    depth = lane_book.cascade(got, ((4, 1.0), (2, 0.5)))
+    first = [j for j, d in enumerate(depth) if d >= 1]
+    check("stage 1 judges every earlier close, from the fourth on", bool(first) and min(first) >= 4)
+    second = [j for j, d in enumerate(depth) if d >= 2]
+    def passed_before(j):
+        tail = [got[k][3] for k in first if k < j][-2:]
+        return len(tail) == 2 and sum(x for x in tail if x > 0) >= 0.5 * -sum(x for x in tail if x <= 0) > -1
+    ok = second == [j for j in first if passed_before(j)]
+    check("stage 2 judges only the closes of orders that passed stage 1", bool(second) and ok)
+    same = lane_book.cascade([(0, "A", 1, -0.01, 1.0), (0, "B", 1, 0.01, 1.0), (10, "A", None, None, 1.0)], ((1, 1.0),))
+    check("an entry never sees a result that was not closed yet", same[:2] == [0, 0])
+    book = {"lane": 5, "screen": ("lib", "ker_n55_t5", 1, 1), "steps": (3,), "ratio": 0.8, "trail": "off", "hold": 240,
+            "stop_cap": 0.025, "confirm": (), "windows": (), "after_loss": False, "min": 0, "axis": False,
+            "block": False, "relate": False}
+    bars = {"A-USDT": synth(6000, 21), "B-USDT": synth(6000, 22)}
+    free, tape = lane_book.entries(bars, 0.001, book), []
+    staged = lane_book.entries(bars, 0.001, {**book, "stages": ((5, 1.0), (3, 1.0))}, tape)
+    check("staged entries are a subset, and Block / Relate learn only from them",
+          len(staged) < len(free) and {(r["t"], r["symbol"]) for r in staged} <= {(r["t"], r["symbol"]) for r in free}
+          and sorted(x[5] for x in tape) == sorted(r["t"] for r in staged if r["exit"] is not None),
+          f"{len(staged)} of {len(free)}, tape {len(tape)}")
+    r = cl.LaneRunner(None, lambda *_: None)
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl",
+                         "stages": [[10, 1.1], [5, 1.0]]}}, 0.001)
+    check("the stages apply to every lane", bool(r.books) and all(b["stages"] == ((10, 1.1), (5, 1.0)) for b in r.books))
+
+
 def step_exit_and_dynamic_trail() -> None:
     import core_lane
     book = {"lane": 15, "steps": (3,), "ratio": 0, "trail": "", "hold": 240}
@@ -1140,6 +1172,7 @@ if __name__ == "__main__":
     connection_and_load()
     lane_independence()
     screen_parity()
+    cascaded_stages()
     recovery()
     lane_stacking()
     both_pipelines()

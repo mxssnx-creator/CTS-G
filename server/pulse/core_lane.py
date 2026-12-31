@@ -30,7 +30,7 @@ CACHE_EVERY_S = 900  # the warm-up cache is written this often
 SIGNAL_CODE = ("screen_book.py", "lane_book.py", "strategy_core.py", "signal_sources.py", "trend_reversal.py",
                "indication_lib.py", "indication_extra.py", "indication_ao.py", "indication_ao_lowrange.py",
                "indication_engine.py", "indication_rel.py", "ported_indications.py", "ind_ported.py")
-COORD_MIN_PF = 1.5   # best on the selection month of the preset replay; Nov and Dec rose at every floor 1.0 to 1.5
+COORD_MIN_PF = 2.0   # after the stages: best weaker month of October and November; December rose at every floor
 _UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
 
 
@@ -107,6 +107,10 @@ class LaneRunner:
         self.net_hours = max(hours, default=0.0)
         if hours:
             self.books = [{**b, "net_hours": hours} for b in self.books]
+        # cascaded stages: [[n, min PF], ...], each judging the orders that passed the one before
+        stages = tuple((int(n), float(f)) for n, f in cfg.get("stages") or () if 0 < int(n) <= 500 and 0 < float(f) <= 10)
+        if stages:
+            self.books = [{**b, "stages": stages} for b in self.books]
         # parallel last-N lanes with a minimum PF, overall and per TP step
         sizes = tuple(int(n) for n in cfg.get("lastN") or () if 0 < int(n) <= 500)
         self.last_n = max(sizes, default=0)
@@ -211,7 +215,7 @@ class LaneRunner:
             if not self._restored:
                 self._restore()
             # a last-N gate needs the whole fetched history, so does a book judged on past results
-            screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis") or b.get("last_lanes")
+            screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis") or b.get("last_lanes") or b.get("stages")
                                               for b in self.books) else int(
                 (8 + self.net_hours) * 3_600_000)
             wanted = set(self.symbols) | self.extra
