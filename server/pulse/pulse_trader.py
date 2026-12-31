@@ -4707,6 +4707,18 @@ class Pulse:
             LEVERAGE = max(int(v) for v in self.lev_map.values() if v)
 
     def run_self_tests(self) -> None:
+        """The control checks need test marks; the live marks come back after them."""
+        live = dict(self.px)
+        try:
+            self._self_tests()
+        finally:
+            for sym in ("BTC-USDT", "ETH-USDT"):
+                if sym in live:
+                    self.px[sym] = live[sym]
+                else:
+                    self.px.pop(sym, None)
+
+    def _self_tests(self) -> None:
         r = self.api.get("/openApi/swap/v3/user/balance")
         if not self.ok(r):
             r = self.api.get("/openApi/swap/v2/user/balance")

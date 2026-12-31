@@ -368,7 +368,8 @@ class CoreLive:
             lot.stop = price
             r = self._order(self._protect_body(lot, is_sl, price), tries=10)
         if not self.ok(r):
-            if "exceeded the limit" in str(r.get("msg") or "").lower():
+            said = str(r.get("msg") or "").lower()
+            if "exceeded the limit" in said or "upper limit" in said:  # either wording of a full order book
                 self._stop_slots_full()
             self._err(f"{'sl' if is_sl else 'tp'} {lot.symbol}", r.get("msg"))
             return ""
@@ -668,7 +669,8 @@ class CoreLive:
         with self.lock:
             if self.lots.pop(lot.id, None) is None:
                 return
-            self.live_closes.append((now, lot.set_id, lot.symbol, d, net))
+            if not reason.endswith("gone"):  # no fill price known: not evidence for the loss guard
+                self.live_closes.append((now, lot.set_id, lot.symbol, d, net))
             self.rest[(lot.symbol, lot.set_id)] = now + (2 + (lot.pause_won if net > 0 else lot.pause_lost)) * MINUTE
             self._closed_since_eval += 1
             del self.live_closes[:-2000]
