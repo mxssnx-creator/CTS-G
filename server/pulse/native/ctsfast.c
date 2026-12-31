@@ -2,6 +2,7 @@
  * beside it (compiled without fused multiply-add and without fast-math), so its results are the same bits. fastcore.py builds, tests and loads this file;
  * without a compiler the Python functions run. */
 #define PY_SSIZE_T_CLEAN
+#include <limits.h>
 #include <Python.h>
 #include <math.h>
 #include <stdint.h>
@@ -438,7 +439,7 @@ typedef struct {
 } Tape;
 typedef struct { int lng, shrt, last, last_neg, short_neg; } Win;
 typedef struct { int depth, lng, start, count; } Rules;
-typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; long all_orders; double all_gain, all_loss; } Count;
+typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; long all_orders; double all_gain, all_loss; long requested, available; int usable, missing, seen; } Count;
 typedef struct Walk { Tape *tape; int depth, lng, path_n, path[STAGE_N]; Ev ev; Count counts[STAGE_N]; struct Walk *next; } Walk;
 typedef struct {
     Arena mem;
@@ -683,9 +684,10 @@ static double floor_raw(Ctx *x, Tape *t, Block *b, double when) {
     return value;
 }
 static int is_part(const Ctx *x, const Block *b) { return x->block_pf > 0 && (b->offset || b->kind != PF); }
+static int capped(const Ctx *x, const Tape *t, const Block *b) { return t->capped && x->has_base_cap && b->kind != NEGATIVE; }   /* a negative window asks how clearly a stretch lost: no cap */
 static double floor_of(Ctx *x, Tape *t, Block *b, double when) {
     double v = is_part(x, b) ? x->block_pf : floor_raw(x, t, b, when);
-    return t->capped && x->has_base_cap ? PMIN(v, x->base_cap) : v;
+    return capped(x, t, b) ? PMIN(v, x->base_cap) : v;
 }
 static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
     if (x->risk == 0) return 1;
@@ -712,7 +714,7 @@ static int risk_ok(const Ctx *x, const Tape *t, double entry, int e, int s) {
 static int settled(const Ctx *x, const Tape *t, const Block *b, double gain, double loss) {
     const double *f = x->floors[t->depth]; double low = f[0], high = f[x->floors_n[t->depth] - 1];
     if (is_part(x, b)) low = high = x->block_pf;
-    if (t->capped && x->has_base_cap) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
+    if (capped(x, t, b)) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
     return gain < loss * low * (1 - 1e-7) ? -1 : gain > loss * high * (1 + 1e-7) ? 1 : 0;
 }
 static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
@@ -747,6 +749,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
     return 1;
 }
 static int narrow(Ctx *x, Tape *t, uint64_t *m, int size, int offset, int kind) { /* keeps the entries this window admits; one that another window refused is not asked */
+    if (!size) return 1;                                         /* a block that is off asks nothing */
     Block *b = block_of(x, t, size, offset, kind); int words = (t->n + 63) / 64;
     if (!b || !decisions(x, t)) return 0;
     if (!b->mask && !(b->mask = take(&x->mem, 2 * (words + 1) * sizeof(uint64_t)))) return 0;
@@ -800,6 +803,10 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
     Count *c = res->counts; c->evaluated = rs->count;
     int start = left_of(t->t, t->n, x->now - x->lookback), end = left_of(t->t, t->n, x->now), size = end - start, words = (t->n + 63) / 64, stage = 0;
     Ev all = evidence(t, size, end); c->all_orders = all.count; c->all_gain = all.gain; c->all_loss = all.loss;    /* the stage's own Set, before any lane judged it */
+    int least = rs->count ? INT_MAX : 0, most = 0;              /* coverage of the lanes' windows (StageCount.observe) */
+    for (int i = 0; i < rs->count; i++) { const Win *w = x->wins + rs->start + i; int need = w->lng + w->shrt + w->last; least = PMIN(least, need); most = PMAX(most, need); }
+    if (rs->count) { c->usable = PMIN(size, most); c->missing = PMAX(0, least - size); c->seen = 1; }
+    for (int i = 0; i < rs->count; i++) { const Win *w = x->wins + rs->start + i; int need = w->lng + w->shrt + w->last; c->requested += need; c->available += PMIN(need, c->usable); }
     double rank = 0.0; long count = 0;                           /* picked key: (stage, (rank, count)) */
     struct Path { int lng, first; long copies; uint64_t *mask; } *paths = take(&x->mem, rs->count * sizeof(*paths) + 8); int paths_n = 0;
     if (!paths) return NULL;
@@ -838,6 +845,8 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
             a->evaluated += b->evaluated * k; a->full += b->full * k; a->qualified += b->qualified * k; a->neg_short += b->neg_short * k;
             a->neg_last += b->neg_last * k; a->orders += b->orders * k; a->gain += b->gain * k; a->loss += b->loss * k;
             a->all_orders += b->all_orders * k; a->all_gain += b->all_gain * k; a->all_loss += b->all_loss * k;
+            a->requested += b->requested * k; a->available += b->available * k; a->usable = PMAX(a->usable, b->usable);
+            if (b->seen) { a->missing = a->seen ? PMIN(a->missing, b->missing) : b->missing; a->seen = 1; }
         }
         double r = rank_of(n->ev); int s = 1 + n->path_n;
         if (s > stage || (s == stage && (r > rank || (r == rank && n->ev.count > count)))) {
@@ -958,7 +967,8 @@ static PyObject *py_grid(PyObject *self, PyObject *args) {
         PyObject *counts = PyTuple_New(STAGE_N), *path = PyTuple_New(r->path_n), *streams = NULL;
         for (int d = 0; counts && d < STAGE_N; d++) {
             Count *k = r->counts + d;
-            PyObject *row = Py_BuildValue("(llllllddldd)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss, k->all_orders, k->all_gain, k->all_loss);
+            PyObject *miss = k->seen ? PyLong_FromLong(k->missing) : Py_NewRef(Py_None);
+            PyObject *row = !miss ? NULL : Py_BuildValue("(llllllddlddlllN)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss, k->all_orders, k->all_gain, k->all_loss, k->requested, k->available, k->usable, miss);
             if (!row) Py_CLEAR(counts); else PyTuple_SET_ITEM(counts, d, row);
         }
         for (int d = 0; path && d < r->path_n; d++) PyTuple_SET_ITEM(path, d, PyLong_FromLong(r->path[d]));

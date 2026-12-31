@@ -1286,6 +1286,10 @@ class Pulse:
                 self.rounds.save()
         except Exception:
             self.rounds.error = "Block rounds restore failed; raises disabled"
+        try:
+            self.set_block.forget({SetBlockBook.parent_id(p) for p in self.open.values() if p.set_id}, time.time())
+        except Exception:
+            self.set_block.error = "Block parents restore failed; adds disabled"
         self.relate = RelateBook(path=BLOCK_PATH + ".relate.json")
         self.coord = Coordinator()
         self.indications = IndicationBook()
@@ -1836,7 +1840,14 @@ class Pulse:
 
     def rounds_release(self, pos: Optional["Position"]) -> None:
         """A position that leaves the book with no close record (the venue no longer holds it, a stale local row) leaves its Block-round blocks without a
-        result: a block must never wait for a position that will not close, or its group's procedure would stand still for good."""
+        result: a block must never wait for a position that will not close, or its group's procedure would stand still for good. The same holds for
+        the Set Block lane, which takes no new parent while one is pending."""
+        sb = getattr(self, "set_block", None)
+        if sb is not None and pos is not None and pos.set_id:
+            try:
+                sb.close(pos, float("nan"), time.time(), self.block, self.position_cost_pct, score=False)
+            except Exception:
+                sb.error = "Block release failed; adds disabled"
         rb = getattr(self, "rounds", None)
         cid = str(getattr(pos, "client_id", "") or "") if pos is not None else ""
         if rb is None or not cid or cid not in rb.members:
@@ -4604,7 +4615,8 @@ class Pulse:
             vm = set_volume_mult(chosen, getattr(self, "volume_by_pack", {}), getattr(self, "volume_by_kind", {}), getattr(self, "volume_by_range", {}),
                                  getattr(self, "volume_by_pack_kind", {}))*relational_set_factor(getattr(self,"relational_volume_ratios",None),chosen,sym,"axis" if any(ax.enabled for ax in self.coord.axes.values()) else None)
             if exec_lane_id:
-                vm *= exec_axis_vol if core_ok else min(1., exec_axis_vol)
+                # An hour bundle is the orders of several Sets in one position, not a raise; its id names the hour, so it could never earn a Core record.
+                vm *= exec_axis_vol if core_ok or hour_live.is_hour(exec_set) else min(1., exec_axis_vol)
                 if core_ok and any(ax.enabled for ax in self.coord.axes.values()):
                     vm *= self.executed_core.axis_ratio((chosen.id, exec_lane_id, sym, side),
                                                         getattr(self, "axis_recovery_ratio", 1.2))

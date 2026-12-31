@@ -1,4 +1,5 @@
 """Offline-only checks for lane identity and journal reconstruction."""
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import json
 from pathlib import Path
 import sys

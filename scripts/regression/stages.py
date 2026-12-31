@@ -385,7 +385,7 @@ def a_set_verdict_ignores_every_other_set():
 def every_tp_range_builds_replays_and_exits_at_its_own_target():
     """Owner 2026-11-03: every TP step range works. With Micro .. Wide on (Long / Wide at SL ratio 1.0 at most, as shipped), both packs build base Sets in every
     range; the replay gives every range orders, the base Sets of every range leave by their own target, and every target exit sits exactly at +TP =
-    step x 0.1 % (every stop at -SL), Wide included (3.3 .. 5.0 %); the shipped overlays switch every range on (x01 without Normal, owner 2026-11-04; the Micro range was switched off on 2026-11-05 and is back on since the 2026-11-06 replay)."""
+    step x 0.1 % + PositionCost (every stop at -SL), Wide included (3.3 .. 5.0 %); the shipped overlays switch every range on (x01 without Normal, owner 2026-11-04; the Micro range was switched off on 2026-11-05 and is back on since the 2026-11-06 replay)."""
     import json as _j, os as _o
     from position_cost import cost_as_frac, tp_range_of
     from common import PULSE
@@ -404,7 +404,7 @@ def every_tp_range_builds_replays_and_exits_at_its_own_target():
         built.setdefault((st.pack, rng), 0)
         built[(st.pack, rng)] += 1
         sl_f, tp_f = se.lane_fracs(st, b.cost_pct, b.sl_min_steps)
-        assert abs(tp_f - st.step * 0.001) < 1e-12, st.id
+        assert abs(tp_f - st.step * 0.001 - b.cost_pct / 100) < 1e-12, st.id
         for r in st.hist:
             orders[rng] = orders.get(rng, 0) + 1
             why = str(r.get("reason") or "").split(":")[0]
