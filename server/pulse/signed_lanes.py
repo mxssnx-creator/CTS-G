@@ -121,7 +121,7 @@ def parameters(book, settings):
     fit = book.get("stageFit", {})
     primary = fit.get("endN", end)
     step = settings.get("steps", {}).get(f'{book["steps"][0]:g}', {})
-    extra = step.get("additionalEndN", settings.get("additionalEndN", []))
+    extra = fit.get("additionalEndN", step.get("additionalEndN", settings.get("additionalEndN", [])))
     if not isinstance(extra, list):
         raise ValueError("additionalEndN requires a list")
     return ((primary, *extra) if extra else primary), fit.get("minPf", floor)

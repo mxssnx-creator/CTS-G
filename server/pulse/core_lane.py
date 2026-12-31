@@ -666,7 +666,7 @@ def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
     lane = r.get("lane", lane_book.LANE)
     spec = sc.ExitSpec(r["step"], r.get("ratio", lane_book.RATIO), r.get("trail", lane_book.TRAIL),
                        r.get("hold") or sc.hold_minutes(lane, r["step"]),
-                       r.get("pauseLost", 0), r.get("pauseWon", 0))
+                       r.get("pauseLost", 0), r.get("pauseWon", 0), r.get("stopBps", 0))
     tp, sl, arm, give = spec.fracs(cost)
     vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane, mode=mode, spec=spec.id, step=r["step"], tp=tp,
                      sl=sl, arm=arm, give=give, hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,

@@ -71,9 +71,12 @@ class RelateMatrix:
                 end = n - (n - self.cfg.relate_samples) % step
                 # Neither refresh cuts nor training windows split simultaneous closes.
                 if end < n and closed[selected[end - 1]] == closed[selected[end]]:
-                    end = np.searchsorted(
-                        closed[selected], closed[selected[end]], side="left"
-                    )
+                    # At cold start, a complete event can straddle the minimum.
+                    # Include it once observed instead of waiting a whole stride.
+                    ts_selected = closed[selected]
+                    cut = np.searchsorted(ts_selected, ts_selected[end], side="left")
+                    end = (cut if cut >= self.cfg.relate_samples else
+                           np.searchsorted(ts_selected, ts_selected[end], side="right"))
                 first = max(0, end - 200)
                 if first and closed[selected[first - 1]] == closed[selected[first]]:
                     first = np.searchsorted(

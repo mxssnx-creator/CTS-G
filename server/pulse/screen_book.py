@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|src|own|micro|technical|flow|regime|trend):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+(?:\.\d+)?)\|([LS])$")
+_SET = re.compile(r"^x:(lib|src|own|micro|technical|flow|regime|trend|channel):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+(?:\.\d+)?)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -147,7 +147,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             if cache is not None:
                 cache[key] = group
         return group[family], at
-    if source in ("micro", "technical", "flow", "regime"):
+    if source in ("micro", "technical", "flow", "regime", "channel"):
         from micro_patterns import patterns
         family, window = name.split(":")
         key = (sym, source, lane, window)
@@ -156,7 +156,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int, cache=None) 
             from technical_patterns import technical
             from flow_patterns import flow
             from regime_patterns import regimes
-            calculate = {"regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
+            from channel_patterns import channels
+            calculate = {"channel": channels, "regime": regimes, "technical": technical, "micro": patterns, "flow": flow}[source]
             group = calculate(t, o, h, low, c, v, int(window))
             if cache is not None:
                 cache[key] = group
@@ -222,6 +223,11 @@ def selected(cost: float, flags: dict, profile=None, include_disabled=False) -> 
         if not include_disabled and not row.get("enabled", True):
             continue
         book, = books(cost, [row["config"]])
+        if "stopBps" in row:
+            bp = row["stopBps"]
+            if type(bp) is not int or bp not in sc.STOP_BPS:
+                raise ValueError("invalid screened absolute stop")
+            book.update(stopBps=bp, ratio=0.)
         if "stageFit" in row:
             book["stageFit"] = dict(row["stageFit"])
         if "hold" in row:
@@ -241,7 +247,7 @@ def selected(cost: float, flags: dict, profile=None, include_disabled=False) -> 
         coordination = "Micro" if step <= 3.5 else "Short" if step <= 6 else "Medium" if step <= 20 else "Long"
         result.append({**book, **flags, "weight": row["weight"], "per_coin": True,
                        "coordination": coordination, "subtype": row.get("subtype", "General")})
-    keys = [(b["screen"], b["lane"], b["steps"], b["ratio"], b["trail"], b["hold"], b["pauseLost"], b["pauseWon"]) for b in result]
+    keys = [(b["screen"], b["lane"], b["steps"], b["ratio"], b.get("stopBps", 0), b["trail"], b["hold"], b["pauseLost"], b["pauseWon"]) for b in result]
     if len(set(keys)) != len(keys):
         raise ValueError("duplicate screened Set")
     # Live and replay order simultaneous candidates by closed PF then book index.

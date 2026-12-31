@@ -174,7 +174,7 @@ def confirmed(part, eligible, count, minimum):
     return mask
 
 
-def route(entries, tape, book, settings, cfg, bars, since, entry_pf, ledger=None):
+def route(entries, tape, book, settings, cfg, bars, since, entry_pf, ledger=None, *, execution=None):
     """Build one causal UTC history per exact Set. Return trade rows and Real tape."""
     if not settings.get("enabled") or not book.get("per_coin"):
         raise ValueError("Real Core PF needs signed per-coin Sets")
@@ -263,5 +263,8 @@ def route(entries, tape, book, settings, cfg, bars, since, entry_pf, ledger=None
             )
             valid.append(row)
     if real_rows:
-        real_dca.assess(real_rows, cfg.cost, bars)
+        if execution is None:
+            real_dca.assess(real_rows, cfg.cost, bars)
+        else:
+            real_dca.assess(real_rows, cfg.cost, execution, frame_ms=10000)
     return valid, real_tape

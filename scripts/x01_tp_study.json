@@ -1,0 +1,74 @@
+[
+  {
+    "config": [
+      "micro",
+      "s-failure:24",
+      5,
+      -1,
+      1,
+      0,
+      -1,
+      "scalp"
+    ],
+    "hold": 60,
+    "trail_from": 1,
+    "stopBps": 80,
+    "weight": 1,
+    "stageFit": {
+      "endN": 20,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.25
+    }
+  },
+  {
+    "config": [
+      "src",
+      "rsi-momentum:short",
+      5,
+      -1,
+      2,
+      0,
+      1,
+      "only"
+    ],
+    "stopBps": 80,
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 1,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.1
+    }
+  },
+  {
+    "config": [
+      "micro",
+      "s-failure:20",
+      5,
+      -1,
+      4,
+      0,
+      -1,
+      "only"
+    ],
+    "stopBps": 80,
+    "hold": 60,
+    "trail_from": 1,
+    "weight": 1,
+    "stageFit": {
+      "endN": 10,
+      "additionalEndN": [
+        30,
+        45
+      ],
+      "minPf": 1.1
+    }
+  }
+]

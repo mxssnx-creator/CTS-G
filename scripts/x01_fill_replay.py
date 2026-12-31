@@ -30,7 +30,7 @@ def index_exits():
         if label in exits:
             raise ValueError("ambiguous fill history")
         mode = book["trail"] if step >= book.get("trail_from",lane_book.TRAIL_MIN_STEP) else "off"
-        exits[label] = sc.ExitSpec(step, lane_book.capped_ratio(book,step,.001),mode,book["hold"], book["pauseLost"], book["pauseWon"])
+        exits[label] = sc.ExitSpec(step, lane_book.capped_ratio(book,step,.001),mode,book["hold"], book["pauseLost"], book["pauseWon"], book.get("stopBps", 0))
     return exits
 
 

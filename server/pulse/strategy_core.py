@@ -28,6 +28,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 COST_DEFAULT = 0.001  # fraction, round trip incl. slippage allowance
 MIN_SL = 0.002
+STOP_BPS = tuple(range(10, 81, 5))
 
 # --------------------------------------------------------------------- kernel
 
@@ -520,10 +521,16 @@ class ExitSpec:
     pause_lost: int = 0  # minutes without a new entry after a lost trade
     pause_won: int = 0
 
+    stop_bps: int = 0
+
+    def __post_init__(self):
+        if type(self.stop_bps) is not int or (self.stop_bps and self.stop_bps not in STOP_BPS):
+            raise ValueError("absolute SL must be 10 to 80 bp in increments of five")
+
     def fracs(self, cost: float = COST_DEFAULT) -> Tuple[float, float, float, float]:
         """(tp, sl, arm, give) as price fractions. tp 0 = trailing only."""
         base = cost * (1 + self.step)
-        sl = max(MIN_SL, base * self.sl_ratio)
+        sl = self.stop_bps / 10000 if self.stop_bps else max(MIN_SL, base * self.sl_ratio)
         has_tp, a, g = TRAILS[self.trail]
         arm = give = 0.0
         if a > 0:
@@ -533,12 +540,16 @@ class ExitSpec:
 
     @property
     def id(self) -> str:
-        return f"s{self.step}:r{self.sl_ratio:.1f}:{self.trail}:h{self.hold_min}"
+        ratio = f"b{self.stop_bps}" if self.stop_bps else f"r{self.sl_ratio:.1f}"
+        return f"s{self.step}:{ratio}:{self.trail}:h{self.hold_min}"
 
     @staticmethod
     def parse(text: str) -> "ExitSpec":
         s, r, t, h = text.split(":")
-        return ExitSpec(float(s[1:]) if "." in s else int(s[1:]), float(r[1:]), t, int(h[1:]))
+        step = float(s[1:]) if "." in s else int(s[1:])
+        if r.startswith("b"):
+            return ExitSpec(step, 0., t, int(h[1:]), stop_bps=int(r[1:]))
+        return ExitSpec(step, float(r[1:]), t, int(h[1:]))
 
 
 def hold_minutes(lane: int, step: int) -> int:
@@ -561,10 +572,18 @@ def _cfg_array(specs: Sequence[ExitSpec], cost: float):
 
 
 def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[ExitSpec],
-             cost: float = COST_DEFAULT, cooldown: int = 2, wait: int = 0) -> np.ndarray:
-    """Independent tape per exit config, one open position per config."""
+             cost: float = COST_DEFAULT, cooldown: int = 2, wait: int = 0, *, frame_seconds: int = 60) -> np.ndarray:
+    """Independent tape per exit. Hold and pauses use minutes, cooldown and wait use frames."""
     if len(idx) == 0 or len(specs) == 0 or len(bars) < 2:
         return np.zeros(0, dtype=TRADE_DTYPE)
+    if frame_seconds != 60:
+        from dataclasses import replace
+        if (frame_seconds not in (5, 10) or bars.t[0] % (frame_seconds * 1000)
+                or not np.all(np.diff(bars.t) == frame_seconds * 1000)):
+            raise ValueError("unaligned subminute data")
+        scale=60//frame_seconds
+        specs=[replace(s,hold_min=s.hold_min*scale,pause_lost=s.pause_lost*scale,
+                       pause_won=s.pause_won*scale) for s in specs]
     cfg = _cfg_array(specs, cost)
     idx = np.ascontiguousarray(idx, dtype=np.int32)
     dirs = np.ascontiguousarray(dirs, dtype=np.int8)

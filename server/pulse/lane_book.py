@@ -175,11 +175,12 @@ def exit_suffix(book):
     """The side is already part of the Set. Include independent time and pause rules."""
     hold = book.get("hold", 240)
     loss, win = book.get("pauseLost", 0), book.get("pauseWon", 0)
-    return ("" if hold == 240 else f"~h{hold}") + (f"~p{loss}-{win}" if loss or win else "")
+    stop = f"~b{book['stopBps']}" if book.get("stopBps") else ""
+    return stop + ("" if hold == 240 else f"~h{hold}") + (f"~p{loss}-{win}" if loss or win else "")
 
 
 def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] = BOOK,
-            tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0) -> List[Dict[str, Any]]:
+            tape: Optional[list] = None, cache: Optional[dict] = None, since: int = 0, execution=None) -> List[Dict[str, Any]]:
     """Every gated entry in the candles. `net` is None while it is still open.
 
     A book with "axis" or "relate" gets each entry's `nets`, the closes its Set had on that
@@ -242,25 +243,36 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                     ratio = capped_ratio(book, step, cost)
                     spec = sc.exit_grid(lane, (step,), (ratio,), (trail,), 1)
                     if book.get("hold"):
-                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"], book.get("pauseLost", 0), book.get("pauseWon", 0))]
+                        spec = [sc.ExitSpec(step, ratio, trail, book["hold"], book.get("pauseLost", 0), book.get("pauseWon", 0), book.get("stopBps", 0))]
                     if not spec or not len(idx):
                         continue
-                    tr = sc.simulate(b, idx, d, spec, cost=cost)
+                    scale = 6 if execution is not None else 1
+                    price_bars = execution[sym] if execution is not None else b
+                    entry_idx, sides = idx, d
+                    if execution is not None:
+                        # The signal is final at the end of the sixth frame.
+                        entry_idx = (idx + 1) * scale - 1
+                        valid = entry_idx + 1 < len(price_bars)
+                        entry_idx, sides = entry_idx[valid], d[valid]
+                        printed = price_bars.v[entry_idx + 1] > 0
+                        entry_idx, sides = entry_idx[printed], sides[printed]
+                    tr = sc.simulate(price_bars, entry_idx, sides, spec, cost=cost,
+                                     cooldown=2*scale, frame_seconds=60//scale)
                     done = {int(r["entry_i"]) - 1: r for r in tr}  # by signal bar
                     free = 0
-                    for i, side in zip(idx.tolist(), d.tolist()):
+                    for i, side in zip(entry_idx.tolist(), sides.tolist()):
                         if i < free:
                             continue
                         r = done.get(i)
                         rows.setdefault((ind, mode, int(side), step), []).append((
-                            int(b.t[i]) + 60_000, sym,  # entry: the open of the next minute
-                            None if r is None else int(b.t[int(r["exit_i"])]) + 60_000,
-                            None if r is None else float(r["ret"]) - cost, float(b.c[i])))
+                            int(price_bars.t[i]) + 60_000//scale, sym,  # entry: the open of the next minute
+                            None if r is None else int(price_bars.t[int(r["exit_i"])]) + 60_000//scale,
+                            None if r is None else float(r["ret"]) - cost, float(price_bars.c[i])))
                         if r is None:
                             break  # that position is still open
                         # Match the C simulator exactly, including its stored float return.
                         pause = spec[0].pause_won if float(r["ret"]) > cost else spec[0].pause_lost
-                        free = int(r["exit_i"]) + 3 + pause
+                        free = int(r["exit_i"]) + 1 + (2 + pause)*scale
     out: List[Dict[str, Any]] = []
     per_coin = bool(book.get("per_coin"))  # each Set validated on each coin alone
     need = int(book.get("min", MIN_CLOSES))
@@ -295,6 +307,8 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
                             "side": side, "step": step, "exit": x, "net": n, "price": price,
                             "lane": lane, "ratio": capped_ratio(book, step, cost),
                             "trail": book["trail"] if step >= book.get("trail_from", TRAIL_MIN_STEP) else "off"})
+                if book.get("stopBps"):
+                    out[-1]["stopBps"] = book["stopBps"]
                 if book.get("hold"):
                     out[-1]["hold"] = book["hold"]
                 if book.get("pauseLost") or book.get("pauseWon"):

@@ -1,7 +1,7 @@
 """Fixed-budget DCA evaluation on completed Real entries, for paper replay.
 
 The add reserves a third of the original notional. Entry and stop do not
-move. A closed minute must reach the trigger and the next open must remain
+move. A closed execution bar must reach the trigger and the next open must remain
 beyond it and above the stop in signed coordinates. No same-bar hindsight.
 """
 
@@ -10,18 +10,18 @@ import numpy as np
 from strategy_core import ExitSpec
 
 
-def addon(row, bars, cost):
+def addon(row, bars, cost, frame_ms=60000):
     """Return the standalone added leg net return, or None for no add."""
     if row["exit"] is None:
         return None
     t, x, s = row["t"], row["exit"], row["side"]
     i = int(np.searchsorted(bars.t, t))
     j = int(np.searchsorted(bars.t, x))
-    if i >= len(bars) or bars.t[i] != t or j <= i or bars.t[j - 1] + 60000 != x:
-        raise ValueError("DCA requires aligned closed minutes")
+    if i >= len(bars) or bars.t[i] != t or j <= i or bars.t[j - 1] + frame_ms != x:
+        raise ValueError("DCA requires aligned closed execution bars")
     if j <= i + 1:
         return None
-    spec = ExitSpec(row["step"], row["ratio"], row["trail"], row["hold"])
+    spec = ExitSpec(row["step"], row["ratio"], row["trail"], row["hold"], stop_bps=row.get("stopBps", 0))
     _, stop, arm, _ = spec.fracs(cost)
     entry = float(np.float32(bars.o[i]))
     trigger = min(0.02, 0.4 * stop)
@@ -36,17 +36,19 @@ def addon(row, bars, cost):
         adverse = s * (1 - price / entry)
         if adverse >= stop:
             break
+        if frame_ms < 60000 and bars.v[k] <= 0:
+            continue
         if adverse >= trigger:
             exit_price = entry * (1 + s * (row["net"] + cost))
             return s * (exit_price / price - 1) - cost
     return None
 
 
-def assess(rows, cost, bars, minimum=15):
+def assess(rows, cost, bars, minimum=15, *, frame_ms=60000):
     """Select the plan before entry, based only on previously settled legs."""
     legs = []
     for r in rows:
-        leg = addon(r, bars[r["symbol"]], cost)
+        leg = addon(r, bars[r["symbol"]], cost, frame_ms)
         if leg is not None:
             legs.append((r["exit"], r["t"], r["symbol"], leg, r["net"]))
     legs.sort()

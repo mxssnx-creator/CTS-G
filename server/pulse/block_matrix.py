@@ -126,13 +126,23 @@ class BlockMatrix:
             return ()
         ends = np.searchsorted(closed[lo:hi], opened[first:hi], side="right")
         ends = np.append(ends, hi-lo)[:, None]
-        left = ends - self.spans
+        # A window may expand to include all settlements at its left edge.
+        # Move the preceding window back one *complete* block as well.
+        stamps = closed[lo:hi]
+        def boundary(index):
+            if not self.cfg.block_complete_groups:
+                return index
+            return np.where(index < 0, index, np.searchsorted(stamps, stamps[index.clip(0)]))
+
+        left = boundary(ends - self.spans)
+        prior_end = boundary(ends - self.cfg.block_window)
+        prior_left = boundary(prior_end - self.spans)
         prefix = np.r_[0., np.cumsum(values[lo:hi])]
         net = prefix[ends] - prefix[left.clip(0)]
-        previous = prefix[(ends-self.cfg.block_window).clip(0)] - prefix[(left-self.cfg.block_window).clip(0)]
-        recent = prefix[ends] - prefix[(ends-self.cfg.block_window).clip(0)]
+        previous = prefix[prior_end.clip(0)] - prefix[prior_left.clip(0)]
+        recent = prefix[ends] - prefix[prior_end.clip(0)]
         positive = (left >= 0) & (net > 1e-12) & (recent > 1e-12)
-        recovery = positive & (left >= self.cfg.block_window) & (previous < -1e-12)
+        recovery = positive & (prior_left >= 0) & (previous < -1e-12)
         outcomes = values[first:hi]
         decisions = []
         for name, mask in (("positive",positive & ~recovery), ("recovery",recovery)):

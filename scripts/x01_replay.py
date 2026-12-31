@@ -1,4 +1,4 @@
-"""Replay the screened profile from an aligned directory of closed 1m numpy candles."""
+"""Replay aligned 1m or 10s OHLCV files with closed-minute signal decisions."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -67,6 +67,7 @@ def replay(
     confirm_end=0,
     rising=False,
     stage_report=None,
+    ten_second=False,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
@@ -110,11 +111,18 @@ def replay(
         import screen_book
 
         runner.books = screen_book.selected(runner.cost, runner.flags, profile)
-    bars = {
-        s: strategy_core.Bars(*np.load(folder / (s + ".npy"), allow_pickle=False))
-        for s in runner.symbols[:limit]
-    }
-    bars = {s: b.tail(minutes + int(runner.days * 1440)) for s, b in bars.items()}
+    execution = None
+    if ten_second:
+        from x01_gate import aligned
+        if symbols is not None:
+            raise ValueError("10s execution needs a standalone basket")
+        bars, execution = aligned(folder, minutes + int(runner.days * 1440), limit)
+    else:
+        bars = {
+            s: strategy_core.Bars(*np.load(folder / (s + ".npy"), allow_pickle=False))
+            for s in runner.symbols[:limit]
+        }
+        bars = {s: b.tail(minutes + int(runner.days * 1440)) for s, b in bars.items()}
     end = min(b.t[-1] for b in bars.values()) + 60000
     if any(b.t[-1] + 60000 != end for b in bars.values()):
         raise ValueError("Candles must have the same end time")
@@ -137,7 +145,7 @@ def replay(
         if compare:
             book["axis"] = True  # collect per-symbol history for all comparisons
         entries = lane_book.entries(
-            bars, runner.cost, book, tape, cache, since=0 if real else start
+            bars, runner.cost, book, tape, cache, since=0 if real else start, execution=execution
         )
         entries = [r for r in entries if r["t"] < end]
         if retain_legacy:
@@ -167,6 +175,7 @@ def replay(
                 start,
                 runner.entry_pf,
                 local,
+                execution=execution,
             )
             entries = [r for r in entries if r["t"] >= start]
             if tape:
@@ -533,6 +542,7 @@ if __name__ == "__main__":
         type=Path,
         help="Use the exact ordered symbols from a historical overlay",
     )
+    parser.add_argument("--ten-second", action="store_true", help="Use aligned 10s files for fills and complete 1m bars for signals")
     parser.add_argument("--report", type=Path)
     parser.add_argument(
         "--nondecreasing-pf",
@@ -586,7 +596,14 @@ if __name__ == "__main__":
         type=Path,
         help="Test screened candidates alongside the current book without changing the worker",
     )
+    profiles.add_argument(
+        "--tp-study", dest="additions", action="store_const",
+        const=Path(__file__).with_name("x01_tp_study.json"),
+        help="Add the TP1–4 research preset to the screened paper portfolio",
+    )
     args = parser.parse_args()
+    if args.ten_second and (args.basket or args.full_history_symbols):
+        parser.error("--ten-second reads its market basket directly from the folder")
     if args.nondecreasing_pf and not args.real_core:
         parser.error("--nondecreasing-pf requires --real-core")
     if args.confirm_end and not args.real_core:
@@ -639,13 +656,13 @@ if __name__ == "__main__":
             args.minutes,
             limit=args.symbols,
             symbols=symbols,
-            report=baseline,
+            report=baseline, ten_second=args.ten_second,
         )
         report["baseline"] = baseline["configured"]
     replay(
         args.folder,
         args.minutes,
-        profile=profile,
+        profile=profile, ten_second=args.ten_second,
         overall=args.overall,
         real_n=args.real_core,
         stage_report=stage_report,
