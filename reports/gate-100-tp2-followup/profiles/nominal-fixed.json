@@ -1,0 +1,394 @@
+{
+  "symbols": [
+    "AAVE-USDT",
+    "ADA-USDT",
+    "AGT-USDT",
+    "AKE-USDT",
+    "ALAB-USDT",
+    "AMAT-USDT",
+    "AMZN-USDT",
+    "APP-USDT",
+    "APT-USDT",
+    "ARB-USDT",
+    "ARM-USDT",
+    "ASML-USDT",
+    "ASTS-USDT",
+    "AVAX-USDT",
+    "AVGO-USDT",
+    "B-USDT",
+    "BABA-USDT",
+    "BCH-USDT",
+    "BE-USDT",
+    "BMNR-USDT",
+    "BNB-USDT",
+    "BOME-USDT",
+    "BONK-USDT",
+    "BOT-USDT",
+    "BTC-USDT",
+    "BTW-USDT",
+    "CHILLGUY-USDT",
+    "COHR-USDT",
+    "CRWV-USDT",
+    "DELL-USDT",
+    "DIA-USDT",
+    "DOGE-USDT",
+    "DOT-USDT",
+    "ENA-USDT",
+    "ERA-USDT",
+    "ETC-USDT",
+    "ETH-USDT",
+    "ETHFI-USDT",
+    "FET-USDT",
+    "FIL-USDT",
+    "FLOKI-USDT",
+    "GLW-USDT",
+    "HANA-USDT",
+    "HOOD-USDT",
+    "HYPE-USDT",
+    "HYUNDAI-USDT",
+    "ICP-USDT",
+    "INJ-USDT",
+    "IONQ-USDT",
+    "IREN-USDT",
+    "LINK-USDT",
+    "LIT-USDT",
+    "LLY-USDT",
+    "LTC-USDT",
+    "MINIMAX-USDT",
+    "MSFT-USDT",
+    "NEAR-USDT",
+    "NFLX-USDT",
+    "NOK-USDT",
+    "O-USDT",
+    "ONDO-USDT",
+    "ORCL-USDT",
+    "PENGU-USDT",
+    "PIEVERSE-USDT",
+    "PLTR-USDT",
+    "PUMP-USDT",
+    "Q-USDT",
+    "QCOM-USDT",
+    "RATS-USDT",
+    "RKLB-USDT",
+    "SHIB-USDT",
+    "SKHY-USDT",
+    "SKHYNIX-USDT",
+    "SLX-USDT",
+    "SMCI-USDT",
+    "SNDK-USDT",
+    "SOL-USDT",
+    "SOXL-USDT",
+    "SOXX-USDT",
+    "SPY-USDT",
+    "SQQQ-USDT",
+    "SUI-USDT",
+    "TAO-USDT",
+    "TENCENT-USDT",
+    "TIA-USDT",
+    "TLM-USDT",
+    "TQQQX-USDT",
+    "TSM-USDT",
+    "UB-USDT",
+    "UNI-USDT",
+    "US-USDT",
+    "USAR-USDT",
+    "UVXY-USDT",
+    "VVV-USDT",
+    "WLD-USDT",
+    "XIAOMI-USDT",
+    "XLM-USDT",
+    "XRP-USDT",
+    "ZBT-USDT",
+    "ZEC-USDT"
+  ],
+  "caseCount": 432,
+  "developmentStart": 1792195200,
+  "evaluationStart": 1792281600,
+  "end": 1792540800,
+  "feeRate": 0.00075,
+  "tpAddCostThrough": 1,
+  "archiveSha256": "77c069f0e971942fc46be7063498c2d9b75831add104a3b787a87693705c54fb",
+  "rows": [
+    {
+      "name": "shock-reclaim",
+      "step": 1,
+      "stopRatio": 1.2,
+      "stopPct": 0.3,
+      "tpPct": 0.25,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "training": {
+        "n": 984,
+        "pf": 0.2382002000591011,
+        "netPct": -162.84479193314877,
+        "hourlyDrawdownPct": 162.84479193314874,
+        "up": 0,
+        "down": 24
+      },
+      "evaluation": {
+        "pf": 0.22983207516453655,
+        "netPct": -585.7604019966847,
+        "drawdownPct": 586.6104394966768,
+        "n": 3411,
+        "up": 1,
+        "down": 71
+      },
+      "matchedRandom": [
+        {
+          "pf": 0.2255430595442756,
+          "netPct": -566.0677703506859,
+          "drawdownPct": 566.517357850681,
+          "n": 3258,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.2280110974016717,
+          "netPct": -563.2252978018782,
+          "drawdownPct": 563.2252978018741,
+          "n": 3271,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.24555791833596408,
+          "netPct": -524.124435560016,
+          "drawdownPct": 524.324435560011,
+          "n": 3241,
+          "up": 0,
+          "down": 72
+        }
+      ],
+      "tightStop": {
+        "name": "shock-reclaim",
+        "step": 1,
+        "stopRatio": 1.0,
+        "stopPct": 0.25,
+        "tpPct": 0.25,
+        "stopFloorPct": 0.05,
+        "holdMin": 25,
+        "evaluation": {
+          "pf": 0.21705674612247683,
+          "netPct": -580.0283089901842,
+          "drawdownPct": 580.5277464901836,
+          "n": 3419,
+          "up": 0,
+          "down": 72
+        }
+      },
+      "minPf": 1.04,
+      "baseMinPf": 0.86
+    },
+    {
+      "name": "burst-fade",
+      "step": 2,
+      "stopRatio": 1.25,
+      "stopPct": 0.25,
+      "tpPct": 0.2,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "training": {
+        "n": 6335,
+        "pf": 0.12549885928150661,
+        "netPct": -1111.2271345108954,
+        "hourlyDrawdownPct": 1111.2271345108952,
+        "up": 0,
+        "down": 24
+      },
+      "evaluation": {
+        "pf": 0.12224973244618484,
+        "netPct": -4283.673962909297,
+        "drawdownPct": 4283.973662909656,
+        "n": 23827,
+        "up": 0,
+        "down": 72
+      },
+      "matchedRandom": [
+        {
+          "pf": 0.13252685880157525,
+          "netPct": -3780.7023273730542,
+          "drawdownPct": 3781.0574876237533,
+          "n": 22264,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.1336796272926776,
+          "netPct": -3757.848191651001,
+          "drawdownPct": 3757.848191651309,
+          "n": 22258,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.13329236303958766,
+          "netPct": -3768.4586693866345,
+          "drawdownPct": 3768.7758589848854,
+          "n": 22285,
+          "up": 0,
+          "down": 72
+        }
+      ],
+      "tightStop": {
+        "name": "burst-fade",
+        "step": 2,
+        "stopRatio": 1.0,
+        "stopPct": 0.2,
+        "tpPct": 0.2,
+        "stopFloorPct": 0.05,
+        "holdMin": 25,
+        "evaluation": {
+          "pf": 0.11245354472281496,
+          "netPct": -4319.291059923645,
+          "drawdownPct": 4319.341209923629,
+          "n": 24350,
+          "up": 0,
+          "down": 72
+        }
+      },
+      "minPf": 1.02,
+      "baseMinPf": 0.8
+    },
+    {
+      "name": "shock-reclaim",
+      "step": 3,
+      "stopRatio": 1.0,
+      "stopPct": 0.3,
+      "tpPct": 0.3,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "training": {
+        "n": 984,
+        "pf": 0.3076553844029885,
+        "netPct": -159.36482241757642,
+        "hourlyDrawdownPct": 159.36482241757633,
+        "up": 0,
+        "down": 24
+      },
+      "evaluation": {
+        "pf": 0.29422043590836455,
+        "netPct": -578.4521455308575,
+        "drawdownPct": 579.8019205308564,
+        "n": 3404,
+        "up": 1,
+        "down": 71
+      },
+      "matchedRandom": [
+        {
+          "pf": 0.28784772035669404,
+          "netPct": -557.0149960971088,
+          "drawdownPct": 557.464771097108,
+          "n": 3230,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.2944672613790256,
+          "netPct": -548.5904100339583,
+          "drawdownPct": 548.5904100339584,
+          "n": 3244,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.3179273363851303,
+          "netPct": -505.85191080288627,
+          "drawdownPct": 506.1523608028832,
+          "n": 3213,
+          "up": 0,
+          "down": 72
+        }
+      ],
+      "tightStop": {
+        "name": "shock-reclaim",
+        "step": 3,
+        "stopRatio": 0.83,
+        "stopPct": 0.24899999999999997,
+        "tpPct": 0.3,
+        "stopFloorPct": 0.05,
+        "holdMin": 25,
+        "evaluation": {
+          "pf": 0.2779506276997204,
+          "netPct": -572.1302056284128,
+          "drawdownPct": 572.7293056284117,
+          "n": 3414,
+          "up": 0,
+          "down": 72
+        }
+      },
+      "minPf": 1.06,
+      "baseMinPf": 0.86
+    },
+    {
+      "name": "shock-reclaim",
+      "step": 4,
+      "stopRatio": 1.0,
+      "stopPct": 0.4,
+      "tpPct": 0.4,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "training": {
+        "n": 967,
+        "pf": 0.48531304487308463,
+        "netPct": -131.7911927539469,
+        "hourlyDrawdownPct": 131.79119275394675,
+        "up": 0,
+        "down": 24
+      },
+      "evaluation": {
+        "pf": 0.433167549006458,
+        "netPct": -530.4605600605315,
+        "drawdownPct": 532.9108600605417,
+        "n": 3329,
+        "up": 1,
+        "down": 71
+      },
+      "matchedRandom": [
+        {
+          "pf": 0.3928048283307935,
+          "netPct": -554.8065236930571,
+          "drawdownPct": 555.7562236930677,
+          "n": 3117,
+          "up": 0,
+          "down": 72
+        },
+        {
+          "pf": 0.38568919844908733,
+          "netPct": -567.9063256794128,
+          "drawdownPct": 568.1560256794226,
+          "n": 3119,
+          "up": 1,
+          "down": 71
+        },
+        {
+          "pf": 0.4091568873855479,
+          "netPct": -528.071337124024,
+          "drawdownPct": 528.321037124034,
+          "n": 3107,
+          "up": 1,
+          "down": 71
+        }
+      ],
+      "tightStop": {
+        "name": "shock-reclaim",
+        "step": 4,
+        "stopRatio": 0.75,
+        "stopPct": 0.30000000000000004,
+        "tpPct": 0.4,
+        "stopFloorPct": 0.05,
+        "holdMin": 25,
+        "evaluation": {
+          "pf": 0.3954440133589487,
+          "netPct": -539.7881859557571,
+          "drawdownPct": 542.337810955755,
+          "n": 3377,
+          "up": 1,
+          "down": 71
+        }
+      },
+      "minPf": 1.08,
+      "baseMinPf": 0.9
+    }
+  ],
+  "fixedManualPf": true
+}

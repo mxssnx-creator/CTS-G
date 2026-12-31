@@ -1,0 +1,40 @@
+{
+  "fixedManualPf": true,
+  "tpAddCostThrough": 2,
+  "rows": [
+    {
+      "name": "shock-reclaim",
+      "step": 2,
+      "stopRatio": 1.14,
+      "stopPct": 0.399,
+      "tpPct": 0.35000000000000003,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "n": 970,
+      "pf": 0.4251890031246353,
+      "netPct": -140.62381827758313,
+      "hourlyDrawdownPct": 140.62381827758293,
+      "up": 0,
+      "down": 24,
+      "minPf": 1.02,
+      "baseMinPf": 0.8
+    },
+    {
+      "name": "burst-fade",
+      "step": 2,
+      "stopRatio": 1.14,
+      "stopPct": 0.399,
+      "tpPct": 0.35000000000000003,
+      "stopFloorPct": 0.05,
+      "holdMin": 25,
+      "n": 5394,
+      "pf": 0.37197544311656144,
+      "netPct": -909.2891169301172,
+      "hourlyDrawdownPct": 909.2891169301172,
+      "up": 0,
+      "down": 24,
+      "minPf": 1.02,
+      "baseMinPf": 0.8
+    }
+  ]
+}

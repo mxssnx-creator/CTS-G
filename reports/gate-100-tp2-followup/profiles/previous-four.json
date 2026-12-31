@@ -1,0 +1,74 @@
+{
+  "scope": "offline replay study",
+  "sourceCaptureSha256": "77c069f0e971942fc46be7063498c2d9b75831add104a3b787a87693705c54fb",
+  "dateRangeUtc": [
+    "2026-10-18",
+    "2026-10-21"
+  ],
+  "rows": [
+    {
+      "name": "prior-wick",
+      "step": 1,
+      "stopRatio": 0.8,
+      "stopPct": 0.2,
+      "tpPct": 0.25,
+      "holdMin": 18,
+      "tightStop": {
+        "name": "prior-wick",
+        "step": 1,
+        "stopRatio": 0.6,
+        "stopPct": 0.15,
+        "tpPct": 0.25,
+        "holdMin": 18
+      }
+    },
+    {
+      "name": "prior-wick",
+      "step": 2,
+      "stopRatio": 0.75,
+      "stopPct": 0.15000000000000002,
+      "tpPct": 0.2,
+      "holdMin": 18,
+      "tightStop": {
+        "name": "prior-wick",
+        "step": 2,
+        "stopRatio": 0.5,
+        "stopPct": 0.1,
+        "tpPct": 0.2,
+        "holdMin": 18
+      }
+    },
+    {
+      "name": "burst-fade",
+      "step": 3,
+      "stopRatio": 0.83,
+      "stopPct": 0.24899999999999997,
+      "tpPct": 0.3,
+      "holdMin": 18,
+      "tightStop": {
+        "name": "burst-fade",
+        "step": 3,
+        "stopRatio": 0.67,
+        "stopPct": 0.201,
+        "tpPct": 0.3,
+        "holdMin": 18
+      }
+    },
+    {
+      "name": "burst-fade",
+      "step": 4,
+      "stopRatio": 0.88,
+      "stopPct": 0.35200000000000004,
+      "tpPct": 0.4,
+      "holdMin": 18,
+      "tightStop": {
+        "name": "burst-fade",
+        "step": 4,
+        "stopRatio": 0.62,
+        "stopPct": 0.248,
+        "tpPct": 0.4,
+        "holdMin": 18
+      }
+    }
+  ]
+}

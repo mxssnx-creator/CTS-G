@@ -1,0 +1,17 @@
+{
+  "fixedManualPf": true,
+  "tpAddCostThrough": 1,
+  "rows": [
+    {
+      "name": "shock-reclaim",
+      "step": 2,
+      "stopRatio": 1.05,
+      "stopPct": 0.21,
+      "tpPct": 0.2,
+      "holdMin": 25,
+      "minPf": 1.02,
+      "baseMinPf": 0.8,
+      "stopFloorPct": 0.05
+    }
+  ]
+}

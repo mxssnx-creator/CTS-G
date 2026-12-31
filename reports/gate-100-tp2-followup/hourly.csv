@@ -1,0 +1,865 @@
+profile,utc_hour_epoch,orders,wins,pf,net_pct
+Previous profile,1792281600.0,23,8,0.279,-5.157
+Previous profile,1792285200.0,11,3,0.175,-3.058
+Previous profile,1792288800.0,0,0,,0
+Previous profile,1792292400.0,10,6,0.747,-0.509
+Previous profile,1792296000.0,0,0,,0
+Previous profile,1792299600.0,0,0,,0
+Previous profile,1792303200.0,4,1,0.166,-1.256
+Previous profile,1792306800.0,0,0,,0
+Previous profile,1792310400.0,0,0,,0
+Previous profile,1792314000.0,0,0,,0
+Previous profile,1792317600.0,0,0,,0
+Previous profile,1792321200.0,0,0,,0
+Previous profile,1792324800.0,0,0,,0
+Previous profile,1792328400.0,0,0,,0
+Previous profile,1792332000.0,1,0,0.0,-0.502
+Previous profile,1792335600.0,22,10,0.409,-3.612
+Previous profile,1792339200.0,0,0,,0
+Previous profile,1792342800.0,0,0,,0
+Previous profile,1792346400.0,0,0,,0
+Previous profile,1792350000.0,42,27,0.889,-0.842
+Previous profile,1792353600.0,20,4,0.105,-6.823
+Previous profile,1792357200.0,13,4,0.218,-3.583
+Previous profile,1792360800.0,42,23,0.596,-3.708
+Previous profile,1792364400.0,1,1,99.0,0.014
+Previous profile,1792368000.0,3,0,0.0,-1.505
+Previous profile,1792371600.0,0,0,,0
+Previous profile,1792375200.0,1,0,0.0,-0.502
+Previous profile,1792378800.0,0,0,,0
+Previous profile,1792382400.0,0,0,,0
+Previous profile,1792386000.0,3,1,0.249,-0.754
+Previous profile,1792389600.0,0,0,,0
+Previous profile,1792393200.0,0,0,,0
+Previous profile,1792396800.0,0,0,,0
+Previous profile,1792400400.0,0,0,,0
+Previous profile,1792404000.0,20,8,0.275,-4.227
+Previous profile,1792407600.0,10,4,0.308,-1.8
+Previous profile,1792411200.0,12,5,0.444,-1.564
+Previous profile,1792414800.0,54,28,0.42,-7.332
+Previous profile,1792418400.0,140,78,0.494,-14.708
+Previous profile,1792422000.0,39,11,0.146,-11.154
+Previous profile,1792425600.0,11,7,0.659,-0.545
+Previous profile,1792429200.0,0,0,,0
+Previous profile,1792432800.0,6,4,0.753,-0.197
+Previous profile,1792436400.0,0,0,,0
+Previous profile,1792440000.0,0,0,,0
+Previous profile,1792443600.0,0,0,,0
+Previous profile,1792447200.0,0,0,,0
+Previous profile,1792450800.0,0,0,,0
+Previous profile,1792454400.0,11,5,0.45,-1.527
+Previous profile,1792458000.0,26,13,0.467,-3.711
+Previous profile,1792461600.0,34,13,0.307,-7.343
+Previous profile,1792465200.0,1,1,99.0,0.25
+Previous profile,1792468800.0,0,0,,0
+Previous profile,1792472400.0,0,0,,0
+Previous profile,1792476000.0,0,0,,0
+Previous profile,1792479600.0,2,1,0.498,-0.252
+Previous profile,1792483200.0,2,0,0.0,-1.005
+Previous profile,1792486800.0,6,2,0.249,-1.508
+Previous profile,1792490400.0,0,0,,0
+Previous profile,1792494000.0,0,0,,0
+Previous profile,1792497600.0,6,3,0.376,-0.747
+Previous profile,1792501200.0,26,14,0.545,-2.417
+Previous profile,1792504800.0,122,56,0.404,-19.173
+Previous profile,1792508400.0,176,68,0.307,-37.634
+Previous profile,1792512000.0,43,15,0.247,-10.508
+Previous profile,1792515600.0,0,0,,0
+Previous profile,1792519200.0,1,0,0.0,-0.502
+Previous profile,1792522800.0,0,0,,0
+Previous profile,1792526400.0,1,0,0.0,-0.502
+Previous profile,1792530000.0,0,0,,0
+Previous profile,1792533600.0,0,0,,0
+Previous profile,1792537200.0,0,0,,0
+Previous profile with corrected End,1792281600.0,15,6,0.343,-2.875
+Previous profile with corrected End,1792285200.0,2,1,0.498,-0.252
+Previous profile with corrected End,1792288800.0,0,0,,0
+Previous profile with corrected End,1792292400.0,5,5,99.0,1.249
+Previous profile with corrected End,1792296000.0,0,0,,0
+Previous profile with corrected End,1792299600.0,0,0,,0
+Previous profile with corrected End,1792303200.0,4,1,0.166,-1.256
+Previous profile with corrected End,1792306800.0,0,0,,0
+Previous profile with corrected End,1792310400.0,0,0,,0
+Previous profile with corrected End,1792314000.0,0,0,,0
+Previous profile with corrected End,1792317600.0,0,0,,0
+Previous profile with corrected End,1792321200.0,0,0,,0
+Previous profile with corrected End,1792324800.0,0,0,,0
+Previous profile with corrected End,1792328400.0,0,0,,0
+Previous profile with corrected End,1792332000.0,0,0,,0
+Previous profile with corrected End,1792335600.0,0,0,,0
+Previous profile with corrected End,1792339200.0,0,0,,0
+Previous profile with corrected End,1792342800.0,0,0,,0
+Previous profile with corrected End,1792346400.0,0,0,,0
+Previous profile with corrected End,1792350000.0,0,0,,0
+Previous profile with corrected End,1792353600.0,0,0,,0
+Previous profile with corrected End,1792357200.0,0,0,,0
+Previous profile with corrected End,1792360800.0,2,2,99.0,0.499
+Previous profile with corrected End,1792364400.0,0,0,,0
+Previous profile with corrected End,1792368000.0,0,0,,0
+Previous profile with corrected End,1792371600.0,0,0,,0
+Previous profile with corrected End,1792375200.0,0,0,,0
+Previous profile with corrected End,1792378800.0,0,0,,0
+Previous profile with corrected End,1792382400.0,0,0,,0
+Previous profile with corrected End,1792386000.0,0,0,,0
+Previous profile with corrected End,1792389600.0,0,0,,0
+Previous profile with corrected End,1792393200.0,0,0,,0
+Previous profile with corrected End,1792396800.0,0,0,,0
+Previous profile with corrected End,1792400400.0,0,0,,0
+Previous profile with corrected End,1792404000.0,0,0,,0
+Previous profile with corrected End,1792407600.0,0,0,,0
+Previous profile with corrected End,1792411200.0,0,0,,0
+Previous profile with corrected End,1792414800.0,0,0,,0
+Previous profile with corrected End,1792418400.0,5,1,0.136,-1.588
+Previous profile with corrected End,1792422000.0,2,0,0.0,-1.005
+Previous profile with corrected End,1792425600.0,2,2,99.0,0.3
+Previous profile with corrected End,1792429200.0,0,0,,0
+Previous profile with corrected End,1792432800.0,0,0,,0
+Previous profile with corrected End,1792436400.0,0,0,,0
+Previous profile with corrected End,1792440000.0,0,0,,0
+Previous profile with corrected End,1792443600.0,0,0,,0
+Previous profile with corrected End,1792447200.0,0,0,,0
+Previous profile with corrected End,1792450800.0,0,0,,0
+Previous profile with corrected End,1792454400.0,5,3,0.748,-0.254
+Previous profile with corrected End,1792458000.0,2,2,99.0,0.499
+Previous profile with corrected End,1792461600.0,6,2,0.249,-1.508
+Previous profile with corrected End,1792465200.0,0,0,,0
+Previous profile with corrected End,1792468800.0,0,0,,0
+Previous profile with corrected End,1792472400.0,0,0,,0
+Previous profile with corrected End,1792476000.0,0,0,,0
+Previous profile with corrected End,1792479600.0,0,0,,0
+Previous profile with corrected End,1792483200.0,0,0,,0
+Previous profile with corrected End,1792486800.0,0,0,,0
+Previous profile with corrected End,1792490400.0,0,0,,0
+Previous profile with corrected End,1792494000.0,0,0,,0
+Previous profile with corrected End,1792497600.0,0,0,,0
+Previous profile with corrected End,1792501200.0,0,0,,0
+Previous profile with corrected End,1792504800.0,32,15,0.445,-4.667
+Previous profile with corrected End,1792508400.0,27,2,0.039,-12.174
+Previous profile with corrected End,1792512000.0,9,4,0.398,-1.512
+Previous profile with corrected End,1792515600.0,0,0,,0
+Previous profile with corrected End,1792519200.0,0,0,,0
+Previous profile with corrected End,1792522800.0,0,0,,0
+Previous profile with corrected End,1792526400.0,1,0,0.0,-0.502
+Previous profile with corrected End,1792530000.0,0,0,,0
+Previous profile with corrected End,1792533600.0,0,0,,0
+Previous profile with corrected End,1792537200.0,0,0,,0
+Tuned floors and nominal targets,1792281600.0,0,0,,0
+Tuned floors and nominal targets,1792285200.0,0,0,,0
+Tuned floors and nominal targets,1792288800.0,0,0,,0
+Tuned floors and nominal targets,1792292400.0,0,0,,0
+Tuned floors and nominal targets,1792296000.0,0,0,,0
+Tuned floors and nominal targets,1792299600.0,0,0,,0
+Tuned floors and nominal targets,1792303200.0,0,0,,0
+Tuned floors and nominal targets,1792306800.0,0,0,,0
+Tuned floors and nominal targets,1792310400.0,0,0,,0
+Tuned floors and nominal targets,1792314000.0,0,0,,0
+Tuned floors and nominal targets,1792317600.0,0,0,,0
+Tuned floors and nominal targets,1792321200.0,0,0,,0
+Tuned floors and nominal targets,1792324800.0,0,0,,0
+Tuned floors and nominal targets,1792328400.0,0,0,,0
+Tuned floors and nominal targets,1792332000.0,0,0,,0
+Tuned floors and nominal targets,1792335600.0,0,0,,0
+Tuned floors and nominal targets,1792339200.0,0,0,,0
+Tuned floors and nominal targets,1792342800.0,0,0,,0
+Tuned floors and nominal targets,1792346400.0,0,0,,0
+Tuned floors and nominal targets,1792350000.0,0,0,,0
+Tuned floors and nominal targets,1792353600.0,0,0,,0
+Tuned floors and nominal targets,1792357200.0,0,0,,0
+Tuned floors and nominal targets,1792360800.0,0,0,,0
+Tuned floors and nominal targets,1792364400.0,0,0,,0
+Tuned floors and nominal targets,1792368000.0,0,0,,0
+Tuned floors and nominal targets,1792371600.0,0,0,,0
+Tuned floors and nominal targets,1792375200.0,0,0,,0
+Tuned floors and nominal targets,1792378800.0,0,0,,0
+Tuned floors and nominal targets,1792382400.0,0,0,,0
+Tuned floors and nominal targets,1792386000.0,0,0,,0
+Tuned floors and nominal targets,1792389600.0,0,0,,0
+Tuned floors and nominal targets,1792393200.0,0,0,,0
+Tuned floors and nominal targets,1792396800.0,0,0,,0
+Tuned floors and nominal targets,1792400400.0,0,0,,0
+Tuned floors and nominal targets,1792404000.0,0,0,,0
+Tuned floors and nominal targets,1792407600.0,0,0,,0
+Tuned floors and nominal targets,1792411200.0,0,0,,0
+Tuned floors and nominal targets,1792414800.0,0,0,,0
+Tuned floors and nominal targets,1792418400.0,0,0,,0
+Tuned floors and nominal targets,1792422000.0,0,0,,0
+Tuned floors and nominal targets,1792425600.0,0,0,,0
+Tuned floors and nominal targets,1792429200.0,0,0,,0
+Tuned floors and nominal targets,1792432800.0,0,0,,0
+Tuned floors and nominal targets,1792436400.0,0,0,,0
+Tuned floors and nominal targets,1792440000.0,0,0,,0
+Tuned floors and nominal targets,1792443600.0,0,0,,0
+Tuned floors and nominal targets,1792447200.0,0,0,,0
+Tuned floors and nominal targets,1792450800.0,0,0,,0
+Tuned floors and nominal targets,1792454400.0,0,0,,0
+Tuned floors and nominal targets,1792458000.0,0,0,,0
+Tuned floors and nominal targets,1792461600.0,0,0,,0
+Tuned floors and nominal targets,1792465200.0,0,0,,0
+Tuned floors and nominal targets,1792468800.0,0,0,,0
+Tuned floors and nominal targets,1792472400.0,0,0,,0
+Tuned floors and nominal targets,1792476000.0,0,0,,0
+Tuned floors and nominal targets,1792479600.0,0,0,,0
+Tuned floors and nominal targets,1792483200.0,0,0,,0
+Tuned floors and nominal targets,1792486800.0,0,0,,0
+Tuned floors and nominal targets,1792490400.0,0,0,,0
+Tuned floors and nominal targets,1792494000.0,0,0,,0
+Tuned floors and nominal targets,1792497600.0,0,0,,0
+Tuned floors and nominal targets,1792501200.0,0,0,,0
+Tuned floors and nominal targets,1792504800.0,0,0,,0
+Tuned floors and nominal targets,1792508400.0,0,0,,0
+Tuned floors and nominal targets,1792512000.0,0,0,,0
+Tuned floors and nominal targets,1792515600.0,0,0,,0
+Tuned floors and nominal targets,1792519200.0,0,0,,0
+Tuned floors and nominal targets,1792522800.0,0,0,,0
+Tuned floors and nominal targets,1792526400.0,0,0,,0
+Tuned floors and nominal targets,1792530000.0,0,0,,0
+Tuned floors and nominal targets,1792533600.0,0,0,,0
+Tuned floors and nominal targets,1792537200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792281600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792285200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792288800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792292400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792296000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792299600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792303200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792306800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792310400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792314000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792317600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792321200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792324800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792328400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792332000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792335600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792339200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792342800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792346400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792350000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792353600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792357200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792360800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792364400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792368000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792371600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792375200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792378800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792382400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792386000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792389600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792393200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792396800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792400400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792404000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792407600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792411200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792414800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792418400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792422000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792425600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792429200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792432800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792436400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792440000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792443600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792447200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792450800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792454400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792458000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792461600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792465200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792468800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792472400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792476000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792479600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792483200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792486800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792490400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792494000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792497600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792501200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792504800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792508400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792512000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792515600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792519200.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792522800.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792526400.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792530000.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792533600.0,0,0,,0
+Tuned floors and fee-adjusted TP2,1792537200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792281600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792285200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792288800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792292400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792296000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792299600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792303200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792306800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792310400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792314000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792317600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792321200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792324800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792328400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792332000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792335600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792339200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792342800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792346400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792350000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792353600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792357200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792360800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792364400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792368000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792371600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792375200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792378800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792382400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792386000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792389600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792393200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792396800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792400400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792404000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792407600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792411200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792414800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792418400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792422000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792425600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792429200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792432800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792436400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792440000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792443600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792447200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792450800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792454400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792458000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792461600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792465200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792468800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792472400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792476000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792479600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792483200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792486800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792490400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792494000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792497600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792501200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792504800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792508400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792512000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792515600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792519200.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792522800.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792526400.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792530000.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792533600.0,0,0,,0
+Fee-adjusted TP2 with corrected End,1792537200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792281600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792285200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792288800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792292400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792296000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792299600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792303200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792306800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792310400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792314000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792317600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792321200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792324800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792328400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792332000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792335600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792339200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792342800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792346400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792350000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792353600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792357200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792360800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792364400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792368000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792371600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792375200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792378800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792382400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792386000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792389600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792393200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792396800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792400400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792404000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792407600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792411200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792414800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792418400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792422000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792425600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792429200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792432800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792436400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792440000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792443600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792447200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792450800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792454400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792458000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792461600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792465200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792468800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792472400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792476000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792479600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792483200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792486800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792490400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792494000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792497600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792501200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792504800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792508400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792512000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792515600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792519200.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792522800.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792526400.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792530000.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792533600.0,0,0,,0
+Fee-adjusted TP2 with tighter stops,1792537200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792281600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792285200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792288800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792292400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792296000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792299600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792303200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792306800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792310400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792314000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792317600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792321200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792324800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792328400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792332000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792335600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792339200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792342800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792346400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792350000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792353600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792357200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792360800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792364400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792368000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792371600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792375200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792378800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792382400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792386000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792389600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792393200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792396800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792400400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792404000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792407600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792411200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792414800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792418400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792422000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792425600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792429200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792432800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792436400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792440000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792443600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792447200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792450800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792454400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792458000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792461600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792465200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792468800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792472400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792476000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792479600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792483200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792486800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792490400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792494000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792497600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792501200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792504800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792508400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792512000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792515600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792519200.0,0,0,,0
+"Responsive TP2, 0.20% target",1792522800.0,0,0,,0
+"Responsive TP2, 0.20% target",1792526400.0,0,0,,0
+"Responsive TP2, 0.20% target",1792530000.0,0,0,,0
+"Responsive TP2, 0.20% target",1792533600.0,0,0,,0
+"Responsive TP2, 0.20% target",1792537200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792281600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792285200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792288800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792292400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792296000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792299600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792303200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792306800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792310400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792314000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792317600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792321200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792324800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792328400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792332000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792335600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792339200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792342800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792346400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792350000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792353600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792357200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792360800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792364400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792368000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792371600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792375200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792378800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792382400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792386000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792389600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792393200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792396800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792400400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792404000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792407600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792411200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792414800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792418400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792422000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792425600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792429200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792432800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792436400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792440000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792443600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792447200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792450800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792454400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792458000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792461600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792465200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792468800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792472400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792476000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792479600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792483200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792486800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792490400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792494000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792497600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792501200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792504800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792508400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792512000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792515600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792519200.0,0,0,,0
+"Responsive TP2, 0.35% target",1792522800.0,0,0,,0
+"Responsive TP2, 0.35% target",1792526400.0,0,0,,0
+"Responsive TP2, 0.35% target",1792530000.0,0,0,,0
+"Responsive TP2, 0.35% target",1792533600.0,0,0,,0
+"Responsive TP2, 0.35% target",1792537200.0,0,0,,0
+Responsive TP2 with corrected End,1792281600.0,0,0,,0
+Responsive TP2 with corrected End,1792285200.0,0,0,,0
+Responsive TP2 with corrected End,1792288800.0,0,0,,0
+Responsive TP2 with corrected End,1792292400.0,0,0,,0
+Responsive TP2 with corrected End,1792296000.0,0,0,,0
+Responsive TP2 with corrected End,1792299600.0,0,0,,0
+Responsive TP2 with corrected End,1792303200.0,0,0,,0
+Responsive TP2 with corrected End,1792306800.0,0,0,,0
+Responsive TP2 with corrected End,1792310400.0,0,0,,0
+Responsive TP2 with corrected End,1792314000.0,0,0,,0
+Responsive TP2 with corrected End,1792317600.0,0,0,,0
+Responsive TP2 with corrected End,1792321200.0,0,0,,0
+Responsive TP2 with corrected End,1792324800.0,0,0,,0
+Responsive TP2 with corrected End,1792328400.0,0,0,,0
+Responsive TP2 with corrected End,1792332000.0,0,0,,0
+Responsive TP2 with corrected End,1792335600.0,0,0,,0
+Responsive TP2 with corrected End,1792339200.0,0,0,,0
+Responsive TP2 with corrected End,1792342800.0,0,0,,0
+Responsive TP2 with corrected End,1792346400.0,0,0,,0
+Responsive TP2 with corrected End,1792350000.0,0,0,,0
+Responsive TP2 with corrected End,1792353600.0,0,0,,0
+Responsive TP2 with corrected End,1792357200.0,0,0,,0
+Responsive TP2 with corrected End,1792360800.0,0,0,,0
+Responsive TP2 with corrected End,1792364400.0,0,0,,0
+Responsive TP2 with corrected End,1792368000.0,0,0,,0
+Responsive TP2 with corrected End,1792371600.0,0,0,,0
+Responsive TP2 with corrected End,1792375200.0,0,0,,0
+Responsive TP2 with corrected End,1792378800.0,0,0,,0
+Responsive TP2 with corrected End,1792382400.0,0,0,,0
+Responsive TP2 with corrected End,1792386000.0,0,0,,0
+Responsive TP2 with corrected End,1792389600.0,0,0,,0
+Responsive TP2 with corrected End,1792393200.0,0,0,,0
+Responsive TP2 with corrected End,1792396800.0,0,0,,0
+Responsive TP2 with corrected End,1792400400.0,0,0,,0
+Responsive TP2 with corrected End,1792404000.0,0,0,,0
+Responsive TP2 with corrected End,1792407600.0,0,0,,0
+Responsive TP2 with corrected End,1792411200.0,0,0,,0
+Responsive TP2 with corrected End,1792414800.0,0,0,,0
+Responsive TP2 with corrected End,1792418400.0,0,0,,0
+Responsive TP2 with corrected End,1792422000.0,0,0,,0
+Responsive TP2 with corrected End,1792425600.0,0,0,,0
+Responsive TP2 with corrected End,1792429200.0,0,0,,0
+Responsive TP2 with corrected End,1792432800.0,0,0,,0
+Responsive TP2 with corrected End,1792436400.0,0,0,,0
+Responsive TP2 with corrected End,1792440000.0,0,0,,0
+Responsive TP2 with corrected End,1792443600.0,0,0,,0
+Responsive TP2 with corrected End,1792447200.0,0,0,,0
+Responsive TP2 with corrected End,1792450800.0,0,0,,0
+Responsive TP2 with corrected End,1792454400.0,0,0,,0
+Responsive TP2 with corrected End,1792458000.0,0,0,,0
+Responsive TP2 with corrected End,1792461600.0,0,0,,0
+Responsive TP2 with corrected End,1792465200.0,0,0,,0
+Responsive TP2 with corrected End,1792468800.0,0,0,,0
+Responsive TP2 with corrected End,1792472400.0,0,0,,0
+Responsive TP2 with corrected End,1792476000.0,0,0,,0
+Responsive TP2 with corrected End,1792479600.0,0,0,,0
+Responsive TP2 with corrected End,1792483200.0,0,0,,0
+Responsive TP2 with corrected End,1792486800.0,0,0,,0
+Responsive TP2 with corrected End,1792490400.0,0,0,,0
+Responsive TP2 with corrected End,1792494000.0,0,0,,0
+Responsive TP2 with corrected End,1792497600.0,0,0,,0
+Responsive TP2 with corrected End,1792501200.0,0,0,,0
+Responsive TP2 with corrected End,1792504800.0,0,0,,0
+Responsive TP2 with corrected End,1792508400.0,0,0,,0
+Responsive TP2 with corrected End,1792512000.0,0,0,,0
+Responsive TP2 with corrected End,1792515600.0,0,0,,0
+Responsive TP2 with corrected End,1792519200.0,0,0,,0
+Responsive TP2 with corrected End,1792522800.0,0,0,,0
+Responsive TP2 with corrected End,1792526400.0,0,0,,0
+Responsive TP2 with corrected End,1792530000.0,0,0,,0
+Responsive TP2 with corrected End,1792533600.0,0,0,,0
+Responsive TP2 with corrected End,1792537200.0,0,0,,0
+TP2 throughput lanes,1792281600.0,0,0,,0
+TP2 throughput lanes,1792285200.0,0,0,,0
+TP2 throughput lanes,1792288800.0,0,0,,0
+TP2 throughput lanes,1792292400.0,0,0,,0
+TP2 throughput lanes,1792296000.0,0,0,,0
+TP2 throughput lanes,1792299600.0,0,0,,0
+TP2 throughput lanes,1792303200.0,0,0,,0
+TP2 throughput lanes,1792306800.0,0,0,,0
+TP2 throughput lanes,1792310400.0,0,0,,0
+TP2 throughput lanes,1792314000.0,0,0,,0
+TP2 throughput lanes,1792317600.0,0,0,,0
+TP2 throughput lanes,1792321200.0,0,0,,0
+TP2 throughput lanes,1792324800.0,0,0,,0
+TP2 throughput lanes,1792328400.0,0,0,,0
+TP2 throughput lanes,1792332000.0,0,0,,0
+TP2 throughput lanes,1792335600.0,0,0,,0
+TP2 throughput lanes,1792339200.0,0,0,,0
+TP2 throughput lanes,1792342800.0,0,0,,0
+TP2 throughput lanes,1792346400.0,0,0,,0
+TP2 throughput lanes,1792350000.0,8,6,1.094,0.103
+TP2 throughput lanes,1792353600.0,0,0,,0
+TP2 throughput lanes,1792357200.0,0,0,,0
+TP2 throughput lanes,1792360800.0,4,2,0.363,-0.702
+TP2 throughput lanes,1792364400.0,0,0,,0
+TP2 throughput lanes,1792368000.0,1,0,0.0,-0.549
+TP2 throughput lanes,1792371600.0,5,1,0.087,-2.089
+TP2 throughput lanes,1792375200.0,0,0,,0
+TP2 throughput lanes,1792378800.0,0,0,,0
+TP2 throughput lanes,1792382400.0,0,0,,0
+TP2 throughput lanes,1792386000.0,0,0,,0
+TP2 throughput lanes,1792389600.0,0,0,,0
+TP2 throughput lanes,1792393200.0,0,0,,0
+TP2 throughput lanes,1792396800.0,0,0,,0
+TP2 throughput lanes,1792400400.0,0,0,,0
+TP2 throughput lanes,1792404000.0,12,6,0.354,-2.19
+TP2 throughput lanes,1792407600.0,0,0,,0
+TP2 throughput lanes,1792411200.0,2,0,0.0,-1.097
+TP2 throughput lanes,1792414800.0,2,1,0.364,-0.35
+TP2 throughput lanes,1792418400.0,8,4,0.328,-1.64
+TP2 throughput lanes,1792422000.0,0,0,,0
+TP2 throughput lanes,1792425600.0,0,0,,0
+TP2 throughput lanes,1792429200.0,0,0,,0
+TP2 throughput lanes,1792432800.0,11,4,0.195,-3.304
+TP2 throughput lanes,1792436400.0,2,1,0.364,-0.349
+TP2 throughput lanes,1792440000.0,0,0,,0
+TP2 throughput lanes,1792443600.0,0,0,,0
+TP2 throughput lanes,1792447200.0,0,0,,0
+TP2 throughput lanes,1792450800.0,0,0,,0
+TP2 throughput lanes,1792454400.0,12,8,0.622,-0.856
+TP2 throughput lanes,1792458000.0,0,0,,0
+TP2 throughput lanes,1792461600.0,3,1,0.174,-0.948
+TP2 throughput lanes,1792465200.0,0,0,,0
+TP2 throughput lanes,1792468800.0,0,0,,0
+TP2 throughput lanes,1792472400.0,0,0,,0
+TP2 throughput lanes,1792476000.0,0,0,,0
+TP2 throughput lanes,1792479600.0,0,0,,0
+TP2 throughput lanes,1792483200.0,0,0,,0
+TP2 throughput lanes,1792486800.0,0,0,,0
+TP2 throughput lanes,1792490400.0,0,0,,0
+TP2 throughput lanes,1792494000.0,0,0,,0
+TP2 throughput lanes,1792497600.0,0,0,,0
+TP2 throughput lanes,1792501200.0,0,0,,0
+TP2 throughput lanes,1792504800.0,0,0,,0
+TP2 throughput lanes,1792508400.0,8,3,0.211,-2.241
+TP2 throughput lanes,1792512000.0,0,0,,0
+TP2 throughput lanes,1792515600.0,0,0,,0
+TP2 throughput lanes,1792519200.0,0,0,,0
+TP2 throughput lanes,1792522800.0,0,0,,0
+TP2 throughput lanes,1792526400.0,0,0,,0
+TP2 throughput lanes,1792530000.0,0,0,,0
+TP2 throughput lanes,1792533600.0,0,0,,0
+TP2 throughput lanes,1792537200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792281600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792285200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792288800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792292400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792296000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792299600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792303200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792306800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792310400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792314000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792317600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792321200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792324800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792328400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792332000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792335600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792339200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792342800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792346400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792350000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792353600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792357200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792360800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792364400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792368000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792371600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792375200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792378800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792382400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792386000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792389600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792393200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792396800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792400400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792404000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792407600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792411200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792414800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792418400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792422000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792425600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792429200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792432800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792436400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792440000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792443600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792447200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792450800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792454400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792458000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792461600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792465200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792468800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792472400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792476000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792479600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792483200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792486800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792490400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792494000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792497600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792501200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792504800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792508400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792512000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792515600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792519200.0,0,0,,0
+TP2 throughput lanes with corrected End,1792522800.0,0,0,,0
+TP2 throughput lanes with corrected End,1792526400.0,0,0,,0
+TP2 throughput lanes with corrected End,1792530000.0,0,0,,0
+TP2 throughput lanes with corrected End,1792533600.0,0,0,,0
+TP2 throughput lanes with corrected End,1792537200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792281600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792285200.0,2,1,0.443,-0.251
+TP2 throughput lanes with tighter stops,1792288800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792292400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792296000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792299600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792303200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792306800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792310400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792314000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792317600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792321200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792324800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792328400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792332000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792335600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792339200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792342800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792346400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792350000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792353600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792357200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792360800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792364400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792368000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792371600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792375200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792378800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792382400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792386000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792389600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792393200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792396800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792400400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792404000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792407600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792411200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792414800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792418400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792422000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792425600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792429200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792432800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792436400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792440000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792443600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792447200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792450800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792454400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792458000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792461600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792465200.0,1,1,99.0,0.2
+TP2 throughput lanes with tighter stops,1792468800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792472400.0,3,0,0.0,-1.352
+TP2 throughput lanes with tighter stops,1792476000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792479600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792483200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792486800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792490400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792494000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792497600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792501200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792504800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792508400.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792512000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792515600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792519200.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792522800.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792526400.0,2,1,0.443,-0.251
+TP2 throughput lanes with tighter stops,1792530000.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792533600.0,0,0,,0
+TP2 throughput lanes with tighter stops,1792537200.0,0,0,,0
