@@ -572,6 +572,10 @@ export function StageGridPanel({ live }: { live?: LiveStats | null }) {
           </tbody>
         </table>
       </div>
+      {grid.corePf && <p className="text-xs text-muted">
+        Real Eval Core PF {pfText(grid.corePf)} · {count.format(grid.corePf.orders)} qualifying window orders across {count.format(grid.corePf.sets)} Sets
+        {grid.corePf.minPf != null && ` · minimum PF ${grid.corePf.minPf.toFixed(3)}`}
+      </p>}
       {grid.postStages && <p className="text-xs text-muted">Stage PF reads every order of the Sets that reached the stage, validated or not. Post-stage PF uses closed paper positions. Base includes each validated close once per Set. Main, Real and Exec follow each Set’s selected path.</p>}
       {executed && (
         <p className="text-xs text-muted">

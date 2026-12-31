@@ -255,6 +255,7 @@ type StageEvidence = Pick<StageGridFigures, "orders" | "gain" | "loss" | "pf">;
 export type StageGridReport = {
   baseSets: number;
   stages: Record<StageName, StageGridFigures>;
+  corePf?: StageEvidence & { minPf: number | null; sets: number };
   postStages?: Record<StageName, StageEvidence>;
   validatedBase?: StageEvidence;
 };
@@ -266,6 +267,7 @@ export type StageGridSelection = {
   selectedBlocks?: Partial<Record<StageName, Partial<Record<"long" | "short" | "last", StageEvidence>>>>;
   selectedWindows?: Partial<Record<StageName, StageEvidence>>;
   selectedFloors?: Partial<Record<StageName, Partial<Record<"long" | "short" | "last" | "total", number>>>>;
+  corePf?: (StageEvidence & { minPf: number }) | null;
   validatedBase?: StageEvidence;
   postStages?: Partial<Record<StageName, StageEvidence>>;
 };

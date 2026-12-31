@@ -715,6 +715,10 @@ static int settled(const Ctx *x, const Tape *t, const Block *b, double gain, dou
     if (t->capped && x->has_base_cap) { low = PMIN(low, x->base_cap); high = PMIN(high, x->base_cap); }
     return gain < loss * low * (1 - 1e-7) ? -1 : gain > loss * high * (1 + 1e-7) ? 1 : 0;
 }
+static int below_pf_floor(double gain, double loss, double floor) {
+    double required = loss * floor;
+    return gain < required && gain < nextafter(required, -INFINITY);
+}
 static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
     Ev ev = evidence(t, b->size, end); double gain = ev.gain, loss = ev.loss; const double *v = t->v + end - b->size;
     if (b->kind <= NEGATIVE) {
@@ -730,7 +734,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
                 double up = fsum(v, b->size, 1), down = fsum(v, b->size, -1);
                 gain = b->kind == POSITIVE ? up : down; loss = b->kind == POSITIVE ? down : up; ev = (Ev){b->size, up, down};
             }
-            if (gain < loss * f) return 0;
+            if (below_pf_floor(gain, loss, f)) return 0;
         }
         *out = ev;
         return 1;
@@ -740,7 +744,7 @@ static int test(Ctx *x, Tape *t, Block *b, int end, double entry, Ev *out) {
     if (!known) {
         double f = floor_of(x, t, b, entry);
         if (close_to(gain, loss * f)) { gain = fsum(v, b->size, 1); loss = fsum(v, b->size, -1); ev = (Ev){b->size, gain, loss}; }
-        if (gain < loss * f) return 0;
+        if (below_pf_floor(gain, loss, f)) return 0;
     } else if (loss <= 0 && gain <= 0) return 0;
     if (b->kind == RISK && !risk_ok(x, t, entry, end, end - b->size)) return 0;
     *out = ev;

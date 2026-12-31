@@ -1478,6 +1478,7 @@ class SetState:
     trail_arm: float
     trail_give: float
     micro_sl_floor: Optional[float] = field(default=None, kw_only=True)  # captured absolute price fraction; None retains the legacy global policy
+    step_sl_frac: Optional[float] = field(default=None, kw_only=True)   # explicit step grid ratio times that Set's gross target
     price_sl_pct: float = field(default=0.0, kw_only=True)
     tp_add_cost: bool = field(default=False, kw_only=True)      # the target is the TP step PLUS the PositionCost (tpAddCost: every step up to it; step 1 always)
     trail_sl: float = 0.0           # a trailing Set of a trailing stop family (trailSlRatios): initial stop = trail_sl x its arm; 0 = the shipped family (TRAIL_SL_RATIO x the mid-step TP)
@@ -1792,6 +1793,8 @@ def set_stop_base(st: "SetState") -> float:
     price_sl = getattr(st, "price_sl_pct", 0.0)
     if price_sl:
         return price_sl / 100.0
+    if getattr(st, "step_sl_frac", None) is not None:
+        return st.step_sl_frac
     if st.kind == "trail":
         ts = float(getattr(st, "trail_sl", 0.0) or 0.0)
         return st.trail_arm / 100.0 * ts if ts > 0 else st.tp_pct * TRAIL_SL_RATIO
@@ -1923,6 +1926,8 @@ def base_pf_by_step_of(raw) -> Dict[int, float]:
     out: Dict[int, float] = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
+            if isinstance(v, bool):
+                continue
             try:
                 step, floor = int(k), float(v)
             except (TypeError, ValueError):
@@ -1930,6 +1935,34 @@ def base_pf_by_step_of(raw) -> Dict[int, float]:
             if 1 <= step <= TP_STEP_MAX and math.isfinite(floor):
                 out[step] = round(min(3.0, max(0.8, floor)), 4)
     return out
+
+
+def values_by_tp_step(raw: Any, normalize: Callable) -> dict:
+    values = {}
+    for key, raw_value in (raw.items() if isinstance(raw, dict) else ()):
+        label = str(key)
+        if (len(label) > len(str(TP_STEP_MAX)) or label.startswith("0")
+                or not label.isascii() or not label.isdecimal()):
+            continue
+        step = int(label)
+        if not 1 <= step <= TP_STEP_MAX:
+            continue
+        value = normalize(raw_value)
+        if value is not None:
+            values[step] = value
+    return values
+
+
+def step_sl_ratios(raw: Any) -> tuple[float, ...] | None:
+    if not isinstance(raw, (list, tuple)):
+        return None
+    ratios = (finite(x, math.nan) for x in raw if not isinstance(x, bool))
+    return tuple(sorted({round(r, 2) for r in ratios if .05 <= r <= 5.0})) or None
+
+
+def step_sl_value(raw: Any, minimum: float, maximum: float) -> float | None:
+    value = finite(raw, math.nan) if not isinstance(raw, bool) else math.nan
+    return value if minimum <= value <= maximum else None
 
 
 def pf_range_floors_of(raw: Any) -> Dict[str, float]:
@@ -2862,6 +2895,9 @@ class SetBook:
         self.sl_ratios: List[float] = list(SL_RATIOS)
         self.exec_n = 0
         self.sl_by_range: Dict[str, List[float]] = {}
+        self.sl_by_step: Dict[int, Tuple[float, ...]] = {}
+        self.sl_max_by_step: Dict[int, float] = {}
+        self.sl_floor_by_step: Dict[int, float] = {}
         self.sl_grid_all: List[float] = list(SL_RATIOS)
         self.sl_min_ratio = 0.0
         self.sl_max_ratio = 0.0
@@ -2949,7 +2985,7 @@ class SetBook:
                               self.hist_time_bars, self.scratch_bars, self.scratch_min, self.hist_honor_tp,
                               self.min_sl_distance_pct, self.micro_min_sl_pct, self.micro_min_trail_pct, self.trail_min_steps, self.hold_auto, getattr(self, "hold_auto_margin", HOLD_AUTO_MARGIN), self.lookback, self.hist_keep_last_complete,
                               self.min_bars, self.max_flat_share, self.max_jump, self.warmup,
-                              self.max_modeled_stop_loss_pct, self.stop_cap_invalid,
+                              self.max_modeled_stop_loss_pct, self.stop_cap_invalid, self.sl_by_step, self.sl_max_by_step, self.sl_floor_by_step,
                               self.trail_armed_free, self.trail_on_close, self.pack_ranges,
                               self.hold_auto_min, self.hold_auto_max, sorted(self.hold_range_try.items()), self.hold_auto_every, sorted(self.hold_range.items()),
                               self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
@@ -3287,6 +3323,9 @@ class SetBook:
                 if lst:
                     by_range[str(rk)] = lst
         self.sl_by_range = by_range
+        self.sl_by_step = values_by_tp_step(ov.get("slRatiosByStep"), step_sl_ratios)
+        self.sl_max_by_step = values_by_tp_step(ov.get("slMaxByStep"), lambda value: step_sl_value(value, .05, 5.0))
+        self.sl_floor_by_step = values_by_tp_step(ov.get("slPriceFloorByStep"), lambda value: step_sl_value(value, 0.0, 10.0))
         self.sl_grid_all = sorted(set(self.sl_ratios) | {r for lst in by_range.values() for r in lst})
         # exitSetHoldBars (0 = the global time stop): Exit Sets (no TP) hold this many minutes before the time exit
         self.exit_set_hold_bars = int(max(0, min(720, finite(ov.get("exitSetHoldBars"), 0.0))))
@@ -3629,8 +3668,13 @@ class SetBook:
                 st.deact_reason = ""
                 st.evaluated_at = 0.0
             step = st.step if st.kind != "trail" else int(round(st.trail_arm / TP_UNIT_PCT))
-            st.micro_sl_floor = self.micro_min_sl_pct / 100.0 if self.micro_min_sl_pct is not None and tp_range_of(step) == "micro" else None
+            floor_pct = self.micro_min_sl_pct if tp_range_of(step) == "micro" else None
+            if st.kind != "trail":
+                floor_pct = self.sl_floor_by_step.get(step, floor_pct)
+            st.micro_sl_floor = floor_pct / 100.0 if floor_pct is not None else None
             st.tp_add_cost = st.kind != "trail" and step <= self.tp_add_cost     # a trailing Set leaves by its trail; its mid-step TP only places its stop
+            st.step_sl_frac = (st.sl_ratio * target_frac(st.tp_pct, cost_as_frac(self.cost_pct), st.tp_add_cost)
+                               if st.kind != "trail" and not st.price_sl_pct and step in self.sl_by_step else None)
             st.idx = idx
             next_sets[st.id] = st
             by_idx.append(st)
@@ -3650,6 +3694,10 @@ class SetBook:
                 pack_kinds = tuple(pr["kinds"])
             if self.price_distance_grid:
                 pack_ratios = self.price_sl_distances
+            legacy_ratios = pack_ratios
+            if self.sl_by_step and not self.price_distance_grid:
+                overrides = (r for step in pack_steps for r in self.sl_by_step.get(step, ()))
+                pack_ratios = list(dict.fromkeys((*legacy_ratios, *overrides)))
             pack_trails = trails if "trail" in pack_kinds else []
             if pack == SHORT_PACK and self.hist_honor_tp:
                 short_mid = (pack_steps[len(pack_steps) // 2] if pack_steps else 4) * TP_UNIT_PCT
@@ -3669,7 +3717,9 @@ class SetBook:
             legacy_trails = pack_trails if trail_stop <= TRAIL_DISTANCE_LIMIT_PCT / 100.0 + 1e-12 else []
             floor_sl = sl_floor_frac(self.cost_pct, min_distance_pct=self.min_sl_distance_pct)
 
-            def stop_floor(k: int) -> float:
+            def stop_floor(k: int, *, trailing: bool = False) -> float:
+                if not trailing and k in self.sl_floor_by_step:
+                    return self.sl_floor_by_step[k] / 100.0
                 return self.micro_min_sl_pct / 100.0 if self.micro_min_sl_pct is not None and tp_range_of(k) == "micro" else floor_sl
 
             def eff_stop(r: float, k: int) -> float:
@@ -3680,10 +3730,10 @@ class SetBook:
                 the overall minimum stop would otherwise make it a copy of another Set."""
                 if self.price_distance_grid:
                     return r / 100.0 + 1e-12 >= stop_floor(k)
-                if r + 1e-9 >= SL_RATIO_MIN:
+                if k in self.sl_by_step or r + 1e-9 >= SL_RATIO_MIN:
                     return True
                 mine = eff_stop(r, k)
-                return all(eff_stop(o, k) != mine for o in pack_ratios if o + 1e-9 >= SL_RATIO_MIN or o < r - 1e-9)
+                return all(eff_stop(o, k) != mine for o in legacy_ratios if o + 1e-9 >= SL_RATIO_MIN or o < r - 1e-9)
 
             sl_cap = self.sl_max_by_range
 
@@ -3693,11 +3743,15 @@ class SetBook:
                 if self.price_distance_grid:
                     return low_ok(r, k)
                 rng = tp_range_of(k)
+                if k in self.sl_by_step:
+                    return (r in self.sl_by_step[k] and r + 1e-9 >= self.sl_min_ratio
+                            and (not self.sl_max_ratio or r <= self.sl_max_ratio + 1e-9)
+                            and (rng not in sl_cap or r <= sl_cap[rng] + 1e-9))
                 own = None if pr else sl_by.get(rng)
                 if own is not None:
                     if not any(abs(r - o) < 1e-9 for o in own):
                         return False
-                elif not pr and not any(abs(r - o) < 1e-9 for o in self.sl_ratios):
+                elif not any(abs(r - o) < 1e-9 for o in (legacy_ratios if pr else self.sl_ratios)):
                     return False            # a ratio only another range asked for (slRatiosByRange) is not built here
                 lim = sl_cap.get(rng)
                 return lim is None or r <= lim + 1e-9
@@ -3747,18 +3801,23 @@ class SetBook:
                 built_steps = {k: i for i, k in enumerate(pack_steps)}
                 cells = ([(sl_i, sl, k) for sl_i, sl in enumerate(pack_ratios) for k in cell_steps if k <= STEP_DEFAULT_MAX]
                          + [(sl_i, sl, k) for sl_i, sl in enumerate(pack_ratios) for k in cell_steps if k > STEP_DEFAULT_MAX])
-                taken = set() if self.price_distance_grid else {eff_stop(o, k) for _i, o, k in cells if o + 1e-9 >= SL_RATIO_MIN}
+                taken = set() if self.price_distance_grid else {eff_stop(o, k) for _i, o, k in cells
+                                                                  if k not in self.sl_by_step and o in legacy_ratios and o + 1e-9 >= SL_RATIO_MIN}
                 for sl_i, sl, step in cells:
+                        step_grid = step in self.sl_by_step and not self.price_distance_grid
                         if self.price_distance_grid and not sl_allowed(sl, step):
                             continue
-                        dist = sl if self.price_distance_grid else round(sl * step, 6)
-                        if dist in seen_stop:
-                            continue
-                        if not self.price_distance_grid and sl + 1e-9 < SL_RATIO_MIN:
-                            if eff_stop(sl, step) in taken:
+                        if not step_grid:
+                            if sl not in legacy_ratios:
                                 continue
-                            taken.add(eff_stop(sl, step))
-                        seen_stop[dist] = None
+                            dist = sl if self.price_distance_grid else round(sl * step, 6)
+                            if dist in seen_stop:
+                                continue
+                            if not self.price_distance_grid and sl + 1e-9 < SL_RATIO_MIN:
+                                if eff_stop(sl, step) in taken:
+                                    continue
+                                taken.add(eff_stop(sl, step))
+                            seen_stop[dist] = None
                         if step not in built_steps or not sl_allowed(sl, step):
                             # the cell's TP range is off, or its SL ratio is over the range's largest (slMaxByRange): the Exit Set it owns is not built, and no
                             # other cell takes its stop distance (a limit never renames another range's Exit Set)
@@ -3790,7 +3849,7 @@ class SetBook:
             tr_i = -1
             for ts, fam in families:
                 for (tkey, arm, give) in fam:
-                    if self.price_distance_grid and ts / 100.0 + 1e-12 < stop_floor(round(arm / TP_UNIT_PCT)):
+                    if self.price_distance_grid and ts / 100.0 + 1e-12 < stop_floor(round(arm / TP_UNIT_PCT), trailing=True):
                         continue
                     tr_i += 1
                     sid = (f"{make_trail_id(pack, tkey, side)}:sp{ts:.2f}" if self.price_distance_grid
@@ -6301,9 +6360,16 @@ class SetBook:
         return lane_fracs(st, self.cost_pct, min_sl_distance_pct=self.min_sl_distance_pct)
 
     def stop_cap_exceeded(self, st: SetState) -> bool:
-        """Limit modeled initial stop distance plus cost; zero disables this entry filter."""
+        """Apply the position-loss ceiling and the TP step's effective stop/target ceiling."""
+        if self.stop_cap_invalid:
+            return True
         cap = self.max_modeled_stop_loss_pct
-        return self.stop_cap_invalid or (cap > 0 and self.lane_fracs(st)[0] * 100.0 + self.cost_pct > cap + 1e-9)
+        step_cap = self.sl_max_by_step.get(st.step, 0.0) if st.kind != "trail" else 0.0
+        if not cap and not step_cap:
+            return False
+        sl, tp = self.lane_fracs(st)
+        return ((cap > 0 and sl * 100.0 + self.cost_pct > cap + 1e-9)
+                or (step_cap > 0 and sl > tp * step_cap + 1e-12))
 
     def pick_trail(self, pack: str) -> Optional[SetState]:
         return self.pick(pack, kind="trail")
@@ -6874,6 +6940,9 @@ class SetBook:
         reached = [0] * len(totals)              # Base Sets with at least one lane in the stage, and with at least one lane the stage validated
         passed = [0] * len(totals)
         validated_base = stage_grid.Evidence()
+        core = stage_grid.Evidence()
+        core_floor_loss = 0.0
+        core_sets = 0
         for st in self.by_idx:
             if st.exec_grid is None or st.last_error:
                 continue
@@ -6885,8 +6954,15 @@ class SetBook:
                 post[i] += evidence
             if self.sl_auto_allows(st):
                 validated_base += st.exec_grid.validated_base
+                real_eval = st.exec_grid.real_eval()
+                if real_eval is not None:
+                    evidence, threshold = real_eval
+                    core += evidence
+                    core_floor_loss += threshold * evidence.loss
+                    core_sets += 1
         return {"config": self.stage_grid.settings(), "baseSets": len(self.by_idx),
                 "validatedBase": validated_base.report(),
+                "corePf": {**core.report(), "minPf": core_floor_loss / core.loss if core.loss else None, "sets": core_sets},
                 "postStages": {name: evidence.report() for name, evidence in zip(stage_grid.STAGES, post)},
                 "stages": {name: {**total.report(capacity * len(self.by_idx)), "sets": reached[i], "setsPassed": passed[i]}
                            for i, (name, total, capacity) in enumerate(zip(stage_grid.STAGES, totals, self.stage_grid.capacities()))}}

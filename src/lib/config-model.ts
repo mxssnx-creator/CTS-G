@@ -166,6 +166,7 @@ export function basePfByStepOf(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) continue;
     const step = Number(key);
     const floor = Number(value);
     if (/^[1-9]\d*$/.test(key) && Number.isInteger(step) && step <= TP_STEP_MAX && Number.isFinite(floor)) {
@@ -173,6 +174,42 @@ export function basePfByStepOf(raw: unknown): Record<string, number> {
     }
   }
   return out;
+}
+
+export const LOW_TP_SL_RATIOS = Array.from({ length: 15 }, (_, i) => (10 + 5 * i) / 100);
+
+type StepSlSettings = {
+  slRatiosByStep?: Record<string, number[]>;
+  slMaxByStep?: Record<string, number>;
+  slPriceFloorByStep?: Record<string, number>;
+};
+
+function stepValuesOf<T>(raw: unknown, normalize: (value: unknown) => T | undefined): Record<string, T> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, T> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!/^[1-9]\d*$/.test(key) || Number(key) > TP_STEP_MAX) continue;
+    const result = normalize(value);
+    if (result !== undefined) out[key] = result;
+  }
+  return out;
+}
+
+function stepSlSettingsOf(raw: { [K in keyof StepSlSettings]?: unknown }): StepSlSettings {
+  const numberIn = (v: unknown, min: number, max: number) => {
+    if (typeof v !== "number" && (typeof v !== "string" || !v.trim())) return undefined;
+    const number = Number(v);
+    return number >= min && number <= max ? number : undefined;
+  };
+  return {
+    ...(raw.slRatiosByStep !== undefined && { slRatiosByStep: stepValuesOf(raw.slRatiosByStep, value => {
+      if (!Array.isArray(value)) return undefined;
+      const ratios = value.map(v => numberIn(v, 0.05, 5)).filter((v): v is number => v !== undefined);
+      return ratios.length ? [...new Set(ratios.map(v => Math.round(v * 100) / 100))].sort((a, b) => a - b) : undefined;
+    }) }),
+    ...(raw.slMaxByStep !== undefined && { slMaxByStep: stepValuesOf(raw.slMaxByStep, v => numberIn(v, 0.05, 5)) }),
+    ...(raw.slPriceFloorByStep !== undefined && { slPriceFloorByStep: stepValuesOf(raw.slPriceFloorByStep, v => numberIn(v, 0, 10)) }),
+  };
 }
 export const TP_RANGES_DEFAULT: Record<TpRangeId, boolean> = { micro: true, minimal: true, short: true, normal: true, long: true, wide: false };
 /** Trailing grid ceiling: arms up to trailStepMax steps (default 22 = 2.2 %, at most 30 = 3.0 %). */
@@ -594,6 +631,9 @@ export type PulseOverlay = {
   volumeByPackKind: Record<string, number>;
   /** Largest SL ratio per TP range (server: set_engine.SL_MAX_BY_RANGE_DEFAULT: Long and Wide 1.0). */
   slMaxByRange: Record<string, number>;
+  slRatiosByStep?: StepSlSettings["slRatiosByStep"];
+  slMaxByStep?: StepSlSettings["slMaxByStep"];
+  slPriceFloorByStep?: StepSlSettings["slPriceFloorByStep"];
   /** Last-N windows per TP range (server: set_engine.last_n_by_range_of): a range that is absent, or a key that is absent, uses the global window. */
   lastNByRange: Record<string, LastNOverride>;
   /** Exit Sets (no-TP Sets) per indication pack: missing = on. */
@@ -1302,6 +1342,9 @@ export type CtsSettings = {
   directionMode?: string;
   minPfByStep?: boolean;
   baseMinPfByStep?: Record<string, unknown>;
+  slRatiosByStep?: Record<string, unknown>;
+  slMaxByStep?: Record<string, unknown>;
+  slPriceFloorByStep?: Record<string, unknown>;
   minPfByRange?: Partial<Record<TpRangeId, number>>;
   autoPfDefaultByRange?: Partial<Record<TpRangeId, number>>;
   rankByLane?: boolean;
@@ -2057,6 +2100,11 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
     rearrange: bool(cts.rearrange, true),
     rearrangeGap: num(cts.rearrangeGap, 0.22),
     ...live,
+    ...stepSlSettingsOf({
+      slRatiosByStep: live?.slRatiosByStep ?? cts.slRatiosByStep,
+      slMaxByStep: live?.slMaxByStep ?? cts.slMaxByStep,
+      slPriceFloorByStep: live?.slPriceFloorByStep ?? cts.slPriceFloorByStep,
+    }),
     ...blockAddAutoSettings(live?.blockAddLastN ?? cts.blockAddLastN, live?.blockAddAutoMin ?? cts.blockAddAutoMin),
   };
   out.signalConfigs = signalConfigList(live?.signalConfigs ?? cts.signalConfigs ?? DEFAULT_OVERLAY.signalConfigs);
@@ -2165,6 +2213,7 @@ export function syncOverlayFlags(overlay: PulseOverlay): PulseOverlay {
     ...overlay,
     stageLastN: stageGridOf(overlay.stageLastN),
     baseMinPfByStep: basePfByStepOf(overlay.baseMinPfByStep),
+    ...stepSlSettingsOf(overlay),
     execAllSets: overlay.execAllSets,
     execEnd: execEndOf(overlay.execEnd),
     hourSets: hourSetsOf(overlay.hourSets),

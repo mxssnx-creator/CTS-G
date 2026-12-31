@@ -625,6 +625,12 @@ def main() -> int:
                     if base is not None:
                         fields += [("validated_base_gp", base.gain), ("validated_base_gl", base.loss),
                                    ("validated_base_orders", base.count)]
+                    real_eval = result.real_eval() if stage == "real" and ok else None
+                    if real_eval is not None:
+                        evidence, threshold = real_eval
+                        fields += [("core_gp", evidence.gain), ("core_gl", evidence.loss),
+                                   ("core_orders", evidence.count), ("core_floor_loss", threshold * evidence.loss),
+                                   ("core_set_samples", 1)]
                     for dimension, group in by_set_group[st.idx]:
                         if dimension not in ("all", "indication", "type", "tprange", "side", "step"):
                             continue
@@ -810,6 +816,10 @@ def main() -> int:
                                 **({"validated_base_paper": sg.se.stage_grid.Evidence(
                                     int(sr["validated_base_orders"]), sr["validated_base_gp"], sr["validated_base_gl"]).report()}
                                    if book.stage_grid and stage == "base" else {}),
+                                **({"core_pf": {**sg.se.stage_grid.Evidence(int(sr["core_orders"]), sr["core_gp"], sr["core_gl"]).report(),
+                                                "minPf": sr["core_floor_loss"] / sr["core_gl"] if sr["core_gl"] else None,
+                                                "set_samples": int(sr["core_set_samples"])}}
+                                   if book.stage_grid and stage == "real" else {}),
                                 "gain": sr["gp"], "loss": sr["gl"],
                                 "pooled_samples": len(slots)})
         return stage_evals
@@ -1045,6 +1055,8 @@ def main() -> int:
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
                       "exec_end_max_volume_units": book.exec_end_max_volume_units,
+                      "base_min_pf_by_step": book.base_pf_by_step, "sl_ratios_by_step": book.sl_by_step,
+                      "sl_max_by_step": book.sl_max_by_step, "sl_price_floor_by_step": book.sl_floor_by_step,
                       "mirrored_position_cap": max_open, "paper_only_packs": sorted(book.packs_on_paper) if book.stage_grid and book.exec_all_sets else [],
                       "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,

@@ -12,7 +12,7 @@ They supersede the earlier 80-symbol and 120-symbol requests. They record the
 owner's preference, not an active account balance or a verified running
 instance.
 The requested x01 TP grid starts at step 1 (`setMinStep` and `tpStepMin`) and includes thin Set SL ratios 0.10,
-0.15 and 0.20. Base-stage PF caps for TP steps 1–4 are 0.80, 0.83, 0.86 and
+0.15 and 0.20. Base-stage PF caps for TP steps 1–4 are 0.90, 0.90, 0.86 and
 0.90; those caps do not carry into Main, Real or Exec. They are configuration
 choices, not evidence that these steps are profitable.
 The systemwide per-TP minimum-PF factor defaults to 3.0 and accepts 1.0–10.0

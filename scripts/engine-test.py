@@ -111,7 +111,7 @@ def overlay_test() -> None:
     rec("x01-thin-sl-ratios-and-tp1-4-base-caps",
         x01.get("setMinStep") == 1 and x01.get("tpStepMin") == 1 and x01.get("setSlMinRatio") == 0
         and all(r in (x01.get("setSlRatios") or []) for r in (0.1, 0.15, 0.2))
-        and x01.get("baseMinPfByStep") == {"1": 0.8, "2": 0.83, "3": 0.86, "4": 0.9},
+        and x01.get("baseMinPfByStep") == {"1": 0.9, "2": 0.9, "3": 0.86, "4": 0.9},
         f"minStep={x01.get('setMinStep')} tpStepMin={x01.get('tpStepMin')} slMin={x01.get('setSlMinRatio')} ratios={x01.get('setSlRatios')} baseCaps={x01.get('baseMinPfByStep')}")
     end = x01.get("execEnd") or {}
     end_lanes = len(end.get("windows") or ()) * len(end.get("pause") or ()) * len(end.get("next") or ())

@@ -278,6 +278,47 @@ class StageGridTest(unittest.TestCase):
         self.assertTrue(all(value <= 1.05 for base, value in seen if base))
         self.assertTrue(all(value == 1.5 for base, value in seen if not base))
 
+    def test_tp12_base_passes_at_point_nine_with_later_floors_unchanged(self):
+        blocks = {"shortPositive": [0], "lastPositive": [0]}
+        grid = sg.StageGrid.from_settings({"base": {**blocks, "long": [10]},
+                                           **{stage: {**blocks, "long": [2]} for stage in sg.STAGES[1:]}})
+        ts = [60.0 * i for i in range(10)]
+        wins = [.01] * 9
+        for last, qualifies in ((-.10, True), (-.101, False)):
+            args = (grid, ts, [t - 30 for t in ts], [*wins, last], 3600, lambda _: 1.15)
+            history = sg.StageHistory(*args, base_floor_cap=.9)
+            result = history.evaluate(601)
+            with fastcore.python_only():
+                reference = sg.StageHistory(*args, base_floor_cap=.9).evaluate(601)
+            self.assertEqual(result.counts, reference.counts)
+            self.assertEqual(bool(result.counts[0].qualified), qualifies)
+            self.assertEqual(history.root.floor(10, 0, "pf", 601), .9)
+            child, = history.related_tapes((grid.windows(0, 0)[0],))
+            self.assertEqual(child.floor(2, 0, "pf", 601), 1.15)
+
+    def test_tp12_step_grid_uses_effective_target_and_applies_actual_sl_cap(self):
+        ratios = tuple(i / 100 for i in range(10, 81, 5))
+        overlay = {"stratGeneral": True, "stratIndications": False, "stratTrailing": False,
+                   "exitSets": False, "setMinStep": 1, "setStepMax": 3, "positionCostPct": .1,
+                   "directionMode": "split", "setSlRatios": [1.25], "minSlDistancePct": .3,
+                   "slRatiosByStep": {"1": ratios, "2": ratios}, "slMaxByStep": {"1": .8, "2": .8}}
+        book = se.SetBook()
+        book.load(overlay)
+        st = [s for s in book.by_idx if s.side == 1 and s.step <= 2]
+        self.assertEqual(len(st), 30)
+        self.assertTrue(all(book.stop_cap_exceeded(s) for s in st), "the inherited price floor is over the effective ratio cap")
+        book.load({**overlay, "slPriceFloorByStep": {"1": .02, "2": .02}})
+        for step in (1, 2):
+            sets = sorted((s for s in book.by_idx if s.side == 1 and s.step == step), key=lambda s: s.sl_ratio)
+            self.assertEqual(tuple(s.sl_ratio for s in sets), ratios)
+            for s in sets:
+                sl, tp = book.lane_fracs(s)
+                self.assertAlmostEqual(sl / tp, s.sl_ratio)
+                self.assertAlmostEqual(se.SetLane(s, "BTC-USDT").sl_base, sl)
+                self.assertFalse(book.stop_cap_exceeded(s))
+        third = [s for s in book.by_idx if s.side == 1 and s.step == 3]
+        self.assertEqual([s.sl_ratio for s in third], [1.25])
+
     def test_base_floor_cap_reaches_only_the_listed_steps(self):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}
         grid = {"stageLastN": {"base": {**small, "long": [10]}, **{s: {**small, "longModes": ["none"]} for s in sg.STAGES[1:]}}}
@@ -1443,6 +1484,10 @@ class StageGridTest(unittest.TestCase):
         row = next(item for item in book.snapshot()["index"] if item["id"] == st.id)
         self.assertEqual(row["mainN"], len(st.proc))
         self.assertEqual(row["realN"], len(st.real))
+        real, minimum = got.real_eval()
+        self.assertGreaterEqual(real.gain + 1e-12, minimum * real.loss)
+        self.assertEqual(row["stageGrid"]["corePf"], {**real.report(), "minPf": minimum})
+        self.assertEqual(real.count, got.path[2].need)
 
 
 

@@ -155,13 +155,16 @@ def write_report(cases, out):
                 continue
             all_paper = r["all_paper"]
             post_paper = r["validated_base_paper"] if r["stage"] == "base" else r["post_paper"]
+            core = r.get("core_pf", {})
             stages.append((profile, r["group"], r["stage"].title(), int(r["sets"]), int(r["sets_passed"]), int(r["evaluated"]),
                            int(r["samples_full"]), int(r["passed"]), all_paper["orders"],
                            all_paper["pf"], int(r["orders"]), r["selection_pf"],
-                           post_paper["orders"], post_paper["pf"]))
+                           post_paper["orders"], post_paper["pf"], core.get("orders"),
+                           "no losses" if core.get("gain") and not core.get("loss") else core.get("pf"), core.get("minPf")))
         for t in data["trades"]:
             trades.append((profile, utc(t["t_in"]), utc(t["t_out"]), t["symbol"], t["side"],
-                           t["step"], t["sl_ratio"], t["set"], t["exec_lane_id"] or "",
+                           t["step"], t["sl_ratio"], t.get("tp_distance_pct"), t.get("sl_distance_pct"),
+                           t["set"], t["exec_lane_id"] or "",
                            ", ".join(t["ends"]), lane_units(t)[1], t["reason"], t["net_pct"], t["volume_multiple"]))
     data = cases[0][1]
     summary_html = table(("Profile", "Sets", "Closed", "Passing units", "Sized units", "Exec PF", "Weighted PF",
@@ -170,11 +173,11 @@ def write_report(cases, out):
     step_html = table(("Profile", "TP step", "Sets", "Base valid %", "Closed", "Exec PF", "Net %"), steps)
     stages_html = table(("Profile", "TP group", "Stage", "Reached Set-hours", "Passing Set-hours", "Windows",
                          "Full windows", "Passing windows", "All paper orders", "All PF", "Passing-window observations", "Passing-window PF",
-                         "Post-stage orders", "Post-stage PF"), stages)
+                         "Post-stage orders", "Post-stage PF", "Real Core orders", "Real Core PF", "Real Core minimum PF"), stages)
     four_html = table(("Profile", "Start UTC", "Closed", "Wins", "Losses", "PF", "Net %",
                        "Passing units", "Weighted PF", "Weighted net %", "Sized units"),
                       ([row[k] for k in BIN_FIELDS] for row in four_hour))
-    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "TP step", "SL ratio",
+    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "TP step", "SL ratio", "Target distance %", "Stop distance %",
                          "Set", "Exec path", "End lanes", "Sized units", "Exit reason", "Net %", "Volume multiple"), trades)
     sizes_html = table(("Profile", "Lane size cap", "Closed parents", "Nominal lane units", "Weighted PF",
                         "Weighted net %", "Weighted closed DD %", "Maximum size ×", "Peak gross volume ×", "Peak same-side symbol volume ×",
@@ -198,7 +201,7 @@ and a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost.</p>
 <h2>All, selected and post-stage PF</h2>
 <p>These are hourly evidence snapshots. Overlapping windows can count the same paper close more than once.
 All PF uses each stage's input. Passing-window PF uses its passing Last N windows. Post-stage PF uses each validated Base close once per Set,
-and follows the selected path at Main, Real and Exec.</p>{stages_html}
+and follows the selected path at Main, Real and Exec. Real Core PF reads each selected Real lane's qualifying window.</p>{stages_html}
 <h2>Four-hour settlements</h2>
 <p>The exit clock assigns each close to a bucket. Empty buckets have no PF. Passing units count all qualifying lanes, or one when End is off. Sized units show the volume after the optional End limit, before venue size limits.</p>{four_html}
 <h2>Nominal sizing comparison</h2>

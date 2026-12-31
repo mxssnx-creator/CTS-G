@@ -283,6 +283,21 @@ test("Base-only TP floor caps keep distinct steps and allow the requested 0.8–
   assert.deepEqual(overlayFromCts(cts()).baseMinPfByStep, {});
 });
 
+test("TP1 and TP2 retain the thin stop grid and effective cap through Settings save", () => {
+  const ratios = Array.from({ length: 15 }, (_, i) => (10 + 5 * i) / 100);
+  const overlay = overlayFromCts(cts({
+    baseMinPfByStep: { "1": 0.9, "2": 0.9 },
+    slRatiosByStep: { "1": ratios, "2": ratios, bad: [0.2] },
+    slMaxByStep: { "1": 0.8, "2": 0.8 },
+    slPriceFloorByStep: { "1": 0.02, "2": 0.02 },
+  }));
+  const saved = syncOverlayFlags(overlay);
+  assert.deepEqual(saved.slRatiosByStep, { "1": ratios, "2": ratios });
+  assert.deepEqual(saved.slMaxByStep, { "1": 0.8, "2": 0.8 });
+  assert.deepEqual(saved.slPriceFloorByStep, { "1": 0.02, "2": 0.02 });
+  assert.deepEqual(saved.baseMinPfByStep, { "1": 0.9, "2": 0.9 });
+});
+
 test("Set SL ratio choices include all engine-supported thin ratios", () => {
   assert.deepEqual(SL_SET_RATIOS.slice(0, 4), [0.1, 0.15, 0.2, 0.25]);
   assert.deepEqual(overlayFromCts(cts()).setSlRatios.slice(0, 4), [0.1, 0.15, 0.2, 0.25]);

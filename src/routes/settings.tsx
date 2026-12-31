@@ -84,6 +84,7 @@ import {
   ratioFloor,
   stageFloors,
   TP_UNIT_PCT,
+  LOW_TP_SL_RATIOS,
   PRICE_SL_DISTANCES,
   PRICE_TRAIL_GAPS,
   priceDistancesOf,
@@ -2251,6 +2252,7 @@ function SettingsPage() {
                 <Slider label="Trailing Sets' own max hold" value={overlay.trailHoldBars} min={0} max={1440} step={30} unit="min" hint="with the time exit on: 0 = the global time stop" onChange={(v) => patch("trailHoldBars", v)} />
                 <Toggle label="Trailing stop moves once per completed 1m candle (off: on every tick live, which the replay cannot prove)" on={overlay.trailOnClose} onChange={(v) => patch("trailOnClose", v)} />
                 <Slider label="Min PF of a window's parts (long, short, minimal)" value={overlay.stageBlockPf} min={0} max={3} step={0.05} hint="the whole window asks the Set's minimum PF; 0 = every part asks it too" onChange={(v) => patch("stageBlockPf", v > 0 ? Math.max(1, v) : 0)} />
+                <LowTpControls overlay={overlay} patch={patch} />
                 <SwitchedOff label="Longest drawdown time per TP step (step:hours; other steps read the general limit)" value={Object.entries(overlay.maxDdtByStep).map(([k, v]) => `${k}:${v}`).join(", ")} placeholder="e.g. 5:6, 20:16"
                   onSave={(xs) => patch("maxDdtByStep", Object.fromEntries(xs.map((x) => x.split(":").map(Number)).filter(([k, v]) => Number.isInteger(k) && k > 0 && v > 0)))} />
                 <SwitchedOff label="TP steps switched off" value={overlay.tpStepsOff.join(", ")} placeholder="e.g. 5, 7, 19" onSave={(xs) => patch("tpStepsOff", xs.map(Number).filter((k) => Number.isInteger(k) && k >= 1))} />
@@ -2645,6 +2647,59 @@ function StepPfTable({ overlay, stats }: { overlay: PulseOverlay; stats: LiveSta
         </table>
       </div>
     </details>
+  );
+}
+
+function LowTpControls({ overlay, patch }: {
+  overlay: PulseOverlay;
+  patch: <K extends keyof PulseOverlay>(key: K, value: PulseOverlay[K]) => void;
+}) {
+  function saveNumber(key: "baseMinPfByStep" | "slMaxByStep" | "slPriceFloorByStep", step: number, raw: string, min: number, max: number) {
+    const values = { ...overlay[key] };
+    if (!raw.trim()) delete values[step];
+    else {
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < min || value > max) return;
+      values[step] = value;
+    }
+    patch(key, values);
+  }
+
+  function saveRatios(step: number, ratios: number[]) {
+    const values = { ...overlay.slRatiosByStep };
+    if (ratios.length) values[step] = Array.from(new Set(ratios)).sort((a, b) => a - b);
+    else delete values[step];
+    patch("slRatiosByStep", values);
+  }
+
+  return (
+    <fieldset className="col-span-full space-y-3 rounded-md border border-border p-3">
+      <legend className="px-1 text-sm font-medium">TP1–4 settings</legend>
+      <p className="text-xs text-muted">The Base PF cap applies only to Base. A blank field inherits the regular setting.</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map(step => <CsvField key={step} label={`TP${step} Base PF cap`} value={overlay.baseMinPfByStep[step]?.toString() ?? ""}
+          onCommit={raw => saveNumber("baseMinPfByStep", step, raw, .8, 3)} />)}
+      </div>
+      <p className="text-xs text-muted">The step grid replaces the SL ratios for its TP step. The effective cap uses the modeled stop and target after the price floor.</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {[1, 2].map(step => (
+          <div key={step} className="space-y-2">
+            <CsvField label={`TP${step} SL ratios`} value={overlay.slRatiosByStep?.[step]?.join(", ") ?? ""}
+              onCommit={raw => saveRatios(step, raw.trim().split(/[,;\s]+/).filter(Boolean).map(Number)
+                .filter(v => Number.isFinite(v) && v >= .05 && v <= 5).map(v => Math.round(v * 100) / 100))} />
+            <button type="button" className="text-xs text-muted underline hover:text-fg" onClick={() => saveRatios(step, LOW_TP_SL_RATIOS)}>
+              Use 0.10–0.80 in 0.05 steps
+            </button>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <CsvField label={`TP${step} effective max SL ratio`} value={overlay.slMaxByStep?.[step]?.toString() ?? ""}
+                onCommit={raw => saveNumber("slMaxByStep", step, raw, .05, 5)} />
+              <CsvField label={`TP${step} minimum price stop (%)`} value={overlay.slPriceFloorByStep?.[step]?.toString() ?? ""}
+                onCommit={raw => saveNumber("slPriceFloorByStep", step, raw, 0, 10)} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

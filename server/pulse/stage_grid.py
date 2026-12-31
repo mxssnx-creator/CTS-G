@@ -300,6 +300,12 @@ def pf(gain: float, loss: float) -> float:
     return gain / loss if loss > 0 else (99.0 if gain > 0 else 0.0)
 
 
+def below_pf_floor(gain: float, loss: float, floor: float) -> bool:
+    required = loss * floor
+    # Keep an inclusive floor when multiplication rounds up by one float.
+    return gain < required and gain < math.nextafter(required, -math.inf)
+
+
 class Evidence(NamedTuple):
     count: int = 0
     gain: float = 0.0
@@ -402,8 +408,16 @@ class GridResult:
     def rank(self) -> tuple[float, int]:
         return evidence_rank(self.evidence)
 
+    def real_eval(self) -> tuple[Evidence, float] | None:
+        """The selected Real lane's whole qualifying window and its exact PF floor."""
+        depth = STAGES.index("real")
+        if len(self.selected_evidence) <= depth or len(self.selected_floors) <= depth:
+            return None
+        return self.selected_evidence[depth], self.selected_floors[depth][-1]
+
     def report(self, grid: StageGrid, set_id: str) -> dict:
         ids = [lane_id(set_id, self.path[:depth]) for depth in range(len(self.path) + 1)]
+        real = self.real_eval()
         return {"stages": {s: n.report(total) for s, n, total in zip(STAGES, self.counts, grid.capacities())},
                 "id": ids[-1] if self.path else None,
                 "parentIds": dict(zip(STAGES, ids[:-1])),
@@ -415,6 +429,7 @@ class GridResult:
                                    for s, blocks in zip(STAGES, self.selected_blocks)},
                 "selectedFloors": {s: {name: floor for name, floor in zip((*BLOCK_NAMES, "total"), floors) if floor}
                                     for s, floors in zip(STAGES, self.selected_floors)},
+                "corePf": {**real[0].report(), "minPf": real[1]} if real is not None else None,
                 "validatedBase": self.validated_base.report(),
                 "postStages": {s: ev.report() for s, ev in zip(STAGES, self.post_evidence)}}
 
@@ -688,7 +703,7 @@ class _Tape:
                     negative = math.fsum(-v for v in values if v < 0)
                     gain, loss = (positive, negative) if kind == "positive" else (negative, positive)
                     evidence = Evidence(size, positive, negative)
-                if gain < loss * threshold:
+                if below_pf_floor(gain, loss, threshold):
                     return None
             return evidence
         floor = self.floor(size, offset, kind, entry)
@@ -699,7 +714,7 @@ class _Tape:
                 gain = math.fsum(v for v in values if v > 0)
                 loss = math.fsum(-v for v in values if v < 0)
                 evidence = Evidence(size, gain, loss)
-            if gain < loss * floor:
+            if below_pf_floor(gain, loss, floor):
                 return None
         elif gain <= 0:
             return None
