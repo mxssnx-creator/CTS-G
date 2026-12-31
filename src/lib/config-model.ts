@@ -1,3 +1,4 @@
+import lowSl08 from "../../presets/low-sl-ratio-0.8.json";
 export const PULSE_SYMBOLS = [
   "SOL-USDT",
   "XRP-USDT",
@@ -138,8 +139,10 @@ export type PulseOverlay = {
     maxPositions: number;
   };
   coreAxisEnabled: boolean;
+  /** Saved coordination settings by name, next to the built-in ones. */
+  presets?: Record<string, Partial<PulseOverlay>>;
   sourceGuard?: { n: number; pf: number } | null;
-  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; lastN?: number[]; minPf?: number; stepMinPf?: Record<string, number>; minStop?: number; screenSet?: string; topVolume?: number; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -652,6 +655,24 @@ export function bool(v: unknown, d = false): boolean {
   if (v == null || v === "") return d;
   return d;
 }
+
+/** The coordination part of the settings: what a preset keeps. Symbol lists and the connection stay out. */
+const PRESET_KEYS = /^(core|axis|block|dca|exit|strat|sourceGuard|maxStopLossRatio|legacyAlongside|minPf|setMinPf|pfWindow|setPfWindow|laneBook)/;
+
+export function presetOf(o: PulseOverlay): Partial<PulseOverlay> {
+  const out = Object.fromEntries(Object.entries(o).filter(([k]) => PRESET_KEYS.test(k))) as Partial<PulseOverlay>;
+  const { symbols: _symbols, guardSince: _since, ...lane } = o.laneBook;
+  out.laneBook = lane as PulseOverlay["laneBook"];
+  return out;
+}
+
+export function applyPreset(o: PulseOverlay, preset: Partial<PulseOverlay>): PulseOverlay {
+  return { ...o, ...preset, laneBook: { ...o.laneBook, ...(preset.laneBook ?? {}) }, presets: o.presets };
+}
+
+export const BUILTIN_PRESETS: Record<string, Partial<PulseOverlay>> = {
+  [lowSl08.name]: lowSl08.overlay as unknown as Partial<PulseOverlay>, // laneBook is merged into the current one
+};
 
 function arr<T>(v: unknown, d: T[] = []): T[] {
   return Array.isArray(v) ? (v as T[]) : d;

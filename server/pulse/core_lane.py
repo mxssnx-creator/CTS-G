@@ -35,6 +35,8 @@ class LaneRunner:
         self.guard_n, self.guard_pf = 30, 1.0
         self.guard_since = 0
         self.net_hours = 0.0  # longest net-gate window
+        self.top_volume = screen_book.TOP_MULT
+        self.last_n = 0  # longest last-N lane
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
@@ -63,8 +65,11 @@ class LaneRunner:
                       + (list(lane_book.MICRO_LOW) if cfg.get("micro") else [])
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
+        # stop floor of the lane Sets (0.2 % unless a preset goes lower)
+        sc.MIN_SL = max(0.0008, min(0.002, float(cfg.get("minStop") or 0.002)))
         if cfg.get("screen"):  # screened configs: tested without Axis, Block and Relate
-            self.books += screen_book.books(cost)
+            named = str(cfg.get("screenSet") or "")
+            self.books += screen_book.books(cost, screen_book.load_set(named) if named else None)
         if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
             self.books += screen_book.kept_books()
         # relations on paper until their own closed results are net positive again (hours; several windows at once)
@@ -72,6 +77,14 @@ class LaneRunner:
         self.net_hours = max(hours, default=0.0)
         if hours:
             self.books = [{**b, "net_hours": hours} for b in self.books]
+        # parallel last-N lanes with a minimum PF, overall and per TP step
+        sizes = tuple(int(n) for n in cfg.get("lastN") or () if 0 < int(n) <= 500)
+        self.last_n = max(sizes, default=0)
+        if sizes:
+            base = float(cfg.get("minPf") or 1.0)
+            by_step = {float(k): float(v) for k, v in (cfg.get("stepMinPf") or {}).items()}
+            self.books = [{**b, "last_lanes": tuple((n, by_step.get(float(b["steps"][0]), base)) for n in sizes)}
+                          for b in self.books]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
         self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
@@ -82,6 +95,7 @@ class LaneRunner:
         # screened entries only against the market: skipped when more than this share of coins already moved their way
         self.breadth_max = max(0.0, float(cfg.get("breadthMax", 0) or 0))
         self.axis_volume = max(1.0, min(3.0, float(cfg.get("axisVolume") or 1.0)))
+        self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
         self.cost = cost
 
     def _fetch(self, symbol: str) -> None:
@@ -118,8 +132,10 @@ class LaneRunner:
     def _work(self) -> None:
         t0 = time.time()
         try:
-            screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis")
-                                              for b in self.books) else int((8 + self.net_hours) * 3_600_000)
+            # a last-N gate needs the whole fetched history, so does a book judged on past results
+            screen_book.HISTORY_MS = 0 if any(b.get("block") or b.get("relate") or b.get("axis") or b.get("last_lanes")
+                                              for b in self.books) else int(
+                (8 + self.net_hours) * 3_600_000)
             list(self._io.map(self._fetch, list(set(self.symbols) | self.extra)))
             now = int(time.time() * 1000)
             # a coin whose candles stopped arriving is left out of this minute
@@ -165,7 +181,7 @@ class LaneRunner:
                 if screen_book.is_top(c.set.id[len(PREFIX):]):
                     key = (c.symbol, c.set.id)
                     mult, level = self.mult.get(key, (1.0, 0))
-                    self.mult[key] = (mult * screen_book.TOP_MULT, level)
+                    self.mult[key] = (mult * self.top_volume, level)
             due.sort(key=lambda c: c.set.sl)  # short of margin, the lower stops open first
             self._due = due
             self.stats.update(coins=len(live), due=len(due), up=round(up, 2), crowded=crowded, tookS=round(time.time() - t0, 1))

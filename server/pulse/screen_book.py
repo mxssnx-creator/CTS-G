@@ -61,12 +61,23 @@ _STATES: Dict[Tuple[str, str, str, int], Dict[int, int]] = {}
 HISTORY_MS = 0
 
 
-def books(cost: float) -> List[Dict[str, Any]]:
+def load_set(name: str) -> list:
+    """A preset's own config list: screen_<name>.json (name: letters, digits, "-", "_")."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError(f"bad screen set name {name!r}")
+    return _load(f"screen_{name}.json")
+
+
+def books(cost: float, configs: Any = None) -> List[Dict[str, Any]]:
     out = []
-    for source, name, lane, mode, step, ratio, side, trail in CONFIGS:
+    for source, name, lane, mode, step, ratio, side, trail, *gate in (CONFIGS if configs is None else configs):
+        # a row may carry its own last-N gate: [[sizes], minimum PF]
+        lanes = tuple((int(n), float(gate[0][1])) for n in gate[0][0]) if gate else ()
         out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": trail,
                     "hold": HOLD, "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
                     "after_loss": False, "min": 0, "axis": False, "block": False, "relate": False})
+        if lanes:
+            out[-1]["last_lanes"] = lanes
     return out
 
 
@@ -128,6 +139,16 @@ def _pattern(sym: str, b: sc.Bars, source: str, name: str, lane: int, cols: tupl
     return np.sign(np.nan_to_num(held[1][family])).astype(np.int8)
 
 
+def library(name: str):
+    """A library signal: indication_lib, else the wider set of indication_extra (Stable-23)."""
+    import indication_lib
+    got = indication_lib.LIB.get(name)
+    if got is None:
+        import indication_extra
+        got = indication_extra.INDICATORS[name]
+    return got
+
+
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
     t, o, h, low, c, v, at = _bars(b, lane)
@@ -154,7 +175,7 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
                     known[s] = 0 if x is None or x != x or x == 0 else (1 if x > 0 else -1)
     else:
         import indication_lib
-        signal, width = indication_lib.LIB[name], indication_lib.rows_for(lane)
+        signal, width = library(name), indication_lib.rows_for(lane)
         rows = None
         for j in missing:
             i = int(at[j])

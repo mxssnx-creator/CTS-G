@@ -257,7 +257,17 @@ def entries(bars: Dict[str, sc.Bars], cost: float = COST, book: Dict[str, Any] =
             k = int(np.searchsorted(ex, t, side="right"))
             if k < need or (book.get("after_loss", True) and net[k - 1] > 0):
                 continue
-            ok = True
+            # last-N lanes: parallel routes in, one passing window is enough. Each needs its full N closes of the
+            # relation and a PF at or over its floor.
+            gates = book.get("last_lanes") or ()
+            ok = not gates
+            for last, floor in gates:
+                if k >= last:
+                    v = net[k - last:k]
+                    win, loss = float(v[v > 0].sum()), float(-v[v <= 0].sum())
+                    if win >= floor * loss and win > 0:
+                        ok = True
+                        break
             for last, floor in book["windows"]:
                 v = net[max(0, k - last):k]
                 win, loss = float(v[v > 0].sum()), float(-v[v <= 0].sum())

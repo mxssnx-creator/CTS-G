@@ -634,6 +634,32 @@ def net_gate() -> None:
           == [r["t"] for r in free if window(r["t"]) and sum(window(r["t"])) > 0])
 
 
+def low_sl_preset() -> None:
+    """The "Low SL Ratio 0.8" preset: its own Sets, stops at most 0.8 x the target distance, a last-N gate each."""
+    import json
+    import core_lane as cl
+    preset = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "presets", "low-sl-ratio-0.8.json")))
+    r = cl.LaneRunner(None, lambda *_: None)
+    r.load(preset["overlay"], 0.001)
+    check("the preset loads its own Sets, long and short, every stop ratio at most 0.8, each with a last-N gate",
+          len(r.books) >= 5 and {b["screen"][3] for b in r.books} == {1, -1}
+          and all(b["ratio"] <= 0.8 and b.get("last_lanes") for b in r.books))
+    b = synth(5000, 11)
+    book = {"lane": 5, "screen": ("lib", "ker_n55_t5", 1, 1), "steps": (3,), "ratio": 0.8, "trail": "off",
+            "hold": 240, "stop_cap": 0.025, "confirm": (), "windows": (), "after_loss": False, "min": 0,
+            "axis": False, "block": False, "relate": False}
+    free = lane_book.entries({"A-USDT": b}, 0.001, book)
+    gated = lane_book.entries({"A-USDT": b}, 0.001, {**book, "last_lanes": ((10, 1.0),)})
+
+    def passes(t):
+        v = [x for _, x in sorted((r["exit"], r["net"]) for r in free if r["exit"] is not None and r["exit"] <= t)][-10:]
+        return len(v) == 10 and sum(x for x in v if x > 0) >= -sum(x for x in v if x <= 0) and any(x > 0 for x in v)
+
+    check("a last-N lane orders exactly after its last 10 closes read at or over the floor",
+          [r["t"] for r in gated] == [r["t"] for r in free if passes(r["t"])] and len(gated) < len(free),
+          f"{len(gated)} of {len(free)}")
+
+
 def recovery() -> None:
     """Manual closes, partial closes, restarts and lost order replies."""
     import core_lane as cl
@@ -953,6 +979,7 @@ if __name__ == "__main__":
     lane_order_path()
     maker_entry()
     net_gate()
+    low_sl_preset()
     recovery()
     lane_stacking()
     both_pipelines()

@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  applyPreset,
   blockTable,
+  BUILTIN_PRESETS,
+  presetOf,
   bool,
   DEFAULT_OVERLAY,
   fetchCtsBundle,
@@ -59,6 +62,7 @@ function SettingsPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
+  const [presetName, setPresetName] = useState("");
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
 
@@ -717,11 +721,57 @@ function SettingsPage() {
                   <Num label="Lane book · guard sample" value={overlay.laneBook.guardN} min={0} max={500} step={5} hint="Live closes of 24 h · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardN: v })} />
                   <Num label="Lane book · guard min PF" value={overlay.laneBook.guardPf} min={0} max={3} step={0.05} hint="Under it, no new lane entries" onChange={(v) => patch("laneBook", { ...overlay.laneBook, guardPf: v })} />
                   <Num label="Lane book · net gate (hours)" value={overlay.laneBook.netHours?.[0] ?? 0} min={0} max={72} step={1} hint="A signal, mode, side and TP step is ordered only while its own closes of these hours are positive · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, netHours: v ? [v] : [] })} />
+                  <Toggle label="Lane book · last-N lanes 10 / 25 / 50" on={!!overlay.laneBook.lastN?.length} onChange={(v) => patch("laneBook", { ...overlay.laneBook, lastN: v ? [10, 25, 50] : [] })} />
+                  <Num label="Lane book · min PF (overall)" value={overlay.laneBook.minPf ?? 1} min={0.8} max={3} step={0.05} hint="Floor of the last-N lanes; a TP step with its own value uses that" onChange={(v) => patch("laneBook", { ...overlay.laneBook, minPf: v })} />
+                  {[1, 2, 3, 4, 6, 8, 10, 12, 15, 21].map((tp) => (
+                    <Num key={`minpf-${tp}`} label={`Lane book · TP${tp} min PF`} value={overlay.laneBook.stepMinPf?.[tp] ?? overlay.laneBook.minPf ?? 1} min={0.8} max={3} step={0.05} onChange={(v) => patch("laneBook", { ...overlay.laneBook, stepMinPf: { ...(overlay.laneBook.stepMinPf ?? {}), [tp]: v } })} />
+                  ))}
+                  <Num label="Lane book · Top volume" value={overlay.laneBook.topVolume ?? 4} min={1} max={4} step={0.5} hint="Order size factor of the Top Sets" onChange={(v) => patch("laneBook", { ...overlay.laneBook, topVolume: v })} />
                   <EnableSlider label="Lane book · Maker entry" on={!!overlay.laneBook.makerEntry} hint="post-only limit, cancelled after 30 s; lower fee, some entries do not fill" onChange={(v) => patch("laneBook", { ...overlay.laneBook, makerEntry: v })} />
                   <Num label="Lane book · equity floor (USDT)" value={overlay.laneBook.equityFloor ?? 0} min={0} max={100000} step={1} hint="No new orders under this equity · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, equityFloor: v })} />
                   <Num label="Widest stop" value={overlay.coreMaxSlPct} min={0.3} max={30} step={0.1} unit="%" onChange={(v) => patch("coreMaxSlPct", v)} />
                   <Num label="Max open notional" value={overlay.coreMaxNotional} min={0} max={1000000} step={50} hint="0 = margin only" onChange={(v) => patch("coreMaxNotional", v)} />
                 </Grid>
+              </Card>
+              <Card title="Presets" hint="All coordination settings under one name. Apply fills the form; Save writes it to the desk.">
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries({ ...BUILTIN_PRESETS, ...(overlay.presets ?? {}) }).map(([name, preset]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      data-testid={`preset-${name}`}
+                      className="min-h-11 rounded-lg border border-border bg-bg2 px-3 text-sm"
+                      onClick={() => {
+                        dirtyRef.current = true;
+                        setOverlay((o) => applyPreset(o, preset));
+                        setDirty(true);
+                        setSaveMsg(`Preset “${name}” applied · save to use it`);
+                      }}
+                    >
+                      Apply “{name}”
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    aria-label="Preset name"
+                    placeholder="Preset name"
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-bg2 px-3 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={!presetName.trim()}
+                    className="min-h-11 rounded-lg border border-border bg-bg2 px-3 text-sm disabled:opacity-50"
+                    onClick={() => {
+                      patch("presets", { ...(overlay.presets ?? {}), [presetName.trim()]: presetOf(overlay) });
+                      setPresetName("");
+                    }}
+                  >
+                    Keep current settings as preset
+                  </button>
+                </div>
               </Card>
               <Card title="Set validation" hint="Every gate must pass; Sets are re-judged from candles at each evaluation, so none stays blocked">
                 <Grid>
