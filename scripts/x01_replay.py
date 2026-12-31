@@ -348,7 +348,7 @@ def execute(
         if len(active) >= runner.cfg.max_lots:
             continue
         settled = [a for a in settled if a[0] > t - 86400000]
-        if c.set.id in runner.paused([a for a in settled if a[1] == c.set.id], t):
+        if runner.guarded(c.set.id, c.dir, runner.paused(settled, t)):
             continue
         if flags["axis"] and core_engine.axis_block(
             runner.cfg, row["nets"], sum(a[1].set.id == c.set.id for a in active)

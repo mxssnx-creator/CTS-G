@@ -145,7 +145,7 @@ class Profile(unittest.TestCase):
         self.assertEqual(len(set(r.symbols)), 200)
         self.assertEqual(set(r.symbols), set(overlay["symbols"]))
         self.assertTrue(r.stages['enabled'])
-        self.assertEqual(r.stages['maxBarRange'], .0125)
+        self.assertEqual(r.stages['maxBarRange'], 0)
         self.assertEqual(r.hour_floors, {"weak":1., "neutral":1.15, "strong":1.5})
         self.assertEqual(overlay['coreMaxLots'], 2)
         self.assertEqual(r.max_stack, 1)
@@ -217,7 +217,27 @@ class Profile(unittest.TestCase):
         r.load(json.loads((PULSE / "overlay-bingx-x01.json").read_text()), .001)
         closes = [(i,"lane|x:a","ETH",1,-.01) for i in range(1,11)]
         closes += [(i,"lane|x:b","ETH",1,.02) for i in range(1,11)]
-        self.assertEqual(r.paused(closes,12),{"lane|x:a"})
+        closes += [(i,"lane|x:a","ETH",-1,.01) for i in range(1,11)]
+        closes += [(20,"lane|x:a","ETH",1,1.)]
+        self.assertEqual(r.paused(closes,12),{"lane|x:a|LONG"})
+        self.assertEqual(r.paused(closes,20),set())
+
+    def test_independent_cross_set_loss_guard_and_expiry(self):
+        r = core_lane.LaneRunner(None, print)
+        self.addCleanup(r.close)
+        r.load({"laneBook": {"guardBySide": True, "sideGuardN": 2,
+                             "sideGuardMinutes": 60}}, .001)
+        rows = [(1, "lane|a", "A", -1, -.02), (2, "lane|b", "B", -1, .01),
+                (2, "lane|c", "C", 1, .5), (3, "lane|d", "D", -1, .1)]
+        paused = r.paused(rows, 2)
+        self.assertEqual(paused, {"SHORT"})
+        self.assertTrue(r.guarded("lane|third", -1, paused))
+        self.assertFalse(r.guarded("lane|third", 1, paused))
+        self.assertFalse(r.paused(rows, 3))
+        self.assertFalse(r.paused(rows[:2], 3600001))
+        tied = rows[:2] + [(1, "lane|e", "E", -1, .02)]
+        self.assertFalse(r.paused(tied, 2))
+        self.assertFalse(r.paused(tied[::-1], 2))
 
     def test_equal_fills_and_overlapping_trades(self):
         cfg = core_engine.CoreConfig(block_window=1, block_performing=1.1)

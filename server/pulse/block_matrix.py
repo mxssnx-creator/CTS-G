@@ -62,6 +62,7 @@ class BlockMatrix:
         self.groups = defaultdict(list)
         self.arrays = {}
         self.memo = {}
+        self.periods = {}
         self.stats = Counter()
         self.passed = Counter()
         for row in sorted(chain.from_iterable(tapes), key=lambda x: (x[0],x[5],x[1],x[2],x[3],x[4])):
@@ -79,6 +80,28 @@ class BlockMatrix:
             self.arrays[key] = tuple(np.asarray(col, dtype=dtype) for col, dtype in
                 zip(zip(*data), (np.int64, np.int64, np.float64)))
         return self.arrays[key]
+
+    def period_scale(self, key, at):
+        """Reduce exposure on weak rolling 1h and 24h settled cohorts."""
+        if not self.cfg.block_period_risk:
+            return 1.
+        arrays = self.history(key)
+        if not arrays:
+            return 1.
+        closed, _, values = arrays
+        day, hour, end = np.searchsorted(closed, (at-86400000, at-3600000, at), side="right")
+        stamp = (day, hour, end)
+        cached = self.periods.get(key)
+        if cached and cached[0] == stamp:
+            return cached[1]
+        scale = 1.
+        for start, minimum, penalty in ((day, 24, .45), (hour, 6, .25)):
+            if end - start >= minimum and closed[start] < closed[end-1]:
+                sample = values[start:end]
+                if sample.sum() < -1e-12:
+                    scale *= 1. - penalty
+        self.periods[key] = (stamp, scale)
+        return scale
 
     def evaluate(self, key, at):
         # Cache one boundary per relation. Neither a later close nor expiry
@@ -135,14 +158,17 @@ class BlockMatrix:
         if not self.cfg.block_enabled:
             return 1., 0
         increments = []
+        scale = 1.
         relations = keys(s.id,symbol,direction)
         for key in relations:
             if key[0] != "config" and not self.cfg.block_overall:
                 continue
+            factor = self.period_scale(key, at)
+            scale = min(scale, factor)
             rows = self.evaluate(key,at)
             self.stats["evaluations"] += len(rows)
             active = [r for r in rows if r[-1] > 0]
-            if active:
+            if active and factor == 1.:
                 # A relation gets at most one increment. Correlated horizons
                 # contribute their mean rather than multiplying the position.
                 increments.append(sum(r[-1] for r in active)/len(active))
@@ -150,8 +176,8 @@ class BlockMatrix:
                     self.passed[key[0],count,mode] += 1
         level = len(increments)
         if level < self.cfg.block_min_level:
-            return self.cfg.block_unconfirmed, level
+            return self.cfg.block_unconfirmed * scale, level
         # Split one volume budget across relations. Even identical evidence
         # shared by all six groups cannot spend the budget six times.
         slots = len(relations) if self.cfg.block_overall else 1
-        return min(self.cfg.block_max_mult,1.+sum(increments)/slots),level
+        return scale * min(self.cfg.block_max_mult,1.+sum(increments)/slots),level

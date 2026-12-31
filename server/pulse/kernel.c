@@ -212,7 +212,7 @@ void klinger_vf(int32_t n, const double *h, const double *l, const double *c, co
  */
 #include <stdlib.h>
 #define PATHS 532
-#define DEPTH 25
+#define DEPTH 60
 
 typedef struct {
     int used;
@@ -307,10 +307,24 @@ static int at_least(const PathTape *child, int m, const PathTape *parent, int n)
     return cg*pl >= pg*cl*(1.0-64*DBL_EPSILON);
 }
 
+/* Each bit requests a separate sample length. A single position
+ * cannot fill multiple slots even when several lengths qualify. */
+static int end_pass(const PathTape *history, uint64_t lengths, int64_t t,
+        double floor, int64_t limit, const PathTape *parent, int parent_n) {
+    int valid=0;
+    while (lengths) {
+        int n=1+__builtin_ctzll(lengths);
+        lengths &= lengths-1;
+        if (passes(history,n,t,floor,limit) &&
+                (!parent || at_least(history,n,parent,parent_n))) valid=1;
+    }
+    return valid;
+}
+
 static int screen_impl(int rising, int size, int symbols, const int64_t *opened, const int64_t *closed,
         const int32_t *market, const int32_t *order, const double *net,
-        int end_n, double pf, int64_t ddt, uint16_t *out) {
-    if (size<0 || symbols<1 || end_n<1 || end_n>DEPTH || !isfinite(pf) || pf<1) return -1;
+        uint64_t end_n, double pf, int64_t ddt, uint16_t *out) {
+    if (size<0 || symbols<1 || !end_n || (end_n>>DEPTH) || !isfinite(pf) || pf<1) return -1;
     SymbolTape *local=calloc(symbols,sizeof(*local));
     PathTape (*history)[7]=calloc(PATHS,sizeof(*history));
     int status=0;
@@ -359,7 +373,7 @@ static int screen_impl(int rising, int size, int symbols, const int64_t *opened,
                 if (!passes(h+1+j,n,t,pf,ddt)) continue;
                 if (rising && !at_least(h+1+j,n,h,n)) continue;
                 bits[lane]|=16<<j;
-                if (passes(h+4+j,end_n,t,pf,ddt)) bits[lane]|=128<<j;
+                if (end_pass(h+4+j,end_n,t,pf,ddt,NULL,0)) bits[lane]|=128<<j;
             }
             at_time[lane]=bits[lane];
         }
@@ -370,25 +384,25 @@ cleanup:
     return status;
 }
 
-int screen_stages(int size, int symbols, const int64_t *opened, const int64_t *closed,
+int screen_stages_mask(int size, int symbols, const int64_t *opened, const int64_t *closed,
         const int32_t *market, const int32_t *order, const double *net,
-        int end_n, double pf, int64_t ddt, uint16_t *out) {
+        uint64_t end_n, double pf, int64_t ddt, uint16_t *out) {
     return screen_impl(0,size,symbols,opened,closed,market,order,net,end_n,pf,ddt,out);
 }
 
-int screen_rising(int size, int symbols, const int64_t *opened, const int64_t *closed,
+int screen_rising_mask(int size, int symbols, const int64_t *opened, const int64_t *closed,
         const int32_t *market, const int32_t *order, const double *net,
-        int end_n, double pf, int64_t ddt, uint16_t *out) {
+        uint64_t end_n, double pf, int64_t ddt, uint16_t *out) {
     return screen_impl(1,size,symbols,opened,closed,market,order,net,end_n,pf,ddt,out);
 }
 
 /* Replay Exec/End after the per-Set Real gate. Input masks come from
- * screen_stages on the same ordered rows. Remove all provisional End votes.
+ * screen_stages_mask on the same ordered rows. Remove all provisional End votes.
  * Neither failed Real entries nor sibling windows update Exec history. */
-int real_exec_end_v2(int rising, int size, const int64_t *opened, const int64_t *closed,
+int real_exec_end_mask(int rising, int size, const int64_t *opened, const int64_t *closed,
         const int32_t *order, const double *net, const uint8_t *allowed,
-        int end_n, double pf, int64_t ddt, uint16_t *flags) {
-    if (size<0 || end_n<1 || end_n>DEPTH || !isfinite(pf) || pf<1) return -1;
+        uint64_t end_n, double pf, int64_t ddt, uint16_t *flags) {
+    if (size<0 || !end_n || (end_n>>DEPTH) || !isfinite(pf) || pf<1) return -1;
     PathTape (*exec)[6]=calloc(PATHS,sizeof(*exec));
     if (!exec) return -2;
     int cursor=0;
@@ -415,8 +429,8 @@ int real_exec_end_v2(int rising, int size, const int64_t *opened, const int64_t 
             row[p]&=allowed[i]?127:15;
             unsigned mask=row[p]>>4;
             if (!mask) continue;
-            for (int j=0;j<3;++j) if ((mask&(1u<<j)) && passes(&exec[p][j],end_n,opened[i],pf,ddt)
-                    && (!rising || at_least(&exec[p][j],end_n,&exec[p][j+3],4*(j+1))))
+            for (int j=0;j<3;++j) if ((mask&(1u<<j)) && end_pass(&exec[p][j],end_n,opened[i],pf,ddt,
+                    rising ? &exec[p][j+3] : NULL,4*(j+1)))
                 row[p]|=128<<j;
         }
     }

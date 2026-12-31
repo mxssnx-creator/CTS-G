@@ -31,7 +31,7 @@ assert len(RULES) == 532
 
 @lru_cache(maxsize=2)
 def _kernel(rising=False):
-    fn = sc.lib().screen_rising if rising else sc.lib().screen_stages
+    fn = sc.lib().screen_rising_mask if rising else sc.lib().screen_stages_mask
 
     def arr(dtype):
         return np.ctypeslib.ndpointer(dtype, ndim=1, flags="C_CONTIGUOUS")
@@ -44,7 +44,7 @@ def _kernel(rising=False):
         arr(np.int32),
         arr(np.int32),
         arr(np.float64),
-        ctypes.c_int,
+        ctypes.c_uint64,
         ctypes.c_double,
         ctypes.c_int64,
         np.ctypeslib.ndpointer(np.uint16, ndim=2, flags="C_CONTIGUOUS"),
@@ -53,14 +53,22 @@ def _kernel(rising=False):
     return fn
 
 
+def end_mask(lengths):
+    values = lengths if isinstance(lengths, (list, tuple)) else (lengths,)
+    if not values or any(type(n) is not int or not 1 <= n <= 60 for n in values):
+        raise ValueError("End windows must be integers from 1 to 60")
+    return sum(1 << (n - 1) for n in set(values))
+
+
 def evaluate(rows, end_n=5, floor=1.0, max_ddt=18.0, *, rising=False):
     """Rows are (entry_ms, symbol, exit_ms or None, return or None), one exact Set.
 
     Sorting ties by entry and symbol prevents future P&L deciding event order.
     No missing exit is guessed. All entries get a decision on arrival.
     """
+    mask = end_mask(end_n)
     if not (
-        1 <= end_n <= 25 and int(end_n) == end_n and 1 <= floor < math.inf and 0 <= max_ddt <= 720
+        1 <= floor < math.inf and 0 <= max_ddt <= 720
     ):
         raise ValueError("invalid End or PF/DDT")
     flags = np.zeros((len(rows), len(RULES)), np.uint16)
@@ -91,7 +99,7 @@ def evaluate(rows, end_n=5, floor=1.0, max_ddt=18.0, *, rising=False):
         np.asarray(codes, dtype=np.int32),
         np.argsort(closes, kind="stable").astype(np.int32),
         np.asarray(nets, dtype=np.float64),
-        int(end_n),
+        mask,
         floor,
         int(max_ddt * 3600000),
         flags,
@@ -111,7 +119,12 @@ def step_params(settings, step):
 def parameters(book, settings):
     end, floor = step_params(settings, book["steps"][0])
     fit = book.get("stageFit", {})
-    return fit.get("endN", end), fit.get("minPf", floor)
+    primary = fit.get("endN", end)
+    step = settings.get("steps", {}).get(f'{book["steps"][0]:g}', {})
+    extra = step.get("additionalEndN", settings.get("additionalEndN", []))
+    if not isinstance(extra, list):
+        raise ValueError("additionalEndN requires a list")
+    return ((primary, *extra) if extra else primary), fit.get("minPf", floor)
 
 
 def validate(settings, books, ddt):

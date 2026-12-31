@@ -22,6 +22,16 @@ class ReplayAudit(unittest.TestCase):
             paths=[[0, 7], [1, 1], [2, 1], [7, 2]],
         )
 
+    def test_direction_and_calendar_boundaries(self):
+        day = 86400000
+        a = dict(self.row, exit=day)
+        b = dict(self.row, t=day, set=self.row["set"][:-1]+"L", exit=day+1, net=-.02)
+        report = audit([a, b])
+        self.assertEqual(report["daysWithCloses"], 2)
+        self.assertEqual((report["negativeDays"], report["negativeHours"]), (1, 1))
+        self.assertEqual(report["groups"]["side/short"]["net"], .01)
+        self.assertEqual(report["groups"]["side/long"]["net"], -.02)
+
     def test_overlap_does_not_inflate_results(self):
         second = dict(self.row, t=15, exit=20, net=-0.005)
         outcome = audit(

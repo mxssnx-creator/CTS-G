@@ -124,7 +124,7 @@ class RelateMatrix:
         for key in relations:
             code, _, bonus = self.evaluate(key, at)
             self.stats["evaluations"] += 1
-            if bonus > 0:
+            if bonus > 0 and self.data.period_scale(key, at) == 1.:
                 tag = (key[0], abs(code), "recovery" if code < 0 else "loss")
                 self.passed[tag] += 1
                 active.append(tag)

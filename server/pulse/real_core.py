@@ -48,7 +48,7 @@ def samples(settings, step):
 
 @lru_cache(maxsize=1)
 def _end():
-    f = sl.sc.lib().real_exec_end_v2
+    f = sl.sc.lib().real_exec_end_mask
 
     def col(dtype):
         return np.ctypeslib.ndpointer(dtype, ndim=1, flags="C_CONTIGUOUS")
@@ -61,7 +61,7 @@ def _end():
         col(np.int32),
         col(np.float64),
         col(np.uint8),
-        ctypes.c_int,
+        ctypes.c_uint64,
         ctypes.c_double,
         ctypes.c_int64,
         np.ctypeslib.ndpointer(np.uint16, ndim=2, flags=("C_CONTIGUOUS", "WRITEABLE")),
@@ -75,7 +75,6 @@ def finish(rows, bits, approved, end_n, floor, ddt, rising=False):
         bits.shape != (len(rows), len(sl.RULES))
         or len(approved) != len(rows)
         or np.ndim(approved) != 1
-        or not 1 <= end_n <= 25
     ):
         raise ValueError("incompatible Real masks")
     exits = np.asarray([r[2] if r[2] is not None else sl.OPEN for r in rows], np.int64)
@@ -87,7 +86,7 @@ def finish(rows, bits, approved, end_n, floor, ddt, rising=False):
         np.argsort(exits, kind="stable").astype(np.int32),
         np.asarray([r[3] if r[3] is not None else 0 for r in rows], np.float64),
         np.ascontiguousarray(approved, np.uint8),
-        end_n,
+        sl.end_mask(end_n),
         floor,
         int(ddt * 3600000),
         bits,

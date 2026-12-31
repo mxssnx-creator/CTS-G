@@ -17,6 +17,22 @@ from signed_lanes_test import reference
 
 
 class Real(unittest.TestCase):
+    def test_extended_end_windows_match_independent_runs(self):
+        rows = [(i, "A", i+1, -.009 if i % 9 == 0 else .004) for i in range(160)]
+        approved = np.array([int(i % 11 != 0) for i in range(len(rows))])
+        windows = (5, 30, 60)
+        def run(n):
+            bits = sl.evaluate(rows, n)
+            ordinary = bits.copy()
+            rc.finish(rows, bits, approved, n, 1., 18)
+            return np.stack((ordinary, bits))
+        individual = [run(n) for n in windows]
+        self.assertTrue((individual[-1] & sl.END).any())
+        np.testing.assert_array_equal(run(windows), np.bitwise_or.reduce(individual))
+        for invalid in [[], [0], [1, 61], [True], [3.5]]:
+            with self.assertRaises(ValueError):
+                sl.end_mask(invalid)
+
     def test_reject_invalid_live_settings(self):
         books = [{"steps": [3]}]
         self.assertEqual(rc.samples({}, 3), 25)

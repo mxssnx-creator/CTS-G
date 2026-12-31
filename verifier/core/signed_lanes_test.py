@@ -161,7 +161,7 @@ class Stages(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sl.evaluate(bad)
         with self.assertRaises(ValueError):
-            sl.evaluate([], 26)
+            sl.evaluate([], 61)
         with self.assertRaises(ValueError):
             sl.evaluate([], 5, 0.99)
         with self.assertRaises(ValueError):

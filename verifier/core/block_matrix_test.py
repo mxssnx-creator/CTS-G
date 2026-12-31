@@ -30,6 +30,19 @@ class TimedBars(np.ndarray):
 
 
 class MatrixTest(unittest.TestCase):
+    def test_periods_expire_and_do_not_see_future_or_sibling(self):
+        cfg = replace(CFG, block_period_risk=True)
+        rows = tape([-.01]*24 + [1.])
+        m = BlockMatrix(cfg, [rows, tape([.01]*24, OTHER)], 3)
+        key = ("config", SID)
+        self.assertAlmostEqual(m.period_scale(key, 48), .55*.75)
+        self.assertEqual(m.period_scale(("config", OTHER), 48), 1.)
+        self.assertEqual(m.period_scale(key, 50), 1.)
+        self.assertAlmostEqual(m.period_scale(key, 48), .55*.75)
+        m = BlockMatrix(cfg, [rows[:-1]], 3)
+        self.assertAlmostEqual(m.period_scale(key, 3600048), .55)
+        self.assertEqual(m.period_scale(key, 86400048), 1.)
+
     def test_all_counts_and_budget(self):
         matrix = BlockMatrix(CFG, [tape([.001]*200)], 3)
         mult, level = matrix.multiplier(SET, "A", 1, 400)

@@ -969,7 +969,8 @@ class CoreLive:
             self.manage()
         paused = self.lane.paused(self.live_closes, _now_ms())
         self.lane.stats["paused"] = sorted(paused)
-        due = [c for c in due if (c.set.id if self.lane.selected else cl.group_of(c.set.id)) not in paused]
+        if paused:
+            due = [c for c in due if not self.lane.guarded(c.set.id, c.dir, paused)]
         if not (allow and due):
             return
         if self.lane.selected and self.lane.hour_floors:

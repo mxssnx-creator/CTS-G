@@ -17,6 +17,7 @@ def audit(orders, require_paths=True):
     adjustments = Counter()
     cohorts = defaultdict(list)
     hourly = defaultdict(list)
+    daily = defaultdict(list)
     previous = -1
     max_open = 0
     for row in orders:
@@ -38,7 +39,9 @@ def audit(orders, require_paths=True):
             raise ValueError("nonfinite outcome")
         if row["exit"] is not None:
             hour = (row["exit"] - 1) // 3600000
-            hourly[hour].append((row["exit"], row["net"] * row["weight"]))
+            event = (row["exit"], row["net"] * row["weight"])
+            hourly[hour].append(event)
+            daily[hour // 24].append(event)
         live.append((row["exit"], row["symbol"], direction))
         max_open = max(max_open, len(live))
         kinds = set()
@@ -56,6 +59,7 @@ def audit(orders, require_paths=True):
             raise ValueError("order lacks qualified path evidence")
         labels = [
             "all",
+            "side/long" if direction == "L" else "side/short",
             "set/" + row["set"],
             "tp/" + str(row["step"]),
             "group/" + row["group"],
@@ -119,6 +123,14 @@ def audit(orders, require_paths=True):
         maxOpen=max_open,
         windowVotes=dict(path_votes),
         adjustments=dict(adjustments),
+        daysWithCloses=len(daily),
+        positiveDays=sum(math.fsum(n for _, n in b) > 0 for b in daily.values()),
+        negativeDays=sum(math.fsum(n for _, n in b) < 0 for b in daily.values()),
+        byCloseDay={
+            datetime.fromtimestamp(day * 86400, timezone.utc).date().isoformat(): component_stats(b)
+            for day, b in sorted(daily.items())
+        },
+        negativeHours=sum(math.fsum(n for _, n in b) < 0 for b in hourly.values()),
         hoursWithCloses=len(hourly),
         positiveHours=sum(
             math.fsum(n for _, n in block) > 0 for block in hourly.values()

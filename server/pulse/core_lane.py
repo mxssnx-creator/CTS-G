@@ -85,6 +85,9 @@ class LaneRunner:
         self.extra: set = set()  # coins with open lane lots, listed or not
         self.days = 4.0
         self.guard_n, self.guard_pf = 30, 1.0
+        self.side_guard_n = 0
+        self.side_guard_ms = 3600000
+        self.guard_by_side = False
         self.guard_since = 0
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
@@ -154,6 +157,11 @@ class LaneRunner:
             if self.days != 3 or not self.stages.get("enabled"):
                 raise ValueError("Real Core PF needs three days and signed lanes")
             real_core.validate(self.stages, self.books)
+        self.side_guard_n = int(cfg.get("sideGuardN", 0))
+        self.side_guard_ms = int(cfg.get("sideGuardMinutes", 60)) * MINUTE
+        if not 0 <= self.side_guard_n <= 200 or not MINUTE <= self.side_guard_ms <= 86400000:
+            raise ValueError("Invalid directional guard history")
+        self.guard_by_side = bool(cfg.get("guardBySide", False))
         self.guard_n = int(cfg.get("guardN", 30))
         self.entry_pf = max(1.0, float(cfg.get("entryPf", 1.1)))
         self.hour_floors = {k: max(self.entry_pf, float(v)) for k, v in (cfg.get("hourFloors") or {}).items()}
@@ -608,21 +616,41 @@ class LaneRunner:
             self._thread.start()
         return None
 
-    def paused(self, closes: List[Tuple[int, str, str, int, float]], now_ms: int) -> set:
-        """The groups ("lane", "micro") whose live results of the last 24 h read
-        under the guard PF: no new entries until they age out."""
-        held = set()
-        groups = {c[1] for c in closes if c[1].startswith(PREFIX)} if self.selected else ("lane", "micro", "screen", "top")
-        for group in groups:
-            nets = [c[4] for c in closes if c[1].startswith(PREFIX) and c[0] > max(now_ms - 86_400_000, self.guard_since)
-                    and (c[1] if self.selected else group_of(c[1])) == group]
-            if self.guard_n <= 0 or len(nets) < self.guard_n:
+    def guard_key(self, sid, direction):
+        group = sid if self.selected else group_of(sid)
+        if not self.guard_by_side:
+            return group
+        return group + ("|LONG" if direction > 0 else "|SHORT")
+
+    def guarded(self, sid, direction, paused):
+        side = "LONG" if direction > 0 else "SHORT"
+        return side in paused or self.guard_key(sid, direction) in paused
+
+    def paused(self, closes, now_ms):
+        """Keep the original Set or family key and separate the execution side."""
+        if self.guard_n <= 0 and not self.side_guard_n:
+            return set()
+        groups = {}
+        cutoff = max(now_ms - 86_400_000, self.guard_since)
+        for t, sid, symbol, direction, net in closes:
+            if sid.startswith(PREFIX) and cutoff < t <= now_ms:
+                key = self.guard_key(sid, direction)
+                if self.guard_n > 0:
+                    groups.setdefault(key, []).append((t, net))
+                if self.side_guard_n and t > now_ms - self.side_guard_ms:
+                    side = "LONG" if direction > 0 else "SHORT"
+                    groups.setdefault(side, []).append((t, net))
+        paused = set()
+        for key, rows in groups.items():
+            n = self.side_guard_n if key in ("LONG", "SHORT") else self.guard_n
+            if len(rows) < n:
                 continue
-            nets = nets[-self.guard_n:]
-            win, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x <= 0)
-            if win < self.guard_pf * loss:
-                held.add(group)
-        return held
+            rows.sort(key=lambda row: row[0])
+            first = rows[-n][0]
+            nets = [v for t, v in rows if t >= first]
+            if sum(max(v, 0) for v in nets) < self.guard_pf * sum(max(-v, 0) for v in nets):
+                paused.add(key)
+        return paused
 
 
 def group_of(set_id: str) -> str:
