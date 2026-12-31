@@ -1,0 +1,43 @@
+{
+  "name": "Stages 10/5 · 18 Sets",
+  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0); the 5 low-SL Sets plus 13 from Stable-03 chosen on October and November, December: PF 1.12 for the 13 and 1.52 for the 5, TP steps 4 to 21",
+  "overlay": {
+    "laneBook": {
+      "enabled": true,
+      "screen": true,
+      "screenSet": "staged",
+      "days": 10,
+      "base": false,
+      "micro": false,
+      "signals": false,
+      "kept": false,
+      "low": false,
+      "axis": true,
+      "block": true,
+      "relate": true,
+      "axisVolume": 1.5,
+      "topVolume": 1,
+      "lastN": [],
+      "netHours": [],
+      "makerEntry": false,
+      "breadthMax": 0,
+      "maxStack": 6,
+      "guardN": 30,
+      "guardPf": 1,
+      "equityFloor": 5,
+      "coordMinPf": 2.0,
+      "blockStep": 0.15,
+      "stages": [
+        [
+          10,
+          1.1
+        ],
+        [
+          5,
+          1.0
+        ]
+      ]
+    },
+    "axisContEnabled": false
+  }
+}

@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend|research|tuned):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend|research|tuned|turn|oscillator|rotation|pressure):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -71,10 +71,11 @@ def load_set(name: str) -> list:
 def books(cost: float, configs: Any = None) -> List[Dict[str, Any]]:
     out = []
     for source, name, lane, mode, step, ratio, side, trail, *gate in (CONFIGS if configs is None else configs):
-        # a row may carry its own last-N gate: [[sizes], minimum PF]
+        # a row may carry its own last-N gate: [[sizes], minimum PF], and a last {"hold": minutes}
+        extra = gate.pop() if gate and isinstance(gate[-1], dict) else {}
         lanes = tuple((int(n), float(gate[0][1])) for n in gate[0][0]) if gate else ()
         out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": trail,
-                    "hold": HOLD, "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
+                    "hold": int(extra.get("hold") or HOLD), "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
                     "trail_from": 0,  # a screened row names its exit: it holds on the short TP steps too, as screened
                     "after_loss": False, "min": 0, "axis": False, "block": False, "relate": False})
         if lanes:
@@ -109,7 +110,9 @@ def _bars(b: sc.Bars, minutes: int) -> Tuple[np.ndarray, ...]:
 # signal families imported from Stable-03#: source -> (module, function); name is "family:window"
 PATTERNS = {"micro": ("micro_patterns", "patterns"), "technical": ("technical_patterns", "technical"),
             "flow": ("flow_patterns", "flow"), "regime": ("regime_patterns", "regimes"),
-            "channel": ("channel_patterns", "channels"), "tuned": ("tuned_patterns", "tuned")}
+            "channel": ("channel_patterns", "channels"), "tuned": ("tuned_patterns", "tuned"),
+            "turn": ("turn_patterns", "turns"), "oscillator": ("oscillator_patterns", "oscillators"),
+            "rotation": ("rotation_patterns", "rotation"), "pressure": ("pressure_patterns", "pressure")}
 REFERENCE = None  # BTC-USDT 1m bars, needed by "trend" names; set by the caller
 _GROUPS: Dict[tuple, tuple] = {}  # every family of one (coin, source, timeframe, window), per newest bar
 

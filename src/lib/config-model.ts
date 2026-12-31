@@ -1,4 +1,5 @@
 import lowSl08 from "../../presets/low-sl-ratio-0.8.json";
+import stages105 from "../../presets/stages-10-5.json";
 export const PULSE_SYMBOLS = [
   "SOL-USDT",
   "XRP-USDT",
@@ -698,6 +699,7 @@ export function applyPreset(o: PulseOverlay, preset: Partial<PulseOverlay>): Pul
 }
 
 export const BUILTIN_PRESETS: Record<string, Partial<PulseOverlay>> = {
+  [stages105.name]: stages105.overlay as unknown as Partial<PulseOverlay>, // the set x01 runs
   [lowSl08.name]: lowSl08.overlay as unknown as Partial<PulseOverlay>, // laneBook is merged into the current one
 };
 
