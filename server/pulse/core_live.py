@@ -88,6 +88,8 @@ class Lot:
     pause_won: int = 0
     entry_hour: int = 0  # hourly Sets only: trail by completed hours, software target
     trail: float = 0.0  # hourly Sets: trailing distance as a fraction, 0 = fixed stop
+    ratio: float = 0.0  # dynamic trailing: share of the move given back, 0 = fixed gap
+    anchor: float = 0.0  # dynamic trailing: the peak at the last stop update
 
 
 def _now_ms() -> int:
@@ -471,7 +473,7 @@ class CoreLive:
             "positionSide": side, "quantity": self.fmt_qty(sym, qty), "clientOrderID": cid,
         }
         intent = {"symbol": sym, "side": side, "dir": cand.dir, "set_id": s.id, "ind": s.ind, "lane": s.lane,
-                  "step": s.step, "sl": s.sl, "tp": s.tp, "arm": s.arm, "give": s.give, "hold_min": s.hold_min,
+                  "step": s.step, "sl": s.sl, "tp": s.tp, "arm": s.arm, "give": s.give, "ratio": s.ratio, "hold_min": s.hold_min,
                   "pause_lost": s.pause_lost, "pause_won": s.pause_won, "mult": round(mult, 3), "level": level,
                   "entry_hour": entry_hour, "bar_ms": cand.bar_ms, "cid": cid, "qty": qty, "px": px, "at": _now_ms()}
         if self.maker_entry and not entry_hour:
@@ -538,7 +540,7 @@ class CoreLive:
             # the bar that contains the fill is partly before it: start with the next one
             last_bar_ms=now // MINUTE * MINUTE, cid=it["cid"], mult=it["mult"], level=it["level"],
             entry_hour=entry_hour, trail=it["give"] if entry_hour else 0.0, pause_lost=it["pause_lost"],
-            pause_won=it["pause_won"],
+            pause_won=it["pause_won"], ratio=it.get("ratio", 0.0),
         )
         if entry_hour:
             lot.give = 0.0
@@ -781,8 +783,8 @@ class CoreLive:
         start = int(np.searchsorted(b.t, lot.last_bar_ms, side="right"))
         stop, peak = lot.stop, lot.peak
         for i in range(start, len(b)):
-            why, stop, peak = sc.exit_step(d, lot.entry, stop, lot.tp, lot.arm, lot.give, peak,
-                                           float(b.h[i]), float(b.l[i]))
+            why, stop, peak, lot.anchor = sc.exit_step(d, lot.entry, stop, lot.tp, lot.arm, lot.give, peak,
+                                                       float(b.h[i]), float(b.l[i]), lot.ratio, lot.anchor)
             lot.last_bar_ms = int(b.t[i])
             if why:
                 # The resting order normally filled already (sync() settles it).

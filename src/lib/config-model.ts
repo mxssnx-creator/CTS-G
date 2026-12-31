@@ -142,7 +142,7 @@ export type PulseOverlay = {
   /** Saved coordination settings by name, next to the built-in ones. */
   presets?: Record<string, Partial<PulseOverlay>>;
   sourceGuard?: { n: number; pf: number } | null;
-  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; lastN?: number[]; minPf?: number; stepMinPf?: Record<string, number>; minStop?: number; screenSet?: string; topVolume?: number; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; lastN?: number[]; minPf?: number; stepMinPf?: Record<string, number>; stepExit?: Record<string, StepExit>; stepExitAll?: boolean; minStop?: number; screenSet?: string; topVolume?: number; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];
@@ -655,6 +655,31 @@ export function bool(v: unknown, d = false): boolean {
   if (v == null || v === "") return d;
   return d;
 }
+
+/** Stop (in targets) and trail type of one TP step. */
+export type StepExit = { ratio: number; trail: string };
+
+export const TP_STEPS = [1, 2, 3, 4, 6, 8, 10, 12, 15, 21];
+
+/** Trail names as the engine reads them (strategy_core.trail_params). */
+export const TRAIL_TYPES: [string, string][] = [
+  ["off", "fixed target, no trailing"],
+  ["a", "target + trailing (early)"],
+  ["b", "target + trailing (late)"],
+  ["only", "trailing only"],
+  ...["b", "o"].flatMap((k) =>
+    [30, 80, 120].flatMap((arm) =>
+      [20, 50].flatMap((give) => {
+        const where = k === "b" ? "target + " : "only ";
+        const at = `from ${arm}% of target, gap ${give}%`;
+        return [
+          [`${k}f${arm}-${give}`, `${where}fixed trailing ${at}`],
+          ...[30, 50].map((r) => [`${k}d${arm}-${give}-${r}`, `${where}dynamic trailing ${at}, ratio ${r}%`]),
+        ] as [string, string][];
+      }),
+    ),
+  ),
+];
 
 /** The coordination part of the settings: what a preset keeps. Symbol lists and the connection stay out. */
 const PRESET_KEYS = /^(core|axis|block|dca|exit|strat|sourceGuard|maxStopLossRatio|legacyAlongside|minPf|setMinPf|pfWindow|setPfWindow|laneBook)/;

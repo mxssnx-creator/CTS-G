@@ -78,12 +78,24 @@ def fetch(out: str, ym: str, syms: list, threads: int = 8) -> None:
     print("fetched", sum(got), "of", len(syms), flush=True)
 
 
+def hold(fine) -> int:
+    """4 h in bars of the exit series."""
+    return HOLD if fine.t[1] - fine.t[0] == 10_000 else HOLD // 6
+
+
+def day_ms(ymd) -> int:
+    return calendar.timegm((int(str(ymd)[:4]), int(str(ymd)[4:6]), int(str(ymd)[6:8]), 0, 0, 0)) * 1000
+
+
 def load(path: str):
     z = np.load(path)
     if "t10" in z.files:  # recent data: 1m candles with their warmup, 10s only for the last day
         return (sc.Bars(z["t10"], *(z["a10"][:, i] for i in range(5))),
                 sc.Bars(z["t1"], *(z["a1"][:, i] for i in range(5))))
     t, a = z["t"], z["a"].astype(float)
+    if len(t) > 1 and t[1] - t[0] == 60_000:  # 1m only (Binance): signals and exits on the same bars
+        one = sc.Bars(t, *(a[:, i] for i in range(5)))
+        return one, one
     n = len(t) // 6 * 6
     m = a[:n].reshape(-1, 6, 5)
     one = sc.Bars(t[:n:6], m[:, 0, 0], m[:, :, 1].max(1), m[:, :, 2].min(1), m[:, -1, 3], m[:, :, 4].sum(1))

@@ -7,7 +7,7 @@
       "base": false, "micro": false, "signals": false, "kept": false, "low": false,
       "axis": false, "block": false, "relate": false, "axisVolume": 1, "topVolume": 1,
       "lastN": [], "netHours": [], "makerEntry": false,
-      "breadthMax": 0, "maxStack": 6, "guardN": 30, "guardPf": 1, "equityFloor": 10
+      "breadthMax": 0, "maxStack": 6, "guardN": 30, "guardPf": 1, "equityFloor": 5
     }
   }
 }

@@ -38,7 +38,7 @@ KEPT = _load("kept_configs.json")
 # TOP_MULT times the normal order, and their own loss guard (group "top").
 TOP_MULT = 4.0
 TOP = frozenset(tuple(x) for x in _load("top_configs.json"))
-_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
+_SET = re.compile(r"^x:(lib|libt|src|own|micro|technical|flow|regime|channel|trend|research):(.*)#[^#@]*@(\d+)m:(follow|fade)\|s(\d+)\|([LS])$")
 
 
 def top_key(set_name: str) -> Any:
@@ -122,16 +122,19 @@ def _pattern(sym: str, b: sc.Bars, source: str, name: str, lane: int, cols: tupl
     stamp = (len(t), int(t[0]), int(t[-1]), float(c[-1]))
     held = _GROUPS.get(key)
     if held is None or held[0] != stamp:
-        if source == "trend":
+        if source in ("trend", "research"):  # read against BTC
             if REFERENCE is None:
                 return np.zeros(len(t), dtype=np.int8)
-            from trend_patterns import trends
+            if source == "trend":
+                from trend_patterns import trends as read
+            else:
+                from research_patterns import research as read
             # both series on the minutes they share
             _, mine, theirs = np.intersect1d(b.t, REFERENCE.t, return_indices=True)
             if len(mine) != len(b) or len(b) < 2:
                 return np.zeros(len(t), dtype=np.int8)
             anchor = sc.Bars(*(getattr(REFERENCE, k)[theirs] for k in "tohlcv"))
-            group = trends(b, _bars(b, lane), anchor, lane, int(window))
+            group = read(b, _bars(b, lane), anchor, lane, int(window))
         else:
             module, fn = PATTERNS[source]
             group = getattr(__import__(module), fn)(t, o, h, low, c, v, int(window))
@@ -152,7 +155,7 @@ def library(name: str):
 def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.ndarray, np.ndarray]:
     """(state per timeframe bar, 1m index of its close) of a library or source signal."""
     t, o, h, low, c, v, at = _bars(b, lane)
-    if source in PATTERNS or source == "trend":
+    if source in PATTERNS or source in ("trend", "research"):
         return _pattern(sym, b, source, name, lane, (t, o, h, low, c, v)), at
     known = _STATES.setdefault((sym, source, name, lane), {})
     stamps = b.t[at].tolist()

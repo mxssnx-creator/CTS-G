@@ -1,7 +1,7 @@
 """Stage 2: the screen's best configs per TP step on every coin, trade by trade.
 
   pick    <screen.npz> <candidates.json> [per_step]
-  trades  <candidates.json> <datadir> <out.npz> [workers]
+  trades  <candidates.json> <datadir> <out.npz> [workers] [first YYYYMMDD] [days]
   report  <candidates.json> <out.html> <out.json> <oct.npz> <nov.npz> [recent.npz]
 
 A config is [source, name, lane, mode, step, ratio, side, trail], the row screen_book.books() takes. Gates are chosen
@@ -59,7 +59,7 @@ def pick(screen, out, per_step=60):
 
 
 def work(arg):
-    files, cands, first, reference, out = arg
+    files, cands, first, last, reference, out = arg
     sc.MIN_SL = 0.001
     screen_book.HISTORY_MS = 0
     ref = cs.load(reference)[1]
@@ -74,6 +74,10 @@ def work(arg):
         screen_book._GROUPS.clear()
         fine, one = cs.load(path)
         screen_book.REFERENCE = ref
+        if last:  # nothing after the period, apart from the exits of its last entries
+            cut = int(np.searchsorted(fine.t, last))
+            fine = sc.Bars(*(getattr(fine, k)[:cut + cs.hold(fine)] for k in "tohlcv"))
+            one = sc.Bars(*(getattr(one, k)[:int(np.searchsorted(one.t, last))] for k in "tohlcv"))
         own = sc.LaneSet(one, (1, 5, 15))
         lib, lib_at = scr.library_states(one, names, max(first, int(one.t[0]))) if names else (None, None)
         row = {n: k for k, n in enumerate(names)}
@@ -99,9 +103,9 @@ def work(arg):
                 ii = at[d * mode == side].astype(np.int32)
                 if not len(ii):
                     continue
-                spec = [sc.ExitSpec(step, min(ratio, 0.025 / (0.001 * (1 + step))), trail, cs.HOLD)]
+                spec = [sc.ExitSpec(step, min(ratio, 0.025 / (0.001 * (1 + step))), trail, cs.hold(fine))]
                 dirs = np.full(len(ii), side, np.int8)
-                for maker, wait in ((0, 0), (1, 3)):
+                for maker, wait in ((0, 0), (1, max(1, cs.hold(fine) // 480))):
                     tr = sc.simulate(fine, ii, dirs, spec, cost=0.001, wait=wait)
                     if not len(tr):
                         continue
@@ -119,17 +123,21 @@ def work(arg):
 DT = [("cfg", "i4"), ("coin", "i2"), ("maker", "i1"), ("t", "i8"), ("x", "i8"), ("net", "f4")]
 
 
-def trades(cand_path, data, out, workers=4):
+def trades(cand_path, data, out, workers=4, day=None, days=None):
     cands = json.load(open(cand_path))
     files = sorted(os.path.join(data, f) for f in os.listdir(data) if f.endswith(".npz"))
     ref = next(f for f in files if os.path.basename(f).startswith(("BTC-", "BTC_")))
     ym = os.path.basename(data.rstrip("/"))[-6:]
-    if ym.isdigit():
+    last = 0
+    if day:
+        first = cs.day_ms(day)
+        last = first + days * 86_400_000
+    elif ym.isdigit():
         first = cs.month_start(ym) * 1000
     else:  # recent data: entries of the last 24 hours
         first = json.load(open(os.path.join(data, "meta.json")))["now"] - 86_400_000
     numbered = list(enumerate(files))
-    parts = [(numbered[i::workers], cands, first, ref, f"{out}.part{i}.npy") for i in range(workers)]
+    parts = [(numbered[i::workers], cands, first, last, ref, f"{out}.part{i}.npy") for i in range(workers)]
     with mp.get_context("fork").Pool(workers) as pool:
         done = pool.map(work, parts)
     a = np.concatenate([np.load(p) for p in done])
@@ -312,6 +320,6 @@ if __name__ == "__main__":
     if cmd == "pick":
         pick(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 60)
     elif cmd == "trades":
-        trades(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]) if len(sys.argv) > 5 else 4)
+        trades(sys.argv[2], sys.argv[3], sys.argv[4], *(int(a) for a in sys.argv[5:8]))
     else:
         report(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])

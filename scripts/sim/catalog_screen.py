@@ -1,5 +1,5 @@
 """Stage 1: every signal of every kind on every lane, stop ratios up to 0.8, on a sample of coins and days.
-usage: catalog_screen.py <datadir> <out.npz> <from_day> <days> <coins> [workers]
+usage: catalog_screen.py <datadir> <out.npz> <from_day | YYYYMMDD> <days> <coins> [workers]
 
 Totals only (win, loss, trades) per relation x mode x side x (TP step, stop ratio, exit). Exits on 10s candles,
 taker costs. catalog_select.py picks from them and catalog_sim.py judges the picks on other data.
@@ -23,6 +23,7 @@ LIB_LANE = 15  # the whole library is read on the 15m clock; a name carries its 
 
 def relations():
     import flow_patterns, micro_patterns, regime_patterns, channel_patterns, technical_patterns, trend_patterns
+    import research_patterns
     import signal_sources as ss
     import indication_extra
     out = []
@@ -34,7 +35,7 @@ def relations():
         out += [("micro", f"{n}:{w}", lane) for n in micro for w in (6, 12, 24)]
         out += [("technical", f"{n}:{w}", lane) for n in technical_patterns.NAMES for w in technical_patterns.PERIODS]
         for src, mod in (("flow", flow_patterns), ("regime", regime_patterns), ("channel", channel_patterns),
-                         ("trend", trend_patterns)):
+                         ("trend", trend_patterns), ("research", research_patterns)):
             out += [(src, f"{n}:{w}", lane) for n in mod.NAMES for w in (8, 16, 24)]
     out += [("lib", n, LIB_LANE) for n in indication_extra.INDICATORS if not n.startswith("ao__")]
     out += [(r[0], r[1], r[2]) for r in cs.CATALOG]
@@ -71,7 +72,8 @@ def work(arg):
     sc.MIN_SL = 0.001
     screen_book.HISTORY_MS = 0
     ref = cs.load(reference)[1]
-    specs = [sc.ExitSpec(s, min(r, 0.025 / (0.001 * (1 + s))), t, cs.HOLD) for s, r, t in SPECS]
+    hold = cs.hold(cs.load(reference)[0])
+    specs = [sc.ExitSpec(s, min(r, 0.025 / (0.001 * (1 + s))), t, hold) for s, r, t in SPECS]
     acc = np.zeros((len(rels) * 4, len(SPECS), 3))
     names = [n for src, n, lane in rels if src == "lib" and lane == LIB_LANE]
     for path in files:
@@ -81,7 +83,7 @@ def work(arg):
         fine, one = cs.load(path)
         screen_book.REFERENCE = ref
         cut = int(np.searchsorted(fine.t, last))
-        fine = sc.Bars(*(getattr(fine, k)[:cut + cs.HOLD] for k in "tohlcv"))
+        fine = sc.Bars(*(getattr(fine, k)[:cut + hold] for k in "tohlcv"))
         one = sc.Bars(*(getattr(one, k)[:int(np.searchsorted(one.t, last))] for k in "tohlcv"))
         own = sc.LaneSet(one, (1, 5, 15))
         lib, lib_at = library_states(one, names, first)
@@ -130,10 +132,14 @@ def main(data, out, day, days, coins, workers):
     have = {os.path.basename(f)[:-4]: f for f in files}
     ranked = [have[s] for s in order if s in have]
     pick = ranked[::max(1, len(ranked) // coins)][:coins]
-    ym = os.path.basename(data.rstrip("/"))[-6:]
-    first = (cs.month_start(ym) + (day - 1) * 86400) * 1000
+    if day > 31:  # a date: data that is not one month per directory
+        first = cs.day_ms(day)
+    else:
+        first = (cs.month_start(os.path.basename(data.rstrip("/"))[-6:]) + (day - 1) * 86400) * 1000
     last = first + days * 86_400_000
     rels = relations()
+    if os.environ.get("SCREEN_SOURCE"):  # screen one signal source only
+        rels = [r for r in rels if r[0] == os.environ["SCREEN_SOURCE"]]
     print("relations", len(rels), "configs", len(rels) * 4 * len(SPECS), "coins", len(pick), flush=True)
     parts = [(pick[i::workers], rels, first, last, ref, f"{out}.part{i}.npy") for i in range(workers)]
     with mp.get_context("fork").Pool(workers) as pool:

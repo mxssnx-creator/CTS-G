@@ -273,6 +273,7 @@ class ValidSet:
     pause_won: int = 0
     # recent closes for the Block relations: (exit_ms, symbol, dir, net)
     tape: List[Tuple[int, str, int, float]] = field(default_factory=list)
+    ratio: float = 0.0  # dynamic trailing, 0 = fixed gap
 
 
 @dataclass
@@ -595,7 +596,7 @@ def evaluate(bars: Dict[str, sc.Bars], cfg: CoreConfig, now_ms: Optional[int] = 
                         tail = sel[-keep_tape:]
                         found.append(ValidSet(
                             id=f"{stream.id}|{spec.id}" + ("|L" if side > 0 else "|S" if side < 0 else ""), ind=ind,
-                            lane=lane, mode=mode, spec=spec.id, step=spec.step, tp=tp, sl=sl, arm=arm, give=give,
+                            lane=lane, mode=mode, spec=spec.id, step=spec.step, tp=tp, sl=sl, arm=arm, give=give, ratio=spec.ratio(),
                             hold_min=spec.hold_min, score=st["score"], n=len(nets), pf_long=round(min(st["pf"], 99), 3),
                             avg_long=st["avg"], windows=st["windows"], range=rng, green=st["green"], side=side,
                             pfn={k: round(min(v, 99.0), 3) for k in AUTO_SAMPLES for v in (sample_pf(nets, k),) if v is not None},

@@ -4,6 +4,8 @@ import {
   applyPreset,
   blockTable,
   BUILTIN_PRESETS,
+  TP_STEPS,
+  TRAIL_TYPES,
   presetOf,
   bool,
   DEFAULT_OVERLAY,
@@ -726,6 +728,27 @@ function SettingsPage() {
                   {[1, 2, 3, 4, 6, 8, 10, 12, 15, 21].map((tp) => (
                     <Num key={`minpf-${tp}`} label={`Lane book · TP${tp} min PF`} value={overlay.laneBook.stepMinPf?.[tp] ?? overlay.laneBook.minPf ?? 1} min={0.8} max={3} step={0.05} onChange={(v) => patch("laneBook", { ...overlay.laneBook, stepMinPf: { ...(overlay.laneBook.stepMinPf ?? {}), [tp]: v } })} />
                   ))}
+                  <Toggle label="Lane book · step exits for every Set" on={!!overlay.laneBook.stepExitAll} onChange={(v) => patch("laneBook", { ...overlay.laneBook, stepExitAll: v })} />
+                  {TP_STEPS.map((tp) => {
+                    const row = overlay.laneBook.stepExit?.[tp];
+                    const set = (next: { ratio: number; trail: string }) => patch("laneBook", { ...overlay.laneBook, stepExit: { ...(overlay.laneBook.stepExit ?? {}), [tp]: next } });
+                    return (
+                      <label key={`exit-${tp}`} className="rounded-lg border border-border bg-bg2 px-3 py-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-mono text-xs text-muted">Lane book · TP{tp} stop / trailing</span>
+                          <input type="number" min={0} max={6} step={0.1} value={row?.ratio ?? 0} aria-label={`TP${tp} stop ratio`} className="w-16 rounded border border-border bg-surface px-1 py-0.5 text-right font-mono text-sm"
+                            onChange={(e) => set({ ratio: Math.min(6, Math.max(0, Number(e.target.value) || 0)), trail: row?.trail ?? "only" })} />
+                        </div>
+                        <select value={row?.trail ?? "only"} aria-label={`TP${tp} trail type`} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-2 font-mono text-sm"
+                          onChange={(e) => set({ ratio: row?.ratio ?? 0.8, trail: e.target.value })}>
+                          {TRAIL_TYPES.map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                          ))}
+                        </select>
+                        <p className="mt-1 text-xs text-muted">Stop as a multiple of the target distance · 0 = the Set keeps its own exit</p>
+                      </label>
+                    );
+                  })}
                   <Num label="Lane book · Top volume" value={overlay.laneBook.topVolume ?? 4} min={1} max={4} step={0.5} hint="Order size factor of the Top Sets" onChange={(v) => patch("laneBook", { ...overlay.laneBook, topVolume: v })} />
                   <EnableSlider label="Lane book · Maker entry" on={!!overlay.laneBook.makerEntry} hint="post-only limit, cancelled after 30 s; lower fee, some entries do not fill" onChange={(v) => patch("laneBook", { ...overlay.laneBook, makerEntry: v })} />
                   <Num label="Lane book · equity floor (USDT)" value={overlay.laneBook.equityFloor ?? 0} min={0} max={100000} step={1} hint="No new orders under this equity · 0 = off" onChange={(v) => patch("laneBook", { ...overlay.laneBook, equityFloor: v })} />

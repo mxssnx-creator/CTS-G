@@ -72,6 +72,8 @@ class LaneRunner:
             self.books += screen_book.books(cost, screen_book.load_set(named) if named else None)
         if cfg.get("kept"):  # the Sets of the former lanes that held on executed trades
             self.books += screen_book.kept_books()
+        # stop ratio and trail type of each TP step: for Sets without their own exit, or for every Set (stepExitAll)
+        self.books = step_exits(self.books, cfg.get("stepExit") or {}, bool(cfg.get("stepExitAll")))
         # relations on paper until their own closed results are net positive again (hours; several windows at once)
         hours = tuple(float(h) for h in cfg.get("netHours") or () if 0 < float(h) <= 72)
         self.net_hours = max(hours, default=0.0)
@@ -269,6 +271,33 @@ def group_of(set_id: str) -> str:
     return "micro" if any(f"|s{n}|" in set_id for n in (1, 2, 3)) else "lane"
 
 
+def step_exits(books: list, table: Dict[str, Any], every: bool) -> list:
+    """laneBook.stepExit: {"<TP step>": {"ratio": stop in targets, "trail": name}} applied to the books."""
+    by_step: Dict[int, Tuple[float, str]] = {}
+    for key, row in table.items():
+        try:
+            ratio, trail = float(row["ratio"]), str(row["trail"])
+            sc.trail_params(trail)
+            if 0 < ratio <= 6:
+                by_step[int(float(key))] = (ratio, trail)
+        except (KeyError, TypeError, ValueError):
+            continue  # a broken row keeps the Sets' own exit
+    out = []
+    for book in books:
+        own = bool(book.get("ratio", True)) and bool(book.get("trail", True))  # 0 / "" = no exit of its own
+        if not every and own:
+            out.append(book)
+            continue
+        for step in book["steps"]:
+            ratio, trail = by_step.get(int(step)) or ((book.get("ratio") or lane_book.RATIO),
+                                                      (book.get("trail") or lane_book.TRAIL))
+            row = {**book, "steps": (step,), "ratio": ratio, "trail": trail}
+            if int(step) in by_step:  # a configured trail holds on short steps too
+                row["trail_from"] = 0
+            out.append(row)
+    return out
+
+
 def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
     stream = r["set"].split("|")[0]
     ind, mode = stream.split("@")[0], stream.rsplit(":", 1)[-1]
@@ -277,6 +306,6 @@ def candidate(r: Dict[str, Any], cost: float) -> ce.Candidate:
                        r.get("hold") or sc.hold_minutes(lane, r["step"]))
     tp, sl, arm, give = spec.fracs(cost)
     vs = ce.ValidSet(id=PREFIX + r["set"], ind=ind, lane=lane, mode=mode, spec=spec.id, step=r["step"], tp=tp,
-                     sl=sl, arm=arm, give=give, hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,
+                     sl=sl, arm=arm, give=give, ratio=spec.ratio(), hold_min=spec.hold_min, score=float(r["step"]), n=0, pf_long=0.0,
                      avg_long=0.0, side=r["side"])
     return ce.Candidate(r["symbol"], r["side"], vs, r["t"])

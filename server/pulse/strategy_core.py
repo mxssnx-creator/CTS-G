@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ class _ExitCfg(ctypes.Structure):
         ("tp", ctypes.c_double), ("sl", ctypes.c_double), ("arm", ctypes.c_double),
         ("give", ctypes.c_double), ("cost", ctypes.c_double), ("hold", ctypes.c_int32),
         ("pause_lost", ctypes.c_int32), ("pause_won", ctypes.c_int32), ("pad", ctypes.c_int32),
+        ("ratio", ctypes.c_double),
     ]
 
 
@@ -503,6 +505,26 @@ TRAILS: Dict[str, Tuple[bool, float, float]] = {
 }
 
 
+# further trail names: <b|o><f|d><arm>-<give>[-<ratio>], shares in percent of the target distance
+#   b = bracket (target, stop and trailing), o = trailing only; f = fixed gap, d = dynamic gap
+_TRAIL_NAME = re.compile(r"^([bo])(?:f(\d+)-(\d+)|d(\d+)-(\d+)-(\d+))$")
+
+
+def trail_params(name: str) -> Tuple[bool, float, float, float]:
+    """(target on, arm share, give share, dynamic ratio; 0 = fixed gap) of a trail name."""
+    got = TRAILS.get(name)
+    if got:
+        return got[0], got[1], got[2], 0.0
+    m = _TRAIL_NAME.match(name)
+    if not m:
+        raise KeyError(name)
+    kind, fa, fg, da, dg, ratio = m.groups()
+    r = int(ratio or 0) / 100.0
+    if ratio and not 0 < r < 1:
+        raise KeyError(name)
+    return kind == "b", int(fa or da) / 100.0, int(fg or dg) / 100.0, r
+
+
 @dataclass(frozen=True)
 class ExitSpec:
     step: int
@@ -516,12 +538,18 @@ class ExitSpec:
         """(tp, sl, arm, give) as price fractions. tp 0 = trailing only."""
         base = cost * (1 + self.step)
         sl = max(MIN_SL, base * self.sl_ratio)
-        has_tp, a, g = TRAILS[self.trail]
+        has_tp, a, g, ratio = trail_params(self.trail)
         arm = give = 0.0
         if a > 0:
             give = max(cost * 0.67, base * g)
             arm = max(base * a, give + cost)  # an armed trail never books a loss
+            if ratio:
+                arm = max(arm, cost / (1 - ratio))
         return (base if has_tp else 0.0), sl, arm, give
+
+    def ratio(self) -> float:
+        """Dynamic trailing ratio, 0 = fixed gap."""
+        return trail_params(self.trail)[3]
 
     @property
     def id(self) -> str:
@@ -548,7 +576,7 @@ def _cfg_array(specs: Sequence[ExitSpec], cost: float):
     arr = (_ExitCfg * len(specs))()
     for i, sp in enumerate(specs):
         tp, sl, arm, give = sp.fracs(cost)
-        arr[i] = _ExitCfg(tp, sl, arm, give, cost, sp.hold_min, sp.pause_lost, sp.pause_won, 0)
+        arr[i] = _ExitCfg(tp, sl, arm, give, cost, sp.hold_min, sp.pause_lost, sp.pause_won, 0, sp.ratio())
     return arr
 
 
@@ -570,28 +598,36 @@ def simulate(bars: Bars, idx: np.ndarray, dirs: np.ndarray, specs: Sequence[Exit
 
 
 def exit_step(direction: int, entry: float, stop: float, tp: float, arm: float, give: float,
-              peak: float, high: float, low: float) -> Tuple[Optional[str], float, float]:
+              peak: float, high: float, low: float, ratio: float = 0.0,
+              anchor: float = 0.0) -> Tuple[Optional[str], float, float, float]:
     """One closed bar of the live exit, identical to the kernel.
 
-    Returns (reason or None, new stop, new peak).
+    Returns (reason or None, new stop, new peak, new anchor; the anchor is used by dynamic trailing only).
     """
     if direction > 0:
         if low <= stop:
-            return "sl", stop, peak
+            return "sl", stop, peak, anchor
         if tp > 0 and high >= tp:
-            return "tp", stop, peak
+            return "tp", stop, peak, anchor
         peak = max(peak, high)
     else:
         if high >= stop:
-            return "sl", stop, peak
+            return "sl", stop, peak, anchor
         if tp > 0 and low <= tp:
-            return "tp", stop, peak
+            return "tp", stop, peak, anchor
         peak = min(peak, low)
     if arm > 0 and (peak - entry) * direction >= arm * entry:
-        ts = peak - direction * give * entry
-        if (ts - stop) * direction > 0:
+        gap, move = give * entry, True
+        if ratio > 0:
+            held = max(gap, ratio * (anchor - entry) * direction) if anchor else 0.0
+            move = not anchor or (peak - anchor) * direction >= ratio * held - entry * 1e-12
+            gap = max(gap, ratio * (peak - entry) * direction)
+            if move:
+                anchor = peak
+        ts = peak - direction * gap
+        if move and (ts - stop) * direction > 0:
             stop = ts
-    return None, stop, peak
+    return None, stop, peak, anchor
 
 
 # ---------------------------------------------------------------- evaluation
