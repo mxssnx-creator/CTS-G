@@ -2,6 +2,7 @@
 """Independent, causal oracle for disjoint windows and Exec attribution."""
 from dataclasses import asdict
 from collections import OrderedDict
+from datetime import date
 import json
 import math
 from pathlib import Path
@@ -364,6 +365,25 @@ class StageGridTest(unittest.TestCase):
         self.assertEqual(len(tapes.window(st.idx, 70, 3600, 1)[0]), 0)
         self.assertEqual(len(tapes.window(st.idx, 80, 3600, 1)[0]), 1)
         self.assertAlmostEqual(fill_net(.01, 100, 101, .0015, .00075), .01 - .00075 * 2.01)
+
+    def test_gate_archive_only_restores_proven_empty_intervals(self):
+        from fetch_10s_archive import epoch, read_gate
+        day, end = date(2026, 11, 1), date(2026, 11, 2)
+        t = epoch(day)
+        observed = {t: [t * 1000, 100, 102, 99, 101, 2],
+                    t + 20: [(t + 20) * 1000, 101, 103, 100, 102, 4]}
+        minute = {t: [t * 1000, 100, 103, 99, 102, 6]}
+        cases = ((6, 4), (7, 0))
+        for volume, want in cases:
+            with self.subTest(volume=volume):
+                minute[t][-1] = volume
+                with patch("fetch_10s_archive.gate_rows", side_effect=[(dict(observed), []), (minute, [])]):
+                    got, _, confirmed = read_gate(Path("."), "BTC-USDT", day, end)
+                self.assertEqual(confirmed, want)
+                if want:
+                    self.assertEqual(got[t + 10], [(t + 10) * 1000, 101, 101, 101, 101, 0.0])
+                else:
+                    self.assertNotIn(t + 10, got)
 
     def test_base_floor_cap_reaches_only_the_listed_steps(self):
         small = {"short": [4], "last": [1], "shortModes": ["positive"], "lastModes": ["positive"]}

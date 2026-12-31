@@ -16,8 +16,8 @@ BIN_FIELDS = ("profile", "utc_start", "closed", "wins", "losses", "pf", "net_pct
               "lane_orders", "weighted_pf", "weighted_net_pct", "lane_volume_units")
 
 
-def utc(epoch):
-    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M")
+def utc(epoch, *, seconds=False):
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
 
 
 def return_stats(values):
@@ -162,7 +162,8 @@ def write_report(cases, out):
                            post_paper["orders"], post_paper["pf"], core.get("orders"),
                            "no losses" if core.get("gain") and not core.get("loss") else core.get("pf"), core.get("minPf")))
         for t in data["trades"]:
-            trades.append((profile, utc(t["t_in"]), utc(t["t_out"]), t["symbol"], t["side"],
+            subminute = data.get("bar_seconds", 60) < 60
+            trades.append((profile, utc(t["t_in"], seconds=subminute), utc(t["t_out"], seconds=subminute), t["symbol"], t["side"],
                            t["step"], t["sl_ratio"], t.get("tp_distance_pct"), t.get("sl_distance_pct"),
                            t["set"], t["exec_lane_id"] or "",
                            ", ".join(t["ends"]), lane_units(t)[1], t["reason"], t["net_pct"], t["volume_multiple"]))
