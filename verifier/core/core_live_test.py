@@ -10,6 +10,7 @@ import time
 import threading
 
 import numpy as np
+from dataclasses import replace
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server", "pulse"))
@@ -456,27 +457,28 @@ def lane_entries() -> None:
     c = cl.candidate(rows[-1], 0.001)
     now = rows[-1]["t"]
     key = rows[-1]["set"]
-    won = [(now - 1000 - i, key, "A-USDT", c.dir, 0.002, now - 1001 - i) for i in range(40)]
-    run._block([c], [[rows[-1]]], [run._judge(run.books[0], won, now)], now)
-    lost_tape = [(t, k, s, d, -0.002, e) for t, k, s, d, _, e in won]
+    run.cfg = replace(run.cfg, block_ratio=0.1, block_performing=1.1, block_max_mult=3.0)
+    won = [(now - 1000 - 10 * i, key, "A-USDT", c.dir, 0.002, now - 1005 - 10 * i) for i in range(60)]
+    run._block([c], [[rows[-1]]], won, now)
     up = run.mult[("A-USDT", c.set.id)]
-    run._block([c], [[rows[-1]]], [run._judge(run.books[0], lost_tape, now)], now)
-    check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0)
-    record = lane_book.relate_record(won)
+    run._block([c], [[rows[-1]]], [(t, k, sym, d, -0.002, e) for t, k, sym, d, _, e in won], now)
+    check("Block raises a Micro entry only while its record earns", up[0] > 1 and run.mult[("A-USDT", c.set.id)][0] == 1.0,
+          f"{up} {run.mult}")
     check("Relate raises after a loss only while its record earns",
           lane_book.relate_mult([0.002] * 40, [0.002, -0.002]) == 1.5
           and lane_book.relate_mult([0.002] * 40, [-0.002, -0.002, -0.002]) == 2.0
           and lane_book.relate_mult([0.002] * 40, [-0.002, 0.002]) == 1.0
-          and lane_book.relate_mult([-0.002] * 40, [-0.002]) == 1.0 and record == [])
+          and lane_book.relate_mult([-0.002] * 40, [-0.002]) == 1.0 and lane_book.relate_record(won) == [])
     overlap = [(10, "s", "A", 1, -0.01, 1), (20, "s", "A", 1, 0.02, 5), (30, "s", "A", 1, 0.03, 25), (40, "s", "A", 1, 0.04, 15)]
     check("Relate counts a result only if the loss was known at its entry", lane_book.relate_record(overlap) == [0.04])
+    mixed = [(now - 5000 + 10 * i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002, now - 5005 + 10 * i)
+             for i in range(201)]  # ends on a loss
     for flags, want in (({"block": True}, "block"), ({"relate": True}, "relate"), ({"block": True, "relate": True}, "both")):
-        run.books = [dict(micro, **flags)]
-        run.related = {("A-USDT", c.set.id): [-0.002]}
-        mixed = [(now - 5000 + i, key, "A-USDT", c.dir, -0.001 if i % 4 == 0 else 0.002, now - 5001 + i) for i in range(200)]
-        run._block([c], [[rows[-1]]], [run._judge(run.books[0], mixed, now)], now)
+        run.books = [dict(micro, axis=False, **flags)]
+        run._block([c], [[rows[-1]]], mixed, now)
         got = run.mult[("A-USDT", c.set.id)][0]
-        check(f"volume with {want}", got == {"block": up[0], "relate": 1.5, "both": min(run.cfg.block_max_mult, up[0] * 1.5)}[want])
+        expect = {"block": up[0], "relate": 1.5, "both": min(3.0, up[0] * 1.5)}[want]
+        check(f"volume with {want}", abs(got - expect) < 1e-9, f"{got} {expect}")
     run.load({"laneBook": {"enabled": True, "micro": True, "block": True, "relate": False}}, 0.001)
     check("Axis, Block and Relate switch separately on every book",
           all((b["axis"], b["block"], b["relate"]) == (True, True, False) for b in run.books) and len(run.books) == 5)
@@ -517,13 +519,7 @@ def lane_entries() -> None:
           and c3.set.hold_min == 360 and cl.group_of("lane|" + got[-1]["set"]) == "lane")
     check("Axis strong needs 4 closes at PF 3", lane_book.axis_strong([.01, .01, .01, -.01])
           and not lane_book.axis_strong([.01, .01, -.01, -.01]) and not lane_book.axis_strong([.01, .01, .01]))
-    av = cl.LaneRunner(None, lambda *_: None)
-    av.load({"laneBook": {"enabled": True, "axisVolume": 1.5}}, 0.001)
-    av.nets = {("A-USDT", "s"): [.01] * 4, ("B-USDT", "s"): [-.01] * 4}
-    av.mult = {("A-USDT", "s"): (2.0, 1)}
-    av._block([], [], [], 0)
-    check("Axis volume raises only strong Sets, under the Block ceiling",
-          av.mult == {("A-USDT", "s"): (min(3.0, av.cfg.block_max_mult), 1)})
+    coordination_auto()
     import core_hour as ch
     pg = ch.PositionGate({"lastN": 3, "lastPf": 1.0, "axis": False, "setPfN": 8})
     for h, net in enumerate((-0.01, -0.01, 0.005)):
@@ -687,6 +683,50 @@ def screen_parity() -> None:
         screen_book.REFERENCE = old
         screen_book._GROUPS.clear()
     check("a BTC-relative family still signals with a minute missing in BTC", np.count_nonzero(s) > 0)
+
+
+def coordination_auto() -> None:
+    """Each block count, the Relate run and Axis add volume only while their own record passes, per Set and else
+    across all Sets, with a window chosen again as results arrive; nothing sees the future."""
+    import coord_auto as ca
+    import core_lane as cl
+    rec = ca.Record()
+    for _ in range(100):
+        rec.add(0.01, 1.1)
+    check("a winning record picks a window and passes", rec.earns and rec.n in ca.SIZES and rec.passes(1.1))
+    for _ in range(100):
+        rec.add(-0.01, 1.1)
+    check("the window is chosen again as results arrive, and a losing record stops adding volume", not rec.passes(1.1))
+    minute, rows = 60_000, []
+    for i in range(400):  # a good Set and a bad one, alternating, each closing before the next opens
+        good = i % 2 == 0
+        net = (0.01 if i % 6 else -0.004) if good else (-0.01 if i % 6 else 0.004)
+        rows.append(((i + 1) * minute, f"x:lib:{'good' if good else 'bad'}#0.8off@5m:follow|s4|L", f"C{i % 5}-USDT", 1, net,
+                     i * minute))
+    c = ca.CoordAuto(floor=1.1).replay(rows)
+    good = c.multiplier(rows[0][1], "C0-USDT", 1)
+    bad = c.multiplier(rows[1][1], "C1-USDT", 1)
+    check("Block volume goes to the Set whose own record passes, not to the losing one", good[0] > 1.0 and bad[0] == 1.0,
+          f"{good} {bad}")
+    check("volume stays under the ceiling", good[0] <= c.max_mult)
+    sizes = {scope: len(rec.nets) for (tag, k, scope), rec in c.records.items() if (tag, k) == ("block", 1)}
+    check("-Overall records span the Sets",
+          sizes[ca.OVERALL] == sum(v for k, v in sizes.items() if k != ca.OVERALL) > 0, str(sizes))
+    new = "x:lib:new#0.8off@5m:follow|s4|L"
+    check("a Set without results of its own is judged by -Overall",
+          c.active("block", 1, new) == c.records[("block", 1, ca.OVERALL)].passes(c.floor))
+    part = ca.CoordAuto(floor=1.1).replay(rows[:200])
+    again = ca.CoordAuto(floor=1.1).replay(rows, until=rows[199][0])
+    check("a replay never reads results that closed later",
+          part.records[("block", 1, ca.OVERALL)].nets == again.records[("block", 1, ca.OVERALL)].nets)
+    r = cl.LaneRunner(None, lambda *_: None)
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "block": True,
+                         "relate": True, "axis": True, "axisVolume": 1.5}}, 0.001)
+    due = [cl.candidate({"set": rows[0][1], "symbol": "C0-USDT", "side": 1, "step": 4, "t": 401 * minute, "lane": 5,
+                         "ratio": 0.8, "trail": "off"}, 0.001)]
+    r._block(due, [[{"set": rows[0][1]}]] + [[] for _ in r.books[1:]], rows, 500 * minute)
+    got = r.mult[("C0-USDT", due[0].set.id)]
+    check("the lane sizes a due entry from all lanes' history", got[0] > 1.0 and "coord" in r.stats, str(got))
 
 
 def step_exit_and_dynamic_trail() -> None:

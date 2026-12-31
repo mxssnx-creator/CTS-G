@@ -648,6 +648,7 @@ class BlockOverall:
     def __init__(self, cfg: CoreConfig, valid: Sequence[ValidSet], live: Iterable[Tuple[int, str, str, int, float]] = ()) -> None:
         self.cfg = cfg
         self.tapes: Dict[Tuple[str, str], List[Tuple[int, float]]] = {}
+        self.events: List[Tuple[int, float, Tuple[Tuple[str, str], ...]]] = []  # one per result, with its relations
         by_id = {s.id: s for s in valid}
         for s in valid:
             for t, sym, d, net in s.tape:
@@ -666,14 +667,12 @@ class BlockOverall:
         """Every result under the level its entry would have had from the
         results closed before it."""
         rels = ("config", "overall", "symbol", "direction", "indication", "type")
-        events: Dict[Tuple[int, str, float], Dict[str, str]] = {}
-        for (rel, key), rows in self.tapes.items():
-            for t, net in rows:
-                events.setdefault((t, "", net), {}).setdefault(rel, key)
         seen: Dict[Tuple[str, str], List[float]] = {}
         out: Dict[int, List[float]] = {}
         n = self.cfg.block_window
-        for (t, _, net), keys in sorted(events.items(), key=lambda x: x[0]):
+        # every result counts once: two stops of the same minute are two results, not one
+        for t, net, pairs in sorted(self.events, key=lambda e: (e[0], e[1])):
+            keys = dict(pairs)
             level = sum(1 for rel in rels if rel in keys and len(seen.get((rel, keys[rel]), ())) >= n
                         and sum(seen[(rel, keys[rel])][-n:]) > 0)
             out.setdefault(level, []).append(net)
@@ -689,9 +688,11 @@ class BlockOverall:
         return len(rows) >= 30 and _holds(rows, floor)
 
     def _add(self, t: int, sid: str, ind: str, mode: str, sym: str, d: int, net: float) -> None:
-        for rel, key in (("config", sid), ("overall", "*"), ("symbol", sym), ("direction", str(d)),
-                         ("indication", ind), ("type", mode)):
+        pairs = (("config", sid), ("overall", "*"), ("symbol", sym), ("direction", str(d)),
+                 ("indication", ind), ("type", mode))
+        for rel, key in pairs:
             self.tapes.setdefault((rel, key), []).append((t, net))
+        self.events.append((t, net, pairs))
 
     def level(self, s: ValidSet, symbol: str, d: int) -> Tuple[int, List[str]]:
         passed: List[str] = []

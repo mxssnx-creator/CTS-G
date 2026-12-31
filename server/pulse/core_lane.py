@@ -10,12 +10,12 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from itertools import zip_longest
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+import coord_auto
 import core_engine as ce
 import lane_book
 import screen_book
@@ -62,7 +62,6 @@ class LaneRunner:
         self.cfg = ce.CoreConfig()
         self.nets: Dict[Tuple[str, str], List[float]] = {}  # Axis: closes of a due entry's Set
         self.mult: Dict[Tuple[str, str], Tuple[float, int]] = {}  # Block/Relate: volume and Block level
-        self.related: Dict[Tuple[str, str], List[float]] = {}  # Relate: closes of a due entry's Set
         self.bars: Dict[str, sc.Bars] = {}
         self._thread: Optional[threading.Thread] = None
         self._due: List[ce.Candidate] = []
@@ -209,7 +208,7 @@ class LaneRunner:
                     if s in listed and len(b) > 600 and now - int(b.t[-1]) <= 3 * MINUTE}
             due = []
             per_book: List[list] = [[] for _ in self.books]
-            blocks: List[Any] = [None] * len(self.books)
+            history: List[tuple] = []  # every judged book's closed results: -Overall spans all lanes
             # lane by lane, so only one lane's indicators are in memory at a time;
             # each tape is turned into its Block and Relate figures at once
             cache: dict = {}
@@ -219,18 +218,19 @@ class LaneRunner:
                 if book["lane"] != last_lane:
                     cache.clear()
                     last_lane = book["lane"]
-                tape: Optional[list] = [] if book.get("block") or book.get("relate") else None
+                judged = book.get("block") or book.get("relate") or (book.get("axis") and self.axis_volume > 1.0)
+                tape: Optional[list] = [] if judged else None
                 try:
                     per_book[i] = lane_book.entries(live, self.cost, book, tape, cache,
                                                     since=int(time.time() * 1000) - FRESH_MS)
-                    blocks[i] = self._judge(book, tape, int(time.time() * 1000))
+                    history += tape or []
                 except Exception as exc:  # each lane stands alone: the others still run
                     per_book[i], failed = [], f"{book.get('screen') or book.get('signal') or book['lane']}: {str(exc)[:120]}"
                     self.log(f"LANE book error: {failed}")
                     self.stats["bookError"] = failed
             cache.clear()
             self._store()
-            self.nets, self.mult, self.related = {}, {}, {}
+            self.nets, self.mult = {}, {}
             up = lane_book.breadth_up(live)
             crowded = 0
             # the lanes take turns, so a short margin never leaves one of them out
@@ -243,11 +243,9 @@ class LaneRunner:
                     crowded += 1
                     continue
                 due.append(candidate(r, self.cost))
-                if "nets" in r:
-                    self.related[(r["symbol"], due[-1].set.id)] = r["nets"]
                 if self.flags["axis"] and "nets" in r:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
-            self._block(due, per_book, blocks, now)
+            self._block(due, per_book, history, int(time.time() * 1000))
             for c in due:  # Top: a larger order on the performing screened Sets
                 if screen_book.is_top(c.set.id[len(PREFIX):]):
                     key = (c.symbol, c.set.id)
@@ -261,40 +259,28 @@ class LaneRunner:
             self.stats["error"] = str(exc)[:160]
             self.log(f"LANE error: {self.stats['error']}")
 
-    def _judge(self, book: Dict[str, Any], tape: Optional[list], now: int) -> Optional[tuple]:
-        """(Block, Relate record) of a book's closed results."""
-        if not tape:
-            return None
-        past = [t for t in tape if t[0] <= now]
-        block = (ce.BlockOverall(replace(self.cfg, block_enabled=True), [], [t[:5] for t in past])
-                 if book.get("block") else None)
-        return block, lane_book.relate_record(past) if book.get("relate") else []
-
-    def _block(self, due: List[ce.Candidate], per_book: List[list], blocks: List[Any], now: int) -> None:
-        """Block and Relate volume of the due entries, from their own book's
-        closed results. Each works alone; together they multiply, up to the
-        Block ceiling."""
-        for book, rows, judged in zip(self.books, per_book, blocks):
-            if not judged:
-                continue
-            block, record = judged
-            names = {r["set"] for r in rows}
-            mine = [c for c in due if c.set.id[len(PREFIX):] in names]
-            if not mine:
-                continue
-            for c in mine:
-                key = (c.symbol, c.set.id)
-                mult, level = (block.multiplier(replace(c.set, id=c.set.id[len(PREFIX):]), c.symbol, c.dir)
-                               if block else (1.0, 0))
-                if book.get("relate"):
-                    mult *= lane_book.relate_mult(record, self.related.get(key, []))
-                self.mult[key] = (min(mult, self.cfg.block_max_mult), level)
-        # Axis volume on top, under the same ceiling
-        if self.axis_volume > 1.0:
-            for key, nets in self.nets.items():
-                if lane_book.axis_strong(nets):
-                    mult, level = self.mult.get(key, (1.0, 0))
-                    self.mult[key] = (min(mult * self.axis_volume, self.cfg.block_max_mult), level)
+    def _block(self, due: List[ce.Candidate], per_book: List[list], history: List[tuple], now: int) -> None:
+        """Axis, Block and Relate volume of the due entries (coord_auto): every block count, the Relate run and the
+        Axis signal add volume only while their own closed results pass, per Set and else across all Sets, each with
+        an evaluation window chosen again after every N results."""
+        if not history:
+            return
+        use: Dict[str, Tuple[str, ...]] = {}
+        for book, rows in zip(self.books, per_book):
+            on = tuple(k for k in ("block", "relate") if book.get(k))
+            on += ("axis",) if book.get("axis") and self.axis_volume > 1.0 else ()
+            for r in rows:
+                use[r["set"]] = on
+        cfg = self.cfg
+        coord = coord_auto.CoordAuto(cfg.block_performing, cfg.block_window, cfg.block_ratio, cfg.block_max_mult,
+                                     self.axis_volume)
+        coord.replay((t for t in history if t[0] <= now), until=now)
+        for c in due:
+            name = c.set.id[len(PREFIX):]
+            on = use.get(name)
+            if on:
+                self.mult[(c.symbol, c.set.id)] = coord.multiplier(name, c.symbol, c.dir, on)
+        self.stats["coord"] = coord.summary()
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""
