@@ -164,6 +164,7 @@ def write_report(cases, out):
         for t in data["trades"]:
             subminute = data.get("bar_seconds", 60) < 60
             trades.append((profile, utc(t["t_in"], seconds=subminute), utc(t["t_out"], seconds=subminute), t["symbol"], t["side"],
+                           t.get("indication") or t.get("pack"),
                            *(format(t[key], ".15g") if key in t else None for key in ("entry_price", "exit_price")),
                            t["step"], t["sl_ratio"], t.get("tp_distance_pct"), t.get("sl_distance_pct"),
                            t["set"], t["exec_lane_id"] or "",
@@ -180,7 +181,7 @@ def write_report(cases, out):
     four_html = table(("Profile", "Start UTC", "Closed", "Wins", "Losses", "PF", "Net %",
                        "Passing units", "Weighted PF", "Weighted net %", "Sized units"),
                       ([row[k] for k in BIN_FIELDS] for row in four_hour))
-    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "Entry price", "Exit price",
+    trades_html = table(("Profile", "Entry UTC", "Exit UTC", "Symbol", "Side", "Indication", "Entry price", "Exit price",
                          "TP step", "SL ratio", "Target distance %", "Stop distance %",
                          "Set", "Exec path", "End lanes", "Sized units", "Exit reason",
                          "Gross %", "Modeled cost %", "Net %", "Volume multiple"), trades)

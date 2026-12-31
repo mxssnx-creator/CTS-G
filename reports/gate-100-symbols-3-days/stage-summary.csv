@@ -1,0 +1,29 @@
+profile,stage,passing_set_hours,all_pf,selected_window_pf,post_stage_pf,real_core_pf
+"Selected stops, standard Last N",base,374,0.5346,1.998,0.6868,
+"Selected stops, standard Last N",main,168,0.7652,1.998,0.9398,
+"Selected stops, standard Last N",real,45,1.2245,2.647,1.5132,1.7768
+"Selected stops, standard Last N",exec,7,1.7339,3.169,,
+Selected stops with End/Pause/Next,base,374,0.5346,1.998,0.6868,
+Selected stops with End/Pause/Next,main,168,0.7652,1.998,0.9398,
+Selected stops with End/Pause/Next,real,45,1.2245,2.647,1.5132,1.7768
+Selected stops with End/Pause/Next,exec,7,1.7339,3.169,,
+Next tighter stops,base,341,0.5193,2.047,0.6918,
+Next tighter stops,main,142,0.7607,1.993,1.0401,
+Next tighter stops,real,36,1.1134,2.245,1.6177,1.8312
+Next tighter stops,exec,9,1.1712,2.558,0.827,
+Tighter stops with End/Pause/Next,base,341,0.5193,2.047,0.6918,
+Tighter stops with End/Pause/Next,main,142,0.7607,1.993,1.0401,
+Tighter stops with End/Pause/Next,real,36,1.1134,2.245,1.6177,1.8312
+Tighter stops with End/Pause/Next,exec,9,1.1712,2.558,0.827,
+Prior wick control,base,425,0.5078,2.076,0.7006,
+Prior wick control,main,151,0.6758,2.019,1.3566,
+Prior wick control,real,36,1.2161,2.153,1.6866,1.8902
+Prior wick control,exec,7,1.197,2.182,0.98,
+Shorter Last N windows,base,361,0.5346,1.966,0.6926,
+Shorter Last N windows,main,271,0.7513,2.666,0.9558,
+Shorter Last N windows,real,166,0.9544,3.246,1.0126,2.4305
+Shorter Last N windows,exec,99,1.1736,3.464,0.8976,
+"Shorter Last N, TP1–4",base,32,0.2844,1.44,0.435,
+"Shorter Last N, TP1–4",main,20,0.4707,4.361,0.8531,
+"Shorter Last N, TP1–4",real,9,0.8819,20.675,1.1174,13.1504
+"Shorter Last N, TP1–4",exec,7,0.8569,12.068,0.3732,
