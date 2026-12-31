@@ -1,0 +1,14 @@
+sample,profile,hours,sets,base_passing_set_hours,main_passing_set_hours,real_passing_set_hours,exec_passing_set_hours,real_core_pf,closed,pf,net_pct,closed_drawdown_pct,positive_hours,negative_hours
+october,Ratio control,240,24,41,1,0,0,,0,,0.0,0.0,0,0
+october,TP4 candidates · End off,240,4,3,0,0,0,,0,,0.0,0.0,0,0
+october,TP4 candidates · End/Pause/Next,240,4,3,0,0,0,,0,,0.0,0.0,0,0
+october,TP4 Micro compression breakout,240,14,163,42,17,2,2.6338,11,0.2068936991589687,-2.8762,3.1259,2,3
+november,Ratio control,240,24,24,1,0,0,,0,,0.0,0.0,0,0
+november,TP4 candidates · End off,240,4,3,2,0,0,,0,,0.0,0.0,0,0
+november,TP4 candidates · End/Pause/Next,240,4,3,2,0,0,,0,,0.0,0.0,0,0
+november,TP4 Micro compression breakout,240,14,78,15,0,0,,0,,0.0,0.0,0,0
+recent,Mirrored · before fix,20,224,347,148,79,52,9.6138,2761,0.4041638863947829,-315.2122,336.2536,2,12
+recent,Mirrored · after fix,20,224,311,100,52,30,10.4304,1345,0.37359298993735,-184.4426,190.521,1,12
+recent,Mirrored · End/Pause/Next,20,224,311,100,52,30,10.4304,410,0.3196049543580138,-73.5224,74.8742,1,7
+recent,Best-ranked · Axis off,20,224,311,100,52,30,10.4304,318,0.28214062702498904,-48.7438,50.3666,2,11
+recent,Best-ranked · Axis on,20,224,311,100,52,30,10.4304,303,0.27700665489610216,-47.9106,49.1621,2,11

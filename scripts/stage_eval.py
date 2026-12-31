@@ -370,6 +370,15 @@ def _symbol_job(args):
              for i, r in enumerate(rows)]}
             for peer, rows in markets.items() if peer != s and (wanted is None or peer in wanted)]
     dirs, confs = symbol_signals(s, bars, b.packs, settings, float(t0) + bar_seconds, warm)
+    if bar_seconds == 10:
+        # A carry-forward candle can advance the clock and the indicators but
+        # cannot originate an entry at a traded close. Mask both the tape and
+        # execution signals, including directions read from the signal cache.
+        empty = [i for i, row in enumerate(bars) if row[4] <= 0]
+        for pack in b.packs:
+            for i in empty:
+                dirs[pack][i] = 0
+                confs[pack][i] = 0.0
     cfg = lane_cfg(b, bar_seconds)
     budget = cost_as_frac(b.cost_pct)
     exact_rate = getattr(b, "replay_taker_fee_rate", None)
