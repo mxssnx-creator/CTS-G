@@ -6,7 +6,95 @@ No engine was started. Only the demo overlays (`bingx-x02`, `bybit-x02`) got new
 
 PF = gains over losses of the closed orders after costs (0.12 %). TP and SL are the named distance plus the cost once.
 
-## 1. The answer
+**Section 0 is the state that ships. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
+
+## 0. TP 0.10 - 0.30 % in 0.05 steps, Real judged after Block and Relate (shipped)
+
+Owner: "Make TP steps 1-3 with step 0.05 (and SL steps from 0.15-0.5 with step 0.05) .. min PF can be from 0.8 away (on stages Base,Main and on Real always from 1+)", then "before stages val doesn't matter .. its about the performing
+configs .. on stage Real (after Axis,Block,Relate additional strategies) the positive min PF eval does Matter".
+
+**Settings** (`bingx-x02`, `bybit-x02`, frame `"10s"`; the desk starts a new 10-second frame with the same steps, stops and lanes):
+
+| | |
+|---|---|
+| Entry | `flash`, long, unchanged (section 2) |
+| TP judged | 0.10 0.15 0.20 0.25 0.30 0.40 0.50 0.60 0.80 1.00 % (`steps` 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10; half steps are Sets of their own) |
+| SL judged | 0.15 - 0.50 % in 0.05 steps, at most 4 x TP, the cost on top |
+| TP that trades | 0.15, 0.20, 0.25 after the three-minute fall; 0.30 and up after both falls. **0.10 stays on paper** |
+| SL that trades | 0.40, 0.45, 0.50 % |
+| Base | last 30 of the same TP, SL and direction at PF 0.8, or the last 20 of all under 1 |
+| Real | last 200 of the direction at PF 1, `"after": true` |
+| Relate | per TP step and SL, and per Set: after every loss what brings the open loss back with one target, until the net is back; at most 7 volumes (1 + 6; 8 with Block -Overall), fewer the wider the stop is against the target; only while the last 20 hold no run of more than 2 losses |
+| Block Auto | sizes 0.25 0.5 0.75 1, six relations, 4 votes; Block -Overall on |
+
+The chain has two stages, Base and the one after it. With a Main of its own (last 40 per TP step at 0.8) and Real behind it: PF 2.46 on 20,038 orders, 51 % of the hours positive.
+
+**`"after": true` is new** (`hour_book.lanes_of`, any stage behind Base): the window reads every order with its Relate volume and its Block adds. Both work on every order that reaches that stage, on paper too while the window is shut, so it
+opens again by the same figures. Nothing on paper reaches the venue.
+
+**Before and after, the engine itself, 188 coins, 24 months:**
+
+| | orders | PF | positive hours | positive days | net / drawdown |
+|---|---|---|---|---|---|
+| morning (floor 1.0, Relate up to 2 volumes, no Real) | 45,877 | 1.81 | 53.8 % of 104 | 53.9 % | 4.1 |
+| floor 0.8, Relate up to 7 volumes, no Real | 46,493 | 2.00 | 56.2 % of 105 | 56.6 % | 6.2 |
+| **shipped: half steps, Real after Block and Relate** | **37,128** | **2.06** | **61.6 % of 73** | **56.9 %** | **11.9** |
+
+19 % fewer orders than in the morning and 73 instead of 104 hours with orders: the owner asked for the Real floor.
+
+| TP % | orders | PF | 2025 | 2026 | without its best 3 days | chance of PF under 1 (days drawn anew) |
+|---|---|---|---|---|---|---|
+| 0.15 | 2,115 | 1.34 | 1.09 | 1.70 | 1.13 | 4 % |
+| 0.20 | 2,377 | 1.26 | 1.42 | 1.13 | 0.98 | 18 % |
+| 0.25 | 2,384 | 1.30 | 1.70 | 1.10 | 0.95 | 20 % |
+| 0.30 | 4,828 | 1.49 | 1.65 | 1.35 | 1.06 | 7 % |
+| 0.40 | 5,039 | 1.84 | 2.16 | 1.38 | 1.27 | 1 % |
+| 0.50 | 5,110 | 2.15 | 2.43 | 1.77 | 1.47 | 0 |
+| 0.60 | 5,113 | 2.09 | 2.57 | 1.75 | 1.51 | 0 |
+| 0.80 | 5,132 | 2.53 | 3.19 | 1.98 | 1.77 | 0 |
+| 1.00 | 5,030 | 2.92 | 3.42 | 2.43 | 2.13 | 0 |
+
+**Real windows tried** (same entry, TP 0.15 up): after Block and Relate, direction, last 100 / 200 / 300 / 400: PF 2.00 / 2.06 / 2.03 / 2.00, positive hours 54.5 / 61.6 / 62.5 / 63.0 % (every TP from 0.15 % over 1 in each); per TP step last 60: 1.95, TP 0.15 0.96; per TP and SL last 20: 1.61, TP 0.15 - 0.25
+under 1; the bare result per TP step last 60: 2.01, 52.8 % positive hours. TP 0.10 % behind the shipped gate: PF 0.86 on 1,136 orders. SL 0.35 % as a fourth stop: 50,379 orders at PF 1.99 with TP 0.10 in it, the same positive hours; more parts of the same entries, left out.
+
+**Read with it.**
+- Chosen on the 24 months it is shown on; about 20 gate settings were compared on them. No unread data is left for this entry.
+- It trades on 58 days in 24 months. The three best days carry much of TP 0.20 and 0.25 %.
+- Changing only which TP and SL are judged on paper moved the PF of the same rule from 2.00 to 1.78: differences of that size are noise.
+- At one volume the same orders read 1.49 (TP 0.15 - 0.30) and 2.68 (from 0.40); with Block and Relate 1.39 and 2.32, for twice the net. They raise the net, not the PF. Before the Real gate was there, the same volumes on
+  random orders of the same days did as well and 91 % of the extra came from three days: Relate finds better days, not better orders.
+
+**24 hours, 100 coins, 10-second candles (up to 2026-12-31 17:05 UTC).** The shipped entry had **no signal**: the ten majors fell 0.78 % within three minutes at most, it needs 2 %. One candle over 100 coins takes 0.4 ms (largest 2.3 ms).
+All other entries, 15 signals with and against x direction x 6 TP x 8 SL = 2,668 Sets on the 59 coins over the turnover floor, Base 0.8, Main 0.8, Real 1 after Relate up to 7 volumes:
+
+| TP % | every order | executed | after Relate | positive hours |
+|---|---|---|---|---|
+| 0.10 | 0.28 - 0.30 | 0.37 | 0.38 | 1 of 23 |
+| 0.15 | 0.36 - 0.40 | 0.47 | 0.48 | 0 of 24 |
+| 0.20 | 0.42 - 0.47 | 0.51 | 0.53 | 0 of 24 |
+| 0.25 | 0.46 - 0.52 | 0.56 | 0.59 | 0 of 24 |
+| 0.30 | 0.50 - 0.56 | 0.62 | 0.64 | 0 of 24 |
+| 0.40 | 0.56 - 0.62 | 0.69 | 0.68 | 0 of 24 |
+
+169 of 1,522 Sets with 30 executed orders ended the day over 1. **That does not last:** the Sets over 1 in the first 12 hours read 0.49 in the next 12, those under 0.5 read 0.45. Each stage adds 0.02 - 0.05, none reaches 1.
+
+**New indications.** 45 features Gate's candles do not hold (Binance trades, book depth, open interest, long / short ratios, price gap between the venues; 41 days, 24 coins a day): a boosted model trained on Jan - Aug, stopped on Sep - Oct,
+read on Nov and Dec, 19 TP x SL cells, entry at the first trade three seconds after the candle or later: **0 of 19 over 1** (TP 0.10 0.33, 0.20 0.52, 0.30 0.57, 0.40 0.67 at best). Nothing was added.
+**A trap:** with Gate's candle close as the entry the same features read up to 1.76. That close is an old last trade on thin coins; the next real trade already took half of the gap. Never use it as an entry price for them. The `flash`
+entry was checked for it: at the next real trade 1.83 instead of 1.83, ten seconds later 1.95, at the worst price of the next ten seconds 0.83.
+
+**Does a loss run say when to raise?** 71 million orders of ordinary days: the PF of the next order after 0 to 7 losses in a row is flat (TP 0.10 0.3, 0.20 0.45, 0.30 0.55, 0.40 0.62), 0 of 16,945 cells over 1. Raising until won: a net of zero needs
+x 5.4 after each loss at TP 0.10 / SL 0.20, x 3.2 at 0.20 / 0.20, x 2.5 at 0.30, x 2.1 at 0.40. At TP 0.20 / SL 0.20, 98.3 % of the runs end in a win within six steps, with orders up to 336 volumes, and the PF is 0.44. On the flash entry the raise
+helps because the entry wins without it.
+
+**Live = replay** with these rules (`hour_live_sim.py --tf=-10`): 108 of 108 positions, none only on one side, no control faults, 20 exits at a slightly better or worse fill (at most 0.13 %).
+
+**Checks:** `hour-sets.real-reads-results-after-block-and-relate` (every order against a plain reading), half steps in `a-sudden-fall-is-bought-as-coin-and-market-turn`, loss bands and stop-dependent volumes in `relate-goes-back-to-net-positive`,
+nine more planted faults, all caught. Eight older ones no longer found their line after the rework of the hour books; they are repaired and caught again. Full regression 901 pass, 0 fail.
+
+**Do not build again:** TP 0.10 - 0.40 % on ordinary days from trades, depth, open interest or venue gaps; switching on the Sets that won the last hours; raising by the length of a loss run.
+
+## 1. The answer (first pass)
 
 | | |
 |---|---|

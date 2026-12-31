@@ -117,10 +117,22 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
 export const HOUR_PARTIES = [["overall", "all orders"], ["type", "type"], ["indication", "indication"], ["symbol", "symbol"], ["step", "TP step and stop"], ["set", "each Set"]] as const;
 type HourJudge = { relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number };
 export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop" };
-export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean };
+export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean };
 
 export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [1, 1.5, 2, 3], ratio: "stop" };
 export const HOUR_RELATE_BACK: HourRelate = { relations: HOUR_PARTIES.map((x) => x[0]), active: [0, 1, 2], ratio: "back", most: 1, last: 50, atLeast: 1, ask: "weak", votes: 3 };
+
+/** The longest run of losses (of the newest 20 results) a group may have and still be raised; undefined = any. The engine wants one [from, to] for every active. */
+export function relateRun(relate: HourRelate): number | undefined {
+  const actives = Array.isArray(relate.active) ? relate.active.length : 1;
+  return Array.isArray(relate.runs) && relate.runs.length === actives ? Math.max(...relate.runs.map((x) => x[1])) : undefined;
+}
+
+export function withRelateRun(relate: HourRelate, longest: number | undefined): HourRelate {
+  const { runs: _, ...rest } = relate;
+  const actives = Array.isArray(relate.active) ? relate.active : [0];
+  return longest === undefined ? rest : { ...rest, active: actives, runs: actives.map((): [number, number] => [0, Math.min(20, Math.max(0, Math.round(longest)))]) };
+}
 
 /** How the Block add runs: off, one fixed size, or every size x relation a procedure of its own (the engine reads any `auto` part as Auto). */
 export function hourBlockMode(config: Record<string, unknown>): "off" | "fixed" | "auto" {
@@ -173,16 +185,19 @@ export function hourFlashOf(raw: unknown): HourFlash {
     const good = [...new Set(list.filter((x): x is number => typeof x === "number" && x >= lo && x <= hi))].sort((a, b) => a - b);
     return good.length || (none && !list.length) ? good : fallback;
   };
-  return { steps: kept("steps", 1, 100, [1, 2, 3, 4, 5, 6, 8, 10]), stops: kept("stops", 0.1, 5, Array.from({ length: 15 }, (_, k) => Math.round(10 + 5 * k) / 100)),
-    trade: kept("trade", 1, 100, [4, 5, 6, 8, 10], true), tradeFast: kept("tradeFast", 1, 100, [3], true), tradeStops: kept("tradeStops", 0.1, 5, [0.5]), short: row.short === true };
+  const half = (key: string, fallback: number[], none = false) => [...new Set(kept(key, 1, 100, fallback, none).map(hourHalfStep))];
+  return { steps: half("steps", [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]), stops: kept("stops", 0.1, 5, Array.from({ length: 8 }, (_, k) => Math.round(15 + 5 * k) / 100)),
+    trade: half("trade", [4, 5, 6, 8, 10], true), tradeFast: half("tradeFast", [3], true), tradeStops: kept("tradeStops", 0.1, 5, [0.5]), short: row.short === true };
 }
+/** A TP step of the 10-second frame: 0.1 %, half steps count. */
+export const hourHalfStep = (step: number): number => Math.floor(step * 2) / 2;
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: hourFlashOf(undefined), slMaxByStep: [[100, 4]], block: false, overall: true, lanes: [[{ n: 30, atLeast: 1, by: "exit+side" }, { n: 20, below: 1, by: "all" }]] }
+  ? { tf, flash: hourFlashOf(undefined), slMaxByStep: [[100, 4]], block: false, overall: true, lanes: [[{ n: 30, atLeast: 0.8, by: "exit+side" }, { n: 20, below: 1, by: "all" }], [{ n: 200, atLeast: 1, by: "side", after: true }]] }
   : { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] });
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
-/** One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
-export type HourLane = { n: number; below?: number; atLeast?: number; pause?: number; next?: number; by?: string };
+/** `after`: every stage behind Base may read the results as Block and Relate made them. One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
+export type HourLane = { n: number; below?: number; atLeast?: number; pause?: number; next?: number; by?: string; after?: boolean };
 export type HourPath = HourLane[][];
 export type HourRound = { by: string; n: number; levels?: number; from?: string };
 
@@ -199,7 +214,7 @@ export const HOUR_BROAD_PATHS: HourPath[] = [[[{n: 10, atLeast: 1, by: "side"}],
 
 const whole = (value: unknown, lo: number, hi: number, fallback: number) => (typeof value === "number" && Number.isInteger(value) && value >= lo && value <= hi ? value : fallback);
 
-function hourLaneOf(raw: unknown): HourLane | null {
+function hourLaneOf(raw: unknown, stage = 0): HourLane | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
   const weak = "below" in row;
@@ -209,12 +224,13 @@ function hourLaneOf(raw: unknown): HourLane | null {
   if (whole(row.pause, 1, 50, 0)) lane.pause = row.pause as number;
   if (whole(row.next, 2, 50, 0)) lane.next = row.next as number;
   if (HOUR_SCOPES.includes(row.by as never) && row.by !== "set") lane.by = row.by as string;
+  if (stage > 0 && row.after === true) lane.after = true;
   return lane;
 }
 
 function hourPathOf(raw: unknown): HourPath | null {
   if (!Array.isArray(raw)) return null;
-  const path = raw.slice(0, 4).map((stage) => (Array.isArray(stage) ? stage : [stage]).map(hourLaneOf).filter((lane): lane is HourLane => lane !== null));
+  const path = raw.slice(0, 4).map((stage, k) => (Array.isArray(stage) ? stage : [stage]).map((lane) => hourLaneOf(lane, k)).filter((lane): lane is HourLane => lane !== null));
   return path.length && path.every((stage) => stage.length) ? path : null;
 }
 

@@ -1,4 +1,4 @@
-import { hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -137,12 +137,18 @@ test("the stop ceiling per TP step reads back what was typed and drops what the 
 
 test("the 10-second frame reads its flash settings as the engine does, an empty trade list stays empty", () => {
   const usual = hourFlashOf({});
-  assert.deepEqual([usual.trade, usual.tradeFast, usual.tradeStops, usual.short, usual.stops.length, usual.stops[0], usual.stops[14]], [[4, 5, 6, 8, 10], [3], [0.5], false, 15, 0.1, 0.8]);
+  assert.deepEqual([usual.trade, usual.tradeFast, usual.tradeStops, usual.short, usual.stops.length, usual.stops[0], usual.stops[7]], [[4, 5, 6, 8, 10], [3], [0.5], false, 8, 0.15, 0.5]);
+  assert.deepEqual([usual.steps.slice(0, 5), hourFlashOf({ steps: [1.2, 1, 2.5, 2.9] }).steps], [[1, 1.5, 2, 2.5, 3], [1, 2.5]]);
   const own = hourFlashOf({ trade: [], tradeFast: [2, 2, 1], stops: [0.05, 9], tradeStops: [0.8, 0.4], short: 1 });
-  assert.deepEqual([own.trade, own.tradeFast, own.stops.length, own.tradeStops, own.short], [[], [1, 2], 15, [0.4, 0.8], false]);
+  assert.deepEqual([own.trade, own.tradeFast, own.stops.length, own.tradeStops, own.short], [[], [1, 2], 8, [0.4, 0.8], false]);
   assert.deepEqual(HOUR_FRAMES.map(hourFrameSeconds), [10, 60, 180, 300, 900, 1800]);
   assert.deepEqual([hourLabel(), hourLabel("10s"), hourLabel(-10), hourLabel(5)], ["hourly candles", "10-second candles", "10-second candles", "5-minute candles"]);
   assert.deepEqual(hourFlashOf(hourFrameStart("10s").flash), usual);
+});
+
+test("a window may read the results after Block and Relate, never the one of Base", () => {
+  const stage = [{ n: 20, atLeast: 1, by: "side", after: true }];
+  assert.deepEqual(hourPathsOf({ lanes: [stage, stage], paths: [] })[0], [[{ n: 20, atLeast: 1, by: "side" }], stage]);
 });
 
 test("block and relate modes are read as the engine reads them", () => {
@@ -152,4 +158,12 @@ test("block and relate modes are read as the engine reads them", () => {
     ["off", "off", "off", "set", "set", "overall", "off"]);
   assert.equal(hourBlockMode({ block: HOUR_BLOCK_AUTO }), "auto");
   assert.equal(hourRelateMode({ relate: HOUR_RELATE_BACK }), "overall");
+});
+
+test("The longest run of losses becomes one band for every Active and leaves with it", () => {
+  const limited = withRelateRun({ relations: ["set"], active: [0, 2], most: 6 }, 2);
+  assert.deepEqual(limited.runs, [[0, 2], [0, 2]]);
+  assert.equal(relateRun(limited), 2);
+  assert.equal(relateRun({ ...limited, active: [0] }), undefined);      // the engine drops a list that does not fit its actives
+  assert.equal("runs" in withRelateRun(limited, undefined), false);
 });

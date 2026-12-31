@@ -287,14 +287,62 @@ def block_sizes_run_only_where_they_work():
     return bool(good) and made > 20 and held > 20 and not any(absent) and hb.HourBook({**base, "block": {"auto": True}, "agree": 5}).sizes is None, f"{seen} sizes reached, {made} made and {held} held back of those read again; {bool(good)}"
 
 
+def real_reads_results_after_block_and_relate():
+    """Owner 2026-12-31: the PF Real asks for is that of the orders with what Block and Relate made of them. Every order against a plain reading of the last n such results of its scope; both
+    strategies work on the orders a shut window leaves on paper, no add of such an order is ever handed to the trader, and Base never takes the key."""
+    history = _history(3, 1300)
+    first = [{"n": 5, "atLeast": 0.6, "by": "side"}]
+    rule = {"sizes": [0.25, 0.5], "auto": {"last": 5, "votes": 1}}
+    base = {**CONFIG, "volumes": [5], "steps": [5, 10], "slRatios": [0.5, 2], "paths": [], "overall": False, "block": rule,
+            "relate": {"relations": ["symbol", "set"], "active": [0], "ratio": "back", "most": 4, "last": 8, "votes": 1}}
+    good, seen, differ = True, [], 0
+    for by, key in (("side", lambda s, r: (s.step > 0, s.side)), ("step+side", lambda s, r: (s.step, s.side)), ("set", lambda s, r: r.set_i)):      # fixed targets are a group of their own
+        n = 6 if by == "set" else 12
+        chain = [first, [{"n": n, "atLeast": 1.0, "by": by, "after": True}]]
+        book, handed = hb.HourBook({**base, "lanes": chain}), []
+        hours = sorted({r[0] for rows in history.values() for r in rows})
+        at, closed = {s: {r[0]: r[1:6] for r in rows} for s, rows in history.items()}, []
+        for h in hours:
+            closed += book.step(h, {s: at[s][h] for s in at if h in at[s]})[1]
+            handed += [row for row, _, _ in book.sized_adds]
+        good &= all(row.volume for row in handed) and bool(handed)
+        plain = lambda r: r.net * (1 + r.raised) + sum(x * much for _, _, x, much in r.sizes)
+        tapes, opens, order = {}, {}, sorted(range(len(closed)), key=lambda k: closed[k].entry_hour)
+        done = 0
+        for k in order:
+            r = closed[k]
+            while done < len(closed) and closed[done].exit_hour < r.entry_hour:      # booked in the order they closed
+                x = closed[done]
+                done += 1
+                if x.stage >= 1:
+                    tapes.setdefault(key(book.sets[x.set_i], x), []).append(plain(x))
+            row = tapes.get(key(book.sets[r.set_i], r), [])[-n:]
+            up, down = sum(x for x in row if x > 0), -sum(x for x in row if x < 0)
+            want = r.stage >= 1 and len(row) == n and up >= down and up > 0
+            differ += bool(want) != bool(r.volume)
+        paper = [r for r in closed if r.stage == 1]
+        seen.append((sum(r.volume > 0 for r in closed), sum(r.raised > 0 for r in paper), sum(any(x[3] for x in r.sizes) for r in paper)))
+        other = _runs({**base, "lanes": [first, [{"n": n, "atLeast": 1.0, "by": by}]]}, history)[2]
+        good &= {(r.symbol, r.set_i, r.entry_hour, r.net) for r in other} == {(r.symbol, r.set_i, r.entry_hour, r.net) for r in closed} and any(a.volume != b.volume for a, b in zip(other, closed))
+        good &= not any(r.raised or any(x[3] for x in r.sizes) for r in other if not r.volume)
+    never = hb.lanes_of([[{"n": 5, "after": True}], [{"n": 5, "after": True}, {"n": 5}]]) == (((5, 1.0, False),), ((5, 1.0, False, 0, 1, "set", True), (5, 1.0, False)))
+    return bool(good) and never and not differ and all(min(x) > 5 for x in seen), f"(opened, raised on paper, added on paper) {seen}; {differ} orders differ from the plain reading, Base takes no such window {never}"
+
+
 def relate_goes_back_to_net_positive():
     """Owner 2026-12-30 (Relate -Overall for every relation and +Active beside it): what every procedure asks for again from the orders closed before: as much as brings its open deficit back with one
-    target, the first `active` losses raise nothing; only procedures whose raised part earned are opened, `raise` false changes no volume."""
+    target, the first `active` losses raise nothing; only procedures whose raised part earned are opened, `raise` false changes no volume. `runs`: only while the
+    group's longest run of losses is in the band of its active; `byStop`: fewer volumes the wider the stop is against the target."""
     history = _history(3, 1500)
     base = {**CONFIG, "lanes": [[{"n": 0}]], "paths": [], "overall": False, "block": False}
-    names = {"overall": lambda s, r: 0, "symbol": lambda s, r: (r.symbol, s.side), "set": lambda s, r: r.set_i}
+    every = names = {"overall": lambda s, r: 0, "symbol": lambda s, r: (r.symbol, s.side), "set": lambda s, r: r.set_i}
+    banded, wide, largest = 0, 0, 0.0
     good, raised, held, asked = True, 0, 0, 0
-    for rule in ({"relations": list(names), "active": [0, 2], "ratio": "back", "most": 1.5, "last": 8}, {"relations": list(names), "active": [1], "ratio": 0.5, "steps": 3, "last": 8, "ask": "weak", "votes": 2}):
+    for rule in ({"relations": list(names), "active": [0, 2], "ratio": "back", "most": 1.5, "last": 8}, {"relations": list(names), "active": [1], "ratio": 0.5, "steps": 3, "last": 8, "ask": "weak", "votes": 2},
+                 {"relations": ["symbol", "set"], "active": [0, 1], "ratio": "back", "most": 6, "byStop": True, "runs": [[0, 2], [2, 4]], "last": 8, "ask": "weak", "votes": 1}):
+        names = {k: v for k, v in every.items() if k in rule["relations"]}
+        if "runs" in rule:                                                  # fixed targets too: their stops are wider than the target
+            base, history = {**base, "volumes": [5], "steps": [5, 10], "slRatios": [0.5, 2]}, _history(3, 1250)
         book, _, closed = _runs({**base, "relate": rule}, history)
         plain = _runs(base, history)[2]
         paper = _runs({**base, "relate": {**rule, "raise": False}}, history)
@@ -304,13 +352,14 @@ def relate_goes_back_to_net_positive():
             s = book.sets[r.set_i]
             each = []
             for name, key in names.items():
-                part = []
-                for active in rule["active"]:
-                    losses, net, hours = 0, 0.0, {}
+                part, fits = [], []
+                for active, (low, high) in zip(rule["active"], rule.get("runs") or [(0, 99)] * 3):
+                    losses, net, hours, row = 0, 0.0, {}, []
                     for x in closed:
                         if x.exit_hour >= r.entry_hour or key(book.sets[x.set_i], x) != key(s, r):
                             continue
                         more = want[name, active, x.symbol, x.set_i, x.entry_hour]
+                        row.append("x" if x.net < 0 else " ")
                         if x.net < 0:
                             losses, net = losses + 1, net + x.net * (1 + more)
                         elif losses:
@@ -320,20 +369,25 @@ def relate_goes_back_to_net_positive():
                         if more:
                             hours.setdefault(x.exit_hour, []).append(x.net * more)
                     n = losses - active
-                    more = 0.0 if n <= 0 else min(rule.get("most", 1.0), 0.5 * min(3, n) if rule["ratio"] == 0.5 else -net / ((s.step * 0.1 or s.stop) / 100))
+                    most = rule.get("most", 1.0) if not rule.get("byStop") else max(1.0, rule["most"] * min(1.0, (s.step * 0.1 or s.stop) / s.stop))
+                    wide += most < rule.get("most", 1.0)
+                    more = 0.0 if n <= 0 else min(most, 0.5 * min(3, n) if rule["ratio"] == 0.5 else -net / ((s.step * 0.1 or s.stop) / 100))
                     want[name, active, r.symbol, r.set_i, r.entry_hour] = more
                     means = [sum(v) / len(v) for _, v in sorted(hours.items())][-8:]
                     enough = sum(x for x in means if x > 0) >= -sum(x for x in means if x < 0)
                     part.append(more if len(means) >= 5 and enough != (rule.get("ask") == "weak") else 0.0)
                     asked += more > 0
                     held += more > 0 and not part[-1]
-                each.append(sum(part) / len(part))
+                    fits.append(low <= max(map(len, "".join(row[-20:]).split()), default=0) <= high)
+                banded += not all(fits)
+                each.append(sum(x for x, y in zip(part, fits) if y) / max(1, sum(fits)))
             count = sum(x > 0 for x in each)
-            now = sum(each) / (count if "votes" in rule else 3) if count >= rule.get("votes", 1) else 0.0
+            now = sum(each) / (count if "votes" in rule else len(names)) if count >= rule.get("votes", 1) else 0.0
             good &= abs(now - r.raised) < 1e-9
             raised += now > 0
-    keeps = hb.relate_of({"relations": ["set"]}) is None and hb.back_of({"by": "set"}) is None and hb.back_of(None) is None
-    return bool(good) and keeps and raised > 20 and held > 20, f"{len(closed)} orders, {asked} asked, {held} of them held back, {raised} orders raised; {bool(good)}"
+            largest = max(largest, now)
+    keeps = hb.relate_of({"relations": ["set"]}) is None and hb.back_of({"by": "set"}) is None and hb.back_of(None) is None and hb.back_of({"relations": ["set"], "active": [0], "runs": [[0, 2], [3, 4]]})[-2] is None
+    return bool(good) and keeps and raised > 20 and held > 20 and banded > 20 and wide > 20 and largest > 1.5, f"{banded} bands not met, {wide} wide stops, at most {largest:.1f} on top; {len(closed)} orders, {asked} asked, {held} of them held back, {raised} orders raised; {bool(good)}"
 
 
 def every_block_size_is_a_position_of_its_own():
@@ -931,13 +985,13 @@ def a_sudden_fall_is_bought_as_coin_and_market_turn():
                 if mean * 8640 > 2e6 and sum(turn[s][i - 29:i + 1]) >= 90 * mean and i - rest.get((k, side), -999) >= 180:
                     rest[k, side] = i
                     signals.append((s, i, k, side))
-    book, closed = hb.HourBook(FLASH_CFG), []
+    book, closed = hb.HourBook(FLASH_CFG), []      # half steps are steps of their own
     for i in range(length):
         closed += book.step(base + i, {s: rows[s][i] for s in names})[1]
     want, free = set(), {}
     for s, i, k, side in signals:
-        for step in (1, 2, 3, 4, 5, 6, 8, 10):
-            for pct in [x / 100 for x in range(10, 85, 5) if x <= 40 * step]:
+        for step in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+            for pct in [x / 100 for x in range(15, 55, 5) if x <= 40 * step]:
                 key, goal, stop, e = (s, k, side, step, pct), (step * 0.1 + 0.12) / 100, (pct + 0.12) / 100, close[s][i]
                 if free.get(key, -1) > i:
                     continue
@@ -957,7 +1011,8 @@ def a_sudden_fall_is_bought_as_coin_and_market_turn():
     paper = all(not r.volume or of(r).ratio == 0.5 and of(r).side > 0 for r in closed) and {of(r).side for r in closed} == {1, -1}
     capped = all(s.ratio <= 0.4 * s.step + 1e-9 and abs(s.stop - s.ratio - 0.12) < 1e-9 and abs(s.target - 0.1 * s.step - 0.12) < 1e-9 for s in book.sets)
     alone = {s.group for s in book.sets} == {7} and not any(s.group == 7 for tf in (1, 5, 60) for s in hb.HourBook({**FLASH_CFG, "tf": tf}).sets)
-    none = not any(o.volume for o in _opened({**FLASH_CFG, "flash": {"trade": [], "tradeFast": []}}, base, rows))
+    half = hb.flash_of({"steps": [1, 1.2, 1.5, 2.9], "trade": [2.5]})[0:3:2] == ((1, 1.5, 2.5), (2.5,)) and "st1.5sl0.5" in " ".join(s.id for s in book.sets)
+    none = half and not any(o.volume for o in _opened({**FLASH_CFG, "flash": {"trade": [], "tradeFast": []}}, base, rows))
     ok = got == want and len(signals) > 40 and {k for _, _, k, _ in signals} == {18, 48} and traded == {(n, k) for n in (4, 5, 6, 8, 10) for k in (18, 48)} | {(3, 18)} and paper and capped and alone and none
     return ok, f"{len(signals)} signals, {len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; traded {sorted(traded)}; paper {paper}, capped {capped}, alone {alone}, none trades on an empty list {none}"
 
@@ -2353,6 +2408,7 @@ CHECKS = [
     ("hour-sets.a-young-position-is-booked-by-its-own-fill", a_young_position_is_booked_by_its_own_fill),
     ("hour-sets.shared-beginnings-count-as-each-path-alone", shared_beginnings_count_as_each_path_alone),
     ("hour-sets.block-sizes-run-only-where-they-work", block_sizes_run_only_where_they_work),
+    ("hour-sets.real-reads-results-after-block-and-relate", real_reads_results_after_block_and_relate),
     ("hour-sets.relate-goes-back-to-net-positive", relate_goes_back_to_net_positive),
     ("hour-sets.every-block-size-is-a-position-of-its-own", every_block_size_is_a_position_of_its_own),
     ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),

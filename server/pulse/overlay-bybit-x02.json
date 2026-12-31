@@ -3898,7 +3898,9 @@
         "flash": {
           "steps": [
             1,
+            1.5,
             2,
+            2.5,
             3,
             4,
             5,
@@ -3907,7 +3909,6 @@
             10
           ],
           "stops": [
-            0.1,
             0.15,
             0.2,
             0.25,
@@ -3915,15 +3916,10 @@
             0.35,
             0.4,
             0.45,
-            0.5,
-            0.55,
-            0.6,
-            0.65,
-            0.7,
-            0.75,
-            0.8
+            0.5
           ],
           "trade": [
+            3,
             4,
             5,
             6,
@@ -3931,7 +3927,9 @@
             10
           ],
           "tradeFast": [
-            3
+            1.5,
+            2,
+            2.5
           ],
           "tradeStops": [
             0.4,
@@ -3974,7 +3972,7 @@
           [
             {
               "n": 30,
-              "atLeast": 1.0,
+              "atLeast": 0.8,
               "by": "exit+side"
             },
             {
@@ -3982,28 +3980,37 @@
               "below": 1.0,
               "by": "all"
             }
+          ],
+          [
+            {
+              "n": 200,
+              "atLeast": 1.0,
+              "by": "side",
+              "after": true
+            }
           ]
         ],
         "relate": {
           "relations": [
-            "overall",
-            "type",
-            "indication",
-            "symbol",
             "step",
             "set"
           ],
           "active": [
-            0,
-            1,
-            2
+            0
+          ],
+          "runs": [
+            [
+              0,
+              2
+            ]
           ],
           "ratio": "back",
-          "most": 1,
+          "most": 6,
+          "byStop": true,
           "last": 50,
           "atLeast": 1.0,
           "ask": "weak",
-          "votes": 3
+          "votes": 1
         }
       },
       {

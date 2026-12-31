@@ -2,7 +2,14 @@
 
 ## Standing owner rules (newest first)
 
-- **2026-12-31 (newest), owner: "Make TP 1-4 fully work", "Cap is absolute", "make Block be enabled and perform .. do auto evals", "Relate .. for each Set and at type -Overall .. +Active", "Fix all mem and Performance Issues", "24 hours with 100 symbols".**
+- **2026-12-31 (newest, evening), owner: "TP steps 1-3 with step 0.05 (and SL steps from 0.15-0.5 with step 0.05)", "min PF can be from 0.8 (Base, Main), on Real always from 1+", "before stages val doesn't matter .. on stage Real (after Axis,Block,Relate) the positive min PF eval does Matter".**
+  Record: section 0 of `docs/verification/ten-second-flash-relate-block-20261231.md`; it replaces the flash settings of the entry below. Demo overlays only, nothing was started.
+  **A configuration is judged by what it delivers after the stages, not by its PF before them.** **`"after": true`** (a window of any stage behind Base): it reads each order with its Relate volume and Block adds; both also work on paper while the window is shut.
+  Flash: half TP steps (1.5 = 0.15 %), SL 0.15 - 0.50 judged, 0.40 / 0.45 / 0.50 trade, Base 0.8, Real = last 200 of the direction at PF 1 after Block and Relate, Relate per step and Set up to 7 volumes and only while the last 20 hold no run over 2 losses.
+  24 months PF 1.81 -> 2.06, positive hours 53.8 -> 61.6 %, orders 45,877 -> 37,128, 73 hours on 58 days. **TP 0.15 / 0.20 / 0.25 / 0.30 trade at 1.34 / 1.26 / 1.30 / 1.49, over 1 in both years; TP 0.10 (0.86) stays on paper.** In-sample; TP 0.20 and 0.25 fall under 1 without their three best days.
+  **On ordinary days nothing holds at TP 0.10 - 0.40:** the last 24 h with 100 coins had no flash signal, 2,668 other Sets read 0.38 - 0.68 after all stages and Relate, the winners of 12 hours 0.49 in the next 12. Trades, depth, open interest and venue gaps: 0 of 19 cells.
+  **Never enter a study at Gate's 10-second close on thin coins:** it is an old last trade (PF 1.76 there, 0.3 - 0.6 at the next real price). A run of losses says nothing about the next order (71 M orders).
+- **2026-12-31, owner: "Make TP 1-4 fully work", "Cap is absolute", "make Block be enabled and perform .. do auto evals", "Relate .. for each Set and at type -Overall .. +Active", "Fix all mem and Performance Issues", "24 hours with 100 symbols".**
   Record: `docs/verification/ten-second-flash-relate-block-20261231.md`. Demo overlays only (x02, bybit-x02); nothing was started. **The stop of a TP step is at most 4 targets, the cost on top; nothing wider opens an order** (the `climax` steps are on paper for that).
   **`flash`** (frame `"10s"`, Gate's public candles): long when the market and the coin fell within minutes and both turn. TP 4 - 10 with stops 0.40 / 0.45 / 0.50 trade, TP 3 after the three-minute fall only, **TP 1 and 2 stay under PF 1 at every stop: paper**. 24 months
   PF 1.81 on 45,877 orders, but only 104 hours on about 75 days had any, 54 % of them positive; the rules were chosen on all the data there is. Demo until live orders agree.
