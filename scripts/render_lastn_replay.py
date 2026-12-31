@@ -183,6 +183,10 @@ def write_report(cases, out):
                         "Weighted net %", "Weighted closed DD %", "Maximum size ×", "Peak gross volume ×", "Peak same-side symbol volume ×",
                         "Positive hours", "Negative hours"), sizes)
     inputs_link = '<p><a href="inputs.json">Replay settings, target and stop distances, and candle hashes</a></p>' if (out / "inputs.json").exists() else ""
+    cadence = f"{data['bar_seconds']}-second" if data.get("bar_seconds", 60) != 60 else "one-minute"
+    rate = data["config"].get("taker_fee_rate")
+    cost = (f"a {rate * 100:.3f}% taker fee on each simulated fill's notional" if rate is not None
+            else f"a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost")
     (out / "index.html").write_text(f"""<!doctype html>
 <html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <title>CTS-G TP1–4 Last N replay</title>
@@ -191,8 +195,8 @@ p{{max-width:90ch}}.table{{overflow:auto;max-height:34rem;background:white}}tabl
 td,th{{border-bottom:1px solid #d5dee4;text-align:left;padding:.5rem .65rem;white-space:nowrap}}th{{position:sticky;top:0;background:#e8eff4}}</style>
 <h1>CTS-G TP1–4 Last N replay</h1>
 <p>{len(data['symbols'])} symbols, {data['hours']} paper trading hours, {utc(data['start_utc'])} through {utc(data['end_utc'])} UTC.
-The engine runs on one-minute candles with {data['data_coverage']['prehistory_hours']/24:g} days of prehistory
-and a fixed {data['config']['cost_pct']:.2f}% round-trip paper cost.</p>
+The engine runs on {cadence} candles with {data['data_coverage']['prehistory_hours']:g} hours of prehistory
+and {cost}.</p>
 <p>{escape(", ".join(data['symbols']))}</p>
 {inputs_link}
 <h2>Executed results</h2>

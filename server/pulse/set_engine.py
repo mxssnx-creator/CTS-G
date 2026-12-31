@@ -248,11 +248,13 @@ TRAIL_SET_ID = re.compile(r":tr([0-9.]+):([0-9.]+)(?::fixed)?(?::(?:ts|sp)[0-9.]
 PRICE_STOP_ID = re.compile(r":sp[0-9.]+(?::st\d+)?(?::xt)?$")
 
 
-def price_distance_steps(raw: Any, max_step: int) -> List[float]:
+def price_distance_steps(raw: Any, max_step: int, *, fine_low: bool = False) -> List[float]:
     grid = [step / 10 for step in range(1, max_step + 1)]
     if not isinstance(raw, (list, tuple)):
         return grid
     chosen = {finite(value, -1.0) for value in raw if not isinstance(value, bool)}
+    if fine_low:
+        grid = sorted(set(grid) | {step / 100 for step in range(10, 81, 5)})
     return [value for value in grid if value in chosen]
 
 
@@ -1432,24 +1434,24 @@ def side_part(side: int) -> str:
     return f":{tag}" if tag else ""
 
 
-def make_set_id(pack: str, sl_ratio: float, trail: str = "", step: int = 0, side: int = 0) -> str:
-    head = f"{pack}{side_part(side)}"
+def make_set_id(pack: str, sl_ratio: float, trail: str = "", step: int = 0, side: int = 0, *, frame: str = "1m") -> str:
+    head = f"{pack}{side_part(side)}:{frame}"
     if step:
-        return f"{head}:1m:sl{sl_ratio:.2f}:st{int(step)}"
+        return f"{head}:sl{sl_ratio:.2f}:st{int(step)}"
     if trail:
-        return f"{head}:1m:tr{trail}"
-    return f"{head}:1m:sl{sl_ratio:.2f}"
+        return f"{head}:tr{trail}"
+    return f"{head}:sl{sl_ratio:.2f}"
 
 
-def make_exit_id(pack: str, sl_ratio: float, step: int, side: int = 0) -> str:
+def make_exit_id(pack: str, sl_ratio: float, step: int, side: int = 0, *, frame: str = "1m") -> str:
     """An Exit Set: the base Set's stop (SL ratio x TP step) with no TP exit (exitIgnoreTp), its own lane and its own tape."""
-    return f"{pack}{side_part(side)}:1m:sl{sl_ratio:.2f}:st{int(step)}:{EXIT_TAG}"
+    return f"{make_set_id(pack, sl_ratio, step=step, side=side, frame=frame)}:{EXIT_TAG}"
 
 
-def make_trail_id(pack: str, trail: str, side: int = 0, trail_sl: float = 0.0) -> str:
+def make_trail_id(pack: str, trail: str, side: int = 0, trail_sl: float = 0.0, *, frame: str = "1m") -> str:
     """A trailing Set: "<pack>[:L|:S]:1m:tr<arm>:<give>", and ":ts<r>" for a trailing stop family (initial stop r x the arm)."""
     tail = f":ts{float(trail_sl):.2f}" if trail_sl and float(trail_sl) > 0 else ""
-    return f"{pack}{side_part(side)}:1m:tr{trail}{tail}"
+    return f"{pack}{side_part(side)}:{frame}:tr{trail}{tail}"
 
 
 @dataclass
@@ -2166,7 +2168,7 @@ class SetLane:
                 return {"set_id": self.sid, "symbol": self.symbol, "side": "LONG" if side > 0 else "SHORT",
                         "dir": side, "entry_i": int(o["i"]), "exit_i": i, "entry_px": entry, "exit_px": float(px),
                         "reason": why, "pnl_pct": raw, "pnl": net_pnl_pct(raw, cfg["cost_pct"]),
-                        "hold_s": held * BAR_S, "hold_bars": held}
+                        "hold_s": held * cfg.get("bar_seconds", BAR_S), "hold_bars": held}
             return None
         if self.cool > 0:
             self.cool -= 1
@@ -2244,7 +2246,8 @@ class SetLane:
         if columns is not None:
             cost, sid, symbol = cfg["cost_pct"], self.sid, self.symbol
             return [{"set_id": sid, "symbol": symbol, "side": "LONG" if d > 0 else "SHORT", "dir": d, "entry_i": a, "exit_i": z, "entry_px": e, "exit_px": x,
-                     "reason": SCAN_REASONS[w], "pnl_pct": g, "pnl": net_pnl_pct(g, cost), "hold_s": (z - a) * BAR_S, "hold_bars": z - a}
+                     "reason": SCAN_REASONS[w], "pnl_pct": g, "pnl": net_pnl_pct(g, cost),
+                     "hold_s": (z - a) * cfg.get("bar_seconds", BAR_S), "hold_bars": z - a}
                     for a, z, w, d, e, x, g in zip(*columns)]
         time_bars = self.hold or cfg["time_bars"]
         on_close = bool(cfg.get("trail_on_close"))             # trailOnClose: a stop raised by this candle is first in place at its close
@@ -2349,7 +2352,7 @@ class SetLane:
                         "set_id": sid, "symbol": symbol, "side": "LONG" if side > 0 else "SHORT",
                         "dir": side, "entry_i": int(oi), "exit_i": j, "entry_px": entry, "exit_px": float(px),
                         "reason": why, "pnl_pct": raw, "pnl": net_pnl_pct(raw, cost_pct),
-                        "hold_s": held * BAR_S, "hold_bars": held,
+                        "hold_s": held * cfg.get("bar_seconds", BAR_S), "hold_bars": held,
                     })
                     o = None
                     won = net_pnl_pct(raw, cost_pct) > 0
@@ -2413,7 +2416,7 @@ class SetLane:
                             "set_id": sid, "symbol": symbol, "side": "LONG" if side > 0 else "SHORT",
                             "dir": side, "entry_i": int(oi), "exit_i": i, "entry_px": entry, "exit_px": float(px),
                             "reason": why, "pnl_pct": raw, "pnl": net_pnl_pct(raw, cost_pct),
-                            "hold_s": held * BAR_S, "hold_bars": held,
+                            "hold_s": held * cfg.get("bar_seconds", BAR_S), "hold_bars": held,
                         })
                         o = None
                         won = net_pnl_pct(raw, cost_pct) > 0
@@ -2721,7 +2724,8 @@ def scan_forked(book: "SetBook", symbol: str, bars, base_ts: float, warmup: int,
 
 
 class SetBook:
-    def __init__(self) -> None:
+    def __init__(self, *, frame: str = "1m") -> None:
+        self.frame = frame
         self.stage_grid: Optional[stage_grid.StageGrid] = None
         self._exec_candidates: Dict[Tuple[str, str], Dict[str, SetState]] = {}
         self._held_exec_paths: Dict[str, Dict[str, int]] = {}
@@ -3343,7 +3347,7 @@ class SetBook:
         except (TypeError, ValueError):
             self.trail_step_max = TRAIL_STEP_MAX
         self.price_distance_grid = ov.get("setPriceDistanceGrid") is True
-        self.price_sl_distances = price_distance_steps(ov.get("setPriceSlDistances"), 22) if self.price_distance_grid else []
+        self.price_sl_distances = price_distance_steps(ov.get("setPriceSlDistances"), 22, fine_low=True) if self.price_distance_grid else []
         price_gaps = set(price_distance_steps(ov.get("setPriceTrailGaps"), 26)) if self.price_distance_grid else set()
         if price_gaps:
             self.trail_step_max = max(self.trail_step_max, int(round(max(price_gaps) / TP_UNIT_PCT)))
@@ -3760,8 +3764,8 @@ class SetBook:
                 for step_i, step in enumerate(pack_steps):
                     if not low_ok(sl, step) or not sl_allowed(sl, step):
                         continue
-                    sid = (f"{pack}{side_part(side)}:1m:sp{sl:.2f}:st{step}" if self.price_distance_grid
-                           else make_set_id(pack, sl, "", step, side))
+                    sid = (f"{pack}{side_part(side)}:{self.frame}:sp{sl:.2f}:st{step}" if self.price_distance_grid
+                           else make_set_id(pack, sl, "", step, side, frame=self.frame))
                     tp = step_tp_pct(step, self.cost_pct)
                     prev = keep.get(sid)
                     if prev:
@@ -3777,7 +3781,7 @@ class SetBook:
                         st.locked = bool(self.locks.get(sid))
                     else:
                         st = SetState(
-                            id=sid, pack=pack, tf="1m", sl_ratio=sl, side=side,
+                            id=sid, pack=pack, tf=self.frame, sl_ratio=sl, side=side,
                             trail_key="", trail_arm=0.0, trail_give=0.0,
                             step=step, tp_pct=tp, kind="base",
                             locked=bool(self.locks.get(sid)),
@@ -3823,8 +3827,8 @@ class SetBook:
                             # other cell takes its stop distance (a limit never renames another range's Exit Set)
                             continue
                         step_i = built_steps[step]
-                        sid = (f"{pack}{side_part(side)}:1m:sp{sl:.2f}:st{step}:{EXIT_TAG}" if self.price_distance_grid
-                               else make_exit_id(pack, sl, step, side))
+                        sid = (f"{pack}{side_part(side)}:{self.frame}:sp{sl:.2f}:st{step}:{EXIT_TAG}" if self.price_distance_grid
+                               else make_exit_id(pack, sl, step, side, frame=self.frame))
                         tp = step_tp_pct(step, self.cost_pct)
                         prev = keep.get(sid)
                         if prev:
@@ -3835,7 +3839,7 @@ class SetBook:
                             st.side = side
                             st.locked = bool(self.locks.get(sid))
                         else:
-                            st = SetState(id=sid, pack=pack, tf="1m", sl_ratio=sl, side=side, trail_key="", trail_arm=0.0, trail_give=0.0,
+                            st = SetState(id=sid, pack=pack, tf=self.frame, sl_ratio=sl, side=side, trail_key="", trail_arm=0.0, trail_give=0.0,
                                           step=step, tp_pct=tp, kind="exit", locked=bool(self.locks.get(sid)))
                         st.pack_i = pack_i
                         st.price_sl_pct = sl if self.price_distance_grid else 0.0
@@ -3852,8 +3856,8 @@ class SetBook:
                     if self.price_distance_grid and ts / 100.0 + 1e-12 < stop_floor(round(arm / TP_UNIT_PCT), trailing=True):
                         continue
                     tr_i += 1
-                    sid = (f"{make_trail_id(pack, tkey, side)}:sp{ts:.2f}" if self.price_distance_grid
-                           else make_trail_id(pack, tkey, side, ts))
+                    sid = (f"{make_trail_id(pack, tkey, side, frame=self.frame)}:sp{ts:.2f}" if self.price_distance_grid
+                           else make_trail_id(pack, tkey, side, ts, frame=self.frame))
                     trail_sl = 0.0 if self.price_distance_grid else ts
                     prev = keep.get(sid)
                     tp = step_tp_pct(mid_step, self.cost_pct)
@@ -3871,7 +3875,7 @@ class SetBook:
                         st.locked = bool(self.locks.get(sid))
                     else:
                         st = SetState(
-                            id=sid, pack=pack, tf="1m", sl_ratio=TRAIL_SL_RATIO, side=side,
+                            id=sid, pack=pack, tf=self.frame, sl_ratio=TRAIL_SL_RATIO, side=side,
                             trail_key=tkey, trail_arm=arm, trail_give=give, trail_sl=trail_sl,
                             step=0, tp_pct=tp, kind="trail",
                             locked=bool(self.locks.get(sid)),

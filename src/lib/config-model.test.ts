@@ -303,6 +303,12 @@ test("Set SL ratio choices include all engine-supported thin ratios", () => {
   assert.deepEqual(overlayFromCts(cts()).setSlRatios.slice(0, 4), [0.1, 0.15, 0.2, 0.25]);
 });
 
+test("Absolute SL distances preserve half steps without changing old defaults", () => {
+  const overlay = overlayFromCts(cts({ setPriceDistanceGrid: true, setPriceSlDistances: [.1, .15, .55, .8, .83, 1.2] }));
+  assert.deepEqual(syncOverlayFlags(overlay).setPriceSlDistances, [.1, .15, .55, .8, 1.2]);
+  assert.equal(overlayFromCts(cts()).setPriceSlDistances[0], .2);
+});
+
 
 test("per-config lane policy, major/minor identity and quarter SL survive settings round-trip", () => {
   const entry = {label:"Micro", names:["momchg_n5_t1"], major:"trend", minor:"additional", coordination:"independent", symbols:["BTC-USDT"], slRatios:[.25,.5],

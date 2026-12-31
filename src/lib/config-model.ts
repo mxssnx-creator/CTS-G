@@ -217,10 +217,15 @@ export const TRAIL_STEP_MAX_DEFAULT = 22;
 export const TRAIL_STEP_CEIL = 30;
 export const PRICE_SL_DISTANCES = Array.from({ length: 21 }, (_, index) => (index + 2) / 10);
 export const PRICE_TRAIL_GAPS = Array.from({ length: 25 }, (_, index) => (index + 2) / 10);
+export const LOW_PRICE_SL_DISTANCES = Array.from({ length: 15 }, (_, index) => (10 + 5 * index) / 100);
+const PRICE_SL_OPTIONS = [...new Set([...PRICE_SL_DISTANCES, ...LOW_PRICE_SL_DISTANCES])].sort((a, b) => a - b);
 export function priceDistancesOf(raw: unknown, grid: number[]): number[] {
   if (!Array.isArray(raw)) return [...grid];
   const chosen = new Set(raw.filter(value => typeof value === "number" || typeof value === "string").map(Number));
   return grid.filter(value => chosen.has(value));
+}
+export function priceSlDistancesOf(raw: unknown): number[] {
+  return priceDistancesOf(Array.isArray(raw) ? raw : PRICE_SL_DISTANCES, PRICE_SL_OPTIONS);
 }
 /** Trailing stop families (server: position_cost.TRAIL_SL_RATIOS): each ratio r builds the arm / give pairs again with the initial stop at r x the arm. */
 export const TRAIL_SL_RATIOS = [0.5, 1.0, 1.5, 2.0, 3.0] as const;
@@ -2080,7 +2085,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
       return out;
     })(cts.slRatiosByRange),
     setPriceDistanceGrid: cts.setPriceDistanceGrid === true,
-    setPriceSlDistances: priceDistancesOf(cts.setPriceSlDistances, PRICE_SL_DISTANCES),
+    setPriceSlDistances: priceSlDistancesOf(cts.setPriceSlDistances),
     setPriceTrailGaps: priceDistancesOf(cts.setPriceTrailGaps, PRICE_TRAIL_GAPS),
     exitSetHoldBars: num(cts.exitSetHoldBars, 720),
     trailTimeExit: typeof cts.trailTimeExit === "boolean" ? cts.trailTimeExit : true,
@@ -2116,7 +2121,7 @@ export function overlayFromCts(cts: CtsSettings, live?: Partial<PulseOverlay>): 
   out.relationalVolumeRatios = relationalVolumeSettings(out.relationalVolumeRatios);
   out.strategyProcessingByRange = processingByRangeOf(out.strategyProcessingByRange);
   out.setPriceDistanceGrid = out.setPriceDistanceGrid === true;
-  out.setPriceSlDistances = priceDistancesOf(out.setPriceSlDistances, PRICE_SL_DISTANCES);
+  out.setPriceSlDistances = priceSlDistancesOf(out.setPriceSlDistances);
   out.setPriceTrailGaps = priceDistancesOf(out.setPriceTrailGaps, PRICE_TRAIL_GAPS);
   if (out.setTrailingDistance !== "fixed" && out.setTrailingDistance !== "both") out.setTrailingDistance = "dynamic";
   out.minPfByRange = pfRangeFloorsOf(out.minPfByRange);
