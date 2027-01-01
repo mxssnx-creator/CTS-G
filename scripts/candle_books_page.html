@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="__SEARCH__">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f3);--mute:light-dark(#5b6670,#9ba6af);--line:light-dark(#dfe4e8,#2a323a);--soft:light-dark(#f4f6f7,#181e24);--slab:#ffd84a;
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--up:var(--s1);--down:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:128px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 max(4vw,16px)}
+h1{font-size:clamp(28px,4.4vw,48px);line-height:1.08;font-weight:800;margin:36px 0 12px;max-width:22ch;letter-spacing:-.02em}
+h2{font-size:clamp(23px,2.6vw,31px);line-height:1.15;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}h3{font-size:16px;font-weight:700;margin:0 0 2px}
+p{max-width:72ch;margin:8px 0}.m{color:var(--mute);font-size:14px}section{padding:40px 0;border-top:1px solid var(--line)}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 24px;margin:22px 0 32px}
+.k>div{border-top:2px solid var(--ink);padding:10px 0}.k b{display:block;font-size:30px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}.k span{font-size:13.5px;color:var(--mute);display:block}
+.k .hot{background:var(--slab);color:#101418;padding:10px 12px}.k .hot span{color:#3c3a22}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px;margin-top:20px}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.full{grid-column:1/-1}
+@media(max-width:820px){.g,.g3{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y}svg text{font:12.5px Manrope,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}svg .n{fill:var(--ink);font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;margin:4px 0 6px}.lg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:7px 10px;border-radius:6px;max-width:280px;display:none;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:minmax(90px,34%) 1fr 62px;gap:10px;align-items:center;font-size:13.5px;padding:3px 0;font-variant-numeric:tabular-nums}.bar:hover{background:var(--soft)}.bar span:last-child{text-align:right;font-weight:600}
+.tr{position:relative;height:14px}.tr i{position:absolute;top:0;bottom:0;border-radius:3px}.tr u{position:absolute;top:-5px;bottom:-5px;width:1px;background:var(--mute)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{font-weight:600;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}td.l,th.l{text-align:left;white-space:normal;min-width:260px}th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var(--s1)}
+.h td{text-align:center;padding:7px 4px;border:2px solid var(--bg)}.h td:first-child{text-align:left}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-block:1px solid var(--line)}nav .w{display:flex;gap:8px 20px;flex-wrap:wrap;align-items:center;padding-block:6px}nav a{color:var(--ink);text-decoration:none;font-size:14px;flex:none}nav a:hover{text-decoration:underline}
+.links{display:flex;gap:18px;overflow-x:auto;padding:6px 0}.sw{display:flex;gap:4px;flex-wrap:wrap}.sw button,.pg button,select,input{font:600 14px Manrope,sans-serif;min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer}
+.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}:focus-visible{outline:2px solid var(--s1);outline-offset:2px}.pg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}input{font-size:16px;cursor:text;width:170px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:32px}ul{max-width:78ch;padding-left:20px}li{margin:7px 0}
+@media(max-width:600px){table{font-size:13px}.scroll td:first-child,.scroll th:first-child{position:sticky;left:0;background:var(--bg);max-width:40vw;white-space:normal}.bar{grid-template-columns:minmax(80px,38%) 1fr 56px}}
+</style></head><body>
+<div id="tip" role="status"></div>
+<header class="w"><h1>__HEAD__</h1><p>__LEAD__</p>
+<div class="k" id="kpi"></div>
+<h3>Equity of each candle book, marked every hour</h3><p class="m">Net in order sizes (1 = the size of one order), added up over every order after costs, open orders included. Dashed line: from here on the settings had never seen the data.</p><div id="eq"></div></header>
+<nav><div class="w"><div class="links"><a href="#curves">Curves</a><a href="#weeks">Weeks</a><a href="#stages">Stages</a><a href="#configs">Indications</a><a href="#coins">Coins</a><a href="#robust">Robustness</a><a href="#agree">Agreement</a><a href="#orders">Orders</a><a href="#method">Method</a></div>
+<div class="sw" id="sw" role="group" aria-label="Candle book shown below"></div></div></nav>
+<main class="w">
+<section id="curves"><h2>Curves <span id="vn"></span></h2><div class="k" id="vk"></div><div class="g" id="cv"></div></section>
+<section id="weeks"><h2>Week by week</h2><p class="m">Orders are counted in the week they opened. PF = gains over losses by volume, after costs.</p><div class="g" id="wk"></div></section>
+<section id="stages"><h2>Stages: Base → Main → Real → Exec</h2><p>Base holds every paper order of the signals. A PF under 1 there is normal; what counts is the PF of what was executed.</p><div class="g" id="st"></div><div id="ln"></div></section>
+<section id="configs"><h2>Indications, strategies and exits</h2><div class="g" id="cf"></div><div id="ct"></div></section>
+<section id="coins"><h2>Coins</h2><div class="g" id="cn"></div><div id="cx"></div></section>
+<section id="robust"><h2>How much of it rests on a few orders, on the cost and on the market</h2><div class="g" id="rb"></div><div class="g" id="mk"></div></section>
+<section id="agree"><h2>The small-account variant: one position only when enough chains agree</h2><p>__AGREE__</p><div class="k" id="ak"></div><div class="g" id="ag"></div></section>
+<section id="orders"><h2>Every position</h2><p class="m">One line per coin, direction, entry candle, stop and target, as the live engine opens them. Volume = chains that passed. Times are UTC.</p>
+<div class="pg"><input id="q" type="search" placeholder="Coin" aria-label="Filter by coin"><select id="fs" aria-label="Direction"><option value="">Both directions</option><option value="1">Long</option><option value="-1">Short</option></select><select id="so" aria-label="Sort"><option value="t">By entry</option><option value="b">Best net first</option><option value="w">Worst net first</option><option value="v">Largest volume first</option></select><button id="pv">Previous</button><button id="nx">Next</button><span class="m" id="pi"></span></div><div class="scroll" id="tb"></div></section>
+<section id="method"><h2>Method and limits</h2>__METHOD__</section>
+</main>
+<script>
+{const D=__DATA__;
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),tip=$('tip');
+const C={Hour:'var(--s1)','30 min':'var(--s2)','5 min':'var(--s3)','1 min':'var(--s4)','All books':'var(--ink)'},P=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)','var(--s6)'];
+const num=(v,d=0)=>v==null?'–':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}),sg=(v,d)=>v==null?'–':(v>0?'+':'')+num(v,d??(Math.abs(v)<100?1:0)),PF=v=>v==null?'–':v.toFixed(2),K=v=>Math.abs(v)>=1e4?num(v/1e3)+'K':num(v,Math.abs(v)%1?1:0);
+const day=(t,h)=>{const d=new Date(t*1000),s=d.toUTCString().slice(5,11);return h?s+' '+d.toISOString().slice(11,16):s};
+const show=(e,h)=>{tip.innerHTML=h;tip.style.display='block';const r=tip.getBoundingClientRect();tip.style.left=Math.max(6,Math.min(innerWidth-r.width-6,e.clientX+14))+'px';tip.style.top=(e.clientY+r.height+20>innerHeight?e.clientY-r.height-12:e.clientY+14)+'px'},hide=()=>tip.style.display='none';
+const ticks=(a,b,n=5)=>{const s=(b-a)/n||1,m=10**Math.floor(Math.log10(s)),q=[1,2,5,10].find(x=>x*m>=s)*m,o=[];for(let x=Math.ceil(a/q)*q;x<=b+1e-9;x+=q)o.push(+x.toFixed(9));return o};
+const observer=new ResizeObserver(es=>es.forEach(e=>{const s=e.target,w=e.contentRect.width;if(w&&s._w!==w){s._w=w;s._draw(w)}}));
+const svg=(box,draw)=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');box.append(s);s._draw=w=>draw(s,w);observer.observe(s);s.addEventListener('pointerleave',hide);return s};
+const card=(at,title,sub,cls='')=>{const d=document.createElement('div');d.className=cls;d.innerHTML=`<h3>${E(title)}</h3>${sub?`<p class="m">${E(sub)}</p>`:''}`;$(at).append(d);return d};
+// lines: [{n,c,v,step (hours)}]; the last point is the end of the window
+const line=(box,rows,{h=230,f=v=>sg(v),area=false,mark=true}={})=>{if(rows.length>1)box.insertAdjacentHTML('beforeend','<div class="lg">'+rows.map(r=>`<span><i style="background:${r.c}"></i>${E(r.n)}</span>`).join('')+'</div>');
+ svg(box,(s,w)=>{const L=52,R=14,T=10,B=24,all=rows.flatMap(r=>r.v),a=Math.min(0,...all),b=Math.max(0,...all)||1,H=(D.end-D.start)/3600,X=t=>L+t/H*(w-L-R),Y=v=>T+(b-v)/(b-a||1)*(h-T-B);s.setAttribute('height',h);s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ let o=ticks(a,b,4).map(v=>`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v?'':'stroke-width="1.5"'}/><text x="${L-7}" y="${Y(v)+4}" text-anchor="end">${K(v)}</text>`).join('');
+ for(let t=0;t<H;t+=w<520?336:168)o+=`<text x="${X(t)}" y="${h-6}">${day(D.start+t*3600)}</text>`;
+ if(mark&&D.fresh>D.start){const x=X((D.fresh-D.start)/3600);o+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${h-B}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`}
+ for(const r of rows){const p=r.v.map((v,i)=>`${X(Math.min(H,i*(r.step||1))).toFixed(1)},${Y(v).toFixed(1)}`);if(area)o+=`<path d="M${L},${Y(0)}L${p.join('L')}L${p.at(-1).split(',')[0]},${Y(0)}Z" fill="${r.c}" opacity=".12"/>`;o+=`<path d="M${p.join('L')}" fill="none" stroke="${r.c}" stroke-width="2" stroke-linejoin="round"/>`}
+ s.innerHTML=o+`<line class="x" y1="${T}" y2="${h-B}" stroke="var(--ink)" visibility="hidden"/>`;
+ s.onpointermove=e=>{const t=Math.max(0,Math.min(H,(e.clientX-s.getBoundingClientRect().left-L)/(w-L-R)*H)),x=s.querySelector('.x');x.setAttribute('x1',X(t));x.setAttribute('x2',X(t));x.setAttribute('visibility','visible');show(e,`<b>${day(D.start+Math.round(t)*3600,1)}</b><br>`+rows.map(r=>`${E(r.n)}: ${f(r.v[Math.min(r.v.length-1,Math.round(t/(r.step||1)))])}`).join('<br>'))}})};
+const cols=(box,rows,{h=200,f=v=>sg(v),base=0,lab=true}={})=>svg(box,(s,w)=>{const L=46,R=6,T=18,B=rows.length<=8?40:24,v=rows.map(r=>r.v??base),a=Math.min(base,...v),b=Math.max(base,...v,base+1e-9),Y=x=>T+(b-x)/(b-a||1)*(h-T-B),q=(w-L-R)/rows.length,bw=Math.min(24,q-2);s.setAttribute('height',h);s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ let o=ticks(a,b,4).map(x=>`<line x1="${L}" x2="${w-R}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--line)"/><text x="${L-7}" y="${Y(x)+4}" text-anchor="end">${Math.abs(b)<20&&b%1?x.toFixed(1):K(x)}</text>`).join('');
+ const every=Math.ceil(rows.length/Math.max(3,Math.floor(w/64)));
+ rows.forEach((r,i)=>{const x=L+q*i+(q-bw)/2,y=Y(Math.max(base,v[i])),z=Math.max(1,Math.abs(Y(v[i])-Y(base)));o+=`<rect x="${x}" y="${y}" width="${Math.max(1,bw)}" height="${z}" rx="${Math.min(3,bw/3)}" fill="${r.c||(v[i]>=base?'var(--up)':'var(--down)')}"/>`;if(lab&&i%every===0)o+=`<text x="${x+bw/2}" y="${h-6}" text-anchor="middle">${E(r.n)}</text>`;if(rows.length<=8)o+=`<text class="n" x="${x+bw/2}" y="${v[i]>=base?y-4:y+z+13}" text-anchor="middle">${r.v==null?'':f(r.v)}</text>`});
+ s.innerHTML=o+`<line x1="${L}" x2="${w-R}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--ink)"/>`;
+ s.onpointermove=e=>{const i=Math.floor((e.clientX-s.getBoundingClientRect().left-L)/q);rows[i]?show(e,`<b>${E(rows[i].n)}</b><br>${rows[i].t||f(rows[i].v)}`):hide()}});
+const bars=(box,rows,{f=v=>sg(v),base=0}={})=>{if(!rows.length){box.insertAdjacentHTML('beforeend','<p class="m">No executed orders.</p>');return}const v=rows.map(r=>r.v??base),a=Math.min(base,...v),b=Math.max(base,...v),W=b-a||1,z=(base-a)/W*100,d=document.createElement('div');
+ d.innerHTML=rows.map((r,i)=>{const x=(v[i]-a)/W*100;return`<div class="bar" data-i="${i}"><span>${E(r.n)}</span><div class="tr"><i style="left:${Math.min(x,z)}%;width:${Math.max(.4,Math.abs(x-z))}%;background:${v[i]>=base?'var(--up)':'var(--down)'}"></i><u style="left:${z}%"></u></div><span>${r.v==null?'–':f(r.v)}</span></div>`}).join('');box.append(d);d.onpointermove=e=>{const r=e.target.closest('.bar');r?show(e,`<b>${E(rows[r.dataset.i].n)}</b><br>${rows[r.dataset.i].t||''}`):hide()};d.onpointerleave=hide};
+const table=(box,head,rows,{left=[0],cap}={})=>{const d=document.createElement('div');d.className='scroll';let by=-1,up=false;const draw=()=>{const r=by<0?rows:[...rows].sort((a,b)=>{const x=a[by]?.v??a[by]??-1e99,y=b[by]?.v??b[by]??-1e99;return(x<y?-1:x>y?1:0)*(up?1:-1)});
+ d.innerHTML=(cap?`<p class="m">${E(cap)}</p>`:'')+'<table><thead><tr>'+head.map((x,i)=>`<th class="${left.includes(i)&&i?'l':''}"><button data-i="${i}">${E(x)}${by===i?(up?' ↑':' ↓'):''}</button></th>`).join('')+'</tr></thead><tbody>'+r.map(q=>'<tr>'+q.map((c,i)=>`<td class="${left.includes(i)&&i?'l':''}">${E(c?.s??c??'–')}</td>`).join('')+'</tr>').join('')+'</tbody></table>'};
+ d.onclick=e=>{const b=e.target.closest('th button');if(b){const i=+b.dataset.i;up=by===i?!up:false;by=i;draw()}};draw();box.append(d)};
+const fold=(at,t,fn)=>{const d=document.createElement('details');d.innerHTML=`<summary>${E(t)}</summary>`;d.addEventListener('toggle',()=>{if(d.open&&d.children.length<2)fn(d)});$(at).append(d)};
+const pc=v=>({v:v??-1,s:PF(v)}),nc=(v,d)=>({v,s:sg(v,d)}),ic=v=>({v,s:num(v)}),info=r=>`PF ${PF(r[1])}, net ${sg(r[2])} order sizes<br>${num(r[3])} orders, volume ${num(r[4])}, ${r[5]} % won`;
+const kp=(at,l)=>$(at).innerHTML=l.map(([v,t,c])=>`<div class="${c||''}"><b>${E(v)}</b><span>${E(t)}</span></div>`).join('');
+const GN={shock:'Volume shock',steps:'TP steps',indications:'Indications',signals:'Signals',micro:'Micro patterns',climax:'Climax',reversal:'Reversal (paper)'},gn=n=>{const[k,...r]=String(n).split(' ');return GN[k]?[GN[k],...r].join(' '):n};
+const all=D.views['All books'],F=all.figures;
+kp('kpi',[[PF(F.pf),'PF of all closed orders by volume','hot'],[sg(F.net),'net, in order sizes (1 = the size of one order)'],[num(F.positions),`positions (${num(F.volume)} order volumes)`],[PF(F.pfPosition),'PF when every position has the same size'],[num(F.dd),'deepest drawdown, in order sizes'],[`${F.daysUp} of ${F.days}`,`days in profit (${F.hoursUp} of ${F.hours} hours)`]]);
+line($('eq'),[{n:'All books',c:C['All books'],v:all.equity},...D.books.map(b=>({n:b,c:C[b],v:D.views[b].equity}))],{h:360});
+const wk=i=>`from ${day(D.start+i*604800)}`;
+const view=name=>{const v=D.views[name],f=v.figures,c=C[name];for(const i of['cv','wk','st','ln','cf','ct','cn','cx','rb'])$(i).replaceChildren();$('vn').textContent='· '+name;
+ document.querySelectorAll('#sw button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name));
+ kp('vk',[[PF(f.pf),'PF by volume'],[PF(f.pfFunding),'PF after funding too'],[PF(f.pfPosition),'PF, equal size per position'],[num(f.positions),'positions'],[sg(f.net),'net in order sizes, open ones marked'],[num(f.dd,f.dd<100?1:0),'deepest drawdown, in order sizes'],[num(f.peakOpen),`volumes open at once at the peak (mean ${num(f.meanOpen)})`],[`${f.hoursUp}/${f.hours}`,'hours in profit'],[f.win+' %','orders won']]);
+ line(card('cv','Equity','Net in order sizes','full'),[{n:name,c,v:v.equity}],{area:true,h:260});
+ let top=-1e99;line(card('cv','Drawdown','Distance below the highest equity so far'),[{n:'Drawdown',c:'var(--down)',v:v.equity.map(x=>{top=Math.max(top,x);return x-top})}],{area:true});
+ line(card('cv','Volume open','Order sizes held at the same time'),[{n:'Open',c,v:v.held}],{area:true,f:x=>num(x)});
+ line(card('cv','Long and short'),[{n:'Long',c:P[0],v:v.sideCurves.long,step:3},{n:'Short',c:P[1],v:v.sideCurves.short,step:3}]);
+ line(card('cv','By group of indications'),Object.entries(v.groupCurves).map(([n,x],i)=>({n:gn(n),c:P[i],v:x,step:3})));
+ const days=[];for(let d=0;d*24+24<v.equity.length;d++)days.push({n:day(D.start+d*86400),v:v.equity[d*24+24]-v.equity[d*24]});
+ cols(card('wk','Net per day','Change of the marked equity, in order sizes','full'),days);
+ cols(card('wk','PF per week','Line at 1.0'),v.weeks.map(r=>({n:day(D.start+r[0]*604800),v:r[1],t:info(r)})),{base:1,f:PF});
+ cols(card('wk','Net per week','In order sizes, by the week the order opened'),v.weeks.map(r=>({n:day(D.start+r[0]*604800),v:r[2],t:info(r)})),{f:x=>sg(x)});
+ {const b=card('wk','PF by group and week','Blue above 1, red below, stronger further away; the number is the PF','full scroll');b.insertAdjacentHTML('beforeend','<table class="h"><thead><tr><th>Group</th>'+v.weeks.map(r=>`<th style="text-align:center">${day(D.start+r[0]*604800)}</th>`).join('')+'</tr></thead>'+v.heat.map(([n,q])=>`<tr><td>${E(gn(n))}</td>`+q.map(x=>{if(!x)return'<td class="m">–</td>';const p=x[0],g=p==null?1:Math.min(1,Math.abs(Math.log(Math.max(p,.05)))/1.1);return`<td style="background:color-mix(in srgb,var(${p==null||p>=1?'--up':'--down'}) ${Math.round(8+52*g)}%,var(--bg))" title="net ${sg(x[1])} order sizes, ${num(x[2])} orders">${PF(p)}</td>`}).join('')+'</tr>').join('')+'</table>')}
+ cols(card('wk','PF by entry hour (UTC)','All seven weeks'),v.clock.map((x,i)=>({n:String(i).padStart(2,'0'),v:x[0],t:`PF ${PF(x[0])}, net ${sg(x[1])} order sizes<br>${num(x[2])} orders`})),{base:1,f:PF});
+ table(card('wk','Weeks as a table'),['Week from','PF','Net','Orders','Volume','Won %'],v.weeks.map(r=>[{v:r[0],s:day(D.start+r[0]*604800)},pc(r[1]),nc(r[2]),ic(r[3]),ic(r[4]),r[5]]));
+ for(const b of name==='All books'?D.books:[name]){const s=D.stages[b],box=card('st',`${b}: ${num(s.sets)} Sets, ${s.paths} paths`,`${num(s.orders)} paper orders closed, PF ${PF(s.pf)}`,'full');
+  table(box,['Group','Base','orders','Main','orders','Real','orders','Exec','orders'],Object.entries(s.groups).map(([g,l])=>[gn(g),...l.flatMap(x=>[pc(x[0]),ic(x[2])])]));
+  fold('ln',`${b}: every last-N lane, stage by stage (${s.lanes.length})`,d=>table(d,['Path','Chain of windows','Group','Base orders','PF','Main','PF','Real','PF','Exec','PF','Net'],s.lanes.map(r=>{const x=r[3],e=x.at(-1);return[r[0],r[2],r[1],ic(x[0][0]),pc(x[0][1]),...[1,2].flatMap(i=>i<x.length-1?[ic(x[i][0]),pc(x[i][1])]:['–','–']),ic(e[0]),pc(e[1]),nc(r[4])]}),{left:[0,1,2]}))}
+ const best=v.signal.slice(0,14),worst=v.signal.slice(-14).reverse().filter(r=>r[2]<0);const B=r=>({n:r[0],v:r[2],t:info(r)});
+ bars(card('cf','Indications that earned most','Net in order sizes, after costs'),best.filter(r=>r[2]>0).map(B));bars(card('cf','Indications that lost most','Net in order sizes, after costs'),worst.map(B));
+ const G=r=>({n:gn(r[0]),v:r[1],t:info(r)}),by=(t,x,s='PF, line at 1.0')=>bars(card('cf',t,s),x.map(G),{base:1,f:PF});by('Groups',v.group);by('Direction',v.side);by('Short, medium and long look-back',v.range);by('Exit: trailing distance or TP step',v.exit);by('How orders closed',v.reason,'PF; hover for net and counts');by('Time held',v.held_h);
+ for(const b of name==='All books'?D.books:[name])fold('ct',`${b}: every configuration and direction, paper against executed (${D.stages[b].configs.length})`,d=>table(d,['Configuration','Paper PF','Paper orders','Executed PF','Executed orders','Net'],D.stages[b].configs.map(r=>[r[0],pc(r[1]),ic(r[2]),pc(r[3]),ic(r[4]),nc(r[5])])));
+ bars(card('cn','Best 15 coins','Net in order sizes'),v.symbol.slice(0,15).filter(r=>r[2]>0).map(B));bars(card('cn','Worst 15 coins','Net in order sizes'),v.symbol.slice(-15).reverse().filter(r=>r[2]<0).map(B));
+ line(card('cn','Equity of the three best and two worst coins','','full'),Object.entries(v.coinCurves).map(([n,x],i)=>({n:n.replace('-USDT',''),c:P[i],v:x,step:6})));
+ fold('cx',`All ${v.symbol.length} coins that traded`,d=>table(d,['Coin','PF','Net','Orders','Volume','Won %'],v.symbol.map(r=>[r[0],pc(r[1]),nc(r[2]),ic(r[3]),ic(r[4]),r[5]])));
+ bars(card('rb','PF without the best part','Everything else unchanged'),[['all orders',f.pf,f.closedNet,f.orders,f.volume,f.win],...v.without.map(r=>['without '+r[0],...r.slice(1)])].map(G),{base:1,f:PF});
+ cols(card('rb','PF at other round-trip costs','% per order; the run used '+D.cost),v.costs.map(r=>({n:r[0].toFixed(2),v:r[1]})),{base:1,f:PF});
+ cols(card('rb','Net result per order','Volume by net %, clipped at -12.5 and +25','full'),v.hist[1].map((x,i)=>({n:v.hist[0][i]+' %',v:x,c:v.hist[0][i]>=0?'var(--up)':'var(--down)'})),{f:x=>num(x)})};
+const pair=(at,title,rows)=>table(card(at,title,'Ten random entries for every position with the same direction, stop, target and hold: once in the same minute on another coin, once on the same coin at any time of the seven weeks. The entry rule is worth something only where the executed PF is above both.','full'),['Book and direction','Positions','Executed PF','Other coin, same minute','Same coin, other time','Executed PF by volume','Other coin','Other time'],rows.map(r=>[r[0],ic(r[1]),...r.slice(2).map(pc)]));
+{const M=D.market;line(card('mk','The market in these weeks',`Change since the start in %. ${M.down} of the ${D.symbols.length} coins ended lower, median ${sg(M.median,1)} %`,'full'),[{n:'BTC',c:P[0],v:M.btc},{n:'mean of the coins',c:P[1],v:M.mean}]);pair('mk','Executed entries against random ones',D.control)}
+$('sw').innerHTML=Object.keys(D.views).map(n=>`<button>${E(n)}</button>`).join('');$('sw').onclick=e=>{if(e.target.tagName==='BUTTON'){view(e.target.textContent);page=0;list()}};
+if(D.agree){const a=D.agree,f=a.figures;kp('ak',[[PF(f.pf),'PF, every order one volume','hot'],[num(f.positions),'positions'],[sg(f.net),'net in order sizes, open ones marked'],[num(f.dd,f.dd<100?1:0),'deepest drawdown, in order sizes'],[num(f.peakOpen),'positions open at once at the peak'],[PF(f.pfFunding),'PF after funding'],[`${f.daysUp} of ${f.days}`,'days in profit']]);
+ line(card('ag','Equity','Net in order sizes','full'),[{n:'Agreement',c:P[0],v:a.equity}],{area:true,h:250});cols(card('ag','PF per week'),a.weeks.map(r=>({n:day(D.start+r[0]*604800),v:r[1],t:info(r)})),{base:1,f:PF});cols(card('ag','Net per week','In order sizes'),a.weeks.map(r=>({n:day(D.start+r[0]*604800),v:r[2],t:info(r)})));
+ bars(card('ag','Book and direction','PF'),[...a.books,...a.side].map(r=>({n:r[0],v:r[1],t:info(r)})),{base:1,f:PF});bars(card('ag','PF without the best part','Everything else unchanged'),[['all orders',f.pf,f.closedNet,f.orders,f.volume,f.win],...a.without.map(r=>['without '+r[0],...r.slice(1)])].map(r=>({n:r[0],v:r[1],t:info(r)})),{base:1,f:PF});bars(card('ag','Best and worst coins','Net in order sizes'),[...a.symbol.slice(0,6),...a.symbol.slice(-6)].map(r=>({n:r[0],v:r[2],t:info(r)})));pair('ag','Executed entries against random ones',a.control)}else $('agree').hidden=true;
+const TF={60:'Hour',30:'30 min',5:'5 min',1:'1 min'},RS={sl:'stop / trail',tp:'target',time:'hold time',open:'open'};let page=0;
+const list=()=>{const n=document.querySelector('#sw [aria-pressed=true]').textContent,q=$('q').value.trim().toUpperCase(),s=+$('fs').value,k=$('so').value;let r=D.positions.filter(p=>(n==='All books'||TF[p[0]]===n)&&(!q||p[1].includes(q))&&(!s||p[2]===s));if(k!=='t')r.sort((a,b)=>k==='b'?b[6]-a[6]:k==='w'?a[6]-b[6]:b[7]-a[7]);
+ const m=Math.max(1,Math.ceil(r.length/50));page=Math.max(0,Math.min(page,m-1));$('pi').textContent=`${num(r.length)} positions, page ${page+1} of ${m}`;$('tb').innerHTML='<table><thead><tr>'+['Coin','Book','Side','Entry','Exit','Price','Net %','Volume','Closed by','Exit rule','Indications'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead>'+r.slice(page*50,page*50+50).map(p=>'<tr>'+[p[1],TF[p[0]],p[2]>0?'long':'short',day(p[3]*60,1),p[4]?day(p[4]*60,1):'open',p[5],sg(p[6],2),num(p[7],p[7]%1?1:0),RS[p[8]],p[9]?'TP step '+p[9]:'trail '+p[10]+' %',p[11]>1?`${p[12]} +${p[11]-1}`:p[12]].map(x=>`<td>${E(x)}</td>`).join('')+'</tr>').join('')+'</table>'};
+for(const i of['q','fs','so'])$(i).addEventListener('input',()=>{page=0;list()});$('pv').onclick=()=>{page--;list()};$('nx').onclick=()=>{page++;list()};
+view('All books');list()}
+</script></body></html>
