@@ -1,6 +1,6 @@
 {
-  "name": "Stages 10/5 · 19 Sets",
-  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0), fixed target and stop, failed-drive TP 3 and rsi-trend TP 10 at twice the volume; December (unseen) PF 1.14, 54 % positive hours, 13 of 21 days",
+  "name": "Stages 10/5 · 32 Sets",
+  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0), fixed target and stop, failed-drive TP 3 and rsi-trend TP 10 at twice the volume; December (unseen) PF 1.14, 54 % positive hours, 13 of 21 days; 13 signal sources positive in October, November and December added (no unseen month left for those, 12 of them short)",
   "overlay": {
     "laneBook": {
       "enabled": true,

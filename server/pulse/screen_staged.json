@@ -16,4 +16,17 @@
  ["technical", "rsi-trend:9", 30, -1, 8, 1.5, -1, "off"],
  ["technical", "rsi-trend:9", 30, -1, 10, 1.5, -1, "bf65-40", {"weight": 2}],
  ["technical", "adx-fade:14", 30, 1, 10, 1.5, -1, "off"],
- ["micro", "failed-drive:4", 30, -1, 3, 5.0, -1, "only", {"weight": 2}]]
+ ["micro", "failed-drive:4", 30, -1, 3, 5.0, -1, "only", {"weight": 2}],
+ ["src", "trend-eff:medium", 30, -1, 21, 1.1364, -1, "off"],
+ ["src", "wick-reject:long", 15, -1, 21, 1.1364, -1, "off"],
+ ["src", "trend-reversal-pullback:long", 5, 1, 15, 1.0, -1, "off"],
+ ["src", "wick-reject:medium", 30, -1, 10, 2.2727, -1, "off"],
+ ["src", "narrow-range-break:short", 15, 1, 15, 1.5625, -1, "off"],
+ ["src", "trend-reversal-rsi:long", 15, -1, 15, 1.0, -1, "off"],
+ ["src", "trend-eff:medium", 30, 1, 10, 2.2727, -1, "off"],
+ ["src", "rsi-reversal:long", 15, -1, 8, 1.5, -1, "off"],
+ ["src", "bb-bounce:long", 15, 1, 10, 2.2727, 1, "off"],
+ ["src", "wick-reject:long", 30, -1, 15, 1.0, -1, "off"],
+ ["src", "bb-bounce:medium", 30, -1, 10, 1.0, -1, "off"],
+ ["src", "trend-reversal-confluence:medium", 5, 1, 21, 1.1364, -1, "off"],
+ ["src", "act-breakout:short", 15, 1, 10, 1.0, -1, "off"]]

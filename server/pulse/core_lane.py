@@ -40,7 +40,7 @@ def cache_tag() -> str:
     digest = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
     for name in sorted(os.listdir(here)):
-        if name.endswith(("_patterns.py", ".json")) and not name.startswith("overlay") or name in SIGNAL_CODE:
+        if name.endswith("_patterns.py") or name in SIGNAL_CODE:  # config lists do not change what a signal computes
             with open(os.path.join(here, name), "rb") as f:
                 digest.update(f.read())
     return digest.hexdigest()[:16]
