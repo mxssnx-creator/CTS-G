@@ -8,8 +8,8 @@
 
 The book (server/pulse/hour_book.py) says which orders open and how large. Everything else is computed here without its code: entry at the open of the first minute after the candle, the stop that stands during a
 candle is the one its predecessors made (live moves it after every completed candle), a fill at the stop or at the minute's open when it gaps through, the stop first when one minute touches both, the
-holding time, Block adds from the minute after their candle, one cost an order. The account is marked every minute, so the drawdown holds the open losses. `bookDiffers` counts orders whose result is over 0.05 % away
-from the book's own figure on whole candles.
+holding time, parts that leave early at their own price in the minute that touches it (the venue holds them as targets), Block and DCA adds from the minute after their candle, one cost an order. The account is marked every minute, so the drawdown holds the open losses. `bookDiffers` counts orders whose result is over 0.05 % away
+from the book's own figure on whole candles; with parts that leave early the book is the careful one: it gives a part nothing on the candle that stops the order.
 """
 from __future__ import annotations
 
@@ -94,6 +94,12 @@ class Minutes:
         return (start, e, b, self.o[b], "time") if b < len(self.o) else (start, e, len(self.o) - 1, self.c[-1], "open")
 
 
+    def reaches(self, a: int, b: int, side: int, price: float) -> int:
+        """The first minute of a..b (without b, where the order itself has left) that touches a resting target, -1 = none."""
+        hit = self.h[a:b] >= price if side > 0 else self.l[a:b] <= price
+        return a + int(np.argmax(hit)) if hit.any() else -1
+
+
 def figures(rows: list, curve: np.ndarray, a: int, b: int) -> dict:
     """rows: (exit minute, net x volume, orders) of what closed inside the minutes a..b; curve: the marked account."""
     rows = [r for r in rows if a <= r[0] < b]
@@ -176,9 +182,9 @@ def main() -> int:
         for name in groups:
             w = weigh.setdefault(name, {})
             w[symbol, side, a, e, b, x] = w.get((symbol, side, a, e, b, x), 0.0) + weight
-    rows = [(r.set_i, r.symbol, r.entry_hour, r.volume, r.raised, r.sizes, r.add, r.add_hour, r.net) for r in closed if r.volume and r.entry_hour >= first]
-    rows += [(i, s, r.entry_hour, r.volume, r.raised, tuple((0, at, 0.0, much) for _, at, much in r.sizes), r.add or None, r.add_hour, None) for i, s, r in opened if r.entry_hour >= first]
-    for i, symbol, entry, volume, raised, sizes, add, add_at, said in rows:
+    rows = [(r.set_i, r.symbol, r.entry_hour, r.volume, r.raised, r.sizes, r.add, r.add_hour, r.net, [x[1::2] for x in getattr(r, "dca", ())]) for r in closed if r.volume and r.entry_hour >= first]
+    rows += [(i, s, r.entry_hour, r.volume, r.raised, tuple((0, at, 0.0, much) for _, at, much in r.sizes), r.add or None, r.add_hour, None, [(at, much) for _, at, much in getattr(r, "downs", ())]) for i, s, r in opened if r.entry_hour >= first]
+    for i, symbol, entry, volume, raised, sizes, add, add_at, said, downs in rows:
         s = book.sets[i]
         key, got = walk(s, symbol, entry)
         if got is None:
@@ -188,20 +194,37 @@ def main() -> int:
         kind = hb.ALL_SIGNALS[s.signal][0]
         groups = ("all", hb.GROUPS[s.group], "long" if s.side > 0 else "short", f"{hb.GROUPS[s.group]} {s.range}".strip() + " type" if s.range else "plain type", f"source {kind}", f"symbol {symbol}", f"stop {s.stop:g}", *((f"step {s.step}",) if s.step else ()))
         main_ = groups[:2]
-        net = s.side * (x / e - 1) - cost
-        mark(main_, key, got, size * (1 + raised))
+        half = None if s.step or hasattr(book, "entire_of") and book.entire_of(i) else getattr(book, "half", None)
+        def legs(since, price, weight, gains, part):
+            """(exit minute, exit price, weight): each part rests at its gain from the minute after its entry and leaves there if the order is still open; what is left goes with the order."""
+            out, left = [], weight
+            for gain in gains:
+                goal = price * (1 + s.side * gain * s.stop / 100)
+                t = grid[symbol].reaches(since, b, s.side, goal)
+                if t >= 0:
+                    out.append((t, goal, weight * part))
+                    left -= weight * part
+            return [*out, (b, x, left)]
+        net = 0.0
+        for t, price, w in legs(a, e, 1.0, half[0], half[1]) if half else [(b, x, 1.0)]:
+            one = s.side * (price / e - 1) - cost
+            net += w * one
+            mark(main_, (symbol, s.side), (a, e, t, price, ""), size * (1 + raised) * w)
+            if t < b or reason != "open":                             # what left before the data ends is booked in its minute
+                note(groups, t, one * w * size * (1 + raised), volume if t == b else 0)
+                note(("no raises, no adds",), t, one * w * size, volume if t == b else 0)
         if reason != "open":
-            note(groups, b, net * size * (1 + raised), volume)
-            note(("no raises, no adds",), b, net * size, volume)
             differ += said is not None and abs(net - said) > 0.0005
             table.append((entry, symbol, s.id, a + begin, round(float(e), 10), b + begin, round(float(x), 10), reason, round(net, 6), size * (1 + raised), said))
-        for at, much in [(at, much) for _, at, _, much in sizes if much] + ([(add_at, book.block[1])] if add is not None and book.block[1] else []):
+        more = [(at, much, "Block adds") for _, at, _, much in sizes if much] + ([(add_at, book.block[1], "Block adds")] if add is not None and book.block[1] else []) + [(at, much, "DCA adds") for at, much in downs if much]
+        for at, much, what in more:
             m0 = (at + 1) * tf - begin
             if m0 < b:
                 price = grid[symbol].o[m0]
-                mark(main_, key, got, size * much, m0, price)
-                if reason != "open":
-                    note((*groups, "Block adds"), b, (s.side * (x / price - 1) - cost) * size * much, 0)
+                for t, out_, w in legs(m0, price, much, (half[2],), half[3]) if half and half[2] and what == "Block adds" else [(b, x, much)]:
+                    mark(main_, (symbol, s.side), (m0, price, t, out_, ""), size * w)
+                    if t < b or reason != "open":
+                        note((*groups, what), t, (s.side * (out_ / price - 1) - cost) * size * w, 0)
     for name, w in weigh.items():
         curve, done = np.zeros(end - begin), np.zeros(end - begin + 1)
         for (symbol, side, a, e, b, x), weight in w.items():
@@ -223,7 +246,7 @@ def main() -> int:
            "missingMinutes": sum(g.missing for g in grid.values()), "candlesUnlikeTheEngines": other, "stillOpen": sum(1 for r in rows if r[8] is None),
            "whole": told(0, end - begin), "blocks": [{"from": day(a), "to": day(b), **told(a, b)} for a, b in spans], "autoPf": book.report().get("autoPf")}
     print(f"{args.overlay} tf {tf}: {out['from']} - {out['to']}, {len(names)} coins, {len(book.sets)} Sets, {out['orders']} orders, {differ} over 0.05 % from the book, minutes missing {out['missingMinutes']}, candles unlike the engine's {other}")
-    for name in ("all", "no raises, no adds", "Block adds", *hb.GROUPS, "long", "short"):
+    for name in ("all", "no raises, no adds", "Block adds", "DCA adds", *hb.GROUPS, "long", "short"):
         if name in parts:
             print(f"  {name:20s}" + " | ".join(" ".join(str(x.get(name, {}).get(k, "-")) for k in ("orders", "pf", "net", "drawdown", "positiveHours", "positiveDays")) for x in (out["whole"], *out["blocks"])))
     if args.out:

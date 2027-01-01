@@ -35,7 +35,7 @@ FRESH_S = 600.0                  # an entry may still open this long after its h
 SETTLE_S = 2.0                   # the venue finishes the candle
 STATE_S = 900.0                  # the finished book is kept on disk this often: a start goes on from it instead of replaying days of candles for minutes
 GIVE_UP_S = 90.0                 # a symbol whose candle has not come by then misses the hour and is seeded again on the next one
-ID = re.compile(r"^hour:([LS]):(1h|\d+[ms]):d([0-9.]+)(?:t([0-9.]+)(?:r([0-9.]+)|k([0-9.]+)_([0-9.]+))?)?(?:h(\d+))?(b[0-9.]*)?:@(\d+)$")      # h: hours it may be held when the frame sets them, d: stop, t: a fixed target (none = the stop trails), r: it does not close there, its stop follows from there on at this distance, k: once so far ahead its stop stands at the second number, b: the Block add of the orders that opened at that hour (b1.5: of the Auto size 1.5)
+ID = re.compile(r"^hour:([LS]):(1h|\d+[ms]):d([0-9.]+)(?:t([0-9.]+)(?:r([0-9.]+)|k([0-9.]+)_([0-9.]+))?)?(?:h(\d+))?(?:p([0-9.]+))?(b-?[0-9.]*)?:@(\d+)$")      # h: hours it may be held when the frame sets them, d: stop, t: a fixed target (none = the stop trails), r: it does not close there, its stop follows from there on at this distance, k: once so far ahead its stop stands at the second number, b: the Block add of the orders that opened at that hour (b1.5: of the Auto size 1.5)
 
 
 class Bundle(NamedTuple):
@@ -60,20 +60,42 @@ class Id(NamedTuple):
     target: float                # percent, 0 = the stop trails
     add: bool
     move: Tuple[float, ...] = ()      # HourBook.move: (give,) or (from, at), percent
+    out: float = 0.0             # percent from its own price: the part of a trailing order, or of its add, that leaves there (`half`)
 
     @property
     def closes(self) -> bool:
         """It leaves at its target; else only its stop, or the time, closes it."""
-        return self.target > 0 and len(self.move) != 1
+        return self.out > 0 or self.target > 0 and len(self.move) != 1
 
 
-def bundle_id(side: int, stop: float, hour: int, add: Any = False, tf: int = 60, target: float = 0.0, hours: int = 0, move: Tuple[float, ...] = ()) -> str:
-    return f"hour:{'L' if side > 0 else 'S'}:{hb.label(tf)}:d{stop:g}{f't{target:g}' if target else ''}{f'r{move[0]:g}' if target and len(move) == 1 else f'k{move[0]:g}_{move[1]:g}' if target and move else ''}{f'h{hours}' if hours else ''}{'b' if add is True else f'b{add:g}' if add else ''}:@{hour}"
+def bundle_id(side: int, stop: float, hour: int, add: Any = False, tf: int = 60, target: float = 0.0, hours: int = 0, move: Tuple[float, ...] = (), out: float = 0.0) -> str:
+    return f"hour:{'L' if side > 0 else 'S'}:{hb.label(tf)}:d{stop:g}{f't{target:g}' if target else ''}{f'r{move[0]:g}' if target and len(move) == 1 else f'k{move[0]:g}_{move[1]:g}' if target and move else ''}{f'h{hours}' if hours else ''}{f'p{out:g}' if out else ''}{'b' if add is True else f'b{add:g}' if add else ''}:@{hour}"
+
+
+def portions(volumes: Sequence[float], lots: int, least: int) -> List[int]:
+    """An order of so many lots as its parts, the early ones first and what trails on last: together exactly the order. Each is rounded with what the ones before it left over, never on its own, and a part under the
+    smallest order of the venue (`least` lots) leaves with the next one; when nothing later can take it, with the largest. An order that is smaller than that altogether stays one part."""
+    whole, done, out, left = math.fsum(volumes), 0.0, [], lots
+    for k, v in enumerate(volumes):
+        done += v
+        upto = lots if k == len(volumes) - 1 else int(math.floor(lots * done / whole + 0.5)) if whole > 0 else 0
+        take = upto - (lots - left)
+        out.append(take if take >= least else 0)
+        left -= out[-1]
+    if left:                                                           # the last part is too small by itself
+        out[max(range(len(out)), key=lambda k: (out[k], volumes[k]))] += left
+    return out
 
 
 def is_add(set_id: Any) -> bool:
     got = parse(set_id)
     return bool(got and got.add)
+
+
+def add_size(set_id: Any) -> str:
+    """Which add it is, as its name says it ("b0.5", "b-0.25"); empty for an order."""
+    m = ID.match(str(set_id or ""))
+    return m.group(10) or "" if m else ""
 
 
 def is_hour(set_id: Any) -> bool:
@@ -95,7 +117,7 @@ def _parsed(name: str) -> Optional[Id]:                               # asked se
         return None
     stop, tf = float(m.group(3)), 60 if m.group(2) == "1h" else int(m.group(2)[:-1]) * (-1 if m.group(2)[-1] == "s" else 1)
     move = (float(m.group(5)),) if m.group(5) else (float(m.group(6)), float(m.group(7))) if m.group(6) else ()
-    return Id(1 if m.group(1) == "L" else -1, stop, int(m.group(8)) * 60 // tf if m.group(8) else hb.hold_of(stop, tf), int(m.group(10)), tf, float(m.group(4) or 0), bool(m.group(9)), move)
+    return Id(1 if m.group(1) == "L" else -1, stop, int(m.group(8)) * 60 // tf if m.group(8) else hb.hold_of(stop, tf), int(m.group(11)), tf, float(m.group(4) or 0), bool(m.group(10)), move, float(m.group(9) or 0))
 
 
 def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) -> Any:
@@ -105,7 +127,7 @@ def state_of(set_id: str, make: Callable[..., Any], sets: Tuple[str, ...] = ()) 
         return None
     side, stop, hold, hour, tf, target = got[:6]
     st = make(id=set_id, pack="hour", tf=hb.label(tf), sl_ratio=1.0, trail_key="", trail_arm=0.0, trail_give=0.0, price_sl_pct=stop)
-    st.side, st.kind, st.step, st.tp_pct, st.hold_bars, st.idx = side, "base", 0, (target if got.closes else 0) / 100 or hb.TARGET[side], hold * hb.seconds(tf) // 60, hour % 36 ** 4
+    st.side, st.kind, st.step, st.tp_pct, st.hold_bars, st.idx = side, "base", 0, got.out / 100 or (target if got.closes else 0) / 100 or hb.TARGET[side], hold * hb.seconds(tf) // 60, hour % 36 ** 4
     st.exec_ends = tuple(sets)
     return st
 
@@ -527,17 +549,31 @@ class HourLive:
         book = self.book
         groups: Dict[Tuple[Any, ...], List[str]] = {}
         sized: Dict[Tuple[Any, ...], List[float]] = {}
+        whole: Dict[Tuple[Any, ...], float] = {}                     # of it, what gives no part away early (`groups.<name>.direct`)
         for row in rows:
             s = book.sets[row.set_i]
             key = row.symbol, s.side, s.stop, s.target, row.entry_hour, book.move_of(row.set_i)
             groups.setdefault(key, []).extend([s.id] * (volume * row.volume))
             more = row.raised if row.raised and not add else 0.0      # Relate: the Set's own losses ask for more volume; the Block adds stay as they are
             sized.setdefault(key, []).append(volume * row.volume * (1 + more) * book.share_of(row.set_i))
+            if book.entire_of(row.set_i):
+                whole[key] = whole.get(key, 0.0) + sized[key][-1]
         if book.agree:                                               # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= book.agree * max(1, volume) and (not book.agree_lanes or book.agreed.get(key[:5]))}
             sized = {key: [1.0] for key in groups}
-        return [Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move]))
-                for (symbol, side, stop, target, hour, move), ids in sorted(groups.items())]
+        return [b for (symbol, side, stop, target, hour, move), ids in sorted(groups.items())
+                for b in self._halves(Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move])), target, move, add, whole.get((symbol, side, stop, target, hour, move), 0.0))]
+
+    def _halves(self, b: Bundle, target: float, move: Tuple[float, ...], size: Any = False, whole: float = 0.0) -> List[Bundle]:
+        """`half`: a trailing order, or its Block add, as positions with the same stop: each step's part leaves at its fixed gain, the last trails on, and
+        with it `whole`, the volume of orders that leave in one piece."""
+        book = self.book
+        if not book.half or target or book.agree or b.volume - whole <= 1e-9:
+            return [b]
+        steps, part = (((book.half[2],) if book.half[2] and size is not True and size > 0 else ()), book.half[3]) if size else book.half[:2]
+        early = part * (b.volume - whole)
+        return [b._replace(volume=b.volume - early * len(steps))] + [
+            b._replace(set_id=bundle_id(b.side, b.stop, b.hour, size, self.tf, target, book.own_hours(b.stop, target), move, round(at * b.stop, 4)), volume=early) for at in steps]
 
     def add_bundles(self) -> List[Bundle]:
         """The Block adds at the newest candle's close, as positions of their own beside the ones they follow."""
@@ -549,8 +585,8 @@ class HourLive:
             got = groups.setdefault((row.symbol, s.side, s.stop, s.target, row.entry_hour, book.move_of(row.set_i), size), [[], []])
             got[0] += [s.id] * row.volume
             got[1].append(much * row.volume * book.share_of(row.set_i))
-        return out + [Bundle(bundle_id(side, stop, hour, size, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour, self.tf, math.fsum(volume))
-                      for (symbol, side, stop, target, hour, move, size), (ids, volume) in sorted(groups.items())]
+        return out + [b for (symbol, side, stop, target, hour, move, size), (ids, volume) in sorted(groups.items())
+                      for b in self._halves(Bundle(bundle_id(side, stop, hour, size, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour, self.tf, math.fsum(volume)), target, move, size)]
 
     # ---- what the trader reads ------------------------------------------------------------------------------------------------------
     def candidates(self, now: float) -> List[Bundle]:
@@ -584,7 +620,16 @@ class HourLive:
         """The volumes of one order this position opens with: one for each of its orders, and what Relate adds."""
         frame = self.frame(set_id)
         b = frame.due.get((symbol, set_id))
-        return max(0.05 if b.at >= 0 or frame.book.tilt else 1.0, float(b.volume or len(b.sets))) if b else 1.0      # an Auto size may be made with a part of a volume
+        return max(0.05 if b.at >= 0 or frame.book.tilt or frame.book.half or frame.book.confirm else 1.0, float(b.volume or len(b.sets))) if b else 1.0      # an Auto size may be made with a part of a volume
+
+    def family(self, symbol: str, set_id: str) -> List[Tuple[str, float]]:
+        """`half`: the parts an order of the newest candle is made of and their volumes, the early ones first. Only itself when it has none."""
+        frame, me = self.frame(set_id), parse(set_id)
+        with frame._lock:
+            mine = [(parse(b.set_id), b) for (coin, _), b in frame.due.items() if coin == symbol] if me and frame.book.half else []
+        size = add_size(set_id)
+        rows = [(x.out, b.set_id, b.volume) for x, b in mine if x._replace(out=0.0) == me._replace(out=0.0) and add_size(b.set_id) == size]
+        return [(name, volume) for _, name, volume in sorted(rows, key=lambda x: (not x[0], x[0]))]
 
     def too_late(self, symbol: str, set_id: str, price: float) -> bool:
         """Whether the price already sits more than half the target worse than the close the replay entered at: the order waits, as long as its entry window lasts, instead of running after it."""
@@ -593,8 +638,12 @@ class HourLive:
         got = parse(set_id)
         with self._lock:
             bars = self.book.bars.get(symbol)
-            if got is None or got.add or not got.target or not bars or self.book.last.get(symbol) != got.hour:
+            if got is None or got.add or not (got.target or self.book.confirm) or not bars or self.book.last.get(symbol) != got.hour:
                 return False
+            if not got.target and any(self.book.direct_of(self.book.by_id[x]) for x in self.sets_of(symbol, set_id) if x in self.book.by_id):
+                return False
+            if not got.target:                                         # `confirm`: the farther the price had run from the close, the less such an entry brought
+                return got.side * (price / bars[3][-1] - 1) * 100 > max(self.book.confirm[1], 0.05) * got.stop
             return got.side * (price / bars[3][-1] - 1) * 100 > got.target / 2
 
     def stop(self, symbol: str, set_id: str, entry: float) -> Optional[Tuple[int, float]]:
@@ -642,7 +691,7 @@ class HourLive:
         got = parse(set_id)
         with self._lock:
             bars = self.book.bars.get(symbol)
-            if got is None or got.tf != self.tf or not got.add or not self.ready or not bars:
+            if got is None or got.tf != self.tf or not got.add or got.out or not self.ready or not bars:      # a part that leaves early does so from its own price
                 return None
             entry, reach = self._parent(bars, got.hour), (got.target if got.closes else 0) / 100 or self.book.target[got.side]
             return entry * (1 + got.side * reach) if entry and reach < 1e9 else None

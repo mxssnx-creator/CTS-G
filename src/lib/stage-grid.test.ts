@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SIGNAL_SOURCES } from "./config-model.ts";
-import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -176,6 +176,32 @@ test("The longest run of losses becomes one band for every Active and leaves wit
   assert.equal("runs" in withRelateRun(limited, undefined), false);
   const active = withRelateRun({ relations: ["set"], active: [2], most: 6 }, 6, 3);      // -Active: Sets that lost three to six in a row lately
   assert.deepEqual([active.runs, relateLeast(active), relateLeast({ relations: ["set"] }), withRelateRun(active, 9).runs, withRelateRun(active, 6, 8).runs], [[[3, 6]], 3, 0, [[3, 9]], [[6, 6]]]);
+});
+
+test("Entry confirmation, the part that leaves early, DCA and Block -Active are on only when they are there, and their defaults are what the engine reads", () => {
+  for (const raw of [undefined, null, true, false, [], { enabled: false }]) assert.equal(hourPartOn(raw), false);
+  assert.equal(hourPartOn({}), true);
+  assert.equal(hourPartOn(HOUR_DCA), true);
+  const engine = readFileSync(new URL("../../server/pulse/hour_book.py", import.meta.url), "utf8");
+  assert.ok(engine.includes(`real("to", ${HOUR_CONFIRM.to},`) && engine.includes(`<= 50 else ${HOUR_CONFIRM.within},`));
+  assert.ok(engine.includes(`DCA_SIZES = (${HOUR_DCA.sizes.join(", ")})`));
+  assert.ok(engine.includes(`else "${HOUR_ACTIVE.by}"`) && HOUR_ACTIVE.most <= 2 && HOUR_DCA.auto.ask === "strong");
+  for (const conn of ["bingx-x02", "bybit-x02"]) {
+    const sets = JSON.parse(readFileSync(new URL(`../../server/pulse/overlay-${conn}.json`, import.meta.url), "utf8")).hourSets;
+    assert.ok(hourPartOn(sets.confirm) && hourPartOn(sets.half) && hourPartOn(sets.dca) && hourPartOn(sets.block.active), conn);
+    assert.deepEqual([sets.confirm.within, sets.half.at, sets.half.add, sets.dca.times, sets.block.active.by], [HOUR_CONFIRM.within, HOUR_HALF.at, HOUR_HALF.add, HOUR_DCA.times, HOUR_ACTIVE.by], conn);
+  }
+});
+
+test("Block lanes and Relate: what the desk writes is what both demo overlays ship", () => {
+  assert.deepEqual([HOUR_LANES.counts?.length, HOUR_LANES.steps, HOUR_LANES.active], [12, 6, [0, 1, 2]]);
+  for (const conn of ["bingx-x02", "bybit-x02"]) {
+    const sets = JSON.parse(readFileSync(new URL(`../../server/pulse/overlay-${conn}.json`, import.meta.url), "utf8")).hourSets;
+    assert.deepEqual(sets.overall, HOUR_LANES, conn);
+    assert.deepEqual(sets.relate, HOUR_RELATE_BACK, conn);
+    const fast = sets.frames.find((x: { tf: unknown }) => x.tf === "10s");
+    assert.deepEqual(fast.overall, hourFrameStart("10s").overall, conn);
+  }
 });
 
 test("short, medium and long of a group: one type, three with shared coin windows, or nothing shared", () => {

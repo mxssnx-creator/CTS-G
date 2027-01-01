@@ -7,8 +7,55 @@
 - [x] Every position computed on 1-minute candles, before and after, four stretches of three weeks.
 - [x] Trailing without a TP cap: no order ever reached one.
 - [x] Our own stop that fires while it is replaced is no close by hand.
-- [-] Every day and almost every hour positive: 56 % of the days, 51 % of the hours.
+- [-] Every day and almost every hour positive: 63 % of the days, 67 % of the hours.
 - [-] Auto PF by symbol: no gain over source and type.
+
+# Losing days, block counts that judge themselves, partial orders, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/losing-days-20270101.md`. Page: `reports/losing_days_20270101.html`.
+
+- [x] Each block count decides itself whether it is worth raising: own number of samples (20 - 320), chosen anew after every 60. The same for Relate.
+- [x] Losing days: an order against the side most open orders are on opens with a quarter; Block lanes, Relate and DCA add only with that side.
+- [x] Block adds of longs on paper, those of shorts go on.
+- [x] Partial orders live: together exactly their order (one lot had opened as four). Every part, Block add and DCA add walked again without the engine: no difference.
+- [x] Main's Block steps and Signals merged.
+- [-] Axis as volume: lower PF and larger drawdowns again. It goes on being followed and reported.
+- [-] 2022 stays under PF 1. Every day positive: not reached by any setting.
+- [ ] About 90 older planted faults of the minute engine test nothing any more and need repair.
+- [ ] Demo run on x02: only on the owner's word.
+
+# Steadier hours, back to net positive, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/steady-hours-20270101.md`. Page: `reports/steady_hours_20270101.html`.
+
+**Block**
+- [x] Block counts 1 - 12, each a lane of its own per Set: blocks of N orders, up to six steps, every step more than the one before, the last volume stays until net positive.
+- [x] -Active: lanes that sit out the first one or two steps, beside the others, each judging itself.
+- [x] Volume of a step calculated from the open loss, the lane's usual processed orders and the stop (risk limit). In both engines and in the desk.
+- [x] Block adds from 0.5 stop distances, twice the volume, growing after lost adds.
+- [-] More than six steps, lanes over pooled relations: no better.
+
+**Relate, Axis, DCA**
+- [x] Relate raises for each Set on its own: last 100 samples, at most four losses in a row, back to net positive with what its own winners usually bring, limited by the stop.
+- [x] DCA at stage Real, half a volume, where its own results pay.
+- [x] Axis, Block, Relate and DCA read and touch only orders that passed every stage; no Base pool.
+- [-] Axis volume: still followed only, it lowered the PF.
+
+**Hours, days, configurations**
+- [x] More configurations: twelve indications back from paper, every TP step judged.
+- [x] Negative days looked at by type, side, stop and age: losses come from orders stopped within two days, in all types. Orders now wait for confirmation and give a fifth away at 0.5, 1 and 2 stop distances.
+- [x] Positive hours on 330 unseen coins 38 -> 69 %, days 36 -> 47 %.
+- [-] The raises on the unseen coins: about two points more positive hours and days, but PF 1.18 -> 1.04 and half the net. On by the owner's word; watch it on the demo.
+- [-] Every hour and every day positive: not reached by any setting.
+- [-] PF on the unseen coins 0.92 -> 1.04: about break even, no proven gain yet.
+
+**Checks**
+- [x] Every shipped setting takes effect: each of the 274 changed on its own, the engine's rules change each time.
+- [x] Live = replay; x01 bit-identical; second plain book agrees on 41,739 orders.
+- [x] Stages compared with `Stable-22`: the same engine as main, all lanes and Sets process, no limit on paths.
+
+**Open**
+- [ ] Demo run on x02: only on the owner's word.
 
 # Block steps systemwide, Signals over six years, 2027-01-01 (demo overlays only, nothing was started)
 

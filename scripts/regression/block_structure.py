@@ -509,6 +509,43 @@ def block_rounds_ship_the_procedure_measured_at_or_above_without():
     return all(same.values()) and len(same) == 9 and desk_ok and not off.enabled and not any(c.on for c in off.counts.values()), f"carried settings agree: {same}; desk {desk_ok}; absent key enabled {off.enabled}"
 
 
+def block_rounds_grow_step_by_step_until_net_positive():
+    """Owner 2027-01-01 ("block counts 1-12 .. 4, 4, 4 (3 steps) = 12 pos .. each to further increase vol related to previous .. and keep it at the last one until net positive", "up to 6 steps", "-Active means to skip the first N steps"):
+    with `grow` every block that leaves the lane behind is a step with that many times the volume before it; an entry gets the mean of the lanes that raise it. Against a plain walk; all twelve counts form blocks, named or not."""
+    import random
+    import block_rounds as rounds
+    rng, bad, seen = random.Random(21), [], [0, 0]
+    k = rounds.keys_of("A-USDT", 1, "general", "base", 5, "pos", "s1")
+    for counts, actives in (((4,), (0,)), ((12,), (0,)), ((3, 7), (0, 1)), ((1, 2, 12), (2, 0, 1))):
+        cfg = rounds.config_of({"enabled": True, "relations": ["step"], "maxMult": 32, "grow": 1.5, "counts": {str(n): {"on": n in counts, "ratio": 1.0, "step": True, "maxLevel": 6, "active": dict(zip(counts, actives)).get(n, 0)} for n in {*range(1, 7), *counts}}})
+        b = rounds.RoundsBook(cfg=cfg)
+        state = {n: [0, 0, [], 0.0] for n in counts}                       # steps behind, step, results of the block, net since
+        for i in range(400):
+            vols = {n: 1.5 ** min(s[1], max(0, s[0] - a)) - 1 if s[1] else 0.0 for (n, s), a in zip(state.items(), actives)}
+            asks = [v for v in vols.values() if v]
+            want = 1 + sum(asks) / len(asks) if asks else 1.0
+            got, _ = b.ask(k)
+            b.opened(f"p{i}", k, got)
+            net = -1.0 if i < 60 else rng.choice((-1.0, -0.5, 0.4, 1.2))
+            b.closed(f"p{i}", net)
+            if abs(got - want) > 1e-9:
+                bad.append((counts, i, got, want))
+            seen[0] += got > 1
+            seen[1] = max(seen[1], round(got, 2))
+            for n, s in state.items():
+                s[2].append((net, net * (1 + vols[n] / (len(asks) or 1))))
+                if len(s[2]) < n:
+                    continue
+                unit, weighed, s[2] = sum(x[0] for x in s[2]), sum(x[1] for x in s[2]), []
+                if not s[1]:
+                    s[0], s[1], s[3] = (1, 1, weighed) if unit < 0 else (0, 0, 0.0)
+                    continue
+                s[3] += weighed
+                s[0], s[1] = (0, 0) if s[3] > 1e-12 else (s[0] + 1, min(6, s[1] + 1))
+    every = set(rounds.config_of({"enabled": True, "counts": {"9": {"on": True, "ratio": 1}}}).counts) == set(range(1, 13))
+    return not bad and seen[0] > 300 and seen[1] == round(1.5 ** 6, 2) and every, f"{seen[0]} raised, at most x{seen[1]}, differ {bad[:2]}; all twelve counts form blocks {every}"
+
+
 def block_rounds_auto_judges_every_count_on_its_own_newest_results():
     """Owner 2026-11-15 ("auto eval for each block count and set by last n30 but minimal 15"): with auto on, each block count of each relation raises while the
     PF of its newest autoN raise results (level x net at volume 1 of every position that opened while one of its procedures stood raised; the same on paper for a
@@ -530,7 +567,7 @@ def block_rounds_auto_judges_every_count_on_its_own_newest_results():
         # the plain verdict, from the plain evidence
         add, opening = 0.0, []
         for rel in cfg.relations:
-            for n in rounds.COUNTS:
+            for n in cfg.counts:
                 key = (rel, k[rel], n)
                 h = history.setdefault(key, [])
                 e = evidence.setdefault(key, [])
@@ -598,4 +635,5 @@ CHECKS = [
     ("block_structure.block-rounds-hold-step-pause-and-stack-by-the-rule-on-overlapping-positions", block_rounds_hold_step_pause_and_stack_by_the_rule_on_overlapping_positions),
     ("block_structure.block-rounds-ship-the-procedure-measured-at-or-above-without", block_rounds_ship_the_procedure_measured_at_or_above_without),
     ("block_structure.block-rounds-auto-judges-every-count-on-its-own-newest-results", block_rounds_auto_judges_every_count_on_its_own_newest_results),
+    ("block_structure.block-rounds-grow-step-by-step-until-net-positive", block_rounds_grow_step_by_step_until_net_positive),
 ]
