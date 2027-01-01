@@ -26,7 +26,7 @@
       "guardPf": 1,
       "equityFloor": 5,
       "coordMinPf": 3.0,
-      "blockStep": 0.15,
+      "blockStep": 0.1,
       "stages": [
         [
           10,
@@ -38,7 +38,8 @@
         ]
       ],
       "relateOnce": true,
-      "volume": 2
+      "volume": 2,
+      "blockOverallStep": 0.1
     },
     "axisContEnabled": false,
     "coreMarginSlots": 0,

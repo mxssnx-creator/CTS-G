@@ -302,7 +302,7 @@ class LaneRunner:
             for r in rows:
                 use[r["set"]] = on
         cfg = self.cfg
-        step = cfg.block_ratio if self.block_step is None else self.block_step
+        step = 0.1 if self.block_step is None else self.block_step
         coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, step, cfg.block_max_mult, self.axis_volume,
                                      overall_ratio=step if self.overall_step is None else self.overall_step,
                                      sizes=self.coord_sizes, relate_once=self.relate_once)
