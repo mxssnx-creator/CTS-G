@@ -37,7 +37,8 @@
           1.0
         ]
       ],
-      "relateOnce": true
+      "relateOnce": true,
+      "volume": 2
     },
     "axisContEnabled": false
   }

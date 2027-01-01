@@ -59,6 +59,7 @@ class LaneRunner:
         self.guard_since = 0
         self.net_hours = 0.0  # longest net-gate window
         self.top_volume = screen_book.TOP_MULT
+        self.volume = 1.0
         self.last_n = 0  # longest last-N lane
         self.axis_volume = 1.0  # order size of a Set whose latest closes are strong
         self.coord_floor = COORD_MIN_PF
@@ -141,6 +142,7 @@ class LaneRunner:
         self.coord_sizes = sizes or coord_auto.SIZES
         self.relate_once = bool(cfg.get("relateOnce", True))  # one order per Set asks a loss run back
         self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
+        self.volume = max(0.5, min(5.0, float(cfg.get("volume") or 1.0)))  # every lane order, times the normal one
         self.cost = cost
 
     def _fetch(self, symbol: str) -> None:
@@ -272,12 +274,7 @@ class LaneRunner:
             self._block(due, per_book, history, int(time.time() * 1000))
             weights = {r["set"]: book["weight"] for book, rows in zip(self.books, per_book) if book.get("weight")
                        for r in rows}
-            for c in due:  # a Set's own volume factor, on top of Axis / Block / Relate
-                weight = weights.get(c.set.id[len(PREFIX):])
-                if weight:
-                    key = (c.symbol, c.set.id)
-                    mult, level = self.mult.get(key, (1.0, 0))
-                    self.mult[key] = (mult * weight, level)
+            self._scale(due, weights)
             for c in due:  # Top: a larger order on the performing screened Sets
                 if screen_book.is_top(c.set.id[len(PREFIX):]):
                     key = (c.symbol, c.set.id)
@@ -317,6 +314,16 @@ class LaneRunner:
             if on:
                 self.mult[(c.symbol, c.set.id)] = coord.multiplier(name, c.symbol, c.dir, on)
         self.stats["coord"] = coord.summary()
+
+    def _scale(self, due: List[ce.Candidate], weights: Dict[str, float]) -> None:
+        """The lane volume and a Set's own factor, on top of Axis / Block / Relate. Both count in units of the
+        normal order (never under the exchange minimum), so 2 always sends twice the quantity."""
+        for c in due:
+            factor = self.volume * weights.get(c.set.id[len(PREFIX):], 1.0)
+            if factor != 1.0:
+                key = (c.symbol, c.set.id)
+                mult, level = self.mult.get(key, (1.0, 0))
+                self.mult[key] = (mult * factor, level)
 
     def tick(self, now_ms: int) -> Optional[List[ce.Candidate]]:
         """None until a minute's work is finished; then its due entries, once."""
