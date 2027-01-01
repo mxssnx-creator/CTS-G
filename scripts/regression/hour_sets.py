@@ -2852,7 +2852,7 @@ def indications_run_every_range_as_sets_of_their_own():
                     now = _plain_state(kind, k, q, closes, at)
                     missing += bool(now) and now != _plain_state(kind, k, q, closes, at - 1)
     ranges = [len(hb.indications_of(x)) for x in (None, True, {"rsi": ["long"]}, {"ema-trend": ["short", "medium"], "none": True}, {"active": True})]
-    want = [0, hb.MICRO_FROM - len(hb.SIGNALS), 2, 2, 6]
+    want = [0, hb.MICRO_FROM - len(hb.SIGNALS) - 3 * (len(hb.FOUR) + 1), 2, 2, 6]      # true: all but the ones that need volumes of their own
     return wrong == 0 and missing == 0 and checked > 500 and len(fired) > 60 and ranges == want, f"{checked} entries of {len(fired)} indications and ranges, {wrong} differ, {missing} missing; switches {ranges}"
 
 
@@ -2904,7 +2904,7 @@ def the_trend_sources_start_the_same_way_in_c_and_in_python():
     start is a state the candle before did not have; a source that C does not make, and a list it cannot read, go the Python way."""
     import fastcore
     import signal_sources as ss
-    names = [(source, name) for source in hb.SOURCES for name in ss.RANGES]
+    names = [(source, name) for source in hb.SOURCES if source not in hb.FOUR for name in ss.RANGES]
     differ, hits, asked, plain = set(), {}, 0, True
     for seed, size in ((5, 1000), (11, 760)):
         for symbol, rows in _history(seed, size, 3).items():
@@ -2965,9 +2965,10 @@ def the_shipped_signals_follow_coins_that_trend():
         weak = all([(x[5] if len(x) > 5 else "set") in ("set", "side", "all", "signal+side") and x[1] == 1 for x in p if x[2]] == [True] for p in lanes)
         sets = [s for s in book.sets if s.group == 2]
         kinds = {(hb.ALL_SIGNALS[s.signal][0], s.range) for s in sets}
-        whole = all((x, r) in kinds for x in ss.NATIVE if x not in ("wick-reject", "narrow-range-break") for r in ss.RANGES)
+        whole = all((x, r) in kinds for x in ss.NATIVE if x not in hb.REVERSALS and x != "narrow-range-break" for r in ss.RANGES)
         shared = {book._pool[i] for i, s in enumerate(book.sets) if s.group == 2} == {2} and len({book.part[i] for i, s in enumerate(book.sets) if s.group == 2}) == 3
-        quiet = {s.stop for s, paper in zip(book.sets, book.paper) if s.group == 2 and paper} == {3.0} and not any(paper for s, paper in zip(book.sets, book.paper) if s.group == 2 and s.stop > 3)
+        off = set(cfg["paperOnly"])
+        quiet = all(paper == (s.stop == 3.0 or s.pack in off) for s, paper in zip(book.sets, book.paper) if s.group == 2) and off <= {s.pack for s in book.sets}
         good = good and strong and weak and whole and shared and quiet and len(mine) == 12 and not pooled & set(mine)
         said.append(f"{name}: {len(mine)} paths, strong {strong}, weak {weak}, {len(kinds)} source ranges {whole}, shared {shared}, 3 % on paper {quiet}")
     history = _history(9, 1500, 8)
@@ -3026,8 +3027,8 @@ def the_pretest_keeps_losing_indications_on_paper():
 
 
 def the_auto_minimum_pf_is_learned_by_every_group_alone():
-    """`autoPf` against a plain reading with exact fractions: for every order that passes all stages each relation reads the PF of its own last n results, looks up what followed such readings before
-    (its own ones and a share of its group's), and the order opens when enough of them agree. Refused orders stay on paper and teach on; another group's orders, and every result, stay the same."""
+    """`autoPf` against a plain reading: for every order that passes all stages each relation reads the PF of its own last n results and looks up what followed such readings before. What it learned holds
+    only when both halves of that past have the samples, earned and beat the default; else the default holds. Refused orders stay on paper and teach on; another group's orders, and every result, stay."""
     from fractions import Fraction as F
     history = _history(8, 2600, 9)
     base = {"enabled": True, "volumes": [3], "stops": [2, 4], "indications": {"move": True, "ema-trend": ["short", "medium"]},
@@ -3035,79 +3036,106 @@ def the_auto_minimum_pf_is_learned_by_every_group_alone():
     _, opened0, closed0 = _runs(base, history)
     before = {(o.set_i, o.symbol, o.entry_hour): o.volume for o in opened0}
     notes, ok = [], True
-    for asks in ("range", "least"):
-        rule = {"last": 6, "by": ["source", "type", "source+type"], "need": 2, "ask": asks, "memory": 50, "prior": 20, "within": 0.05}
+    for asks, default, samples in (("range", 0.0, 8), ("least", 0.6, 8), ("range", 0.0, 1000), ("range", 1.2, 1000)):
+        rule = {"last": 6, "by": ["source", "type", "source+type"], "need": 2, "ask": asks, "memory": 60, "samples": samples, "better": 0.05, "default": default}
         book, opened, closed = _runs({**base, "groups": {"indications": {"autoPf": rule}}}, history)
-        ends = {(r.set_i, r.symbol, r.entry_hour): (r.exit_hour, r.net) for r in closed}
-        rows, kept, whole = {}, {}, {}
-        def pf(k, x):
-            return F(x[0], 1) >= F(hb.FLOORS[k]) * x[1]
-        waiting, bad, refused, traded, capped = [], 0, 0, 0, 0
-        cached = {}
+        ends = {(r.set_i, r.symbol, r.entry_hour): (r.exit_hour, n, r.net) for n, r in enumerate(closed)}
+        rows, kept, waiting, bad, refused, traded, learned, capped = {}, {}, [], 0, 0, 0, 0, 0
+        def choice(past):
+            past = past[-60:]
+            half = len(past) // 2
+            best, at_default = None, None
+            for a in range(8):
+                for b in range(1, 9):
+                    if a >= b or not (b == 8 or asks == "range" and a == 0):
+                        continue
+                    marks = []
+                    for part in (past[:half], past[half:]):
+                        nets = [net for k, net in part if a <= k < b]
+                        gain, loss = sum(x for x in nets if x > 0), -sum(x for x in nets if x < 0)
+                        pf = min(5.0, gain / loss) if loss else 5.0 if gain else 0.0
+                        marks.append((pf - 1) * len(nets) / (len(nets) + samples) if len(nets) >= samples else 0.0)
+                    score = max(0.0, min(marks))
+                    if b == 8 and a == min(k for k in range(8) if hb.FLOORS[k] >= default):
+                        at_default = score
+                    if best is None or (score, b - a, -a) > best[0]:
+                        best = (score, b - a, -a), (a, b)
+            return best[1] if len(past) >= 2 * samples and best[0][0] > at_default * 1.05 + 1e-12 else None
         for o in opened:
             s, was = book.sets[o.set_i], before[o.set_i, o.symbol, o.entry_hour]
-            for w in sorted([w for w in waiting if w[0] < o.entry_hour], key=lambda w: w[:2]):
+            for w in sorted(w for w in waiting if w[0] < o.entry_hour):
                 waiting.remove(w)
                 _, _, net, keys, reads = w
-                x = int(net * hb.SCALE)
-                for name, key, k in zip(rule["by"], keys, reads):
-                    if k >= 0:
-                        kept.setdefault((name, key), []).append((k, x))
-                        whole.setdefault(name, []).append((k, x))
-                        cached.pop((name, key), None)
-                    rows.setdefault((name, key), []).append(x)
-            if s.group != 1:
+                for key, pf in zip(keys, reads):
+                    if pf >= 0:
+                        kept.setdefault(key, []).append((max(k for k in range(8) if pf >= hb.FLOORS[k]), net))
+                    rows.setdefault(key, []).append(int(net * hb.SCALE))
+            if s.group != 1 or not was:
                 bad += o.volume != was
                 continue
-            if not was:
-                bad += o.volume != 0
-                continue
-            source = hb.ALL_SIGNALS[s.signal][0]
-            keys, reads, says = [(source, s.side), (s.range, s.side), (s.signal, s.side)], [], 0
-            for name, key in zip(rule["by"], keys):
-                last = rows.get((name, key), [])[-6:]
-                sums = (sum(x for x in last if x > 0), -sum(x for x in last if x < 0))
-                k = max(j for j in range(8) if pf(j, sums)) if len(last) == 6 else -1
-                reads.append(k)
-                if k < 0:
-                    says += 1
-                    continue
-                if (name, key) not in cached:
-                    own, of = kept.get((name, key), [])[-50:], whole.get(name, [])[-2500:]
-                    share = 20 / max(1, len(of))
-                    table = [[(sum(abs(x) for j, x in own if j == b and (x < 0) == lost) + sum(abs(x) for j, x in of if j == b and (x < 0) == lost) * share) / 2 ** 110 for lost in (False, True)] for b in range(8)]
-                    total = sum(map(sum, table))
-                    def worth(a, b, share=0.25 if asks == "range" else 0.1):
-                        gain, loss = sum(x[0] for x in table[a:b]), sum(x[1] for x in table[a:b])
-                        return gain / max(loss, 1e-9) if gain + loss > share * total else 0.0
-                    if asks == "least":
-                        top = max(worth(a, 8) for a in range(8))
-                        pick = (next(a for a in range(8) if worth(a, 8) >= top * 0.95), 8)
-                    else:
-                        best, pick = 0.0, (0, 8)
-                        for a in range(8):
-                            for span in ((a, 8), (0, a + 1)):
-                                if worth(*span) > best * 1.05:
-                                    best, pick = worth(*span), span
-                    cached[name, key] = pick
-                lo, hi = cached[name, key]
-                says += lo <= k < hi
-                capped += hi < 8
+            source, reads, says = hb.ALL_SIGNALS[s.signal][0], [], 0
+            keys = [("source", source, s.side), ("type", s.range, s.side), ("source+type", s.signal, s.side)]
+            for key in keys:
+                last = rows.get(key, [])[-6:]
+                gain, loss = sum(x for x in last if x > 0), -sum(x for x in last if x < 0)
+                pf = -1.0 if len(last) < 6 else float(F(gain, loss)) if loss else 99.0 if gain else 0.0
+                reads.append(pf)
+                got = choice(kept.get(key, [])) if pf >= 0 else None
+                learned += got is not None
+                capped += got is not None and got[1] < 8
+                says += pf < 0 or (pf >= default if got is None else got[0] <= max(k for k in range(8) if pf >= hb.FLOORS[k]) < got[1])
             lets = says >= 2
             bad += o.volume != (was if lets else 0) or o.asked != tuple(reads)
             refused += not lets
             traded += lets
             end = ends.get((o.set_i, o.symbol, o.entry_hour))
             if end:
-                waiting.append((end[0], closed.index(next(r for r in closed if (r.set_i, r.symbol, r.entry_hour) == (o.set_i, o.symbol, o.entry_hour))), end[1], keys, reads))
+                waiting.append((*end, keys, reads))
         same = [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed] == [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed0]
         said = book.report()["autoPf"]
         counted = sum(x["orders"] + x["paper"] for x in said) == sum(1 for o in opened if o.asked and (o.set_i, o.symbol, o.entry_hour) in ends)
-        ok = ok and not bad and refused > 30 and traded > 30 and same and counted and (capped > 30) == (asks == "range")
-        notes.append(f"{asks}: {bad} differ, {refused} refused, {traded} opened, results the same {same}, counted {counted}")
+        few = samples == 1000
+        ok = ok and not bad and traded > 30 and same and counted and (learned > 30) == (not few) and (capped > 10) == (asks == "range" and not few) and (refused > 20) == (not few or default > 0)
+        notes.append(f"{asks} from {default} with {samples} samples: {bad} differ, {learned} learned, {refused} refused, {traded} opened, same {same}, counted {counted}")
     off = [hb.floor_of(x) for x in (None, 3, {"enabled": False}, {"by": ["none"]}, {"by": []})]
-    wild = hb.floor_of({"last": True, "need": 99, "within": 9, "memory": 1, "prior": 0, "by": ["symbol", "symbol", 3]})
-    return ok and set(off) == {None} and wild == (("symbol",), 12, 1, True, 400, 60, 0.05) and hb.floor_of({}) == (("source", "type", "source+type"), 12, 2, True, 400, 60, 0.05), "; ".join(notes)
+    wild = hb.floor_of({"last": True, "need": 99, "better": 9, "memory": 1, "samples": 0, "default": -1, "by": ["symbol", "symbol", 3]})
+    usual = (12, 2, True, 400, 20, 0.05, 0.0)
+    return ok and set(off) == {None} and wild == (("symbol",), 12, 1, *usual[2:]) and hb.floor_of({}) == (("source", "type", "source+type"), *usual), "; ".join(notes)
+
+
+def reversal_sources_run_without_turnover_and_on_four_candles():
+    """A group with `volumes` of its own: its Sets exist once per such multiple, the Sets and orders of all other groups stay. 0 asks for no turnover. The -x4 sources start exactly where the plain source starts on
+    bars of four candles that end on this candle, asked anew on every candle."""
+    import signal_sources as ss
+    history = _history(6, 2600, 7)
+    gone = list(history)[0]
+    history = {**history, gone: [r for r in history[gone] if r[0] % 97]}                                       # a coin with holes
+    plain = {"enabled": True, "volumes": [3, 5], "stops": [3, 5], "indications": {"move": True, "rsi-reversal": ["medium"]}}
+    base = {**plain, "indications": {**plain["indications"], "range-sweep": ["short"], "wick-reject-x4": ["medium"], "range-sweep-x4": ["short"], "rsi-reversal-x4": ["short"]}, "groups": {"reversal": {"volumes": [0], "stops": [3], "lanes": [[{"n": 0}]]}}}
+    book0, opened0, _ = _runs(plain, history)
+    book, opened, _ = _runs(base, history)
+    key = lambda b, o: (b.sets[o.set_i].id, o.symbol, o.entry_hour, o.volume)
+    others = sorted(key(book, o) for o in opened if book.sets[o.set_i].group != 3) == sorted(key(book0, o) for o in opened0 if book0.sets[o.set_i].group != 3)
+    volumes = {s.volume for s in book.sets if s.group == 3} == {0.0} and {s.volume for s in book.sets if s.group != 3} == {3.0, 5.0}
+    traded = {book.sets[o.set_i].stop for o in opened if o.volume and book.sets[o.set_i].group == 3} == {3.0}
+    want, got = set(), {(book.sets[o.set_i].pack, book.sets[o.set_i].side, o.symbol, o.entry_hour) for o in opened if "-x4-" in book.sets[o.set_i].pack and book.sets[o.set_i].stop == 3.0}
+    for symbol, rows in history.items():
+        for n in range(book.warmup, len(rows)):
+            back = [rows[max(0, n + 1 - book.keep):n + 1][::-1][k:k + 4][::-1] for k in range(0, min(n + 1, 4 * 130), 4)]
+            bars = [(x[0][1], max(y[2] for y in x), min(y[3] for y in x), x[-1][4], sum(y[4] * y[5] for y in x)) for x in back if len(x) == 4][::-1]
+            o, h, l, c, t = ([x[k] for x in bars] for k in range(5))
+            for source, name in (("wick-reject", "medium"), ("range-sweep", "short"), ("rsi-reversal", "short")):
+                d = ss.starts([(source, name)], o, h, l, c, t)[0]
+                if d:
+                    want.add((f"hour-{source}-x4-{name}", d, symbol, rows[n][0]))
+    seen = {(p, d, s, h) for p, d, s, h in want if (p, d, s, h) in got}
+    busy = want - got                                                     # the Set still held an order of that coin
+    held = {}
+    for o in opened:
+        held.setdefault((book.sets[o.set_i].pack, book.sets[o.set_i].side, o.symbol), []).append(o)
+    explained = all(any(x.entry_hour < h for x in held.get((p, d, s), ())) for p, d, s, h in busy)
+    ok = others and volumes and traded and got <= want and len(seen) > 60 and explained
+    return ok, f"other groups the same {others}, volumes {volumes}, stops {traded}, {len(got)} x4 starts, {len(got - want)} not in the plain reading, {len(busy)} while one was open"
 
 
 def ranges_paper_sets_and_carrying_on():
@@ -3414,6 +3442,7 @@ CHECKS = [
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.orders-of-one-candle-open-together", orders_of_one_candle_open_together),
     ("hour-sets.a-group-asks-for-the-account-once", a_group_asks_for_the_account_once),
+    ("hour-sets.reversal-sources-run-without-turnover-and-on-four-candles", reversal_sources_run_without_turnover_and_on_four_candles),
     ("hour-sets.the-auto-minimum-pf-is-learned-by-every-group-alone", the_auto_minimum_pf_is_learned_by_every_group_alone),
     ("hour-sets.our-own-stop-that-beats-the-close-is-no-close-by-hand", our_own_stop_that_beats_the_close_is_no_close_by_hand),
     ("hour-sets.a-fired-stop-nobody-was-charged-with-is-no-close-by-hand", a_fired_stop_nobody_was_charged_with_is_no_close_by_hand),

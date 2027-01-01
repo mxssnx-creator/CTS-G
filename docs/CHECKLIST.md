@@ -1,3 +1,15 @@
+# Reversal sources, Auto PF with proof, 90 days on 1-minute candles, 2027-01-01 (demo overlays)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: `docs/verification/reversal-minutes-20270101.md`. Page: `reports/reversal_minutes_20270101.html`.
+
+- [x] Auto minimum PF per source, type and source x type by the last 12 results; with too few samples or no proven gain the default holds, in every book.
+- [x] 30 new candidate sources tested, one of them (range-sweep) and seven known reversal sources on; twelve trend sources on paper.
+- [x] Every position computed on 1-minute candles, before and after, four stretches of three weeks.
+- [x] Trailing without a TP cap: no order ever reached one.
+- [x] Our own stop that fires while it is replaced is no close by hand.
+- [-] Every day and almost every hour positive: 56 % of the days, 51 % of the hours.
+- [-] Auto PF by symbol: no gain over source and type.
+
 # Block steps systemwide, Signals over six years, 2027-01-01 (demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Records: `docs/verification/block-steps-20270101.md`, `docs/verification/signals-six-years-20270101.md`. Page: `reports/signals_block_steps_20270101.html`.

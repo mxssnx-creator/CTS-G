@@ -198,7 +198,7 @@ test("Block -Overall: steps are read as the server reads them", () => {
 });
 
 test("the Auto minimum PF reads as the engine does", () => {
-  assert.deepEqual(hourFloorOf({ autoPf: {} }), { last: 12, by: ["source", "type", "source+type"], need: 2, ask: "range" });
-  assert.deepEqual(hourFloorOf({ autoPf: { last: 20, by: ["symbol", "symbol", "x"], need: 9, ask: "least" } }), { last: 20, by: ["symbol"], need: 1, ask: "least" });
+  assert.deepEqual(hourFloorOf({ autoPf: {} }), { last: 12, by: ["source", "type", "source+type"], need: 2, ask: "range", samples: 20, default: 0 });
+  assert.deepEqual(hourFloorOf({ autoPf: { last: 20, by: ["symbol", "symbol", "x"], need: 9, ask: "least", samples: 30, default: 1.1 } }), { last: 20, by: ["symbol"], need: 1, ask: "least", samples: 30, default: 1.1 });
   for (const autoPf of [undefined, null, { enabled: false }, { by: ["none"] }]) assert.equal(hourFloorOf({ autoPf }).last, 0);
 });

@@ -244,7 +244,7 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
           {report.autoPf?.map((row) => (
             <p key={row.group} className="text-xs" data-testid="hour-auto-pf">
               Auto minimum PF, {row.group}: last {row.last} by {row.by.join(", ")}, {row.need} must agree · opened {count.format(row.orders)}, PF {row.pf.toFixed(2)} · kept on paper {count.format(row.paper)}, PF {row.pfPaper.toFixed(2)}
-              <span className="text-muted"> · learned: {Object.entries(row.chosen).map(([name, x]) => `${name} ${x.least.map((n, k) => (n ? `${n} from ${row.floors[k]}` : "")).filter(Boolean).join(", ") || "nothing yet"}${x.capped ? ` (${x.capped} up to a highest PF)` : ""}`).join(" · ")}</span>
+              <span className="text-muted"> · learned: {Object.entries(row.chosen).map(([name, x]) => `${name} ${x.least.map((n, k) => (n ? `${n} from ${row.floors[k]}` : "")).filter(Boolean).join(", ") || "nothing proven"}${x.default ? `, ${x.default} on the default` : ""}${x.capped ? ` (${x.capped} up to a highest PF)` : ""}`).join(" · ")}</span>
             </p>
           ))}
           {report.block && (
@@ -643,6 +643,10 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                   </label>
                 ))}
                 {floor.last > 0 && <NumberField label="How many must agree" value={floor.need} min={1} max={floor.by.length} onChange={(need) => set({ ...group, autoPf: { ...floor, need: Math.round(need) } })} />}
+                {floor.last > 0 && <NumberField label="Results each half needs, else the default" value={floor.samples} min={3} max={1000} onChange={(samples) => set({ ...group, autoPf: { ...floor, samples: Math.round(samples) } })} />}
+                {floor.last > 0 && <NumberField label="Default minimum PF (0 = every order)" value={floor.default} min={0} max={10} step={0.05} onChange={(value) => set({ ...group, autoPf: { ...floor, default: value } })} />}
+                <ListField label="Turnover, times the mean, of its own (0 = any candle, empty = as above)" value={Array.isArray(group.volumes) ? group.volumes as number[] : []} lo={0} hi={1000} onChange={(volumes) => set({ ...group, volumes: volumes.length ? volumes : undefined })} />
+                <NumberField label="What one volume of it is worth" value={typeof group.size === "number" ? group.size : 1} min={0.05} max={5} step={0.05} onChange={(size) => set({ ...group, size: size === 1 ? undefined : size })} />
                 {floor.last > 0 && <PickField label="It learns" value={floor.ask} options={[["range", "a lowest or a highest PF"], ["least", "a lowest PF only"]]} onChange={(ask) => set({ ...group, autoPf: { ...floor, ask } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
                 {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (

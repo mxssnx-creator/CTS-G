@@ -2,6 +2,13 @@
 
 ## Standing owner rules (newest first)
 
+- **2027-01-01 (newest), owner: "Do not do tests and trade sims anymore over years and raw .. max 3 months and usual over 3 weeks and with 30 symbols .. more exact computings and 1min timeframes", "Auto PF nicht benutzen wenn nicht effektiv oder zu wenige samples, defaults fallback nutzen", "add new Signal sources, remove non performing .. trailings with no TP caps".**
+  Record: `docs/verification/reversal-minutes-20270101.md`, page `reports/reversal_minutes_20270101.html`. Demo overlays only; x02 runs them.
+  **Rule for every test:** three weeks as a rule, three months at most, 30 coins (chosen by the turnover BEFORE the window), 1-minute candles: `scripts/minute_sim.py` computes every position again without the book's code. Choose on the older weeks, read the newest three once. No yearly runs any more.
+  **Auto PF, systemwide:** it holds only with enough samples and when it beat the default, else the default holds: `groups.<name>.autoPf` (last 12 per source, type, source+type), `minPfStepAutoProof` 20, `auto_set_pf.fit` (two folds, had it already).
+  **Reversal sources** without a turnover rule (`groups.reversal.volumes` [0]), four of them on rolling bars of four candles (`-x4`), `size` 5; trend groups `size` 0.25; twelve trend sources on paper.
+  90 days: PF 0.974 -> 1.194, every 21-day stretch over 1, net per drawdown -0.04 -> 1.66, positive days 35.2 -> 55.6 %, hours 40.3 -> 51.0 %. **Every day or hour positive is not reached, do not promise it.** One falling quarter, and the newest weeks are seen now.
+  **Not again:** 4-hour bars cut by the clock (PF 0.77 - 1.92 by the hour of the cut); judging a source in one market direction (random shorts read PF 6.8); excess over random entries of the surrounding days (knows the future).
 - **2027-01-01 (latest, newest), owner: "Block steps means that block counts 1-12 step 1 .. like block count 4.. 4,4,4(3 steps) = 12pos .. keep volume increased as at last one .. until net positive .. systemwide", "Coordinate Signals sources and types Short,Medium,Long .. more symbols .. find new good performing Sources".**
   Records: `docs/verification/block-steps-20270101.md`, `docs/verification/signals-six-years-20270101.md`, page `reports/signals_block_steps_20270101.html`. Demo overlays only, nothing was started, real-money overlays unchanged.
   **Block step rule, all books:** counts 1 - 12, each a lane of its own. After a first losing block EVERY further block runs one step higher until the lane is net positive (over zero), the last step is held. Volumes are steps of the ORIGINAL volume. `steps` 3 = 1, 1 + ratio, 1 + 2 x ratio (`levels` / `maxLevel` = steps - 1).

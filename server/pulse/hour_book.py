@@ -20,10 +20,11 @@ Sets turnover multiples of their own (absent = `volumes`), `stopModes` their own
 Pre-test (`pretest`, owner 2026-12-25: "alle nicht performende indications löschen ... über 10 Tage vortesten"). An indication (with its range and direction) whose paper orders of the last
 `days` days are under `atLeast` opens nothing; the verdict is made anew every day, so one that recovers is back by itself. Its paper orders go on and every window still reads them.
 
-Auto minimum PF (`groups.<name>.autoPf`, owner 2027-01-01: "auto calc min PF for each coordinations and Source, Symbol, Type and eval by last N 12"). {"last": 12, "by": ["source", "type", "source+type"],
-"need": 2, "ask": "range"}: each relation of an order (`FLOOR_KEYS`) reads the PF of its own last `last` results that passed every stage, and learns from what followed earlier such readings which of them
-paid: "least" the lowest minimum PF whose orders came within `within` of the best, "range" that or a highest PF, whichever paid more. `need` of the relations must agree, or the order goes on on paper and
-teaches on. A relation's own results are weighed with `prior` orders of its whole group, the newest `memory` count. Without `last` results it agrees. Nothing is pooled over groups.
+Auto minimum PF (`groups.<name>.autoPf`, owner 2027-01-01: "auto calc min PF for each coordinations and Source, Symbol, Type and eval by last N 12", "Auto PF nicht benutzen wenn nicht effektiv oder zu wenige
+samples, defaults fallback nutzen"). {"last": 12, "by": ["source", "type", "source+type"], "need": 2, "ask": "range", "default": 0}: each relation of an order (`FLOOR_KEYS`) reads the PF of its own last `last`
+results that passed every stage, and learns from what followed earlier such readings which of them paid: "least" a lowest minimum PF, "range" that or a highest PF. What it learned holds only when both halves of its newest
+`memory` results have `samples` of them, earned, and beat the default by `better`; else the default holds (`default`: a minimum PF, 0 = every order). `need` of the relations must agree, or the order goes on on paper
+and teaches on. Nothing is pooled: every relation's group stands alone.
 
 Ranges (owner 2026-12-25: "Short, Medium, Long coordinations in indications und strategies"). `groups.<name>.ranges` {"short": {...}, "medium": {...}, "long": {...}} gives the short, medium and long
 configurations of a group windows of their own, never pooled with another range, and, where set, their own `lanes` / `paths`, `stops` and `pretest`; what a range leaves out it takes from its group.
@@ -104,7 +105,8 @@ INDICATIONS: Tuple[Tuple[str, int, float], ...] = (                             
     *(("rsi", k, 70.0) for ks in RANGES.values() for k in ks),
     *(("turn", k, 0.0) for ks in RANGES.values() for k in ks),
 )
-SOURCES = tuple(x for x in signal_sources.SOURCES if not x.startswith("qh-"))      # the Signal sources (qh-: only on quarter hours of shorter candles)
+FOUR = tuple(x + "-x4" for x in ("rsi-reversal", "trend-reversal-reclaim", "trend-reversal-structure", "wick-reject", "range-sweep"))      # the same rule on bars of four candles that end on EVERY candle (on the hour: rolling 4-hour bars). Cut by the clock, the same rule read PF 0.77 to 1.99 depending on the hour of the cut
+SOURCES = tuple(x for x in signal_sources.SOURCES if not x.startswith("qh-")) + FOUR      # the Signal sources (qh-: only on quarter hours of shorter candles)
 MICRO: Tuple[Tuple[str, int, float], ...] = (("engulf", 2, 0.0), ("inside", 3, 0.0), ("run", 5, 0.0), ("pin", 15, 0.0), ("pin", 60, 0.0), ("burst", 15, 4.0), ("burst", 60, 4.0), ("sweep", 15, 0.0), ("sweep", 60, 0.0),
     ("rsi", 3, 20.0), ("rsi", 7, 20.0), ("rsi", 7, 30.0), ("rsi", 14, 20.0), ("psar", 1, 20.0), ("psar", 5, 20.0), ("adx", 5, 40.0), ("adx", 14, 30.0))      # `micro`
 FLASH: Tuple[Tuple[str, int, float], ...] = (("flash", 18, 4.0), ("flash", 48, 5.0))      # `flash`, 10-second candles only: candles the move took, the coin's own move in percent
@@ -143,7 +145,7 @@ SCOPES = ("set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "sign
 SCOPE_KEYS = {"symbol": lambda s, symbol: symbol, "symbol+side": lambda s, symbol: (symbol, s.side), "symbol+stop+side": lambda s, symbol: (symbol, s.stop, s.side),
               "stop+side": lambda s, symbol: (s.stop, s.side), "signal+side": lambda s, symbol: (s.signal, s.side), "side": lambda s, symbol: s.side, "all": lambda s, symbol: 0,
               "step+side": lambda s, symbol: (s.step, s.fade, s.side), "exit+side": lambda s, symbol: (s.step, s.stop, s.fade, s.side), "signal+stop+side": lambda s, symbol: (s.signal, s.stop, s.side)}
-REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
+REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x in ("wick-reject", "range-sweep")) + FOUR
 GROUPS = ("shock", "indications", "signals", "reversal", "steps", "micro", "climax", "flash", "slow", "far", "again", "rush")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
 CARRY = (0, 1.0, False)          # the lane 0/0/0: no window, every Set and order of the stage goes on
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
@@ -213,7 +215,7 @@ class Order:
         self.blocks: Tuple[int, ...] = ()                             # Block -Overall: the level of every procedure at the entry
         self.add = 0.0                                                # the price of its Block add, 0 = none yet
         self.sizes: List[Tuple[float, int, float]] = []               # Auto block sizes reached so far, smallest first: price, candle, the volume it was made with (0 = followed on paper)
-        self.asked: Tuple[int, ...] = ()                              # Auto minimum PF: what every relation read at the entry, on an order all stages let through
+        self.asked: Tuple[float, ...] = ()                            # Auto minimum PF: what every relation read at the entry, on an order all stages let through
         self.backs: Tuple[float, ...] = ()                            # Relate -Overall: what every procedure asked for at the entry
         self.axis: Any = None                                         # Axis: the lanes open at the entry, per relation as bits; None = it teaches none
         self.partial = 0.0                                            # what those that may added to `raised`
@@ -863,7 +865,7 @@ def block_of(raw: Any) -> Tuple[float, int]:
 
 def indications_of(raw: Any) -> Tuple[int, ...]:
     """{"direction": ["short", "medium"], "rsi": true, ...} or true (everything) as indexes into ALL_SIGNALS; absent = none."""
-    rows = {k: True for k in KINDS} if raw is True else raw if isinstance(raw, dict) else {}
+    rows = {k: True for k in KINDS if k not in FOUR and k != "range-sweep"} if raw is True else raw if isinstance(raw, dict) else {}
     out = []
     for i in range(len(SIGNALS), MICRO_FROM):
         kind, k, _ = ALL_SIGNALS[i]
@@ -1041,78 +1043,84 @@ FLOOR_KEYS = {"source": lambda s, symbol: (ALL_SIGNALS[s.signal][0], s.fade, s.s
 
 
 def floor_of(raw: Any) -> Any:
-    """`autoPf` as (relations, last, need, range, memory, prior, within); None = off."""
+    """`autoPf` as (relations, last, need, range, memory, samples, better, default); None = off."""
     if not isinstance(raw, dict) or raw.get("enabled") is False:
         return None
     whole = lambda key, d, lo, hi: raw[key] if type(raw.get(key)) is int and lo <= raw[key] <= hi else d
+    part = lambda key, d, hi: float(raw[key]) if type(raw.get(key)) in (int, float) and 0 <= raw[key] <= hi else d
     by = raw["by"] if isinstance(raw.get("by"), list) else ["source", "type", "source+type"]
     by = tuple(dict.fromkeys(x for x in by if isinstance(x, str) and x in FLOOR_KEYS))
-    within = raw.get("within")
-    return (by, whole("last", 12, 3, 250), min(len(by), whole("need", len(by) // 2 + 1, 1, len(FLOOR_KEYS))), raw.get("ask") != "least", whole("memory", 400, 50, 10000), whole("prior", 60, 1, 1000),
-            float(within) if type(within) in (int, float) and 0 <= within <= 0.5 else 0.05) if by else None
+    return (by, whole("last", 12, 3, 250), min(len(by), whole("need", len(by) // 2 + 1, 1, len(FLOOR_KEYS))), raw.get("ask") != "least", whole("memory", 400, 50, 10000), whole("samples", 20, 3, 1000),
+            part("better", 0.05, 1.0), part("default", 0.0, 10.0)) if by else None
 
 
 class _Floor:
-    """The Auto minimum PF of one relation's group: which readings of its last n results were followed by results that paid."""
-    __slots__ = ("rows", "up", "down", "sums", "kept", "opens", "whole")
+    """The Auto minimum PF of one relation's group: which readings of its last n results were followed by results that paid. It alone; another group is never asked."""
+    __slots__ = ("rows", "up", "down", "kept", "opens")
 
-    def __init__(self, whole: Any = None) -> None:
-        self.rows, self.up, self.down, self.kept, self.whole = deque(), 0, 0, deque(), whole      # `whole`: the same of all groups of the relation
-        self.sums = [[0, 0] for _ in FLOORS]                          # per reading: gains, losses (exact whole numbers, as in _Lane)
-        self.opens: Optional[Tuple[bool, ...]] = None                 # which readings let an order through, None = to be learned
+    def __init__(self) -> None:
+        self.rows, self.up, self.down, self.kept = deque(), 0, 0, deque()
+        self.opens: Any = False                                       # which readings let an order through, None = the default, False = to be learned
 
-    def reads(self, n: int) -> int:
-        """Where the PF of its last n results stands among FLOORS, -1 = not enough of them yet."""
-        if len(self.rows) < n:
-            return -1
-        gain, loss = self.up / SCALE_I, self.down / SCALE_I
-        return next(k for k in range(len(FLOORS) - 1, -1, -1) if gain >= FLOORS[k] * loss)
+    def pf(self, n: int) -> float:
+        """Of its last n results, -1 = not enough of them yet."""
+        return -1.0 if len(self.rows) < n else self.up / self.down if self.down else 99.0 if self.up else 0.0
 
-    def learn(self, k: int, x: int, memory: int) -> None:
-        self.sums[k][x < 0] += abs(x)
-        self.kept.append((k, x))
-        if len(self.kept) > memory:
-            k, x = self.kept.popleft()
-            self.sums[k][x < 0] -= abs(x)
-
-    def push(self, k: int, net: float, n: int, memory: int) -> None:
+    def push(self, pf: float, net: float, n: int, memory: int) -> None:
         x = int(net * SCALE)
-        if k >= 0:
-            self.learn(k, x, memory)
-            self.whole.learn(k, x, memory * 50)
-            self.opens = None
+        if pf >= 0:
+            self.kept.append((next(k for k in range(len(FLOORS) - 1, -1, -1) if pf >= FLOORS[k]), net))
+            if len(self.kept) > memory:
+                self.kept.popleft()
+            self.opens = False
         self.rows.append(x)
         self.up, self.down = self.up + max(x, 0), self.down + max(-x, 0)
         if len(self.rows) > n:
             x = self.rows.popleft()
             self.up, self.down = self.up - max(x, 0), self.down - max(-x, 0)
 
-    def lets(self, k: int, both: bool, prior: int, within: float) -> bool:
-        if k < 0:
+    def lets(self, pf: float, both: bool, samples: int, better: float, default: float) -> bool:
+        if pf < 0:
             return True
-        if self.opens is None:
-            share = prior / max(1, len(self.whole.kept))
-            self.opens = floor_range([[(a + b * share) / SCALE_I for a, b in zip(own, of)] for own, of in zip(self.sums, self.whole.sums)], both, within)
-        return self.opens[k]
+        if self.opens is False:
+            self.opens = floor_range(self.kept, both, samples, better, default)
+        return pf >= default if self.opens is None else self.opens[next(k for k in range(len(FLOORS) - 1, -1, -1) if pf >= FLOORS[k])]
 
 
-def floor_range(sums: Sequence[Sequence[float]], both: bool, within: float) -> Tuple[bool, ...]:
-    """Gains and losses after each reading -> the readings that open. A choice must hold a tenth ("range": a quarter) of everything, so a few lucky orders choose nothing."""
-    n, total = len(sums), math.fsum(x for row in sums for x in row)
-    def of(a: int, b: int) -> float:
-        gain, loss = math.fsum(row[0] for row in sums[a:b]), math.fsum(row[1] for row in sums[a:b])
-        return gain / max(loss, 1e-9) if gain + loss > (0.25 if both else 0.1) * total else 0.0
-    if not both:
-        pfs = [of(a, n) for a in range(n)]
-        least = next(a for a in range(n) if pfs[a] >= max(pfs) * (1 - within))
-        return tuple(k >= least for k in range(n))
-    best, out = 0.0, (0, n)
-    for a in range(n):
-        for span in ((a, n), (0, a + 1)):
-            pf = of(*span)
-            if pf > best * (1 + within):
-                best, out = pf, span
-    return tuple(out[0] <= k < out[1] for k in range(n))
+def floor_range(kept: Iterable[Tuple[int, float]], both: bool, samples: int, better: float, default: float) -> Optional[Tuple[bool, ...]]:
+    """(reading, result after it), oldest first -> the readings that open, None = nothing proven: the default holds. As auto_set_pf.fit: the older and the newer half must each hold `samples` orders
+    of the choice and have earned, a short half counts less, and the weaker half must beat what the default made by `better`."""
+    kept, n = list(kept), len(FLOORS)
+    if len(kept) < 2 * samples:
+        return None
+    halves = []
+    for rows in (kept[:len(kept) // 2], kept[len(kept) // 2:]):
+        table = [[0, 0.0, 0.0] for _ in FLOORS]
+        for k, net in rows:
+            table[k][0] += 1
+            table[k][1 if net > 0 else 2] += abs(net)
+        halves.append(table)
+    def worth(a: int, b: int) -> float:
+        out = math.inf
+        for table in halves:
+            count, gain, loss = (sum(x[k] for x in table[a:b]) for k in range(3))
+            if count < samples:
+                return 0.0
+            pf = min(5.0, gain / loss) if loss > 0 else 5.0 if gain > 0 else 0.0
+            out = min(out, (pf - 1) * count / (count + samples))
+        return max(0.0, out)
+    base = worth(next((k for k in range(n) if FLOORS[k] >= default), n - 1), n)
+    spans = [(a, n) for a in range(n)] + ([(0, b) for b in range(1, n)] if both else [])
+    best = max(spans, key=lambda span: (worth(*span), span[1] - span[0], -span[0]))
+    return tuple(best[0] <= k < best[1] for k in range(n)) if worth(*best) > base * (1 + better) + 1e-12 else None
+
+
+def four_together(bars: Sequence[Sequence[float]]) -> Tuple[List[float], ...]:
+    """Open, high, low, close, turnover of the bars of four candles, the newest one ending on the newest candle; the oldest candles that fill no bar are left out."""
+    o, h, l, c, t = bars
+    a = len(c) % 4
+    part = lambda x: (x[a::4], x[a + 1::4], x[a + 2::4], x[a + 3::4])
+    return o[a::4], list(map(max, *part(h))), list(map(min, *part(l))), c[a + 3::4], [math.fsum(x) for x in zip(*part(t))]
 
 
 def trail_of(raw: Any) -> Tuple[float, float, float]:
@@ -1229,7 +1237,7 @@ class HourBook:
         self._shared = ["overall" not in x for x in part_of.values()]      # the book's own rule: one set of procedures for all groups that have none of their own
         self.relating = [0, 0, 0.0, 0.0, 0.0, 0.0]                    # its closed orders, those raised, gains and losses at one volume, gains and losses as opened
         self.floors = [floor_of(x.get("autoPf")) for x in part_of.values()]
-        self._floors: Dict[Any, _Floor] = {}                          # (group, relation, its key) -> what it learned; (group, relation) -> the same of all of them
+        self._floors: Dict[Any, _Floor] = {}                          # (group, relation, its key) -> what it learned
         self.floored = [[0, 0.0, 0.0, 0, 0.0, 0.0] for _ in part_of]      # per group or range: orders it let through and kept on paper, each with gains and losses at one volume
         self.pretest = pretest_of(cfg.get("pretest"))
         self._pretests = [pretest_of(x["pretest"]) if "pretest" in x else self.pretest for x in part_of.values()]
@@ -1247,6 +1255,20 @@ class HourBook:
         self.sets: List[HourSet] = [s for i in (*range(len(SIGNALS)), *indications_of(cfg.get("indications"))) for v in sorted({*self.volumes, *wide}) for x, n, goal, r in exits if v in (self.volumes if n else wide)
                                     for side in (1, -1) for mode in (modes if n else stop_modes or modes) or ("follow",)
                                     for s in (HourSet(i, v, x, self.held(x, n), side, mode == "fade", self.tf, n, goal, r),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
+        own_volumes = {k: _numbers(x.get("volumes"), (), 0.0, 1000.0) for k, x in enumerate(part_of.values())}      # `groups.<name>.volumes`: turnover multiples of a group or range of its own, 0 = any candle will do
+        at = {key: n for n, key in enumerate(part_of)}
+        if any(own_volumes.values()):
+            mine = lambda s: own_volumes[at.get((GROUPS[s.group], s.range), s.group)] if not s.step else ()
+            first = self.sets[0].volume if self.sets else 0.0
+            least_of = {}
+            for s in self.sets:
+                least_of.setdefault(s._replace(volume=first), s)
+            kept, self.sets = self.sets, []
+            for s in kept:
+                if not mine(s):
+                    self.sets.append(s)
+                elif least_of[s._replace(volume=first)] is s:
+                    self.sets += [s._replace(volume=v) for v in mine(s)]
         self.least = min((s.volume for s in self.sets), default=math.inf)
         self.sets += [s for i in range(MICRO_FROM, CLIMAX_AT) if ALL_SIGNALS[i][0] in kinds for x in tight for side in (1, -1) for mode in ways
                       for s in (HourSet(i, 0.0, x, self.held(x), side, mode == "fade", self.tf),) if s.pack not in off and f"{s.pack}:{s.id.split(':')[1]}" not in off]
@@ -1304,7 +1326,14 @@ class HourBook:
             self._of.setdefault((s.signal, -s.side if s.fade else s.side), []).append(i)
         self._signals = sorted({s.signal for s in self.sets if s.signal < MICRO_FROM})
         self._sourced = [i for i in self._signals if ALL_SIGNALS[i][0] in SOURCES]                     # read together, in one call
-        self._source_names = [(ALL_SIGNALS[i][0], signal_sources.RANGES[ALL_SIGNALS[i][1]]) for i in self._sourced]
+        least: Dict[int, float] = {}                                   # signal -> the least turnover one of its Sets asks for
+        for s in self.sets:
+            least[s.signal] = min(s.volume, least.get(s.signal, math.inf))
+        self._least_of = least
+        self._least_plain = any(x < 1 and i not in self._sourced for i, x in least.items() if i < MICRO_FROM)
+        self._four = [i for i in self._sourced if ALL_SIGNALS[i][0] in FOUR]                             # read on bars of four candles, the newest of which ends now
+        self._sourced = [i for i in self._sourced if ALL_SIGNALS[i][0] not in FOUR]
+        self._calm = [i for i in self._sourced if least[i] < 1]         # asked on every candle, the others only on one with the turnover
         self._micro = [i for i in range(MICRO_FROM, FLASH_FROM) if any(s.signal == i for s in self.sets)]
         self.hour = -1
         self.bars: Dict[str, Tuple[List[float], ...]] = {}            # symbol -> open, high, low, close, turnover (newest KEEP candles)
@@ -1541,8 +1570,13 @@ class HourBook:
         if ratio <= self.least:
             return out
         at, sd = len(turn) - 1, {}
-        began = dict(zip(self._sourced, signal_sources.starts(self._source_names, *bars))) if self._sourced else {}
-        for signal in self._signals:
+        names = lambda these: [(ALL_SIGNALS[i][0].removesuffix("-x4"), signal_sources.RANGES[ALL_SIGNALS[i][1]]) for i in these]
+        loud = ratio > min((x for x in self._least_of.values() if x >= 1), default=math.inf)
+        asked = self._sourced if loud else self._calm
+        began = dict(zip(asked, signal_sources.starts(names(asked), *bars))) if asked else {}
+        if self._four:
+            began.update(zip(self._four, signal_sources.starts(names(self._four), *four_together(bars))))
+        for signal in self._signals if loud or self._least_plain else began:
             if signal in began:
                 d = began[signal]
             else:
@@ -1703,7 +1737,7 @@ class HourBook:
         sized: List[Tuple[Order, float, float]] = []
         backs: List[Tuple[int, str, float, Tuple[float, ...]]] = []
         axes: List[Tuple[Order, float]] = []
-        floors: List[Tuple[int, str, float, Tuple[int, ...], bool]] = []
+        floors: List[Tuple[int, str, float, Tuple[float, ...], bool]] = []
         names = sorted(candles)
         for symbol in names:
             o, h, l, c, v = (float(x) for x in candles[symbol][:5])
@@ -1791,7 +1825,7 @@ class HourBook:
                 rule, asked = self.floors[self.part[i]], ()
                 if rule and volume:                                    # every stage lets it through: now its own minimum PF
                     mine = self._floors_of(i, symbol)
-                    asked = tuple([got.reads(rule[1]) for got in mine])
+                    asked = tuple([got.pf(rule[1]) for got in mine])
                     if sum(got.lets(k, *rule[3:4], *rule[5:]) for got, k in zip(mine, asked)) < rule[2]:
                         now, volume = self._on_paper(now), 0
                 row = book[i] = Order(i, symbol, hour, self.bars[symbol][3][-1], s.stop / 100, s.hold, now, volume)
@@ -2017,11 +2051,10 @@ class HourBook:
     def _floors_of(self, set_i: int, symbol: str) -> List[_Floor]:
         s, out = self.sets[set_i], []
         for name in self.floors[self.part[set_i]][0]:
-            whole = (s.group, name)
-            key = (*whole, FLOOR_KEYS[name](s, symbol))
+            key = (s.group, name, FLOOR_KEYS[name](s, symbol))
             got = self._floors.get(key)
             if got is None:
-                got = self._floors[key] = _Floor(self._floors.setdefault(whole, _Floor()))
+                got = self._floors[key] = _Floor()
             out.append(got)
         return out
 
@@ -2290,9 +2323,10 @@ class HourBook:
                 at = {(s.group, name, FLOOR_KEYS[name](s, "")) for s, p in zip(self.sets, self.part) if p == k for name in rule[0] if not name.startswith("symbol")}
                 spans = {}
                 for name in rule[0]:
-                    mine = [got.opens for key, got in list(self._floors.items()) if key[:2] == (GROUPS.index(self._parts[k][0]), name) and (name.startswith("symbol") or key in at) and len(key) == 3 and got.opens]
-                    spans[name] = {"groups": len(mine), "least": [sum(x.index(True) == j for x in mine) for j in range(len(FLOORS))], "capped": sum(not x[-1] for x in mine)}
-                out["autoPf"].append({"group": " ".join(filter(None, self._parts[k])), "last": rule[1], "need": rule[2], "by": list(rule[0]), "ask": "range" if rule[3] else "least", "orders": seen[0], "pf": pf(*seen[1:3]),
+                    mine = [got.opens for key, got in list(self._floors.items()) if key[:2] == (GROUPS.index(self._parts[k][0]), name) and (name.startswith("symbol") or key in at) and got.opens is not False]
+                    good = [x for x in mine if x]
+                    spans[name] = {"groups": len(mine), "default": len(mine) - len(good), "least": [sum(x.index(True) == j for x in good) for j in range(len(FLOORS))], "capped": sum(not x[-1] for x in good)}
+                out["autoPf"].append({"group": " ".join(filter(None, self._parts[k])), "last": rule[1], "need": rule[2], "by": list(rule[0]), "ask": "range" if rule[3] else "least", "default": rule[7], "samples": rule[5], "orders": seen[0], "pf": pf(*seen[1:3]),
                                       "paper": seen[3], "pfPaper": pf(*seen[4:6]), "floors": list(FLOORS), "chosen": spans})
         if any(self.paper):
             out["paperOnly"] = sum(self.paper)

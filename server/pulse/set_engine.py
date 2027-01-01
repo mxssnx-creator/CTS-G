@@ -1865,6 +1865,9 @@ STEP_PF_AUTO_TOL_DEFAULT = 0.05                       # minPfStepAutoTol: the lo
 AUTO_SCORE_PF_CAP = 5.0               # minPfAutoOrdersFactor: a no-loss candidate counts as PF 5 in the score, so it cannot win on a handful of orders
 
 
+STEP_PF_AUTO_PROOF_DEFAULT = 20                       # minPfStepAutoProof: admitted orders an Auto floor needs, and it must beat the manual one; without the stage grid (that has its own two-fold proof, auto_set_pf.fit)
+
+
 def learn_step_floor(pairs: Sequence[Tuple[float, float]], min_admitted: int, tol: float,
                      candidates: Sequence[float] = STEP_PF_CANDIDATES, orders_factor: float = 0.0) -> Optional[Dict[str, Any]]:
     """The Auto floor of one TP step from its causal pairs (the Set's PF over its last N closes at an order's entry, that order's net), independent of
@@ -1891,6 +1894,17 @@ def learn_step_floor(pairs: Sequence[Tuple[float, float]], min_admitted: int, to
     else:
         pick = min((r for r in rows if r[1] + 1e-12 >= best * (1.0 - tol)), key=lambda r: r[0])
     return {"floor": pick[0], "pf": pick[1], "admitted": pick[2], "bestPf": best, "orders": len(prs), "pfAll": pf_of(g_[-1], l_[-1])}
+
+
+def proven_floor(got: Optional[Dict[str, Any]], pairs: Sequence[Tuple[float, float]], manual: float, proof: int) -> Optional[Dict[str, Any]]:
+    """What `learn_step_floor` chose, only when it is effective (owner 2027-01-01: "Auto PF nicht benutzen wenn nicht effektiv oder zu wenige samples, defaults fallback nutzen"): at least `proof`
+    admitted orders, a PF over 1, and a better one than the manual floor delivered on the same orders. Else None: the next fallback holds. proof 0 = no such question."""
+    if not got or not proof:
+        return got
+    gain = math.fsum(net for pf, net in pairs if pf >= manual - 1e-12 and net > 0)
+    loss = -math.fsum(net for pf, net in pairs if pf >= manual - 1e-12 and net < 0)
+    usual = gain / loss if loss > 0 else 99.0 if gain > 0 else 0.0
+    return got if got["admitted"] >= proof and got["pf"] > 1.0 and got["pf"] > usual + 1e-12 else None
 
 
 def learn_sl_range(by_ratio: Dict[float, Sequence[float]], min_orders: int, tol: float, totals: bool = True) -> Optional[Dict[str, Any]]:
@@ -2909,6 +2923,7 @@ class SetBook:
         self.step_sl_report: List[Dict[str, Any]] = []
         self.set_floor_auto: Dict[str, float] = {}             # Set id -> its own learned Auto floor (minPfStepAutoScope "set"); absent = the defaults
         self.pf_step_auto_tol = STEP_PF_AUTO_TOL_DEFAULT
+        self.pf_step_auto_proof = STEP_PF_AUTO_PROOF_DEFAULT
         self.pf_ratio = auto_set_pf.RATIO_DEFAULT
         self.pf_auto_factor = auto_set_pf.ratio_orders_factor(self.pf_ratio)
         self.pf_stage_increase = auto_set_pf.STAGE_INCREASE_DEFAULT / 10
@@ -3062,7 +3077,7 @@ class SetBook:
                               self.max_modeled_stop_loss_pct, self.stop_cap_invalid,
                               self.trail_armed_free, self.trail_on_close, self.pack_ranges,
                               self.hold_auto_min, self.hold_auto_max, sorted(self.hold_range_try.items()), self.hold_auto_every, sorted(self.hold_range.items()),
-                              self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
+                              self.window_basis, self.direction_split, self.pf_by_step, self.pf_step_auto, self.pf_step_auto_proof, self.pf_step_ratio, self.pf_step_auto_n, self.pf_step_auto_min, self.pf_step_auto_tol, self.pf_auto_factor,
                               self.pf_set_auto, self.pf_set_auto_min, self.pf_set_auto_every, self.pf_step_auto_low, self.pf_step_auto_high, getattr(self, "base_low", None),
                               self.pf_auto_defaults, self.pf_range_floor, self.static_pf_ratio, self.pf_ratio, self.pf_stage_increase,
                               self.tp_add_cost, self.pause_scoped, self.pause_loss_mode, self.pause_loss_fixed, self.pause_mode, self.pause_fixed, self.pause_candidates, self.pause_auto_min, self.pause_auto_max, sorted(self.pause_pack.items()),
@@ -3597,6 +3612,7 @@ class SetBook:
         self.pf_set_auto_min = int(max(1, min(100000, num(ov, "minPfSetAutoMin", default_set_samples))))
         # minPfSetAutoEvery: a Set's own Auto floor is fitted once it has its minimal samples, then re-fitted only after this many new closed samples (0 = every hour)
         self.pf_set_auto_every = int(max(0, min(100000, num(ov, "minPfSetAutoEvery", 0))))
+        self.pf_step_auto_proof = int(max(0, min(100000, num(ov, "minPfStepAutoProof", STEP_PF_AUTO_PROOF_DEFAULT))))
         self.pf_step_auto_tol = max(0.0, min(0.5, float(num(ov, "minPfStepAutoTol", STEP_PF_AUTO_TOL_DEFAULT * 100)) / 100.0))
         # Preserve explicitly saved legacy manual ratios on desks not migrated yet.
         legacy = self.pf_step_ratio * 10 if 'minPfStepRatio' in ov else auto_set_pf.STATIC_RATIO_DEFAULT
@@ -5172,7 +5188,7 @@ class SetBook:
         own_floor: Dict[str, float] = {}
         # Identical causal observations may reuse a calculation after tuple equality is checked.
         # A pooled tape fingerprint alone cannot establish an individual Set's evidence.
-        own_cache: Dict[Tuple[Tuple[float, float], ...], Optional[float]] = {}
+        own_cache: Dict[Any, Optional[float]] = {}
         cf = cost_as_frac(self.cost_pct)
         n_win = self.pf_step_auto_n
         until = math.nextafter(float(learn_before), float("-inf"))
@@ -5203,11 +5219,12 @@ class SetBook:
                     observations.append((99.0, nets[k]))
             if per_set and observations:
                 evidence = tuple(observations)
-                if evidence not in own_cache:
+                if (evidence, self.auto_step_bucket(st)) not in own_cache:
                     got = learn_step_floor(evidence, self.pf_set_auto_min, self.step_choice_tolerance(),
                                            self.step_auto_candidates(), self.pf_auto_factor)
-                    own_cache[evidence] = got["floor"] if got else None
-                threshold = own_cache[evidence]
+                    got = proven_floor(got, evidence, auto_set_pf.ratio_floor(round(self.auto_step_bucket(st) * TP_UNIT_PCT, 3), self.static_pf_ratio), self.pf_step_auto_proof)
+                    own_cache[evidence, self.auto_step_bucket(st)] = got["floor"] if got else None
+                threshold = own_cache[evidence, self.auto_step_bucket(st)]
                 if threshold is not None:
                     own_floor[st.id] = float(threshold)
             if sig not in seen:
@@ -5217,12 +5234,14 @@ class SetBook:
         learned: Dict[Tuple[int, int], float] = {}
         report: List[Dict[str, Any]] = []
         for side in ((1, -1) if self.direction_split else (0,)):
-            pooled = learn_step_floor([x for (bk, sd), v in pairs.items() if sd == side for x in v], self.pf_step_auto_min, self.step_choice_tolerance(),
+            whole = [x for (bk, sd), v in pairs.items() if sd == side for x in v]
+            pooled_all = learn_step_floor(whole, self.pf_step_auto_min, self.step_choice_tolerance(),
                                       self.step_auto_candidates(), self.pf_auto_factor)
             for bucket in range(int(round(STEP_PF_TP_MIN / TP_UNIT_PCT)), int(round(STEP_PF_TP_MAX / TP_UNIT_PCT)) + 1):
                 tp = round(bucket * TP_UNIT_PCT, 3)
                 manual = auto_set_pf.ratio_floor(tp, self.static_pf_ratio)
                 got = learn_step_floor(pairs.get((bucket, side), ()), self.pf_step_auto_min, self.step_choice_tolerance(), self.step_auto_candidates(), self.pf_auto_factor)
+                got, pooled = proven_floor(got, pairs.get((bucket, side), ()), manual, self.pf_step_auto_proof), proven_floor(pooled_all, whole, manual, self.pf_step_auto_proof)
                 source = "step" if got else ("pooled" if pooled else "manual")
                 use = got or pooled
                 floor = min(self.pf_step_auto_high, use["floor"] if use else max(self.pf_step_auto_low if self.stage_block_pf else 1., manual))

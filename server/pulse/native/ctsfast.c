@@ -1102,7 +1102,37 @@ static double s_tr(const double *h, const double *l, const double *c, int i) { r
 static void s_trs(const double *h, const double *l, const double *c, int m, double *out) { for (int i = 0; i < m; i++) out[i] = s_tr(h, l, c, i); }
 static int s_sign(double a, double b) { return a > b ? 1 : a < b ? -1 : 0; }
 enum { EMA_CROSS, EMA_TREND, MACD_CROSS, RSI_MOMENTUM, DONCHIAN, OBV_TREND, ACT_BREAKOUT, CONF_BREAKOUT, TREND_EFF, SUPERTREND, TEMA_CROSS, WICK_REJECT, NARROW_RANGE, BB_WALK, KELTNER, ATR_THRUST, CLV_BREAKOUT, SQUEEZE,
-       CCI_TREND, RANGE_BREAK, TS_MOMENTUM, CONVERGING, ICHIMOKU, ADX_TREND, VWAP_TREND, REG_TREND, CHANDELIER, NEW_EXTREME, KAMA, SOURCES_N };
+       CCI_TREND, RANGE_BREAK, TS_MOMENTUM, CONVERGING, ICHIMOKU, ADX_TREND, VWAP_TREND, REG_TREND, CHANDELIER, NEW_EXTREME, KAMA, RSI_REVERSAL, BB_BOUNCE, REV_RECLAIM, REV_STRUCTURE, REV_IMPULSE, SWEEP,
+       SOURCES_N };
+static int s_valid(double o, double h, double l, double c, double v) { return isfinite(o) && isfinite(h) && isfinite(c) && isfinite(v) && v >= 0 && 0 < l && l <= (o < c ? o : c) && h >= (o > c ? o : c); }
+static int s_reversal(int tactic, int period, const double *o, const double *h, const double *l, const double *c, const double *v, int i) {       /* trend_reversal.reversal_at: 0 reclaim, 1 structure, 2 impulse */
+    int start = i - period - 1, swing = (int)floor(period / 5.0 + .5);
+    if (swing < 2) swing = 2;
+    if (start < 0 || !s_valid(o[start], h[start], l[start], c[start], v[start])) return 0;
+    double atr = 0, volume = 0, up = 0, down = 0, upper = -INFINITY, lower = INFINITY, top = -INFINITY, low = INFINITY;
+    for (int j = start + 1; j <= i; j++) {
+        if (!s_valid(o[j], h[j], l[j], c[j], v[j])) return 0;
+        if (j == i) continue;
+        double prior = c[j - 1], d = c[j] - prior, a = h[j] - l[j], b = fabs(h[j] - prior), e = fabs(l[j] - prior);
+        if (d > 0) up += d;
+        if (-d > 0) down += -d;
+        if (b > a) a = b;
+        if (e > a) a = e;
+        atr += a; volume += v[j];
+        if (h[j] > upper) upper = h[j];
+        if (l[j] < lower) lower = l[j];
+        if (j >= i - swing) { if (h[j] > top) top = h[j]; if (l[j] < low) low = l[j]; }
+    }
+    atr /= period;
+    if (!(atr > 0 && up + down > 0)) return 0;
+    double moved = c[i - 1] - c[start]; int side = moved < 0 ? 1 : -1;
+    double body = side * (c[i] - o[i]), change = side * (c[i] - c[i - 1]), range = h[i] - l[i];
+    if (!(body > 0 && change > 0 && range > 0) || change > 3.25 * atr || fabs(moved) < 1.1 * atr || fabs(moved) < .22 * (up + down)) return 0;
+    if ((side > 0 ? c[i] - l[i] : h[i] - c[i]) < .58 * range) return 0;
+    if (tactic == 0) return (side > 0 ? l[i] < lower && c[i] >= lower + .10 * atr : h[i] > upper && c[i] <= upper - .10 * atr) ? side : 0;
+    if (tactic == 1) return (side > 0 ? c[i] > top : c[i] < low) && body >= .22 * atr ? side : 0;
+    return change >= .85 * atr && body >= .45 * atr && volume > 0 && v[i] >= 1.20 * volume / period ? side : 0;
+}
 static int s_state(int kind, int r, const double *o, const double *h, const double *l, const double *c, const double *v, int m, int i, double *x, int *ready) {
     /* the state at bar i (the newest or the one before); `ready`: the series in x are made already */
     static const int N10[3] = {10, 20, 40}, N50[3] = {10, 20, 50};
@@ -1125,9 +1155,9 @@ static int s_state(int kind, int r, const double *o, const double *h, const doub
             double *a = A(2), *b = A(3);
             if (q > 0 && isfinite(b[q - 1])) s = a[q - 1] < b[q - 1] && a[q] > b[q] ? 1 : a[q - 1] > b[q - 1] && a[q] < b[q] ? -1 : 0;
             break; }
-        case RSI_MOMENTUM: {
-            static const int P[3] = {14, 21, 28}; static const double Lo[3] = {20, 20, 25}, Hi[3] = {80, 80, 75};
-            int p = P[r];
+        case RSI_MOMENTUM: case RSI_REVERSAL: {
+            static const int P[2][3] = {{14, 21, 28}, {7, 14, 21}}; static const double Lo[2][3] = {{20, 20, 25}, {15, 25, 30}}, Hi[2][3] = {{80, 80, 75}, {85, 75, 70}};
+            int back = kind == RSI_REVERSAL, p = P[back][r];
             ONCE {
                 double gain = 0.0, loss = 0.0; double *z = A(0);
                 for (int k = 0; k < m; k++) z[k] = NAN;
@@ -1138,7 +1168,8 @@ static int s_state(int kind, int r, const double *o, const double *h, const doub
                     if (k >= p) z[k] = loss == 0 ? (gain == 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss);
                 }
             }
-            s = A(0)[q] < Lo[r] ? -1 : A(0)[q] > Hi[r] ? 1 : 0;
+            s = A(0)[q] < Lo[back][r] ? -1 : A(0)[q] > Hi[back][r] ? 1 : 0;
+            if (back) s = -s;
             break; }
         case DONCHIAN: {
             int n = N10[r];
@@ -1199,6 +1230,26 @@ static int s_state(int kind, int r, const double *o, const double *h, const doub
             if (q < n) break;
             double hi = s_top(h, q - n, q), lo = s_low(l, q - n, q), width = h[q] - l[q], place = width > 0 ? (2 * c[q] - h[q] - l[q]) / width : 0.0;
             s = l[q] < lo && lo < c[q] && place > 0.5 ? 1 : h[q] > hi && hi > c[q] && place < -0.5 ? -1 : 0;
+            break; }
+        case SWEEP: {
+            static const int N[3] = {12, 36, 96}; int n = N[r];
+            if (q < n) break;
+            double hi = s_top(h, q - n, q), lo = s_low(l, q - n, q);
+            s = l[q] < lo && lo < c[q] && c[q] > o[q] ? 1 : h[q] > hi && hi > c[q] && c[q] < o[q] ? -1 : 0;
+            break; }
+        case REV_RECLAIM: case REV_STRUCTURE: case REV_IMPULSE: {
+            static const int P[3] = {6, 16, 32};
+            s = s_reversal(kind - REV_RECLAIM, P[r], o, h, l, c, v, q);
+            break; }
+        case BB_BOUNCE: {
+            static const int P[3] = {20, 50, 100}; int n = P[r];
+            if (q < n - 1) break;
+            double *z = A(0), origin = c[q - n + 1];
+            for (int k = 0; k < n; k++) z[k] = c[q - n + 1 + k] - origin;
+            double mean = fsum(z, n, 0) / n;
+            for (int k = 0; k < n; k++) z[k] = (z[k] - mean) * (z[k] - mean);
+            double sd = sqrt(fsum(z, n, 0) / n), d = c[q] - origin - mean;
+            s = d < -2 * sd ? 1 : d > 2 * sd ? -1 : 0;
             break; }
         case NARROW_RANGE: {
             int n = N50[r];
