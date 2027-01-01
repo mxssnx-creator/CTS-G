@@ -29,6 +29,9 @@ their orders still run and every window reads them. Taking such Sets out instead
 Carrying on (`carry`, owner: "bei 0/0/0 alle direkt weiter plus die zusätzlichen", "0/0/0 erst ab stage Real"): the lane {"n": 0} lets every order of a stage go on. `carry` adds to each chain the ones that
 do so at Real and later, so these stages hold all Sets of the one before and those their windows made. Base and Main always judge.
 
+Rebound (2027-01-01, docs/verification/ordinary-progress-20270101.md). On 1-minute candles, `rebound` {} trades against a move of 4 or 8 hours of three standard deviations on the first candle that turns, every TP step from
+1 to 32, its stop at most 4 targets; an order does not close at its target, its stop follows from there. A group of its own ("rebound" in `groups`), best behind a weak window of its Set (`{"n": 10, "below": 1}`).
+
 Micro (owner 2026-12-25: "Micro ... special calcs, partials, relations"). On a frame, `micro` {"stops": [0.5, 1]} adds candle patterns, breakouts on turnover and false breakouts, followed and faded, as a group
 of their own ("micro" in `groups`): short trailing stops, no target, no turnover multiple. A short trail delivers more than a fixed target of the same distance (1-minute candles, 120 coins).
 `slMaxByStep` [[6, 4], [12, 2], [100, 1]] is the largest stop ratio per TP step (owner: "as higher the TP steps, as lower the max SL ratio").
@@ -114,13 +117,16 @@ SLOW: Tuple[Tuple[str, int, float], ...] = (("slow", 360, 7.0),)      # `flash.s
 SLOW_MARKET, SLOW_TURN, SLOW_LAST, SLOW_MEMORY = 0.03, 0.001, 0.0005, 360      # the majors' moves back over three minutes and thirty seconds; the candles its "losing" looks back
 AGAIN: Tuple[Tuple[str, int, float], ...] = (("again", 0, 0.0),)      # `flash.again`: the coin turned, went on to a new low, and turns once more
 RUSH: Tuple[Tuple[str, int, float], ...] = (("rush", 6, 1.5), ("rush", 18, 2.0))      # `flash.rush`: candles and percent the majors moved, still moving: WITH the move, a short in a crash, a long in a surge
+REBOUND: Tuple[Tuple[str, int, float], ...] = (("rebound", 240, 3.0), ("rebound", 480, 3.0))      # `rebound`, 1-minute candles only: candles the move took, how many standard deviations it was
+REBOUND_AGO, REBOUND_MEAN, REBOUND_LEAST = (1, 2, 3), 1440, 0.01      # the move ended so many candles ago; the candles the deviation of one is taken over; and the least it moved
 RUSH_COIN = 1.5                  # the coin moved so many times as far
 AGAIN_UNTIL = 1080               # candles after a turn in which the next one is a second one
 FAR_FROM = 10                    # flash TP steps above it are the group "far": nothing they do reaches the smaller ones
 FLASH_STOPS = tuple(round(0.15 + 0.05 * k, 2) for k in range(8))      # percent, the cost on top
-ALL_SIGNALS = SIGNALS + INDICATIONS + tuple((x, k, 0.0) for x in SOURCES for k in range(3)) + MICRO + (("climax", 60, 30.0),) + FLASH + SLOW + AGAIN + RUSH        # k: short, medium, long
-CLIMAX_AT = len(ALL_SIGNALS) - 1 - len(FLASH) - len(SLOW) - len(AGAIN) - len(RUSH)
-RUSH_FROM = len(ALL_SIGNALS) - len(RUSH)
+ALL_SIGNALS = SIGNALS + INDICATIONS + tuple((x, k, 0.0) for x in SOURCES for k in range(3)) + MICRO + (("climax", 60, 30.0),) + FLASH + SLOW + AGAIN + RUSH + REBOUND        # k: short, medium, long
+REBOUND_FROM = len(ALL_SIGNALS) - len(REBOUND)
+RUSH_FROM = REBOUND_FROM - len(RUSH)
+CLIMAX_AT = RUSH_FROM - 1 - len(FLASH) - len(SLOW) - len(AGAIN)
 AGAIN_AT = RUSH_FROM - 1
 SLOW_AT = AGAIN_AT - 1
 FLASH_FROM = CLIMAX_AT + 1
@@ -139,7 +145,7 @@ SCOPE_KEYS = {"symbol": lambda s, symbol: symbol, "symbol+side": lambda s, symbo
               "stop+side": lambda s, symbol: (s.stop, s.side), "signal+side": lambda s, symbol: (s.signal, s.side), "side": lambda s, symbol: s.side, "all": lambda s, symbol: 0,
               "step+side": lambda s, symbol: (s.step, s.fade, s.side), "exit+side": lambda s, symbol: (s.step, s.stop, s.fade, s.side), "signal+stop+side": lambda s, symbol: (s.signal, s.stop, s.side)}
 REVERSALS = tuple(x for x in SOURCES if x.endswith(("-reversal", "bounce")) or x.startswith("trend-reversal") or x == "wick-reject")
-GROUPS = ("shock", "indications", "signals", "reversal", "steps", "micro", "climax", "flash", "slow", "far", "again", "rush")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
+GROUPS = ("shock", "indications", "signals", "reversal", "steps", "micro", "climax", "flash", "slow", "far", "again", "rush", "rebound")                  # each judged on its own: a pooled window never mixes them, and each may have paths of its own ("beside": true = as well as the book's)
 CARRY = (0, 1.0, False)          # the lane 0/0/0: no window, every Set and order of the stage goes on
 STAGE_NAMES = ("base", "main", "real", "exec", "end")
 
@@ -159,7 +165,7 @@ class HourSet(NamedTuple):
     @property
     def group(self) -> int:
         kind = ALL_SIGNALS[self.signal][0]
-        return 11 if self.signal >= RUSH_FROM else 10 if self.signal == AGAIN_AT else 8 if self.signal == SLOW_AT else (9 if self.step > FAR_FROM else 7) if self.signal >= FLASH_FROM else 6 if self.signal == CLIMAX_AT else 4 if self.step else 5 if self.signal >= MICRO_FROM else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
+        return 12 if self.signal >= REBOUND_FROM else 11 if self.signal >= RUSH_FROM else 10 if self.signal == AGAIN_AT else 8 if self.signal == SLOW_AT else (9 if self.step > FAR_FROM else 7) if self.signal >= FLASH_FROM else 6 if self.signal == CLIMAX_AT else 4 if self.step else 5 if self.signal >= MICRO_FROM else 0 if self.signal < len(SIGNALS) else 1 if kind not in SOURCES else 3 if kind in REVERSALS else 2
 
     @property
     def range(self) -> str:
@@ -1103,6 +1109,17 @@ def climax_of(raw: Any) -> Tuple[Tuple[int, ...], Tuple[int, ...], float, float,
     return steps, () if raw.get("trade") == [] else tuple(int(x) for x in _numbers(raw.get("trade"), (3, 4, 5), 1, 100)), one("ratio", 16.0, 1.0, 40.0), one("fall", 3.0, 0.5, 30.0), one("volume", 30.0, 2.0, 200.0)
 
 
+def rebound_of(raw: Any) -> Tuple[Tuple[float, ...], Tuple[float, ...], float, float, float, int]:
+    """`rebound` {"steps": [1, 2, 3, ... 32], "trade": [...], "ratio": 4, "most": 2, "give": 2, "hold": 24} as (TP steps, those that may open orders ([] = none: all on paper), stop in targets, the widest stop and the
+    distance its stop follows at, both in percent, hours an order may be held). Against a move of 4 or 8 hours of at least three standard deviations, on the first candle that closes beyond the one before it the other
+    way. An order does not close at its target: from there on its stop follows the best price, `give` behind it, or its target's distance when that is more. Absent or off = no Sets."""
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return (), (), 0.0, 0.0, 0.0, 0
+    one = lambda key, default, lo, hi: _numbers([raw.get(key)], (default,), lo, hi)[0]
+    steps = _numbers(raw.get("steps"), (1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32), 1, 100)
+    return steps, () if raw.get("trade") == [] else _numbers(raw.get("trade"), steps, 1, 100), one("ratio", 4.0, 0.5, 4.0), one("most", 2.0, 0.3, 10.0), one("give", 2.0, 0.1, 10.0), int(one("hold", 24.0, 1, 168))
+
+
 def flash_of(raw: Any) -> Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], bool]:
     """`flash` {"steps": [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], "stops": [0.15, 0.2, ... 0.5], "trade": [4, 5, 6, 8, 10], "tradeFast": [3], "tradeStops": [0.5], "short": false} as (TP steps, stops in percent
     before the cost, the steps that may open orders, those only the three-minute fall may open, the stops that may, whether shorts may). Everything else is judged on paper. A TP step is 0.1 percent, half steps (1.5 = 0.15 percent) count. Steps above 10 are `far`. Absent or off = no Sets."""
@@ -1351,6 +1368,12 @@ class HourBook:
         for n in after:                                                # a wide stop of its own: `slMaxByStep` is for the turnover Sets
             goal = round(n * 0.1 + self.cost * 100, 4)
             self.sets.append(HourSet(CLIMAX_AT, 0.0, round(max(goal * far, 200 * self.cost), 4), self.held(0.0, n), 1, False, self.tf, n, goal, far))
+        back, back_on, far, most, self._give, hours = rebound_of(cfg.get("rebound") if self.tf == 1 else None)
+        self._rebound, self._back_hold = list(range(REBOUND_FROM, len(ALL_SIGNALS))) if back else [], hours * 60
+        self._beyond: Dict[Tuple[str, int, int], int] = {}             # (symbol, rebound signal, direction) -> the symbol's last candle that closed beyond the one before it after such a move
+        for n in back:
+            wide = min(most, n * 0.1 * min(far, next((x for at_most, x in caps if n <= at_most), caps[-1][1] if caps else 100.0)))      # `slMaxByStep` holds here too; the cost on top
+            self.sets += [HourSet(i, 0.0, round(wide + self.cost * 100, 4), self._back_hold, side, False, self.tf, n, round(n * 0.1 + self.cost * 100, 4), round(wide, 4)) for i in self._rebound for side in (1, -1)]
         falls, limits, going, fast, near, short = flash_of(cfg.get("flash") if self.tf < 0 else None)
         slowly, self._losing = slow_of(cfg.get("flash") if self.tf < 0 else None)
         for i in range(FLASH_FROM, SLOW_AT + 1 if slowly else SLOW_AT):
@@ -1369,7 +1392,7 @@ class HourBook:
         self.sets += [HourSet(AGAIN_AT, 0.0, round(x + self.cost * 100, 4), FLASH_HOLD, 1, False, self.tf, n, round(n * 0.1 + self.cost * 100, 4), x) for n in (twice if falls else ())
                       for x in twice_stops if x <= next((k for at_most, k in caps if n <= at_most), caps[-1][1] if caps else 100.0) * n * 0.1 + 1e-9]
         rush, rush_stops, rush_on, surge = rush_of(cfg.get("flash") if self.tf < 0 else None)
-        self._rush = list(range(RUSH_FROM, len(ALL_SIGNALS))) if rush and falls else []
+        self._rush = list(range(RUSH_FROM, REBOUND_FROM)) if rush and falls else []
         self.sets += [HourSet(i, 0.0, round(x + self.cost * 100, 4), FLASH_HOLD, side, False, self.tf, n, round(n * 0.1 + self.cost * 100, 4), x) for i in self._rush for n in rush
                       for x in rush_stops if x <= next((k for at_most, k in caps if n <= at_most), caps[-1][1] if caps else 100.0) * n * 0.1 + 1e-9 for side in (1, -1)]
         self._slow = bool(slowly and falls)
@@ -1385,13 +1408,13 @@ class HourBook:
         part = lambda s: at.get((GROUPS[s.group], s.range), s.group)
         quiet = {str(p) for p in cfg.get("paperOnly") or () if isinstance(p, str)} if isinstance(cfg.get("paperOnly"), (list, tuple)) else set()
         trade = set(_numbers(cfg.get("tradeSteps"), (), 1, 100))           # the TP steps that may open orders; every other step is judged on paper all the same. Empty = all
-        self.paper = [cfg.get("paper") is True or s.group == 11 and (s.step not in rush_on or s.side > 0 and (s.signal > RUSH_FROM or not surge)) or s.group == 9 and (s.step not in far_on or s.ratio not in far_stops or s.side < 0 and not short) or s.group in (7, 8) and (s.step not in (slowly if s.signal == SLOW_AT else going) and not (s.signal == FLASH_FROM and s.step in fast) or s.ratio not in near or s.side < 0 and not short) or s.signal == CLIMAX_AT and s.step not in open_ or s.step > 0 and bool(trade) and s.step not in trade or not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
+        self.paper = [cfg.get("paper") is True or s.group == 11 and (s.step not in rush_on or s.side > 0 and (s.signal > RUSH_FROM or not surge)) or s.group == 9 and (s.step not in far_on or s.ratio not in far_stops or s.side < 0 and not short) or s.group in (7, 8) and (s.step not in (slowly if s.signal == SLOW_AT else going) and not (s.signal == FLASH_FROM and s.step in fast) or s.ratio not in near or s.side < 0 and not short) or s.signal == CLIMAX_AT and s.step not in open_ or s.group == 12 and s.step not in back_on or s.step > 0 and bool(trade) and s.step not in trade or not s.step and bool(only[part(s)]) and s.stop not in only[part(s)] or s.pack in quiet or f"{s.pack}:{s.id.split(':')[1]}" in quiet for s in self.sets]      # judged, never traded
         self.part = [part(s) for s in self.sets]                       # whose lanes, windows and pre-test: its group's or its range's
         self._pool = [s.group if part_of[GROUPS[s.group], ""].get("together") is True else k for s, k in zip(self.sets, self.part)]      # whose results a window over more than one Set reads
         self._bound: Dict[Tuple[int, int, bool], Tuple[int, float]] = {(s.signal, s.side, s.step > 0): self._pretests[k] for s, k in zip(self.sets, self.part) if self._pretests[k][0]}
         self.group = [s.group for s in self.sets]
         self._run, self._lock = moves_of(cfg.get("flash") if self.tf < 0 else None)
-        self._moves = [self.move(s.target, s.group) if s.group in (7, 9, 10, 11) else () for s in self.sets]      # percent: (give,) of one that runs on, (from, at) of one that locks, () = its stop stands still
+        self._moves = [self.move(s.target, s.group) if s.group in (7, 9, 10, 11, 12) else () for s in self.sets]      # percent: (give,) of one that runs on, (from, at) of one that locks, () = its stop stands still
         size = [float(x["size"]) if type(x.get("size")) in (int, float) and 0 < x["size"] <= 5 else 1.0 for x in part_of.values()]      # `groups.<name>.size`: what one volume of a group is worth, its orders and figures with it
         sides = cfg["block"].get("sides") if isinstance(cfg.get("block"), dict) else None      # `block.sides` ["short"]: the Auto sizes of the other side are followed and judged, and add nothing
         self.adding = tuple(side for name, side in (("long", 1), ("short", -1)) if not isinstance(sides, (list, tuple)) or name in sides)
@@ -1451,17 +1474,23 @@ class HourBook:
         self.hours = [0, 0]                                           # hours in which Exec orders closed, and those with a positive sum
 
     # ---- signals ----------------------------------------------------------------------------------------------------------------
-    def held(self, stop: float, fixed: Any = 0) -> int:
-        """Candles a Set may be held; `fixed`: it has a target of its own."""
+    def held(self, stop: float, fixed: Any = 0, move: Tuple[float, ...] = ()) -> int:
+        """Candles a Set may be held; `fixed`: it has a target of its own, `move`: and runs on from there (`rebound`, the only such Sets of a frame of minutes)."""
+        if move and self.tf > 0:
+            return self._back_hold
         return self.hold if self.hold and not fixed and stop not in self.micro else hold_of(stop, self.tf)
 
-    def own_hours(self, stop: float, fixed: Any = 0) -> int:
+    def own_hours(self, stop: float, fixed: Any = 0, move: Tuple[float, ...] = ()) -> int:
         """The hours a bundle's id carries: 0 = the usual holding time of its distance."""
+        if move and self.tf > 0:
+            return self._back_hold * self.tf // 60
         return 0 if fixed or stop in self.micro or not self.hold else self.hold * self.tf // 60
 
     def move(self, target: float, group: int = 7) -> Tuple[float, ...]:
         """How the stop of a flash order with this target (percent, the cost in it) moves: (give,), (from, at) or (); from and at with the cost on top."""
         step, cost = round(target * 10 - self.cost * 1000, 6), self.cost * 100
+        if group == 12:
+            return (round(max(self._give, step * 0.1), 4),)
         if group == 11:                                                # a rush has no target: it goes as far as it goes
             return (round(max(0.15, step * 0.05), 4),)
         if self._run[1] and 0 < step <= self._run[0]:
@@ -1571,6 +1600,26 @@ class HourBook:
                     out.append((SLOW_AT, 1))
         return out
 
+    def _rebounds(self, symbol: str, bars: Tuple[List[float], ...]) -> List[Tuple[int, int]]:
+        """The price ran one way for hours, by `q` standard deviations, and the newest candle is the first to close beyond the one before it the other way: (signal, direction), against the move."""
+        _, high, low, c, _ = bars
+        side = 1 if c[-1] > high[-2] else -1 if c[-1] < low[-2] else 0
+        out, at, one = [], self.count[symbol], 0.0
+        for signal in self._rebound if side else ():
+            _, k, q = ALL_SIGNALS[signal]
+            went = max(-side * math.log(c[-1 - ago] / c[-1 - ago - k]) for ago in REBOUND_AGO)
+            if went < REBOUND_LEAST:
+                continue
+            if not one:
+                w = c[-REBOUND_MEAN - 1:]
+                one = math.sqrt(math.fsum(math.log(b / a) ** 2 for a, b in zip(w, w[1:])) / REBOUND_MEAN)
+            if went <= q * one * math.sqrt(k):
+                continue
+            if self._beyond.get((symbol, signal, side), 0) != at - 1:
+                out.append((signal, side))
+            self._beyond[symbol, signal, side] = at
+        return out
+
     def _losing_now(self) -> bool:
         """Whether the flash orders closed within the last hour brought a loss together, Block and Relate counted."""
         rows = self._lately
@@ -1638,6 +1687,8 @@ class HourBook:
         mean = self._turnover(symbol, turn) / self.mean_n
         ratio = turn[-1] / mean if mean > 1e-9 else 0.0
         out = [i for signal, d in self._patterns(bars) for i in self._of.get((signal, d), ())] if self._micro else []
+        if self._rebound:
+            out += [i for signal, d in self._rebounds(symbol, bars) for i in self._of.get((signal, d), ())]
         if ratio <= self.least:
             return out
         at, sd = len(turn) - 1, {}

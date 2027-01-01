@@ -1297,6 +1297,104 @@ def a_sell_off_is_bought_on_its_first_rising_candle():
     return ok, f"{len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; exits {sorted({x[3] for x in want})}; traded steps {sorted(traded)}; other groups unchanged {others} ({len(plain)}); form {form}; not on the hour {hour_only}"
 
 
+def a_move_of_hours_is_traded_against_on_its_first_turn():
+    """`rebound` (2027-01-01): against a plain reading of the rule on random 1-minute candles: both windows and sides, every TP step, the stop of at most 4 targets (and what `slMaxByStep` says), no close at the target but a
+    stop that follows from there, the day it may last, the steps on paper; the weak window of ten; other groups keep their orders; not on hourly candles; absent = no Set."""
+    import random
+    rnd, base, rows, price, left, drift = random.Random(8), 2_000_000, [], 100.0, 0, 0.0
+    for i in range(16000):
+        if not left:
+            left, drift = rnd.choice(((300, 0.0), (240, 0.00022), (240, -0.00022), (430, 0.00016), (430, -0.00016)))
+        left -= 1
+        o, c = price, price * math.exp(rnd.gauss(0, 0.0007) + (drift if i > 9000 else 0) + math.log(100 / price) * 0.0003)
+        rows.append((o, max(o, c) * (1 + rnd.random() * 0.0004), min(o, c) * (1 - rnd.random() * 0.0004), c, 400.0 if i % 40 == 0 else 50.0))
+        price = c
+    log = [math.log(r[3]) for r in rows]
+    turns = {}
+    for k in (240, 480):
+        for side in (1, -1):
+            held = set()
+            for i in range(10081, len(rows)):
+                beyond = rows[i][3] > rows[i - 1][1] if side > 0 else rows[i][3] < rows[i - 1][2]
+                if beyond:
+                    went = max(-side * (log[i - j] - log[i - j - k]) for j in (1, 2, 3))
+                    if went >= 0.01 and went > 3 * math.sqrt(sum((log[j] - log[j - 1]) ** 2 for j in range(i - 1439, i + 1)) / 1440 * k):
+                        held.add(i)
+            turns[k, side] = sorted(i for i in held if i - 1 not in held)
+    steps, caps = (1, 2, 5, 8, 16, 32), ((6, 4), (12, 2), (100, 1))
+    want = set()
+    for (k, side), starts in turns.items():
+        for step in steps:
+            goal, give, free = (step * 0.1 + 0.12) / 100, max(2.0, step * 0.1) / 100, 0
+            far = (min(2.0, step * 0.1 * next(x for n, x in caps if step <= n)) + 0.12) / 100
+            for i in starts:
+                if i < free:
+                    continue
+                e, stop, best = rows[i][3], -far, 0.0
+                for j in range(i + 1, min(i + 1441, len(rows))):
+                    o, h, l, c, _ = rows[j]
+                    gain = lambda p: side * (p / e - 1)
+                    bad, good = (gain(l), gain(h)) if side > 0 else (gain(h), gain(l))
+                    if bad <= stop:
+                        out = "sl", min(stop, gain(o))
+                        break
+                    best = max(best, good)
+                    new = max(stop, best - give) if best >= goal else stop
+                    if new > stop and new > gain(c):
+                        out = "sl", gain(c)
+                        break
+                    if j - i == 1440:
+                        out = "time", gain(c)
+                        break
+                    stop = new
+                else:
+                    break
+                want.add((k, side, step, i + base, j + base, out[0], round(out[1] - 0.0012, 6)))
+                free = j                                               # the candle it closed on may bring the next one
+    cfg = {"enabled": True, "tf": 1, "volumes": [3], "stops": [5], "steps": [3], "slMaxByStep": [list(x) for x in caps], "overall": False, "block": False,
+           "rebound": {"steps": list(steps), "trade": [1, 2, 5, 8, 16]}, "groups": {"rebound": {"lanes": [[{"n": 10, "below": 1}]]}}}
+
+    def run(c, rows=rows, began=None):
+        book, closed = hb.HourBook(c), []
+        ask = getattr(book, "_rebounds")
+        def told(symbol, bars):
+            out = ask(symbol, bars)
+            if began is not None:
+                began.extend((hb.ALL_SIGNALS[x][1], d, book.count[symbol] - 1) for x, d in out)
+            return out
+        book._rebounds = told
+        for i, r in enumerate(rows):
+            closed += book.step(base + i, {SYM: r})[1]
+        return book, closed
+    told = []
+    book, closed = run(cfg, began=told)
+    signals = sorted(told) == sorted((k, side, i) for (k, side), starts in turns.items() for i in starts)
+    calm = [tuple(100 * (x / 100) ** 0.05 for x in r[:4]) + (r[4],) for r in rows]      # a twentieth of every move: as many deviations, but never one percent
+    small = []
+    run({**cfg, "volumes": [900], "steps": [3]}, calm, small)
+    of = lambda b, r: b.sets[r.set_i]
+    mine = [r for r in closed if of(book, r).group == 12]
+    got = {(hb.ALL_SIGNALS[s.signal][1], s.side, s.step, r.entry_hour, r.exit_hour, r.reason, round(r.net, 6)) for r in mine for s in (of(book, r),)}
+    tape, weak = {}, 0                                                 # the gate again: the Set's last ten closed before the entry brought no more than they lost
+    for r in mine:
+        tape.setdefault(r.set_i, []).append(r)
+    for i, own in tape.items():
+        for r in own:
+            seen = [x.net for x in own if x.exit_hour <= r.entry_hour][-10:]
+            lets = len(seen) == 10 and sum(x for x in seen if x > 0) < -sum(x for x in seen if x <= 0) and book.sets[i].step != 32
+            weak += lets != bool(r.volume)
+    without, plain = run({k: v for k, v in cfg.items() if k != "rebound"})
+    row = lambda b, r: (of(b, r).id, r.entry_hour, r.exit_hour, r.net, r.volume)
+    others = sorted(row(book, r) for r in closed if of(book, r).group != 12) == sorted(row(without, r) for r in plain) and len(plain) > 20
+    widest = all(s.stop <= min(2.0, 0.4 * s.step) + 0.12 + 1e-9 for s in book.sets if s.group == 12)
+    only = not any(s.group == 12 for c in ({"rebound": {}}, {"rebound": {}, "tf": 5}, {"tf": 1}) for s in hb.HourBook({"enabled": True, **c}).sets)
+    name = hl.parse(hl.bundle_id(1, 0.52, 7, False, 1, 0.22, book.own_hours(0.52, 0.22, (2.0,)), (2.0,)))
+    live = name.hold == 1440 == book.held(0.52, 0.22, (2.0,)) and name.move == (2.0,) and book.held(0.52, 0.22) == 240
+    traded = sum(1 for r in mine if r.volume)
+    ok = got == want and len(want) > 100 and {x[5] for x in want} == {"sl", "time"} and {x[1] for x in want} == {1, -1} and not weak and traded > 20 and others and widest and only and live and signals and not small
+    return ok, f"signals {signals}, in a calm market {len(small)}; {len(got)} orders, plain reading {len(want)}, differ {len(got ^ want)}; traded {traded}, by the gate otherwise {weak}; other groups unchanged {others} ({len(plain)}); stops capped {widest}; only here {only}; name {live}; turns {({k: len(v) for k, v in turns.items()})}"
+
+
 def _falls(seed=3, length=14000, base=5_000_000, lasts=(17, 46), second=0):
     """Ten-second candles of the ten majors and two coins: quiet, and now and then a fall (or a rise) of all together that turns; every fourth one goes on falling. `second`: another one so many candles after the first."""
     import random
@@ -2645,6 +2743,52 @@ def trailing_stops_move_together():
     return ok, f"moved, stops working, unknown to the book, batches, single orders, cancel requests, pending, first part unmoved: {got}"
 
 
+def a_working_stop_is_never_moved_away_from_the_price():
+    """2027-01-01: the price came within 0.15 percent of a stop that worked at the venue, and it was replaced by a wider one (the distance a venue asks of a NEW stop). Whichever way the stops of a
+    pass are moved (together, alone, by the check of the controls), long and short: the working one stays; a better one still takes its place. And the orders that run on from their target do what
+    their replay does after a stop within seconds: the symbol is not banned, as it is for any other."""
+    class Venue(HedgeVenue):
+        TRAIL_BATCH = 5
+        def batch_cancel(self, symbol, ids):
+            return {i for i in ids if self.delete("", {"orderId": i})["code"] == 0}
+    def run(side, way):
+        venue = Venue()
+        p, _ = _pulse(venue, (1,))
+        hour, name = 500000, "LONG" if side > 0 else "SHORT"
+        two = [hl.Bundle(hl.bundle_id(side, stop, hour, False, 60, 0.22, 24, (2.0,)), SYM, side, stop, 24, hour, ("a",)) for stop in ((0.52, 3.0) if way == "together" else (0.52,))]
+        p.hours.due = {(b.symbol, b.set_id): b for b in two}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        x, *other = sorted(p.open.values(), key=lambda o: abs(o.sl - o.entry))
+        first, level = x.sl_oid, x.sl
+        out = []
+        for price, goal in ((level * (1 + side * 0.0005), level), (level * (1 + side * 0.03), level * (1 + side * 0.01))):      # half a tenth of a percent away; then far ahead with a better stop
+            p.px[SYM] = venue.px = price
+            for _ in range(3):
+                p._trail_control_next, x.ctrl_sync_after = 0, 0
+                p.ctrl_skip.clear()
+                if way == "together":                                  # a second part moves with it: one request for both
+                    other[0].ctrl_sync_after = 0
+                    p.flush_trails([(x, goal), (other[0], other[0].sl * (1 + side * 0.002))])
+                elif way == "alone":
+                    p.replace_sl(x, goal)
+                else:
+                    x.ctrl_verified = False
+                    x.trail = goal
+                    p._oo_cache.clear()
+                    p.ensure_controls(x)
+            works = [float(o["stopPrice"]) for o in venue.working() if o["type"].startswith("STOP") and o["orderId"] not in {y.sl_oid for y in other}]
+            out.append((x.sl_oid == first, len(works) == 1 and abs(works[0] / goal - 1) < 1e-4 and abs(x.sl / goal - 1) < 1e-4))
+        return out, name == x.side
+    got = {(side, way): _isolated(lambda: run(side, way)) for side in (1, -1) for way in ("together", "alone", "checked")}
+    def banned(set_id):
+        p, _ = _pulse(HedgeVenue(), (1,))
+        p.symbol_backoff(SYM, -0.005, 20.0, "sl", set_lane=True, set_id=set_id)
+        return SYM in p.ignore_syms
+    bans = [_isolated(lambda: banned(x)) for x in (hl.bundle_id(1, 0.52, 7, False, 1, 0.22, 24, (2.0,)), hl.bundle_id(1, 0.52, 7, False, 1, 0.22), hl.bundle_id(1, 0.52, 7, False, -10, 0.22))]
+    return all(v == ([(True, True), (False, True)], True) for v in got.values()) and bans == [False, True, False], f"(same order, right price) near and after a better one: {got}; banned {bans}"
+
+
 def orders_of_one_candle_open_together():
     """Seven orders of one candle go out in two entry requests instead of seven, their stops in few; every part ends as it does one by one: own quantity, stop, target, client id. A refused
     order concerns only itself, an answer that is lost is looked up and never sent twice, a batch refused as a whole goes one by one, and margin that two orders would share is used once."""
@@ -3795,6 +3939,7 @@ CHECKS = [
     ("hour-sets.the-new-sources-equal-their-plain-reading", the_new_sources_equal_their_plain_reading),
     ("hour-sets.micro-patterns-trail-on-their-own-and-high-steps-get-short-stops", micro_sets_and_the_stop_ceiling_per_step),
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
+    ("hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn", a_move_of_hours_is_traded_against_on_its_first_turn),
     ("hour-sets.a-sudden-fall-is-bought-as-coin-and-market-turn", a_sudden_fall_is_bought_as_coin_and_market_turn),
     ("hour-sets.ten-second-candles-live-equal-the-replay", ten_second_candles_live_equal_the_replay),
     ("hour-sets.an-order-is-passed-over-only-while-nothing-can-happen", an_order_is_passed_over_only_while_nothing_can_happen),
@@ -3819,6 +3964,7 @@ CHECKS = [
     ("hour-sets.agreed-positions-have-windows-of-their-own", agreed_positions_have_windows_of_their_own),
     ("hour-sets.a-pack-on-paper-is-judged-and-opens-nothing", a_pack_on_paper_is_judged_and_opens_nothing),
     ("hour-sets.trailing-stops-move-together", trailing_stops_move_together),
+    ("hour-sets.a-working-stop-is-never-moved-away-from-the-price", a_working_stop_is_never_moved_away_from_the_price),
     ("hour-sets.a-small-account-opens-what-enough-chains-agree-on", a_small_account_opens_what_enough_chains_agree_on),
     ("hour-sets.ranges-paper-sets-and-carrying-on", ranges_paper_sets_and_carrying_on),
     ("hour-sets.a-moved-stop-survives-a-crash", a_moved_stop_survives_a_crash),

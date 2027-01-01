@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourAxisOn, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, HOUR_MAJORITY, type HourMajority, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourRangeMode, hourRangeModePatch, type HourRangeMode,
+  hourBlockMode, hourOverallOn, hourAxisOn, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, HOUR_MAJORITY, type HourMajority, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourReboundOf, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourRangeMode, hourRangeModePatch, type HourRangeMode,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -587,6 +587,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   const micro = typeof value.micro === "object" && value.micro !== null ? value.micro as { enabled?: boolean; stops?: number[] } : {};
   const climax = typeof value.climax === "object" && value.climax !== null ? value.climax as { enabled?: boolean; trade?: number[]; ratio?: number; fall?: number; volume?: number } : undefined;
   const climaxOn = climax !== undefined && climax.enabled !== false;
+  const rebound = value.tf === 1 ? hourReboundOf(value.rebound) : null;
+  const setRebound = (next: object) => patch({ rebound: { ...(value.rebound as object), ...next } });
   const pretest = hourPretest(value);
   const rounds = (Array.isArray(value.rounds) ? value.rounds : []) as HourRound[];
   return (
@@ -615,6 +617,14 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         {frame && climaxOn && <NumberField label="Sell-off: fall over 10-60 candles, %" value={climax.fall ?? 3} min={0.5} max={30} step={0.5} onChange={(fall) => patch({ climax: { ...climax, fall } })} />}
         {frame && climaxOn && <NumberField label="Sell-off: turnover, times the mean" value={climax.volume ?? 30} min={2} max={200} onChange={(volume) => patch({ climax: { ...climax, volume } })} />}
         {frame && climaxOn && <NumberField label="Sell-off: stop per TP" value={climax.ratio ?? 16} min={1} max={40} onChange={(ratio) => patch({ climax: { ...climax, ratio } })} />}
+        {value.tf === 1 && <PickField label="Trade against a move of 4 or 8 hours on its first turn" value={!rebound ? "off" : rebound.trade.length ? "trade" : "paper"} options={[["off", "off"], ["trade", "opens orders"], ["paper", "on paper: judged, opens nothing"]]}
+          onChange={(pick) => setRebound({ enabled: pick === "off" ? false : undefined, trade: pick === "paper" ? [] : undefined })} />}
+        {rebound && <ListField label="First turn: TP steps (an order runs on from its target)" value={rebound.steps} lo={1} hi={100} onChange={(steps) => setRebound({ steps: steps.length ? steps.map(Math.round) : undefined })} />}
+        {rebound && rebound.trade.length > 0 && <ListField label="First turn: of these, the steps that open orders (empty = all)" value={rebound.trade.length === rebound.steps.length ? [] : rebound.trade} lo={1} hi={100} onChange={(trade) => setRebound({ trade: trade.length ? trade.map(Math.round) : undefined })} />}
+        {rebound && <NumberField label="First turn: stop per TP (at most 4, and what the largest stop per TP says)" value={rebound.ratio} min={0.5} max={4} step={0.5} onChange={(ratio) => setRebound({ ratio })} />}
+        {rebound && <NumberField label="First turn: widest stop before the cost, %" value={rebound.most} min={0.3} max={10} step={0.1} onChange={(most) => setRebound({ most })} />}
+        {rebound && <NumberField label="First turn: from the target on, the stop follows at least so far behind, %" value={rebound.give} min={0.1} max={10} step={0.1} onChange={(give) => setRebound({ give })} />}
+        {rebound && <NumberField label="First turn: longest hold, hours" value={rebound.hold} min={1} max={168} onChange={(hold) => setRebound({ hold: Math.round(hold) })} />}
         {frame && (
           <PickField label="Direction" value={Array.isArray(value.modes) && value.modes.length ? (value.modes as string[]).join("+") : "follow"} options={[["follow", "with the shock"], ["fade", "against it"], ["follow+fade", "both"]]}
             onChange={(modes) => patch({ modes: modes.split("+") })} />
@@ -689,7 +699,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
-                {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (
+                {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && name !== "rebound" && (
                   <PickField label="Short, medium and long ranges" value={hourRangeMode(group)} options={[["pooled", "one type"], ["types", "three types, coin and direction windows shared"], ["apart", "three types, nothing shared"]]}
                     onChange={(pick) => set({ ...group, ...hourRangeModePatch(pick as HourRangeMode, group.ranges) })} />
                 )}

@@ -290,19 +290,19 @@ def main():
     for r in closed:
         if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in (*r.sizes, *r.dca))) >= start - 1:
             s = book.sets[r.set_i]
-            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
+            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step, book.move_of(r.set_i)), book.move_of(r.set_i))
             if r.entry_hour >= start - 1:
                 both_ways(k, r, r.net, r.half, 0)
                 whole[k] = whole.get(k, 0) + r.volume * (1 + r.raised) * book.share_of(r.set_i)
             if r.add is not None and r.add_hour >= start - 1:
-                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
+                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step, book.move_of(r.set_i)), book.move_of(r.set_i))
                 sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
                 volume[b] = volume.get(b, 0) + book.block[1] * r.volume
                 whole[b] = whole.get(b, 0) + book.block[1] * r.volume * book.share_of(r.set_i)
             volume[k] = volume.get(k, 0) + r.volume
             for n, (size, at, net, much) in enumerate((*r.sizes, *((-x, *rest) for x, *rest in r.dca))):      # the Auto sizes that were made, and DCA: a position each
                 if much and at >= start - 1:
-                    b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, size, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
+                    b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, size, TF, s.target, book.own_hours(s.stop, s.step, book.move_of(r.set_i)), book.move_of(r.set_i))
                     both_ways(b, r._replace(entry_hour=at), net, (r.parts[n][0],) if r.parts and size > 0 and r.parts[n][0] >= 0 else (), size)
                     volume[b] = volume.get(b, 0) + much * r.volume
                     whole[b] = whole.get(b, 0) + much * r.volume * book.share_of(r.set_i)

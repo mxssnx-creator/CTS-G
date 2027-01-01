@@ -725,5 +725,19 @@
  "windows: the hold auto sample floor may be below 8": "processing.validation-windows-follow-overall-n-floor-8-gates-only",
  "windows: the orders behind the PF are all of the population's": "stages.window-figures-pool-exactly-the-orders-each-window-reads",
  "windows: the secondary windows ignore the link to the overall N": "processing.validation-windows-follow-overall-n-floor-8-gates-only",
- "windows: the share is taken against every Set, not the stage's population": "stages.the-statistics-relations-hold"
+ "windows: the share is taken against every Set, not the stage's population": "stages.the-statistics-relations-hold",
+ "rebound: every turning candle is a signal": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: it goes with the move": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: any move is large enough": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: a small move counts": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: the cap by step is not asked": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: an order closes at its target": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: the large steps follow as close as the small": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: steps on paper trade": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "rebound: live ends it after four hours": "hour-sets.a-move-of-hours-is-traded-against-on-its-first-turn",
+ "stops: a batch moves a working one away": "hour-sets.a-working-stop-is-never-moved-away-from-the-price",
+ "stops: one alone is moved away": "hour-sets.a-working-stop-is-never-moved-away-from-the-price",
+ "stops: the check of the controls moves it away": "hour-sets.a-working-stop-is-never-moved-away-from-the-price",
+ "stops: a rebound stopped within seconds bans the symbol": "hour-sets.a-working-stop-is-never-moved-away-from-the-price",
+ "trail close: the replay books the stop instead of the close": "trader.lanes-a-trail-moves-once-per-candle-in-replay-and-live"
 }

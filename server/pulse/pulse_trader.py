@@ -3865,6 +3865,10 @@ class Pulse:
                     price = 0.0
                 covered, full = qty_ok(selected), close_all(selected)
             legal = self.sl_legal(pos, price) if is_sl else self.tp_legal(pos, price)
+            if is_sl and selected and not legal:
+                # The distance a new stop needs says nothing about one that works at the venue already: as the price came near, a good stop was replaced by a wider one.
+                _, _, high, low = self.px_band(pos.symbol, pos.entry)
+                legal = 0 < price < low if side == "LONG" else 0 < high < price
             covered = covered and legal
             if is_sl and old and legal and self.quantity_controls_only():
                 want = max(want, price) if side == "LONG" else min(want, price)
@@ -3938,6 +3942,8 @@ class Pulse:
         new_sl = self.clamp_ctrl_price(pos, "sl", new_sl)
         if not self.sl_legal(pos, new_sl):
             new_sl = self.desired_sl_tp(pos)[0]
+        if self.looser(pos, new_sl):
+            return True                                       # the better one stays; the lane closes at its own level in any case
         if pos.sl_oid and abs(float(pos.sl or 0) - new_sl) / max(pos.entry, 1e-9) < 0.00035 and self.sl_legal(pos, pos.sl):
             return True
         self._trail_control_next = now + TRAIL_CONTROL_INTERVAL_S
@@ -5784,7 +5790,7 @@ class Pulse:
         the wait is the Set lane's own cooldown (setCooldownBars, as replayed), never a backoff from other closes. After an
         Exit-lane close a win resets it to COOLDOWN_S and each loss in a row on the symbol multiplies it by four (9 s, 36 s,
         2.4 min, 9.6 min, capped at 30 min)."""
-        if str(reason) == "sl" and float(hold_s) < 30.0 and not hour_live.ten_seconds(set_id):      # a ten-second order that leaves after two candles does what its replay does: no ban, or the second turn of the coin would never open
+        if str(reason) == "sl" and float(hold_s) < 30.0 and not hour_live.quick(set_id):      # a ten-second order that leaves after two candles does what its replay does: no ban, or the second turn of the coin would never open
             self.ignore_syms[sym] = max(self.ignore_syms.get(sym, 0.0), time.time() + SYM_BAN_S)
             log(f"SYMBOL BAN {sym} {int(SYM_BAN_S / 60)} min: stopped out after {hold_s:.0f}s")
         net = net_pnl_pct if net_pnl_pct is not None else float(pnl_pct) - cost_as_frac(self.position_cost_pct)
@@ -5934,6 +5940,12 @@ class Pulse:
             else:
                 waiting.append((pos, held))              # manage() moves the stops of this pass together
 
+    def looser(self, pos: Position, goal: float) -> bool:
+        """Whether this stop is worse than the one that works for the whole position already. Near the price a new stop is set back by the distance a venue asks of one (clamp_ctrl_price):
+        a stop the price came close to was moved away from it, and filled there (1-minute frame, 2027-01-01: 0.15 % worse than its rule)."""
+        have = float(pos.sl or 0)
+        return bool(real_oid(pos.sl_oid) and have > 0 and not pos.ctrl_undercovered and (goal < have if pos.side == "LONG" else goal > have))
+
     def flush_trails(self, waiting: List[Tuple[Position, float]]) -> int:
         """Move the stops of one pass: up to TRAIL_BATCH new stops in one request, then the old ones cancelled symbol by symbol. One by one a stop took three round trips, about 2.3 s, and
         150 positions more than five minutes after every hourly candle (x02 2026-12-25). The stop farthest behind goes first and takes the others of its symbol along. The rules are those
@@ -5955,6 +5967,8 @@ class Pulse:
             goal = self.clamp_ctrl_price(pos, "sl", self.round_px(c, level) if c else level)
             if not self.sl_legal(pos, goal):
                 goal = self.desired_sl_tp(pos)[0]
+            if self.looser(pos, goal):
+                continue
             least = STEP_TRAIL if hour_live.ten_seconds(pos.set_id) else 0.00035      # the lane closes at the exact level itself; the venue's stop is there for the time the engine is not
             if pos.sl_oid and abs(float(pos.sl or 0) - goal) / max(pos.entry, 1e-9) < least and self.sl_legal(pos, pos.sl):
                 continue

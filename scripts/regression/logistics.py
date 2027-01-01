@@ -16,7 +16,7 @@ from common import PULSE, ROOT, Skip, git, overlay
 X01 = os.path.join(PULSE, "overlay-bingx-x01.json")
 X02 = os.path.join(PULSE, "overlay-bingx-x02.json")
 CONFIG_MODEL = os.path.join(ROOT, "src", "lib", "config-model.ts")
-PIN_WANT = "204465c2e548c3621f2d3d20b12ada8be65eb1c0"
+PIN_WANT = "7717554d5cd870cdbc4bef76e326120dfc96dc9a"
 PIN_BASE = "b3a9ff3c60c72864ac5558f488d7e6991bb31d76"
 RESTORE_PATCH = os.path.join(ROOT, "restore", "pulse_trader.py.patch")
 
@@ -630,7 +630,15 @@ def tests_of_the_trader_have_their_own_directory():
     return seen >= 10 and not bad and runner, f"{seen} tests import the trader, without a private directory: {bad}; the runner sets one: {runner}"
 
 
+def the_demo_books_a_trailing_stop_at_a_price_that_was_there():
+    """trailOnClose in the demo overlays: off, a stop raised by a candle that closed beyond it was booked at the stop, a price the candle had left (4 % of the trailing
+    orders, 0.40 % too good each; docs/verification/ordinary-progress-20270101.md)."""
+    got = {n: json.load(open(os.path.join(PULSE, f"overlay-{n}.json"), encoding="utf-8")).get("trailOnClose") for n in ("bingx-x02", "bybit-x02")}
+    return all(v is True for v in got.values()), str(got)
+
+
 CHECKS = [
+    ("logistics.the-demo-books-a-trailing-stop-at-a-price-that-was-there", the_demo_books_a_trailing_stop_at_a_price_that_was_there),
     ("logistics.tests-of-the-trader-have-their-own-directory", tests_of_the_trader_have_their_own_directory),
     ("logistics.ensure-x01-script-is-idempotent-and-starts-only-x01", ensure_x01_script_is_idempotent_and_starts_only_x01),
     ("logistics.x01-watchdog-keeps-the-engine-running-once-and-backs-off", x01_watchdog_keeps_the_engine_running_once_and_backs_off),

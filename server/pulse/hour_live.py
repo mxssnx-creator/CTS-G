@@ -106,6 +106,12 @@ def ten_seconds(set_id: Any) -> bool:
     return str(set_id or "").startswith(("hour:L:10s:", "hour:S:10s:"))
 
 
+def quick(set_id: Any) -> bool:
+    """An order whose stop may be reached within its first seconds as its replay has it: those of the 10-second frame, and those that run on from their target (`rebound`)."""
+    got = parse(set_id)
+    return ten_seconds(set_id) or bool(got and got.tf > 0 and len(got.move) == 1)
+
+
 def parse(set_id: Any) -> Optional[Id]:
     return _parsed(str(set_id or ""))
 
@@ -559,7 +565,7 @@ class HourLive:
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= book.agree * max(1, volume) and (not book.agree_lanes or book.agreed.get(key[:5]))}
             sized = {key: [1.0] for key in groups}
         return [b for (symbol, side, stop, target, hour, move), ids in sorted(groups.items())
-                for b in self._halves(Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move])), target, move, add)]
+                for b in self._halves(Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target, move), move), symbol, side, stop, book.held(stop, target, move), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move])), target, move, add)]
 
     def _halves(self, b: Bundle, target: float, move: Tuple[float, ...], size: Any = False) -> List[Bundle]:
         """`half`: a trailing order, or its Block add, as positions with the same stop: each step's part leaves at its fixed gain, the last trails on."""
@@ -568,7 +574,7 @@ class HourLive:
             return [b]
         steps, part = (((book.half[2],) if book.half[2] and size is not True and size > 0 else ()), book.half[3]) if size else book.half[:2]
         return [b._replace(volume=(1 - part * len(steps)) * b.volume)] + [
-            b._replace(set_id=bundle_id(b.side, b.stop, b.hour, size, self.tf, target, book.own_hours(b.stop, target), move, round(at * b.stop, 4)), volume=part * b.volume) for at in steps]
+            b._replace(set_id=bundle_id(b.side, b.stop, b.hour, size, self.tf, target, book.own_hours(b.stop, target, move), move, round(at * b.stop, 4)), volume=part * b.volume) for at in steps]
 
     def add_bundles(self) -> List[Bundle]:
         """The Block adds at the newest candle's close, as positions of their own beside the ones they follow."""
@@ -581,7 +587,7 @@ class HourLive:
             got[0] += [s.id] * row.volume
             got[1].append(much * row.volume * book.share_of(row.set_i))
         return out + [b for (symbol, side, stop, target, hour, move, size), (ids, volume) in sorted(groups.items())
-                      for b in self._halves(Bundle(bundle_id(side, stop, hour, size, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour, self.tf, math.fsum(volume)), target, move, size)]
+                      for b in self._halves(Bundle(bundle_id(side, stop, hour, size, self.tf, target, book.own_hours(stop, target, move), move), symbol, side, stop, book.held(stop, target, move), hour, tuple(ids), book.hour, self.tf, math.fsum(volume)), target, move, size)]
 
     # ---- what the trader reads ------------------------------------------------------------------------------------------------------
     def candidates(self, now: float) -> List[Bundle]:
