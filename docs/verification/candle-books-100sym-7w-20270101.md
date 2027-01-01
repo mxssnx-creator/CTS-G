@@ -63,6 +63,8 @@ Read: an entry rule is worth something only above BOTH. A control on the same co
 - PF and hourly equity of the books recomputed by a plain second reading: equal to the digit.
 - Paper orders are kept as tallies per Set and stage: the figures equal those with every row kept (hour, 30 and 5 minutes, both overlays).
 - `scripts/regression/run.py`: 862 pass, 25 fail; the same 25 fail on a clean checkout of main (32c7b358), and CI shows the same 25.
+- After PR #263 reached main (none of these checks fails there): the hour book and both 30-minute books repeated on the merged engine with the run's own settings (the overlays of 32c7b358) give the same rows to the last digit (26,868, 26,371 and 87,354).
+  x02's settings of today differ (5-minute book on paper, a 10-second book, Block sizes): take the overlays from 32c7b358 to repeat this report.
 
 ## Again
 

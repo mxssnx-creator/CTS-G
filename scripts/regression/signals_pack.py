@@ -200,8 +200,15 @@ def signal_floors_by_range_and_type():
     want = {("short", "base"): (1.3, "signals-range"), ("short", "trail"): (1.3, "signals-range"), ("long", "base"): (1.6, "signals-range"),
             ("long", "trail"): (1.1, "signals-range"), ("medium", "trail"): (lowest, "signals-range"), ("medium", "base"): (b.signal_min_pf, "signals")}
     other = [b.floor_of(st) for st in b.by_idx if not st.pack.startswith("sig-")][:3]
-    ok = got == want and all(src != "signals-range" for _f, src in other)
-    return ok, f"floors={got} other={other}"
+    # a reload that changes only these floors must re-evaluate: the signature has to move, and only with the floors
+    sig = []
+    for by in (None, {"short": 1.3}, {"short": 1.4}, {"short": {"trail": 1.4}}, {"short": {"trail": 1.4}}):
+        x = se.SetBook()
+        x.load(overlay(stratSignals=True, minPfStepAuto=False, signalConfigs=cfg, **({"minPfSignalsBy": by} if by else {})))
+        sig.append(x._evaluation_config)
+    moves = len(set(sig)) == 4 and sig[3] == sig[4]
+    ok = got == want and all(src != "signals-range" for _f, src in other) and moves
+    return ok, f"floors={got} other={other} signature moves with the floors={moves}"
 
 
 def signal_entries_hold_their_own_time_exits():

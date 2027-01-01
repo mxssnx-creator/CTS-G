@@ -1,0 +1,9 @@
+profile,sets,base_passing_set_hours,main_passing_set_hours,real_passing_set_hours,exec_passing_set_hours,core_pf,core_min_pf,closed,net_pct,executed_pf,closed_drawdown_pct,positive_hours,negative_hours
+Ratio control,24,13,3,0,0,,,0,0.0,,0.0,0,0
+"Absolute grid, cap 1.25",360,77,19,0,0,,,0,0.0,,0.0,0,0
+"Absolute grid, cap 2.50",360,173,39,0,0,,,0,0.0,,0.0,0,0
+"Absolute grid, cap 1.25 with End",360,77,19,0,0,,,0,0.0,,0.0,0,0
+"Shorter windows, narrow caps",360,70,19,5,0,393.3603,1.0121,48,-11.28,0.081,11.5003,0,2
+"Shorter windows, wider caps",360,121,28,8,0,216.3482,1.0121,58,-13.44,0.085,13.9111,0,2
+"Shorter windows, narrow caps with End",360,70,19,5,0,393.3603,1.0121,0,0.0,,0.0,0,0
+12-minute holds including CTS-A-O,224,347,148,79,52,9.6138,1.082508786150129,2761,-315.22,0.404,336.2536,2,12

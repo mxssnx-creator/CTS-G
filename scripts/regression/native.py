@@ -93,7 +93,10 @@ def grids():
     settings = {"enabled": True, "base": {"long": [10, 20], "short": [4, 6]}, "main": {"short": [4, 8]}, "real": {"short": [4, 8]}, "exec": {"short": [4]}}
     for seed in range(16):
         rng = random.Random(seed)
-        grid, n, t, rows = g.StageGrid.from_settings(settings), rng.choice((70, 160)), 0.0, []
+        # half of the grids switch blocks off (size 0) and add lanes with a long window only: a block that is off asks nothing
+        off = {**settings, "base": {"long": [0, 10, 20], "short": [0, 6], "last": [0, 2], "longOnly": False}, "main": {"short": [4], "last": [2], "longOnly": True},
+               "real": {"short": [0, 8], "last": [0, 3]}, "exec": {"short": [4], "last": [0]}}
+        grid, n, t, rows = g.StageGrid.from_settings(off if seed // 4 % 2 else settings), rng.choice((70, 160)), 0.0, []
         target, wins = rng.choice((.002, .01)), rng.choice((.62, .75, .9))
         for _ in range(n):
             t += 300.0 * rng.randint(1, 6)
@@ -236,7 +239,7 @@ def many_paths():
         r = subprocess.run([sys.executable, "-B", "-c", MANY_PATHS], cwd=PULSE, capture_output=True, text=True, timeout=45)
     except subprocess.TimeoutExpired:
         return False, "one evaluation took over 45 s"
-    return r.stdout.split() == ["True", "2758000"], (r.stdout or r.stderr[-300:]).strip()
+    return r.stdout.split() == ["True", "3474217"], (r.stdout or r.stderr[-300:]).strip()
 
 
 CHECKS = [("native.the-engine-runs-without-the-kernels", runs_without),

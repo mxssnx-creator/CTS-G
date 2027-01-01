@@ -1,0 +1,38 @@
+{
+  "mode": "offline-only",
+  "combinedVolumeCap": 1.25,
+  "blockRounds": {
+    "enabled": true,
+    "relations": ["overall"],
+    "maxMult": 1.25,
+    "auto": true,
+    "autoN": 30,
+    "autoMin": 15,
+    "autoPf": 1.15,
+    "autoRatio": 0.05,
+    "counts": {
+      "1": {"on": false, "step": true, "maxLevel": 2, "pause": 1, "holdMaxUntilPositive": true},
+      "2": {"on": false, "step": true, "maxLevel": 2, "pause": 1, "holdMaxUntilPositive": true},
+      "3": {"on": false, "step": true, "maxLevel": 2, "pause": 1, "holdMaxUntilPositive": true}
+    }
+  },
+  "relateConfigs": [
+    {
+      "id": "relate-overall-tp-low",
+      "enabled": true,
+      "sources": ["overall"],
+      "gate": ["configAll", "step"],
+      "gatePf": 1.08,
+      "ratio": 0.2,
+      "trigger": "win",
+      "steps": 4,
+      "lastN": 20,
+      "minTrades": 5,
+      "minPf": 1.15,
+      "maxStack": 1.15,
+      "maxSlRatio": 1.25,
+      "ranges": ["micro", "minimal"],
+      "guard": true
+    }
+  ]
+}

@@ -96,7 +96,7 @@ def step_one():
                                          "honor_tp": True, "min_sl_distance_pct": b.min_sl_distance_pct})
     walked = round((lane.open["tp"] / bars[0][3] - 1) * 100, 6) if st1[0].side > 0 else .22
     stops = min(b.lane_fracs(st)[0] for st in st1) * 100
-    ok = (got == {1: {.22}, 2: {.2}, 5: {.5}, 6: {.6}, 18: {1.8}} and got5 == {1: {.22}, 5: {.62}, 6: {.6}} and goty == {1: {.22}, 18: {1.92}} and wins == {.1}
+    ok = (got == {1: {.22}, 2: {.32}, 5: {.62}, 6: {.72}, 18: {1.92}} and got5 == {1: {.22}, 5: {.62}, 6: {.72}} and goty == {1: {.22}, 18: {1.92}} and wins == {.1}
           and walked == .22 and stops >= b.cost_pct)
     return ok, f"gross targets {got}, up to 5 {got5}, every step {goty}; step 1 targets net {wins} % on {len(rows)} orders, smallest stop {stops:.3f} %"
 

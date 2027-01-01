@@ -1,0 +1,37 @@
+sample,profile,pack,signal_count,active_symbols,shadow_closes
+october,Ratio control,extra.failed_breakout~cfgb07be93eb32e4e00,5254,3,15566
+october,Ratio control,extra.micro_compression_break~cfg58356d0fcf3512b5,7687,3,19168
+october,Ratio control,extra.micro_impulse_retest~cfg5ebaefa687136e24,4052,3,12424
+october,TP4 candidates · End off,extra.failed_breakout~cfg9e442a79490b4927,853,3,725
+october,TP4 candidates · End off,extra.mean_stretch_revert~cfg59c229d28ba62430,1757,3,927
+october,TP4 candidates · End/Pause/Next,extra.failed_breakout~cfg9e442a79490b4927,853,3,725
+october,TP4 candidates · End/Pause/Next,extra.mean_stretch_revert~cfg59c229d28ba62430,1757,3,927
+october,TP4 Micro compression breakout,extra.micro_compression_break~cfg6c93b4350bb4788b,7687,3,26592
+november,Ratio control,extra.failed_breakout~cfgb07be93eb32e4e00,4883,2,13378
+november,Ratio control,extra.micro_compression_break~cfg58356d0fcf3512b5,4857,2,12355
+november,Ratio control,extra.micro_impulse_retest~cfg5ebaefa687136e24,2697,2,8301
+november,TP4 candidates · End off,extra.failed_breakout~cfg9e442a79490b4927,689,2,553
+november,TP4 candidates · End off,extra.mean_stretch_revert~cfg59c229d28ba62430,1165,2,629
+november,TP4 candidates · End/Pause/Next,extra.failed_breakout~cfg9e442a79490b4927,689,2,553
+november,TP4 candidates · End/Pause/Next,extra.mean_stretch_revert~cfg59c229d28ba62430,1165,2,629
+november,TP4 Micro compression breakout,extra.micro_compression_break~cfg6c93b4350bb4788b,4857,2,17517
+recent,Mirrored · before fix,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,16437,15,83797
+recent,Mirrored · before fix,extra.failed_breakout~cfg3d882da30acc9fb5,895,13,17432
+recent,Mirrored · before fix,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+recent,Mirrored · before fix,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,693,14,14236
+recent,Mirrored · after fix,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,5086,15,61833
+recent,Mirrored · after fix,extra.failed_breakout~cfg3d882da30acc9fb5,894,13,17404
+recent,Mirrored · after fix,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+recent,Mirrored · after fix,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,670,14,13741
+recent,Mirrored · End/Pause/Next,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,5086,15,61833
+recent,Mirrored · End/Pause/Next,extra.failed_breakout~cfg3d882da30acc9fb5,894,13,17404
+recent,Mirrored · End/Pause/Next,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+recent,Mirrored · End/Pause/Next,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,670,14,13741
+recent,Best-ranked · Axis off,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,5086,15,61833
+recent,Best-ranked · Axis off,extra.failed_breakout~cfg3d882da30acc9fb5,894,13,17404
+recent,Best-ranked · Axis off,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+recent,Best-ranked · Axis off,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,670,14,13741
+recent,Best-ranked · Axis on,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,5086,15,61833
+recent,Best-ranked · Axis on,extra.failed_breakout~cfg3d882da30acc9fb5,894,13,17404
+recent,Best-ranked · Axis on,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+recent,Best-ranked · Axis on,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,670,14,13741

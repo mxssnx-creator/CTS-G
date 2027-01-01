@@ -40,6 +40,10 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
 import io
 import zipfile
+try:
+    import numpy as np
+except ImportError:
+    np = None                   # only the compact NPZ archives need it; JSON histories are checked in plain Python
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,10 +58,24 @@ from stage_grid import GridResult, lane_id, STAGES  # noqa: E402
 OVERLAY = os.path.join(PULSE, "overlay-bingx-x01.json")
 
 
+BAR_SECONDS_ENV = "CTS_REPLAY_BAR_SECONDS"
+TEN_SECOND_INDICATIONS = frozenset({
+    "ao_axisrev_n5_t1", "donchian_break", "failed_breakout", "mean_stretch_revert", "lr_nr7",
+    "micro_compression_break", "micro_impulse_retest", "rsi2_reversion",
+})
+
+
+def replay_bar_seconds() -> int:
+    seconds = int(os.environ.get(BAR_SECONDS_ENV, "60"))
+    if seconds not in (10, 60):
+        raise ValueError("Replay bar length must be 10 or 60 seconds")
+    return seconds
+
+
 def report_grid(book,names,times):
     """Align the three native simulators. Label partial-history fixture runs."""
     origin=max(times[s][0] for s in names)
-    end=min(times[s][-1] for s in names)+60
+    end=min(times[s][-1] for s in names)+replay_bar_seconds()
     full=book.history_bars()
     def grid(n):
         return list(map(float,range(((int(origin)+n*60+3599)//3600)*3600,
@@ -82,38 +100,46 @@ def market_names(data_dir: str, n_symbols: int) -> List[str]:
     return names[:n_symbols]
 
 
-def _validate_arrays(symbol, timestamps_ms, candles):
-    import numpy as np
+def _validate_arrays(symbol, timestamps_ms, candles, bar_seconds=60):
+    step = bar_seconds * 1000
+    label = "1m" if bar_seconds == 60 else f"{bar_seconds}s"
     if (timestamps_ms.ndim != 1 or candles.shape != (len(timestamps_ms), 5) or not len(timestamps_ms)
-            or timestamps_ms[0] % 60000 or np.any(np.diff(timestamps_ms) != 60000)):
-        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+            or timestamps_ms[0] % step or np.any(np.diff(timestamps_ms) != step)):
+        raise ValueError(f"{symbol}: invalid or discontinuous {label} history")
     o, h, low, c, volume = candles.T
     if (not np.all(np.isfinite(candles)) or np.any(low <= 0) or np.any(volume < 0)
             or np.any(h < np.maximum(o, c)) or np.any(low > np.minimum(o, c))):
-        raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
+        raise ValueError(f"{symbol}: invalid or discontinuous {label} history")
 
 
-def _validate_rows(symbol, rows):
-    """(times in seconds, [open, high, low, close, volume]) of a JSON history. Plain Python: the replay must run without numpy, which only the compact archives need."""
-    bad = ValueError(f"{symbol}: invalid or discontinuous 1m history")
+def _plain_rows(symbol, rows, bar_seconds=60):
+    """_validate_arrays for JSON rows without numpy: (minutes in ms, candles), or the same refusal."""
+    step = bar_seconds * 1000
+    label = "1m" if bar_seconds == 60 else f"{bar_seconds}s"
     try:
-        times = [int(r[0]) for r in rows]
-        candles = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
+        stamps = [int(r[0]) for r in rows]
+        candles = [[float(r[k]) for k in range(1, 6)] for r in rows]
     except (IndexError, TypeError, ValueError, OverflowError) as exc:
-        raise bad from exc
-    if not times or times[0] % 60000 or times != list(range(times[0], times[0] + 60000 * len(times), 60000)):
-        raise bad
-    for o, h, low, c, volume in candles:
-        if not (0 < low <= o <= h and low <= c <= h < math.inf and 0 <= volume < math.inf):        # nan fails every comparison
-            raise bad
-    return [t // 1000 for t in times], candles
+        raise ValueError(f"{symbol}: invalid or discontinuous {label} history") from exc
+    if (not stamps or stamps[0] % step or any(b - a != step for a, b in zip(stamps, stamps[1:]))
+            or any(not all(map(math.isfinite, x)) or x[2] <= 0 or x[4] < 0 or x[1] < max(x[0], x[3]) or x[2] > min(x[0], x[3]) for x in candles)):
+        raise ValueError(f"{symbol}: invalid or discontinuous {label} history")
+    return stamps, candles
 
 
 def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
+    bar_seconds = replay_bar_seconds()
+    capture = os.path.join(data_dir, "capture.json")
+    if os.path.isfile(capture):
+        with open(capture) as stream:
+            declared = json.load(stream).get("barSeconds")
+        if declared is not None and declared != bar_seconds:
+            raise ValueError(f"Capture uses {declared}-second candles; run with --bar-seconds {declared}")
     names = market_names(data_dir, n_symbols)
     bars, times = {}, {}
     if zipfile.is_zipfile(data_dir):
-        import numpy as np
+        if np is None:
+            raise ValueError("a compact NPZ market archive needs numpy")
         with zipfile.ZipFile(data_dir) as source:
             members = {item[:-4]: item for item in source.namelist()
                        if item.endswith("-USDT.npz") and not item.startswith("__")}
@@ -124,16 +150,31 @@ def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[
                         candles = np.asarray(saved["a"], dtype=np.float64)
                 except (KeyError, ValueError, OSError) as exc:
                     raise ValueError(f"{symbol}: invalid compact market member") from exc
-                _validate_arrays(symbol, timestamps_ms, candles)
+                _validate_arrays(symbol, timestamps_ms, candles, bar_seconds)
                 times[symbol] = (timestamps_ms // 1000).tolist()
                 bars[symbol] = candles.tolist()
         return names, bars, times
     for s in names:
         rows = json.load(open(os.path.join(data_dir, s + ".json")))
         rows.sort(key=lambda r: r[0])
-        times[s], bars[s] = _validate_rows(s, rows)
-        from market_store import attach_ticks
-        attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
+        if np is None:
+            stamps, bars[s] = _plain_rows(s, rows, bar_seconds)
+            times[s] = [t // 1000 for t in stamps]
+            if bar_seconds == 60:
+                from market_store import attach_ticks
+                attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
+            continue
+        try:
+            timestamps_ms = np.asarray([r[0] for r in rows], dtype=np.int64)
+            candles = np.asarray([[r[1], r[2], r[3], r[4], r[5]] for r in rows], dtype=np.float64)
+        except (IndexError, TypeError, ValueError) as exc:
+            raise ValueError(f"{s}: invalid or discontinuous candle history") from exc
+        _validate_arrays(s, timestamps_ms, candles, bar_seconds)
+        times[s] = (timestamps_ms // 1000).tolist()
+        bars[s] = candles.tolist()
+        if bar_seconds == 60:
+            from market_store import attach_ticks
+            attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
     return names, bars, times
 
 
@@ -160,12 +201,31 @@ def replay_overlay():
         ov["replayFeeSnapshot"] = snapshot  # included in cache provenance
     if "positionCostPct" not in patch:
         ov["positionCostPct"] = schedule.paper_budget(cost_policy(ov), contracts, now)
+    if replay_bar_seconds() != 60:
+        ov["replayBarSeconds"] = replay_bar_seconds()
     return ov
 
 
 def make_book() -> se.SetBook:
-    b = se.SetBook()
-    b.load(replay_overlay())
+    b = se.SetBook(frame="10s" if replay_bar_seconds() == 10 else "1m")
+    overlay = replay_overlay()
+    b.load(overlay)
+    rate = overlay.get("replayTakerFeeRate")
+    b.replay_taker_fee_rate = None
+    if rate is not None:
+        from execution_cost import fee_rate
+        b.replay_taker_fee_rate = fee_rate(rate)
+        if b.replay_taker_fee_rate is None or b.replay_taker_fee_rate < 0:
+            raise ValueError("Replay taker fee must be a nonnegative decimal rate")
+    if replay_bar_seconds() == 10 or b.replay_taker_fee_rate is not None:
+        if b.pause_mode != "off" or b.pause_loss_mode != "off" or b.pause_pack or any(b.auto_holds(st) for st in b.by_idx):
+            raise ValueError("Ten-second and exact-fee replays use fixed holds and support the Exec End order-count Pause and Next lanes")
+    if replay_bar_seconds() == 10:
+        scopes = [se.source_name(pack[len(se.EXTRA_INDICATOR_PREFIX):]) for pack in b.packs
+                  if pack.startswith(se.EXTRA_INDICATOR_PREFIX)]
+        if (len(scopes) != len(b.packs) or not set(scopes) <= TEN_SECOND_INDICATIONS
+                or b.ind_settings.get("signalIntervals")):
+            raise ValueError("10-second replay needs independent, bar-based indications: " + ", ".join(sorted(TEN_SECOND_INDICATIONS)))
     return b
 
 
@@ -176,11 +236,28 @@ def evidence_s(book) -> float:
     return float(fn()) * 60.0 if callable(fn) else float(book.lookback) * 60.0
 
 
-def lane_cfg(b: se.SetBook) -> Dict[str, Any]:
-    return {"entry_conf": b.entry_conf, "time_bars": b.hist_time_bars, "scratch_bars": b.scratch_bars,
-            "scratch_min": b.scratch_min, "cooldown": b.cooldown_bars, "cost_pct": b.cost_pct,
+def lane_cfg(b: se.SetBook, bar_seconds: int = 60) -> Dict[str, Any]:
+    ticks_per_minute = 60 // bar_seconds
+    return {"entry_conf": b.entry_conf, "time_bars": b.hist_time_bars * ticks_per_minute,
+            "scratch_bars": b.scratch_bars * ticks_per_minute,
+            "scratch_min": b.scratch_min, "cooldown": b.cooldown_bars * ticks_per_minute, "cost_pct": b.cost_pct,
+            **({"bar_seconds": bar_seconds} if bar_seconds != 60 else {}),
             "honor_tp": bool(getattr(b, "hist_honor_tp", True)), "min_sl_distance_pct": b.min_sl_distance_pct,
             "trail_armed_free": bool(getattr(b, "trail_armed_free", False)), "trail_on_close": bool(getattr(b, "trail_on_close", False))}
+
+
+def replay_lane(st, symbol: str, bar_seconds: int) -> se.SetLane:
+    lane = se.SetLane(st, symbol)
+    if bar_seconds != 60:
+        if lane.hold != se.HOLD_NEVER:
+            lane.hold *= 60 // bar_seconds
+        lane.pause *= 60 // bar_seconds
+    return lane
+
+
+def fill_net(gross: float, entry: float, exit_price: float, budget: float, rate: float | None) -> float:
+    fee = budget if rate is None else rate * (1.0 + exit_price / entry)
+    return gross - fee
 
 
 # ---- phase 1: shadow tapes and signals, one worker per symbol ---------------------------------------------------------
@@ -305,9 +382,12 @@ def symbol_signals(symbol, bars, packs, settings, base_ts, warm):
 def _symbol_job(args):
     s, bars, t0 = args
     b = make_book()
+    bar_seconds = replay_bar_seconds()
     warm = min(b.warmup, max(16, len(bars) // 5))
     settings = dict(b.ind_settings)
     settings["portedSymbol"] = s
+    if bar_seconds != 60:
+        settings["replayBarSeconds"] = bar_seconds
     if se._ported_pack_sources(b.packs):
         wanted = se._ported_peer_symbols(b.packs)
         markets, clocks = _REPLAY_MARKET
@@ -316,8 +396,19 @@ def _symbol_job(args):
              open=r[0], high=r[1], low=r[2], close=r[3], volume=r[4])
              for i, r in enumerate(rows)]}
             for peer, rows in markets.items() if peer != s and (wanted is None or peer in wanted)]
-    dirs, confs = symbol_signals(s, bars, b.packs, settings, float(t0) + 60.0, warm)
-    cfg = lane_cfg(b)
+    dirs, confs = symbol_signals(s, bars, b.packs, settings, float(t0) + bar_seconds, warm)
+    if bar_seconds == 10:
+        # A carry-forward candle can advance the clock and the indicators but
+        # cannot originate an entry at a traded close. Mask both the tape and
+        # execution signals, including directions read from the signal cache.
+        empty = [i for i, row in enumerate(bars) if row[4] <= 0]
+        for pack in b.packs:
+            for i in empty:
+                dirs[pack][i] = 0
+                confs[pack][i] = 0.0
+    cfg = lane_cfg(b, bar_seconds)
+    budget = cost_as_frac(b.cost_pct)
+    exact_rate = getattr(b, "replay_taker_fee_rate", None)
     acc = se.BarIndex(bars)
     out = {}
     cands = {p: [i for i in range(warm, len(bars)) if dirs[p][i] != 0 and confs[p][i] >= cfg["entry_conf"]] for p in b.packs}
@@ -331,16 +422,24 @@ def _symbol_job(args):
         if not b.symbol_allows(st.pack, s):
             out[st.idx] = (array("i"), array("i"), array("d"))
             continue
-        lane = se.SetLane(st, s)
+        lane = replay_lane(st, s, bar_seconds)
         sel_pause = b._lane_pause(lane, st.pack, plan, st.side)
         got = lane.scan_columns(0, len(bars), dirs[st.pack], cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
         if got is not None:
-            out[st.idx] = (got[0], got[1], got[6])
+            # The tape's consumers subtract the shared budget. Adjust gross by the
+            # difference so every PF and validation uses the two actual fill notionals.
+            returns = got[6] if exact_rate is None else array(
+                "d", (fill_net(g, e, x, budget, exact_rate) + budget for g, e, x in zip(got[6], got[4], got[5]))
+            )
+            out[st.idx] = (got[0], got[1], returns)
             continue
         trades = lane.scan(0, len(bars), bars, dirs[st.pack], confs[st.pack], True, cfg, cand_side[(st.pack, st.side)], acc, select_pause=sel_pause)
         ent = array("i", (t["entry_i"] for t in trades))
         ex = array("i", (t["exit_i"] for t in trades))
-        pp = array("d", (t["pnl_pct"] for t in trades))
+        pp = array("d", (
+            t["pnl_pct"] if exact_rate is None else fill_net(t["pnl_pct"], t["entry_px"], t["exit_px"], budget, exact_rate) + budget
+            for t in trades
+        ))
         out[st.idx] = (ent, ex, pp)
     pauses = {}
     for key, (fixed, fn) in plan.items():
@@ -422,7 +521,8 @@ def build_hold_auto(names, bars, times, shadow):
     fixed-hold tapes of `shadow` (signals and pause arrays stay). Returns shadow unchanged when hold Auto is off. One process: the choice pools every
     symbol's candidate orders, so the replay cannot be split per symbol."""
     book = make_book()
-    if not (getattr(book, "hold_on", False) and getattr(book, "hold_auto", False)):
+    if (replay_bar_seconds() == 10 or getattr(book, "replay_taker_fee_rate", None) is not None
+            or not (getattr(book, "hold_on", False) and getattr(book, "hold_auto", False))):
         return shadow
     for s in names:
         book.bars[s] = bars[s]
@@ -454,6 +554,7 @@ class Tapes:
 
     def __init__(self, book, names, times, shadow):
         self.cf = cost_as_frac(book.cost_pct)
+        self.bar_seconds = replay_bar_seconds()
         self.by_set: Dict[int, Tuple[array, array, array]] = {}
         self.symbols_by_set: Dict[int, Tuple[str, ...]] = {}
         for st in book.by_idx:
@@ -468,7 +569,7 @@ class Tapes:
             for s in names:
                 ent, ex, pp = shadow[s][3][st.idx]
                 ts = times[s]
-                rows.extend((ts[ex[k]] + 60, ts[ent[k]] + 60, pp[k], s) for k in range(len(ex)))
+                rows.extend((ts[ex[k]] + self.bar_seconds, ts[ent[k]] + self.bar_seconds, pp[k], s) for k in range(len(ex)))
             rows.sort(key=lambda r: (r[0], r[3]))
             self.symbols_by_set[st.idx] = tuple(r[3] for r in rows)
             self.by_set[st.idx] = (array("d", (r[0] for r in rows)), array("d", (r[1] for r in rows)),
@@ -593,7 +694,7 @@ def grid_at(book, tapes: Tapes, st, now: float, *, streams: bool = True):
         cache.pop(st.idx, None)
         return grid.insufficient([v - tapes.cf for v in gross[visible:end]])
     if source is tapes:
-        clock = book.grid_clock_key(params, now, close[visible])
+        clock = book.grid_clock_key(params, now, close[visible], bisect.bisect_right(close, now - params.max_dd_s, visible, end) - visible)
     else:
         # Time-dependent tape adapters can change their causal prefix on
         # each query even when their visible close count does not change.
@@ -702,7 +803,7 @@ def base_eval(book, tapes: Tapes, st, now: float) -> Dict[str, Any]:
     old, new = (round(_pf(w[:h]), 4), round(_pf(w[h:]), 4)) if h >= 1 else (0.0, 0.0)
     return {"w": w, "coord": pp, "n": n, "pf": pf, "gp": gp, "gl": gl, "max_s": max_s, "old": old, "new": new, "n_all": n_all, "r25": r25,
             "risk_ok": not book.stop_cap_exceeded(st),
-            "floor": book.floor_for(wn.base_long, st.pack, st), "floor_short": book.floor_for(wn.base_short, st.pack, st), "cf": cf,
+            "floor": book.base_floor_for(wn.base_long, st.pack, st), "floor_short": book.base_floor_for(wn.base_short, st.pack, st), "cf": cf,
             "base_long": wn.base_long, "base_short": wn.base_short}
 
 
@@ -987,7 +1088,7 @@ def processed_tail(book, tapes: Tapes, st, now: float, n: int) -> List[float]:
     e = bisect.bisect_left(tx, now)
     lo = bisect.bisect_left(tx, now - lb)
     wn = book.win(st)
-    floor = book.floor_for(wn.base_long, st.pack, st)
+    floor = book.base_floor_for(wn.base_long, st.pack, st)
     out: List[float] = []
     for k in range(e - 1, lo - 1, -1):
         if se.processed_flag(tx, nets, gpre, lpre, te[k], wn.base_long, book.base_need(st), floor, book.max_dd_s, lb, lo,
@@ -1116,6 +1217,14 @@ class AutoFloors:
     minPfStepAutoTol of the best delivered PF; step -> pooled direction -> manual), re-learned at every test hour from the orders CLOSED BEFORE that hour,
     so the evaluation window is never judged with a floor fitted on it. Copies retain symbol, direction and entry provenance, as in the engine."""
 
+    only = None         # stage grid: learn only these Sets (a Set's own floor reads its own orders); None = every Set
+
+    def restrict(self, sets) -> None:
+        """Learn the per-Set floors of `sets` only and start over at the next apply. Stage grid only: without it a step's floor pools every Set."""
+        if self.grid:
+            self.only = list(sets)
+            self.last = None
+
     def __init__(self, book, tapes: "Tapes"):
         self.tapes = tapes
         self.on = bool(getattr(book, "pf_by_step", False) and getattr(book, "pf_step_auto", False))
@@ -1189,7 +1298,7 @@ class AutoFloors:
             own = {}
             models = {}
             earliest = upper - book.history_bars() * se.BAR_S
-            for st in book.by_idx:
+            for st in (book.by_idx if self.only is None else self.only):
                 tx, te, pp = self.tapes.by_set[st.idx]
                 start = bisect.bisect_left(tx, earliest)
                 end = bisect.bisect_left(tx, upper)
@@ -1259,14 +1368,15 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     and each minute a symbol signals a pack for that pack's Sets (a superset: a busy symbol or an early pick skips some). Each worker walks the hours in
     order (AutoFloors applied per hour, as the execution does) over its share of the Sets and returns, per Set, only the minutes where the verdict
     changes; the execution reads the value at a minute from there. A minute outside the superset falls back to the in-process verdict."""
+    bar_seconds = getattr(tapes, "bar_seconds", 60)
     pack_by_hour: Dict[float, Dict[str, List[float]]] = {}
     pre_times: Dict[str, set] = {}
-    hour_times = {float(h) + 60.0 for h in hours}
+    hour_times = {float(h) + bar_seconds for h in hours}
     for h in hours:
         per_pack: Dict[str, List[float]] = {}
-        for minute in range(60):
-            t = int(h) + minute * 60
-            entry_t = float(t + 60)
+        for offset in range(0, 3600, bar_seconds):
+            t = int(h) + offset
+            entry_t = float(t + bar_seconds)
             for s in names:
                 i = idx_of[s].get(t)
                 if i is None:
@@ -1286,7 +1396,9 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
     order = sorted(eligible_sets, key=lambda st: (-load[st.idx], st.idx))
     # Dynamic claiming: the cost of a Set's walk is not known ahead (it follows how many of its paths qualify), so workers claim small chunks,
     # heaviest estimate first, from one shared counter until none is left; a fixed split left one worker with most of the work.
-    size = max(1, min(16, len(order) // (max(1, workers) * 8) or 1))
+    # At most 4 Sets a chunk: Sets are walked one by one, so a small chunk costs nothing, while neighbours are often heavy together (a chunk of 16
+    # ran 2 h 20 min on one worker with the other three idle for the last 47 min) and a stopped run loses less.
+    size = max(1, min(4, len(order) // (max(1, workers) * 8) or 1))
     chunks = [order[k:k + size] for k in range(0, len(order), size)]
     import multiprocessing as _mp
     counter = _mp.Value("i", 0)
@@ -1321,19 +1433,21 @@ def precompute_verdicts(book, tapes, names, times, shadow, hours, cfg, eligible_
                             continue
                         except Exception:
                             pass
+                    # One Set at a time: its floors are relearned for that Set only (relearning all Sets for every hour of every chunk
+                    # was three quarters of the walk) and its histories are dropped when it is done, so memory does not grow with the walk.
                     for st in share:
-                        out[st.idx] = ([], [])
-                    for h in hours:
-                        auto.apply(book, float(h))
-                        per_pack = pack_by_hour[float(h)]
-                        first = float(h) + 60.0
-                        for st in share:
-                            ts_, vs_ = out[st.idx]
-                            for now in [first] + [x for x in per_pack.get(st.pack, ()) if x != first]:
+                        auto.restrict([st])
+                        ts_, vs_ = out[st.idx] = ([], [])
+                        for h in hours:
+                            auto.apply(book, float(h))
+                            first = float(h) + bar_seconds
+                            for now in [first] + [x for x in pack_by_hour[float(h)].get(st.pack, ()) if x != first]:
                                 ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
                                 if not vs_ or vs_[-1] != (ok_, key_):
                                     ts_.append(now)
                                     vs_.append((ok_, key_))
+                        for name in ("_exec_grid_query", "_exec_grid_history", "_window_floor_cache"):
+                            tapes.__dict__.get(name, {}).pop(st.idx, None)
                     if ck_path:
                         tmp = f"{ck_path}.{os.getpid()}.tmp"
                         with open(tmp, "wb") as stream:
@@ -1369,13 +1483,15 @@ def entry_match(ranked, pack, direction, sequence):
 
 def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=None, block=None, axis_evidence=None, only_steps=None, pick=None, control=None,
             refresh_s: int = 3600, include_open: bool = False, axis_coord=None, axis_pick=None,
-            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, verdict_workers: int = 0,
+            candidate_filter=None, max_open: int = 0, indexed_exits: bool = True, hourly_valid: bool = True,
+            checkpoint: Optional[str] = None, checkpoint_sig: str = "", verdict_workers: int = 0,
             verdict_checkpoint: str = "", entry_audit=None) -> List[Dict[str, Any]]:
     """pick(pool, key) chooses the Set among the ranked valid ones (default: the top rank); control='all' ranks every Set whether it passed
     the gate or not (a control: does validation carry information out of sample?). refresh_s: the gate and the ranking are recomputed
     this often inside the hour (the live engine refreshes every histRefreshS, 120 s). max_open mirrors a venue session's position cap.
     A sparse replay can walk each opened position directly and avoid building all symbol exit indices."""
-    cfg = lane_cfg(book)
+    bar_seconds = getattr(tapes, "bar_seconds", 60)
+    cfg = lane_cfg(book, bar_seconds)
     accs = {s: se.BarIndex(bars[s]) for s in names} if indexed_exits else {}
     clock_indices = {}
     idx_of = {}
@@ -1410,8 +1526,9 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     executed: List[Dict[str, Any]] = []
     closes: List[Tuple[float, float]] = []          # (exit t, net) of executed positions, for the axes
     cf = cost_as_frac(book.cost_pct)
+    exact_rate = getattr(book, "replay_taker_fee_rate", None)
     lb = evidence_s(book)
-    every = max(1, int(refresh_s) // 60) if refresh_s else 1
+    every = max(1, int(refresh_s) // bar_seconds) if refresh_s else 1
     cache: Dict[int, Tuple[float, bool, Any]] = {}       # refresh_s 0: per order, each Set re-read only when its verdict can change
     auto = AutoFloors(book, tapes)                       # the Auto floors per TP step, re-learned at every hour from the orders closed before it
     axis_cache: Dict[Tuple[int, str], Any] = {}
@@ -1422,6 +1539,35 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
     gg = (int(book.group_gate_n), float(book.group_gate_pf), float(book.group_gate_hours), int(book.group_gate_min)) if not grid_enabled and getattr(book, "group_gate", False) else None
     ghist: Dict[str, List[Tuple[float, float]]] = {}
     gside = getattr(book, "group_gate_side", False)
+
+    # Resumable walk (2026-12-17): after every completed hour the state that carries into the next hour is written to `checkpoint`; a run started with
+    # the same checkpoint and signature continues after the last completed hour. Everything else is a cache that recomputes to the same answer
+    # (verdicts expire by the minute, grid queries are keyed by their exact inputs, AutoFloors re-learns from scratch for each training boundary).
+    done_through = None
+    if checkpoint and os.path.isfile(checkpoint):
+        try:
+            with open(checkpoint, "rb") as fh:
+                saved = pickle.load(fh)
+        except (OSError, EOFError, pickle.UnpicklingError):
+            saved = None
+        if isinstance(saved, dict) and saved.get("sig") == checkpoint_sig and saved.get("hours") == [float(x) for x in hours]:
+            # done_through: the entry clock of the last completed minute (v2; a v1 file counted completed hours by their start)
+            done_through = saved["done_through"] + (3600.0 if saved.get("v") is None else 0.0)
+            busy, executed, closes, opened = saved["busy"], saved["executed"], saved["closes"], saved["opened"]
+            active_ends, ghist = saved["active_ends"], saved["ghist"]
+            if entry_audit is not None:
+                entry_audit.update(saved.get("entry_audit") or {})
+
+    def save_checkpoint(h: float) -> None:
+        if not checkpoint:
+            return
+        tmp = checkpoint + ".tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump({"v": 2, "sig": checkpoint_sig, "hours": [float(x) for x in hours], "done_through": float(h), "busy": busy, "executed": executed,
+                         "closes": closes, "opened": opened, "active_ends": active_ends, "ghist": ghist, "entry_audit": entry_audit}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, checkpoint)
 
     cg = not grid_enabled and bool(getattr(book, "config_gate", False))      # the config gate: one configuration Set's own executed results (se.config_key), the same rule
 
@@ -1446,7 +1592,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             if c is None or now >= c[0]:
                 ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
                 extra_ = other_lanes(book, tapes, st, now, ok_) if both_lanes and isinstance(ok_, str) and ok_ else []
-                c = cache[st.idx] = (now + 60.0 if grid_enabled else gate_until(book, tapes, st, now), ok_, key_, extra_)
+                c = cache[st.idx] = (now + bar_seconds if grid_enabled else gate_until(book, tapes, st, now), ok_, key_, extra_)
             return c[1], c[2], c[3]
         ok_, key_, _, _ = gate_metrics(book, tapes, st, now)
         return ok_, key_, (other_lanes(book, tapes, st, now, ok_) if both_lanes and isinstance(ok_, str) and ok_ else [])
@@ -1496,7 +1642,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             open_ends = exec_lanes.open_lanes(entries_, closes_, nets_, ends, book.floor_of(st)[0])
             if not open_ends:
                 return
-        lane = se.SetLane(st, s)
+        lane = replay_lane(st, s, bar_seconds)
         end = end_of[s]
         # The explicit candidate admits only this bar. Later signals on the same tape cannot reopen it.
         tr = lane.scan(i, end, bars[s], dirs[pack], confs[pack], True, cfg, (i,), accs.get(s))
@@ -1514,13 +1660,13 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if include_open:
                     pos = lane.open
                     mark = float(bars[s][end - 1][3])
-                    executed.append({"open_at_end": True, "t_in": float(t + 60),
-                                     "t_mark": float(times[s][end - 1] + 60),
+                    executed.append({"open_at_end": True, "t_in": float(t + bar_seconds),
+                                     "t_mark": float(times[s][end - 1] + bar_seconds),
                                      "symbol": s, "set": st.id, "pack": pack,
                                      "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "ends": tuple(x.key for x in open_ends),
                                      "side": "LONG" if pos["side"] > 0 else "SHORT",
                                      "entry": pos["entry"], "mark": mark,
-                                     "mark_net": (mark / pos["entry"] - 1) * pos["side"] - cf})
+                                     "mark_net": fill_net((mark / pos["entry"] - 1) * pos["side"], pos["entry"], mark, cf, exact_rate)})
             return
         tr = tr[0]
         # the symbol rests after the close as the lane and live do: the cooldown, and after a WIN at least the pause the plan chose at that exit bar
@@ -1533,8 +1679,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
         from relational_volume import set_factor, strategy_weight
         weights = getattr(book, "processing_overlay", {}).get("relationalVolumeRatios")
         axis_weight = strategy_weight(weights, "axis") if axis_coord is not None and any(a.enabled for a in axis_coord.axes.values()) else 1.0
-        rec = {"t": float(times[s][tr["exit_i"]] + 60), "t_in": float(t + 60), "symbol": s, "set": st.id,
-               "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": tr["pnl_pct"] - cf, "legs": legs,
+        rec = {"t": float(times[s][tr["exit_i"]] + bar_seconds), "t_in": float(t + bar_seconds), "symbol": s, "set": st.id,
+               "pack": pack, "kind": st.kind, "lane": lane_pick, "execLaneId": path_id, "reason": tr["reason"], "net": fill_net(tr["pnl_pct"], tr["entry_px"], tr["exit_px"], cf, exact_rate), "legs": legs,
                "tr": tr, "fracs": book.lane_fracs(st), "ends": tuple(x.key for x in open_ends), "vol": max(1, len(open_ends)) * vol_pick * set_factor(weights, st, s) * axis_weight}
         executed.append(rec)
         closes.append((rec["t"], rec["net"]))
@@ -1547,19 +1693,32 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
             ghist.setdefault(se.config_key(st.id, lane_pick), []).append((rec["t"], rec["net"]))
 
     for h in hours:
+        if done_through is not None and float(h) + 3600.0 <= done_through:
+            continue
+        resumed_inside = done_through is not None and done_through > float(h)      # the hour's opening record is already in `executed`
         if auto.apply(book, float(h)):
             cache.clear()                                # a verdict cached under the previous hour's floors is not this hour's
             axis_cache.clear()
-        ranked, valid_n = rank_at(float(h) + 60.0, eligible_sets)
-        executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
-        ranked_t = float(h) + 60.0
-        ranked_packs: set[str] | None = None
-        for minute in range(60):
-            t = int(h) + minute * 60
-            entry_t = float(t + 60)
+        if hourly_valid or refresh_s:
+            ranked, valid_n = rank_at(float(h) + bar_seconds, eligible_sets)
+            ranked_t = float(h) + bar_seconds
+        else:
+            # hourly_valid off: the hour's diagnostic count of valid Sets is not taken; the entries rank only the packs and directions they need
+            ranked, valid_n, ranked_t = {}, None, None
+        if not resumed_inside:
+            executed.append({"hour": h, "valid": valid_n, "total": len(book.by_idx)})
+        ranked_packs: set | None = None
+        ranked_side: Dict[int, Dict[Tuple[str, str, str], List[Any]]] = {}
+        for tick in range(3600 // bar_seconds):
+            t = int(h) + tick * bar_seconds
+            entry_t = float(t + bar_seconds)
+            if done_through is not None and entry_t <= done_through:
+                continue
+            if checkpoint and tick and tick * bar_seconds % 600 == 0:
+                save_checkpoint(entry_t - bar_seconds)           # every 10 simulated minutes: a dense hour can take longer than a session stays up
             while active_ends and active_ends[0] <= entry_t:
                 heappop(active_ends)
-            if refresh_s and minute and minute % every == 0:
+            if refresh_s and tick and tick % every == 0:
                 ranked, _ = rank_at(entry_t, eligible_sets)
                 ranked_t = entry_t
             slots = ((s, d) for s in names for d in (1, -1)) if grid_enabled else ((s, 0) for s in names)
@@ -1583,6 +1742,8 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                         for st in sets_by_pack.get(pack, ()):
                             if st.side not in (0, d) or i <= busy.get((s, desired, st.idx), -1) or not verdict(st, entry_t)[0]:
                                 continue
+                            if candidate_filter and not candidate_filter(st, s, d, entry_t, entry_t):
+                                continue
                             if max_open > 0 and len(active_ends) >= max_open:
                                 break
                             open_order(s, i, t, entry_t, st, pack, "pos", 1.0, (s, desired, st.idx), entry_t)
@@ -1590,14 +1751,19 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if not refresh_s and ranked_t != entry_t:
                     # The hour's diagnostic needs every Set. Exact entry ranking
                     # only needs packs that can actually enter at this clock.
-                    ranked, ranked_t, ranked_packs = {}, entry_t, set()
+                    ranked, ranked_t, ranked_packs, ranked_side = {}, entry_t, set(), {}
                 # As live, try the next signal if the stronger pack has no
                 # executable Set for THIS direction / lane / Axis / group.
                 for pack, conf, d in signals:
-                    if ranked_packs is not None and pack not in ranked_packs:
-                        pack_ranks, _ = rank_at(entry_t, sets_by_pack.get(pack, ()))
-                        ranked.update(pack_ranks)
-                        ranked_packs.add(pack)
+                    if ranked_packs is not None:
+                        # One ranking per direction: every reader below takes Sets of the signal's side or of both, and a stable sort of that subset keeps
+                        # the full ranking's order. The entry audit tells "wrong side" from "no Set" and so needs the whole pack.
+                        view = 0 if entry_audit is not None else d
+                        ranked = ranked_side.setdefault(view, {})
+                        if (pack, view) not in ranked_packs:
+                            pack_ranks, _ = rank_at(entry_t, [x for x in sets_by_pack.get(pack, ()) if view == 0 or x.side in (0, d)])
+                            ranked.update(pack_ranks)
+                            ranked_packs.add((pack, view))
                     if entry_audit is not None:
                         stats = entry_audit.setdefault(str(int(h)), {}).setdefault(pack, {})
                         match = entry_match(ranked, pack, d, sequences[pack])
@@ -1675,6 +1841,7 @@ def execute(book, names, bars, times, shadow, tapes, hours, axis=None, set_axis=
                 if entry_audit is not None:
                     stats["selected"] = stats.get("selected", 0) + 1
                 open_order(s, i, t, entry_t, st, pack, lane_pick, vol_pick, slot, ranked_t)
+        save_checkpoint(float(h) + 3600.0)
     return executed
 
 

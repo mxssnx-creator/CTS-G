@@ -64,6 +64,18 @@ def acc_pf(vals):
     return pf(sum(v for v in vals if v > 0), -sum(v for v in vals if v < 0))
 
 
+def halves_report(rows, min_closes=60, min_half=20):
+    """Executed PF of each chronological half (split at the median entry time) and the weaker of the two.
+    A result counts as supported only with at least `min_closes` closes and `min_half` in each half."""
+    rows = sorted(rows, key=lambda r: r["t_in"])
+    k = len(rows) // 2
+    a, b = [r["net"] for r in rows[:k]], [r["net"] for r in rows[k:]]
+    pa, pb = acc_pf(a) if a else None, acc_pf(b) if b else None
+    return {"first": {"orders": len(a), "exec_pf": pa}, "second": {"orders": len(b), "exec_pf": pb},
+            "weaker_half_pf": min(pa, pb) if a and b else None,
+            "supported": len(rows) >= min_closes and len(a) >= min_half and len(b) >= min_half}
+
+
 def apply_portfolio_weights(book, overlay, rows, axis_coord=None):
     """Add the live trader's pack/type/range factors to simulated entry sizes.
 
@@ -103,10 +115,10 @@ def settlement_hours(trades, open_at_end, hours):
     return out
 
 
-def complete_report_hours(start, last_open):
+def complete_report_hours(start, last_open, bar_seconds=60):
     """Only whole hours whose closing minute exists in every input symbol."""
     first=((int(start)+3599)//3600)*3600
-    last_end=((int(last_open)+60)//3600)*3600
+    last_end=((int(last_open)+bar_seconds)//3600)*3600
     return [float(h)for h in range(first,last_end,3600)]
 
 
@@ -128,8 +140,9 @@ def future_entries(txa, tea, ppa, now, count, cost, symbols=None):
 class FutureEntryTapes:
     """Merge only the next N entries from sorted symbol tapes; bounded memory."""
 
-    def __init__(self, names, times, shadow, cost):
+    def __init__(self, names, times, shadow, cost, bar_seconds=60):
         self.names, self.times, self.shadow, self.cost = sorted(names), times, shadow, cost
+        self.bar_seconds = bar_seconds
         # Values contain only optional per-symbol integer permutations, never
         # materialized future clocks/returns. Keep the existing cache surface
         # for callers, with explicit entry and byte caps.
@@ -170,11 +183,11 @@ class FutureEntryTapes:
         for order, name in enumerate(self.names):
             entries, _exits, _returns=self.shadow[name][3][idx]
             view=views[name];ordered_entries=view[1]if view else entries
-            first_bar=bisect.bisect_left(self.times[name],now-60)
+            first_bar=bisect.bisect_left(self.times[name],now-self.bar_seconds)
             k=bisect.bisect_left(ordered_entries,first_bar)
             if k<len(entries):
                 original=view[0][k]if view else k
-                heapq.heappush(pending,(self.times[name][entries[original]]+60,order,original,k))
+                heapq.heappush(pending,(self.times[name][entries[original]]+self.bar_seconds,order,original,k))
         values=[]
         first=None
         while pending and len(values)<count:
@@ -187,7 +200,7 @@ class FutureEntryTapes:
             k+=1
             if k<len(entries):
                 view=views[name];original=view[0][k]if view else k
-                heapq.heappush(pending,(self.times[name][entries[original]]+60,order,original,k))
+                heapq.heappush(pending,(self.times[name][entries[original]]+self.bar_seconds,order,original,k))
         return values, first if first is not None else float("inf")
 
 
@@ -209,6 +222,38 @@ def tp_range_name(st):
     return tp_range_of(st.step)
 
 
+def confirm_bars(shadow, names, packs, entry_conf, window):
+    """{(symbol, direction): bytearray per bar}: 1 where one of `packs` signalled that direction on this bar or the window-1 bars before it."""
+    out = {}
+    for s in names:
+        _, dirs, confs, _ = shadow[s]
+        missing = [p for p in packs if p not in dirs]
+        if missing:
+            raise SystemExit(f"confirm packs not in the confirm cache: {missing}")
+        for d in (1, -1):
+            n = len(dirs[packs[0]])
+            flags, left = bytearray(n), 0
+            for i in range(n):
+                if any(dirs[p][i] == d and confs[p][i] >= entry_conf for p in packs):
+                    left = max(1, int(window))
+                if left:
+                    flags[i] = 1
+                    left -= 1
+            out[s, d] = flags
+    return out
+
+
+def entry_filter(times, confirm, only):
+    """A `candidate_filter` for stage_eval.execute: the entry bar is the one that closed at entry_t."""
+    index = {s: {t: i for i, t in enumerate(ts)} for s, ts in times.items()} if confirm is not None else {}
+
+    def keep(st, symbol, direction, entry_t, ranked_t):
+        if only and not st.pack.startswith(only):
+            return False
+        return confirm is None or bool(confirm[symbol, direction][index[symbol][int(entry_t) - 60]])
+    return keep
+
+
 def main() -> int:
     # A session teardown sends SIGTERM. Dump stacks, but do not die: the run
     # resumes from checkpoints and a killed worker throws away the whole pass.
@@ -220,6 +265,7 @@ def main() -> int:
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
+    ap.add_argument("--bar-seconds", type=int, choices=(10, 60), default=60, help="length of the source candles")
     ap.add_argument("--cache", required=True)
     ap.add_argument("--symbols", type=int, default=20)
     ap.add_argument("--jobs", type=int, default=3)
@@ -245,11 +291,22 @@ def main() -> int:
                            help="use uncached native stage queries for independent comparison")
     ap.add_argument("--cache-shared", default="", help="overlay keys that act only after the replay (e.g. execGateN, configGate*): left out of the cache "
                     "fingerprint, so arms that differ only in them share one replay; the tapes do not read them")
+    ap.add_argument("--checkpoint", default="", help="resumable walk: the execution state is written here after every simulated hour, and a run started again "
+                    "with the same data, settings and arguments continues after the last completed hour (identical positions)")
+    ap.add_argument("--no-listing", action="store_true", help="skip the hourly validation listing (effective PF / valid share; about 90 s per hour over 6,668 Sets); "
+                    "the execution walk gates every order either way and does not read it")
+    ap.add_argument("--confirm-cache", default="",
+                    help="signal confirmation (opt-in study): a trusted replay cache whose signals confirm each entry (see --confirm-packs)")
+    ap.add_argument("--confirm-packs", default="indications,general", help="comma list of packs in --confirm-cache that may confirm")
+    ap.add_argument("--confirm-window", type=int, default=5, help="minutes, the entry bar included, in which a confirming signal must have fired")
+    ap.add_argument("--only-packs", default="", help="comma list of pack name prefixes; only their Sets may open (verdicts are unchanged)")
     ap.add_argument("--next", default="", help="extra next-N order windows after a validation, e.g. 15,25 (next_pf in the JSON)")
     a = ap.parse_args()
-    # 0 disables the per-minute validation listing. The trade sim itself always
-    # steps one 1-minute bar at a time, not the live engine's 250ms scan.
-    args_refresh = 0 if int(a.eval_every) <= 0 else max(60, min(3600, int(a.eval_every)))
+    bar_seconds = a.bar_seconds
+    os.environ["CTS_REPLAY_BAR_SECONDS"] = str(bar_seconds)
+    if a.eval_every > 0 and a.eval_every % bar_seconds and bar_seconds != 60:
+        ap.error("Evaluation interval must be a multiple of the candle length")
+    args_refresh = 0 if a.eval_every <= 0 else max(bar_seconds, min(3600, a.eval_every))
     if a.patch:
         try:
             patch = json.loads(a.patch if a.patch.lstrip().startswith('{') else Path(a.patch).read_text())
@@ -341,12 +398,12 @@ def main() -> int:
         is only judged at that direction's signals (execution drops it at the others before it reads the verdict) and at every hour."""
         pack_by_hour = {}
         pre_times = {}
-        hour_times = {float(h) + 60.0 for h in hours}
+        hour_times = {float(h) + bar_seconds for h in hours}
         for h in hours:
             per_pack = {}
-            for minute in range(60):
-                t = int(h) + minute * 60
-                entry_t = float(t + 60)
+            for offset in range(0, 3600, bar_seconds):
+                t = int(h) + offset
+                entry_t = float(t + bar_seconds)
                 for s in names:
                     i = idx_of[s].get(t)
                     if i is None:
@@ -465,7 +522,7 @@ def main() -> int:
                                 continue
                             apply_hour(float(h))
                             per_pack = pack_by_hour[float(h)]
-                            first = float(h) + 60.0
+                            first = float(h) + bar_seconds
                             seq_by_pack = {p: [first] + [x for x in xs if x != first] for p, xs in per_pack.items()}
                             hist_map = tapes.__dict__.get("_exec_grid_history") or {}
                             for st in share:
@@ -557,7 +614,7 @@ def main() -> int:
         from indexed_stage_query import IndexedStages
         stage_index = IndexedStages(sg).install()
     cf = cost_as_frac(book.cost_pct)
-    future_tapes = FutureEntryTapes(names, times, shadow, cf)
+    future_tapes = FutureEntryTapes(names, times, shadow, cf, bar_seconds)
     hours = sg.report_grid(book,names,times)
     end = min(times[s][-1] for s in names)
     split = hours[len(hours) * 2 // 3]
@@ -594,10 +651,7 @@ def main() -> int:
             g["min_n"] = 1e9
     extra_n = tuple(int(x) for x in a.next.split(",") if x.strip()) if a.next else ()
     nxt_ns = (MIN_VALIDATION_N, book.gate_window) + tuple(m for m in extra_n if m not in (MIN_VALIDATION_N, book.gate_window))
-    if args_refresh:
-        slots = [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
-    else:
-        slots = []
+    slots = [] if a.no_listing or not args_refresh else [h + k * args_refresh for h in run_hours for k in range(max(1, 3600 // args_refresh))]
     def evaluate_slots(slot_list, groups, numbers=None):
         evals, stage_acc = [], {}
         auto = sg.AutoFloors(book, tapes)            # Auto floors per TP step, re-learned every hour from the orders closed before it (as the engine)
@@ -747,7 +801,7 @@ def main() -> int:
             nxt_hour = (hour + 1) * 3600.0
             history = held[3] if held else None
             if history is None or history._slot is None or history.entry_floor is not None:
-                return min(now + 60.0, nxt_hour)
+                return min(now + bar_seconds, nxt_hour)
             t1 = float(history._slot[2])
             if t1 <= now:
                 t1 = math.inf
@@ -759,7 +813,7 @@ def main() -> int:
             age = math.nextafter(float(closes[lo]) + look, math.inf) if lo < len(closes) else math.inf
             deadline = min(t1, nxt_close, age, nxt_hour)
             if deadline <= now:
-                deadline = min(now + 60.0, nxt_hour)
+                deadline = min(now + bar_seconds, nxt_hour)
             return deadline
 
         def watch(st, now, hour):
@@ -876,7 +930,7 @@ def main() -> int:
     evals, stage_evals = [], []
     import sim_workers
     if not slots:
-        print("validation listing skipped; trade sim cycle is 1 minute", flush=True)
+        print(f"validation listing skipped; trade sim cycle is {bar_seconds} seconds", flush=True)
         workers = 0
     else:
         requested = int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)
@@ -985,9 +1039,24 @@ def main() -> int:
                 _cache[key] = (v["allow"], v["vol"], v["setting"])
             return _cache[key][0], _cache[key][1]
         coordinator = None
+    keep = None
+    if a.confirm_cache or a.only_packs:
+        if coordinator is not None and sg.exec_axis_coord(book, coordinator) is not None:
+            raise SystemExit("--confirm-cache / --only-packs do not reach the Axis-on-Exec pick")
+        confirm = None
+        if a.confirm_cache:
+            with open(a.confirm_cache, "rb") as stream:        # trusted: a cache this simulator wrote
+                other = pickle.load(stream)
+            confirm = confirm_bars(other, names, [p for p in a.confirm_packs.split(",") if p], sg.lane_cfg(book)["entry_conf"], a.confirm_window)
+            del other
+        keep = entry_filter(times, confirm, tuple(p for p in a.only_packs.split(",") if p))
     entry_audit = {}
     rows = sg.execute(book, names, bars, times, shadow, tapes, run_hours, refresh_s=max(0, int(a.refresh)), include_open=True, axis_coord=coordinator,
-                      axis_pick=axis_pick, entry_audit=entry_audit, verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
+                      candidate_filter=keep, axis_pick=axis_pick, entry_audit=entry_audit, hourly_valid=not a.no_listing,
+                      checkpoint=a.checkpoint or None,
+                      checkpoint_sig=json.dumps({"replay": manifest, "args": {k: v for k, v in sorted(vars(a).items()) if k not in ("out", "checkpoint", "jobs", "eval_workers")},
+                                                 "patch": os.environ.get("STAGE_OVERLAY_PATCH", "")}, sort_keys=True, default=str),
+                      verdict_workers=sim_workers.safe_worker_count(int(a.eval_workers) if a.eval_workers else (os.cpu_count() or 1)),
                       verdict_checkpoint=(f"{a.out}.verdicts-" + hashlib.md5(json.dumps([manifest, {k: v for k, v in overlay.items() if k not in ("execAllSets", "execEnd")}], sort_keys=True, default=str).encode()).hexdigest()[:16]
                                           if a.out else ""))
     apply_portfolio_weights(book, overlay, rows, coordinator)
@@ -1107,17 +1176,18 @@ def main() -> int:
            "start_utc": lo, "end_utc": hi, "replay_fingerprint": manifest,
            'memory_storage':memory_accelerator.provenance() if memory_accelerator else {'implementation':'native unpacked reference'},
            "data_coverage": {"prehistory_hours": (lo - max(times[s][0] for s in names)) / 3600,
-                             "common_last_open": end, "common_last_close": end+60,
+                             "common_last_open": end, "common_last_close": end+bar_seconds,
                              "complete_hour_end": hours[-1]+3600,
-                             "partial_tail_seconds": end+60-(hours[-1]+3600)},
-           "hours": len(run_hours), "gate": {"window": book.gate_window, "short": book.base_short, "main_n": book.main_n, "min": book.gate_min, "min_pf": book.min_pf,
+                             "partial_tail_seconds": end+bar_seconds-(hours[-1]+3600)},
+           "hours": len(run_hours), "bar_seconds": bar_seconds, "gate": {"window": book.gate_window, "short": book.base_short, "main_n": book.main_n, "min": book.gate_min, "min_pf": book.min_pf,
                                               "real_n": book.realst_n, "max_ddt_h": book.max_ddt_h, "lookback_bars": book.lookback},
            "config": {"honor_tp_trail": book.hist_honor_tp, "exit_sets": book.exit_sets, "time_bars": book.hist_time_bars,
                       "scratch_bars": book.scratch_bars, "scratch_min_pct": round(book.scratch_min * 100, 3),
-                      "cost_pct": book.cost_pct, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
+                      "cost_pct": book.cost_pct, "taker_fee_rate": book.replay_taker_fee_rate, "extra_indicators": list(book.ind_settings.get("extraIndicators") or [])},
            "auto_pf": {"enabled": book.grid_auto_enabled(), "fallback_by_range": book.pf_auto_defaults,
                        "sets_using_learned_last_hour": len(book.set_floor_auto), "sets_using_learned_by_hour": [e["learned_set_floors"] for e in evals]},
            "all": summary(("all", "all")),
+           "halves": halves_report(trades),
            "types": [summary(k) for k in sorted(groups) if k[0] == "type"],
            "indications": [summary(k) for k in sorted(groups) if k[0] == "indication"],
            "configurations": [{**summary(('configuration', st.id)), 'pack': st.pack, 'kind': st.kind,
@@ -1167,9 +1237,9 @@ def main() -> int:
         out["core_by_lane"] = core_by_lane(trades, real_sets)
         out["post_real_by_set"] = real_sets
     out["signal_coverage"] = [{"pack": pack,
-        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + 60 < hi) for s in names),
-        "shadow_closes": sum(sum(lo < times[s][xi]+60 <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
+        "signals": sum(sum(int(d != 0 and shadow[s][2][pack][i] >= book.entry_conf) for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + bar_seconds < hi) for s in names),
+        "symbols_signaling": sum(any(d and shadow[s][2][pack][i] >= book.entry_conf for i, d in enumerate(shadow[s][1][pack]) if lo <= times[s][i] + bar_seconds < hi) for s in names),
+        "shadow_closes": sum(sum(lo < times[s][xi]+bar_seconds <= hi for xi in shadow[s][3][st.idx][1]) for st in book.by_idx if st.pack == pack for s in names)}
         for pack in book.packs]
     out["runtime"] = {"elapsed_s": round(time.time() - t0, 3), "jobs": a.jobs,
                       "parent_peak_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,

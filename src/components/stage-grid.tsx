@@ -1,8 +1,8 @@
 import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
-  type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockOn, hourOverallOn, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
+  hourBlockMode, hourOverallOn, hourAxisOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -174,8 +174,6 @@ function signLabel(mode: string) {
 
 const count = new Intl.NumberFormat();
 
-const hourLabel = (tf?: number) => (!tf || tf === 60 ? "hourly candles" : `${tf}-minute candles`);
-
 export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
   if (!report?.enabled) return null;
   const chains = [report.stages ?? [], ...(report.paths ?? [])];
@@ -245,14 +243,30 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
           )}
           {report.block && (
             <p className="text-xs">
-              Block add at {report.block.at} stops in favour · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
+              {report.block.sizes ? "Block adds, every size on its own" : `Block add at ${report.block.at} stops in favour`} · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
             </p>
           )}
+          {report.block?.sizes?.map((row) => (
+            <p key={row.at} className="text-xs text-muted">
+              {row.at} stops in favour, {row.ratio} of a volume · followed {count.format(row.followed)} times, PF {row.pfPaper.toFixed(2)} · made {count.format(row.adds)}, PF {row.pf.toFixed(2)} ·
+              working now: {Object.entries(row.works).map(([name, [good, all]]) => `${name} ${good}/${all}`).join(", ")}{row.windows ? ` · judged by last ${hourWindowsText(row.windows)}` : ""}
+            </p>
+          ))}
           {report.relate && (
             <p className="text-xs" data-testid="hour-raises">
               Relate, Block -Overall and even volumes: {count.format(report.relate.raised)} of {count.format(report.relate.orders)} orders raised · PF {report.relate.pf.toFixed(2)} with, {report.relate.pfPlain.toFixed(2)} without ·
               net {report.relate.net.toFixed(1)} % with, {report.relate.netPlain.toFixed(1)} % without
             </p>
+          )}
+          {report.relate?.back && (
+            <details className="text-xs">
+              <summary>Relate -Overall: {report.relate.back.length} procedures (relation x Active){report.relate.raises === false ? ", followed only" : ""}</summary>
+              {report.relate.back.map((row) => (
+                <p key={`${row.relation}${row.active}`}>
+                  {row.relation} · Active {row.active} · {count.format(row.groups)} groups, {count.format(row.works)} working · asked for more on {count.format(row.raised)} orders, PF of that part {row.pf.toFixed(2)}
+                </p>
+              ))}
+            </details>
           )}
           {report.auto && Object.keys(report.auto).length > 0 && (
             <details className="text-xs">
@@ -260,12 +274,22 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
               {Object.entries(report.auto).map(([group, lanes]) => <p key={group}>{group} · {lanes.length ? lanes.join(" | ") : "none reaches the PF in both halves"}</p>)}
             </details>
           )}
+          {report.axis && (
+            <details className="text-xs" data-testid="hour-axis">
+              <summary>Axis: {report.axis.orders} orders with a partial of {report.axis.ratio}, PF of the partials {report.axis.pf.toFixed(2)}, net {report.axis.net.toFixed(1)} %</summary>
+              {report.axis.lanes.map((row) => (
+                <p key={`${row.relation}-${row.last}`} className="text-muted-foreground">
+                  {row.relation} · after {row.last} {row.last === 1 ? "loss" : "losses"} · {row.groups} groups, {row.open} open, {row.held} held back by their own results · {row.orders} orders let through, PF {row.pf.toFixed(2)}{row.raises ? " · adds volume" : " · followed only"}
+                </p>
+              ))}
+            </details>
+          )}
           {report.overall && report.overall.length > 0 && (
             <details className="text-xs">
               <summary>Block -Overall: {report.overall.length} procedures (relation x block count)</summary>
               {report.overall.map((row) => (
                 <p key={`${row.relation}${row.count}`}>
-                  {row.relation} · blocks of {row.count} · {row.groups} groups, {row.raised} on a raised level, {row.working} earning it · PF of those orders {row.pf.toFixed(2)}{row.raises ? " · adds volume" : " · followed only"}
+                  {row.relation} · blocks of {row.count} · {row.groups} groups, {row.raised} on a raised level, {row.working} earning it · PF of those orders {row.pf.toFixed(2)}{row.raises ? " · adds volume" : " · followed only"}{row.windows ? ` · judged by last ${hourWindowsText(row.windows)}` : ""}
                 </p>
               ))}
             </details>
@@ -345,6 +369,7 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
                 <NumberField label="PF" value={x.below ?? x.atLeast ?? 1} min={0.1} max={10} step={0.05} onChange={(pf) => lane(i, j, { ...x, [x.below != null ? "below" : "atLeast"]: pf })} />
                 <NumberField label="Pause" value={x.pause ?? 0} min={0} max={50} onChange={(pause) => lane(i, j, { ...x, pause })} />
                 <NumberField label="Next" value={x.next ?? 1} min={1} max={50} onChange={(next) => lane(i, j, { ...x, next })} />
+                {j > 0 && <PickField label="Reads the results" value={x.after ? "after" : "bare"} options={[["bare", "of the orders alone"], ["after", "after Block and Relate"]]} onChange={(pick) => lane(i, j, { ...x, after: pick === "after" || undefined })} />}
               </fieldset>
             ))}
             <div className="flex gap-2 text-xs">
@@ -359,15 +384,138 @@ function PathsEditor({ value, onChange }: { value: Record<string, unknown>; onCh
   );
 }
 
+/** The Block add and Relate of one book: each off, simple, or every relation a procedure of its own. */
+function RaisesEditor({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
+  const block = (typeof value.block === "object" && value.block !== null ? value.block : {}) as HourBlock;
+  const relate = (typeof value.relate === "object" && value.relate !== null ? value.relate : {}) as HourRelate;
+  const blockMode = hourBlockMode(value), relateMode = hourRelateMode(value);
+  const auto = typeof block.auto === "object" && block.auto !== null ? block.auto : {};
+  const setBlock = (next: Partial<HourBlock>) => onChange({ block: { ...block, ...next } });
+  const setAuto = (next: Partial<HourRelate>) => setBlock({ auto: { ...auto, ...next } });
+  const setRelate = (next: Partial<HourRelate>) => onChange({ relate: { ...relate, ...next } });
+  const judge = (now: HourRelate, set: (next: Partial<HourRelate>) => void, ask: "weak" | "strong", last: number) => (
+    <>
+      <fieldset className="flex flex-wrap items-center gap-2 text-xs">
+        <legend className="text-muted">Procedures per</legend>
+        {HOUR_PARTIES.map(([name, label]) => {
+          const on = now.relations ?? HOUR_PARTIES.map((x) => x[0]);
+          return (
+            <label key={name} className="flex items-center gap-1">
+              <input type="checkbox" checked={on.includes(name)} onChange={(e) => { const next = HOUR_PARTIES.map((x) => x[0]).filter((x) => (x === name ? e.target.checked : on.includes(x))); if (next.length) set({ relations: next }); }} />
+              {label}
+            </label>
+          );
+        })}
+      </fieldset>
+      <PickField label="Runs after" value={now.ask ?? ask} options={[["weak", "a weak stretch of its own"], ["strong", "a strong stretch of its own"]]} onChange={(pick) => set({ ask: pick as "weak" | "strong" })} />
+      <NumberField label="Stretch, hours with results" value={now.last ?? last} min={5} max={250} onChange={(n) => set({ last: Math.round(n) })} />
+      <NumberField label="PF of the stretch" value={now.atLeast ?? 1} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ atLeast })} />
+      <NumberField label="Relations that must agree (0 = each gives its share)" value={now.votes ?? 0} min={0} max={6} onChange={(votes) => set({ votes: Math.round(votes) })} />
+    </>
+  );
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-2">
+        <PickField label="Block add" value={blockMode} options={[["off", "off"], ["fixed", "one size"], ["auto", "Auto: every size and relation"]]}
+          onChange={(mode) => onChange({ block: mode === "off" ? { ...block, enabled: false } : mode === "fixed" ? { at: block.at ?? 1.5, volume: block.volume ?? 1 } : HOUR_BLOCK_AUTO })} />
+        {blockMode === "fixed" && <NumberField label="Stops in favour" value={block.at ?? 1.5} min={0.25} max={10} step={0.25} onChange={(at) => setBlock({ at })} />}
+        {blockMode === "fixed" && <NumberField label="Volumes" value={block.volume ?? 1} min={1} max={3} onChange={(volume) => setBlock({ volume })} />}
+        {blockMode === "auto" && <ListField label="Sizes, stops in favour" value={block.sizes ?? [1, 1.5, 2, 3]} lo={0.1} hi={10} onChange={(sizes) => { if (sizes.length) setBlock({ sizes }); }} />}
+        {blockMode === "auto" && <NumberField label="Volume of an add (0 = after the stop)" value={typeof block.ratio === "number" ? block.ratio : 0} min={0} max={3} step={0.05} onChange={(ratio) => setBlock({ ratio: ratio > 0 ? ratio : "stop" })} />}
+        {blockMode === "auto" && <NumberField label="Times that volume" value={block.times ?? 1} min={0.1} max={5} step={0.5} onChange={(times) => setBlock({ times })} />}
+        {blockMode === "auto" && <NumberField label="Only so many candles after the order (0 = any time)" value={block.within ?? 0} min={0} max={1000} onChange={(n) => setBlock({ within: n >= 1 ? Math.round(n) : undefined })} />}
+        {blockMode === "auto" && <NumberField label="Only with this much left to the target, % after costs (0 = any)" value={block.room ?? 0} min={0} max={50} step={0.1} onChange={(room) => setBlock({ room: room > 0 ? room : undefined })} />}
+        {blockMode === "auto" && judge(auto, setAuto, "weak", 50)}
+        {blockMode === "auto" && <WindowFields value={auto} onChange={setAuto} />}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <PickField label="Relate" value={relateMode} options={[["off", "off"], ["set", "per Set, one Auto ratio"], ["overall", "-Overall: every relation and Active"]]}
+          onChange={(mode) => onChange({ relate: mode === "off" ? { ...relate, enabled: false } : mode === "set" ? {} : HOUR_RELATE_BACK })} />
+        {relateMode === "set" && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => setRelate({ steps })} />}
+        {relateMode === "set" && <NumberField label="Active: first losses not raised" value={Number(relate.active) || 0} min={0} max={12} onChange={(active) => onChange({ relate: { ...relate, active } })} />}
+        {relateMode === "overall" && <PickField label="Volumes" value={relate.raise === false ? "paper" : "raise"} options={[["paper", "followed on paper only"], ["raise", "raised"]]} onChange={(pick) => setRelate({ raise: pick === "raise" })} />}
+        {relateMode === "overall" && <ListField label="Active: first losses not raised" value={Array.isArray(relate.active) ? relate.active : [0]} lo={0} hi={12} onChange={(list) => { const active = [...new Set(list.length ? list.map(Math.round) : [0])]; onChange({ relate: withRelateRun({ ...relate, active }, relateRun(relate), relateLeast(relate)) }); }} />}
+        {relateMode === "overall" && <NumberField label="Ratio per loss (0 = back to net positive)" value={typeof relate.ratio === "number" ? relate.ratio : 0} min={0} max={3} step={0.05} onChange={(ratio) => setRelate({ ratio: ratio > 0 ? ratio : "back" })} />}
+        {relateMode === "overall" && <NumberField label="At most on top, volumes" value={relate.most ?? 1} min={0.05} max={26} step={0.25} onChange={(most) => setRelate({ most })} />}
+        {relateMode === "overall" && <PickField label="A loss is asked back by" value={relate.once === true ? "once" : "each"} options={[["once", "all running orders together, once"], ["each", "every order on its own"]]} onChange={(pick) => setRelate({ once: pick === "once" })} />}
+        {relateMode === "overall" && <PickField label="Wider stops than the target" value={relate.byStop === true ? "less" : "same"} options={[["same", "same limit"], ["less", "lower limit"]]} onChange={(pick) => setRelate({ byStop: pick === "less" })} />}
+        {relateMode === "overall" && <NumberField label="Only after at most so many losses in a row, last 20 (0 = any)" value={relateRun(relate) ?? 0} min={0} max={20} onChange={(n) => onChange({ relate: withRelateRun(relate, n > 0 ? n : undefined) })} />}
+        {relateMode === "overall" && relateRun(relate) !== undefined && <NumberField label="and at least so many (-Active: only Sets with a longer run)" value={relateLeast(relate)} min={0} max={20} onChange={(n) => onChange({ relate: withRelateRun(relate, relateRun(relate), n) })} />}
+        {relateMode === "overall" && judge(relate, setRelate, "strong", 20)}
+      </div>
+    </>
+  );
+}
+
+/** The lengths a procedure of Block may judge itself by; it takes the one whose verdicts earned the most, anew after `every` results. */
+function WindowFields({ value, onChange }: { value: { windows?: number[]; every?: number }; onChange: (next: { windows?: number[]; every?: number }) => void }) {
+  const windows = Array.isArray(value.windows) ? value.windows : [];
+  return (
+    <>
+      <ListField label="Samples each block count may choose from (empty = one length)" value={windows} lo={5} hi={250} onChange={(list) => onChange({ windows: list.length ? list.map(Math.round) : undefined })} />
+      {windows.length > 0 && <NumberField label="Chosen anew after so many results" value={value.every ?? HOUR_WINDOWS.every} min={1} max={500} onChange={(every) => onChange({ every: Math.round(every) })} />}
+    </>
+  );
+}
+
+/** Axis at stage Real: several lanes beside each base Set, each with a partial volume and a judgement of its own. */
+function AxisFields({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
+  const on = hourAxisOn(value), axis: HourAxis = typeof value.axis === "object" && value.axis !== null ? value.axis as HourAxis : {};
+  const set = (next: HourAxis) => onChange({ axis: { ...axis, ...next } });
+  const raise = axis.raise ?? HOUR_AXIS.raise;
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={on} onChange={(e) => set({ enabled: e.target.checked ? undefined : false })} />
+        Axis (stage Real)
+      </label>
+      {on && <ListField label="Lanes: open after so many losses in a row" value={axis.last ?? HOUR_AXIS.last} lo={1} hi={20} onChange={(list) => { if (list.length) set({ last: [...new Set(list.map(Math.round))] }); }} />}
+      {on && <NumberField label="Next: stays open, results" value={axis.next ?? HOUR_AXIS.next} min={1} max={50} onChange={(n) => set({ next: Math.round(n) })} />}
+      {on && <NumberField label="Pause: asked again after, results" value={axis.pause ?? HOUR_AXIS.pause} min={0} max={50} onChange={(n) => set({ pause: Math.round(n) })} />}
+      {on && <NumberField label="Partial volume of a lane" value={axis.ratio ?? HOUR_AXIS.ratio} min={0.05} max={3} step={0.05} onChange={(ratio) => set({ ratio })} />}
+      {on && <NumberField label="Judged by, hours with results" value={axis.judge ?? HOUR_AXIS.judge} min={5} max={250} onChange={(n) => set({ judge: Math.round(n) })} />}
+      {on && <NumberField label="Adds after so many hours of proof (0 = at once)" value={axis.proof ?? HOUR_AXIS.proof} min={0} max={250} onChange={(n) => set({ proof: Math.round(n) })} />}
+      {on && <NumberField label="Held back under PF" value={axis.atLeast ?? HOUR_AXIS.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ atLeast })} />}
+      {on && <PickField label="Learns from" value={axis.from ?? HOUR_AXIS.from} options={[["exec", "processed orders"], ["real", "every order of stage Real"]]} onChange={(pick) => set({ from: pick as "exec" | "real" })} />}
+      {on && (
+        <fieldset className="flex flex-wrap gap-2 text-xs">
+          <legend className="text-muted-foreground">Relations that add volume (the others are followed)</legend>
+          {HOUR_PARTIES.map(([name, label]) => (
+            <label key={name} className="flex items-center gap-1">
+              <input type="checkbox" checked={raise.includes(name)} onChange={(e) => set({ raise: HOUR_PARTIES.map((x) => x[0] as string).filter((x) => (x === name ? e.target.checked : raise.includes(x))) })} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+/** Block -Overall: every relation x block count judges itself; with lengths of its own it also picks by how many of its results. */
+function OverallFields({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
+  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; ratio?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean; raise?: string[] } : {};
+  const on = hourOverallOn(value), set = (next: Record<string, unknown>) => onChange({ overall: { ...overall, ...next } });
+  const windows = Array.isArray(overall.windows) ? overall.windows : [];
+  return (
+    <>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={on} onChange={(e) => set({ enabled: e.target.checked })} />
+        Block -Overall (Auto)
+      </label>
+      {on && <PickField label="Back at zero counts" value={overall.volumes === true ? "volumes" : "one"} options={[["volumes", "the volume opened"], ["one", "one volume an order"]]} onChange={(pick) => set({ volumes: pick === "volumes" })} />}
+      {on && <PickField label="Raises" value={Array.isArray(overall.raise) && !overall.raise.length ? "no" : "yes"} options={[["yes", "where it performs"], ["no", "never, only judged"]]} onChange={(pick) => { const { raise: _, ...rest } = overall; onChange({ overall: pick === "no" ? { ...rest, raise: [] } : rest }); }} />}
+      {on && <NumberField label="Levels" value={overall.levels ?? 1} min={1} max={5} onChange={(levels) => set({ levels })} />}
+      {on && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => set({ ratio })} />}
+      {on && <WindowFields value={overall} onChange={set} />}
+      {on && !windows.length && <NumberField label="Samples" value={overall.last ?? 30} min={5} max={250} onChange={(last) => set({ last: Math.round(last) })} />}
+    </>
+  );
+}
+
 function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void; frame?: boolean }) {
   const patch = (next: Record<string, unknown>) => onChange(Object.fromEntries(Object.entries({ ...value, ...next }).filter(([, x]) => x !== undefined)));
   const list = (key: string, fallback: number[]) => (Array.isArray(value[key]) ? value[key] as number[] : fallback);
-  const block = typeof value.block === "object" && value.block !== null ? value.block as { at?: number; volume?: number } : {};
-  const blockOn = hourBlockOn(value as HourSetsConfig);
-  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; ratio?: number } : {};
-  const overallOn = hourOverallOn(value);
-  const relate = typeof value.relate === "object" && value.relate !== null ? value.relate as { enabled?: boolean; steps?: number; active?: number } : {};
-  const relateOn = typeof value.relate === "object" && value.relate !== null && relate.enabled !== false;
   const even = typeof value.even === "object" && value.even !== null ? value.even as { enabled?: boolean; most?: number } : {};
   const evenOn = typeof value.even === "object" && value.even !== null && even.enabled !== false;
   const auto = typeof value.auto === "object" && value.auto !== null ? value.auto as { enabled?: boolean; best?: number; days?: number } : {};
@@ -396,10 +544,11 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
           <input key={hourCapsText(value.slMaxByStep)} className={`mt-1 block w-44 ${FIELD}`} defaultValue={hourCapsText(value.slMaxByStep)}
             onBlur={(e) => { const caps = hourCapsOf(e.target.value); patch({ slMaxByStep: caps.length ? caps : undefined }); }} />
         </label>
+        {frame && <PickField label="This book" value={value.paper === true ? "paper" : "trades"} options={[["trades", "opens orders"], ["paper", "on paper: judged, opens nothing"]]} onChange={(pick) => patch({ paper: pick === "paper" ? true : undefined })} />}
         <ListField label="Trades only TP steps (empty = all)" value={list("tradeSteps", [])} lo={1} hi={100} onChange={(tradeSteps) => patch({ tradeSteps: tradeSteps.length ? tradeSteps.map(Math.round) : undefined })} />
         {frame && <ListField label="Micro patterns: trailing stops, % (empty = off)" value={micro.enabled === false ? [] : micro.stops ?? []} lo={0.3} hi={5} onChange={(stops) => patch({ micro: stops.length ? { ...micro, enabled: undefined, stops } : undefined })} />}
         {frame && <PickField label="Buy the first rising candle of a sell-off" value={climaxOn ? "on" : "off"} options={[["off", "off"], ["on", "on"]]} onChange={(on) => patch({ climax: { ...climax, enabled: on === "on" } })} />}
-        {frame && climaxOn && <ListField label="Sell-off: TP steps that trade (1-5 are judged)" value={climax.trade ?? [3, 4, 5]} lo={1} hi={100} onChange={(trade) => patch({ climax: { ...climax, trade: trade.length ? trade.map(Math.round) : undefined } })} />}
+        {frame && climaxOn && <ListField label="Sell-off: TP steps that trade (empty = none, 1-5 are judged)" value={climax.trade ?? [3, 4, 5]} lo={1} hi={100} onChange={(trade) => patch({ climax: { ...climax, trade: trade.map(Math.round) } })} />}
         {frame && climaxOn && <NumberField label="Sell-off: fall over 10-60 candles, %" value={climax.fall ?? 3} min={0.5} max={30} step={0.5} onChange={(fall) => patch({ climax: { ...climax, fall } })} />}
         {frame && climaxOn && <NumberField label="Sell-off: turnover, times the mean" value={climax.volume ?? 30} min={2} max={200} onChange={(volume) => patch({ climax: { ...climax, volume } })} />}
         {frame && climaxOn && <NumberField label="Sell-off: stop per TP" value={climax.ratio ?? 16} min={1} max={40} onChange={(ratio) => patch({ climax: { ...climax, ratio } })} />}
@@ -408,27 +557,10 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
             onChange={(modes) => patch({ modes: modes.split("+") })} />
         )}
       </div>
+      <RaisesEditor value={value} onChange={patch} />
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2 pb-1 text-sm">
-          <input type="checkbox" checked={blockOn} onChange={(e) => patch({ block: { ...block, enabled: e.target.checked } })} />
-          Block add
-        </label>
-        {blockOn && <NumberField label="Stops in favour" value={block.at ?? 1.5} min={0.25} max={10} step={0.25} onChange={(at) => patch({ block: { ...block, at } })} />}
-        {blockOn && <NumberField label="Volumes" value={block.volume ?? 1} min={1} max={3} onChange={(volume) => patch({ block: { ...block, volume } })} />}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2 text-xs">
-          <input type="checkbox" checked={overallOn} onChange={(e) => patch({ overall: { ...overall, enabled: e.target.checked } })} />
-          Block -Overall (Auto)
-        </label>
-        {overallOn && <NumberField label="Levels" value={overall.levels ?? 1} min={1} max={5} onChange={(levels) => patch({ overall: { ...overall, levels } })} />}
-        {overallOn && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => patch({ overall: { ...overall, ratio } })} />}
-        <label className="flex items-center gap-2 text-xs">
-          <input type="checkbox" checked={relateOn} onChange={(e) => patch({ relate: { ...relate, enabled: e.target.checked } })} />
-          Relate per Set (Auto ratio)
-        </label>
-        {relateOn && <NumberField label="Steps" value={relate.steps ?? 2} min={1} max={12} onChange={(steps) => patch({ relate: { ...relate, steps } })} />}
-        {relateOn && <NumberField label="Active: first losses not raised" value={relate.active ?? 0} min={0} max={12} onChange={(active) => patch({ relate: { ...relate, active } })} />}
+        <OverallFields value={value} onChange={patch} />
+        <AxisFields value={value} onChange={patch} />
         <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={evenOn} onChange={(e) => patch({ even: { ...even, enabled: e.target.checked } })} />
           More volume for good configs with few orders
@@ -472,7 +604,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         </table>
       </details>
       <PathsEditor value={value} onChange={patch} />
-      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).map((name) => {
+      {(Object.keys(HOUR_GROUPS) as (keyof typeof HOUR_GROUPS)[]).filter((name) => name !== "flash" && name !== "slow" && name !== "far").map((name) => {
         const groups = (value.groups ?? {}) as Record<string, Record<string, unknown> | undefined>;
         const group = groups[name] ?? {};
         const own = Array.isArray(group.lanes);
@@ -533,9 +665,63 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
   );
 }
 
+/** The 10-second frame: one rule, its TP steps and stops, and the chains that judge them. */
+function FlashEditor({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
+  const patch = (next: Record<string, unknown>) => onChange(Object.fromEntries(Object.entries({ ...value, ...next }).filter(([, x]) => x !== undefined)));
+  const flash = hourFlashOf(value.flash);
+  const set = (next: Partial<typeof flash>) => patch({ flash: { ...flash, ...next } });
+  const some = (key: "steps" | "stops" | "tradeStops") => (list: number[]) => { if (list.length) set({ [key]: key === "steps" ? list.map(hourHalfStep) : list }); };
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted">Buys when a coin and the market have fallen together within minutes and both turn. Such falls come on a few days a month. Every step and stop is judged on paper; only the ones named here open orders.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <ListField label="TP steps that trade (empty = none)" value={flash.trade} lo={1} hi={10} onChange={(trade) => set({ trade: trade.map(hourHalfStep) })} />
+        <ListField label="TP steps after a three-minute fall only" value={flash.tradeFast} lo={1} hi={10} onChange={(tradeFast) => set({ tradeFast: tradeFast.map(hourHalfStep) })} />
+        <ListField label="Stops that trade, %, cost on top" value={flash.tradeStops} lo={0.1} hi={5} onChange={some("tradeStops")} />
+        <PickField label="Short orders" value={flash.short ? "trade" : "paper"} options={[["paper", "on paper"], ["trade", "trade"]]} onChange={(pick) => set({ short: pick === "trade" })} />
+        <PickField label="Turn after an hour's sell-off" value={!flash.slow ? "off" : flash.slow.losing ? "losing" : "always"} options={[["off", "off"], ["losing", "only while the last hour lost"], ["always", "always"]]}
+          onChange={(pick) => set({ slow: pick === "off" ? undefined : { trade: flash.slow?.trade ?? [8, 10], losing: pick === "losing" } })} />
+        {flash.slow && <ListField label="Its TP steps that trade (empty = none)" value={flash.slow.trade} lo={1} hi={10} onChange={(trade) => set({ slow: { trade: trade.map(hourHalfStep), losing: flash.slow!.losing } })} />}
+        <PickField label="TP steps above 10 (1.2 % and more), a group of their own" value={flash.far ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ far: pick === "on" ? { ...HOUR_FAR, trade: HOUR_FAR.steps } : undefined })} />
+        {flash.far && <ListField label="Those steps judged" value={flash.far.steps} lo={11} hi={100} onChange={(steps) => set({ far: { ...flash.far!, steps } })} />}
+        {flash.far && <ListField label="Those that trade (empty = none)" value={flash.far.trade} lo={11} hi={100} onChange={(trade) => set({ far: { ...flash.far!, trade } })} />}
+        {flash.far && <ListField label="Their stops, % (0.4 = 0.40 %)" value={flash.far.stops} lo={0.1} hi={5} onChange={(stops) => set({ far: { ...flash.far!, stops } })} />}
+        {flash.far && <ListField label="Those stops that trade" value={flash.far.tradeStops ?? flash.far.stops} lo={0.1} hi={5} onChange={(tradeStops) => set({ far: { ...flash.far!, tradeStops } })} />}
+        <PickField label="At its target an order" value={flash.run ? "run" : "close"} options={[["run", "runs on with a trailing stop"], ["close", "closes"]]} onChange={(pick) => set({ run: pick === "run" ? HOUR_RUN : undefined })} />
+        {flash.run && <NumberField label="It runs on up to TP step" value={flash.run.steps} min={1} max={100} onChange={(steps) => set({ run: { ...flash.run!, steps } })} />}
+        {flash.run && <NumberField label="Its stop follows at least, %" value={flash.run.give} min={0.05} max={10} step={0.05} onChange={(give) => set({ run: { ...flash.run!, give } })} />}
+        {flash.run && <NumberField label="Or this share of the target" value={flash.run.ratio} min={0} max={2} step={0.05} onChange={(ratio) => set({ run: { ...flash.run!, ratio } })} />}
+        <PickField label="Larger steps lock a part of their gain" value={flash.lock ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ lock: pick === "on" ? HOUR_LOCK : undefined })} />
+        {flash.lock && <NumberField label="Once ahead by, %" value={flash.lock.from} min={0.05} max={20} step={0.05} onChange={(from) => set({ lock: { ...flash.lock!, from, at: Math.min(flash.lock!.at, Math.round((from - 0.05) * 100) / 100) } })} />}
+        {flash.lock && <NumberField label="Their stop stands at, %" value={flash.lock.at} min={0} max={20} step={0.05} onChange={(at) => set({ lock: { ...flash.lock!, at: Math.min(at, Math.round((flash.lock!.from - 0.05) * 100) / 100) } })} />}
+        <PickField label="Second turn after a new low" value={flash.again ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ again: pick === "on" ? { ...HOUR_AGAIN, coins: 1 } : undefined })} />
+        {flash.again && <NumberField label="The price went under the first by, %" value={flash.again.drop} min={0.1} max={20} step={0.1} onChange={(drop) => set({ again: { ...flash.again!, drop } })} />}
+        <PickField label="With a crash or surge" value={!flash.rush ? "off" : flash.rush.trade.length ? "trade" : "paper"} options={[["off", "off"], ["paper", "on paper"], ["trade", "trade"]]}
+          onChange={(pick) => set({ rush: pick === "off" ? undefined : { ...(flash.rush ?? { ...HOUR_RUSH, coins: 1 }), trade: pick === "trade" ? (flash.rush?.steps ?? HOUR_RUSH.steps) : [] } })} />
+        <NumberField label="Small TP steps open only when so many coins turn at once (0 = always)" value={flash.together?.coins ?? 0} min={0} max={100} onChange={(coins) => set({ together: coins >= 2 ? { steps: flash.together?.steps ?? 4, coins: Math.round(coins) } : undefined })} />
+        {flash.together && <NumberField label="Small means up to TP step" value={flash.together.steps} min={1} max={50} step={0.5} onChange={(steps) => set({ together: { ...flash.together!, steps: hourHalfStep(steps) } })} />}
+        <ListField label="TP steps judged (1.5 = 0.15 %)" value={flash.steps} lo={1} hi={10} onChange={some("steps")} />
+        <ListField label="Stops judged, %" value={flash.stops} lo={0.1} hi={5} onChange={some("stops")} />
+        <label className="text-xs text-muted">Largest stop per TP, up to step (100:4)
+          <input key={hourCapsText(value.slMaxByStep)} className={`mt-1 block w-44 ${FIELD}`} defaultValue={hourCapsText(value.slMaxByStep)}
+            onBlur={(e) => { const caps = hourCapsOf(e.target.value); patch({ slMaxByStep: caps.length ? caps : undefined }); }} />
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-4 text-xs">
+        <OverallFields value={value} onChange={patch} />
+        <AxisFields value={value} onChange={patch} />
+        <NumberField label="Most positions a candle asks the venue for, the rest bundled (0 = no limit)" value={Number(value.bundle) || 0} min={0} max={1000} onChange={(bundle) => patch({ bundle: bundle >= 10 ? Math.round(bundle) : undefined })} />
+        <NumberField label="Size by target: 0 = every TP the same, 1 = every TP the same money at its target" value={Number(value.byTarget) || 0} min={0} max={1} step={0.25} onChange={(tilt) => patch({ byTarget: tilt > 0 ? tilt : undefined })} />
+      </div>
+      <RaisesEditor value={value} onChange={patch} />
+      <PathsEditor value={value} onChange={patch} />
+    </div>
+  );
+}
+
 /** Every setting of the volume-shock Sets: the hourly book and, beside it, one independent book per shorter candle. */
 export function HourSetsSettings({ value, onChange }: { value: HourSetsConfig; onChange: (value: HourSetsConfig) => void }) {
-  const frames = (Array.isArray(value.frames) ? value.frames : []) as ({ tf: number; enabled?: boolean } & Record<string, unknown>)[];
+  const frames = (Array.isArray(value.frames) ? value.frames : []) as ({ tf: HourFrame; enabled?: boolean } & Record<string, unknown>)[];
   const left = HOUR_FRAMES.filter((tf) => !frames.some((frame) => frame.tf === tf));
   return (
     <div className="mt-3 space-y-3 border-t border-border pt-3">
@@ -548,18 +734,18 @@ export function HourSetsSettings({ value, onChange }: { value: HourSetsConfig; o
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={frame.enabled !== false} onChange={(e) => set({ ...frame, enabled: e.target.checked })} />
-                {frame.tf}-minute candles
+                {hourLabel(frame.tf).replace(/^./, (x) => x.toUpperCase())}
               </label>
               <button type="button" className={FIELD} onClick={() => onChange({ ...value, frames: frames.filter((_, k) => k !== i) })}>Remove</button>
             </div>
-            {frame.enabled !== false && <BookEditor frame value={frame} onChange={set} />}
+            {frame.enabled !== false && (frame.tf === "10s" ? <FlashEditor value={frame} onChange={set} /> : <BookEditor frame value={frame} onChange={set} />)}
           </div>
         );
       })}
       {!!left.length && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium">Add shorter candles</span>
-          {left.map((tf) => <button key={tf} type="button" className={FIELD} onClick={() => onChange({ ...value, frames: [...frames, { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] }].sort((a, b) => a.tf - b.tf) })}>{tf} min</button>)}
+          {left.map((tf) => <button key={tf} type="button" className={FIELD} onClick={() => onChange({ ...value, frames: [...frames, { ...hourFrameStart(tf), tf }].sort((a, b) => hourFrameSeconds(a.tf) - hourFrameSeconds(b.tf)) })}>{tf === "10s" ? "10 s" : `${tf} min`}</button>)}
         </div>
       )}
     </div>
