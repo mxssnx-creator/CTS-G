@@ -103,7 +103,7 @@ class Chooser:
 
 
 class Round:
-    """-Overall: n results in a row that lost together raise the level; it is back when its orders are, with the volumes they had."""
+    """-Overall: after n results in a row that lost together each block of n that follows runs one step higher, up to the top one, until the results since then, with the volumes they had, are over zero."""
 
     def __init__(self, n, top):
         self.n, self.top, self.level, self.block, self.since = n, top, 0, [], 0.0
@@ -112,13 +112,14 @@ class Round:
         self.block.append(net)
         if self.level:
             self.since += net
-            if self.since >= 0:
+            if self.since > 0:
                 self.level, self.block, self.since = 0, [], 0.0
                 return
         if len(self.block) == self.n:
-            if sum(self.block) < 0:
-                self.since = self.since if self.level else sum(self.block)
-                self.level = min(self.top, self.level + 1)
+            if self.level > 0:
+                self.level += self.level < self.top
+            elif sum(self.block) < 0:
+                self.level, self.since = 1, sum(self.block)
             self.block = []
 
 
@@ -221,10 +222,10 @@ class PlainBook:
     def _levels(self, i, symbol):
         o = self.overall
         for name in sorted(o["relations"], key=["indication", "type", "overall"].index):
-            for n in range(1, 7):
+            for n in o.get("counts", range(1, 13)):
                 key = "round", name, n, self._who(name, i, symbol)
                 if key not in self.rounds:
-                    self.rounds[key] = Round(n, o["levels"]), Chooser(30, o["windows"], o["every"], 1.0, False)
+                    self.rounds[key] = Round(n, o["steps"] - 1 if "steps" in o else o.get("levels", 2)), Chooser(30, o["windows"], o["every"], 1.0, False)
                 yield name, self.rounds[key]
 
     def _axis(self, i, symbol):
@@ -296,7 +297,7 @@ class PlainBook:
                         o["raised"] = o["partial"]
                 if volume or judged:
                     rounds = list(self._levels(i, symbol))
-                    o["raised"] = sum(r.level * chosen.works() for name, (r, chosen) in rounds if name == "type") / 6 + o["partial"]
+                    o["raised"] = self.overall.get("ratio", 0.5) * sum(r.level * chosen.works() for name, (r, chosen) in rounds if name == "type") / len(self.overall.get("counts", range(1, 13))) + o["partial"]
                     o["levels"] = [r.level for _, (r, _) in rounds] if volume else []
                     opened.append(o)
         takers = {}
@@ -339,7 +340,7 @@ class PlainBook:
                 for (_, (r, chosen)), level in zip(self._levels(i, symbol), o["levels"]):
                     if level:
                         chosen.enter(at, net * level)
-                    r.enter(net * (1 + level))
+                    r.enter(net * (1 + level * self.overall.get("ratio", 0.5)))
         for o in done:
             if o["volume"]:
                 for loss, want in zip(self._deficits(o["set"], o["symbol"]), o["asks"]):

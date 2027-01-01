@@ -477,48 +477,90 @@
     "autoN": 30,
     "autoMin": 15,
     "autoPf": 1.0,
-    "autoRatio": 1.0,
+    "autoRatio": 0.1,
     "counts": {
       "1": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 0.1,
         "step": true,
-        "maxLevel": 3,
+        "maxLevel": 2,
         "pause": 0
       },
       "2": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 0.1,
         "step": true,
-        "maxLevel": 3,
+        "maxLevel": 2,
         "pause": 0
       },
       "3": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "4": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "5": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "6": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "7": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "8": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "9": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "10": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "11": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "12": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       }
     }
@@ -917,6 +959,11 @@
   "hourSets": {
     "enabled": true,
     "overall": {
+      "raise": [
+        "symbol+side+step"
+      ],
+      "steps": 3,
+      "ratio": 0.5,
       "volumes": true
     },
     "auto": {
@@ -1438,10 +1485,7 @@
       "rsi": true,
       "turn": true,
       "ema-cross": true,
-      "macd-cross": [
-        "medium",
-        "long"
-      ],
+      "macd-cross": true,
       "ema-trend": true,
       "rsi-momentum": true,
       "donchian": true,
@@ -1449,7 +1493,25 @@
       "wick-reject": true,
       "act-breakout": true,
       "conf-breakout": true,
-      "trend-eff": true
+      "trend-eff": true,
+      "supertrend": true,
+      "tema-cross": true,
+      "bb-walk": true,
+      "keltner": true,
+      "atr-thrust": true,
+      "clv-breakout": true,
+      "squeeze": true,
+      "cci-trend": true,
+      "range-break": true,
+      "ts-momentum": true,
+      "converging": true,
+      "ichimoku": true,
+      "adx-trend": true,
+      "vwap-trend": true,
+      "reg-trend": true,
+      "chandelier": true,
+      "new-extreme": true,
+      "kama": true
     },
     "signalsOff": [],
     "groups": {
@@ -1457,15 +1519,16 @@
         "lanes": [
           [
             {
-              "n": 80,
-              "atLeast": 1.2,
-              "by": "signal+side"
+              "n": 40,
+              "atLeast": 1.0,
+              "by": "symbol+side"
             }
           ],
           [
             {
-              "n": 10,
-              "below": 1
+              "n": 160,
+              "below": 1.0,
+              "by": "side"
             }
           ]
         ],
@@ -1473,30 +1536,63 @@
           [
             [
               {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
+                "n": 60,
+                "atLeast": 1.5,
+                "by": "symbol+side"
               }
             ],
             [
               {
-                "n": 10,
-                "below": 1
+                "n": 160,
+                "below": 1.0,
+                "by": "side"
               }
             ]
           ],
           [
             [
               {
-                "n": 80,
-                "atLeast": 1.5,
-                "by": "signal+side"
+                "n": 60,
+                "atLeast": 1.0,
+                "by": "symbol+side"
               }
             ],
             [
               {
-                "n": 10,
-                "below": 1
+                "n": 320,
+                "below": 1.0,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1.5,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 640,
+                "below": 1.0,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "atLeast": 1.5,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 30,
+                "below": 1.0
               }
             ]
           ],
@@ -1505,338 +1601,28 @@
               {
                 "n": 40,
                 "atLeast": 1.5,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
                 "by": "symbol+side"
               }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
             ],
             [
               {
-                "n": 5,
-                "below": 1
+                "n": 30,
+                "below": 1.0
               }
             ]
           ],
           [
             [
               {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "next": 5
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
+                "n": 120,
                 "atLeast": 1.5,
-                "by": "signal+side"
+                "by": "symbol+side"
               }
             ],
             [
               {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.5,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.5,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
+                "n": 30,
+                "below": 1.0
               }
             ]
           ],
@@ -1844,23 +1630,61 @@
             [
               {
                 "n": 40,
+                "atLeast": 1.0,
+                "by": "symbol+side"
+              }
+            ],
+            [
+              {
+                "n": 640,
+                "below": 1.0,
+                "by": "all"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 10,
+                "below": 1.0
+              }
+            ],
+            [
+              {
+                "n": 60,
+                "atLeast": 1.0,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 30,
+                "below": 1.0
+              }
+            ],
+            [
+              {
+                "n": 30,
                 "atLeast": 1.5,
+                "by": "symbol+side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 20,
+                "below": 1.0,
                 "by": "signal+side"
               }
             ],
             [
               {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
+                "n": 60,
+                "atLeast": 1.0,
+                "by": "symbol+side"
               }
             ]
           ],
@@ -1868,1213 +1692,33 @@
             [
               {
                 "n": 40,
-                "atLeast": 1.5,
+                "below": 1.0,
                 "by": "signal+side"
               }
             ],
             [
               {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 40,
-                "atLeast": 1.5,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 160,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
+                "n": 60,
+                "atLeast": 1.0,
                 "by": "symbol+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "pause": 50,
-                "next": 12
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "pause": 50,
-                "next": 12
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "pause": 50,
-                "next": 12
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "next": 5
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "next": 5
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "next": 5
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 12,
-                "next": 2
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 12,
-                "next": 2
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 50,
-                "next": 12
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.2,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side",
-                "pause": 12,
-                "next": 2
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "pause": 12,
-                "next": 2
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 1,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 2,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 3,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 4,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 6,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 7,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 8,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 9,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 1,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 2,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 3,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 4,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 6,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 7,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 8,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 9,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "symbol+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 1,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 2,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 3,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 4,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 6,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 7,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 8,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 9,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "signal+side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 1,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 2,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 3,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 4,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 5,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 6,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 7,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 8,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 9,
-                "below": 1,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 80,
-                "atLeast": 1.35,
-                "by": "signal+side"
-              }
-            ],
-            [
-              {
-                "n": 10,
-                "below": 1,
-                "by": "side"
               }
             ]
           ]
         ],
-        "pretest": {
-          "days": 5,
-          "atLeast": 1.5
-        },
         "stops": [
           5,
           8,
           12
         ],
+        "together": true,
         "ranges": {
           "short": {},
           "medium": {},
           "long": {}
         },
-        "carry": true
+        "pretest": null,
+        "auto": false,
+        "plain": true
       },
       "indications": {
         "pretest": {
@@ -3886,10 +2530,6 @@
       "tight": 0.5
     },
     "paperOnly": [
-      "hour-ema-cross-short",
-      "hour-ema-cross-medium",
-      "hour-ema-trend-medium",
-      "hour-ema-trend-long",
       "hour-wick-reject-short",
       "hour-wick-reject-medium",
       "hour-wick-reject-long"
@@ -4067,7 +2707,11 @@
             "indication",
             "overall"
           ],
-          "levels": 1,
+          "raise": [
+            "type"
+          ],
+          "steps": 3,
+          "ratio": 0.5,
           "windows": [
             10,
             20,
@@ -4460,7 +3104,8 @@
               "raise": [
                 "type"
               ],
-              "levels": 2,
+              "steps": 3,
+              "ratio": 1.0,
               "last": 30
             }
           },

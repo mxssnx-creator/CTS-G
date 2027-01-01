@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourAxisOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockMode, hourOverallOn, hourAxisOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_BLOCK_COUNTS, hourBlockSteps, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangeMode, hourRangeModePatch, type HourRangeMode, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -492,9 +492,9 @@ function AxisFields({ value, onChange }: { value: Record<string, unknown>; onCha
   );
 }
 
-/** Block -Overall: every relation x block count judges itself; with lengths of its own it also picks by how many of its results. */
+/** Block -Overall: every relation x block count (1 - 12) is a lane of its own and judges itself: count 4 with 3 steps is 4, 4, 4 = 12 orders; with lengths of its own it also picks by how many of its results. */
 function OverallFields({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
-  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; ratio?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean; raise?: string[] } : {};
+  const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as { levels?: number; steps?: number; counts?: number[]; ratio?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean; raise?: string[] } : {};
   const on = hourOverallOn(value), set = (next: Record<string, unknown>) => onChange({ overall: { ...overall, ...next } });
   const windows = Array.isArray(overall.windows) ? overall.windows : [];
   return (
@@ -504,9 +504,12 @@ function OverallFields({ value, onChange }: { value: Record<string, unknown>; on
         Block -Overall (Auto)
       </label>
       {on && <PickField label="Back at zero counts" value={overall.volumes === true ? "volumes" : "one"} options={[["volumes", "the volume opened"], ["one", "one volume an order"]]} onChange={(pick) => set({ volumes: pick === "volumes" })} />}
-      {on && <PickField label="Raises" value={Array.isArray(overall.raise) && !overall.raise.length ? "no" : "yes"} options={[["yes", "where it performs"], ["no", "never, only judged"]]} onChange={(pick) => { const { raise: _, ...rest } = overall; onChange({ overall: pick === "no" ? { ...rest, raise: [] } : rest }); }} />}
-      {on && <NumberField label="Levels" value={overall.levels ?? 1} min={1} max={5} onChange={(levels) => set({ levels })} />}
-      {on && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => set({ ratio })} />}
+      {on && <PickField label="Raises, where its results earn it" value={Array.isArray(overall.raise) ? overall.raise[0] ?? "no" : "symbol+side+step"}
+        options={[["symbol+side+step", "coin, direction, TP step and stop"], ["indication", "indication x direction"], ["type", "type x direction"], ["overall", "all orders"], ["no", "never, only judged"]]}
+        onChange={(pick) => set({ raise: pick === "no" ? [] : [pick] })} />}
+      {on && <NumberField label="Steps (blocks in a row, the last held until net positive)" value={hourBlockSteps(overall)} min={2} max={12} onChange={(steps) => { const { levels: _, ...rest } = overall; onChange({ overall: { ...rest, steps: Math.round(steps) } }); }} />}
+      {on && <ListField label="Block counts" value={Array.isArray(overall.counts) ? overall.counts : HOUR_BLOCK_COUNTS} lo={1} hi={12} onChange={(list) => set({ counts: list.length ? [...new Set(list.map(Math.round))] : HOUR_BLOCK_COUNTS })} />}
+      {on && <NumberField label="Ratio" value={overall.ratio ?? 0.5} min={0.05} max={3} step={0.05} onChange={(ratio) => set({ ratio })} />}
       {on && <WindowFields value={overall} onChange={set} />}
       {on && !windows.length && <NumberField label="Samples" value={overall.last ?? 30} min={5} max={250} onChange={(last) => set({ last: Math.round(last) })} />}
     </>
@@ -618,7 +621,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         const test = hourPretest(mine ? group : value);
         return (
           <details key={name} className="rounded border border-border p-2">
-            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? ", short, medium and long apart" : ""}</summary>
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? `, short, medium and long as three types${group.together === true ? " with shared coin windows" : ""}` : ""}</summary>
             <div className="mt-2 space-y-2">
               <div className="flex flex-wrap items-end gap-2">
                 <PickField label="Pre-test" value={mine ? "own" : "book"} options={[["book", "as above"], ["own", "its own"]]} onChange={(pick) => set({ ...group, pretest: pick === "own" ? test : undefined })} />
@@ -626,8 +629,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
                 {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (
-                  <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
-                    onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
+                  <PickField label="Short, medium and long ranges" value={hourRangeMode(group)} options={[["pooled", "one type"], ["types", "three types, coin and direction windows shared"], ["apart", "three types, nothing shared"]]}
+                    onChange={(pick) => set({ ...group, ...hourRangeModePatch(pick as HourRangeMode, group.ranges) })} />
                 )}
               </div>
               <button type="button" className={FIELD} onClick={() => set(own ? { ...group, lanes: undefined, paths: undefined, beside: undefined } : { ...group, ...hourPathsPatch(hourPathsOf(value)) })}>{own ? "Use the paths above" : "Give it paths of its own"}</button>
