@@ -2,7 +2,15 @@
 
 ## Standing owner rules (newest first)
 
-- **2027-01-01 (newest), owner: "make all TP steps fully work .. optimize trailings, more thin .. avoid high SL distances .. lowest TP steps to dominate", "indications which perform on crashes .. breakouts, fast reactions", "low latency .. active orders, closings", "adjust auto calcs, pauses, samples, max hold times, auto PF".**
+- **2027-01-01 (later, newest), owner: "trade sim 7 weeks and 100 symbols", "overwork Axis, move it to stage Real", "Block within Real .. Axis, Relate, -Overall at Exec .. rely onto the processed orders", "audit for whole progresses", "disabling non performing".**
+  Record: `docs/verification/axis-audit-seven-weeks-20270101.md`, page `reports/trade_sim_7weeks_20270101.html`. Demo overlays only, nothing was started. Older seven-week figures of that day are invalid (my candle files had holes).
+  **Read on 77 coins no setting had seen:** 1-hour book PF 1.32 on 79,836 orders in 18 months (own coins 1.67), 1-minute 2.49 on 252, **30-minute 0.76, 5-minute 0.54**. The 5-minute book is on paper (**`"paper": true`** of a frame). Positive hours 48 %, days 26 of 49: no setting makes every hour positive.
+  **10-second book:** thin stops 0.30 - 0.50 in 0.05 steps, 24 months PF 5.96 (4.66 / 6.74) on 152,712 orders, in-sample. **The fall of 4 December 2026, unseen while choosing, read PF 0.15 on 2,556 orders.** This replaces "none since 2026-10-30" and "the recording lacks 1 - 11 December" below.
+  **`axis`** (stage Real, four lanes a relation after 1 - 4 processed losses in a row, next 3, pause 3, own judgement): runs and reports, **`raise` []**. As volume it lowered the PF over 18 months on both coin groups; do not switch it on from a few weeks of its own coins.
+  **Relate `once`**: a loss is asked back once, whatever runs. **-Overall `volumes`**: back at zero with the volume opened. Both read closed, traded orders only; Block is judged at Real on every order that reached it.
+  **`scripts/flash_audit.py`** is a second 10-second book without the engine's code: run it after every change of Relate, Block, -Overall, Axis or the windows.
+  **Not again:** guards over a whole book, pre-tests for the 5-minute book, one side of a group switched off (longs earn in the quarters in which shorts lose). **Choose on coins, then read on coins that were not in it.**
+- **2027-01-01, owner: "make all TP steps fully work .. optimize trailings, more thin .. avoid high SL distances .. lowest TP steps to dominate", "indications which perform on crashes .. breakouts, fast reactions", "low latency .. active orders, closings", "adjust auto calcs, pauses, samples, max hold times, auto PF".**
   Record: section 0000 of `docs/verification/ten-second-flash-relate-block-20261231.md`. Demo overlays only, nothing was started. It replaces the 10-second settings of the entries below.
   24 months PF 4.82 -> **5.86 (4.02 / 7.21)**, live estimate 5.05 -> 9.64 (the 4.97 and 5.53 below were read on a recording with orders held too long), positions 78,614 -> 106,596, positive hours 68 % of 104 -> 75 % of 72, positive days 58 % of 36 -> 65 % of 40, every TP step 0.10 - 4.0 % over 2 in both years.
   In-sample; 40 days in two years have orders, **none since 2026-10-30**, three days bring 60 % of the net.

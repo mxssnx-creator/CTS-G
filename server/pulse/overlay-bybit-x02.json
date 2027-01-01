@@ -916,6 +916,9 @@
   "execAllSets": true,
   "hourSets": {
     "enabled": true,
+    "overall": {
+      "volumes": true
+    },
     "auto": {
       "days": 30,
       "best": 1,
@@ -3933,11 +3936,17 @@
             2.5
           ],
           "tradeStops": [
+            0.3,
+            0.35,
             0.4,
             0.45,
             0.5
           ],
           "short": false,
+          "together": {
+            "steps": 50,
+            "coins": 4
+          },
           "far": {
             "steps": [
               12,
@@ -3951,20 +3960,20 @@
             ],
             "stops": [
               0.3,
+              0.35,
               0.4,
+              0.45,
               0.5,
               0.75,
               1
             ],
             "tradeStops": [
               0.3,
+              0.35,
               0.4,
+              0.45,
               0.5
             ]
-          },
-          "together": {
-            "steps": 50,
-            "coins": 4
           },
           "run": {
             "steps": 10,
@@ -4029,6 +4038,29 @@
           "within": 1,
           "room": 0.3
         },
+        "relate": {
+          "relations": [
+            "step",
+            "set"
+          ],
+          "active": [
+            0
+          ],
+          "runs": [
+            [
+              0,
+              2
+            ]
+          ],
+          "ratio": "back",
+          "most": 6,
+          "byStop": true,
+          "last": 50,
+          "atLeast": 1.0,
+          "ask": "weak",
+          "votes": 1,
+          "once": true
+        },
         "overall": {
           "relations": [
             "type",
@@ -4043,7 +4075,32 @@
             80,
             160
           ],
-          "every": 12
+          "every": 12,
+          "volumes": true
+        },
+        "axis": {
+          "relations": [
+            "overall",
+            "type",
+            "indication",
+            "symbol",
+            "step",
+            "set"
+          ],
+          "raise": [],
+          "last": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "next": 3,
+          "pause": 3,
+          "ratio": 0.25,
+          "from": "exec",
+          "judge": 40,
+          "atLeast": 1.2,
+          "proof": 10
         },
         "lanes": [
           [
@@ -4067,28 +4124,6 @@
             }
           ]
         ],
-        "relate": {
-          "relations": [
-            "step",
-            "set"
-          ],
-          "active": [
-            0
-          ],
-          "runs": [
-            [
-              0,
-              2
-            ]
-          ],
-          "ratio": "back",
-          "most": 6,
-          "byStop": true,
-          "last": 50,
-          "atLeast": 1.0,
-          "ask": "weak",
-          "votes": 1
-        },
         "groups": {
           "far": {
             "lanes": [
@@ -4467,6 +4502,7 @@
       },
       {
         "tf": 5,
+        "paper": true,
         "stops": [
           5,
           8,
@@ -4555,6 +4591,55 @@
       },
       {
         "tf": 30,
+        "relate": {
+          "relations": [
+            "overall",
+            "type",
+            "indication",
+            "symbol",
+            "step",
+            "set"
+          ],
+          "active": [
+            0,
+            1,
+            2
+          ],
+          "ratio": "back",
+          "most": 1,
+          "last": 50,
+          "atLeast": 1.0,
+          "ask": "weak",
+          "votes": 3,
+          "raise": false
+        },
+        "overall": {
+          "raise": []
+        },
+        "axis": {
+          "relations": [
+            "overall",
+            "type",
+            "indication",
+            "symbol",
+            "step",
+            "set"
+          ],
+          "raise": [],
+          "last": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "next": 3,
+          "pause": 3,
+          "ratio": 0.25,
+          "from": "exec",
+          "judge": 40,
+          "atLeast": 1.2,
+          "proof": 10
+        },
         "days": 120,
         "stops": [],
         "steps": [
@@ -4831,29 +4916,7 @@
           50,
           75,
           100
-        ],
-        "relate": {
-          "relations": [
-            "overall",
-            "type",
-            "indication",
-            "symbol",
-            "step",
-            "set"
-          ],
-          "active": [
-            0,
-            1,
-            2
-          ],
-          "ratio": "back",
-          "most": 1,
-          "last": 50,
-          "atLeast": 1.0,
-          "ask": "weak",
-          "votes": 3,
-          "raise": false
-        }
+        ]
       }
     ],
     "block": {

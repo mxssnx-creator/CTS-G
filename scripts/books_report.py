@@ -30,12 +30,12 @@ table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;padding:6px 9px;border-radius:6px;opacity:0;z-index:9;max-width:280px;white-space:pre-line}"""
 
 JS = r"""const C=["--s0","--s3","--s2","--s1"],tip=document.getElementById("tip"),E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const num=v=>v==null?"":Math.abs(v)>=100?Math.round(v).toLocaleString("en-US"):Math.abs(v)>=10?v.toFixed(1):v.toFixed(2);
+const tick=v=>Math.abs(v)>=1e6?+(v/1e6).toFixed(1)+"M":Math.abs(v)>=1e4?+(v/1e3).toFixed(0)+"k":num(v).replace(/\.0+$/,"");const num=v=>v==null?"":Math.abs(v)>=100?Math.round(v).toLocaleString("en-US"):Math.abs(v)>=10?v.toFixed(1):v.toFixed(2);
 function show(e,t){tip.textContent=t;tip.style.opacity=1;const r=tip.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-r.width-8,e.clientX+14))+"px";tip.style.top=Math.max(4,e.clientY-r.height-12)+"px"}
 addEventListener("scroll",()=>tip.style.opacity=0,{passive:true});
 function ticks(lo,hi){const s=(hi-lo)/3||1,p=10**Math.floor(Math.log10(s)),k=[1,2,5,10].map(m=>m*p).find(m=>m>=s),o=[];for(let v=Math.ceil(lo/k)*k;v<=hi+1e-9;v+=k)o.push(Math.abs(v)<1e-9?0:v);return o}
 function chart(el,x,lines,colors,W=255,H=140){const all=lines.flatMap(l=>l[1]).filter(v=>v!=null),lo=Math.min(0,...all),hi=Math.max(0,...all),L=40,R=6,T=8,B=18,n=x.length,X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-lo)/((hi-lo)||1));
-let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;for(const t of ticks(lo,hi))s+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" ${t===0?'stroke-width="1.6"':""}/><text x="${L-5}" y="${Y(t)+4}" text-anchor="end">${num(t).replace(/\.0+$/,"")}</text>`;
+let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;for(const t of ticks(lo,hi))s+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" ${t===0?'stroke-width="1.6"':""}/><text x="${L-5}" y="${Y(t)+4}" text-anchor="end">${tick(t)}</text>`;
 s+=`<text x="${L}" y="${H-4}">${E(x[0])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${E(x[n-1])}</text>`;
 lines.forEach((l,k)=>{s+=`<polyline fill="none" stroke="var(${colors[k]})" stroke-width="2" stroke-linejoin="round" points="${l[1].map((v,i)=>v==null?"":X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}"/>`});
 s+=`<line class="c" y1="${T}" y2="${H-B}" stroke="var(--ink2)" opacity="0"/><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/></svg>`;el.innerHTML=s;const v=el.firstChild,c=v.querySelector(".c");

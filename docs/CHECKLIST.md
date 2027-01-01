@@ -1,3 +1,26 @@
+# Axis, audit, seven weeks with 100 coins, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/axis-audit-seven-weeks-20270101.md`. Page: `reports/trade_sim_7weeks_20270101.html`.
+
+**Trade sim**
+- [x] Seven weeks, 100 coins, all five books, with and without Block and Relate, every TP step, stop and trailing distance, every hour: PF 1.27 -> 1.32, 48 % of the hours and 26 of 49 days with a gain.
+- [x] Read again on 77 coins no setting had seen: 1-hour book PF 1.32 over 18 months, 1-minute book 2.49 on few orders, 30-minute book 0.76, 5-minute book 0.54.
+- [x] What does not perform: the 5-minute book is on paper, -Overall no longer raises the 30-minute book.
+- [-] Every hour and day positive: not reached by any setting measured.
+- [-] The fall of 4 December 2026 lost (PF 0.15). 109 candles searched, no rule tells the bad first turns from the good ones.
+
+**Axis**
+- [x] At stage Real, four lanes beside every base Set, each judging itself; statistics and desk fields.
+- [-] Volume for the lanes: more net, lower PF and more drawdown on both coin groups. They report and add nothing; `raise` switches it on.
+
+**Audit**
+- [x] A second book without the engine's code agrees on every order, volume, exit, result, raise and figure.
+- [x] Relate asked the same loss back many times, a crumb of rounding halved a raise, -Overall counted raised orders as one volume, the PF with adds mixed volumes: fixed, each with a check and a mutant.
+- [x] Live = replay, hourly books of x01 bit-identical.
+
+**Open**
+- [ ] Demo run on x02: only on the owner's word.
+
 # 10-second book, 2027-01-01: every TP step, trailings, crashes, speed (demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: section 0000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
@@ -12,7 +35,7 @@
 - [x] Second turns as a group of their own: days with orders 32 -> 39, days with a gain 20 -> 26.
 - [x] PF 4.82 -> 5.86, positive hours 68.3 -> 75.0 %, positions 78,614 -> 106,596, drawdown 92 -> 44; live estimate PF 5.05 -> 9.64.
 - [-] Every hour and every day positive: 54 of 72 hours, 26 of 40 days. The 14 losing days cost 74 against a net of 4,918.
-- [-] Orders every day: the signal needs a market fall; 40 days in two years have one, the last on 2026-10-30.
+- [-] Orders every day: the signal needs a market fall; 41 days in two years have one, the last on 2026-12-04, and that one lost (PF 0.15).
 
 **New indications**
 - [-] Breakouts (62 rules, 5.9 million entries, nine exits): under PF 1 in both years together. Not built.

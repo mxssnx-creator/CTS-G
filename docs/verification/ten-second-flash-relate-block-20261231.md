@@ -10,6 +10,8 @@ PF = gains over losses of the closed orders after costs (0.12 %). TP and SL are 
 
 ## 0000. Orders that run on, second turns, crash shorts, faster closes (2027-01-01, newest, shipped)
 
+**Later the same day** (`axis-audit-seven-weeks-20270101.md`): stops 0.30 - 0.50 in 0.05 steps trade for every step, Relate asks a loss back once, and December 2026 is in the recording complete. PF 5.96 (4.66 / 6.74) on 152,712 orders. **There was a fall on 4 December 2026, unseen while choosing: PF 0.15 on 2,556 orders.** Where this section says that no order came after 2026-10-30, that is out of date.
+
 Owner: "equalizing negative hours by new indications .. all TP steps fully work .. optimize trailings, more thin settings .. avoid high SL distances .. every day positive by vol ratios .. lowest TP steps to dominate"; "indications which perform on crashes, adjust their
 relational volume ratio"; "new breakout indications, multi configs, fast reactions"; "fix all performance and cycles issues .. lowest TP, shortest distances .. active orders handlings, updatings, closings"; "adjust auto calcs, pauses, samples, max hold times, auto PF".
 Demo overlays only (`bingx-x02`, `bybit-x02`). Nothing was started.

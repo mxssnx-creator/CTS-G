@@ -117,10 +117,10 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
 export const HOUR_PARTIES = [["overall", "all orders"], ["type", "type"], ["indication", "indication"], ["symbol", "symbol"], ["step", "TP step and stop"], ["set", "each Set"]] as const;
 type HourJudge = { relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number; windows?: number[]; every?: number; weigh?: boolean };
 export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop"; times?: number; within?: number; room?: number };
-export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean };
+export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean; once?: boolean };
 
 export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [1, 1.5, 2, 3], ratio: "stop" };
-export const HOUR_RELATE_BACK: HourRelate = { relations: HOUR_PARTIES.map((x) => x[0]), active: [0, 1, 2], ratio: "back", most: 1, last: 50, atLeast: 1, ask: "weak", votes: 3 };
+export const HOUR_RELATE_BACK: HourRelate = { relations: HOUR_PARTIES.map((x) => x[0]), active: [0, 1, 2], ratio: "back", most: 1, last: 50, atLeast: 1, ask: "weak", votes: 3, once: true };
 
 /** The longest run of losses (of the newest 20 results) a group may have and still be raised; undefined = any. The engine wants one [from, to] for every active. */
 export function relateRun(relate: HourRelate): number | undefined {
@@ -164,6 +164,17 @@ export function hourRelateMode(config: Record<string, unknown>): "off" | "set" |
 export function hourOverallOn(config: Record<string, unknown>): boolean {
   const raw = config.overall as { enabled?: unknown } | boolean | undefined;
   return !(raw === false || (typeof raw === "object" && raw !== null && raw.enabled === false));
+}
+
+/** Axis at stage Real: of every base Set each length is a lane of its own. After so many processed orders of its relation lost in a row it opens, stays for `next` results, is otherwise asked again after `pause` more, and adds `ratio` volume while it performs. */
+export type HourAxis = { enabled?: boolean; relations?: string[]; raise?: string[]; last?: number[]; next?: number; pause?: number; ratio?: number; from?: "exec" | "real"; judge?: number; atLeast?: number; proof?: number };
+/** Chosen on two books, two periods and coins no study had read (docs/verification/axis-audit-seven-weeks-20270101.md): after losses, proven by ten hours of its own. It is followed and reported; no relation adds volume by default, because over 18 months a partial raised the net but lowered the PF on both coin groups. */
+export const HOUR_AXIS: Required<Omit<HourAxis, "enabled">> = { relations: HOUR_PARTIES.map((x) => x[0] as string), raise: [], last: [1, 2, 3, 4], next: 3, pause: 3, ratio: 0.25, from: "exec", judge: 40, atLeast: 1.2, proof: 10 } ;
+
+/** Absent = off, as the engine reads it. */
+export function hourAxisOn(config: Record<string, unknown>): boolean {
+  const raw = config.axis as HourAxis | null | undefined;
+  return typeof raw === "object" && raw !== null && raw.enabled !== false;
 }
 
 /** The pre-test: an indication and direction whose paper orders of the last `days` days are under `atLeast` opens nothing that day. days 0 = off; unreadable = off, as the engine reads it. */
@@ -237,6 +248,8 @@ function hourMovesOf(row: Record<string, unknown>): Pick<HourFlash, "run" | "loc
   return { ...(run ? { run: { steps: flashNumber(run, "steps", 10, 1, 100), give: flashNumber(run, "give", 0.15, 0.05, 10), ratio: flashNumber(run, "ratio", 0, 0.05, 2) } } : {}),
     ...(lock && from > at ? { lock: { above: flashNumber(lock, "above", 10, 0, 100), from, at } } : {}) };
 }
+/** the stops of the 10-second book that open orders, in percent without the cost */
+export const HOUR_THIN = [0.3, 0.35, 0.4, 0.45, 0.5];
 /** `again`: a coin that fell on after its first turn and turns a second time, a group of its own; absent = no such Set (hour_book.again_of). */
 export const HOUR_AGAIN = { steps: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40], stops: [0.3, 0.4, 0.5], gap: 12, drop: 1 };
 function hourAgainOf(raw: unknown): Pick<HourFlash, "again"> {
@@ -273,9 +286,9 @@ const FAR_PATHS: HourPath[] = [10, 20, 30, 50, 100].map((n) => flashPath([{ ...F
 const AGAIN_LANES: HourPath = [[{ n: 30, below: 1, by: "exit+side" }]];
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: [0.4, 0.45, 0.5] }), far: { ...HOUR_FAR, stops: [0.3, 0.4, 0.5, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: [0.3, 0.4, 0.5] }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], levels: 1, ...HOUR_WINDOWS },
+  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], levels: 1, ...HOUR_WINDOWS, volumes: true }, axis: HOUR_AXIS,
       block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 3, within: 1, room: 0.3 },
-      relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1 },
+      relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1, once: true },
       lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS }, again: { plain: true, lanes: AGAIN_LANES, paths: [AGAIN_LANES] } } }
   : { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] });
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
@@ -375,6 +388,7 @@ export type HourSetsReport = {
   auto?: Record<string, string[]>;
   relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number; raises?: boolean; back?: { relation: string; active: number; groups: number; raised: number; pf: number; works: number }[] };
   overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean; windows?: Record<string, number> }[];
+  axis?: { orders: number; pf: number; net: number; ratio: number; next: number; pause: number; from: string; lanes: { relation: string; last: number; raises: boolean; groups: number; open: number; held: number; orders: number; pf: number }[] };
   block?: { at?: number; volume?: number; adds: number; pf: number; with: number; sizes?: { at: number; ratio: number; followed: number; pfPaper: number; adds: number; volume: number; pf: number; works: Record<string, [number, number]> ; windows?: Record<string, number>}[] };
   stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
 };
