@@ -39,7 +39,9 @@
       ],
       "relateOnce": true,
       "volume": 2,
-      "blockOverallStep": 0.1
+      "blockOverallStep": 0.1,
+      "minStop": 0.004,
+      "maxStop": 0.006
     },
     "axisContEnabled": false,
     "coreMarginSlots": 0,

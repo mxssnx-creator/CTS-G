@@ -95,7 +95,7 @@ class LaneRunner:
                       + (list(lane_book.SIGNAL_BOOKS) if cfg.get("signals") else [])
                       + ([lane_book.LIVE_LOW] if cfg.get("low") else [])]
         # stop floor of the lane Sets (0.2 % unless a preset goes lower)
-        sc.MIN_SL = max(0.0008, min(0.002, float(cfg.get("minStop") or 0.002)))
+        sc.MIN_SL = max(0.0008, min(0.005, float(cfg.get("minStop") or 0.002)))
         if cfg.get("screen"):  # screened configs; Axis, Block and Relate as switched on for the lanes
             named = str(cfg.get("screenSet") or "")
             rows = screen_book.books(cost, screen_book.load_set(named) if named else None)
@@ -113,6 +113,11 @@ class LaneRunner:
         stages = tuple((int(n), float(f)) for n, f in cfg.get("stages") or () if 0 < int(n) <= 500 and 0 < float(f) <= 10)
         if stages:
             self.books = [{**b, "stages": stages} for b in self.books]
+        # widest stop of every lane entry, as a price fraction (the Sets' own cap stays when it is narrower)
+        widest = float(cfg.get("maxStop") or 0)
+        if widest > 0:
+            widest = max(sc.MIN_SL, min(0.025, widest))
+            self.books = [{**b, "stop_cap": min(b.get("stop_cap") or widest, widest)} for b in self.books]
         # parallel last-N lanes with a minimum PF, overall and per TP step
         sizes = tuple(int(n) for n in cfg.get("lastN") or () if 0 < int(n) <= 500)
         self.last_n = max(sizes, default=0)

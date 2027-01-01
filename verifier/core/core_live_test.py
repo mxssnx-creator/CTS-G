@@ -805,6 +805,16 @@ def cascaded_stages() -> None:
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl",
                          "stages": [[10, 1.1], [5, 1.0]]}}, 0.001)
     check("the stages apply to every lane", bool(r.books) and all(b["stages"] == ((10, 1.1), (5, 1.0)) for b in r.books))
+    import strategy_core as score
+    floor = score.MIN_SL
+    r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "staged", "minStop": 0.004,
+                         "maxStop": 0.006}}, 0.001)
+    stops = [cl.candidate({"set": "x:lib:a#1off@5m:follow|s4|L", "symbol": "A-USDT", "side": 1, "step": st, "t": 0, "lane": 5,
+                           "ratio": lane_book.capped_ratio(b, st, 0.001), "trail": "off"}, 0.001).set.sl
+             for b in r.books for st in b["steps"]]
+    score.MIN_SL = floor
+    check("every lane stop lies in the set range", bool(stops) and all(0.004 - 1e-9 <= x <= 0.006 + 1e-9 for x in stops),
+          f"{min(stops)} {max(stops)}")
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "volume": 2}}, 0.001)
     due = [cl.candidate({"set": f"x:lib:{n}#0.8off@5m:follow|s4|L", "symbol": "A-USDT", "side": 1, "step": 4, "t": 0,
                          "lane": 5, "ratio": 0.8, "trail": "off"}, 0.001) for n in ("one", "two")]
