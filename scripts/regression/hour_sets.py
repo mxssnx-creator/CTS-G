@@ -221,6 +221,194 @@ def block_overall_judges_every_relation_and_count():
                                                                                                                              f"alone = beside {apart}, {len(rows)} procedures shown")
 
 
+def each_block_count_steps_up_until_it_is_net_positive():
+    """Owner 2027-01-01 ("block counts 1-12 .. like block count 4 .. 4, 4, 4 (3 steps) = 12 pos .. each to further increase vol related to previous .. and keep it at the last one until net positive", "up to 6 steps", "-Active means to skip
+    the first N steps", "auto calcs related to SL and prev processed and risk"): every count x skip of every Set is a lane of its own; the volume of every order again from the processed orders before it, in plain code. First by hand: a
+    count of 4, lost block after lost block: 4 orders with one volume, 4 on step 1, 4 on step 2, ... at most six steps, and the last volume stays until what the lane lost is back at the volumes it opened."""
+    hand = hb._Overall(4, 6, 100, True)
+    rule = hb.overall_of({"grow": 1.5, "steps": "block", "volumes": True, "levels": 6, "counts": [4]})
+    steps = []
+    def one(net):
+        more = hb.lane_volume(rule, hand, 5.0)
+        steps.append((hand.level, round(1 + more, 4)))
+        hand.round.push(net * (1 + more))
+    for _ in range(32):
+        one(-0.01)
+    lost, back = sum(0.01 * v for _, v in steps), 0
+    while hand.level and back < 999:                                  # won blocks that leave it behind change nothing at the last step
+        one(0.01)
+        back += 1
+    by_hand = [x[0] for x in steps[:32]] == [k for k in (0, 1, 2, 3, 4, 5, 6, 6) for _ in range(4)] and [steps[4 * k][1] for k in range(7)] == [round(1.5 ** k, 4) for k in range(7)]
+    by_hand = by_hand and all(x == (6, round(1.5 ** 6, 4)) for x in steps[28:]) and back == math.ceil(round((lost - sum(0.01 * v for _, v in steps[:4]) + 0.04) / (0.01 * 1.5 ** 6), 6))
+    won = hb._Overall(2, 6, 100, True)                                 # a block that won but leaves the lane behind is a step too; without "steps" only a lost one is
+    only = hb._Overall(2, 6, 100)
+    for got in (won, only):
+        for net in (-0.05, -0.05, 0.01, 0.01):
+            got.round.push(net)
+    by_hand = by_hand and (won.level, only.level) == (2, 1)
+    later = hb._Overall(2, 6, 100, True, 2)                            # -Active 2: the first two steps open with one volume, and six steps follow them
+    path = [later.level]
+    for _ in range(9):
+        later.round.push(-0.01)
+        later.round.push(-0.01)
+        path.append(later.level)
+    by_hand = by_hand and path == [0, 0, 0, 1, 2, 3, 4, 5, 6, 6]
+    own, grown = hb._Overall(1, 6, 100, True), []
+    own.usual = []                      # "auto", a count of 1: 0.01 a win and 0.03 open = 3 / the share that wins; a better lane asks for less, but never for less than its last step; back = from nothing
+    for net, weighed in ((0.01, 0.01), (-0.03, -0.03), (0.02, 0.001), (0.05, 0.05), (-0.001, -0.001)):
+        own.usual.append(net)
+        own.step(net, weighed)
+        grown.append(round(own.more, 6))
+    by_hand = by_hand and grown == [0.0, 6.0, 6.0, 0.0, round(0.001 / (0.08 / 5), 6)]
+
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(5, 1100).items()}
+    base = {**CONFIG, "lanes": [[{"n": 0}]], "paths": []}
+    counts, actives, out = [1, 2, 4], [0, 1, 2], []
+    for extra, full in (({"grow": 1.5, "most": 6}, True), ({"grow": "auto", "risk": 30}, True), ({"grow": "auto"}, False)):
+        book, _, closed = _runs({**base, "overall": {"relations": ["set"], "raise": ["set"], "counts": counts, "active": actives, "levels": 6, "steps": "block", "volumes": True, "full": full, "last": 15, "atLeast": 0.5, **extra}}, history)
+        order, at, wrong, raised, top, deep, capped = [x for x in closed if x.volume], {}, 0, 0, 0.0, 0, 0
+        for r in sorted(order, key=lambda x: x.entry_hour):
+            asks, stop = [], book.sets[r.set_i].stop
+            for n in counts:
+                for skip in actives:
+                    level, done, net, more, usual, seen = 0, [], 0.0, 0.0, [], []
+                    for x in order:
+                        if x.set_i != r.set_i or x.exit_hour >= r.entry_hour:
+                            continue
+                        had = at[n, skip, x.symbol, x.entry_hour, x.set_i]
+                        seen += [x.net * had] if had else []
+                        usual, result, was = [*usual, x.net][-15:], x.net * (1 + had), max(0, level - skip)
+                        done.append(result)
+                        net += result if level else 0.0
+                        if level and net >= 0:
+                            level, done, net, more = 0, [], 0.0, 0.0
+                            continue
+                        if len(done) == n:
+                            if level or sum(done) < 0:
+                                net = net if level else sum(done)
+                                level = min(6 + skip, level + 1)
+                            done = []
+                        if max(0, level - skip) > was:
+                            more = max(more, -net / (n * sum(u for u in usual if u > 0) / len(usual))) if any(u > 0 for u in usual) else more
+                    step = max(0, level - skip)
+                    want = 0.0 if not step else more if extra["grow"] == "auto" else 1.5 ** step - 1
+                    limit = extra.get("risk", 40) / stop - 1 if extra["grow"] == "auto" else 6
+                    capped += want > limit
+                    want = min(want, limit)
+                    at[n, skip, r.symbol, r.entry_hour, r.set_i] = want
+                    seen, deep = seen[-15:], max(deep, step)
+                    if want and len(seen) >= 5 and sum(x for x in seen if x > 0) >= 0.5 * -sum(x for x in seen if x < 0):
+                        asks.append(want)
+            want = sum(asks) / (len(asks) if full else len(counts) * len(actives)) if asks else 0.0
+            wrong += abs(want - r.raised) > 1e-9 * max(1, want)
+            raised, top = raised + (want > 0), max(top, want)
+        rows = book.report()["overall"]
+        out.append((wrong, raised, round(top, 2), deep, capped, len(rows), sum(bool(x.get("active")) for x in rows), any(x["steps"] for x in rows)))
+    ok = by_hand and all(x[0] == 0 and x[1] > 7 and x[3] == 6 and x[4] > 0 and x[5] == 9 and x[6] == 6 and x[7] for x in out)
+    return ok, f"by hand {by_hand} (32 lost orders, {back} won ones to be back); differ, raised, highest, steps, held by the limit, lanes shown, -Active among them, steps shown: {out}"
+
+
+def relate_asks_for_what_a_win_brings():
+    """Owner 2027-01-01 ("Relate with higher vol ratios to bring net positive on win .. also related to SL ranges"): with `usual` the raise is the open loss over what the group's own newest winners brought with one volume, with `risk` an order
+    and its raise lose at most so much at the stop, with `full` only the actives that ask share the mean. Every raise of every order again from the processed orders before it."""
+    history = {k: [[r[0], *(x * 1.0015 ** n for x in r[1:5]), r[5]] for n, r in enumerate(rows)] for k, rows in _history(6, 1100).items()}
+    base = {**CONFIG, "lanes": [[{"n": 0}]], "paths": [], "overall": False}
+    out = []
+    for usual, risk, full in ((True, 30, True), (True, 30, False), (False, 30, True), (True, 0, True)):
+        rule = {"relations": ["set"], "active": [0, 1], "ratio": "back", "most": 8, "last": 12, "atLeast": 0.5, "votes": 1, "usual": usual, "risk": risk, "full": full}
+        book, _, closed = _runs({**base, "relate": rule}, history)
+        order, at, wrong, raised, held, other = [x for x in closed if x.volume], {}, 0, 0, 0, 0
+        for r in sorted(order, key=lambda x: x.entry_hour):
+            asks, stop = [], book.sets[r.set_i].stop
+            for active in (0, 1):
+                losses, net, wins, hours = 0, 0.0, [], {}
+                for x in order:
+                    if x.set_i != r.set_i or x.exit_hour >= r.entry_hour:
+                        continue
+                    had = at[active, x.symbol, x.entry_hour, x.set_i]
+                    wins += [x.net] if x.net > 0 else []
+                    if x.net < 0 or losses:
+                        losses, net = losses + (x.net < 0), net + x.net * (1 + had)
+                        losses, net = (0, 0.0) if net >= 0 else (losses, net)
+                    if had:
+                        hours.setdefault(x.exit_hour, []).append(x.net * had)
+                wins = wins[-12:]
+                bring = sum(wins) / len(wins) if usual and len(wins) >= 5 else stop / 100
+                other += bring != stop / 100
+                most = min(8, max(0, risk / stop - 1)) if risk else 8
+                want = -net / bring if losses > active else 0.0
+                held += want > most
+                want = at[active, r.symbol, r.entry_hour, r.set_i] = min(most, want)
+                means = [sum(v) / len(v) for v in list(hours.values())[-12:]]
+                works = len(means) >= 5 and sum(x for x in means if x > 0) >= 0.5 * -sum(x for x in means if x < 0)
+                asks.append(want if works else 0.0)
+            n = sum(x > 0 for x in asks) if full else 2
+            want = sum(asks) / n if n else 0.0
+            wrong += abs(want - r.raised) > 1e-9 * max(1, want)
+            raised += want > 0
+        out.append((wrong, raised, held, other))
+    ok = all(x[0] == 0 and x[1] > 20 and x[2] > 5 for x in out) and all((x[3] > 50) == u for x, u in zip(out, (True, True, False, True)))
+    return ok, f"differ, raised, held by the limit, read from its own winners: {out}"
+
+
+def every_shipped_setting_takes_effect():
+    """Owner 2027-01-01 ("make sure that all changes do take effect"): each setting of every book the demo ships is changed on its own, and the rules the engine runs by must change with it. One nobody reads - a typing error, a value out of
+    its bounds, a key of another book - would be a setting that only looks set. And the live trader gets the same books: nothing is lost between the overlay and the one it steps."""
+    import hour_live
+    with open(os.path.join(ROOT, "server", "pulse", "overlay-bingx-x02.json")) as f:
+        shipped = json.load(f)["hourSets"]
+    quiet = {("60", "signalsOff"): "an empty list", ("60", "groups.signals.carry"): "the whole book carries already", ("30", "tradeSteps"): "the book is on paper", ("30", "days"): "read by the live part", ("1", "days"): "read by the live part"}
+
+    def rules(config):
+        return repr(vars(hb.HourBook(config, 0.0012)))
+
+    def settings(x, at=()):
+        for k, v in x.items():
+            if isinstance(v, dict) and v:
+                yield from settings(v, at + (k,))
+            else:
+                yield at + (k,), v
+
+    def number(v):
+        for x in (v.values() if isinstance(v, dict) else v) if isinstance(v, (list, dict)) else ():
+            got = number(x)
+            if got:
+                return got
+        return v if type(v) is int and v > 1 else None
+
+    def otherwise(v):
+        if isinstance(v, bool):
+            return [not v]
+        if isinstance(v, (int, float)):
+            return [v + 1, v * 2, v / 2, v - 1]
+        if isinstance(v, list):
+            first = number(v)
+            return [v[:-1], v[1:], ["type"], [1], *([json.loads(json.dumps(v).replace(str(first), str(first + 1)))] if first else [])]
+        return ["strong", "weak", "exec", "real", 0.5, "type", "set+symbol"]
+
+    def changed(config, path, *value):
+        config = at = json.loads(json.dumps(config))
+        for k in path[:-1]:
+            at = at[k]
+        if value:
+            at[path[-1]] = value[0]
+        else:
+            del at[path[-1]]
+        return config
+    books = {"60": {**{k: v for k, v in shipped.items() if k != "frames"}, "enabled": True}, **{str(f["tf"]): {**f, "enabled": True} for f in shipped["frames"]}}
+    dead, tried = [], 0
+    for name, config in books.items():
+        want = rules(config)
+        for path, v in settings(config):
+            tried += 1
+            if (name, ".".join(path)) not in quiet and all(rules(x) == want for x in (changed(config, path), *(changed(config, path, y) for y in otherwise(v)))):
+                dead.append((name, ".".join(path)))
+    typo = {**books["60"], "overal": {"levels": 3}}                    # the check itself: a key nobody reads is found
+    found = rules(typo) == rules(books["60"])
+    live = hour_live.for_account(shipped, 1000.0, {}) == shipped
+    return not dead and tried > 200 and found and live, f"{tried} settings of {len(books)} books changed one by one, without effect: {dead}; a key nobody reads is found {found}; the live trader gets them as written {live}"
+
+
 def shared_beginnings_count_as_each_path_alone():
     """Paths that begin with the same stages share windows and tapes: every tape again from the orders, and a Set on paper never gets into the last one, whatever a longer path beside it says."""
     history = _history(5, 2200)
@@ -1380,7 +1568,7 @@ def a_procedure_picks_how_many_results_judge_it():
     edge = [round(hb._edge(x), 9) for x in ([2, -1], [1.5, -1], [3, -1], [1, -1], [1, -2], [], [1])]
     ok = not wrong and moved == {*lengths, 20} | set(lengths) and edge == [1.0, round(2 / 3, 9), round(4 / 3, 9), 0.0, 0.0, 0.0, 2.0]
     plain = hb.HourBook({**CONFIG, "overall": True})
-    old = plain.overall[0][8] == () and hb.overall_of({"windows": [5, "x", 3, 400, 40]})[8:] == ((5, 40), 12, False, False) and type(hb._Overall(1, 1, 30)) is hb._Overall
+    old = plain.overall[0][8] == () and hb.overall_of({"windows": [5, "x", 3, 400, 40]})[8:] == ((5, 40), 12, False, False, 0.0, False, False, 0.0, (0,), 0.0) and type(hb._Overall(1, 1, 30)) is hb._Overall
     return ok and old, f"3,000 results, {wrong} verdicts or lengths differ; lengths used {sorted(moved)}; worth {edge}; absent keys as before {old}"
 
 
@@ -1632,7 +1820,7 @@ def active_ten_second_orders_are_handled_together():
         while sum(float(x.sl or 0) > 100 for x in p.open.values()) < opened and time.time() - t0 < 20:
             p.manage()
         moves = [x for x in venue.sent if x[0] == "batch"]
-        early = sum(x[0] in ("delete", "cancel") for x in venue.sent[:venue.sent.index(moves[-1])]) if moves else -1
+        early = sum(x[0] in ("delete", "cancel") for x in venue.sent[:max(k for k, x in enumerate(venue.sent) if x[0] == "batch")]) if moves else -1
         for _ in range(opened + 5):
             p.manage()
         owned = {x.sl_oid for x in p.open.values()} | {x.tp_oid for x in p.open.values()}
@@ -3161,7 +3349,217 @@ def long_and_short_never_read_each_other():
     return not mixed and same and all(min(c) > 0 for c in counts), f"windows over both directions {mixed[:3]}; long / short orders, volumes, agreed positions {counts}, unchanged without the other {same}"
 
 
+def _own_walk(history, symbol, side, stop, entry_hour, price, hold):
+    """An order with a trailing stop, candle by candle from the rule alone: (exit candle, result before the cost, the best each candle before the exit had reached); None while it is open."""
+    at, best, tops = {r[0]: r for r in history[symbol]}, 0.0, {}
+    for hour in range(entry_hour + 1, entry_hour + 5000):
+        if hour not in at:
+            return None
+        _, o, h, l, c, _ = at[hour]
+        level = best - stop
+        low, high = (l / price - 1, h / price - 1) if side > 0 else (1 - h / price, 1 - l / price)
+        if low <= level:
+            return hour, min(level, side * (o / price - 1)), tops
+        if hour >= entry_hour + hold:
+            return hour, side * (c / price - 1), tops
+        best = max(best, high)
+        tops[hour] = high
+    return None
+
+
+def what_is_traded_waits_for_its_confirmation():
+    """2027-01-01: `confirm` changes no window: the signals are judged as without it, to the order. What is traded opens at the first close in its band, never after a candle that hit the signal's stop, with its own stop from
+    its own price, one a Set and coin at a time. Each traded order again from the candles alone; and Relate learns from traded orders only."""
+    history, rnd = _history(5, 1400), random.Random(7)
+    for rows in history.values():                                         # wicks: a candle may hit the signal's stop and still close in the band
+        for r in rows:
+            k = rnd.choice((0, 0, 0, 0, 0, 1, 2))
+            r[2], r[3] = r[2] * (1.06 if k == 1 else 1), r[3] * (0.94 if k == 2 else 1)
+    done = [_confirmed_as_written(history, low, high) for low, high in ((0, 0.3), (-0.3, 0.1), (-0.95, 0))]      # behind the signal's price a traded order may outlive it
+    return all(x[0] for x in done), " | ".join(x[1] for x in done)
+
+
+def _confirmed_as_written(history, low, high):
+    base = {**CONFIG, "lanes": [[{"n": 4, "below": 1.0}]], "paths": [], "block": False, "overall": False}
+    plain, opened, before = _runs(base, history)
+    book, got, closed = _runs({**base, "confirm": {"from": low, "to": high, "within": 3}, "relate": {"relations": ["set"], "active": [0], "ratio": "back", "last": 8, "votes": 1}}, history)
+    key = lambda r: (r.set_i, r.symbol, r.entry_hour, r.exit_hour, r.net)
+    signals = [r for r in closed if not r.volume]
+    same = sorted(map(key, signals)) == sorted(map(key, before)) and [x.report()["stages"] for x in (book,)][0][0] == plain.report()["stages"][0]
+    at = {x: {r[0]: r for r in rows} for x, rows in history.items()}
+    want, wrong = {}, 0
+    for r in sorted((r for r in opened if r.volume), key=lambda r: r.entry_hour):
+        s, e = plain.sets[r.set_i], at[r.symbol][r.entry_hour][4]
+        slot = want.setdefault((r.set_i, r.symbol), [-1, -1, {}])          # waits until, runs until, its orders
+        if r.entry_hour <= slot[0] or r.entry_hour < slot[1]:
+            continue
+        slot[0] = r.entry_hour + 3
+        for hour in range(r.entry_hour + 1, r.entry_hour + 4):
+            if hour not in at[r.symbol]:
+                break
+            _, _, h, l, c, _ = at[r.symbol][hour]
+            if s.side * ((l if s.side > 0 else h) / e - 1) <= -s.stop / 100:
+                slot[0] = hour - 1
+                break
+            if low * s.stop / 100 <= s.side * (c / e - 1) < high * s.stop / 100:
+                out = _own_walk(history, r.symbol, s.side, s.stop / 100, hour, c, s.hold)
+                slot[0], slot[1] = hour - 1, out[0] if out else 1 << 60
+                if out:
+                    slot[2][hour] = out[:2]
+                break
+    traded = [r for r in closed if r.volume]
+    for r in traded:
+        out = want.get((r.set_i, r.symbol), (0, 0, {}))[2].pop(r.entry_hour, None)
+        wrong += out is None or out[0] != r.exit_hour or abs(out[1] - 0.0012 - r.net) > 1e-9
+    missing = sum(len(x[2]) for x in want.values())
+    taught = sum(len(g.seen.rows) for g in book._backs.values())
+    return bool(same and not wrong and not missing and len(traded) > 30 and len(signals) > len(traded) and taught and book.confirms[1] >= len(traded) and not plain.confirm), f"{len(signals)} signals as before, {len(traded)} traded, {wrong} wrong, {missing} missing; windows unchanged {same}"
+
+
+def half_of_an_order_leaves_early():
+    """Owner 2027-01-01 ("half out at 2 stop distances"): the same orders, exits and adds as without; a part of each trailing order, and of its Block adds from their own price, leaves at its gain on the candle that reached it, and no result
+    that judges a Block size changes. Live the two parts are positions of their own with one stop, and their volumes add up."""
+    history = _history(3, 1500)
+    block = {"auto": {"last": 6, "ask": "strong", "atLeast": 0.5, "votes": 1}, "sizes": [0.25, 0.5]}
+    base = {**CONFIG, "steps": [20], "slRatios": [1], "lanes": [[{"n": 0}]], "paths": [], "overall": False, "block": block}
+    _, _, plain = _runs(base, history)
+    book, opened, closed = _runs({**base, "half": {"at": [0.5, 1], "part": 0.3, "add": 0.3, "addPart": 0.4}}, history)
+    wrong, left, cut, fixed = 0, 0, 0, 0
+    at = {x: {r[0]: r for r in rows} for x, rows in history.items()}
+    for a, b in zip(plain, closed):
+        s = book.sets[b.set_i]
+        net, half = a.net, ()
+        if s.step:
+            fixed += 1
+        else:
+            out = _own_walk(history, b.symbol, s.side, s.stop / 100, b.entry_hour, at[b.symbol][b.entry_hour][4], s.hold)
+            for at_ in (0.5, 1):
+                half += tuple(hour for hour, top in sorted(out[2].items()) if top >= at_ * s.stop / 100)[:1]
+            net = sum(0.3 * (x * s.stop / 100 - 0.0012) for x, _ in zip((0.5, 1), half)) + (1 - 0.3 * len(half)) * a.net
+            left += len(half)
+        wrong += (a.set_i, a.symbol, a.entry_hour, a.exit_hour, half) != (b.set_i, b.symbol, b.entry_hour, b.exit_hour, b.half) or abs(net - b.net) > 1e-9
+        wrong += [(x[0], x[1], x[3]) for x in a.sizes] != [(x[0], x[1], x[3]) for x in b.sizes]
+        for k, (x, hour, whole, much) in enumerate(a.sizes):
+            price, gone = at[b.symbol][hour][4], -1
+            for later in range(hour + 1, b.exit_hour) if not s.step else ():
+                _, _, h, l, _, _ = at[b.symbol][later]
+                if s.side * ((h if s.side > 0 else l) / price - 1) >= 0.3 * s.stop / 100:
+                    gone = later
+                    break
+            cut += gone >= 0
+            want = 0.4 * (0.3 * s.stop / 100 - 0.0012) + 0.6 * whole if gone >= 0 else whole
+            wrong += b.parts[k][0] != gone or abs(b.parts[k][1] - whole) > 1e-12 or abs(b.sizes[k][2] - want) > 1e-9
+    live = hl.HourLive(lambda *a: None, lambda *a: None)
+    live.book = book
+    trail = next(i for i, s in enumerate(book.sets) if not s.step)
+    step = next(i for i, s in enumerate(book.sets) if s.step)
+    def order(i):
+        row = hb.Order(i, "S0", 900, 100.0, 0.05, 50, (1,), 2)
+        row.raised = 0.5
+        return row
+    two, one = live.bundles([order(trail)]), live.bundles([order(step)])
+    book.sized_adds, book.adds = [(order(trail), 0.25, 0.8), (order(trail), -0.5, 0.6)], []
+    adds = live.add_bundles()
+    ids = [hl.parse(b.set_id) for b in two]
+    parts = len(two) == 3 and abs(sum(b.volume for b in two) - 3) < 1e-9 and [round(b.volume, 6) for b in two] == [1.2, 0.9, 0.9] and [x.closes for x in ids] == [False, True, True] and all(abs(x.out - k * book.sets[trail].stop) < 1e-9 for x, k in zip(ids[1:], (0.5, 1)))
+    again = all(hl.bundle_id(x.side, x.stop, x.hour, False, 60, x.target, 0, x.move, x.out) == b.set_id for x, b in zip(ids, two)) and hl.state_of(two[1].set_id, hb_state).tp_pct == ids[1].out / 100
+    down = [hl.parse(b.set_id) for b in adds]
+    small = len(adds) == 3 and all(x.add for x in down) and sum(x.closes for x in down) == 1 and abs(sum(b.volume for b in adds) - 2.8) < 1e-9
+    whole = len(one) == 1 and abs(one[0].volume - 3) < 1e-9 and hl.parse(one[0].set_id).out == 0
+    return bool(len(plain) == len(closed) and not wrong and left > 50 and cut > 20 and fixed > 20 and parts and again and small and whole), f"{len(closed)} orders, {left} left in part, {cut} adds in part, {fixed} with a TP step whole, {wrong} wrong; live parts {parts} {again} {small} {whole}"
+
+
+def hb_state(**kw):
+    return type("State", (), kw)()
+
+
+def what_works_on_an_order_works_at_stage_real():
+    """Owner 2027-01-01 ("Axis, Block, Relate, DCA on stage Real only .. for the validated ones .. no base pool"): no add, no raise and no partial of an order that did not pass every stage is ever made for the trader, and nothing but
+    such orders teaches: every DCA volume again from the opened orders that closed before it, one result per hour. DCA never widens a stop and keeps two costs of room. With `validated` the same holds for a Block size behind an `after` window."""
+    history, rnd = _history(3, 1500), random.Random(4)
+    auto = {"relations": ["type", "symbol"], "last": 8, "atLeast": 0.7, "votes": 1}
+    base = {**CONFIG, "volumes": [3, 5], "lanes": [[{"n": 4, "below": 1.0, "by": "side"}]], "paths": [], "overall": False}
+    book, _, closed = _runs({**base, "block": False, "dca": {"sizes": [0.25, 0.5], "times": 0.8, "auto": auto}}, history)
+    plain = _runs({**base, "block": False}, history)[2]
+    same = [(r.set_i, r.symbol, r.entry_hour, r.exit_hour, r.net, r.volume) for r in closed] == [(r.set_i, r.symbol, r.entry_hour, r.exit_hour, r.net, r.volume) for r in plain]
+    at = {x: {r[0]: r for r in rows} for x, rows in history.items()}
+    wrong, made, held, base_pool = 0, 0, 0, sum(bool(r.dca) for r in closed if not r.volume)
+    for r in closed:
+        s, want, best = book.sets[r.set_i], [], 0.0
+        e = at[r.symbol][r.entry_hour][4]
+        for hour in range(r.entry_hour + 1, r.exit_hour) if r.volume else ():
+            _, _, h, l, c, _ = at[r.symbol][hour]
+            best, ahead = max(best, h / e - 1 if s.side > 0 else 1 - l / e), s.side * (c / e - 1)
+            while len(want) < 2 and ahead < 0 and -ahead >= (0.25, 0.5)[len(want)] * s.stop / 100 and ahead > best - s.stop / 100 + 0.0024:
+                want.append(((0.25, 0.5)[len(want)], hour, s.side * (e * (1 + s.side * (r.net + 0.0012)) / c - 1) - 0.0012))
+        wrong += len(want) != len(r.dca) or any(a[:2] != b[:2] or abs(a[2] - b[2]) > 1e-9 for a, b in zip(want, r.dca))
+        for k, (_, hour, _, much) in enumerate(r.dca):
+            votes = 0
+            for key in (lambda x: (book.sets[x.set_i].group, book.sets[x.set_i].side), lambda x: (x.symbol, book.sets[x.set_i].side)):
+                hours = {}
+                for x in closed:
+                    if x.volume and x.exit_hour < hour and len(x.dca) > k and key(x) == key(r):
+                        hours.setdefault(x.exit_hour, []).append(x.dca[k][2])
+                means = [sum(v) / len(v) for _, v in sorted(hours.items())][-8:]
+                votes += len(means) >= 5 and sum(x for x in means if x > 0) >= 0.7 * -sum(x for x in means if x < 0)
+            wrong += abs(much - 0.8 * (votes >= 1)) > 1e-12
+            made += much > 0
+            held += much == 0
+    rule = {"sizes": [0.25, 0.5], "auto": {"last": 5, "votes": 1}}
+    late = {**base, "lanes": [[{"n": 5, "atLeast": 0.6, "by": "side"}], [{"n": 6, "atLeast": 1.0, "by": "side", "after": True}]], "dca": {"sizes": [0.25]}, "relate": {"relations": ["set"], "active": [0], "ratio": "back", "last": 8, "votes": 1}}
+    taught, kept = [], []
+    for only in (False, True):
+        x = hb.HourBook({**late, "block": {**rule, "auto": {**rule["auto"], "validated": only}}})
+        seen = []
+        for hour in range(1000, 2500):
+            _, out = x.step(hour, {n: at[n][hour][1:] for n in at if hour in at[n]})
+            seen += out
+            kept += [row for row, _, _ in x.sized_adds if not row.volume]
+        follows = sum(len(r.dca) for r in seen if r.volume)
+        base_pool += x.report()["dca"]["sizes"][0]["followed"] != follows or not follows or not any(r.dca for r in seen if not r.volume)
+        rows = lambda q: {(r.symbol, x.sets[r.set_i].side, k, r.exit_hour) for r in q for k in range(len(r.sizes))}
+        taught.append((sum(len(g.rows) for key, g in x._sizes.items() if key[0] == "symbol"), len(rows(seen)), len(rows([r for r in seen if r.volume]))))
+    fewer = taught[1][0] < taught[0][0] and taught[1][2] < taught[1][1]
+    return bool(same and not wrong and not base_pool and not kept and made > 20 and held > 20 and fewer and not book.report()["dca"]["sizes"][0]["followed"] == 0), f"{made} DCA adds made, {held} held back, {wrong} wrong, {base_pool} of unvalidated orders; Block behind Real learns {taught}"
+
+
+def an_active_block_grows_until_it_wins():
+    """Owner 2027-01-01 ("parallel -Active subtypes of Block"): beside its own judgement a size is made larger once its adds lost on so many candles in a row in the relation, by more with each, up to a limit, and is back after the first
+    win. Every volume against the closed adds before it; nothing else of the book changes."""
+    history = _history(3, 1500)
+    auto = {"last": 6, "ask": "strong", "atLeast": 1.2, "votes": 2}
+    base = {**CONFIG, "lanes": [[{"n": 4, "below": 1.0, "by": "side"}]], "paths": [], "overall": False, "block": {"auto": auto, "sizes": [0.25, 0.5]}}
+    _, _, plain = _runs(base, history)
+    book, _, closed = _runs({**base, "block": {**base["block"], "active": {"by": "indication", "from": 2, "step": 0.5, "most": 1}}}, history)
+    wrong, grown, lost_to = 0, 0, {}
+    who = lambda r: (book.sets[r.set_i].signal, book.sets[r.set_i].side)
+    for r in closed:
+        for k, z in enumerate(r.sizes if r.volume else ()):
+            by = lost_to.setdefault((who(r), k), {})
+            by[r.exit_hour] = by.get(r.exit_hour, 0.0) + z[2] * r.volume / book.sets[r.set_i].stop
+    for a, b in zip(plain, closed):
+        wrong += a._replace(sizes=(), parts=()) != b._replace(sizes=(), parts=()) or len(a.sizes) != len(b.sizes)
+        for k, (x, y) in enumerate(zip(a.sizes, b.sizes)):
+            run = 0
+            for hour, net in sorted(lost_to.get((who(b), k), {}).items()):
+                if hour < y[1]:
+                    run = run + 1 if net < 0 else 0
+            more = min(1.0, 0.5 * (run - 1)) if run >= 2 and b.volume else 0.0
+            wrong += abs(y[3] - x[3] - more) > 1e-9 or abs(b.parts[k][2] - more) > 1e-12
+            grown += more > 0
+    loud = {**base, "overall": {"raise": ["type"], "levels": 2, "last": 30}, "relate": {"relations": ["set"], "active": [0], "ratio": "back", "last": 8, "votes": 1}, "dca": {"auto": {"votes": 1, "atLeast": 0.5}},
+            "block": {**base["block"], "active": {"from": 1}}}
+    raised, quiet = (_runs({**loud, "groups": {"shock": {"plain": flat}}}, history)[2] for flat in (False, True))      # a plain group is followed by all of them and enlarged by none
+    touched = lambda rows: (sum(r.raised != 0 for r in rows), sum(z[3] > 0 for r in rows for z in r.sizes), sum(z[3] > 0 for r in rows for z in r.dca))
+    still = min(touched(raised)) > 0 and touched(quiet) == (0, 0, 0)
+    return bool(still and len(plain) == len(closed) and not wrong and grown > 20 and book.report()["block"]["active"]["adds"] > 0 and not hb.active_of({"active": False})), f"{len(closed)} orders, {grown} adds enlarged, {wrong} wrong; raised, Block adds, DCA adds {touched(raised)}, in a plain group {touched(quiet)}"
+
+
 CHECKS = [
+    ("hour-sets.what-is-traded-waits-for-its-confirmation", what_is_traded_waits_for_its_confirmation),
+    ("hour-sets.half-of-an-order-leaves-early", half_of_an_order_leaves_early),
+    ("hour-sets.what-works-on-an-order-works-at-stage-real", what_works_on_an_order_works_at_stage_real),
+    ("hour-sets.an-active-block-grows-until-it-wins", an_active_block_grows_until_it_wins),
     ("hour-sets.long-and-short-never-read-each-other", long_and_short_never_read_each_other),
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
@@ -3210,6 +3608,9 @@ CHECKS = [
     ("hour-sets.relate-goes-back-to-net-positive", relate_goes_back_to_net_positive),
     ("hour-sets.every-block-size-is-a-position-of-its-own", every_block_size_is_a_position_of_its_own),
     ("hour-sets.block-overall-judges-every-relation-and-count", block_overall_judges_every_relation_and_count),
+    ("hour-sets.each-block-count-steps-up-until-it-is-net-positive", each_block_count_steps_up_until_it_is_net_positive),
+    ("hour-sets.relate-asks-for-what-a-win-brings", relate_asks_for_what_a_win_brings),
+    ("hour-sets.every-shipped-setting-takes-effect", every_shipped_setting_takes_effect),
     ("hour-sets.even-volumes-lift-good-configs-with-few-orders", even_volumes_lift_good_configs_with_few_orders),
     ("hour-sets.many-windows-at-once-equal-each-alone", many_windows_at_once_equal_each_alone),
     ("hour-sets.auto-lanes-are-chosen-by-earlier-days", auto_lanes_are_chosen_by_earlier_days),

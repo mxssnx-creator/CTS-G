@@ -103,23 +103,41 @@ class Chooser:
 
 
 class Round:
-    """-Overall: n results in a row that lost together raise the level; it is back when its orders are, with the volumes they had."""
+    """-Overall, one lane: blocks of n processed orders. A block that leaves it behind is a step, the first `skip` of them without volume; it is back when its orders are, with the volumes they had."""
 
-    def __init__(self, n, top):
-        self.n, self.top, self.level, self.block, self.since = n, top, 0, [], 0.0
+    def __init__(self, n, skip, rule):
+        self.n, self.skip, self.rule = n, skip, rule
+        self.steps, self.block, self.since, self.more, self.plain = 0, [], 0.0, 0.0, []
 
-    def enter(self, net):
-        self.block.append(net)
-        if self.level:
-            self.since += net
+    def volume(self, stop):
+        """What it adds to an order with this stop (percent) now."""
+        k, rule = max(0, self.steps - self.skip), self.rule
+        grow = rule.get("grow")
+        if not k or not grow:
+            return k * rule.get("ratio", 1.0)
+        more = self.more if grow == "auto" else grow ** k - 1
+        risk = rule.get("risk", 40 if grow == "auto" else None)
+        return min(more, rule.get("most", math.inf), max(0.0, risk / stop - 1) if risk else math.inf)
+
+    def enter(self, net, volume):
+        before, whole = max(0, self.steps - self.skip), net * (1 + volume)
+        self.plain.append(net)
+        self.block.append(whole)
+        if self.steps:
+            self.since += whole
             if self.since >= 0:
-                self.level, self.block, self.since = 0, [], 0.0
+                self.steps, self.block, self.since, self.more = 0, [], 0.0, 0.0
                 return
         if len(self.block) == self.n:
-            if sum(self.block) < 0:
-                self.since = self.since if self.level else sum(self.block)
-                self.level = min(self.top, self.level + 1)
+            if sum(self.block) < 0 or self.steps and self.rule.get("steps") == "block":
+                self.since = self.since if self.steps else sum(self.block)
+                self.steps = min(self.rule.get("levels", 1) + self.skip, self.steps + 1)
             self.block = []
+        if max(0, self.steps - self.skip) > before:
+            usual = self.plain[-self.rule.get("last", 30):]
+            gain = math.fsum(x for x in usual if x > 0)
+            if gain:
+                self.more = max(self.more, -self.since * len(usual) / (self.n * gain))
 
 
 class Loss:
@@ -167,6 +185,7 @@ class PlainBook:
         a = config.get("axis")
         self.axis = {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "raise": [], "last": [1, 2, 3, 4], "next": 3, "pause": 3, "ratio": 0.25, "from": "exec", "judge": 40, "atLeast": 1.2, "proof": 10, **a} if isinstance(a, dict) else None
         self.lanes, self.lost, self.partial = {}, {}, [0, 0.0, 0.0]
+        self.dca, self.losing = config.get("dca"), {}
         self.kind = [{7: "flash", 9: "far", 10: "again"}.get(s.group) for s in sets]
         self.own = [0 if s.group == 7 else s.group for s in sets]
         self.paper = [self._paper(s) for s in sets]
@@ -202,7 +221,7 @@ class PlainBook:
 
     def _who(self, name, i, symbol):
         s, own = self.sets[i], self.own[i]
-        return {"overall": own, "type": (s.group, s.side), "indication": (s.signal, s.side, own), "symbol": (symbol, s.side, own), "step": (s.step, s.stop, s.side, own), "set": i}[name]
+        return {"overall": own, "type": (s.group, s.side), "indication": (s.signal, s.side, own), "symbol": (symbol, s.side, own), "step": (s.step, s.stop, s.side, own), "symbol+side+step": (symbol, s.side, s.step, s.stop), "set": i}[name]
 
     def _sizes(self, i, symbol, k):
         auto = self.block["auto"]
@@ -220,12 +239,32 @@ class PlainBook:
 
     def _levels(self, i, symbol):
         o = self.overall
-        for name in sorted(o["relations"], key=["indication", "type", "overall"].index):
-            for n in range(1, 7):
-                key = "round", name, n, self._who(name, i, symbol)
-                if key not in self.rounds:
-                    self.rounds[key] = Round(n, o["levels"]), Chooser(30, o["windows"], o["every"], 1.0, False)
-                yield name, self.rounds[key]
+        for name in o["relations"]:
+            for n in o.get("counts", range(1, 7)):
+                for skip in o.get("active", [0]):
+                    key = "round", name, n, skip, self._who(name, i, symbol)
+                    if key not in self.rounds:
+                        last = o.get("last", 30)
+                        self.rounds[key] = Round(n, skip, o), Chooser(last, o.get("windows", [last]), o.get("every", 1 << 60), o.get("atLeast", 1.0), False)
+                    yield name, self.rounds[key]
+
+    def _raise(self, i, symbol):
+        """(the volume of every lane now, what those that raise and earned it add to an order together)."""
+        o, stop = self.overall, self.sets[i].stop
+        lanes = [(name in o.get("raise", ["type"]), r.volume(stop), chosen) for name, (r, chosen) in self._levels(i, symbol)]
+        says = [v for may, v, chosen in lanes if may and v and chosen.works()]
+        return [v for _, v, _ in lanes], sum(says) / (len(says) if o.get("full") else len(o.get("counts", range(1, 7))) * len(o.get("active", [0]))) if says else 0.0
+
+    def _downs(self, i, symbol, k):
+        """DCA: the newest hours of every relation for this size."""
+        auto = self.dca["auto"]
+        return [self.losing.setdefault((name, self._who(name, i, symbol), k), {}) for name in auto["relations"]]
+
+    def _down(self, i, symbol, k):
+        auto = self.dca["auto"]
+        rows = [[sum(x) / len(x) for x in list(hours.values())[-auto["last"]:]] for hours in self._downs(i, symbol, k)]
+        good = sum(len(x) >= 5 and profit(x, auto["atLeast"]) for x in rows)
+        return self.dca["times"] if good >= auto["votes"] and not self.plain[self.kind[i]] else 0.0
 
     def _axis(self, i, symbol):
         """(relation, its results, its lanes) of an order."""
@@ -266,11 +305,13 @@ class PlainBook:
                     while ((o["volume"] or o["judged"]) and len(o["adds"]) < len(self.block["sizes"]) and at - o["at"] <= self.block["within"] and now > o["stop"]
                            and now >= self.block["sizes"][len(o["adds"])] * s.stop / 100 and (runs or step / 100 + cost - now >= self.block["room"] / 100 + cost)):
                         o["adds"].append((close, self._add(i, symbol, len(o["adds"]))))
+                    while self.dca and (o["volume"] or o["judged"]) and len(o["downs"]) < len(self.dca["sizes"]) and now > o["stop"] + 2 * cost and -now >= self.dca["sizes"][len(o["downs"])] * s.stop / 100:
+                        o["downs"].append((close, self._down(i, symbol, len(o["downs"]))))
                     continue
                 del self.open[symbol][i]
                 left.add((symbol, i))
                 out = e * (1 + s.side * gross)
-                o.update(net=gross - cost, end=at, why=why, results=[(s.side * (out / price - 1) - cost, much) for price, much in o["adds"]])
+                o.update(net=gross - cost, end=at, why=why, results=[(s.side * (out / price - 1) - cost, much) for price, much in o["adds"]], dca=[(s.side * (out / price - 1) - cost, much) for price, much in o["downs"]])
                 done.append(o)
         turning = {name: sum(any(self.kind[i] in names for i in which) for which in signals.values()) for name, names in (("first", ("flash", "far")), ("again", ("again",)))}
         few = {"flash": turning["first"] < self.flash["together"]["coins"], "again": turning["again"] < self.flash["again"]["coins"]}
@@ -286,7 +327,7 @@ class PlainBook:
                 if not trades:
                     passed = [min(n, len(p) - 1) for n, p in zip(passed, paths)]
                 judged = any(n >= 1 and len(p) > 1 for n, p in zip(passed, paths))
-                o = self.open[symbol][i] = dict(symbol=symbol, set=i, at=at, entry=candles[symbol][3], stop=-s.stop / 100, best=0.0, passed=passed, volume=volume, judged=judged, adds=[], raised=0.0, levels=[], asks=[], axis=None, partial=0.0)
+                o = self.open[symbol][i] = dict(symbol=symbol, set=i, at=at, entry=candles[symbol][3], stop=-s.stop / 100, best=0.0, passed=passed, volume=volume, judged=judged, adds=[], downs=[], raised=0.0, levels=[], asks=[], axis=None, partial=0.0)
                 if self.axis and (volume or self.axis["from"] == "real" and any(n >= len(p) - 1 for n, p in zip(passed, paths))):
                     o["axis"] = [[x.open for x in lanes] for _, _, lanes in self._axis(i, symbol)]
                     o["partial"] = self.axis["ratio"] * sum(x.open and x.works(self.axis["judge"], self.axis["atLeast"], self.axis["proof"]) for name, _, lanes in self._axis(i, symbol) if name in self.axis["raise"] for x in lanes)
@@ -295,9 +336,8 @@ class PlainBook:
                     if not (volume or judged):
                         o["raised"] = o["partial"]
                 if volume or judged:
-                    rounds = list(self._levels(i, symbol))
-                    o["raised"] = sum(r.level * chosen.works() for name, (r, chosen) in rounds if name == "type") / 6 + o["partial"]
-                    o["levels"] = [r.level for _, (r, _) in rounds] if volume else []
+                    levels, more = self._raise(i, symbol)
+                    o["raised"], o["levels"] = more + o["partial"], levels if volume else []
                     opened.append(o)
         takers = {}
         for o in opened:
@@ -326,7 +366,7 @@ class PlainBook:
                     loss.out += want * self.sets[o["set"]].step * 0.001
         for o in done:                                                 # only now: nothing that opened on this candle knew these results
             i, symbol = o["set"], o["symbol"]
-            whole, seen = o["net"] * (1 + o["raised"]) + sum(x * much for x, much in o["results"]), set()
+            whole, seen = o["net"] * (1 + o["raised"]) + sum(x * much for x, much in (*o["results"], *o["dca"])), set()
             for path, n in zip(self.paths[self.kind[i]], o["passed"]):
                 for level in range(min(n + 1, len(path))):
                     for key, lane, window in self._lanes(i, symbol, path, level):
@@ -339,7 +379,7 @@ class PlainBook:
                 for (_, (r, chosen)), level in zip(self._levels(i, symbol), o["levels"]):
                     if level:
                         chosen.enter(at, net * level)
-                    r.enter(net * (1 + level))
+                    r.enter(net, level)
         for o in done:
             if o["volume"]:
                 for loss, want in zip(self._deficits(o["set"], o["symbol"]), o["asks"]):
@@ -364,6 +404,9 @@ class PlainBook:
             for k, (net, _) in enumerate(o["results"]):
                 for chosen in self._sizes(o["set"], o["symbol"], k):
                     chosen.enter(at // 360, net)             # all results of one hour are one: a fall closes dozens of orders at once
+            for k, (net, _) in enumerate(o["dca"] if o["volume"] else ()):
+                for hours in self._downs(o["set"], o["symbol"], k):
+                    hours.setdefault(at // 360, []).append(net)
         self.closed += done
         return done
 
@@ -379,7 +422,8 @@ def compare(book, rows, plain, show=5):
             bad["orders only one of them has"] += 1
             continue
         for what, same in (("volumes", r.volume == o["volume"]), ("exit", r.exit_hour == o["end"] and r.reason == o["why"]), ("result", near(r.net, o["net"])), ("raised", near(r.raised, o["raised"])),
-                           ("Block sizes", len(r.sizes) == len(o["results"]) and all(near(x[2], y[0]) and near(x[3], y[1]) for x, y in zip(r.sizes, o["results"])))):
+                           ("Block sizes", len(r.sizes) == len(o["results"]) and all(near(x[2], y[0]) and near(x[3], y[1]) for x, y in zip(r.sizes, o["results"]))),
+                           ("DCA adds", len(r.dca) == len(o["dca"]) and all(near(x[2], y[0]) and near(x[3], y[1]) for x, y in zip(r.dca, o["dca"])))):
             bad[what] = bad.get(what, 0) + (not same)
             if not same and show > 0:
                 show -= 1
@@ -396,12 +440,16 @@ def statistics(book, plain):
     adds = [x * much * k for o, k in traded for x, much in o["results"] if much]
     hours = {}
     for o, k in traded:
-        hours[o["end"]] = hours.get(o["end"], 0.0) + k * (o["net"] * (1 + o["raised"]) + sum(x * much for x, much in o["results"]))
+        hours[o["end"]] = hours.get(o["end"], 0.0) + k * (o["net"] * (1 + o["raised"]) + sum(x * much for x, much in (*o["results"], *o["dca"])))
     want = {"candles with closed orders": (got["hours"], len(hours)), "of them positive": (got["hoursPositive"], sum(x > 0 for x in hours.values())),
             "Relate, orders": (got["relate"]["orders"], len(traded)), "Relate, raised": (got["relate"]["raised"], sum(o["raised"] > 0 for o, _ in traded)),
             "PF at one volume": (got["relate"]["pfPlain"], ratio([o["net"] * k for o, k in traded])), "PF raised": (got["relate"]["pf"], ratio([o["net"] * (1 + o["raised"]) * k for o, k in traded])),
             "net raised": (got["relate"]["net"], round(100 * math.fsum(o["net"] * (1 + o["raised"]) * k for o, k in traded), 2)), "Block adds, PF": (got["block"]["pf"], ratio(adds))}
-    want["PF with Block and Relate"] = got["block"]["with"], ratio([x for o, k in traded for x in (o["net"] * (1 + o["raised"]) * k, *(a * much * k for a, much in o["results"] if much))])
+    want["PF with Block and Relate"] = got["block"]["with"], ratio([x for o, k in traded for x in (o["net"] * (1 + o["raised"]) * k, *(a * much * k for a, much in (*o["results"], *o["dca"]) if much))])
+    for k, row in enumerate(got.get("dca", {}).get("sizes", [])):
+        reached = [o["dca"][k][0] for o, _ in traded if len(o["dca"]) > k]
+        made = [o["dca"][k][0] * o["dca"][k][1] * share for o, share in traded if len(o["dca"]) > k and o["dca"][k][1]]
+        want.update({f"DCA size {row['at']}, followed": (row["followed"], len(reached)), f"DCA size {row['at']}, PF on paper": (row["pfPaper"], ratio(reached)), f"DCA size {row['at']}, PF made": (row["pf"], ratio(made))})
     want["Block adds"] = got["block"]["adds"], sum(o["volume"] for o, _ in traded for _, much in o["results"] if much)
     for k, row in enumerate(got["block"]["sizes"]):
         reached = [o["results"][k][0] for o in plain.closed if len(o["results"]) > k]
@@ -452,8 +500,8 @@ def main():
     print("differences:", bad)
     wrong = statistics(book, plain)
     print("statistics that differ:", wrong)
-    print("engine  (orders opened, PF, net %):", *figures(book, [(r.volume, r.raised, r.net, [(x[2], x[3]) for x in r.sizes], r.set_i) for r in rows]))
-    print("plain   (orders opened, PF, net %):", *figures(book, [(o["volume"], o["raised"], o["net"], o["results"], o["set"]) for o in plain.closed]))
+    print("engine  (orders opened, PF, net %):", *figures(book, [(r.volume, r.raised, r.net, [(x[2], x[3]) for x in (*r.sizes, *r.dca)], r.set_i) for r in rows]))
+    print("plain   (orders opened, PF, net %):", *figures(book, [(o["volume"], o["raised"], o["net"], [*o["results"], *o["dca"]], o["set"]) for o in plain.closed]))
     sys.exit(any(bad.values()) or bool(wrong))
 
 

@@ -9,7 +9,10 @@ Actual entry sizing can combine several procedures and has its own execution sta
   - Step: while still losing, every further losing block raises the level by one more (up to maxLevel), each time by the ratio from the base volume.
   - Pause: after a positive block at base volume, and after a recovered raise, the next `pause` blocks run at base volume and start nothing.
 
-Every block count 1..6 of every selected relation runs its own procedure on its own blocks, level, net and pause: none reads another's state. A
+  - Grow (`grow`, owner 2027-01-01): a step has that many times the volume of the step before (1.75: 1.75, 3.1, 5.4 ... of the base volume) instead of one more ratio, an entry gets the mean of the lanes that raise it instead of their sum, and every completed block that leaves the lane behind is a
+    step, won or lost; the volume of the last step stays until the lane is net positive. Absent: as above.
+
+Every block count 1..12 of every selected relation runs its own procedure on its own blocks, level, net and pause: none reads another's state. A
 position's volume multiple is 1 + the sum of (ratio x level) over the procedures it belongs to whose count is switched on, at most maxMult. A count
 that is off (or at ratio 0) still forms its blocks and keeps its record, so every count is visible in the statistics; it raises nothing.
 
@@ -34,8 +37,9 @@ from hashlib import sha256
 from typing import Any, Dict, List, Optional, Tuple
 
 RELATIONS = ("overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction")
-COUNTS = (1, 2, 3, 4, 5, 6)
-RATIO_MAX, LEVEL_MAX, PAUSE_MAX, MULT_MAX = 2.0, 6, 6, 5.0
+COUNTS = tuple(range(1, 13))
+ALWAYS = COUNTS[:6]         # these form their blocks without being named; 7 to 12 only where the setting names them
+RATIO_MAX, LEVEL_MAX, PAUSE_MAX, MULT_MAX = 2.0, 6, 6, 32.0
 KEEP_BLOCKS = 12          # completed blocks kept per procedure for the statistics
 AUTO_N, AUTO_MIN, AUTO_PF, AUTO_RATIO = 30, 15, 1.0, 1.0
 AUTO_N_MAX = 200
@@ -55,17 +59,18 @@ class CountCfg:
 class RoundsCfg:
     enabled: bool = False
     relations: Tuple[str, ...] = ("step",)
-    counts: Dict[int, CountCfg] = field(default_factory=lambda: {n: CountCfg() for n in COUNTS})
+    counts: Dict[int, CountCfg] = field(default_factory=lambda: {n: CountCfg() for n in ALWAYS})
     max_mult: float = 2.0
     auto: bool = False
     auto_n: int = AUTO_N
     auto_min: int = AUTO_MIN
     auto_pf: float = AUTO_PF
     auto_ratio: float = AUTO_RATIO
+    grow: float = 0.0
 
     def to_json(self) -> Dict[str, Any]:
         return {"enabled": self.enabled, "relations": list(self.relations), "maxMult": self.max_mult, "auto": self.auto, "autoN": self.auto_n,
-                "autoMin": self.auto_min, "autoPf": self.auto_pf, "autoRatio": self.auto_ratio,
+                "autoMin": self.auto_min, "autoPf": self.auto_pf, "autoRatio": self.auto_ratio, **({"grow": self.grow} if self.grow else {}),
                 "counts": {str(n): {"on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause, "active": c.active} for n, c in sorted(self.counts.items())}}
 
 
@@ -92,6 +97,7 @@ def config_of(raw: Any) -> RoundsCfg:
     cfg.auto_min = int(min(cfg.auto_n, _num(raw.get("autoMin"), AUTO_MIN, 1, AUTO_N_MAX)))
     cfg.auto_pf = _num(raw.get("autoPf"), AUTO_PF, 0.5, 3.0)
     cfg.auto_ratio = _num(raw.get("autoRatio"), AUTO_RATIO, 0.05, RATIO_MAX)
+    cfg.grow = _num(raw.get("grow"), 0.0, 1.05, 5.0)
     counts = raw.get("counts")
     if isinstance(counts, dict):
         for n in COUNTS:
@@ -136,6 +142,8 @@ def policy_id(cfg: RoundsCfg, count: CountCfg) -> str:
     fields.extend(("closed-v2", count.active))
     if cfg.auto:
         fields.extend((cfg.auto_n, cfg.auto_min, cfg.auto_pf, cfg.auto_ratio if not count.ratio else 0.0))
+    if cfg.grow:
+        fields.extend(("grow", cfg.grow))
     return sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()[:24]
 
 
@@ -143,7 +151,7 @@ def new_group() -> Dict[str, Any]:
     return {"level": 0, "net": 0.0, "pause": 0, "seq": 0, "open": [], "blocks": 0, "lost": 0, "raises": 0, "recovered": 0, "last": []}
 
 
-def block_done(g: Dict[str, Any], block: Dict[str, Any], c: CountCfg) -> None:
+def block_done(g: Dict[str, Any], block: Dict[str, Any], c: CountCfg, each: bool = False) -> None:
     """A completed block's result into its procedure (the rule in the module comment)."""
     unit, weighted = float(block["unit"]), float(block["weighted"])
     g["blocks"] = int(g.get("blocks", 0)) + 1
@@ -165,7 +173,7 @@ def block_done(g: Dict[str, Any], block: Dict[str, Any], c: CountCfg) -> None:
     if g["net"] > 1e-12:
         g["level"], g["net"], g["pause"] = 0, 0.0, c.pause
         g["recovered"] = int(g.get("recovered", 0)) + 1
-    elif c.step and unit < 0:
+    elif c.step and (unit < 0 or each):
         g["level"] = min(c.max_level, g["level"] + 1)
 
 
@@ -201,7 +209,7 @@ class RoundsBook:
             key = keys.get(rel)
             if key is None or key_details(key) is None:
                 continue
-            for n in COUNTS:
+            for n in self.cfg.counts:
                 yield rel, n, self.gid(rel, key, n)
 
     def eid(self, relation: str, key: str, n: int) -> str:
@@ -227,7 +235,9 @@ class RoundsBook:
         if level <= 0:
             return 0.0
         verdict = self.auto_verdict(relation, key, n)
-        return verdict["ratio"] * level if verdict["raises"] else 0.0
+        if not verdict["raises"]:
+            return 0.0
+        return self.cfg.grow ** level - 1.0 if self.cfg.grow else verdict["ratio"] * level
 
     def _waiting(self, rel, key, n, gid, g):
         owner = self._busy.get((rel, key, n))
@@ -258,7 +268,7 @@ class RoundsBook:
             why.append(f"{rel}:N{n}:L{level}")
         if add <= 0:
             return 1.0, []
-        return min(self.cfg.max_mult, 1.0 + add), why
+        return min(self.cfg.max_mult, 1.0 + (add / len(why) if self.cfg.grow else add)), why
 
     def opened(self, pid: str, keys: Dict[str, str], mult: float = 1.0) -> None:
         """Record the requested individual sizing and the actual aggregate multiple at entry."""
@@ -314,7 +324,7 @@ class RoundsBook:
                 # Unknown outcomes occupy their own place in Last-N; dropping
                 # them would bring an older observation into the window.
                 ev = self.evidence.setdefault(gid, [])
-                outcome = level * float(net) if counts else None
+                outcome = (self.cfg.grow ** level - 1.0 if self.cfg.grow else level) * float(net) if counts else None
                 ev.append(outcome if outcome is not None and math.isfinite(outcome) else None)
                 del ev[:-AUTO_N_MAX]
             blk = next((b for b in g["open"] if b["id"] == bid), None)
@@ -334,7 +344,7 @@ class RoundsBook:
                 done = g["open"].pop(0)
                 if policy_bound and int(done.get("scored", 0)) == int(done["n"]):
                     c = CountCfg(step=lifecycle[0], max_level=lifecycle[1], pause=lifecycle[2])
-                    block_done(g, done, c)
+                    block_done(g, done, c, bool(self.cfg.grow))
                     g["deficitBlocks"] = g.get("deficitBlocks", 0) + 1 if g["level"] else 0
                 else:
                     g["unscoredBlocks"] = int(g.get("unscoredBlocks", 0)) + 1
@@ -418,7 +428,7 @@ class RoundsBook:
                 rows.append({"set": set_id, "lane": lane, "side": side, "symbol": symbol, "policy": policy, "relation": rel, "key": relation_key, "count": int(n), "level": g["level"], "net": round(g["net"], 6), "pause": g["pause"],
                              "blocks": int(g.get("blocks", 0)), "openBlocks": len(g["open"]), "skippedOpen": g.get("skippedOpen", 0), "deficitBlocks": g.get("deficitBlocks", 0), "effectiveLevel": self._raise_level(g, int(n)), "last": g.get("last", [])[-3:]})
         rows.sort(key=lambda r: (-r["level"], r["relation"], r["key"], r["count"]))
-        for n in COUNTS:
+        for n in self.cfg.counts:
             c = self.cfg.counts.get(n) or CountCfg()
             per.setdefault(str(n), {"count": n, "on": c.on, "ratio": c.ratio, "step": c.step, "maxLevel": c.max_level, "pause": c.pause,
                                     "groups": 0, "blocks": 0, "lost": 0, "raises": 0, "recovered": 0, "raisedNow": 0, "pausedNow": 0})
@@ -440,7 +450,7 @@ class RoundsBook:
         cov["sets"] = len(cov["sets"])
         return {"scopeCoverage": cov, "config": self.cfg.to_json(), "error": self.error, "openPositions": len(self.members), "auto": auto,
                 "autoTotal": auto_total, "legacyGroups": legacy_groups, "inactivePolicyGroups": inactive_groups,
-                "byCount": [per[str(n)] for n in COUNTS], "groups": rows[:limit], "groupsTotal": auto_total}
+                "byCount": [per[str(n)] for n in self.cfg.counts], "groups": rows[:limit], "groupsTotal": auto_total}
 
 
 def self_test() -> List[Tuple[str, bool, str]]:

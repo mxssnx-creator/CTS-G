@@ -1,5 +1,6 @@
 /** Block rounds (server: server/pulse/block_rounds.py): a group's positions form blocks of N; a losing block raises the group's next entries by
- * ratio x level of the original volume until the volume-weighted net is positive. Every block count 1..6 runs its own procedure. */
+ * ratio x level of the original volume until the volume-weighted net is positive. Every block count 1..12 runs its own procedure; 7 to 12 only when the
+ * setting names them. With `grow` a step has that many times the volume of the step before, and every finished block that leaves the lane behind is a step. */
 export const ROUND_RELATIONS = ["overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction"] as const;
 export type RoundRelation = (typeof ROUND_RELATIONS)[number];
 export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
@@ -12,11 +13,12 @@ export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
   step: "Step (indication × TP step × lane × direction)",
   "symbol+direction": "Symbol × direction",
 };
-export const ROUND_COUNTS = [1, 2, 3, 4, 5, 6] as const;
+export const ROUND_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+const ALWAYS = 6;
 export const ROUND_RATIO_MAX = 2;
 export const ROUND_LEVEL_MAX = 6;
 export const ROUND_PAUSE_MAX = 6;
-export const ROUND_MULT_MAX = 5;
+export const ROUND_MULT_MAX = 32;
 export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; active?: number };
 export type BlockRoundsConfig = {
   enabled: boolean;
@@ -29,11 +31,12 @@ export type BlockRoundsConfig = {
   autoMin: number;
   autoPf: number;
   autoRatio: number;
+  grow?: number;
   counts: Record<string, RoundCount>;
 };
 export const ROUND_AUTO_N_MAX = 200;
 
-const OFF: RoundCount = { on: false, ratio: 0, step: false, maxLevel: 1, pause: 0 };
+export const ROUND_OFF: RoundCount = { on: false, ratio: 0, step: false, maxLevel: 1, pause: 0 };
 /** The desk default = what the shipped overlays carry: the one procedure that measured at or above "without" on all nine windows
  * (relation step, block count 5). The other counts form their blocks and keep their record, and raise nothing. */
 export const DEFAULT_BLOCK_ROUNDS: BlockRoundsConfig = {
@@ -48,10 +51,10 @@ export const DEFAULT_BLOCK_ROUNDS: BlockRoundsConfig = {
   counts: {
     "1": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 },
     "2": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 },
-    "3": { ...OFF },
-    "4": { ...OFF },
-    "5": { ...OFF },
-    "6": { ...OFF },
+    "3": { ...ROUND_OFF },
+    "4": { ...ROUND_OFF },
+    "5": { ...ROUND_OFF },
+    "6": { ...ROUND_OFF },
   },
 };
 
@@ -79,7 +82,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
         maxLevel: Math.trunc(bounded(o.maxLevel, 1, ROUND_LEVEL_MAX, 1)),
         pause: Math.trunc(bounded(o.pause, 0, ROUND_PAUSE_MAX, 0)),
       };
-    } else counts[String(n)] = { ...OFF };
+    } else if (n <= ALWAYS) counts[String(n)] = { ...ROUND_OFF };
   }
   const autoN = Math.trunc(bounded(r.autoN, 1, ROUND_AUTO_N_MAX, 30));
   return {
@@ -91,6 +94,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
     autoMin: Math.min(autoN, Math.trunc(bounded(r.autoMin, 1, ROUND_AUTO_N_MAX, 15))),
     autoPf: bounded(r.autoPf, 0.5, 3, 1),
     autoRatio: bounded(r.autoRatio, 0.05, ROUND_RATIO_MAX, 1),
+    ...(Number(r.grow) > 0 ? { grow: bounded(r.grow, 1.05, 5, 1.5) } : {}),
     counts,
   };
 }
@@ -98,6 +102,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
 /** The largest multiple one entry can get: 1 + every switched-on count at its top level, for every selected relation, under the ceiling. */
 export function blockRoundsMax(cfg: BlockRoundsConfig): number {
   if (!cfg.enabled) return 1;
+  if (cfg.grow) return Math.min(cfg.maxMult, cfg.grow ** Math.max(1, ...Object.values(cfg.counts).map((c) => ((c.on || cfg.auto) && c.step ? c.maxLevel : 1))));
   let add = 0;
   for (const n of ROUND_COUNTS) {
     const c = cfg.counts[String(n)];

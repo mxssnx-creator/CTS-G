@@ -4736,7 +4736,7 @@ class Pulse:
                 except Exception:
                     r_ask, rounds_why = 1.0, []
                 if core_ok and isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
-                    r_ask = min(float(r_ask), max(1.0, VOLUME_MULT_MAX / max(vm * rel_mult, 1e-9)))
+                    r_ask = min(float(r_ask), max(1.0, max(VOLUME_MULT_MAX, rb_.cfg.max_mult) / max(vm * rel_mult, 1e-9)))      # its own ceiling (maxMult) when that is the higher one
                     n_ = self.__dict__.setdefault("exec_n", {})
                     n_["roundsAsked"] = int(n_.get("roundsAsked", 0)) + 1
                     cap_r = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))

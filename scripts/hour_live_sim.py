@@ -264,21 +264,31 @@ def main():
     book = hb.HourBook({**json.loads(a.config), "enabled": True, "tf": TF if TF > 0 else hb.label(TF)}, pt.cost_as_frac(p.position_cost_pct))
     _, closed = hb.replay(book, {s: [r for r in rows if r[0] > start - (hl.HISTORY_H if TF == 60 else hl.FRAME_HISTORY[TF] * 86400 // SEC)] for s, rows in history.items()})
     sim, volume = {}, {}
+    def both_ways(k, r, net, left, size):
+        """`half`: every part that leaves early is a position of its own, and all are compared."""
+        s = book.sets[r.set_i]
+        steps = () if not book.half or s.step or size < 0 or size and not book.half[2] else (book.half[2],) if size else book.half[0]
+        gone = [(-1 if size else n, steps[n]) for n in range(len(left))]
+        sim[k] = r._replace(net=(net - sum(book._part(s, n) for n, _ in gone)) / (1 - book.half[3 if size else 1] * len(gone)) if gone else net)
+        for n, at in enumerate(steps):
+            part = k[0], k[1].replace("b" if size else ":@", f"p{round(at * s.stop, 4):g}" + ("b" if size else ":@"))
+            sim[part] = sim[k] if n >= len(left) else r._replace(net=at * s.stop / 100 - book.cost, exit_hour=left[n], reason="tp")
+            volume[part] = volume.get(k, 0)
     for r in closed:
-        if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in r.sizes)) >= start - 1:
+        if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in (*r.sizes, *r.dca))) >= start - 1:
             s = book.sets[r.set_i]
             k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
             if r.entry_hour >= start - 1:
-                sim[k] = r
+                both_ways(k, r, r.net, r.half, 0)
             if r.add is not None and r.add_hour >= start - 1:
                 b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
                 sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
                 volume[b] = volume.get(b, 0) + book.block[1] * r.volume
             volume[k] = volume.get(k, 0) + r.volume
-            for size, at, net, much in r.sizes:                          # the Auto sizes that were made: a position each
+            for n, (size, at, net, much) in enumerate((*r.sizes, *((-x, *rest) for x, *rest in r.dca))):      # the Auto sizes that were made, and DCA: a position each
                 if much and at >= start - 1:
                     b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, size, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
-                    sim[b] = r._replace(net=net, entry_hour=at)
+                    both_ways(b, r._replace(entry_hour=at), net, (r.parts[n][0],) if r.parts and size > 0 and r.parts[n][0] >= 0 else (), size)
                     volume[b] = volume.get(b, 0) + much * r.volume
     both, wrong, far = sorted(set(sim) & set(live)), [], 0.0
     for k in both:
