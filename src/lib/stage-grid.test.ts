@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { SIGNAL_SOURCES } from "./config-model.ts";
+import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -175,4 +176,23 @@ test("The longest run of losses becomes one band for every Active and leaves wit
   assert.equal("runs" in withRelateRun(limited, undefined), false);
   const active = withRelateRun({ relations: ["set"], active: [2], most: 6 }, 6, 3);      // -Active: Sets that lost three to six in a row lately
   assert.deepEqual([active.runs, relateLeast(active), relateLeast({ relations: ["set"] }), withRelateRun(active, 9).runs, withRelateRun(active, 6, 8).runs], [[[3, 6]], 3, 0, [[3, 9]], [[6, 6]]]);
+});
+
+test("short, medium and long of a group: one type, three with shared coin windows, or nothing shared", () => {
+  for (const mode of ["pooled", "types", "apart"] as const) assert.equal(hourRangeMode(hourRangeModePatch(mode)), mode);
+  const own = { short: { stops: [5] } };
+  assert.equal(hourRangeModePatch("types", own).ranges, own);
+  assert.deepEqual(hourRangeModePatch("pooled", own), { ranges: undefined, together: undefined });
+});
+
+test("the desk offers every source of the engine", () => {
+  const engine = readFileSync(new URL("../../server/pulse/signal_sources.py", import.meta.url), "utf8");
+  const more = [...engine.match(/^MORE_SOURCES = \(([^)]*)\)/m)![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(more.length, 16);
+  assert.deepEqual(more.filter((x) => !(HOUR_KINDS as readonly string[]).includes(x) || !(SIGNAL_SOURCES as readonly string[]).includes(x)), []);
+});
+
+test("Block -Overall: steps are read as the server reads them", () => {
+  assert.deepEqual([{}, { steps: 4 }, { levels: 1 }, { steps: 1 }, { steps: 12 }].map((x) => hourBlockSteps(x)), [3, 4, 2, 3, 12]);
+  assert.equal(HOUR_BLOCK_COUNTS.length, 12);
 });

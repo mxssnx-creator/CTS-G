@@ -6,10 +6,12 @@ Actual entry sizing can combine several procedures and has its own execution sta
 
   - A losing block raises the NEXT positions of the group: 1 + ratio x level of the ORIGINAL base volume (level 1 after the first loss).
   - The raise is kept while the group is losing: until the volume-weighted net since the losing block that started it is strictly positive.
-  - Step: while still losing, every further losing block raises the level by one more (up to maxLevel), each time by the ratio from the base volume.
+  - Step (owner 2027-01-01): count 4 with 3 steps is 4, 4, 4 = 12 positions in a row, each block at more volume than the one before. Every further block that
+    completes while the net is not positive raises the level by one more, whatever that block itself brought, each time by the ratio from the base volume; at the last
+    step (maxLevel, steps - 1) the volume stays until the net is positive.
   - Pause: after a positive block at base volume, and after a recovered raise, the next `pause` blocks run at base volume and start nothing.
 
-Every block count 1..6 of every selected relation runs its own procedure on its own blocks, level, net and pause: none reads another's state. A
+Every block count 1..12 of every selected relation runs its own procedure on its own blocks, level, net and pause: none reads another's state. A
 position's volume multiple is 1 + the sum of (ratio x level) over the procedures it belongs to whose count is switched on, at most maxMult. A count
 that is off (or at ratio 0) still forms its blocks and keeps its record, so every count is visible in the statistics; it raises nothing.
 
@@ -34,8 +36,8 @@ from hashlib import sha256
 from typing import Any, Dict, List, Optional, Tuple
 
 RELATIONS = ("overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction")
-COUNTS = (1, 2, 3, 4, 5, 6)
-RATIO_MAX, LEVEL_MAX, PAUSE_MAX, MULT_MAX = 2.0, 6, 6, 5.0
+COUNTS = tuple(range(1, 13))
+RATIO_MAX, LEVEL_MAX, PAUSE_MAX, MULT_MAX = 2.0, 11, 6, 5.0      # a top level of 11 = twelve blocks in a row, the first at the base volume
 KEEP_BLOCKS = 12          # completed blocks kept per procedure for the statistics
 AUTO_N, AUTO_MIN, AUTO_PF, AUTO_RATIO = 30, 15, 1.0, 1.0
 AUTO_N_MAX = 200
@@ -133,7 +135,7 @@ def key_details(key: str) -> Optional[Tuple[str, str, str, str, str]]:
 def policy_id(cfg: RoundsCfg, count: CountCfg) -> str:
     """Hash the inputs that affect this count's decision, independently of sibling counts."""
     fields = ["allocated-v2", count.on, count.ratio, count.step, count.max_level, count.pause, cfg.max_mult, cfg.auto]
-    fields.extend(("closed-v2", count.active))
+    fields.extend(("sequential-v3", count.active))
     if cfg.auto:
         fields.extend((cfg.auto_n, cfg.auto_min, cfg.auto_pf, cfg.auto_ratio if not count.ratio else 0.0))
     return sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()[:24]
@@ -165,7 +167,7 @@ def block_done(g: Dict[str, Any], block: Dict[str, Any], c: CountCfg) -> None:
     if g["net"] > 1e-12:
         g["level"], g["net"], g["pause"] = 0, 0.0, c.pause
         g["recovered"] = int(g.get("recovered", 0)) + 1
-    elif c.step and unit < 0:
+    elif c.step:                                         # not net positive yet: the next block runs one step higher, whatever this one brought
         g["level"] = min(c.max_level, g["level"] + 1)
 
 

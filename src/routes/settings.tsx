@@ -5,7 +5,7 @@ import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
 import { stepPfRows } from "../lib/step-pf-view.ts";
 import { AUTO_LOSS_RELATE, DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
-import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_LEVEL_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf } from "@/lib/block-rounds";
+import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_STEPS_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf, roundSteps, withRoundSteps } from "@/lib/block-rounds";
 import { RELATIONS, RELATION_LABEL, RELATION_MULT_MAX, RELATION_PF_FLOOR, RELATION_RATIO_MAX, RELATION_ROLE, relationLanesOf, relationMultiple } from "@/lib/relation-lanes";
 import { DEFAULT_LAST_N_LANES, WINDOW_GRID_FIELDS, lastNLanes, type LastNLane } from "@/lib/lane-policy";
 import { SetsOverview } from "@/components/sets-overview";
@@ -1449,7 +1449,7 @@ function SettingsPage() {
           {section === "block" && (
             <Card
               title="Block rounds"
-              hint="Each Set, lane, direction and count keeps its own recovery history. Recovery uses that count’s requested size. Actual entries can combine requests."
+              hint="Block counts 1 to 12, each a lane of its own. After a losing block every further block opens one step larger, and the last step holds until that lane is net positive. Actual entries can combine requests."
             >
               {(() => {
                 const cfg = blockRoundsOf(overlay.blockRounds);
@@ -1484,8 +1484,7 @@ function SettingsPage() {
                             <th className="pb-2 font-medium">Block count</th>
                             <th className="pb-2 font-medium">{cfg.auto ? "Raises (manual, until Auto has its minimum)" : "Raises"}</th>
                             <th className="pb-2 font-medium">Volume ratio</th>
-                            <th className="pb-2 font-medium">Step</th>
-                            <th className="pb-2 font-medium">Top level</th>
+                            <th className="pb-2 font-medium">Steps (blocks in a row)</th>
                             <th className="pb-2 font-medium">Pause (blocks)</th>
                             <th className="pb-2 font-medium">Active · skip deficit blocks</th>
                           </tr>
@@ -1497,11 +1496,13 @@ function SettingsPage() {
                               <tr key={n} className="border-t border-border">
                                 <td className="py-1.5 font-mono">{n}</td>
                                 <td className="py-1.5"><Toggle label={`Count ${n} raises`} on={c.on} onChange={(on) => setCount(n, { on })} /></td>
-                                <td className="py-1.5"><Num label={`Count ${n} ratio`} value={c.ratio} min={0} max={ROUND_RATIO_MAX} step={0.05} onChange={(ratio) => setCount(n, { ratio })} /></td>
-                                <td className="py-1.5"><Toggle label={`Count ${n} step`} on={c.step} onChange={(step) => setCount(n, { step })} /></td>
-                                <td className="py-1.5"><Num label={`Count ${n} top level`} value={c.maxLevel} min={1} max={ROUND_LEVEL_MAX} step={1} onChange={(maxLevel) => setCount(n, { maxLevel })} /></td>
-                                <td className="py-1.5"><Num label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
-                                <td><Num label={`Count ${n} active skip`} value={c.active ?? 0} min={0} max={5} step={1} onChange={(active) => setCount(n, { active })} /></td>
+                                <td className="py-1.5"><CellNum label={`Count ${n} ratio`} value={c.ratio} min={0} max={ROUND_RATIO_MAX} step={0.05} onChange={(ratio) => setCount(n, { ratio })} /></td>
+                                <td className="whitespace-nowrap py-1.5">
+                                  <CellNum label={`Count ${n} steps`} value={roundSteps(c)} min={2} max={ROUND_STEPS_MAX} step={1} onChange={(steps) => setCount(n, withRoundSteps(steps))} />
+                                  <span className="ml-2 font-mono text-[11px] text-muted">{n} × {roundSteps(c)} = {n * roundSteps(c)} positions</span>
+                                </td>
+                                <td className="py-1.5"><CellNum label={`Count ${n} pause`} value={c.pause} min={0} max={ROUND_PAUSE_MAX} step={1} onChange={(pause) => setCount(n, { pause })} /></td>
+                                <td className="py-1.5"><CellNum label={`Count ${n} active skip`} value={c.active ?? 0} min={0} max={5} step={1} onChange={(active) => setCount(n, { active })} /></td>
                               </tr>
                             );
                           })}
@@ -3349,6 +3350,15 @@ function pfLive(stats: LiveStats | null, overlay: PulseOverlay) {
   const p = (stats as LiveStats & { pfCost?: { pf?: number; avgR?: number; count?: number; pass?: boolean } })?.pfCost;
   if (!p) return "waiting";
   return `PF ${(p.pf ?? 0).toFixed(2)} · R ${(p.avgR ?? 0).toFixed(2)} · n ${p.count ?? 0} · ${p.pass ? "pass" : "block"}`;
+}
+
+/** A number in a table cell: the field alone, its name for screen readers. */
+function CellNum({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void }) {
+  return (
+    <input type="number" aria-label={label} min={min} max={max} step={step} value={value} suppressHydrationWarning
+      onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n))); }}
+      className="w-20 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-sm tabular-nums" />
+  );
 }
 
 function Num({

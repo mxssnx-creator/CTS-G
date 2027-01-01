@@ -1073,7 +1073,300 @@ static PyObject *py_exec_lanes(PyObject *self, PyObject *args) {                
     PyBuffer_Release(&e); PyBuffer_Release(&c); PyBuffer_Release(&v); PyBuffer_Release(&l);
     return out;
 }
+/* ---- signal_sources.starts: the trend sources on the newest bar ----
+ * Arrays begin at the window's oldest bar, m bars long; x is scratch of 8 m doubles. Each case does what signal_sources.states does there, for the newest two bars only where a bar needs no older state. */
+static void s_ema(const double *v, int m, int p, double *out) {
+    double total = 0.0, prev = NAN, k = 2 / (double)(p + 1);
+    int start = 0;
+    while (start < m && !isfinite(v[start])) out[start++] = NAN;
+    for (int i = start; i < m; i++) {
+        if (i - start < p - 1) { total += v[i]; out[i] = NAN; continue; }
+        prev = i - start == p - 1 ? (total + v[i]) / p : v[i] * k + prev * (1 - k);
+        out[i] = prev;
+    }
+}
+static void s_wilder(const double *v, int m, int n, double *out) {
+    double now = m ? v[0] : 0.0;
+    for (int i = 0; i < m; i++) { now += (v[i] - now) / n; out[i] = now; }
+}
+static double s_top(const double *v, int a, int b) { double x = v[a]; for (int i = a + 1; i < b; i++) if (v[i] > x) x = v[i]; return x; }
+static double s_low(const double *v, int a, int b) { double x = v[a]; for (int i = a + 1; i < b; i++) if (v[i] < x) x = v[i]; return x; }
+static double s_sd(const double *v, int i, int n, double *mean) {
+    double total = 0.0, square = 0.0;
+    for (int k = i - n + 1; k <= i; k++) total += v[k];
+    *mean = total / n;
+    for (int k = i - n + 1; k <= i; k++) square += (v[k] - *mean) * (v[k] - *mean);
+    return sqrt(square / n);
+}
+static double s_tr(const double *h, const double *l, const double *c, int i) { return i ? PMAX(h[i], c[i - 1]) - PMIN(l[i], c[i - 1]) : h[0] - l[0]; }
+static void s_trs(const double *h, const double *l, const double *c, int m, double *out) { for (int i = 0; i < m; i++) out[i] = s_tr(h, l, c, i); }
+static int s_sign(double a, double b) { return a > b ? 1 : a < b ? -1 : 0; }
+enum { EMA_CROSS, EMA_TREND, MACD_CROSS, RSI_MOMENTUM, DONCHIAN, OBV_TREND, ACT_BREAKOUT, CONF_BREAKOUT, TREND_EFF, SUPERTREND, TEMA_CROSS, WICK_REJECT, NARROW_RANGE, BB_WALK, KELTNER, ATR_THRUST, CLV_BREAKOUT, SQUEEZE,
+       CCI_TREND, RANGE_BREAK, TS_MOMENTUM, CONVERGING, ICHIMOKU, ADX_TREND, VWAP_TREND, REG_TREND, CHANDELIER, NEW_EXTREME, KAMA, SOURCES_N };
+static int s_state(int kind, int r, const double *o, const double *h, const double *l, const double *c, const double *v, int m, int i, double *x, int *ready) {
+    /* the state at bar i (the newest or the one before); `ready`: the series in x are made already */
+    static const int N10[3] = {10, 20, 40}, N50[3] = {10, 20, 50};
+#define A(k) (x + (k) * (size_t)m)
+#define ONCE if (!*ready && (*ready = 1))
+    int held = kind == MACD_CROSS || kind == DONCHIAN || kind == ACT_BREAKOUT || kind == CONF_BREAKOUT || kind == SQUEEZE || kind == NEW_EXTREME, from = held ? (i > 5 ? i - 5 : 0) : i;
+    for (int q = i; q >= from; q--) {                            /* a held event counts for six bars, the newest one first */
+        int s = 0;
+        switch (kind) {
+        case EMA_CROSS: case EMA_TREND: {
+            static const int F[2][3] = {{9, 21, 34}, {12, 20, 40}}, S[2][3] = {{21, 55, 89}, {26, 50, 100}};
+            int t = kind == EMA_TREND;
+            ONCE { s_ema(c, m, F[t][r], A(0)); s_ema(c, m, S[t][r], A(1)); }
+            double a = A(0)[q], b = A(1)[q];
+            s = t ? (a > b && c[q] > b ? 1 : a < b && c[q] < b ? -1 : 0) : s_sign(a, b);
+            break; }
+        case MACD_CROSS: {
+            static const int F[3] = {8, 12, 24}, S[3] = {21, 26, 52}, L[3] = {5, 9, 18};
+            ONCE { s_ema(c, m, F[r], A(0)); s_ema(c, m, S[r], A(1)); for (int k = 0; k < m; k++) A(2)[k] = A(0)[k] - A(1)[k]; s_ema(A(2), m, L[r], A(3)); }
+            double *a = A(2), *b = A(3);
+            if (q > 0 && isfinite(b[q - 1])) s = a[q - 1] < b[q - 1] && a[q] > b[q] ? 1 : a[q - 1] > b[q - 1] && a[q] < b[q] ? -1 : 0;
+            break; }
+        case RSI_MOMENTUM: {
+            static const int P[3] = {14, 21, 28}; static const double Lo[3] = {20, 20, 25}, Hi[3] = {80, 80, 75};
+            int p = P[r];
+            ONCE {
+                double gain = 0.0, loss = 0.0; double *z = A(0);
+                for (int k = 0; k < m; k++) z[k] = NAN;
+                for (int k = 1; k < m; k++) {
+                    double d = c[k] - c[k - 1], up = d > 0 ? d : 0, dn = -d > 0 ? -d : 0;
+                    if (k <= p) { gain += up; loss += dn; if (k == p) { gain /= p; loss /= p; } }
+                    else { gain = (gain * (p - 1) + up) / p; loss = (loss * (p - 1) + dn) / p; }
+                    if (k >= p) z[k] = loss == 0 ? (gain == 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss);
+                }
+            }
+            s = A(0)[q] < Lo[r] ? -1 : A(0)[q] > Hi[r] ? 1 : 0;
+            break; }
+        case DONCHIAN: {
+            int n = N10[r];
+            if (q >= n) s = c[q] > s_top(h, q - n, q) ? 1 : c[q] < s_low(l, q - n, q) ? -1 : 0;
+            break; }
+        case OBV_TREND: {
+            static const int P[3] = {20, 50, 100};
+            ONCE { A(0)[0] = 0.0; for (int k = 1; k < m; k++) A(0)[k] = A(0)[k - 1] + (c[k] > c[k - 1] ? v[k] : c[k] < c[k - 1] ? -v[k] : 0); s_ema(A(0), m, P[r], A(1)); }
+            s = s_sign(A(0)[q], A(1)[q]);
+            break; }
+        case ACT_BREAKOUT: case CONF_BREAKOUT: {
+            int n = N10[r];
+            ONCE { if (kind == CONF_BREAKOUT) s_ema(c, m, 3 * n, A(0)); else s_trs(h, l, c, m, A(1)); }
+            if (q < n) break;
+            int side = c[q] > s_top(h, q - n, q) ? 1 : c[q] < s_low(l, q - n, q) ? -1 : 0;
+            if (!side) break;
+            if (kind == ACT_BREAKOUT) {
+                double a = fsum(A(1) + q - 2, 3, 0) / 3, b = fsum(v + q - 2, 3, 0) / 3, d = fsum(A(1) + q - n, n, 0) / n, e = fsum(v + q - n, n, 0) / n;
+                s = a > 1.2 * d && b > 1.2 * e ? side : 0;
+            } else { double a = A(0)[q], b = A(0)[q - 1]; s = isfinite(a) && isfinite(b) && (a - b) * side > 0 && (c[q] - a) * side > 0 ? side : 0; }
+            break; }
+        case TREND_EFF: {
+            int n = N10[r];
+            ONCE { s_ema(c, m, 2 * n, A(0)); A(1)[0] = 0.0; for (int k = 1; k < m; k++) A(1)[k] = fabs(c[k] - c[k - 1]); }
+            if (q < n) break;
+            double move = c[q] - c[q - n], path = fsum(A(1) + q - n + 1, n, 0), a = A(0)[q], b = A(0)[q - 1];
+            int side = s_sign(move, 0);
+            if (side && path > 0 && fabs(move) / path >= 0.5 && isfinite(a) && isfinite(b) && (a - b) * side > 0) s = side;
+            break; }
+        case SUPERTREND: {
+            int n = N50[r];
+            ONCE {
+                double atr = h[0] - l[0], up = 0.0, dn = 0.0; int side = 0;
+                for (int k = 0; k < m; k++) {
+                    if (k) atr += (s_tr(h, l, c, k) - atr) / n;
+                    double mid = (h[k] + l[k]) / 2, a = mid + 3.0 * atr, b = mid - 3.0 * atr;
+                    A(0)[k] = 0;
+                    if (!k) { up = a; dn = b; continue; }
+                    up = a < up || c[k - 1] > up ? a : up;
+                    dn = b > dn || c[k - 1] < dn ? b : dn;
+                    side = c[k] > up ? 1 : c[k] < dn ? -1 : side;
+                    A(0)[k] = k >= n ? side : 0;
+                }
+            }
+            s = (int)A(0)[q];
+            break; }
+        case TEMA_CROSS: {
+            int n = N50[r];
+            ONCE for (int t = 0; t < 2; t++) {
+                int p = t ? n : n / 2; double *a = A(2), *b = A(3), *d = A(4);
+                s_ema(c, m, p, a); s_ema(a, m, p, b); s_ema(b, m, p, d);
+                for (int k = 0; k < m; k++) A(t)[k] = 3 * a[k] - 3 * b[k] + d[k];
+            }
+            s = s_sign(A(0)[q], A(1)[q]);
+            break; }
+        case WICK_REJECT: {
+            int n = N50[r];
+            if (q < n) break;
+            double hi = s_top(h, q - n, q), lo = s_low(l, q - n, q), width = h[q] - l[q], place = width > 0 ? (2 * c[q] - h[q] - l[q]) / width : 0.0;
+            s = l[q] < lo && lo < c[q] && place > 0.5 ? 1 : h[q] > hi && hi > c[q] && place < -0.5 ? -1 : 0;
+            break; }
+        case NARROW_RANGE: {
+            int n = N50[r];
+            if (q < n + 1) break;
+            double least = h[q - 1 - n] - l[q - 1 - n];
+            for (int k = q - n; k < q - 1; k++) if (h[k] - l[k] < least) least = h[k] - l[k];
+            if (h[q - 1] - l[q - 1] <= least) s = c[q] > h[q - 1] ? 1 : c[q] < l[q - 1] ? -1 : 0;
+            break; }
+        case BB_WALK: {
+            static const int P[3] = {20, 50, 100}; int n = P[r], two[2];
+            if (q < n + 1) break;
+            for (int t = 0; t < 2; t++) { double mean, sd = s_sd(c, q - t, n, &mean); two[t] = c[q - t] > mean + 2 * sd ? 1 : c[q - t] < mean - 2 * sd ? -1 : 0; }
+            s = two[0] == two[1] ? two[0] : 0;
+            break; }
+        case KELTNER: {
+            static const int P[3] = {20, 50, 100}; int n = P[r];
+            ONCE { s_trs(h, l, c, m, A(1)); s_wilder(A(1), m, n, A(0)); s_ema(c, m, n, A(2)); }
+            if (q >= n + 1) s = c[q] > A(2)[q] + 2.5 * A(0)[q] ? 1 : c[q] < A(2)[q] - 2.5 * A(0)[q] ? -1 : 0;
+            break; }
+        case ATR_THRUST: {
+            static const int P[3] = {14, 50, 100}; int n = P[r];
+            ONCE { s_trs(h, l, c, m, A(1)); s_wilder(A(1), m, n, A(0)); }
+            if (q >= n + 1) s = c[q] - c[q - 1] > 2 * A(0)[q - 1] ? 1 : c[q] - c[q - 1] < -2 * A(0)[q - 1] ? -1 : 0;
+            break; }
+        case CLV_BREAKOUT: {
+            static const int P[3] = {20, 48, 96}; int n = P[r];
+            ONCE { s_trs(h, l, c, m, A(1)); s_wilder(A(1), m, 14, A(0)); }
+            if (q < n + 1 || !(A(1)[q] > 1.5 * A(0)[q])) break;
+            double width = h[q] - l[q], place = width > 0 ? (2 * c[q] - h[q] - l[q]) / width : 0.0;
+            s = c[q] > s_top(h, q - n, q) && place > 0.5 ? 1 : c[q] < s_low(l, q - n, q) && place < -0.5 ? -1 : 0;
+            break; }
+        case SQUEEZE: {
+            static const int P[3] = {20, 50, 100}, K[3] = {4, 5, 6}; int n = P[r], run = 0;
+            ONCE { s_trs(h, l, c, m, A(1)); s_wilder(A(1), m, n, A(0)); s_ema(c, m, n, A(2)); }
+            double mean = 0;
+            for (int k = q; k >= n; k--) {
+                double at, sd = s_sd(c, k, n, &at); int in = at + 2 * sd < A(2)[k] + 1.5 * A(0)[k] && at - 2 * sd > A(2)[k] - 1.5 * A(0)[k];
+                if (k == q) { mean = at; if (in) break; } else if (!in) break; else if (++run >= K[r]) break;
+            }
+            s = run >= K[r] ? (c[q] > mean ? 1 : -1) : 0;
+            break; }
+        case CCI_TREND: {
+            static const int P[3] = {20, 40, 80}; int n = P[r];
+            ONCE for (int k = 0; k < m; k++) A(0)[k] = (h[k] + l[k] + c[k]) / 3;
+            if (q < n + 1) break;
+            double mean, sd = s_sd(A(0), q, n, &mean);
+            s = A(0)[q] > mean + 1.6 * sd ? 1 : A(0)[q] < mean - 1.6 * sd ? -1 : 0;
+            break; }
+        case RANGE_BREAK: {
+            static const int P[3] = {24, 168, 336}; int n = P[r];
+            if (q >= n + 1) s = c[q] > s_top(h, q - n, q) && c[q - 1] <= s_top(h, q - 1 - n, q - 1) ? 1 : c[q] < s_low(l, q - n, q) && c[q - 1] >= s_low(l, q - 1 - n, q - 1) ? -1 : 0;
+            break; }
+        case TS_MOMENTUM: {
+            static const int P[3] = {24, 72, 168}; int n = P[r]; double mean;
+            ONCE { A(1)[0] = 0.0; for (int k = 0; k < m; k++) { A(0)[k] = log(c[k]); if (k) A(1)[k] = A(0)[k] - A(0)[k - 1]; } }
+            if (q < n + 1 || q < 168) break;
+            double z = (A(0)[q] - A(0)[q - n]) / (s_sd(A(1), q, 168, &mean) * sqrt((double)n) + 1e-12);
+            s = z > 1.5 ? 1 : z < -1.5 ? -1 : 0;
+            break; }
+        case CONVERGING: {
+            static const int P[3] = {32, 64, 128}; int n = P[r], a = n * 3 / 4;
+            if (q < n + 1) break;
+            double top = s_top(h, q - n, q - n + a), low = s_low(l, q - n, q - n + a), up = s_top(h, q - n + a, q), dn = s_low(l, q - n + a, q);
+            if (up < top && dn > low && up - dn <= 0.65 * (top - low)) s = c[q] > up ? 1 : c[q] < dn ? -1 : 0;
+            break; }
+        case ICHIMOKU: {
+            static const int P[3] = {52, 120, 288}, B[3] = {26, 60, 144}, T[3] = {9, 20, 48}; int n = P[r], b = B[r], t = T[r];
+            if (q < n + b) break;
+#define MID(i, k) ((s_top(h, (i) - (k) + 1, (i) + 1) + s_low(l, (i) - (k) + 1, (i) + 1)) / 2)
+            double fast = MID(q, t), slow = MID(q, b), one = (MID(q - b, t) + MID(q - b, b)) / 2, two = MID(q - b, n);
+            s = c[q] > PMAX(one, two) && fast > slow ? 1 : c[q] < PMIN(one, two) && fast < slow ? -1 : 0;
+            break; }
+        case ADX_TREND: {
+            static const int P[3] = {14, 28, 50}, L[3] = {25, 22, 20}; int n = P[r];
+            ONCE {
+                A(0)[0] = A(1)[0] = 0.0;
+                for (int k = 1; k < m; k++) { double a = h[k] - h[k - 1], b = l[k - 1] - l[k]; A(0)[k] = a > b && a > 0 ? a : 0.0; A(1)[k] = b > a && b > 0 ? b : 0.0; }
+                s_wilder(A(0), m, n, A(2)); s_wilder(A(1), m, n, A(3));
+                for (int k = 0; k < m; k++) { double a = A(2)[k], b = A(3)[k]; A(4)[k] = a + b > 0 ? 100 * fabs(a - b) / (a + b) : 0.0; }
+                s_wilder(A(4), m, n, A(5));
+            }
+            if (q >= n + 1 && A(5)[q] > L[r]) s = s_sign(A(2)[q], A(3)[q]);
+            break; }
+        case VWAP_TREND: {
+            static const int P[3] = {24, 72, 168}; int n = P[r];
+            if (q < n + 1) break;
+            double money = 0.0, volume = 0.0, width = 0.0;
+            for (int k = q - n + 1; k <= q; k++) { money += (h[k] + l[k] + c[k]) / 3 * v[k]; volume += v[k]; width += s_tr(h, l, c, k); }
+            double mean = volume > 0 ? money / volume : c[q], far = 2 * (width / n);
+            s = c[q] > mean + far ? 1 : c[q] < mean - far ? -1 : 0;
+            break; }
+        case REG_TREND: {
+            static const int P[3] = {24, 48, 96}; int n = P[r];
+            ONCE for (int k = 0; k < m; k++) A(0)[k] = log(c[k]);
+            if (q < n + 1) break;
+            double half = (n - 1) / 2.0, spread = (double)(n * (n * n - 1)) / 12, a = 0.0, b = 0.0, w = 0.0;
+            for (int k = 0; k < n; k++) { double z = A(0)[q - n + 1 + k] - A(0)[q]; a += z; b += (k - half) * z; w += z * z; }
+            double rest = w - a * a / n;
+            if (rest > 1e-18 && b * b / spread / rest > 0.75) s = s_sign(b, 0);
+            break; }
+        case CHANDELIER: {
+            static const int P[3] = {24, 48, 96}, W[3] = {20, 50, 100}; int n = P[r];
+            ONCE { s_trs(h, l, c, m, A(1)); s_wilder(A(1), m, W[r], A(0)); }
+            if (q < n + 1) break;
+            double top = s_top(h, q - n + 1, q + 1) - 3 * A(0)[q], low = s_low(l, q - n + 1, q + 1) + 3 * A(0)[q];
+            s = c[q] > top && c[q] > low ? 1 : c[q] < top && c[q] < low ? -1 : 0;
+            break; }
+        case NEW_EXTREME: {
+            static const int P[3] = {24, 55, 96}; int n = P[r];
+            if (q >= n + 1) s = h[q] > s_top(h, q - n, q) && c[q] > s_top(h, q - 10, q) ? 1 : l[q] < s_low(l, q - n, q) && c[q] < s_low(l, q - 10, q) ? -1 : 0;
+            break; }
+        case KAMA: {
+            static const int P[3] = {10, 20, 40}; int n = P[r];
+            ONCE {
+                double now = c[0];
+                A(0)[0] = 0;
+                for (int k = 1; k < m; k++) {
+                    double path = 0.0;
+                    for (int j = k - n + 1 > 1 ? k - n + 1 : 1; j <= k; j++) path += fabs(c[j] - c[j - 1]);
+                    double ratio = k >= n && path > 0 ? fabs(c[k] - c[k - n]) / path : 0.0, speed = PMIN(ratio, 1.0) * (2.0 / 3 - 2.0 / 31) + 2.0 / 31, move = speed * speed * (c[k] - now);
+                    now += move;
+                    A(0)[k] = k >= n + 1 ? (move > 0.0005 * c[k] ? 1 : move < -0.0005 * c[k] ? -1 : 0) : 0;
+                }
+            }
+            s = (int)A(0)[q];
+            break; }
+        }
+        if (s) return s;
+    }
+    return 0;
+#undef A
+#undef ONCE
+#undef MID
+}
+static PyObject *py_source_starts(PyObject *self, PyObject *args) { /* (source, range, bars) a row, open, high, low, close, turnover -> direction started on the newest bar, None for a source not made here */
+    PyObject *rows, *col[5]; double *w[5] = {0}, *x = NULL, *vol = NULL; Py_ssize_t m = 0, k;
+    PyObject *out = NULL;
+    if (!PyArg_ParseTuple(args, "O!OOOOO", &PyList_Type, &rows, &col[0], &col[1], &col[2], &col[3], &col[4])) return NULL;
+    for (int i = 0; i < 5; i++) {
+        w[i] = floats(col[i], &k);
+        if (!w[i] || (i && k != m)) { for (int j = 0; j <= i; j++) PyMem_Free(w[j]); return none_or_error(); }
+        m = k;
+    }
+    x = PyMem_Malloc((8 * m + 8) * sizeof(double)); vol = PyMem_Malloc((m + 1) * sizeof(double));
+    if (!x || !vol) { PyErr_NoMemory(); goto done; }
+    for (Py_ssize_t i = 0; i < m; i++) vol[i] = w[4][i] / w[3][i];
+    Py_ssize_t count = PyList_GET_SIZE(rows);
+    if (!(out = PyList_New(count))) goto done;
+    for (Py_ssize_t j = 0; j < count; j++) {
+        int kind, r, n;
+        if (!PyArg_ParseTuple(PyList_GET_ITEM(rows, j), "iii", &kind, &r, &n)) { Py_CLEAR(out); goto done; }
+        PyObject *got;
+        if (kind < 0 || kind >= SOURCES_N || r < 0 || r > 2 || n < 3 || n > m) { Py_INCREF(Py_None); got = Py_None; }
+        else {
+            Py_ssize_t at = m - n; int ready = 0;
+            int now = s_state(kind, r, w[0] + at, w[1] + at, w[2] + at, w[3] + at, vol + at, n, n - 1, x, &ready);
+            got = PyLong_FromLong(now && now != s_state(kind, r, w[0] + at, w[1] + at, w[2] + at, w[3] + at, vol + at, n, n - 2, x, &ready) ? now : 0);
+            if (!got) { Py_CLEAR(out); goto done; }
+        }
+        PyList_SET_ITEM(out, j, got);
+    }
+done:
+    for (int i = 0; i < 5; i++) PyMem_Free(w[i]);
+    PyMem_Free(x); PyMem_Free(vol);
+    return out;
+}
 static PyMethodDef methods[] = {
+    {"source_starts", py_source_starts, METH_VARARGS, NULL},
     {"grid", py_grid, METH_VARARGS, NULL}, {"exact_sum", py_math_fsum, METH_O, NULL}, {"round_to", py_round, METH_VARARGS, NULL},
     {"fsum", py_fsum, METH_O, NULL}, {"ema", py_ema, METH_VARARGS, NULL}, {"source_ema", py_source_ema, METH_VARARGS, NULL}, {"wma", py_wma, METH_VARARGS, NULL},
     {"rsi", py_rsi, METH_VARARGS, NULL}, {"tr", py_tr, METH_O, NULL}, {"adx", py_adx, METH_VARARGS, NULL}, {"kama", py_kama, METH_VARARGS, NULL},

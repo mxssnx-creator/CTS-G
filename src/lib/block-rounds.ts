@@ -1,5 +1,6 @@
-/** Block rounds (server: server/pulse/block_rounds.py): a group's positions form blocks of N; a losing block raises the group's next entries by
- * ratio x level of the original volume until the volume-weighted net is positive. Every block count 1..6 runs its own procedure. */
+/** Block rounds (server: server/pulse/block_rounds.py): a group's positions form blocks of N; after a losing one each
+ * further block runs at more volume than the one before (1 + ratio x level of the original volume: count 4 with 3 steps is 4, 4, 4 = 12 positions),
+ * the last step holds until the volume-weighted net is positive. Every block count 1..12 runs its own procedure. */
 export const ROUND_RELATIONS = ["overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction"] as const;
 export type RoundRelation = (typeof ROUND_RELATIONS)[number];
 export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
@@ -12,9 +13,11 @@ export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
   step: "Step (indication × TP step × lane × direction)",
   "symbol+direction": "Symbol × direction",
 };
-export const ROUND_COUNTS = [1, 2, 3, 4, 5, 6] as const;
+export const ROUND_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export const ROUND_RATIO_MAX = 2;
-export const ROUND_LEVEL_MAX = 6;
+export const ROUND_LEVEL_MAX = 11;
+/** Blocks in a row, the first at the base volume: the top level + 1. */
+export const ROUND_STEPS_MAX = ROUND_LEVEL_MAX + 1;
 export const ROUND_PAUSE_MAX = 6;
 export const ROUND_MULT_MAX = 5;
 export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; active?: number };
@@ -34,8 +37,8 @@ export type BlockRoundsConfig = {
 export const ROUND_AUTO_N_MAX = 200;
 
 const OFF: RoundCount = { on: false, ratio: 0, step: false, maxLevel: 1, pause: 0 };
-/** The desk default = what the shipped overlays carry: the one procedure that measured at or above "without" on all nine windows
- * (relation step, block count 5). The other counts form their blocks and keep their record, and raise nothing. */
+/** The desk default = what the demo overlays carry (owner 2027-01-01): every block count 1 - 12 runs in 3 steps at 1, 1.1 and 1.2 volumes, Auto keeps the
+ * ones that earn it. Ratio 0.1 read the smallest drawdown of the settings measured (docs/verification/block-steps-20270101.md). */
 export const DEFAULT_BLOCK_ROUNDS: BlockRoundsConfig = {
   enabled: true,
   relations: ["step"],
@@ -44,16 +47,19 @@ export const DEFAULT_BLOCK_ROUNDS: BlockRoundsConfig = {
   autoN: 30,
   autoMin: 15,
   autoPf: 1,
-  autoRatio: 1,
-  counts: {
-    "1": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 },
-    "2": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 },
-    "3": { ...OFF },
-    "4": { ...OFF },
-    "5": { ...OFF },
-    "6": { ...OFF },
-  },
+  autoRatio: 0.1,
+  counts: Object.fromEntries(ROUND_COUNTS.map((n) => [String(n), { on: true, ratio: 0.1, step: true, maxLevel: 2, pause: 0 }])),
 };
+
+/** A count's steps: 3 = three blocks in a row at 1, 1 + ratio and 1 + 2 x ratio volumes, the last held until net positive. */
+export function roundSteps(c: RoundCount): number {
+  return c.step ? c.maxLevel + 1 : 2;
+}
+
+export function withRoundSteps(steps: number): Pick<RoundCount, "step" | "maxLevel"> {
+  const maxLevel = Math.trunc(Math.min(ROUND_STEPS_MAX, Math.max(2, steps))) - 1;
+  return { step: maxLevel > 1, maxLevel };
+}
 
 function bounded(v: unknown, lo: number, hi: number, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;

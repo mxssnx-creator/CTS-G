@@ -266,17 +266,17 @@ def _naive_rounds(nets, n, ratio, step, max_level, pause, cap, others=0.0):
             deficit += weighted
             if deficit > 1e-12:
                 level, deficit, rest = 0, 0.0, pause
-            elif step and unit < 0:
+            elif step:
                 level = min(max_level, level + 1)
     return out
 
 
 def block_rounds_every_count_runs_its_own_procedure_by_the_owners_rule():
-    """Block rounds (owner 2026-11-11): for every block count 1..6, ratio, step and pause the engine's book gives each position the multiple a plain reading
-    of the rule gives (blocks of N, a losing block raises, kept until the weighted net is back at zero, step raises once more per further losing block, pause
-    after a positive block or a recovery). Independence: with the other five counts observing (off) a count's multiples are exactly those of that count
-    alone, and every count keeps its own blocks (count N settles len // N blocks); two groups of one relation never read each other; with all six on, the
-    multiple is 1 + the sum of the six procedures' own ratio x level under the ceiling; overlapping positions decide from completed blocks only."""
+    """Block rounds (owner 2026-11-11, steps 2027-01-01): for every block count 1..12, ratio, step and pause the engine's book gives each position the multiple a plain reading
+    of the rule gives (blocks of N, a losing block raises, kept until the weighted net is positive, step raises once more per further block until then, pause
+    after a positive block or a recovery). Independence: with the other eleven counts observing (off) a count's multiples are exactly those of that count
+    alone, and every count keeps its own blocks (count N settles len // N blocks); two groups of one relation never read each other; with all twelve on, the
+    multiple is 1 + the sum of the twelve procedures' own ratio x level under the ceiling; overlapping positions decide from completed blocks only."""
     import random
     import block_rounds as rounds
     rng = random.Random(7)
@@ -306,7 +306,7 @@ def block_rounds_every_count_runs_its_own_procedure_by_the_owners_rule():
                 blocks = {o: b.groups[b.gid("step", k["step"], o)]["blocks"] for o in rounds.COUNTS}
                 if blocks != {o: len(nets) // o for o in rounds.COUNTS}:
                     bad.append((n, "blocks", blocks))
-    # All six on: each count follows its own recovery, and their requested amounts stack.
+    # All twelve on: each count follows its own recovery, and their requested amounts stack.
     nets = [rng.choice((-1.0, -0.4, 0.3, 0.9, 1.5)) for _ in range(300)]
     cfg = rounds.config_of({"enabled": True, "relations": ["step"], "maxMult": 4, "counts": {str(o): {"on": True, "ratio": 0.1 * o, "step": o % 2 == 0, "maxLevel": 3, "pause": o % 3} for o in rounds.COUNTS}})
     b = rounds.RoundsBook(cfg=cfg)
@@ -326,7 +326,7 @@ def block_rounds_every_count_runs_its_own_procedure_by_the_owners_rule():
     o.closed("b", -1.0)
     late = o.ask(k)[0]
     ok = not bad and summed and early == 1.0 and late == 2.0 and o.members["c"]["mult"] == 1.0
-    return ok, f"{cases} single-count books against the plain reading, mismatches {bad[:4]}; six counts sum {summed}; overlap before / after the block completed x{early} / x{late}"
+    return ok, f"{cases} single-count books against the plain reading, mismatches {bad[:4]}; twelve counts sum {summed}; overlap before / after the block completed x{early} / x{late}"
 
 
 def _replayed_rounds(history, n, c):
@@ -358,18 +358,18 @@ def _replayed_rounds(history, n, c):
             deficit += weighted
             if deficit > 1e-12:
                 level, deficit, rest = 0, 0.0, c["pause"]
-            elif c["step"] and unit < 0:
+            elif c["step"]:
                 level = min(c["maxLevel"], level + 1)
     return level, rest
 
 
 def block_rounds_hold_step_pause_and_stack_by_the_rule_on_overlapping_positions():
     """Intensive: (1) worked cases in plain numbers - the ratio is always from the ORIGINAL volume (levels 1, 2, 3 give 1 + r, 1 + 2r, 1 + 3r, never
-    compounded), step climbs one level per further losing block up to the top level and stops there, the raise is HELD over winning blocks that do not yet
+    compounded), step climbs one level per further block that ends before the net is positive up to the top level and stops there, the raise is HELD over winning blocks that do not yet
     earn the deficit back, it ends on the block that brings the weighted net to zero or above (the boundary counts as recovered), a pause of P holds exactly P
     blocks at base volume (a losing block inside it starts nothing) and the first losing block after it raises again, a pause also follows a positive block
-    at base volume. (2) 300 random books: up to 5 positions open at once, three relations, several groups, all six counts raising with their own random
-    ratio / step / top level / pause, unscored closes and positions released without a close - every position's multiple equals 1 + the sum over the six
+    at base volume. (2) 300 random books: up to 5 positions open at once, three relations, several groups, all twelve counts raising with their own random
+    ratio / step / top level / pause, unscored closes and positions released without a close - every position's multiple equals 1 + the sum over the twelve
     counts of ratio x level, each level recomputed from nothing by a replay of the group's history; a released position never stalls its group; every
     count settles exactly the blocks whose positions have all left."""
     import random
@@ -407,11 +407,15 @@ def block_rounds_hold_step_pause_and_stack_by_the_rule_on_overlapping_positions(
     # blocks of 3: nothing moves inside a block; all three of the next block are raised; step 2 after a second losing block
     worked["blocks of 3"], _b = walk({"3": {"on": True, "ratio": 0.25, "step": True, "maxLevel": 2}}, [-1, 1, -1, 1, -1, -1, 0, 0, 0, 9, 9, 9, 0])
     want_b3 = [1.0, 1.0, 1.0, 1.25, 1.25, 1.25, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.0]
+    # the owner's example, count 4 with 3 steps: 4, 4, 4 = 12 positions, each block over the one before, the last volume held until net positive, then base again
+    worked["4 4 4"], _b = walk({"4": {"on": True, "ratio": 0.5, "step": True, "maxLevel": 2}}, [-1, -1, 1, -1, 1, 1, -1, -1, -1, -1, 1, -1, 1, -1, 1, 1, 1, 1, 1, 1, -1])
+    #   block 1 at 1.0: -2, raised | block 2 at 1.5: 0, net -2, one step more though it did not lose | block 3 at 2.0: -4, net -6, the last step | block 4 at 2.0: +4, net -2, held | block 5 at 2.0: +8, net +6: base
+    want_444 = [1.0] * 4 + [1.5] * 4 + [2.0] * 12 + [1.0]
     # two counts stack from the original volume and the ceiling binds: count 1 ratio 1.0 step to 4, count 2 ratio 0.5, ceiling x 3
     worked["stack"], _b = walk({"1": {"on": True, "ratio": 1.0, "step": True, "maxLevel": 4}, "2": {"on": True, "ratio": 0.5}}, [-1, -1, -1, -1], cap=3.0)
     want_stack = [1.0, 2.0, 3.0, 3.0]        # 1 | 1 + 1 | 1 + 2 + 0.5 capped at 3 | 1 + 3 + 0.5 capped
     plain_ok = (worked["step"] == want_step and worked["hold"] == want_hold and worked["boundary"] == want_boundary and worked["pause"] == want_pause
-                and worked["pause after a win"] == want_pw and worked["blocks of 3"] == want_b3 and worked["stack"] == want_stack)
+                and worked["pause after a win"] == want_pw and worked["blocks of 3"] == want_b3 and worked["4 4 4"] == want_444 and worked["stack"] == want_stack)
 
     rng = random.Random(20261111)
     bad, books, positions, raised, top = [], 0, 0, 0, 1.0
@@ -493,14 +497,14 @@ def block_rounds_ship_the_procedure_measured_at_or_above_without():
     files = [os.path.join(pulse, f) for f in sorted(os.listdir(pulse)) if f.startswith("overlay-") and f.endswith(".json")]
     files += [os.path.join(ROOT, "presets", f) for f in ("secure-minimal.json", "secure-minimal-expanded-research.json", "low-steps-coordination-research.json")]
     carried = {os.path.basename(f): json.load(open(f)).get("blockRounds") for f in files}
-    # owner 2026-11-15 ("block steps increasing and remaining at the last until net positive for lane, best vol increment ratio"): counts 1 and 2 of the step
-    # relation, ratio 1.0, step to level 3 (held until the lane's net is positive), ceiling x4. Re-evaluate after any change in scope.
-    want = rounds.config_of({"enabled": True, "relations": ["step"], "maxMult": 4, "auto": True, "autoN": 30, "autoMin": 15, "autoPf": 1.0, "autoRatio": 1.0,
-                             "counts": {"1": {"on": True, "ratio": 1.0, "step": True, "maxLevel": 3, "pause": 0},
-                                        "2": {"on": True, "ratio": 1.0, "step": True, "maxLevel": 3, "pause": 0}}}).to_json()
-    same = {name: (isinstance(v, dict) and rounds.config_of(v).to_json() == want and all(v["counts"][n] == {k: val for k, val in c.items() if k != "active"} or v["counts"][n] == c for n, c in want["counts"].items())) for name, v in carried.items()}
+    # Demo overlays, presets and desk (owner 2027-01-01): every count 1 - 12 in 3 steps, ratio 0.1, each step over the one before, the last held until net positive, Auto on, ceiling x4.
+    # Real-money overlays keep what they carried (counts 1 and 2, ratio 1.0, to level 3) until the owner says otherwise; the classic packs run on paper there.
+    shared = {"enabled": True, "relations": ["step"], "maxMult": 4, "auto": True, "autoN": 30, "autoMin": 15, "autoPf": 1.0}
+    demo = rounds.config_of({**shared, "autoRatio": 0.1, "counts": {str(n): {"on": True, "ratio": 0.1, "step": True, "maxLevel": 2} for n in rounds.COUNTS}}).to_json()
+    real = rounds.config_of({**shared, "autoRatio": 1.0, "counts": {n: {"on": True, "ratio": 1.0, "step": True, "maxLevel": 3} for n in ("1", "2")}}).to_json()
+    same = {name: isinstance(v, dict) and rounds.config_of(v).to_json() == (real if name.endswith("-x01.json") else demo) for name, v in carried.items()}
     desk = open(os.path.join(ROOT, "src", "lib", "block-rounds.ts")).read()
-    desk_ok = bool(re.search(r'enabled: true,\s*relations: \["step"\],\s*maxMult: 4,\s*auto: true,\s*autoN: 30,\s*autoMin: 15,\s*autoPf: 1,\s*autoRatio: 1,', desk)) and '"2": { on: true, ratio: 1, step: true, maxLevel: 3, pause: 0 }' in desk
+    desk_ok = bool(re.search(r'enabled: true,\s*relations: \["step"\],\s*maxMult: 4,\s*auto: true,\s*autoN: 30,\s*autoMin: 15,\s*autoPf: 1,\s*autoRatio: 0.1,', desk)) and "{ on: true, ratio: 0.1, step: true, maxLevel: 2, pause: 0 }" in desk
     off = rounds.config_of(None)
     return all(same.values()) and len(same) == 9 and desk_ok and not off.enabled and not any(c.on for c in off.counts.values()), f"carried settings agree: {same}; desk {desk_ok}; absent key enabled {off.enabled}"
 
@@ -556,8 +560,8 @@ def block_rounds_auto_judges_every_count_on_its_own_newest_results():
     ev_same = all(e[-200:] == book.evidence.get(book.eid(*key), []) for key, e in evidence.items())
     snap = book.snapshot()
     rows = {(r["relation"], r["key"], r["side"], r["count"]): r for r in snap["auto"]}
-    return (not bad and ev_same and seen_auto > 100 and len(rows) == 24 and all(r["source"] in ("auto", "manual") for r in rows.values()),
-            f"600 positions, independent relation keys x 6 counts; multiples equal the plain reading: {not bad} {bad[:2]}; evidence equal {ev_same}; auto verdicts read {seen_auto}; "
+    return (not bad and ev_same and seen_auto > 100 and len(rows) == 48 and all(r["source"] in ("auto", "manual") for r in rows.values()),
+            f"600 positions, independent relation keys x 12 counts; multiples equal the plain reading: {not bad} {bad[:2]}; evidence equal {ev_same}; auto verdicts read {seen_auto}; "
             f"verdict rows {len(rows)}")
 
 
