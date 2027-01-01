@@ -945,6 +945,7 @@
   "slAutoMin": 20,
   "slAutoTol": 5,
   "trailStepMin": 7,
+  "trailOnClose": true,
   "overallFromOrderRanges": true,
   "ownedQuantityControls": true,
   "scanWorkers": 3,
@@ -2093,6 +2094,27 @@
             3
           ]
         },
+        "rebound": {
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+            12,
+            16,
+            20,
+            25,
+            32
+          ],
+          "ratio": 4,
+          "most": 2,
+          "give": 2,
+          "hold": 24
+        },
         "climax": {
           "steps": [
             1,
@@ -2156,6 +2178,16 @@
           ]
         ],
         "groups": {
+          "rebound": {
+            "lanes": [
+              [
+                {
+                  "n": 10,
+                  "below": 1
+                }
+              ]
+            ]
+          },
           "climax": {
             "lanes": [
               [

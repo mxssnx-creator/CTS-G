@@ -947,6 +947,7 @@
   "slAutoMin": 20,
   "slAutoTol": 5,
   "trailStepMin": 7,
+  "trailOnClose": true,
   "overallFromOrderRanges": true,
   "ownedQuantityControls": true,
   "scanWorkers": 3,
@@ -1031,6 +1032,7 @@
         "slRatios": [2, 3, 4],
         "slMaxByStep": [[6, 4], [12, 2], [100, 1]],
         "micro": {"stops": [2, 3]},
+        "rebound": {"steps": [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32], "ratio": 4, "most": 2, "give": 2, "hold": 24},
         "climax": {"steps": [1, 2, 3, 4, 5], "trade": [], "ratio": 16, "fall": 3, "volume": 30},
         "volumes": [8, 15],
         "modes": ["follow", "fade"],
@@ -1045,6 +1047,7 @@
           [[{"n": 50, "atLeast": 1.2, "by": "stop+side", "pause": 12, "next": 2}]]
         ],
         "groups": {
+          "rebound": {"lanes": [[{"n": 10, "below": 1}]]},
           "climax": {"lanes": [[{"n": 3, "atLeast": 1.0, "by": "step+side"}]]},
           "micro": {"lanes": [[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 5, "below": 1, "by": "set"}], [{"n": 10, "below": 1, "by": "symbol+side"}]], "paths": [[[{"n": 1000, "atLeast": 1.0, "by": "all"}], [{"n": 300, "atLeast": 2.0, "by": "symbol"}], [{"n": 10, "below": 1, "by": "signal+side"}], [{"n": 5, "below": 1, "by": "symbol+side"}]]], "relate": {"by": "set", "ratios": [0.25, 0.5, 1, 1.5], "active": 0, "steps": 2, "last": 100, "auto": true}, "overall": {"relations": ["set", "type", "indication", "symbol+side+step", "overall"], "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "raise": ["set"], "active": [0, 1, 2], "steps": 6, "grow": "auto", "full": true, "risk": 20, "volumes": true, "last": 100}},
           "steps": {"pretest": {"days": 5, "atLeast": 1.0}, "lanes": [[{"n": 6000, "atLeast": 1.5, "by": "exit+side"}], [{"n": 1000, "atLeast": 1.2, "by": "side"}], [{"n": 1000, "atLeast": 1.2, "by": "exit+side"}]]},

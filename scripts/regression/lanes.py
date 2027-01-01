@@ -363,6 +363,62 @@ def a_trail_moves_once_per_candle_in_replay_and_live():
     return not bad and closes >= 5 and bool(honest), f"{same} equal exits, {closes} on a close; spike books {rep and rep['exit_px']} (off: {old and old['exit_px']}); dip {rep_dip and rep_dip['reason']}/{liv_dip}; mismatches={bad[:3]}"
 
 
+def every_paper_order_comes_out_again_without_the_engines_code():
+    """scripts/order_audit.py: the orders of every Set of a small grid, replayed by the simulator, come out again from the raw candles by a walk of its own, to the last digit;
+    an order moved by one candle or by a hundredth of a percent is found; and a run leaves the tape and the candles it was given as they were."""
+    import contextlib
+    import hashlib
+    import io
+    import json
+    import pickle
+    import sys
+    sys.path.insert(0, os.path.join(PULSE, "..", "..", "scripts"))
+    import order_audit as oa
+    import stage_eval as sg
+    rng, seen, notes = random.Random(5), 0, []
+    px, rows = 100.0, []
+    for i in range(3000):
+        o_ = px
+        px = round(px * (1 + rng.gauss(0, 0.0025)), 3)
+        rows.append([i * 60000, o_, round(max(o_, px) * (1 + abs(rng.gauss(0, 0.001))), 3), round(min(o_, px) * (1 - abs(rng.gauss(0, 0.001))), 3), px, 1000.0 + rng.random() * 500])
+    before, argv = sg.OVERLAY, sys.argv
+    try:
+        for at_close in (True, False):
+            with tempfile.TemporaryDirectory() as folder:
+                small = overlay(trailOnClose=at_close, trailMinStep=3, tpStepMin=1, setMinStep=1, setStepMax=12, stratShortRange=False, stratIndications=False,
+                                directionMode="split", setScratchEnabled=False)
+                sg.OVERLAY, data, tape = os.path.join(folder, "base.json"), os.path.join(folder, "data"), os.path.join(folder, "tape.pkl")
+                os.mkdir(data)
+                json.dump(small, open(sg.OVERLAY, "w"))
+                json.dump(rows, open(os.path.join(data, SYM + ".json"), "w"))
+                base = sg.OVERLAY
+                s, warm, dirs, confs, out = sg._symbol_job((SYM, [tuple(r[1:]) for r in rows], 0.0))
+                pickle.dump({s: (warm, dirs, confs, out)}, open(tape, "wb"))
+
+                def run(path):
+                    sg.OVERLAY, sys.argv = base, ["order_audit", "--data", data, "--cache", path, "--overlay", base, "--days", "1"]
+                    text = io.StringIO()
+                    with contextlib.redirect_stdout(text), contextlib.redirect_stderr(text):
+                        code = oa.main()
+                    return code, text.getvalue().splitlines()[0]
+                files = [tape, base, os.path.join(data, SYM + ".json")]
+                digest = [hashlib.sha256(open(f, "rb").read()).hexdigest() for f in files]
+                code, line = run(tape)
+                kept = digest == [hashlib.sha256(open(f, "rb").read()).hexdigest() if os.path.exists(f) else "" for f in files]
+                seen += int(line.split()[0].replace(",", ""))
+                k = next(k for k, v in out.items() if k >= 0 and len(v[0]) > 3)
+                found = []
+                for column, by in ((1, 1), (2, 1e-4)):
+                    moved = [type(c)(c.typecode, c) for c in out[k]]
+                    moved[column][2] += by
+                    pickle.dump({s: (warm, dirs, confs, {**out, k: tuple(moved)})}, open(os.path.join(folder, "moved.pkl"), "wb"))
+                    found.append(run(os.path.join(folder, "moved.pkl"))[0])
+                notes.append((at_close, code, kept, found, line))
+    finally:
+        sg.OVERLAY, sys.argv = before, argv
+    return all(n[1] == 0 and n[2] and n[3] == [1, 1] for n in notes) and seen > 5000, f"{seen} orders; {notes}"
+
+
 def set_lane_matches_the_replay_on_random_series():
     """Random series and every base Set of a pack: live and replay agree on the entry levels and on the exit (reason and
     bar, and the price for close-priced exits), TP honoured and ignored."""
@@ -1500,6 +1556,7 @@ def a_parent_opens_at_the_carried_stack_level_and_each_add_is_one_partial():
 
 CHECKS = [
     ("trader.lanes-parity-rule-by-rule", set_lane_matches_the_replay_rule_by_rule),
+    ("trader.lanes-every-paper-order-comes-out-again-without-the-engines-code", every_paper_order_comes_out_again_without_the_engines_code),
     ("trader.lanes-a-trail-moves-once-per-candle-in-replay-and-live", a_trail_moves_once_per_candle_in_replay_and_live),
     ("trader.configured-scratch-reaches-replay-and-live", configured_scratch_threshold_reaches_replay_and_live),
     ("trader.trailing-intrabar-order-is-causal", trailing_does_not_assume_intrabar_extreme_order),

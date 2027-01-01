@@ -1,3 +1,19 @@
+# Ordinary progress, every TP step on 1-minute candles, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/ordinary-progress-20270101.md`. Page: `reports/ordinary_progress_20270101.html`.
+
+- [x] New test rule in force: 1-minute candles, 30 coins, three weeks at a time, never over three months.
+- [x] Every paper order computed again from the candles by code of its own (`scripts/order_audit.py`): 13.5 million, none wrong.
+- [x] TP steps 1 - 32 all over PF 1 on entries against a move of hours (`rebound`), stop at most 4 targets, on in both demo overlays and in the desk.
+- [x] Trailing stops booked at a price the candle had left: corrected in the demo overlays (`trailOnClose`).
+- [x] Live: a working stop is never replaced by a wider one. Live and replay gave the same 33 positions.
+- [-] The general, indication and Short Range entries: no better than random entries, whatever the stage or window. They stay off on the demo.
+- [-] A fixed target at TP steps 1 - 7: under 1 even on the new entries; these steps trail on from their target.
+- [-] Every hour and every day positive: about half the hours and two thirds of the days.
+- [ ] x01 still runs without the two corrections above (`trailOnClose`, the stop that is moved away): only on the owner's word.
+- [ ] The 1-hour book lost in three of the last four three-week periods on the 30 largest coins: to be looked at next.
+- [ ] Demo run on x02: only on the owner's word.
+
 # Reversal sources, Auto PF with proof, 90 days on 1-minute candles, 2027-01-01 (demo overlays)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: `docs/verification/reversal-minutes-20270101.md`. Page: `reports/reversal_minutes_20270101.html`.

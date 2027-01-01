@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SIGNAL_SOURCES } from "./config-model.ts";
-import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES } from "./stage-grid.ts";
+import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, hourReboundOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -221,6 +221,14 @@ test("the desk offers every source of the engine", () => {
 test("Block -Overall: steps are read as the server reads them", () => {
   assert.deepEqual([{}, { steps: 4 }, { levels: 1 }, { steps: 1 }, { steps: 12 }].map((x) => hourBlockSteps(x)), [3, 4, 2, 3, 12]);
   assert.equal(HOUR_BLOCK_COUNTS.length, 12);
+});
+
+test("the trade against a move of hours reads as in hour_book.rebound_of", () => {
+  const usual = { steps: [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32], trade: [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32], ratio: 4, most: 2, give: 2, hold: 24 };
+  assert.deepEqual([undefined, null, true, [], { enabled: false }].map(hourReboundOf), [null, null, null, null, null]);
+  assert.deepEqual(hourReboundOf({}), usual);
+  assert.deepEqual(hourReboundOf({ steps: [3, 1, 3, 0], trade: [], ratio: 9, most: 1.5, give: 0, hold: 12 }), { steps: [1, 3], trade: [], ratio: 4, most: 1.5, give: 2, hold: 12 });
+  assert.deepEqual(hourReboundOf({ steps: [1, 2, 8], trade: [8] })?.trade, [8]);
 });
 
 test("the Auto minimum PF reads as the engine does", () => {

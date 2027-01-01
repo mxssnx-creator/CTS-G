@@ -394,7 +394,21 @@ export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw 
 export const hourCapsOf = (text: string): [number, number][] =>
   text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
     .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
-export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps", flash: "Sudden fall bought, 10-second candles", slow: "Turn after an hour's sell-off, 10-second candles", far: "Sudden fall bought, TP 1.2 % and more", again: "Second turn after a new low, 10-second candles", rush: "With a crash or surge, 10-second candles" } as const;
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps", flash: "Sudden fall bought, 10-second candles", slow: "Turn after an hour's sell-off, 10-second candles", far: "Sudden fall bought, TP 1.2 % and more", again: "Second turn after a new low, 10-second candles", rush: "With a crash or surge, 10-second candles", rebound: "Against a move of hours, on its first turn, TP steps" } as const;
+
+export type HourRebound = { steps: number[]; trade: number[]; ratio: number; most: number; give: number; hold: number };
+/** `rebound` as hour_book.rebound_of reads it (1-minute candles only); null = absent or off. `trade` [] = every step on paper. */
+export function hourReboundOf(raw: unknown): HourRebound | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as { enabled?: unknown }).enabled === false) return null;
+  const row = raw as Record<string, unknown>;
+  const numbers = (key: string, usual: number[]) => {
+    const kept = Array.isArray(row[key]) ? [...new Set((row[key] as unknown[]).filter((x): x is number => typeof x === "number" && x >= 1 && x <= 100))].sort((x, y) => x - y) : [];
+    return kept.length ? kept : usual;
+  };
+  const one = (key: string, usual: number, lo: number, hi: number) => (typeof row[key] === "number" && (row[key] as number) >= lo && (row[key] as number) <= hi ? (row[key] as number) : usual);
+  const steps = numbers("steps", [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32]);
+  return { steps, trade: Array.isArray(row.trade) && !row.trade.length ? [] : numbers("trade", steps), ratio: one("ratio", 4, 0.5, 4), most: one("most", 2, 0.3, 10), give: one("give", 2, 0.1, 10), hold: one("hold", 24, 1, 168) };
+}
 
 /** Which ranges of an indication run, as hour_book.indications_of reads them. */
 export function hourRangesOf(raw: unknown, kind: string): string[] {
