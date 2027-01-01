@@ -1279,7 +1279,6 @@ class StageHistory:
         for depth, pick in enumerate(picks):
             path.append(self.grid.rules[depth, path[0].long if path else 0][pick])
         result = GridResult(tuple(StageCount(*c) for c in counts), tuple(path), Evidence(*evidence))
-        result.counts[0].observe(self.grid,0,0,end-bisect_left(self.closes,now-self.lookback,0,end))
         if along is not None:
             stages, base_ids, base = along
             row_ids = tuple(ids for ids, _, _, _ in stages)

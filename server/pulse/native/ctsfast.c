@@ -438,7 +438,7 @@ typedef struct {
 } Tape;
 typedef struct { int lng, shrt, last, last_neg, short_neg; } Win;
 typedef struct { int depth, lng, start, count; } Rules;
-typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; long all_orders; double all_gain, all_loss; } Count;
+typedef struct { long evaluated, full, qualified, neg_short, neg_last, orders; double gain, loss; long all_orders; double all_gain, all_loss; long long requested, available; long usable, missing; } Count;   /* missing: -1 = never looked at */
 typedef struct Walk { Tape *tape; int depth, lng, path_n, path[STAGE_N]; Ev ev; Count counts[STAGE_N]; struct Walk *next; } Walk;
 typedef struct {
     Arena mem;
@@ -800,6 +800,13 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
     Count *c = res->counts; c->evaluated = rs->count;
     int start = left_of(t->t, t->n, x->now - x->lookback), end = left_of(t->t, t->n, x->now), size = end - start, words = (t->n + 63) / 64, stage = 0;
     Ev all = evidence(t, size, end); c->all_orders = all.count; c->all_gain = all.gain; c->all_loss = all.loss;    /* the stage's own Set, before any lane judged it */
+    for (int d = 0; d < STAGE_N - depth; d++) c[d].missing = -1;
+    if (rs->count) {                                             /* StageCount.observe */
+        int least = 0, most = 0;
+        for (int i = 0; i < rs->count; i++) { const Win *w = x->wins + rs->start + i; int need = w->lng + w->shrt + w->last; least = i ? PMIN(least, need) : need; most = need > most ? need : most; }
+        c->usable = PMIN(size, most); c->missing = least > size ? least - size : 0;
+        for (int i = 0; i < rs->count; i++) { const Win *w = x->wins + rs->start + i; int need = w->lng + w->shrt + w->last; c->requested += need; c->available += PMIN(need, c->usable); }
+    }
     double rank = 0.0; long count = 0;                           /* picked key: (stage, (rank, count)) */
     struct Path { int lng, first; long copies; uint64_t *mask; } *paths = take(&x->mem, rs->count * sizeof(*paths) + 8); int paths_n = 0;
     if (!paths) return NULL;
@@ -838,6 +845,8 @@ static Walk *walk(Ctx *x, int depth, Tape *t, int lng) {
             a->evaluated += b->evaluated * k; a->full += b->full * k; a->qualified += b->qualified * k; a->neg_short += b->neg_short * k;
             a->neg_last += b->neg_last * k; a->orders += b->orders * k; a->gain += b->gain * k; a->loss += b->loss * k;
             a->all_orders += b->all_orders * k; a->all_gain += b->all_gain * k; a->all_loss += b->all_loss * k;
+            a->requested += b->requested * k; a->available += b->available * k; a->usable = b->usable > a->usable ? b->usable : a->usable;
+            if (b->missing >= 0) a->missing = a->missing < 0 ? b->missing : PMIN(a->missing, b->missing);
         }
         double r = rank_of(n->ev); int s = 1 + n->path_n;
         if (s > stage || (s == stage && (r > rank || (r == rank && n->ev.count > count)))) {
@@ -958,7 +967,8 @@ static PyObject *py_grid(PyObject *self, PyObject *args) {
         PyObject *counts = PyTuple_New(STAGE_N), *path = PyTuple_New(r->path_n), *streams = NULL;
         for (int d = 0; counts && d < STAGE_N; d++) {
             Count *k = r->counts + d;
-            PyObject *row = Py_BuildValue("(llllllddldd)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss, k->all_orders, k->all_gain, k->all_loss);
+            PyObject *row = Py_BuildValue("(llllllddlddLLlN)", k->evaluated, k->full, k->qualified, k->neg_short, k->neg_last, k->orders, k->gain, k->loss, k->all_orders, k->all_gain, k->all_loss,
+                                          k->requested, k->available, k->usable, k->missing < 0 ? Py_NewRef(Py_None) : PyLong_FromLong(k->missing));
             if (!row) Py_CLEAR(counts); else PyTuple_SET_ITEM(counts, d, row);
         }
         for (int d = 0; path && d < r->path_n; d++) PyTuple_SET_ITEM(path, d, PyLong_FromLong(r->path[d]));
