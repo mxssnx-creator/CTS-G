@@ -1336,6 +1336,7 @@ class AutoFloors:
             if set_scope or (owned_packs and book.sets[sid].pack in owned_packs):
                 got_own = se.learn_step_floor([(p_, n_) for (t_, p_, n_) in pairs if t_ < boundary], book.pf_set_auto_min, book.step_choice_tolerance(),
                                               book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
+                got_own = se.proven_floor(got_own, [(p_, n_) for (t_, p_, n_) in pairs if t_ < boundary], se.auto_set_pf.ratio_floor(round(key[0] * se.TP_UNIT_PCT, 3), book.static_pf_ratio), book.pf_step_auto_proof)
                 if got_own:
                     own[sid] = float(got_own["floor"])
             if sig[cut - 1] in seen:
@@ -1347,10 +1348,13 @@ class AutoFloors:
         sides = (1, -1) if getattr(book, "direction_split", False) else (0,)
         for side in sides:
             mine = {k: v for k, v in before.items() if k[1] == side}
-            pooled = se.learn_step_floor([x for v in mine.values() for x in v], book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
+            whole = [x for v in mine.values() for x in v]
+            pooled = se.learn_step_floor(whole, book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
             lo, hi = int(round(se.STEP_PF_TP_MIN / se.TP_UNIT_PCT)), int(round(se.STEP_PF_TP_MAX / se.TP_UNIT_PCT))
             for bucket in range(lo, hi + 1):
-                got = se.learn_step_floor(mine.get((bucket, side), ()), book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0)) or pooled
+                got = se.learn_step_floor(mine.get((bucket, side), ()), book.pf_step_auto_min, book.step_choice_tolerance(), book.step_auto_candidates(), getattr(book, "pf_auto_factor", 0.0))
+                manual = se.auto_set_pf.ratio_floor(round(bucket * se.TP_UNIT_PCT, 3), book.static_pf_ratio)
+                got = se.proven_floor(got, mine.get((bucket, side), ()), manual, book.pf_step_auto_proof) or se.proven_floor(pooled, whole, manual, book.pf_step_auto_proof)
                 if got:
                     learned[(bucket, side)] = got["floor"]
         book.step_floor_auto = learned

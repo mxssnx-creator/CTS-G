@@ -242,6 +242,29 @@ def auto_floor_takes_the_lowest_floor_near_the_best_and_falls_back_step_pooled_m
                 f"sources with step 3 only: step 3 {src.get(3)}, others pooled={pooled_ok}; no data -> manual={manual_ok}")
 
 
+def an_auto_floor_that_proves_nothing_gives_way_to_the_manual_one():
+    """Owner 2027-01-01: the Auto minimum PF is used only with enough orders and when it beat the manual floor on the same orders with a PF over 1; else the default holds, step by step and Set by Set."""
+    good = [(1.5, 0.02)] * 30 + [(1.5, -0.01)] * 20 + [(1.1, 0.01)] * 20 + [(1.1, -0.02)] * 30
+    flat = [(1.5, 0.01)] * 30 + [(1.5, -0.02)] * 30 + [(1.1, 0.01)] * 20 + [(1.1, -0.03)] * 30
+    even = [(1.5, 0.02)] * 30 + [(1.5, -0.01)] * 20
+    learn = lambda rows: se.learn_step_floor(rows, 1, 0.05)
+    pure = (se.proven_floor(learn(good), good, 1.05, 20)["floor"] > 1.1, se.proven_floor(learn(good), good, 1.05, 60), se.proven_floor(learn(flat), flat, 1.05, 20), se.proven_floor(learn(even), even, 1.2, 20),
+            se.proven_floor(learn(flat), flat, 1.05, 0) is not None, se.proven_floor(None, flat, 1.05, 0))
+    notes, ok = [], pure == (True, None, None, None, True, None)
+    for scope in ("step", "set"):
+        seen = []
+        for proof in (0, 20, 10 ** 5):
+            b = _book(minPfStepAutoMin=1, minPfSetAutoMin=1, minPfStepAutoScope=scope, minPfStepAutoProof=proof)
+            sets = [s for s in b.by_idx if s.kind == "base" and s.step in (3, 5)]
+            _learn(b, {s.id: _rows(100 + i, 1500) for i, s in enumerate(sets)}, BOUNDARY)
+            seen.append((sum(x["source"] != "manual" for x in b.step_floor_report), len(b.set_floor_auto)))
+            ok = ok and all(x["pfAdmitted"] > 1.0 and x["admitted"] >= 20 for x in b.step_floor_report if x["source"] != "manual" and proof)
+        ok = ok and seen[0][0] > 0 and seen[1][0] <= seen[0][0] and seen[2] == (0, 0) and (scope == "step" or seen[0][1] >= seen[1][1] > 0)
+        notes.append(f"{scope}: learned steps and Sets with proof 0 / 20 / 100000 {seen}")
+    default = se.SetBook().pf_step_auto_proof
+    return ok and default == 20, f"pure {pure}; {'; '.join(notes)}; default {default}"
+
+
 def the_simulator_learns_the_engines_floors():
     """stage_eval.AutoFloors (the walk-forward simulators) and SetBook._learn_step_floors (the engine) learn the same floor for every (step, direction)
     from the same orders closed before the same hour: the simulators no longer run on the manual floors while the engine runs Auto."""
@@ -253,7 +276,7 @@ def the_simulator_learns_the_engines_floors():
     bars = {s_: synth_bars(41 + i, 1500, drift=0.0005 if i % 2 == 0 else -0.0005, vol=0.003) for i, s_ in enumerate(names)}
     times = {s_: [int(T0) + 60 * k for k in range(len(bars[s_]))] for s_ in names}
     patch = {**SMALL, "stageLastN": False, "holdEnabled": False, "histLookbackBars": 600, "histLookbackAuto": False, "stratGeneral": True, "stratIndications": True,
-             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoMin": 30, "minPfStepAutoN": 5, "directionMode": "split", "pauseMode": "off",
+             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoProof": 0, "minPfStepAutoMin": 30, "minPfStepAutoN": 5, "directionMode": "split", "pauseMode": "off",
              "setScratchEnabled": True}
     saved = _os.environ.get("STAGE_OVERLAY_PATCH")
     try:
@@ -301,7 +324,7 @@ def the_simulator_learns_the_engines_own_floor_of_every_set():
     bars = {s_: synth_bars(41 + i, 1500, drift=0.0005 if i % 2 == 0 else -0.0005, vol=0.003) for i, s_ in enumerate(names)}
     times = {s_: [int(T0) + 60 * k for k in range(len(bars[s_]))] for s_ in names}
     patch = {**SMALL, "stageLastN": False, "holdEnabled": False, "histLookbackBars": 600, "histLookbackAuto": False, "stratGeneral": True, "stratIndications": True,
-             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoMin": 30, "minPfStepAutoN": 5, "minPfStepAutoScope": "set", "minPfSetAutoMin": 10, "directionMode": "split", "pauseMode": "off",
+             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoProof": 0, "minPfStepAutoMin": 30, "minPfStepAutoN": 5, "minPfStepAutoScope": "set", "minPfSetAutoMin": 10, "directionMode": "split", "pauseMode": "off",
              "setScratchEnabled": True}
     saved = _os.environ.get("STAGE_OVERLAY_PATCH")
     try:
@@ -501,7 +524,7 @@ def the_packed_simulator_floors_equal_the_plain_ones():
     bars = {s_: synth_bars(61 + i, 1300, drift=0.0004 if i % 2 == 0 else -0.0004, vol=0.003) for i, s_ in enumerate(names)}
     times = {s_: [int(T0) + 60 * k for k in range(len(bars[s_]))] for s_ in names}
     patch = {**SMALL, "stageLastN": False, "holdEnabled": False, "histLookbackBars": 500, "histLookbackAuto": False, "stratGeneral": True, "stratIndications": True,
-             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoMin": 20, "minPfStepAutoN": 5, "minPfStepAutoScope": "set", "minPfSetAutoMin": 8,
+             "minPfByStep": True, "minPfStepAuto": True, "minPfStepAutoProof": 0, "minPfStepAutoMin": 20, "minPfStepAutoN": 5, "minPfStepAutoScope": "set", "minPfSetAutoMin": 8,
              "directionMode": "split", "pauseMode": "off", "setScratchEnabled": True}
     saved = _os.environ.get("STAGE_OVERLAY_PATCH")
     try:
@@ -811,6 +834,7 @@ def base_low_steps_lower_only_the_base_floor_of_the_lowest_steps():
 
 
 CHECKS = [("step-pf." + fn.__name__.replace("_", "-"), fn) for fn in (
+    an_auto_floor_that_proves_nothing_gives_way_to_the_manual_one,
     base_low_steps_lower_only_the_base_floor_of_the_lowest_steps,
     explicit_window_profiles_own_auto_pf_in_a_mixed_desk,
     ratio_midpoints_match_desk_half_up_normalization,

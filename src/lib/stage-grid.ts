@@ -221,6 +221,21 @@ export function hourPretest(config: Record<string, unknown>): { days: number; at
   return days >= 1 && days <= 180 && atLeast > 0 && atLeast <= 10 ? { days, atLeast } : { days: 0, atLeast: 1 };
 }
 
+/** What an Auto minimum PF can be learned for, each on its own (server/pulse/hour_book.py FLOOR_KEYS). */
+export const HOUR_FLOOR_BY = ["source", "type", "source+type", "symbol", "symbol+source", "symbol+type", "side"] as const;
+export type HourFloor = { last: number; by: string[]; need: number; ask: "range" | "least"; samples: number; default: number };
+
+/** `groups.<name>.autoPf` as the engine reads it; last 0 = off. */
+export function hourFloorOf(group: Record<string, unknown>): HourFloor {
+  const raw = group.autoPf as Record<string, unknown> | null | undefined;
+  const on = Boolean(raw) && typeof raw === "object" && !Array.isArray(raw) && raw!.enabled !== false;
+  const whole = (x: unknown, d: number, lo: number, hi: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi ? x as number : d);
+  const by = [...new Set((on && Array.isArray(raw!.by) ? raw!.by as string[] : ["source", "type", "source+type"]).filter((x) => (HOUR_FLOOR_BY as readonly string[]).includes(x)))];
+  const need = Math.min(by.length, whole(raw?.need, Math.floor(by.length / 2) + 1, 1, HOUR_FLOOR_BY.length));
+  return { last: on && by.length ? whole(raw!.last, 12, 3, 250) : 0, by, need, ask: raw?.ask === "least" ? "least" : "range",
+    samples: on ? whole(raw!.samples, 20, 3, 1000) : 20, default: on && typeof raw!.default === "number" && raw!.default >= 0 && raw!.default <= 10 ? raw!.default : 0 };
+}
+
 export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side", "signal+stop+side"] as const;
 export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
@@ -371,7 +386,8 @@ export const HOUR_RANGES = ["short", "medium", "long"] as const;
 export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
   "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
-  "bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier", "new-extreme", "kama"] as const;
+  "bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier", "new-extreme", "kama",
+  "range-sweep", "rsi-reversal-x4", "trend-reversal-reclaim-x4", "trend-reversal-structure-x4", "wick-reject-x4", "range-sweep-x4"] as const;
 /** Sets that are judged only among themselves; a group may have paths of its own. */
 /** "6:4, 12:2, 100:1" (up to step : largest stop per TP) and back; what cannot be read is left out. */
 export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => `${x[0]}:${x[1]}`).join(", ");
@@ -433,6 +449,8 @@ export type HourSetsReport = {
   frames?: HourSetsReport[];
   /** The pre-test: how many indications x directions are read, and those kept on paper today. */
   pretest?: { days: number; atLeast: number; configs: number; off: string[] };
+  /** The Auto minimum PF per group: orders it let open and kept on paper, and per relation how many of its groups chose which lowest PF. */
+  autoPf?: { group: string; last: number; need: number; by: string[]; ask: string; orders: number; pf: number; paper: number; pfPaper: number; floors: number[]; default: number; samples: number; chosen: Record<string, { groups: number; default: number; least: number[]; capped: number }> }[];
   enabled: boolean;
   phase: string;
   sets?: number;

@@ -14,6 +14,18 @@
 - [ ] The 1-hour book lost in three of the last four three-week periods on the 30 largest coins: to be looked at next.
 - [ ] Demo run on x02: only on the owner's word.
 
+# Reversal sources, Auto PF with proof, 90 days on 1-minute candles, 2027-01-01 (demo overlays)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: `docs/verification/reversal-minutes-20270101.md`. Page: `reports/reversal_minutes_20270101.html`.
+
+- [x] Auto minimum PF per source, type and source x type by the last 12 results; with too few samples or no proven gain the default holds, in every book.
+- [x] 30 new candidate sources tested, one of them (range-sweep) and seven known reversal sources on; twelve trend sources on paper.
+- [x] Every position computed on 1-minute candles, before and after, four stretches of three weeks.
+- [x] Trailing without a TP cap: no order ever reached one.
+- [x] Our own stop that fires while it is replaced is no close by hand.
+- [-] Every day and almost every hour positive: 63 % of the days, 67 % of the hours.
+- [-] Auto PF by symbol: no gain over source and type.
+
 # Losing days, block counts that judge themselves, partial orders, 2027-01-01 (demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/losing-days-20270101.md`. Page: `reports/losing_days_20270101.html`.

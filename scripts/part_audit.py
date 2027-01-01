@@ -19,10 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def walk(cfg: Dict[str, Any], cost: float, candles: Dict[str, Tuple[int, Sequence[Sequence[float]]]], orders: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     """`candles`: first hour and rows [open, high, low, close] per coin. `orders`: what the engine says of each: symbol, set, side, stop (share), entry, exit (hours), net, reason, volume, raised, half, adds, parts, dca."""
     on = lambda key: cfg[key] if isinstance(cfg.get(key), dict) and cfg[key].get("enabled") is not False else {}
-    half, block, dca, trail = on("half"), on("block"), on("dca"), cfg.get("trail") or {}
-    at = half.get("at", [])
-    at = sorted(at if isinstance(at, list) else [at])
-    part, add_at, add_part = half.get("part", 0.5), half.get("add"), half.get("addPart", half.get("part", 0.5))
+    every, block, dca, trail = on("half"), on("block"), on("dca"), cfg.get("trail") or {}
     begin, tight_from, tight = trail.get("from", 0), trail.get("tightFrom", 1e9), trail.get("tight", 1)
     out: Dict[str, Any] = {"orders": 0, "parts": 0, "blockAdds": 0, "dcaAdds": 0, "differing": {}}
     last: Dict[Tuple[str, str], int] = {}
@@ -30,6 +27,10 @@ def walk(cfg: Dict[str, Any], cost: float, candles: Dict[str, Tuple[int, Sequenc
     def wrong(what: str, order: Dict[str, Any]) -> None:
         out["differing"].setdefault(what, []).append({k: order[k] for k in ("symbol", "set", "entry", "exit", "net", "reason")})
     for r in sorted(orders, key=lambda x: x["entry"]):
+        half = {} if r.get("direct") else every                       # a group that leaves in one piece
+        at = half.get("at", [])
+        at = sorted(at if isinstance(at, list) else [at])
+        part, add_at, add_part = half.get("part", 0.5), half.get("add"), half.get("addPart", half.get("part", 0.5))
         first, rows = candles[r["symbol"]]
         side, stop, entry = r["side"], r["stop"], rows[r["entry"] - first][3]
         out["orders"] += 1
@@ -102,7 +103,7 @@ def orders_of(book: Any, closed: Sequence[Any]) -> List[Dict[str, Any]]:
         s = book.sets[r.set_i]
         if r.volume and not s.step:
             got.append({"symbol": r.symbol, "set": s.id, "side": s.side, "stop": s.stop / 100.0, "entry": r.entry_hour, "exit": r.exit_hour, "net": r.net, "reason": r.reason, "volume": r.volume, "raised": r.raised,
-                        "half": r.half, "adds": r.sizes, "parts": r.parts, "dca": r.dca})
+                        "half": r.half, "adds": r.sizes, "parts": r.parts, "dca": r.dca, "direct": book.entire_of(r.set_i)})
     return got
 
 

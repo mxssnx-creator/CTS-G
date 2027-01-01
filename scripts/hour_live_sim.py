@@ -280,7 +280,7 @@ def main():
     def both_ways(k, r, net, left, size):
         """`half`: every part that leaves early is a position of its own, and all are compared."""
         s = book.sets[r.set_i]
-        steps = () if not book.half or s.step or size < 0 or size and not book.half[2] else (book.half[2],) if size else book.half[0]
+        steps = () if not book.half or s.step or book.entire_of(r.set_i) or size < 0 or size and not book.half[2] else (book.half[2],) if size else book.half[0]
         gone = [(-1 if size else n, steps[n]) for n in range(len(left))]
         sim[k] = r._replace(net=(net - sum(book._part(s, n) for n, _ in gone)) / (1 - book.half[3 if size else 1] * len(gone)) if gone else net)
         for n, at in enumerate(steps):

@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourAxisOn, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, HOUR_MAJORITY, type HourMajority, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourReboundOf, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourRangeMode, hourRangeModePatch, type HourRangeMode,
+  hourBlockMode, hourOverallOn, hourAxisOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_BLOCK_COUNTS, hourBlockSteps, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourFloorOf, HOUR_FLOOR_BY, hourPathsOf, hourPathsPatch, hourRangeMode, hourRangeModePatch, type HourRangeMode, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, HOUR_MAJORITY, type HourMajority, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourReboundOf,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -241,6 +241,12 @@ export function HourSetsPanel({ report }: { report?: HourSetsReport }) {
               {report.pretest.off.length > 0 && <span className="text-muted"> · {report.pretest.off.map((x) => x.replace(/^hour-/, "")).join(", ")}</span>}
             </p>
           )}
+          {report.autoPf?.map((row) => (
+            <p key={row.group} className="text-xs" data-testid="hour-auto-pf">
+              Auto minimum PF, {row.group}: last {row.last} by {row.by.join(", ")}, {row.need} must agree · opened {count.format(row.orders)}, PF {row.pf.toFixed(2)} · kept on paper {count.format(row.paper)}, PF {row.pfPaper.toFixed(2)}
+              <span className="text-muted"> · learned: {Object.entries(row.chosen).map(([name, x]) => `${name} ${x.least.map((n, k) => (n ? `${n} from ${row.floors[k]}` : "")).filter(Boolean).join(", ") || "nothing proven"}${x.default ? `, ${x.default} on the default` : ""}${x.capped ? ` (${x.capped} up to a highest PF)` : ""}`).join(" · ")}</span>
+            </p>
+          ))}
           {report.block && (
             <p className="text-xs">
               {report.block.sizes ? "Block adds, every size on its own" : `Block add at ${report.block.at} stops in favour`} · {count.format(report.block.adds)} adds, PF {report.block.pf.toFixed(2)} · Exec with adds PF {report.block.with.toFixed(2)}
@@ -689,6 +695,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
           patch({ groups: Object.keys(all).length ? all : undefined });
         };
         const mine = "pretest" in group;
+        const floor = hourFloorOf(group);
         const test = hourPretest(mine ? group : value);
         return (
           <details key={name} className="rounded border border-border p-2">
@@ -698,6 +705,22 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 <PickField label="Pre-test" value={mine ? "own" : "book"} options={[["book", "as above"], ["own", "its own"]]} onChange={(pick) => set({ ...group, pretest: pick === "own" ? test : undefined })} />
                 {mine && <NumberField label="Pre-test, days (0 = off)" value={test.days} min={0} max={180} onChange={(days) => set({ ...group, pretest: { ...test, days: Math.round(days) } })} />}
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
+                <NumberField label="Auto minimum PF: last results (0 = off)" value={floor.last} min={0} max={250} onChange={(last) => set({ ...group, autoPf: last > 0 ? { ...floor, last: Math.max(3, Math.round(last)) } : undefined })} />
+                {floor.last > 0 && HOUR_FLOOR_BY.map((by) => (
+                  <label key={by} className="flex items-center gap-1 text-xs">
+                    <input type="checkbox" checked={floor.by.includes(by)} disabled={floor.by.length === 1 && floor.by[0] === by}
+                      onChange={(e) => { const next = HOUR_FLOOR_BY.filter((x) => (x === by ? e.target.checked : floor.by.includes(x))); set({ ...group, autoPf: { ...floor, by: [...next], need: Math.min(floor.need, next.length) } }); }} />
+                    {by}
+                  </label>
+                ))}
+                {floor.last > 0 && <NumberField label="How many must agree" value={floor.need} min={1} max={floor.by.length} onChange={(need) => set({ ...group, autoPf: { ...floor, need: Math.round(need) } })} />}
+                {floor.last > 0 && <NumberField label="Results each half needs, else the default" value={floor.samples} min={3} max={1000} onChange={(samples) => set({ ...group, autoPf: { ...floor, samples: Math.round(samples) } })} />}
+                {floor.last > 0 && <NumberField label="Default minimum PF (0 = every order)" value={floor.default} min={0} max={10} step={0.05} onChange={(value) => set({ ...group, autoPf: { ...floor, default: value } })} />}
+                <ListField label="Turnover, times the mean, of its own (0 = any candle, empty = as above)" value={Array.isArray(group.volumes) ? group.volumes as number[] : []} lo={0} hi={1000} onChange={(volumes) => set({ ...group, volumes: volumes.length ? volumes : undefined })} />
+                <PickField label="Opens and leaves" value={group.direct === true ? "whole" : group.direct === "parts" ? "parts" : "book"} options={[["book", "as the book: confirmation, early parts, majority"], ["parts", "at once, with early parts"], ["whole", "at once, in one piece"]]}
+                  onChange={(value) => set({ ...group, direct: value === "whole" ? true : value === "parts" ? "parts" : undefined })} />
+                <NumberField label="What one volume of it is worth" value={typeof group.size === "number" ? group.size : 1} min={0.05} max={5} step={0.05} onChange={(size) => set({ ...group, size: size === 1 ? undefined : size })} />
+                {floor.last > 0 && <PickField label="It learns" value={floor.ask} options={[["range", "a lowest or a highest PF"], ["least", "a lowest PF only"]]} onChange={(ask) => set({ ...group, autoPf: { ...floor, ask } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
                 {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && name !== "rebound" && (
                   <PickField label="Short, medium and long ranges" value={hourRangeMode(group)} options={[["pooled", "one type"], ["types", "three types, coin and direction windows shared"], ["apart", "three types, nothing shared"]]}

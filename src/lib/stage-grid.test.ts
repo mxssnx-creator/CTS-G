@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SIGNAL_SOURCES } from "./config-model.ts";
-import { hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, HOUR_LANES, hourOverallOn, hourPathsOf, hourPretest, hourReboundOf, hourPathsPatch, hourSetsOf, hourRangeMode, hourRangeModePatch, HOUR_BLOCK_COUNTS, hourBlockSteps } from "./stage-grid.ts";
+import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, hourReboundOf } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -229,4 +229,10 @@ test("the trade against a move of hours reads as in hour_book.rebound_of", () =>
   assert.deepEqual(hourReboundOf({}), usual);
   assert.deepEqual(hourReboundOf({ steps: [3, 1, 3, 0], trade: [], ratio: 9, most: 1.5, give: 0, hold: 12 }), { steps: [1, 3], trade: [], ratio: 4, most: 1.5, give: 2, hold: 12 });
   assert.deepEqual(hourReboundOf({ steps: [1, 2, 8], trade: [8] })?.trade, [8]);
+});
+
+test("the Auto minimum PF reads as the engine does", () => {
+  assert.deepEqual(hourFloorOf({ autoPf: {} }), { last: 12, by: ["source", "type", "source+type"], need: 2, ask: "range", samples: 20, default: 0 });
+  assert.deepEqual(hourFloorOf({ autoPf: { last: 20, by: ["symbol", "symbol", "x"], need: 9, ask: "least", samples: 30, default: 1.1 } }), { last: 20, by: ["symbol"], need: 1, ask: "least", samples: 30, default: 1.1 });
+  for (const autoPf of [undefined, null, { enabled: false }, { by: ["none"] }]) assert.equal(hourFloorOf({ autoPf }).last, 0);
 });
