@@ -2466,6 +2466,40 @@ def a_fired_stop_nobody_was_charged_with_is_no_close_by_hand():
     return got[0] == ([("sl", 97.0), ("sl", 98.0)], False) and got[1][1] and all("unverified" in r for r, _ in got[1][0]), f"own fills {got[0]}, by hand {got[1]}"
 
 
+def our_own_stop_that_beats_the_close_is_no_close_by_hand():
+    """x02 2027-01-01, ATH: the stop fired in the second it was replaced, the close sent after it read "No position to close", and the symbol rested four hours as closed by hand."""
+    class Venue(ListVenue):
+        def _fill(self, row, px, share=1.0):
+            super()._fill(row, px, share)
+            row["updateTime"] = int(time.time() * 1000)
+        def post(self, path, params=None):
+            if path.endswith("/trade/order") and (params or {}).get("type") == "MARKET" and (params or {}).get("side") == "SELL":
+                return {"code": 101205, "msg": "No position to close"}
+            return super().post(path, params)
+    def run(own):
+        venue = Venue()
+        p, _ = _pulse(venue, (1,))
+        hour = 500000
+        b = hl.Bundle(hl.bundle_id(1, 2.0, hour), SYM, 1, 2.0, 240, hour, ("a",))
+        p.hours.due = {(b.symbol, b.set_id): b}
+        for conf, s, d, why, sid in p.hour_candidates((hour + 1) * 3600 + 20).values():
+            p.place(s, d, why, conf, sid)
+        pos = next(iter(p.open.values()))
+        if own:
+            old = pos.sl_oid
+            venue.trigger(old, 98.0)
+            pos.sl_oid = pos.sec_sl_oid = "987654321"                  # the one that should replace it, cancelled by the venue at once
+        else:
+            venue.net[SYM, "LONG"] = 0.0
+        p.__dict__.pop("_fired", None)
+        asked = []
+        p.verified_position_settlement = lambda pos, external=True: asked.append(external) or None
+        ok, price = p.market_close(pos)
+        return ok, round(price, 2), bool(pos.exit_price_estimated), asked
+    own, hand = _isolated(lambda: run(True)), _isolated(lambda: run(False))
+    return own == (True, 98.0, False, []) and hand[0] and hand[2] and hand[3] == [True], f"own stop {own}, nobody's {hand}"
+
+
 def the_fill_sync_asks_for_the_last_minutes():
     """BingX answers the order list without a start with orders of the day before: the sync of our own fills never saw a new one."""
     asked = []
@@ -2991,6 +3025,91 @@ def the_pretest_keeps_losing_indications_on_paper():
     return ok, f"{len(opened)} orders, {bad} differ, {refused} refused, {kept} opened; paper orders the same {same}, counted {counted}, off today {len(report['pretest']['off'])} of {report['pretest']['configs']}"
 
 
+def the_auto_minimum_pf_is_learned_by_every_group_alone():
+    """`autoPf` against a plain reading with exact fractions: for every order that passes all stages each relation reads the PF of its own last n results, looks up what followed such readings before
+    (its own ones and a share of its group's), and the order opens when enough of them agree. Refused orders stay on paper and teach on; another group's orders, and every result, stay the same."""
+    from fractions import Fraction as F
+    history = _history(8, 2600, 9)
+    base = {"enabled": True, "volumes": [3], "stops": [2, 4], "indications": {"move": True, "ema-trend": ["short", "medium"]},
+            "lanes": [[{"n": 5, "below": 1.6, "by": "side"}]], "paths": [[[{"n": 8, "atLeast": 0.4, "by": "signal+side"}]]]}
+    _, opened0, closed0 = _runs(base, history)
+    before = {(o.set_i, o.symbol, o.entry_hour): o.volume for o in opened0}
+    notes, ok = [], True
+    for asks in ("range", "least"):
+        rule = {"last": 6, "by": ["source", "type", "source+type"], "need": 2, "ask": asks, "memory": 50, "prior": 20, "within": 0.05}
+        book, opened, closed = _runs({**base, "groups": {"indications": {"autoPf": rule}}}, history)
+        ends = {(r.set_i, r.symbol, r.entry_hour): (r.exit_hour, r.net) for r in closed}
+        rows, kept, whole = {}, {}, {}
+        def pf(k, x):
+            return F(x[0], 1) >= F(hb.FLOORS[k]) * x[1]
+        waiting, bad, refused, traded, capped = [], 0, 0, 0, 0
+        cached = {}
+        for o in opened:
+            s, was = book.sets[o.set_i], before[o.set_i, o.symbol, o.entry_hour]
+            for w in sorted([w for w in waiting if w[0] < o.entry_hour], key=lambda w: w[:2]):
+                waiting.remove(w)
+                _, _, net, keys, reads = w
+                x = int(net * hb.SCALE)
+                for name, key, k in zip(rule["by"], keys, reads):
+                    if k >= 0:
+                        kept.setdefault((name, key), []).append((k, x))
+                        whole.setdefault(name, []).append((k, x))
+                        cached.pop((name, key), None)
+                    rows.setdefault((name, key), []).append(x)
+            if s.group != 1:
+                bad += o.volume != was
+                continue
+            if not was:
+                bad += o.volume != 0
+                continue
+            source = hb.ALL_SIGNALS[s.signal][0]
+            keys, reads, says = [(source, s.side), (s.range, s.side), (s.signal, s.side)], [], 0
+            for name, key in zip(rule["by"], keys):
+                last = rows.get((name, key), [])[-6:]
+                sums = (sum(x for x in last if x > 0), -sum(x for x in last if x < 0))
+                k = max(j for j in range(8) if pf(j, sums)) if len(last) == 6 else -1
+                reads.append(k)
+                if k < 0:
+                    says += 1
+                    continue
+                if (name, key) not in cached:
+                    own, of = kept.get((name, key), [])[-50:], whole.get(name, [])[-2500:]
+                    share = 20 / max(1, len(of))
+                    table = [[(sum(abs(x) for j, x in own if j == b and (x < 0) == lost) + sum(abs(x) for j, x in of if j == b and (x < 0) == lost) * share) / 2 ** 110 for lost in (False, True)] for b in range(8)]
+                    total = sum(map(sum, table))
+                    def worth(a, b, share=0.25 if asks == "range" else 0.1):
+                        gain, loss = sum(x[0] for x in table[a:b]), sum(x[1] for x in table[a:b])
+                        return gain / max(loss, 1e-9) if gain + loss > share * total else 0.0
+                    if asks == "least":
+                        top = max(worth(a, 8) for a in range(8))
+                        pick = (next(a for a in range(8) if worth(a, 8) >= top * 0.95), 8)
+                    else:
+                        best, pick = 0.0, (0, 8)
+                        for a in range(8):
+                            for span in ((a, 8), (0, a + 1)):
+                                if worth(*span) > best * 1.05:
+                                    best, pick = worth(*span), span
+                    cached[name, key] = pick
+                lo, hi = cached[name, key]
+                says += lo <= k < hi
+                capped += hi < 8
+            lets = says >= 2
+            bad += o.volume != (was if lets else 0) or o.asked != tuple(reads)
+            refused += not lets
+            traded += lets
+            end = ends.get((o.set_i, o.symbol, o.entry_hour))
+            if end:
+                waiting.append((end[0], closed.index(next(r for r in closed if (r.set_i, r.symbol, r.entry_hour) == (o.set_i, o.symbol, o.entry_hour))), end[1], keys, reads))
+        same = [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed] == [(r.set_i, r.symbol, r.exit_hour, r.net) for r in closed0]
+        said = book.report()["autoPf"]
+        counted = sum(x["orders"] + x["paper"] for x in said) == sum(1 for o in opened if o.asked and (o.set_i, o.symbol, o.entry_hour) in ends)
+        ok = ok and not bad and refused > 30 and traded > 30 and same and counted and (capped > 30) == (asks == "range")
+        notes.append(f"{asks}: {bad} differ, {refused} refused, {traded} opened, results the same {same}, counted {counted}")
+    off = [hb.floor_of(x) for x in (None, 3, {"enabled": False}, {"by": ["none"]}, {"by": []})]
+    wild = hb.floor_of({"last": True, "need": 99, "within": 9, "memory": 1, "prior": 0, "by": ["symbol", "symbol", 3]})
+    return ok and set(off) == {None} and wild == (("symbol",), 12, 1, True, 400, 60, 0.05) and hb.floor_of({}) == (("source", "type", "source+type"), 12, 2, True, 400, 60, 0.05), "; ".join(notes)
+
+
 def ranges_paper_sets_and_carrying_on():
     """(1) A group split into ranges: every range trades exactly as in a book that holds nothing but its own indications. (2) Distances and indications on paper open nothing; all other orders
     and every paper order stay the same. (3) `carry` adds to a chain exactly the chains that let everything through from Real on, never at Base or Main."""
@@ -3295,6 +3414,8 @@ CHECKS = [
     ("hour-sets.a-part-that-left-gets-no-new-stop", a_part_that_left_gets_no_new_stop),
     ("hour-sets.orders-of-one-candle-open-together", orders_of_one_candle_open_together),
     ("hour-sets.a-group-asks-for-the-account-once", a_group_asks_for_the_account_once),
+    ("hour-sets.the-auto-minimum-pf-is-learned-by-every-group-alone", the_auto_minimum_pf_is_learned_by_every_group_alone),
+    ("hour-sets.our-own-stop-that-beats-the-close-is-no-close-by-hand", our_own_stop_that_beats_the_close_is_no_close_by_hand),
     ("hour-sets.a-fired-stop-nobody-was-charged-with-is-no-close-by-hand", a_fired_stop_nobody_was_charged_with_is_no_close_by_hand),
     ("hour-sets.the-fill-sync-asks-for-the-last-minutes", the_fill_sync_asks_for_the_last_minutes),
     ("hour-sets.a-left-over-order-explains-the-parts-it-closed", a_left_over_order_explains_the_parts_it_closed),

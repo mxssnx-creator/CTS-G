@@ -192,6 +192,20 @@ export function hourPretest(config: Record<string, unknown>): { days: number; at
   return days >= 1 && days <= 180 && atLeast > 0 && atLeast <= 10 ? { days, atLeast } : { days: 0, atLeast: 1 };
 }
 
+/** What an Auto minimum PF can be learned for, each on its own (server/pulse/hour_book.py FLOOR_KEYS). */
+export const HOUR_FLOOR_BY = ["source", "type", "source+type", "symbol", "symbol+source", "symbol+type", "side"] as const;
+export type HourFloor = { last: number; by: string[]; need: number; ask: "range" | "least" };
+
+/** `groups.<name>.autoPf` as the engine reads it; last 0 = off. */
+export function hourFloorOf(group: Record<string, unknown>): HourFloor {
+  const raw = group.autoPf as Record<string, unknown> | null | undefined;
+  const on = Boolean(raw) && typeof raw === "object" && !Array.isArray(raw) && raw!.enabled !== false;
+  const whole = (x: unknown, d: number, lo: number, hi: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi ? x as number : d);
+  const by = [...new Set((on && Array.isArray(raw!.by) ? raw!.by as string[] : ["source", "type", "source+type"]).filter((x) => (HOUR_FLOOR_BY as readonly string[]).includes(x)))];
+  const need = Math.min(by.length, whole(raw?.need, Math.floor(by.length / 2) + 1, 1, HOUR_FLOOR_BY.length));
+  return { last: on && by.length ? whole(raw!.last, 12, 3, 250) : 0, by, need, ask: raw?.ask === "least" ? "least" : "range" };
+}
+
 export const HOUR_SCOPES = ["set", "symbol", "symbol+side", "symbol+stop+side", "stop+side", "signal+side", "side", "all", "step+side", "exit+side", "signal+stop+side"] as const;
 export const HOUR_SCOPE_LABEL: Record<(typeof HOUR_SCOPES)[number], string> = {
   set: "own Set", symbol: "symbol", "symbol+side": "symbol + direction", "symbol+stop+side": "symbol + stop + direction",
@@ -390,6 +404,8 @@ export type HourSetsReport = {
   frames?: HourSetsReport[];
   /** The pre-test: how many indications x directions are read, and those kept on paper today. */
   pretest?: { days: number; atLeast: number; configs: number; off: string[] };
+  /** The Auto minimum PF per group: orders it let open and kept on paper, and per relation how many of its groups chose which lowest PF. */
+  autoPf?: { group: string; last: number; need: number; by: string[]; ask: string; orders: number; pf: number; paper: number; pfPaper: number; floors: number[]; chosen: Record<string, { groups: number; least: number[]; capped: number }> }[];
   enabled: boolean;
   phase: string;
   sets?: number;
