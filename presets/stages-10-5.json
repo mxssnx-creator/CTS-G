@@ -43,6 +43,7 @@
     "axisContEnabled": false,
     "coreMarginSlots": 0,
     "coreBalanceShare": 0.067,
-    "useMaxLeverage": true
+    "useMaxLeverage": true,
+    "coreAxisEnabled": false
   }
 }
