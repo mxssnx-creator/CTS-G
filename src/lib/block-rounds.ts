@@ -1,6 +1,7 @@
 /** Block rounds (server: server/pulse/block_rounds.py): a group's positions form blocks of N; after a losing one each
  * further block runs at more volume than the one before (1 + ratio x level of the original volume: count 4 with 3 steps is 4, 4, 4 = 12 positions),
- * the last step holds until the volume-weighted net is positive. Every block count 1..12 runs its own procedure. */
+ * the last step holds until the volume-weighted net is positive. Every block count 1..12 runs its own procedure. With `grow` a step has that many times the volume
+ * of the step before. */
 export const ROUND_RELATIONS = ["overall", "direction", "symbol", "indication", "type", "set", "step", "symbol+direction"] as const;
 export type RoundRelation = (typeof ROUND_RELATIONS)[number];
 export const ROUND_RELATION_LABEL: Record<RoundRelation, string> = {
@@ -19,7 +20,7 @@ export const ROUND_LEVEL_MAX = 11;
 /** Blocks in a row, the first at the base volume: the top level + 1. */
 export const ROUND_STEPS_MAX = ROUND_LEVEL_MAX + 1;
 export const ROUND_PAUSE_MAX = 6;
-export const ROUND_MULT_MAX = 5;
+export const ROUND_MULT_MAX = 32;
 export type RoundCount = { on: boolean; ratio: number; step: boolean; maxLevel: number; pause: number; active?: number };
 export type BlockRoundsConfig = {
   enabled: boolean;
@@ -32,11 +33,12 @@ export type BlockRoundsConfig = {
   autoMin: number;
   autoPf: number;
   autoRatio: number;
+  grow?: number;
   counts: Record<string, RoundCount>;
 };
 export const ROUND_AUTO_N_MAX = 200;
 
-const OFF: RoundCount = { on: false, ratio: 0, step: false, maxLevel: 1, pause: 0 };
+export const ROUND_OFF: RoundCount = { on: false, ratio: 0, step: false, maxLevel: 1, pause: 0 };
 /** The desk default = what the demo overlays carry (owner 2027-01-01): every block count 1 - 12 runs in 3 steps at 1, 1.1 and 1.2 volumes, Auto keeps the
  * ones that earn it. Ratio 0.1 read the smallest drawdown of the settings measured (docs/verification/block-steps-20270101.md). */
 export const DEFAULT_BLOCK_ROUNDS: BlockRoundsConfig = {
@@ -85,7 +87,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
         maxLevel: Math.trunc(bounded(o.maxLevel, 1, ROUND_LEVEL_MAX, 1)),
         pause: Math.trunc(bounded(o.pause, 0, ROUND_PAUSE_MAX, 0)),
       };
-    } else counts[String(n)] = { ...OFF };
+    } else counts[String(n)] = { ...ROUND_OFF };
   }
   const autoN = Math.trunc(bounded(r.autoN, 1, ROUND_AUTO_N_MAX, 30));
   return {
@@ -97,6 +99,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
     autoMin: Math.min(autoN, Math.trunc(bounded(r.autoMin, 1, ROUND_AUTO_N_MAX, 15))),
     autoPf: bounded(r.autoPf, 0.5, 3, 1),
     autoRatio: bounded(r.autoRatio, 0.05, ROUND_RATIO_MAX, 1),
+    ...(Number(r.grow) > 0 ? { grow: bounded(r.grow, 1.05, 5, 1.5) } : {}),
     counts,
   };
 }
@@ -104,6 +107,7 @@ export function blockRoundsOf(raw: unknown): BlockRoundsConfig {
 /** The largest multiple one entry can get: 1 + every switched-on count at its top level, for every selected relation, under the ceiling. */
 export function blockRoundsMax(cfg: BlockRoundsConfig): number {
   if (!cfg.enabled) return 1;
+  if (cfg.grow) return Math.min(cfg.maxMult, cfg.grow ** Math.max(1, ...Object.values(cfg.counts).map((c) => ((c.on || cfg.auto) && c.step ? c.maxLevel : 1))));
   let add = 0;
   for (const n of ROUND_COUNTS) {
     const c = cfg.counts[String(n)];

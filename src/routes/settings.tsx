@@ -5,7 +5,7 @@ import {VolumeRatioSliders} from "../../shared/cts-volume/sliders.tsx";
 import {PORTED_CATALOG,DEFAULT_TACTIC_SOURCES,DEFAULT_INVERSE_SOURCES} from "../../shared/cts-indications/catalog.ts";
 import { stepPfRows } from "../lib/step-pf-view.ts";
 import { AUTO_LOSS_RELATE, DEFAULT_RELATE_CONFIG, RELATE_SOURCES, type RelateConfig } from "@/lib/relate-config";
-import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_STEPS_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf, roundSteps, withRoundSteps } from "@/lib/block-rounds";
+import { ROUND_AUTO_N_MAX, ROUND_COUNTS, ROUND_OFF, ROUND_STEPS_MAX, ROUND_MULT_MAX, ROUND_PAUSE_MAX, ROUND_RATIO_MAX, ROUND_RELATIONS, ROUND_RELATION_LABEL, blockRoundsMax, blockRoundsOf, roundSteps, withRoundSteps } from "@/lib/block-rounds";
 import { RELATIONS, RELATION_LABEL, RELATION_MULT_MAX, RELATION_PF_FLOOR, RELATION_RATIO_MAX, RELATION_ROLE, relationLanesOf, relationMultiple } from "@/lib/relation-lanes";
 import { DEFAULT_LAST_N_LANES, WINDOW_GRID_FIELDS, lastNLanes, type LastNLane } from "@/lib/lane-policy";
 import { SetsOverview } from "@/components/sets-overview";
@@ -1454,12 +1454,14 @@ function SettingsPage() {
               {(() => {
                 const cfg = blockRoundsOf(overlay.blockRounds);
                 const update = (change: Partial<typeof cfg>) => patch("blockRounds", blockRoundsOf({ ...cfg, ...change }));
-                const setCount = (n: number, change: Partial<(typeof cfg.counts)[string]>) => update({ counts: { ...cfg.counts, [String(n)]: { ...cfg.counts[String(n)], ...change } } });
+                const setCount = (n: number, change: Partial<(typeof cfg.counts)[string]>) => update({ counts: { ...cfg.counts, [String(n)]: { ...(cfg.counts[String(n)] ?? ROUND_OFF), ...change } } });
                 return (
                   <div data-testid="block-rounds-settings">
                     <Grid>
                       <Toggle label="Block rounds" on={cfg.enabled} onChange={(enabled) => update({ enabled })} />
                       <Num label="Volume multiple ceiling" value={cfg.maxMult} min={1} max={ROUND_MULT_MAX} step={0.25} hint="1 + the raised procedures' ratio × level, never above this" onChange={(maxMult) => update({ maxMult })} />
+                      <Num label="Volume of a step, times the step before (0 = ratio × level)" value={cfg.grow ?? 0} min={0} max={5} step={0.05}
+                        hint="1.5: 1.5, 2.25, 3.4 … of the original volume; every finished block that leaves the lane behind is a step, and the last volume stays until net positive" onChange={(grow) => update({ grow })} />
                       <Toggle label="Auto: every block count decides by its own newest results" on={cfg.auto} onChange={(auto) => update({ auto })} />
                       <Num label="Auto · newest results judged (last N)" value={cfg.autoN} min={1} max={ROUND_AUTO_N_MAX} step={1}
                         hint="per Set, lane, relation group and count: level × net of positions opened while that procedure was raised, including paper observations"
@@ -1491,7 +1493,7 @@ function SettingsPage() {
                         </thead>
                         <tbody>
                           {ROUND_COUNTS.map((n) => {
-                            const c = cfg.counts[String(n)];
+                            const c = cfg.counts[String(n)] ?? ROUND_OFF;
                             return (
                               <tr key={n} className="border-t border-border">
                                 <td className="py-1.5 font-mono">{n}</td>

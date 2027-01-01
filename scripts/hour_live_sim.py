@@ -5,7 +5,7 @@ position the trader opened and closed compared with the order the replay has for
     python3 -B scripts/hour_live_sim.py --data DIR [--data DIR] [--symbols 80] [--hours 1500] [--restart 0.5] [--tf 5]
 
 Prints: positions, those that differ from the replay, the PF of both on the same positions, what was not opened and why, and the time per hour."""
-import argparse, collections, glob, json, os, sys, tempfile, time
+import argparse, collections, glob, json, math, os, random, re, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ["CTSG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="hour-live-")
@@ -127,6 +127,7 @@ def main():
     ap.add_argument("--restart", type=float, default=0.5, help="part of the test after which the trader is replaced by a new process on the same files (0 = never)")
     ap.add_argument("--config", default="{}", help="hourSets keys as JSON")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--lots", action="store_true", help="contracts with the lots and the smallest order of a real venue, not finer ones; the quantities are compared either way")
     ap.add_argument("--tf", type=int, default=60, choices=hb.FRAMES, help="minutes a candle, --tf=-10 for ten seconds; --config is then that frame's keys, --hours counts its candles")
     a = ap.parse_args()
     global TF, SEC
@@ -151,12 +152,18 @@ def main():
     if TF < 0:
         venue.TRAIL_BATCH = venue.ENTRY_BATCH = 5                         # as at BingX: five orders a request
         venue.LISTS_FIRED_ORDERS = True
-    contracts = {s: pt.Contract(s, 1e-6, 1e-6, 6, 10, 0.0001, 150) for s in names}
+    coarse = random.Random(5)
+    def contract(s):
+        if not a.lots:
+            return pt.Contract(s, 1e-6, 1e-6, 6, 10, 0.0001, 150)
+        step = 10.0 ** math.floor(math.log10(coarse.uniform(0.1, 2.5) / history[s][-1][4]))      # as at BingX: a lot is worth a cent to two dollars, nothing under two dollars
+        return pt.Contract(s, step, step, max(0, -int(math.floor(math.log10(step)))), 10, 2.0, 150)
+    contracts = {s: contract(s) for s in names}
 
     def boot():
         p = pt.Pulse(venue, contracts)
         pt.SYMBOLS[:] = names
-        p.halted, p.available, p.equity, p.boot_ts = False, 1e6, 1e6, 0.0
+        p.halted, p.available, p.equity, p.boot_ts = False, *([1e5] * 2 if a.lots else [1e6] * 2), 0.0
         p.hours.pause = lambda s: time.sleep(s)
         p.closed = type(p.closed)(p.closed, maxlen=20000)                      # the engine keeps its last 80 closes; a fall of the whole market closes more than that within one step
         p.hours.configure(cfg["hourSets"], pt.cost_as_frac(p.position_cost_pct))
@@ -202,6 +209,7 @@ def main():
             if o["status"] == "NEW" and str(o["type"]).startswith(("STOP", "TAKE")) and oid not in used:
                 faults[f"{when}: a control order without a position"] += 1
 
+    sizes, ones = {}, []
     faults, audited, shown = collections.Counter(), [0], []
     for hour in range(start - 1, end + 1):
         t0 = real_time()
@@ -244,7 +252,12 @@ def main():
             x = p.open.get(p.position_key(s, "LONG" if d > 0 else "SHORT", sid))
             if a.verbose:
                 print(hour, sid, why, x and (x.entry, x.base_entry, x.sl_pct, x.sl, x.trail, p.opt_fracs(x)))
-            if x is None:
+            if x is not None:
+                sizes[s, sid] = x.qty * x.entry
+                ones.append(p.sized_notional())
+            elif (s, sid) in book_of(p).taken:
+                errors["too small alone, opened with its next part"] += 1
+            else:
                 errors["not opened: " + str(getattr(p, "last_error", "") or "refused")[-80:]] += 1
         for _ in range(40):                                              # the stop of a new position follows its fill
             p.manage()
@@ -263,23 +276,46 @@ def main():
     stops = sum(1 for x in p.open.values() if (venue.orders.get(str(x.sl_oid)) or {}).get("status") != "NEW")
     book = hb.HourBook({**json.loads(a.config), "enabled": True, "tf": TF if TF > 0 else hb.label(TF)}, pt.cost_as_frac(p.position_cost_pct))
     _, closed = hb.replay(book, {s: [r for r in rows if r[0] > start - (hl.HISTORY_H if TF == 60 else hl.FRAME_HISTORY[TF] * 86400 // SEC)] for s, rows in history.items()})
-    sim, volume = {}, {}
+    sim, volume, whole = {}, {}, {}                                  # whole: every order and every add in volumes of one order, its raises with it, all its parts together
+    def both_ways(k, r, net, left, size):
+        """`half`: every part that leaves early is a position of its own, and all are compared."""
+        s = book.sets[r.set_i]
+        steps = () if not book.half or s.step or size < 0 or size and not book.half[2] else (book.half[2],) if size else book.half[0]
+        gone = [(-1 if size else n, steps[n]) for n in range(len(left))]
+        sim[k] = r._replace(net=(net - sum(book._part(s, n) for n, _ in gone)) / (1 - book.half[3 if size else 1] * len(gone)) if gone else net)
+        for n, at in enumerate(steps):
+            part = k[0], k[1].replace("b" if size else ":@", f"p{round(at * s.stop, 4):g}" + ("b" if size else ":@"))
+            sim[part] = sim[k] if n >= len(left) else r._replace(net=at * s.stop / 100 - book.cost, exit_hour=left[n], reason="tp")
+            volume[part] = volume.get(k, 0)
     for r in closed:
-        if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in r.sizes)) >= start - 1:
+        if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in (*r.sizes, *r.dca))) >= start - 1:
             s = book.sets[r.set_i]
             k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
             if r.entry_hour >= start - 1:
-                sim[k] = r
+                both_ways(k, r, r.net, r.half, 0)
+                whole[k] = whole.get(k, 0) + r.volume * (1 + r.raised) * book.share_of(r.set_i)
             if r.add is not None and r.add_hour >= start - 1:
                 b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
                 sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
                 volume[b] = volume.get(b, 0) + book.block[1] * r.volume
+                whole[b] = whole.get(b, 0) + book.block[1] * r.volume * book.share_of(r.set_i)
             volume[k] = volume.get(k, 0) + r.volume
-            for size, at, net, much in r.sizes:                          # the Auto sizes that were made: a position each
+            for n, (size, at, net, much) in enumerate((*r.sizes, *((-x, *rest) for x, *rest in r.dca))):      # the Auto sizes that were made, and DCA: a position each
                 if much and at >= start - 1:
                     b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, size, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
-                    sim[b] = r._replace(net=net, entry_hour=at)
+                    both_ways(b, r._replace(entry_hour=at), net, (r.parts[n][0],) if r.parts and size > 0 and r.parts[n][0] >= 0 else (), size)
                     volume[b] = volume.get(b, 0) + much * r.volume
+                    whole[b] = whole.get(b, 0) + much * r.volume * book.share_of(r.set_i)
+    a.one = sorted(ones)[len(ones) // 2] if ones else 1.0                # one volume, USDT
+    made, parts, ratios = {}, {}, []
+    for (symbol, name), q in sizes.items():                           # what every order opened with at the venue, its parts added up
+        k = symbol, re.sub(r"p[0-9.]+(?=b|:@)", "", name)
+        made[k] = made.get(k, 0.0) + q
+        parts[k] = parts.get(k, 0) + 1
+    for k in sorted(set(made) & set(whole)):
+        ratios.append((made[k] / (whole[k] * a.one), k, round(made[k], 2), round(whole[k] * a.one, 2), parts[k]))
+    ratios.sort()
+    asked = math.fsum(x[3] for x in ratios)
     both, wrong, far = sorted(set(sim) & set(live)), [], 0.0
     for k in both:
         x, r = live[k], sim[k]
@@ -291,7 +327,7 @@ def main():
     pf = lambda v: round(sum(x for x in v if x > 0) / max(-sum(x for x in v if x <= 0), 1e-12), 3)
     print(json.dumps({"symbols": len(names), "minutes": TF, "candles": a.hours, "positionsDue": due, "closedLive": len(live), "closedReplay": len(sim), "compared": len(both), "differ": len(wrong), "largestGrossGap": round(far, 6),
                       "onlyLive": len(set(live) - set(sim)), "onlyReplay": len(set(sim) - set(live)), "pfLive": pf([float(live[k].pnl_pct or 0) - book.cost for k in both]),
-                      "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors), "controlsAudited": audited[0], "controlFaults": dict(faults),
+                      "pfReplay": pf([sim[k].net for k in both]), "ordersOfParts": sum(x[4] > 1 for x in ratios), "askedUSDT": round(asked), "openedUSDT": round(math.fsum(x[2] for x in ratios)), "openedPerAsked": [round(ratios[int(q * (len(ratios) - 1))][0], 3) for q in (0, 0.05, 0.5, 0.95, 1)] if ratios else [], "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors), "controlsAudited": audited[0], "controlFaults": dict(faults),
                       "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow, **({"candlesWithStopsLeft": behind} if TF < 0 else {})}, indent=1))
     for row in shown:
         print("control", row)
