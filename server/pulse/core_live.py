@@ -459,6 +459,7 @@ class CoreLive:
                        else self.block().multiplier(s, sym, cand.dir))
         if not entry_hour and not lane:
             mult *= self._lane_volume.get((sym, s.id), 1)
+        self.leverage(sym)  # first, so the size and its margin count with the leverage that is really on
         with self._size_lock:
             self.sizing_hour = bool(entry_hour)  # the hourly rule may use the reserved margin
             self.sizing_side = "LONG" if cand.dir > 0 else "SHORT"
@@ -471,7 +472,6 @@ class CoreLive:
                     mult = round(qty / base, 3)  # what the quantity steps really gave, for the statistics
         if qty <= 0:
             return None
-        self.leverage(sym)
         side = "LONG" if cand.dir > 0 else "SHORT"
         cid = self._cid("o")
         body = {

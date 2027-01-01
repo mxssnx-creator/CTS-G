@@ -40,6 +40,9 @@
       "relateOnce": true,
       "volume": 2
     },
-    "axisContEnabled": false
+    "axisContEnabled": false,
+    "coreMarginSlots": 0,
+    "coreBalanceShare": 0.067,
+    "useMaxLeverage": true
   }
 }

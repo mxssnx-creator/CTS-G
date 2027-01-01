@@ -746,6 +746,30 @@ def coordination_auto() -> None:
     check("the lane sizes a due entry from all lanes' history", got[0] > 1.0 and "coord" in r.stats, str(got))
 
 
+def max_leverage_is_read_not_assumed() -> None:
+    import pulse_trader as pt
+    calls: list = []
+
+    class Api:
+        path_cd: dict = {}
+
+        def get(self, path, params):
+            return {"code": 0, "data": {"maxLongLeverage": 25, "maxShortLeverage": 25, "longLeverage": 10, "shortLeverage": 25}}
+
+        def post(self, path, params):
+            calls.append(params)
+            return {"code": 0}
+
+    t = SimpleNamespace(contracts={}, lev_map={"A-USDT": 150}, lev_max={"A-USDT": 150}, api=Api(), use_max_leverage=True,
+                        ok=lambda r: r.get("code") == 0, _persist_lev=lambda: None)
+    got = pt.Pulse.ensure_max_leverage(t, "A-USDT")
+    sent = [(c.get("side"), c.get("leverage")) for c in calls if "leverage" in c]
+    check("a cached 150x is corrected to the exchange's maximum, and the low side is raised",
+          got == 25 and t.lev_map["A-USDT"] == 25 and sent == [("LONG", 25)], f"{got} {sent}")
+    calls.clear()
+    check("it is not asked again within the hour", pt.Pulse.ensure_max_leverage(t, "A-USDT") == 25 and not calls)
+
+
 def cascaded_stages() -> None:
     """Each stage judges a Set on the orders that passed the stage before, at the moment of each entry."""
     import core_lane as cl
@@ -1193,6 +1217,7 @@ if __name__ == "__main__":
     lane_independence()
     screen_parity()
     cascaded_stages()
+    max_leverage_is_read_not_assumed()
     recovery()
     lane_stacking()
     both_pipelines()

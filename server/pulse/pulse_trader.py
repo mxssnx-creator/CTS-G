@@ -124,6 +124,7 @@ def rank_self_test() -> Tuple[bool, str]:
     return ok, f"got={got}"
 
 TARGET_NOTIONAL = 2.15
+LEV_RECHECK_S = 3600.0  # a symbol's leverage is read from the exchange again after this
 VOL_UNIT = 20.0  # the volume factor of one full unit
 LEVERAGE = 150
 USE_MAX_LEVERAGE = True
@@ -845,64 +846,50 @@ class Pulse:
                 self.lev_max.setdefault(str(k), n)
 
     def ensure_max_leverage(self, symbol: str, force: bool = False) -> int:
-        """Actively set this symbol to its exchange max long/short. Cached, no GET spam."""
+        """Set this symbol to the exchange's maximum, long and short. Maximum and current values are read from the
+        exchange (again after LEV_RECHECK_S), never assumed: an order is sized and margined with the leverage that is
+        really on, also after someone else changed it."""
         self.use_max_leverage = True
         c = self.contracts.get(symbol)
-        mx = int(self.lev_max.get(symbol) or getattr(c, "max_lev", 0) or 0)
         applied = int(self.lev_map.get(symbol) or 0)
-        if not force and mx > 0 and applied >= mx:
-            if c is not None:
-                c.max_lev = mx
+        read = self.__dict__.setdefault("lev_read", {})
+        if not force and applied > 0 and time.time() - read.get(symbol, 0.0) < LEV_RECHECK_S:
             return applied
         if self.api.path_cd.get("/openApi/swap/v2/trade/leverage", 0) > time.time():
-            return applied or mx
-        if mx <= 0 or force or applied < mx:
-            got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
-            if got_mx > 0:
-                mx = got_mx
-                self.lev_max[symbol] = mx
-                if c is not None:
-                    c.max_lev = mx
-                if cur_l == mx and cur_s == mx:
-                    self.lev_map[symbol] = mx
-                    self._persist_lev()
-                    return mx
-                # current can be 500 while pair max is 10 — must POST down
-            elif applied >= mx > 0 and not force:
-                return applied
-        want = int(mx or 150)
-        ok_both = True
-        for side in ("LONG", "SHORT"):
-            r = self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": symbol, "side": side, "leverage": want})
-            if not self.ok(r):
-                ok_both = False
-                if r.get("code") in (100410, 101209, 100421):
-                    return applied or want
-                # too high — discover real max
-                got_mx, cur_l, cur_s = self.fetch_symbol_leverage(symbol)
-                if got_mx > 0:
-                    mx = got_mx
-                    self.lev_max[symbol] = mx
-                    if c is not None:
-                        c.max_lev = mx
-                    want = mx
-                    r2 = self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": symbol, "side": side, "leverage": want})
-                    if not self.ok(r2):
-                        return applied or cur_l or want
-                else:
-                    return applied or want
-        if ok_both or want:
-            self.lev_map[symbol] = want
-            self.lev_max[symbol] = max(int(self.lev_max.get(symbol) or 0), want)
-            if c is not None:
-                c.max_lev = self.lev_max[symbol]
+            return applied
+        r = self.api.get("/openApi/swap/v2/trade/leverage", {"symbol": symbol})
+        data = r.get("data") if self.ok(r) else None
+        data = data[0] if isinstance(data, list) and data else data
+        if not isinstance(data, dict):
+            return applied
+        def num(key: str) -> int:
+            try:
+                return int(float(data.get(key) or 0))
+            except Exception:
+                return 0
+        sides = (("LONG", num("maxLongLeverage"), num("longLeverage")), ("SHORT", num("maxShortLeverage"), num("shortLeverage")))
+        if not all(top > 0 for _, top, _ in sides):
+            return applied
+        on, changed = [], False
+        for side, top, cur in sides:
+            if cur != top:
+                res = self.api.post("/openApi/swap/v2/trade/leverage", {"symbol": symbol, "side": side, "leverage": top})
+                if self.ok(res):
+                    cur, changed = top, True
+            on.append(cur or top)
+        got = min(on)  # sizing and margin count with the lower side
+        self.lev_map[symbol] = self.lev_max[symbol] = got
+        read[symbol] = time.time()
+        if c is not None:
+            c.max_lev = got
+        if changed:
             try:
                 self.api.post("/openApi/swap/v2/trade/marginType", {"symbol": symbol, "marginType": "CROSSED"})
             except Exception:
                 pass
-            log(f"LEV {symbol} x{want} max={self.lev_max.get(symbol)}", every=15.0, key=f"lev:{symbol}")
-            self._persist_lev()
-        return int(self.lev_map.get(symbol) or want)
+            log(f"LEV {symbol} x{got}", every=15.0, key=f"lev:{symbol}")
+        self._persist_lev()
+        return got
 
     def parse_lev_payload(self, data: Any) -> Tuple[int, int, int]:
         if isinstance(data, list) and data:
@@ -3745,6 +3732,7 @@ class Pulse:
             if not self.ok(r):
                 return False
         self.lev_map[sym] = self.lev_max[sym] = new
+        self.__dict__.setdefault("lev_read", {})[sym] = time.time()  # keep it until the next re-read
         c = self.contracts.get(sym)
         if c is not None:
             c.max_lev = new

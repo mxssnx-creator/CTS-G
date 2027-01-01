@@ -160,6 +160,8 @@ export type PulseOverlay = {
   coreMicroBasePf: number;
   coreConfirmTfs: number[];
   coreConfirmStepMax: number;
+  coreBalanceShare?: number; // normal order value as a share of the balance (with coreMarginSlots 0)
+  coreMarginSlots?: number; // else: one margin slot of the balance, at the leverage of the pair
   coreWindows: number[][];
   coreLongHours: number;
   coreRanges: [string, number, number, number][];
