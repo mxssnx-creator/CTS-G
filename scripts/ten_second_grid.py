@@ -1,15 +1,6 @@
-#!/usr/bin/env python3
-"""Every indication on 10-second candles, one day, all coins: each indication x candle length x direction x with / against it x exit is a Set of its own and runs through Base, Main and Real, with every Axis, Block and Relate
-form beside each other. Kernels in numba, one process per share of the indications.
-
-  scripts/ten_second_grid.py --candles DIR --contracts contracts.json [--history DIR] [--back N] --out grid.npz
-
-DIR holds what scripts/fetch_gate_10s.py wrote (the newest day); --history the monthly arrays of scripts/flash_replay.py, which give the day before it. --back N reads the day N days before the end of the arrays instead.
-
-An order: the signal is read at the close of a finished candle, the order opens at the open of the next candle with a trade (at most 30 seconds later: Gate's own close of a thin coin is an old price). Target = step x 0.1 %
-plus the cost, stop = its percent plus the cost, never more than four targets; a stop that a candle jumped is filled at that candle's open; a candle that touches both counts as the stop. Out after four hours.
-Stages, each on the Set's own results that closed before the signal: Base last 30 at PF 0.8, Main last 20 of Base's orders ("strong" at 0.8, "weak" under 1), Real last 20 at PF 1 after Axis, Block and Relate."""
-import argparse, json, os, sys, time
+"""10-second Gate simulation. Each indication, candle length, side and with/against is a config.
+Each exit and side has its own last-N Base lane and last-N Real lane. A lane stays shut until it holds N closes, and it opens only when that window's profit factor is at least its minimum. After a pass it holds for Next closes; after a fail it skips Pause closes. Real is taught only by orders that passed Base. No Axis, Block, Relate or DCA. The cost is paid once, on the fill."""
+import argparse, gc, json, os, sys, time
 import numpy as np
 import numba as nb
 
@@ -121,15 +112,6 @@ def states(o, h, l, c, t):
         d = np.nan_to_num(d).astype(np.int8); d[:w] = 0; out.append(d)
     return np.array(out)
 
-
-def signals(x):
-    """[frame, kind, candle] on the 10-second line: a longer candle speaks on the 10-second candle that completes it."""
-    n = len(x); out = np.zeros((len(FRAMES), len(KINDS), n), np.int8)
-    for f, m in enumerate(FRAMES):
-        k = n // m; y = x[n - k * m:].reshape(k, m, 5); out[f][:, n - k * m + m - 1::m] = states(y[:, 0, 0], y[:, :, 1].max(1), y[:, :, 2].min(1), y[:, -1, 3], y[:, :, 4].sum(1))
-    return out
-
-
 @nb.njit(cache=True)
 def outcomes(x, tps, sls, trails, first):
     """Per side and signal candle: where the order opens, the candle each target and stop is reached (offset from the signal, HOLD + 9 = never), what the stop brings, and each trailing exit."""
@@ -160,129 +142,67 @@ def outcomes(x, tps, sls, trails, first):
                 for q in range(R):
                     if not gone[q]: tr[d, q, i] = stop - 1 - i; rn[d, q, i] = g
     return at, tp, sl, sn, tr, rn, end, en
+def frame_signals(x, m):
+    """One candle length: [kind, candle], spoken on the 10-second candle that completes the bar."""
+    n = len(x); k = n // m; out = np.zeros((len(KINDS), n), np.int8)
+    y = x[n - k * m:].reshape(k, m, 5)
+    out[:, n - k * m + m - 1::m] = states(y[:, 0, 0], y[:, :, 1].max(1), y[:, :, 2].min(1), y[:, -1, 3], y[:, :, 4].sum(1))
+    return out
 
 
-@nb.njit(cache=True)
-def pf_ok(ring, m, N, least, weak):
-    if m < N: return False
-    g = l = 0.0
-    for k in range(N):
-        v = ring[(m - 1 - k) % len(ring)]
-        if v > 0: g += v
-        else: l -= v
-    return g < least * l if weak else (g >= least * l and g > 0)
+def signals(x):
+    """[frame, kind, candle] on the 10-second line: a longer candle speaks on the 10-second candle that completes it."""
+    n = len(x); out = np.zeros((len(FRAMES), len(KINDS), n), np.int8)
+    for f, m in enumerate(FRAMES):
+        out[f] = frame_signals(x, m)
+    return out
 
 
-@nb.njit(cache=True, nogil=True)
-def one_set(sig, start, end, side, X, at, tp, sl, sn, tr, rn, en_i, en_n, goal, dist, a, b, n, test, buf, st, hr, eh, xh, day):
-    """One Set through every stage and form. sig: its signal candles, coin by coin. a, b: target and stop (b < 0: trailing exit a). st [chain, form, 6]: results; day [stage 0-2, chain, 3]."""
-    m = 0; coin, sg, op, cl, net = buf; d = 0 if side > 0 else 1
-    for c in range(len(start) - 1):
-        free = -1
-        for q in range(start[c], start[c + 1]):
-            i = sig[q]
-            if i <= free or at[c, i] < 0: continue
-            if b < 0: x = tr[c, d, a, i]; y = rn[c, d, a, i]
-            else:
-                p, s = tp[c, d, a, i], sl[c, d, b, i]; x = min(p, s, en_i[c, i])
-                if x >= 32000: y = 0.0
-                elif s <= p and s <= en_i[c, i]: y = sn[c, d, b, i]
-                elif p <= en_i[c, i]: y = goal
-                else: y = en_n[c, d, i]
-            if x >= 32000: break
-            free = i + x
-            if m >= len(coin): break
-            coin[m] = c; sg[m] = i; cl[m] = i + x; net[m] = y; op[m] = at[c, i]; m += 1
-    if not m: return 0
-    # order numbers by signal candle and by closing candle
-    byO = np.empty(m, np.int32); byC = np.empty(m, np.int32); h1 = np.zeros(n + 1, np.int32); h2 = np.zeros(n + 1, np.int32)
-    for k in range(m): h1[sg[k] + 1] += 1; h2[cl[k] + 1] += 1
-    for k in range(n): h1[k + 1] += h1[k]; h2[k + 1] += h2[k]
-    for k in range(m): byO[h1[sg[k]]] = k; h1[sg[k]] += 1; byC[h2[cl[k]]] = k; h2[cl[k]] += 1
-    R0 = np.zeros(32); R1 = np.zeros(32); m0 = m1 = 0; stage = np.zeros(m, np.int8)
-    V = 10; Mr = np.zeros((2, 32)); Mm = np.zeros(2, np.int64); Rr = np.zeros((2, V, 32)); Rm = np.zeros((2, V), np.int64)
-    los = np.zeros((2, V, 2), np.int64); defi = np.zeros((2, V, 2)); Ar = np.zeros((2, 4, 32)); Am = np.zeros((2, 4), np.int64); hold = np.zeros(2, np.int64); rest = np.zeros(2, np.int64)
-    took = np.zeros((m, 2), np.int32); vol = np.zeros((m, 2, V), np.float32); adds = np.zeros((m, 4), np.float32); made = np.zeros((m, 2), np.int8); p2 = 0
-    tgt = goal if b >= 0 else dist
-    for o in range(m):
-        k = byO[o]; now = sg[k]
-        while p2 < m and cl[byC[p2]] < now:
-            z = byC[p2]; p2 += 1; y = net[z]
-            R0[m0 % 32] = y; m0 += 1
-            if stage[z] & 1: R1[m1 % 32] = y; m1 += 1
-            for g in range(2):
-                if not stage[z] & (2 << g): continue
-                Mr[g, Mm[g] % 32] = y; Mm[g] += 1
-                if hold[g] > 0: hold[g] -= 1
-                if rest[g] > 0: rest[g] -= 1
-                elif Mm[g] >= 4 and not pf_ok(Mr[g], Mm[g], 4, 1.0, False): rest[g] = 8
-                if pf_ok(Mr[g], Mm[g], 8, 1.0, False): hold[g] = 5
-                extra = 0.0
-                for w in range(4):
-                    if adds[z, w] != 0: Ar[g, w, Am[g, w] % 32] = adds[z, w]; Am[g, w] += 1
-                    if made[z, g] & (1 << w): extra += adds[z, w] / (1 + BLOCKS[w])
-                for v in range(V):
-                    if not took[z, g] & (1 << v): continue
-                    whole = y * (1 + vol[z, g, v]) + (extra if v == 5 or v >= 8 else 0.0)
-                    Rr[g, v, Rm[g, v] % 32] = whole; Rm[g, v] += 1
-                    for r in range(2):
-                        part = y * (1 + vol[z, g, v])
-                        if y < 0: los[g, v, r] += 1; defi[g, v, r] -= part
-                        elif los[g, v, r]:
-                            defi[g, v, r] -= part
-                            if defi[g, v, r] <= 0: los[g, v, r] = 0; defi[g, v, r] = 0.0
-        base = pf_ok(R0, m0, 30, 0.8, False); s = 1 if base else 0
-        if base:
-            if pf_ok(R1, m1, 20, 0.8, False): s |= 2
-            if pf_ok(R1, m1, 20, 1.0, True): s |= 4
-        stage[k] = s; y = net[k]; T = now >= test; H = (cl[k] - test) // 360 if T else 0
-        if T:
-            for lv in range(3):
-                for g in range(2):
-                    if lv == 0 or (lv == 1 and base) or (lv == 2 and s & (2 << g)): day[lv, g, 0] += 1; day[lv, g, 1 if y > 0 else 2] += abs(y)
-        if s < 2: continue
-        if s & 6:                                                    # what each Block add would bring: made at the next trade after a close that far ahead
-            c = coin[k]; e = X[c, op[k], 0]; sd = 1 if side > 0 else -1; w = 0; gross = y + COST
-            for t in range(op[k], cl[k]):
-                ahead = sd * (X[c, t, 3] / e - 1)
-                while w < 4 and ahead >= BLOCKS[w] * dist and t + 1 <= cl[k] and X[c, t + 1, 4] > 0:
-                    price = X[c, t + 1, 0]; adds[k, w] = sd * (e * (1 + sd * gross) / price - 1) - COST; w += 1
-                if w == 4: break
-        run = longest = 0
-        for q in range(min(m1, 20)):
-            if R1[(m1 - 1 - q) % 32] < 0: run += 1; longest = max(longest, run)
-            else: run = 0
-        for g in range(2):
-            if not s & (2 << g): continue
-            last = pf_ok(Mr[g], Mm[g], 4, 1.0, False); prev = False
-            if Mm[g] >= 12:
-                gn = ls = 0.0
-                for q in range(4, 12):
-                    v_ = Mr[g, (Mm[g] - 1 - q) % 32]
-                    if v_ > 0: gn += v_
-                    else: ls -= v_
-                prev = gn >= ls and gn > 0
-            for w in range(4):
-                if adds[k, w] != 0 and pf_ok(Ar[g, w], Am[g, w], 10, 1.0, False): made[k, g] |= 1 << w
-            for v in range(V):
-                if v == 1 and not last or v == 2 and not prev or v == 3 and hold[g] <= 0 or v == 4 and rest[g] > 0 or v == 9 and not last: continue
-                took[k, g] |= 1 << v; up = 0.0
-                if v >= 6:
-                    most = max(1.0, 6.0 * min(1.0, tgt / dist)); a0 = longest <= 2 and los[g, v, 0] > 0; a2 = 3 <= longest <= 6 and los[g, v, 1] > 2
-                    if v != 7 and a0: up = min(most, defi[g, v, 0] / tgt)
-                    if v != 6 and a2: up = min(most, defi[g, v, 1] / tgt)
-                vol[k, g, v] = up
-                if pf_ok(Rr[g, v], Rm[g, v], 20, 1.0, False):
-                    r = st[g, v] if T else np.zeros(9); part = y * (1 + up); r[0] += 1; r[1 if y > 0 else 2] += abs(part); extra = 0.0
-                    if v == 5 or v >= 8:
-                        for w in range(4):
-                            if made[k, g] & (1 << w): z_ = adds[k, w] / (1 + BLOCKS[w]); extra += z_; r[3] += 1; r[4 if z_ > 0 else 5] += abs(z_)
-                    if up > 0: r[6] += 1; r[7 if y > 0 else 8] += abs(y * up)
-                    whole = part + extra
-                    if T and 0 <= H < 24: hr[g, v, H] += whole
-                    if T: eh[g, v, d, now, 0 if whole > 0 else 1] += abs(whole)
-                    xh[g, v, d, cl[k], 0 if whole > 0 else 1] += abs(whole)
-    return m
+def _exit_tables():
+    """Fixed exits, then trails. goal is the named target (0 for a trail, which fills from the trail table)."""
+    E = len(EXITS) + len(TRAILS)
+    is_trail = np.zeros(E, np.int8); a_of = np.zeros(E, np.int16); b_of = np.zeros(E, np.int16); goal = np.zeros(E)
+    for e, (t, s) in enumerate(EXITS):
+        a_of[e] = TPS.index(t); b_of[e] = SLS.index(s); goal[e] = t / 1000
+    base = len(EXITS)
+    for q in range(len(TRAILS)):
+        e = base + q; is_trail[e] = 1; a_of[e] = q; b_of[e] = -1
+    return is_trail, a_of, b_of, goal
+
+
+def _by_candle(sig, start, n):
+    if start[-1] == 0:
+        return np.zeros(0, np.int32), np.zeros(n + 1, np.int64)
+    stream_of = np.repeat(np.arange(len(start) - 1, dtype=np.int32), np.diff(start))
+    order = np.argsort(sig, kind="mergesort")
+    own = stream_of[order]
+    bstart = np.zeros(n + 1, np.int64)
+    bstart[1:] = np.cumsum(np.bincount(sig[order], minlength=n))
+    return own, bstart
+
+
+def _streams(frame, kinds, C):
+    """Fires in kind, then + side, then − side, then coin. That order is the FIFO order of a shared close."""
+    sigs, start, coin_of, dir_of, kind_of = [], [0], [], [], []
+    for k in kinds:
+        for sign in (1, -1):
+            for c in range(C):
+                hit = np.nonzero(frame[c, k] == sign)[0]
+                hit = hit[hit >= WARM].astype(np.int32)
+                sigs.append(hit); start.append(start[-1] + len(hit)); coin_of.append(c); dir_of.append(sign); kind_of.append(k)
+    sig = np.concatenate(sigs) if start[-1] else np.zeros(0, np.int32)
+    return sig, np.asarray(start, np.int64), np.asarray(coin_of, np.int32), np.asarray(dir_of, np.int8), np.asarray(kind_of, np.int16)
+
+
+def _prepare(X, mlen, kinds, C):
+    n = X.shape[1]; frame = np.empty((C, len(KINDS), n), np.int8); fired = 0
+    for c in range(C):
+        frame[c] = frame_signals(X[c], mlen)
+        fired += int((frame[c, :, WARM:] != 0).sum())
+    sig, start, coin_of, dir_of, kind_of = _streams(frame, kinds, C)
+    owner, bstart = _by_candle(sig, start, n)
+    del frame
+    return fired, owner, bstart, coin_of, dir_of, kind_of
 
 
 def load(a):
@@ -305,91 +225,115 @@ def load(a):
     return kept, np.array(rows), first, end
 
 
-def share(job):
-    """All Sets of some (frame, kind) pairs."""
-    out = []; n = X.shape[1]; test = n - DAY; buf = (np.empty(3_000_000, np.int32), np.empty(3_000_000, np.int32), np.empty(3_000_000, np.int32), np.empty(3_000_000, np.int32), np.empty(3_000_000, np.float64)); E = len(EXITS) + len(TRAILS)
-    EH = np.zeros((2, 10, 2, n, 2), np.float32); XH = np.zeros_like(EH)
-    for f, k in job:
-        G = SIG[:, f, k]
-        for d in (1, -1):
-            hit = [np.nonzero(G[c] == d)[0] for c in range(len(G))]; hit = [h[h >= WARM] for h in hit]; start = np.cumsum([0] + [len(h) for h in hit]); sig = np.concatenate(hit).astype(np.int32)
-            for mode in (1, -1):
-                ST = np.zeros((E, 2, 10, 9)); HR = np.zeros((E, 2, 10, 24)); DY = np.zeros((E, 3, 2, 3))
-                for e in range(E):
-                    if e < len(EXITS): t, s = EXITS[e]; a, b, goal, dist = TPS.index(t), SLS.index(s), t / 1000, s / 100 + COST
-                    else: q = e - len(EXITS); a, b, goal, dist = q, -1, 0.0, TRAILS[q][0] / 100 + COST
-                    one_set(sig, start, None, d * mode, X, *OUT, goal, dist, a, b, n, test, buf, ST[e], HR[e], EH, XH, DY[e])
-                out.append((f, k, d * mode, mode, len(sig), ST, HR, DY))
-    return out, EH, XH
+def rss_mb():
+    for line in open("/proc/self/status"):
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1]) / 1024
+    return 0.0
+
+
+def _pf(row):
+    return row[1] / row[2] if row[2] > 0 else (float("inf") if row[1] > 0 else 0.0)
 
 
 def main():
-    global X, SIG, OUT
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("--candles", required=True); p.add_argument("--contracts", required=True); p.add_argument("--history", required=True)
-    p.add_argument("--back", type=int, default=0); p.add_argument("--jobs", type=int, default=4); p.add_argument("--out", required=True); p.add_argument("--kinds", default=""); p.add_argument("--check", type=int, default=0); a = p.parse_args()
-    from multiprocessing import get_context
-    from concurrent.futures import ThreadPoolExecutor
-    t0 = time.time(); names, X, first, end = load(a); n = X.shape[1]; print(f"{len(names)} coins, {n} candles, {time.time() - t0:.0f} s", flush=True)
-    tps = np.array([t / 1000 + COST for t in TPS]); sls = np.array([s / 100 + COST for s in SLS]); trs = np.array(TRAILS) / 100; trs[:, 0] += COST
-    ctx = get_context("fork"); outcomes(X[0, :3000].copy(), tps, sls, trs, 2900); signals(X[0])
-    def work(c): return signals(X[c]), outcomes(X[c], tps, sls, trs, WARM)
-    global _w; _w = work
-    with ctx.Pool(a.jobs) as q: r = q.map(_call, range(len(names)), 2)
-    SIG = np.array([x[0] for x in r]); at, tp, sl, sn, tr, rn, en_i, en_n = (np.array([x[1][i] for x in r]) for i in range(8)); OUT = (at, tp, sl, sn, tr, rn, en_i, en_n); del r
-    print(f"signals {int((SIG[:, :, :, WARM:] != 0).sum())}, exits known, {time.time() - t0:.0f} s", flush=True)
-    if a.check: bad = check(a.check); print(f"{a.check} Sets read again in plain Python, {len(bad)} differ", bad[:2]); return
-    jobs = [(f, k) for f in range(len(FRAMES)) for k in range(len(KINDS)) if not a.kinds or KINDS[k][0] in a.kinds.split(",")]; weight = lambda j: -int((SIG[:, j[0], j[1]] != 0).sum()); jobs.sort(key=weight)
-    with ctx.Pool(a.jobs) as q: r = list(q.imap_unordered(share, [jobs[i::a.jobs * 6] for i in range(a.jobs * 6)]))
-    rows = sorted((x for part, _, _ in r for x in part), key=lambda x: x[:4])
-    np.savez_compressed(a.out, key=np.array([x[:5] for x in rows]), st=np.array([x[5] for x in rows], np.float32), hr=np.array([x[6] for x in rows], np.float32), dy=np.array([x[7] for x in rows], np.float32), eh=sum(x[1] for x in r), xh=sum(x[2] for x in r), names=names, first=first, end=end)
-    dy = np.array([x[7] for x in rows]).sum((0, 1)); st = np.array([x[5] for x in rows]).sum((0, 1)); print("tape orders %d PF %.3f" % (dy[0, 0, 0], dy[0, 0, 1] / dy[0, 0, 2]), "base %d %.3f" % (dy[1, 0, 0], dy[1, 0, 1] / dy[1, 0, 2]))
-    for g in range(2):
-        print(CHAINS[g], "main %d %.3f" % (dy[2, g, 0], dy[2, g, 1] / dy[2, g, 2]), *("| %s %d %.3f" % (AXES[v], st[g, v, 0], (st[g, v, 1] + st[g, v, 4]) / max(st[g, v, 2] + st[g, v, 5], 1e-9)) for v in range(10)))
-    print(f"{len(rows) * (len(EXITS) + len(TRAILS))} Sets, {time.time() - t0:.0f} s")
+    global X, OUT, T0
+    import lane_book
+    lane_book.self_test()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--candles", required=True); p.add_argument("--contracts", required=True); p.add_argument("--history", required=True)
+    p.add_argument("--back", type=int, default=0); p.add_argument("--jobs", type=int, default=1); p.add_argument("--out", required=True)
+    p.add_argument("--kinds", default=""); p.add_argument("--coins", type=int, default=0); p.add_argument("--check", type=int, default=0)
+    a = p.parse_args()
+    t0 = time.time(); names, X, first, end = load(a); T0 = t0
+    if a.coins:
+        names, X = names[:a.coins], X[:a.coins]
+    X = np.ascontiguousarray(X, np.float32); gc.collect()
+    n = X.shape[1]
+    print(f"{len(names)} coins, {n} candles, {X.dtype}, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+    # stop distance is the named percent. The cost is subtracted once, on the fill, inside outcomes.
+    tps = np.array([t / 1000 + COST for t in TPS]); sls = np.array([s / 100 for s in SLS]); trs = np.array(TRAILS) / 100
+    print("compiling lanes", flush=True)
+    lane_book.compile_lanes()
+    tiny = np.ascontiguousarray(X[0, :4000]); outcomes(tiny, tps, sls, trs, 3500); del tiny; gc.collect()
+    print(f"compiled, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+    C = len(names); T, S, R = len(tps), len(sls), len(trs)
+    at = np.empty((C, n), np.int32); tp = np.empty((C, 2, T, n), np.int16); sl = np.empty((C, 2, S, n), np.int16); sn = np.empty((C, 2, S, n), np.float32)
+    tr = np.empty((C, 2, R, n), np.int16); rn = np.empty((C, 2, R, n), np.float32); en_i = np.empty((C, n), np.int16); en = np.empty((C, 2, n), np.float32)
+    print(f"exit tables {sum(z.nbytes for z in (at, tp, sl, sn, tr, rn, en_i, en)) / 1e6:.0f} MB, rss {rss_mb():.0f} MB", flush=True)
+    for c in range(C):
+        a1, tp1, sl1, sn1, tr1, rn1, e1, en1 = outcomes(X[c], tps, sls, trs, WARM)
+        at[c], tp[c], sl[c], sn[c], tr[c], rn[c], en_i[c], en[c] = a1, tp1, sl1, sn1, tr1, rn1, e1, en1
+        if c % 25 == 24 or c + 1 == C:
+            print(f"exits {c + 1}/{C}, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+    OUT = (at, tp, sl, sn, tr, rn, en_i, en)
+    del a1, tp1, sl1, sn1, tr1, rn1, e1, en1; gc.collect()
+    print(f"exits known, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+    is_trail, a_of, b_of, goal = _exit_tables()
+    E = len(goal)
+    tp_of = np.zeros(E, np.int16)
+    for e, (step, _s) in enumerate(EXITS):
+        tp_of[e] = TPS.index(step)
+    tp_of[len(EXITS):] = len(TPS)
+    rows = np.array(lane_book.PRESETS, np.float64)
+    bn, bpf, bp, bx, rn_, rpf, rp, rx = lane_book._params(rows)
+    K = len(rows); nstep = len(TPS) + 1
+    ncfg = len(FRAMES) * len(KINDS) * 4
+    stats = np.zeros((K, nstep, 4)); shours = np.zeros((K, nstep, 24, 4))
+    cfg_stats = np.zeros((K, ncfg, nstep, 4)); cfg_hours = np.zeros((K, ncfg, nstep, 24, 4))
+    print(f"per-config search {cfg_hours.nbytes / 1e6:.0f} MB, rss {rss_mb():.0f} MB", flush=True)
+    kinds = [k for k in range(len(KINDS)) if not a.kinds or KINDS[k][0] in a.kinds.split(",")]
+    test = n - DAY
+    for f, mlen in enumerate(FRAMES):
+        label = f"{mlen * 10}s" if mlen < 6 else f"{mlen / 6:g}m"
+        fired, owner, bstart, coin_of, dir_of, kind_of = _prepare(X, mlen, kinds, C)
+        print(f"signals {label}, {fired} fires, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+        lane_book.sweep_frame(owner, bstart, coin_of, dir_of, kind_of, f, len(KINDS), WARM, *OUT, is_trail, a_of, b_of, goal, bn, bpf, bp, bx, rn_, rpf, rp, rx, tp_of, test, stats, shours, cfg_stats, cfg_hours)
+        print(f"sweep {label}, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+        del owner, bstart, coin_of, dir_of, kind_of; gc.collect()
+    choice, step_on, keep, picked, picked_hour, meta, avg, trials = lane_book.choose(cfg_stats, cfg_hours, rpf)
+    del cfg_stats, cfg_hours; gc.collect()
+    names_step = [f"{t / 10:.2f}%" for t in TPS] + ["trail"]
+    for s, name in enumerate(names_step):
+        k = int(choice[s]); n_, g, loss, _w = picked[s]; pfv = _pf((n_, g, loss, _w))
+        floor = meta[s, 1]
+        pool = stats[k, s]
+        if step_on[s] and (n_ < 300 or pfv + 1e-4 < floor):
+            raise SystemExit(f"step {name} marked on under its minimum PF")
+        print(f"step {name} preset {k} {'ON' if step_on[s] else 'off'} kept n {n_:.0f} PF {pfv:.3f} hours {meta[s, 5]:.0f}/{meta[s, 4]:.0f} ({100 * meta[s, 3]:.0f}%) ddt {meta[s, 2]:.0f}h samples {meta[s, 0]:.0f} floor {floor:.2f} conc {meta[s, 6]:.2f} pool n {pool[0]:.0f} PF {_pf(pool):.3f} configs {int(keep[s].sum())} lane N {int(rows[k, 4])} min {rows[k, 5]:.2f} pause {int(rows[k, 6])} next {int(rows[k, 7])}", flush=True)
+    base_n = np.zeros(E, np.int32); base_pf = np.zeros(E); base_pause = np.zeros(E, np.int32); base_next = np.ones(E, np.int32)
+    real_n = np.zeros(E, np.int32); real_pf = np.zeros(E); real_pause = np.zeros(E, np.int32); real_next = np.ones(E, np.int32)
+    for e in range(E):
+        k = int(choice[int(tp_of[e])])
+        base_n[e], base_pf[e], base_pause[e], base_next[e] = rows[k, 0], rows[k, 1], rows[k, 2], rows[k, 3]
+        real_n[e], real_pf[e], real_pause[e], real_next[e] = rows[k, 4], rows[k, 5], rows[k, 6], rows[k, 7]
+    ncfg = len(FRAMES) * len(KINDS) * 4
+    stage_exit = np.zeros((E, 3, 4)); cfg_stage = np.zeros((ncfg, 3, 4)); cfg_exit = np.zeros((ncfg, E, 4))
+    cfg_hour = np.zeros((ncfg, 24, 4)); cfg_min = np.zeros((ncfg, DAY // 6))
+    print(f"report pass, {int(step_on.sum())}/{nstep} steps on, rss {rss_mb():.0f} MB", flush=True)
 
+    def save():
+        part = a.out + ".part.npz"
+        np.savez_compressed(part, stage="lanes-minpf", stage_exit=stage_exit, cfg_stage=cfg_stage, cfg_exit=cfg_exit, cfg_hour=cfg_hour, cfg_min=cfg_min, names=np.array(names), first=first, end=end, presets=rows, choice=choice, step_on=step_on, sweep=stats, sweep_hour=shours, picked=picked, picked_hour=picked_hour, meta=meta, avg=avg, trials=trials)
+        os.replace(part, a.out)
 
-def check(sets):
-    """Sets drawn at random against a plain reading of the rules in ordinary Python: the orders from the candles, the stages from lists. Returns the differing ones."""
-    import random
-    rnd, bad, seen, n, test = random.Random(7), [], 0, X.shape[1], X.shape[1] - DAY; at = OUT[0]; E = len(EXITS) + len(TRAILS)
-    good = lambda w, k, least, weak=False: len(w) >= k and ((lambda g, l: g < least * l if weak else g >= least * l and g > 0)(sum(x for x in w[-k:] if x > 0), -sum(x for x in w[-k:] if x < 0)))
-    while seen < sets:
-        f, k, d, mode, e = rnd.randrange(4), rnd.randrange(len(KINDS)), rnd.choice((1, -1)), rnd.choice((1, -1)), rnd.randrange(E); hit = [[i for i in np.nonzero(SIG[c, f, k] == d)[0] if i >= WARM] for c in range(len(X))]
-        if not 200 < sum(map(len, hit)) < 9000: continue
-        seen += 1; side, orders = d * mode, []; trail = e >= len(EXITS); t, sp = (0, 0) if trail else EXITS[e]; q = TRAILS[e - len(EXITS)] if trail else None
-        for c, rows in enumerate(hit):
-            free, x = -1, X[c]
-            for i in rows:
-                j = next((j for j in range(i + 1, min(n, i + 1 + WAIT)) if x[j, 4] > 0), None)
-                if i <= free or j is None or i >= n - 1: continue
-                entry, best, got = x[j, 0], 0.0, None
-                for z in range(j, min(n, j + HOLD)):
-                    a, b = (x[z, 1], x[z, 2]) if side > 0 else (x[z, 2], x[z, 1]); a, b, o = (side * (v / entry - 1) for v in (a, b, x[z, 0]))
-                    level = -(sp / 100 + COST) if not trail else best - q[2] / 100 if best >= q[1] / 100 else -(q[0] / 100 + COST)
-                    if b <= level: got = min(level, o) - COST
-                    elif not trail and a >= t / 1000 + COST: got = t / 1000
-                    elif z == j + HOLD - 1: got = side * (x[z, 3] / entry - 1) - COST
-                    if got is not None: break
-                    best = max(best, a)
-                if got is None: break
-                free = z; orders.append((i, c, z, got))
-        orders.sort(key=lambda r: (r[0], r[1])); plain = [[0, 0.0, 0.0] for _ in range(7)]; info = {}
-        for r in orders:
-            i, c, z, y = r; closed = sorted((o for o in info if o[2] < i), key=lambda o: (o[2], o[1], o[0])); base = good([o[3] for o in closed], 30, 0.8); w1 = [o[3] for o in closed if info[o][0]]
-            strong, weak = base and good(w1, 20, 0.8), base and good(w1, 20, 1.0, True); s2, w2 = [o[3] for o in closed if info[o][1]], [o[3] for o in closed if info[o][2]]
-            lasts = strong and good(s2, 4, 1.0); a2 = [o[3] for o in closed if info[o][3]]; info[r] = (base, strong, weak, lasts)
-            if i >= test:
-                for hit_, row in zip((True, base, strong, weak, strong and good(s2, 20, 1.0), weak and good(w2, 20, 1.0), lasts and good(a2, 20, 1.0)), plain):
-                    if hit_: row[0] += 1; row[1 if y > 0 else 2] += abs(y)
-        flat = [np.array([i for i in h], np.int32) for h in hit]; ST, HR, DY = np.zeros((2, 10, 9)), np.zeros((2, 10, 24)), np.zeros((3, 2, 3)); EH = np.zeros((2, 10, 2, n, 2), np.float32); buf = tuple(np.empty(100000, np.int32) for _ in range(4)) + (np.empty(100000),)
-        a, b, goal, dist = (e - len(EXITS), -1, 0.0, q[0] / 100 + COST) if trail else (TPS.index(t), SLS.index(sp), t / 1000, sp / 100 + COST)
-        one_set(np.concatenate(flat), np.cumsum([0] + [len(h) for h in flat]), None, side, X, *OUT, goal, dist, a, b, n, test, buf, ST, HR, EH, EH.copy(), DY)
-        mine = [DY[0, 0], DY[1, 0], DY[2, 0], DY[2, 1], ST[0, 0, :3], ST[1, 0, :3], ST[0, 1, :3]]
-        if any(abs(float(u) - float(v)) > 1e-4 * max(1, abs(v)) for x_, y_ in zip(mine, plain) for u, v in zip(x_, y_)): bad.append((f, KINDS[k], side, mode, e, [list(map(float, x_)) for x_ in mine], plain))
-    return bad
-
-
-def _call(c): return _w(c)
+    for f, mlen in enumerate(FRAMES):
+        label = f"{mlen * 10}s" if mlen < 6 else f"{mlen / 6:g}m"
+        _fired, owner, bstart, coin_of, dir_of, kind_of = _prepare(X, mlen, kinds, C)
+        opened = lane_book.report_frame(owner, bstart, coin_of, dir_of, kind_of, f, len(KINDS), WARM, *OUT, is_trail, a_of, b_of, goal, base_n, base_pf, base_pause, base_next, real_n, real_pf, real_pause, real_next, step_on, keep, tp_of, test, stage_exit, cfg_stage, cfg_exit, cfg_hour, cfg_min)
+        save()
+        tape, base, rr = (cfg_stage[:, lv].sum(0) for lv in range(3))
+        real = cfg_stage[:, 2]
+        on = int(((real[:, 0] >= 200) & (real[:, 1] >= real[:, 2]) & (real[:, 1] > 0)).sum())
+        print(f"book {label} opened {opened}, tape {tape[0]:.0f} PF {_pf(tape):.3f}, base {base[0]:.0f} PF {_pf(base):.3f}, real {rr[0]:.0f} PF {_pf(rr):.3f}, configs {on}/{ncfg}, {time.time() - t0:.0f} s, rss {rss_mb():.0f} MB", flush=True)
+        del owner, bstart, coin_of, dir_of, kind_of; gc.collect()
+    if abs(cfg_min.sum() - (cfg_hour[:, :, 2] - cfg_hour[:, :, 3]).sum()) > 1e-4:
+        raise SystemExit("minute net and hour net disagree")
+    real = cfg_stage[:, 2]
+    pf_on = (real[:, 0] >= 200) & (real[:, 1] >= real[:, 2]) & (real[:, 1] > 0)
+    bad = (cfg_hour[:, :, 0] >= 30) & ((cfg_hour[:, :, 2] - cfg_hour[:, :, 3]) <= 0)
+    clean = int((pf_on & ~bad.any(1)).sum())
+    print(f"minute net {cfg_min.sum():.2f} hour net {(cfg_hour[:, :, 2] - cfg_hour[:, :, 3]).sum():.2f}, pf-on {int(pf_on.sum())}, hour-clean {clean}, {time.time() - t0:.0f} s", flush=True)
 
 
 if __name__ == "__main__":
