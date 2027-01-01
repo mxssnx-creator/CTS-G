@@ -617,7 +617,8 @@ class LaneRunner:
         # Axis volume on top, under the same ceiling
         if self.axis_volume > 1.0:
             for key, nets in self.nets.items():
-                axis = lane_book.axis_multiplier(nets, self.axis_volume, self.cfg.axis_windows)
+                stress = getattr(self.cfg, "strategy_edge_stress_bps", 0.)/10000
+                axis = lane_book.axis_multiplier([v-stress for v in nets] if stress else nets, self.axis_volume, self.cfg.axis_windows)
                 if axis > 1:
                     mult, level = self.mult.get(key, (1.0, 0))
                     self.components.setdefault(key, dict(block=1., relate=1., relations=()))["axis"] = axis

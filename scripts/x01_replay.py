@@ -79,11 +79,32 @@ def replay(
     paper_cohort_n=0,
     paper_step_caps=None,
     paper_pool=None,
+    strategies=None,
+    strategy_edge_stress_bps=0.,
+    paper_daily_budget=0.,
+    paper_daily_retain=0.,
+    paper_daily_trigger=0.,
+    dca_triggers=None,
 ):
     cfg = json.loads((PULSE / "overlay-bingx-x01.json").read_text())
     runner = core_lane.LaneRunner(None, print)
     runner.cfg = core_engine.CoreConfig.from_overlay(cfg)
     runner.load(cfg, runner.cfg.cost)
+    if strategies is not None:
+        if compare:
+            raise ValueError("use independent strategy selection or compare, not both")
+        if len(set(strategies)) != len(strategies) or set(strategies) - set(runner.flags):
+            raise ValueError("invalid strategy selection")
+        runner.flags = {k: k in strategies for k in runner.flags}
+        runner.books = [{**b, **runner.flags} for b in runner.books]
+    if not 0 <= strategy_edge_stress_bps <= 20:
+        raise ValueError("invalid strategy stress")
+    runner.cfg.strategy_edge_stress_bps = strategy_edge_stress_bps
+    if not 0 <= paper_daily_budget <= 1 or not 0 <= paper_daily_retain <= 1 or not 0 <= paper_daily_trigger <= 1:
+        raise ValueError("invalid daily paper risk")
+    runner.paper_daily_budget = paper_daily_budget
+    runner.paper_daily_retain = paper_daily_retain
+    runner.paper_daily_trigger = paper_daily_trigger
     runner.paper_weight_scale = 1.0
     if paper_slots is not None:
         runner.paper_weight_scale = paper_slot_scale(runner.cfg.max_lots, paper_slots)
@@ -133,9 +154,12 @@ def replay(
             coreSource="real",
             coreN=real_n,
             paperDca=real_dca,
+            paperDcaTriggers=tuple(dca_triggers or (.4,)),
             confirmEndN=confirm_end,
             nondecreasingPF=rising,
         )
+    if dca_triggers is not None and (not real_dca or len(set(dca_triggers))!=len(dca_triggers) or any(not 0 < v < 1 for v in dca_triggers)):
+        raise ValueError("DCA triggers require paper DCA and distinct ratios in (0,1)")
     real = runner.stages.get("coreSource") == "real"
     if not real and (retain_legacy or real_dca or rising or confirm_end):
         raise ValueError("These research options require Real Core PF")
@@ -346,6 +370,16 @@ def component_stats(closes):
     )
 
 
+def daily_weight(weight, stop, cost, realized, peak, reserved, budget, retain, trigger=0.):
+    """Bound new planned stop exposure using only the current UTC day's settlements."""
+    if not budget:
+        return weight
+    floor = -budget
+    if retain and peak >= (trigger or budget):
+        floor = max(floor, peak * retain)
+    return min(weight, max(0., realized-floor-reserved)/(stop+cost))
+
+
 def paper_cohort_scale(settled, step, direction, n):
     """Scale down only the same TP/side on previously settled paper outcomes."""
     if not n:
@@ -417,6 +451,8 @@ def execute(
     groups = {}
     by_group = Counter()
     hourly = Counter()
+    daily = Counter()
+    daily_peak = Counter()
 
     history = []
     tags = {}
@@ -432,13 +468,24 @@ def execute(
         by_group[groups[c.set.id]] += 1
         # A fill at the minute boundary belongs to the minute that just ended.
         hourly[(x - 1) // 3600000] += w * n
+        d = (x - 1) // 86400000
+        daily[d] += w*n
+
 
     held = Counter()
     for t, negative_pf, i, s, row in due:
+        last_settlement = None
         for x, c, w, n in sorted(active, key=lambda a: a[0]):
             if x <= t:
+                if last_settlement is not None and x != last_settlement:
+                    d = (last_settlement-1)//86400000
+                    daily_peak[d] = max(daily_peak[d],daily[d])
+                last_settlement = x
                 settled.append((x, c.set.id, c.symbol, c.dir, n))
                 settle(x, c, w, n)
+        if last_settlement is not None:
+            d = (last_settlement-1)//86400000
+            daily_peak[d] = max(daily_peak[d],daily[d])
         active = [a for a in active if a[0] > t]
         if (
             flags["block"]
@@ -492,8 +539,6 @@ def execute(
             t,
         )
         mult, _ = runner.mult.get(key, (1, 0))
-        if mult != 1:
-            adjusted[c.set.step] += 1
         w = min(runner.cfg.block_max_mult, mult * book["weight"]) * getattr(runner, "paper_weight_scale", 1.0)
         w *= paper_cohort_scale(settled, c.set.step, c.dir, getattr(runner, "paper_cohort_n", 0))
         if hour_risk:
@@ -501,6 +546,16 @@ def execute(
                            for _, other, open_weight, _ in active)
             outcomes = [(x, net) for x, sid, _, _, net in settled if sid == c.set.id]
             w = risk_weight(w, c.set.sl, runner.cost, hourly[t // 3600000], reserved, outcomes)
+        budget = getattr(runner, "paper_daily_budget", 0.)
+        if budget:
+            reserved = sum(open_weight * (other.set.sl + runner.cost) for _, other, open_weight, _ in active)
+            d = t//86400000
+            w = daily_weight(w, c.set.sl, runner.cost, daily[d], daily_peak[d], reserved,
+                             budget, getattr(runner,"paper_daily_retain",0.), getattr(runner,"paper_daily_trigger",0.))
+            if w <= 1e-10:
+                continue
+        if mult != 1:
+            adjusted[c.set.step] += 1
         counts[c.set.step] += 1
         if report is not None:
             orders.append(
@@ -523,6 +578,7 @@ def execute(
                             "realSamples": row["realSamples"],
                             "paperDca": row.get("dcaPlanned", False),
                             "paperAdd": row.get("dcaAdded", False),
+                            "dcaTrigger": row.get("dcaTrigger"),
                         }
                         if "realSamples" in row
                         else {"coreSource": "raw", "corePF": -negative_pf}
@@ -635,6 +691,12 @@ if __name__ == "__main__":
     parser.add_argument("--paper-per-step", type=int, help="Limit concurrent paper positions of the same TP step")
     parser.add_argument("--paper-cohort-n", type=int, default=0, help="Shrink paper position sizes on weak recently settled TP/side cohorts")
     parser.add_argument("--paper-step-cap", type=int, nargs=2, action="append", metavar=("STEP","COUNT"), help="Override the paper allocation cap for one TP step")
+    parser.add_argument("--strategies", nargs="*", choices=("axis","block","relate"), help="Select strategies before Real qualification; empty means ordinary")
+    parser.add_argument("--strategy-edge-stress-bps", type=float, default=0.)
+    parser.add_argument("--paper-daily-budget", type=float, default=0.)
+    parser.add_argument("--paper-daily-retain", type=float, default=0.)
+    parser.add_argument("--paper-daily-trigger", type=float, default=0.)
+    parser.add_argument("--dca-triggers", type=float, nargs="+", help="Independent fractional stop triggers, paper only")
     parser.add_argument("--paper-pool", type=int, nargs="+", help="Shared concurrent cap followed by its TP steps")
     parser.add_argument("--symbols", type=int)
     parser.add_argument("--legacy-block", action="store_true")
@@ -782,7 +844,8 @@ if __name__ == "__main__":
         profile=profile, ten_second=args.ten_second, hour_risk=args.hour_risk,
         hour_floors=args.hour_floors, prefer_pf=args.prefer_pf,
         block_step_periods=args.block_step_periods, block_stress_bps=args.block_stress_bps,
-        paper_slots=args.paper_slots, paper_per_step=args.paper_per_step, paper_cohort_n=args.paper_cohort_n, paper_step_caps=args.paper_step_cap, paper_pool=args.paper_pool,
+        paper_slots=args.paper_slots, paper_per_step=args.paper_per_step, paper_cohort_n=args.paper_cohort_n, paper_step_caps=args.paper_step_cap, paper_pool=args.paper_pool, strategies=args.strategies,
+        strategy_edge_stress_bps=args.strategy_edge_stress_bps, paper_daily_budget=args.paper_daily_budget, paper_daily_retain=args.paper_daily_retain, paper_daily_trigger=args.paper_daily_trigger, dca_triggers=args.dca_triggers,
         overall=args.overall,
         real_n=args.real_core,
         stage_report=stage_report,

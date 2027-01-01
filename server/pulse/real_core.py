@@ -22,7 +22,7 @@ END_CHOICES = (0, 5, 10, 12, 20, 25)
 
 
 def validate(settings, books):
-    if settings.get("paperDca"):
+    if settings.get("paperDca") or "paperDcaTriggers" in settings:
         raise ValueError("DCA is available in the offline replay only")
     if type(settings.get("nondecreasingPF", False)) is not bool:
         raise ValueError("nondecreasingPF must be boolean")
@@ -264,7 +264,7 @@ def route(entries, tape, book, settings, cfg, bars, since, entry_pf, ledger=None
             valid.append(row)
     if real_rows:
         if execution is None:
-            real_dca.assess(real_rows, cfg.cost, bars)
+            real_dca.assess(real_rows, cfg.cost, bars, ratios=settings.get("paperDcaTriggers", (.4,)))
         else:
-            real_dca.assess(real_rows, cfg.cost, execution, frame_ms=10000)
+            real_dca.assess(real_rows, cfg.cost, execution, frame_ms=10000, ratios=settings.get("paperDcaTriggers", (.4,)))
     return valid, real_tape

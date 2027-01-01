@@ -53,10 +53,11 @@ class RelateMatrix:
         old = self.memo.get(key)
         if old and old[:2] == (lo, hi):
             return old[2]
+        stress = getattr(self.cfg, "strategy_edge_stress_bps", 0.)/10000
         ts = closed[lo:hi]
         starts = np.r_[0, np.flatnonzero(np.diff(ts)) + 1]
         stamps = ts[starts]
-        codes = states(np.add.reduceat(values[lo:hi], starts))
+        codes = states(np.add.reduceat(values[lo:hi] - stress, starts))
         code = int(codes[-1])
         decision = (code, 0, 0.0)
         if code:
@@ -87,7 +88,7 @@ class RelateMatrix:
                     cache_key = (key, code)
                     cached = self.fits.get(cache_key)
                     if cached is None or not np.array_equal(cached[0], train):
-                        net = values[train]
+                        net = values[train] - stress
                         gain = net.clip(0).sum()
                         loss = (-net).clip(0).sum()
                         edge = 0.0
@@ -109,7 +110,7 @@ class RelateMatrix:
                         start = np.searchsorted(
                             closed[selected], closed[selected[start]], side="left"
                         )
-                    latest = values[selected[start:]]
+                    latest = values[selected[start:]] - stress
                     if (
                         latest.sum() > 0
                         and latest.clip(0).sum()

@@ -130,6 +130,7 @@ class CoreConfig:
     block_period_risk: bool = False
     block_step_periods: bool = False
     block_stress_bps: float = 0.
+    strategy_edge_stress_bps: float = 0.
     block_complete_groups: bool = False
     block_min_level: int = 3
     block_max_mult: float = 2.5
@@ -226,6 +227,7 @@ class CoreConfig:
         c.block_period_risk = bool(ov.get("coreBlockPeriodRisk", False))
         c.block_step_periods = bool(ov.get("coreBlockStepPeriods", False))
         c.block_stress_bps = num("coreBlockStressBps", c.block_stress_bps, 0., 20.)
+        c.strategy_edge_stress_bps = num("coreStrategyEdgeStressBps", c.strategy_edge_stress_bps, 0., 20.)
         c.block_auto = bool(ov.get("coreBlockAuto", False))
         c.block_overall = bool(ov.get("coreBlockOverall", True))
         c.relate_overall = bool(ov.get("coreRelateOverall", False))

@@ -17,7 +17,7 @@ def keys(sid, symbol, direction):
 def step_period_key(sid, direction):
     """Separate TP and side even when indications share the Overall matrix."""
     parts = sid.rsplit("|", 2)
-    if len(parts) != 3 or not parts[-2].startswith("s") or not parts[-2][1:].isdigit():
+    if len(parts) != 3 or not parts[-2].startswith("s") or not parts[-2][1:].replace(".", "", 1).isdigit():
         return None
     return ("step-side", f"{parts[-2]}:{direction}")
 
@@ -149,13 +149,14 @@ class BlockMatrix:
         left = boundary(ends - self.spans)
         prior_end = boundary(ends - self.cfg.block_window)
         prior_left = boundary(prior_end - self.spans)
-        prefix = np.r_[0., np.cumsum(values[lo:hi])]
+        stress = getattr(self.cfg, "strategy_edge_stress_bps", 0.)/10000
+        prefix = np.r_[0., np.cumsum(values[lo:hi] - stress)]
         net = prefix[ends] - prefix[left.clip(0)]
         previous = prefix[prior_end.clip(0)] - prefix[prior_left.clip(0)]
         recent = prefix[ends] - prefix[prior_end.clip(0)]
         positive = (left >= 0) & (net > 1e-12) & (recent > 1e-12)
         recovery = positive & (prior_left >= 0) & (previous < -1e-12)
-        outcomes = values[first:hi]
+        outcomes = values[first:hi] - stress
         decisions = []
         for name, mask in (("positive",positive & ~recovery), ("recovery",recovery)):
             for j,count in enumerate(self.counts):
