@@ -4120,6 +4120,9 @@ class Pulse:
             if ctrl_err_kind(msg) == "qty_close":
                 continue
             if "position not exist" in msg.lower() or "no position to close" in msg.lower():
+                own = self.venue_exit(pos) or self.unbooked_exit(pos)          # our own stop was faster than this close, also one that was being replaced: nobody closed it by hand (x02 2027-01-01, ATH: four hours of rest)
+                if own:
+                    return True, own[1]
                 settlement=self.verified_position_settlement(pos)
                 if settlement:
                     return True,settlement['exit']

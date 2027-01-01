@@ -549,26 +549,31 @@ class HourLive:
         book = self.book
         groups: Dict[Tuple[Any, ...], List[str]] = {}
         sized: Dict[Tuple[Any, ...], List[float]] = {}
+        whole: Dict[Tuple[Any, ...], float] = {}                     # of it, what gives no part away early (`groups.<name>.direct`)
         for row in rows:
             s = book.sets[row.set_i]
             key = row.symbol, s.side, s.stop, s.target, row.entry_hour, book.move_of(row.set_i)
             groups.setdefault(key, []).extend([s.id] * (volume * row.volume))
             more = row.raised if row.raised and not add else 0.0      # Relate: the Set's own losses ask for more volume; the Block adds stay as they are
             sized.setdefault(key, []).append(volume * row.volume * (1 + more) * book.share_of(row.set_i))
+            if book.entire_of(row.set_i):
+                whole[key] = whole.get(key, 0.0) + sized[key][-1]
         if book.agree:                                               # one volume of what enough chains agree on; the adds follow the same count, so none opens without its order
             groups = {key: ids[:1] for key, ids in groups.items() if len(ids) >= book.agree * max(1, volume) and (not book.agree_lanes or book.agreed.get(key[:5]))}
             sized = {key: [1.0] for key in groups}
         return [b for (symbol, side, stop, target, hour, move), ids in sorted(groups.items())
-                for b in self._halves(Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move])), target, move, add)]
+                for b in self._halves(Bundle(bundle_id(side, stop, hour, add, self.tf, target, book.own_hours(stop, target), move), symbol, side, stop, book.held(stop, target), hour, tuple(ids), book.hour if add else -1, self.tf, math.fsum(sized[symbol, side, stop, target, hour, move])), target, move, add, whole.get((symbol, side, stop, target, hour, move), 0.0))]
 
-    def _halves(self, b: Bundle, target: float, move: Tuple[float, ...], size: Any = False) -> List[Bundle]:
-        """`half`: a trailing order, or its Block add, as positions with the same stop: each step's part leaves at its fixed gain, the last trails on."""
+    def _halves(self, b: Bundle, target: float, move: Tuple[float, ...], size: Any = False, whole: float = 0.0) -> List[Bundle]:
+        """`half`: a trailing order, or its Block add, as positions with the same stop: each step's part leaves at its fixed gain, the last trails on, and
+        with it `whole`, the volume of orders that leave in one piece."""
         book = self.book
-        if not book.half or target or book.agree:
+        if not book.half or target or book.agree or b.volume - whole <= 1e-9:
             return [b]
         steps, part = (((book.half[2],) if book.half[2] and size is not True and size > 0 else ()), book.half[3]) if size else book.half[:2]
-        return [b._replace(volume=(1 - part * len(steps)) * b.volume)] + [
-            b._replace(set_id=bundle_id(b.side, b.stop, b.hour, size, self.tf, target, book.own_hours(b.stop, target), move, round(at * b.stop, 4)), volume=part * b.volume) for at in steps]
+        early = part * (b.volume - whole)
+        return [b._replace(volume=b.volume - early * len(steps))] + [
+            b._replace(set_id=bundle_id(b.side, b.stop, b.hour, size, self.tf, target, book.own_hours(b.stop, target), move, round(at * b.stop, 4)), volume=early) for at in steps]
 
     def add_bundles(self) -> List[Bundle]:
         """The Block adds at the newest candle's close, as positions of their own beside the ones they follow."""
@@ -634,6 +639,8 @@ class HourLive:
         with self._lock:
             bars = self.book.bars.get(symbol)
             if got is None or got.add or not (got.target or self.book.confirm) or not bars or self.book.last.get(symbol) != got.hour:
+                return False
+            if not got.target and any(self.book.direct_of(self.book.by_id[x]) for x in self.sets_of(symbol, set_id) if x in self.book.by_id):
                 return False
             if not got.target:                                         # `confirm`: the farther the price had run from the close, the less such an entry brought
                 return got.side * (price / bars[3][-1] - 1) * 100 > max(self.book.confirm[1], 0.05) * got.stop

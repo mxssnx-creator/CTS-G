@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SIGNAL_SOURCES } from "./config-model.ts";
-import { hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, HOUR_LANES, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf, hourRangeMode, hourRangeModePatch, HOUR_BLOCK_COUNTS, hourBlockSteps } from "./stage-grid.ts";
+import { hourRangeMode, hourRangeModePatch, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, hourOverallOn, hourPathsOf, hourPretest, hourFloorOf, hourPathsPatch, hourSetsOf, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -221,4 +221,10 @@ test("the desk offers every source of the engine", () => {
 test("Block -Overall: steps are read as the server reads them", () => {
   assert.deepEqual([{}, { steps: 4 }, { levels: 1 }, { steps: 1 }, { steps: 12 }].map((x) => hourBlockSteps(x)), [3, 4, 2, 3, 12]);
   assert.equal(HOUR_BLOCK_COUNTS.length, 12);
+});
+
+test("the Auto minimum PF reads as the engine does", () => {
+  assert.deepEqual(hourFloorOf({ autoPf: {} }), { last: 12, by: ["source", "type", "source+type"], need: 2, ask: "range", samples: 20, default: 0 });
+  assert.deepEqual(hourFloorOf({ autoPf: { last: 20, by: ["symbol", "symbol", "x"], need: 9, ask: "least", samples: 30, default: 1.1 } }), { last: 20, by: ["symbol"], need: 1, ask: "least", samples: 30, default: 1.1 });
+  for (const autoPf of [undefined, null, { enabled: false }, { by: ["none"] }]) assert.equal(hourFloorOf({ autoPf }).last, 0);
 });

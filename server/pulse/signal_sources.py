@@ -20,12 +20,13 @@ DEFAULT_SOURCES = ("ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-
 #   reversal); with OHLCV only, the signed volume of the bar that opens a quarter hour stands in for the order imbalance.
 #   supertrend, tema-cross, wick-reject, narrow-range-break (owner 2026-12-25 "new working signal sources from TP step 8 away"): the four of 34 studied families that
 #   were over random entries of the same coins on long and short in both half years; they need the turnover filter of the hourly book.
+#   range-sweep (owner 2027-01-01 "add new Signal sources"): under the lowest low of the n candles before and closed back over it with a rising candle, and the other way round; the wick needs no size.
 #   The sixteen of MORE_SOURCES (owner 2027-01-01 "find new good performing sources, check also other cts projects"): bb-walk, keltner, atr-thrust, clv-breakout, squeeze, cci-trend,
 #   range-break and ts-momentum follow CTS-A-O's hourly survivors and research signals, converging CTS-C's structure sources, the others are the usual trend indicators. Chosen as a group:
 #   which single source did best in two years says nothing about the third (docs/verification/signals-six-years-20270101.md).
 MORE_SOURCES = ("bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier",
                 "new-extreme", "kama")
-EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow", "supertrend", "tema-cross", "wick-reject", "narrow-range-break") + MORE_SOURCES
+EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow", "supertrend", "tema-cross", "wick-reject", "narrow-range-break", "range-sweep") + MORE_SOURCES
 SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES + EXTRA_SOURCES
 RANGES = ("short", "medium", "long")
 DEFAULT_RANGES = ("short", "medium")     # an entry without "ranges" expands to these; "long" (owner 2026-12-18) is asked for by name
@@ -133,6 +134,8 @@ def held(events, keep=6):
 
 
 def _extra_n(source, range_name):
+    if source == "range-sweep":
+        return _by_range(range_name, 12, 36, 96)
     if source in ("supertrend", "tema-cross", "wick-reject", "narrow-range-break"):
         return _by_range(range_name, 10, 20, 50)
     return _by_range(range_name, 20, 40, 80) if source.startswith("qh-") else _by_range(range_name, 10, 20, 40)
@@ -345,6 +348,11 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
             place = (2 * closes[i] - highs[i] - lows[i]) / width if width > 0 else 0.0
             events[i] = 1 if lows[i] < lo < closes[i] and place > 0.5 else -1 if highs[i] > hi > closes[i] and place < -0.5 else 0
         return events
+    if source == "range-sweep":
+        for i in range(max(n, new), m):
+            hi, lo = max(highs[i - n:i]), min(lows[i - n:i])
+            events[i] = 1 if lows[i] < lo < closes[i] and closes[i] > opens[i] else -1 if highs[i] > hi > closes[i] and closes[i] < opens[i] else 0
+        return events
     if source == "narrow-range-break":                                  # the candle after the narrowest range of n + 1 closes beyond it
         size = [h - l for h, l in zip(highs, lows)]
         for i in range(max(n + 1, new), m):
@@ -527,7 +535,8 @@ def starts(names, opens, highs, lows, closes, turnover):
     return out
 
 
-NATIVE = ("ema-cross", "ema-trend", "macd-cross", "rsi-momentum", "donchian", "obv-trend", "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break") + MORE_SOURCES
+NATIVE = ("ema-cross", "ema-trend", "macd-cross", "rsi-momentum", "donchian", "obv-trend", "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break") + MORE_SOURCES + ("rsi-reversal", "bb-bounce", "trend-reversal-reclaim",
+          "trend-reversal-structure", "trend-reversal-impulse", "range-sweep")
 
 
 def onsets(rows, source, range_name, minutes):
