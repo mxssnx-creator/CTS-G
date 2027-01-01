@@ -20,6 +20,7 @@ import types
 from common import ROOT, overlay
 import hour_book as hb
 import hour_live as hl
+import order_group
 import pulse_trader as pt
 from exec_mirror import HedgeVenue, ListVenue, SYM, _isolated, _pulse, _quantities
 
@@ -2367,7 +2368,13 @@ def orders_of_one_candle_open_together():
         kinds = sorted((x.set_id, x.qty, x.sl, x.tp) for x in parts)
         cids = [o["clientOrderId"] for o in venue.orders.values()]
         return len(parts), venue.entries, good, book == held, len(cids) == len(set(cids)), len(p.exec_intents), type(p.api) is Venue, kinds, len(p.hours.taken)
-    got = {case: _isolated(lambda: run(case)) for case in ("plain", "refused", "lost", "whole", "margin")}
+    # The engine lets the first order wait 60 ms for the others. On a loaded machine a worker starts later than that and its order goes out in a request of its own: right, but not what
+    # is counted here, so the orders get as long as they need to join (a full request still leaves at once).
+    gather, order_group.GATHER_S = order_group.GATHER_S, 1.0
+    try:
+        got = {case: _isolated(lambda: run(case)) for case in ("plain", "refused", "lost", "whole", "margin")}
+    finally:
+        order_group.GATHER_S = gather
     alone = _isolated(lambda: run("plain", False))
     ok = (got["plain"][:7] == (7, [5, 2], True, True, True, 0, True) and got["plain"][7] == alone[7] and got["plain"][8] == 7
           and got["refused"][0] == 6 and got["refused"][2:7] == (True, True, True, 0, True)

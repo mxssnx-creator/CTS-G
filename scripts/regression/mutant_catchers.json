@@ -299,7 +299,7 @@
  "hour sets: block overall, only following raises": "hour-sets.block-overall-judges-every-relation-and-count",
  "hour sets: entry group, a lost answer is sent again": "hour-sets.orders-of-one-candle-open-together",
  "hour sets: entry group, a refused batch refuses every order": "hour-sets.orders-of-one-candle-open-together",
- "hour sets: entry group, every order reads the account": "hour-sets.orders-of-one-candle-open-together",
+ "hour sets: entry group, every order reads the account": "hour-sets.a-group-asks-for-the-account-once",
  "hour sets: entry group, margin is spent twice": "hour-sets.orders-of-one-candle-open-together",
  "hour sets: even volumes, a losing config is raised too": "hour-sets.even-volumes-lift-good-configs-with-few-orders",
  "hour sets: even volumes, old days count for ever": "hour-sets.even-volumes-lift-good-configs-with-few-orders",
