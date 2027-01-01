@@ -460,8 +460,7 @@ def block_stack_types_and_per_count_ratios():
 
 def block_relations_are_independent_and_all_must_agree():
     """Relations (symbol / indication / set / step) hold their own ledgers: a record under one relation never reads another's. With two relations enabled a
-    count adds only when BOTH pass; the key of the step relation carries the pack and TP step, the set relation the Set, lane and side; every key also
-    names the symbol (owner 2026-12-28), so two symbols never share a record."""
+    count adds only when BOTH pass; the key of the step relation carries the pack and TP step, the set relation the Set, lane and side."""
     import block_rules as br
     with tempfile.TemporaryDirectory() as d:
         book = SetBlockBook(os.path.join(d, "b.json"))
@@ -476,14 +475,16 @@ def block_relations_are_independent_and_all_must_agree():
         one = book.candidate(replace(pos, client_id="a"), 100.15, T0 + 700, cfg, .12, 86400)
         for _ in range(4):
             br.add_obs(book.ledgers[keys[1]]["paper"].setdefault("1", br.new_record()), 0.01)          # now the step relation too
-        both = book.candidate(replace(pos, client_id="a"), 100.15, T0 + 701, cfg, .12, 86400)          # the same open parent: another one waits until it closed
+        waiting = book.candidate(replace(pos, client_id="b"), 100.15, T0 + 701, cfg, .12, 86400)       # "a" is still open: its lane takes no other parent
+        book.close(replace(pos, client_id="a"), float("nan"), T0 + 701, cfg, .12, score=False)          # it left without a result: the lane is free again
+        both = book.candidate(replace(pos, client_id="b"), 100.15, T0 + 701, cfg, .12, 86400)
         sym_cfg = br.clean_cfg({"blockRelations": ["symbol", "indication"]})
         sym = br.relation_keys(sym_cfg, "pack:1m:sl1:st4", "pos", "LONG", "X", "pack", 4)
-        expected = [[5, "pack:1m:sl1:st4", "pos", "LONG", book.cfg.policy, "set", "X"],
-                    [5, "pack:1m:sl1:st4", "pos", "LONG", book.cfg.policy, "step", "pack", 4, "X"],
+        expected = [[5, "pack:1m:sl1:st4", "pos", "LONG", book.cfg.policy, "set", pos.symbol],
+                    [5, "pack:1m:sl1:st4", "pos", "LONG", book.cfg.policy, "step", "pack", 4, pos.symbol],
                     [5, "pack:1m:sl1:st4", "pos", "LONG", sym_cfg.policy, "symbol", "X"],
                     [5, "pack:1m:sl1:st4", "pos", "LONG", sym_cfg.policy, "indication", "pack", "X"]]
-        ok = one is None and both is not None and both["group"] == 1 and [json.loads(k) for k in keys + sym] == expected
+        ok = one is None and waiting is None and both is not None and both["group"] == 1 and [json.loads(k) for k in keys + sym] == expected
         return ok, f"one relation proven -> {one and one['group']}; both -> {both and both['group']}; keys {keys + sym}"
 
 
@@ -716,7 +717,8 @@ def block_adds_are_ratio_times_original_base_volume_without_a_risk_cap():
             for _ in range(4):
                 br.add_obs(book.ledgers[k]["paper"].setdefault("1", br.new_record()), 0.01)
         fresh = book.candidate(replace(pos, client_id="a"), 100.15, T0 + 700, cfg, .12, 86400)
-        grown = book.candidate(replace(pos, client_id="a", qty=pos.base_qty * 3.0), 100.15, T0 + 701, cfg, .12, 86400)
+        book.close(replace(pos, client_id="a"), float("nan"), T0 + 700, cfg, .12, score=False)          # the lane takes the next parent once this one has left
+        grown = book.candidate(replace(pos, client_id="b", qty=pos.base_qty * 3.0), 100.15, T0 + 701, cfg, .12, 86400)
     cf = 0.0012
     free = pt.block_risk_qty(0.0, 128.0, "LONG", 100.15, 95.0, 100.0, 1.0, cf)
     capped = pt.block_risk_qty(0.25, 128.0, "LONG", 100.15, 95.0, 100.0, 1.0, cf)         # the parent alone risks ~5 against a 0.32 budget

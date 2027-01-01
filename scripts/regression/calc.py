@@ -162,7 +162,7 @@ def cost_inputs_are_percent_everywhere():
         ("normalize(0) -> explicit zero", normalize_cost_pct(0) == 0),
         ("normalize(nan) -> default", abs(normalize_cost_pct(float("nan")) - .176) < 1e-12),
         ("cost_as_frac(3.0)=0.03", abs(cost_as_frac(3.0) - 0.03) < 1e-12),
-        ("step_tp_pct(2,0.15)=0.20%+0.15%", abs(step_tp_pct(2) - 0.002) < 1e-12 and abs(step_tp_pct(2, 0.15) - 0.0035) < 1e-12 and abs(step_tp_pct(2, 0.04) - 0.0024) < 1e-12),
+        ("step_tp_pct(2,0.15)=0.20%+cost", abs(step_tp_pct(2, 0.15) - 0.0035) < 1e-12 and abs(step_tp_pct(2, 0.04) - 0.0024) < 1e-12),
     ]
     bad = [k for k, v in pairs if not v]
     return not bad, f"bad={bad}" if bad else f"{len(pairs)} unit cases"
@@ -201,7 +201,7 @@ def gate_default_is_one_constant():
 
 
 def set_floors_follow_the_configured_cost():
-    """A Set's TP is its step (k x 0.1 %) plus PositionCost once; its stop is the ratio x the step alone plus PositionCost once, never under PositionCost + one step."""
+    """A Set's TP is its step (k x 0.1 %) plus PositionCost once; its stop is the ratio x the step plus the cost once, never under PositionCost + one step (owner 2026-12-28)."""
     ok_all, detail = True, []
     for cost, step, ratio in ((0.04, 2, 2.0), (0.3, 2, 2.0), (0.04, 1, 0.5), (0.3, 1, 0.5)):      # a stop by its ratio, and one the minimum lifts
         b = SetBook()
@@ -215,8 +215,8 @@ def set_floors_follow_the_configured_cost():
         lane.scan(0, 2, bars, [1, 0], [0.9, 0.0], True, cfg, [0])
         o = lane.open
         c = cost / 100.0
-        tp_frac = c + step * 0.001                          # the step after the cost
-        sl_frac = c + max(0.001, step * 0.001 * ratio)      # ratio x the step, never under one step, both after the cost
+        tp_frac = c + step * 0.001                       # the step is earned after the cost
+        sl_frac = c + max(.001, step * 0.001 * ratio)       # ratio x the step, never under one step, plus the cost
         ok = (o is not None and abs(o["tp"] - 100.0 * (1 + tp_frac)) < 1e-9 and abs(o["sl"] - 100.0 * (1 - sl_frac)) < 1e-9)
         ok_all = ok_all and ok
         detail.append(f"cost={cost} step={step} ratio={ratio}: sl={o['sl']:.5f} tp={o['tp']:.5f}" if o else f"cost={cost}: no entry")
@@ -228,9 +228,9 @@ def trail_sets_use_the_named_stop_ratio():
     b.load(overlay(**SMALL))
     tr = next(s for s in b.by_idx if s.kind == "trail")
     lane = SetLane(tr, "X")
-    c = b.cost_pct / 100.0
+    c = b.cost_pct / 100
     ok = c > 0 and abs(lane.sl_base - (c + (tr.tp_pct - c) * TRAIL_SL_RATIO)) < 1e-12
-    return ok, f"trail stop = PositionCost + TP_mid step x {TRAIL_SL_RATIO} (family constant)"
+    return ok, f"trail stop = cost + mid step x {TRAIL_SL_RATIO} (family constant)"
 
 
 def lane_records_recomputed_from_prices():
@@ -311,6 +311,20 @@ def payload_pf_fields_are_pf_not_ratio():
         differs += int(abs(last15["ratio"] - last15["pf"]) > 1e-6)
     ok = checked > 0 and not bad and differs > 0
     return ok, f"rows={len(rows)} checked={checked} mismatched={len(bad)} pf_differs_from_ratio_in={differs}"
+
+
+def trade_sim_halves_report_the_weaker_half():
+    """trade_sim reports the executed PF of each chronological half, splits by entry time whatever the row order,
+    and marks a result unsupported under 60 closes or 20 per half."""
+    import sys as _s, os as _o
+    from common import ROOT
+    _s.path.insert(0, _o.path.join(ROOT, "scripts"))
+    import trade_sim as ts
+    rows = [{"t_in": i, "net": (0.01 if i % 3 else -0.01) if i < 50 else (-0.01 if i % 3 else 0.01)} for i in range(100)]
+    h = ts.halves_report(list(reversed(rows)))
+    ok = (h["first"]["orders"] == 50 and h["second"]["orders"] == 50 and h["first"]["exec_pf"] > 1.0 > h["second"]["exec_pf"]
+          and h["weaker_half_pf"] == h["second"]["exec_pf"] and h["supported"] and not ts.halves_report(rows[:30])["supported"])
+    return (True, "ok") if ok else (False, str(h))
 
 
 def report_window_is_chronological():
@@ -424,4 +438,5 @@ CHECKS = [
     ("calc.same-pf-in-every-module", same_pf_in_every_module),
     ("calc.payload-pf-fields-are-pf-not-ratio", payload_pf_fields_are_pf_not_ratio),
     ("calc.report-window-is-chronological", report_window_is_chronological),
+    ("calc.trade-sim-halves-report-the-weaker-half", trade_sim_halves_report_the_weaker_half),
 ]

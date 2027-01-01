@@ -793,11 +793,11 @@ def relation_lanes_raise_a_set_entry_and_never_cancel_it():
 
 def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
     """blockRounds (owner definition 2026-11-11): the positions of a group form blocks of N; when a block's net is negative the group's next entries open at
-    1 + ratio x level of the original volume (rounded down to the lot step), and stay raised until the volume-weighted net since that block is above zero.
-    A group belongs to one symbol (owner 2026-12-28): a block lost on one never raises another.
+    1 + ratio x level of the original volume (rounded down to the lot step), and stay raised until the volume-weighted net since that block is back at zero.
     Driven through Pulse.place and close_pos: nothing is raised before a block lost, both positions of the next block are raised, a recovered group is back at
     the base volume, the position and close record carry the multiple, the state survives a restart, a count that is off raises nothing but keeps its record,
-    and with blockRounds off nothing is raised or tracked."""
+    and with blockRounds off nothing is raised or tracked. A procedure belongs to one symbol (2026-12-28): the positions follow each other on it, and
+    another symbol of the same Set stays at the base volume."""
     import types
     import block_rounds
     syms = [f"S{i}-USDT" for i in range(8)]
@@ -823,9 +823,10 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
         return p, api
 
     def enter(p, api, sym):
+        for held in ("ignore_syms", "rest_until", "side_rest", "cooldown", "manual_rest"):       # what is judged is the volume, not the rest after a close
+            if isinstance(getattr(p, held, None), dict):
+                getattr(p, held).clear()
         n0 = len(api.posts)
-        p.cooldown.clear()                                                  # the rest after a close is another check's: the next entry of the same symbol opens at once
-        p.ignore_syms.pop(sym, None)
         p.place(sym, 1, "set:indications:x", 0.9)
         orders = [b for path, b in api.posts[n0:] if path.endswith("/trade/order") and str(b.get("type")) == "MARKET"]
         pos = p.open.get(sym)
@@ -842,8 +843,9 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
                 seq.append((notional, round(float(pos.rounds_mult), 4)))
                 p.close_pos(pos, exit_px, "test")
             base = seq[0][0]
-            out["another symbol"] = p.rounds.ask(block_rounds.keys_of(syms[1], 1, "indications", "base", 15, "pos", st.id))
-            n3, pos3 = enter(p, api, syms[0])                                   # block 2: both positions raised by 0.5, one after the other
+            n3, pos3 = enter(p, api, syms[0])                                   # block 2: both positions raised by 0.5
+            other, _pos = enter(p, api, syms[1])
+            out["another symbol"] = other
             p2, api2 = make(td, "on")                                           # a restart on the same files: the level and the membership are read back
             p2.rounds.cfg = block_rounds.config_of(raw)
             out["restart"] = (round(p2.rounds.ask(block_rounds.keys_of(syms[0], 1, "indications", "base", 15, "pos", st.id))[0], 4), len(p2.rounds.members))
@@ -851,8 +853,8 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
             p.close_pos(pos3, 103.0, "test")
             rec = p.closed[-1]
             out["closed"] = (round(float(rec.rounds_mult), 4), rec.rounds_why)
-            n4, pos4 = enter(p, api, syms[0])                                   # the win alone does not end the raise: its block is not complete
-            out["raised"] = (n3, n4, round(float(rec.rounds_mult), 4), rec.rounds_why)
+            n4, pos4 = enter(p, api, syms[0])
+            out["raised"] = (n3, n4, round(float(pos3.rounds_mult), 4), pos3.rounds_why)
             pos4.entry = pos4.base_entry = 95.0
             p.close_pos(pos4, 103.0, "test")                                    # block 2 won more than block 1 lost: recovered
             n5, pos5 = enter(p, api, syms[0])
@@ -894,9 +896,9 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
     ok = (base is not None and seq == [(base, 1.0), (base, 1.0)]
           and out["raised"][0] is not None and abs(out["raised"][0] - 1.5 * base) < 0.11 and out["raised"][0] <= 1.5 * base + 1e-9 and out["raised"][1] == out["raised"][0]
           and abs(out["raised"][2] - out["raised"][0] / base) < 1e-3 and out["raised"][3] == "step:N2:L1"
-          and out["restart"] == (1.5, 1) and out["another symbol"] == (1.0, []) and out["closed"] == (out["raised"][2], "step:N2:L1")
-          and out["recovered"] == (base, 1.0)
-          and out["counts"][2] == (1, 2, 1, 1) and out["counts"][1][1] == 4 and out["counts"][3][1] == 1 and out["counts"][4][1] == 1
+          and out["restart"] == (1.5, 2) and out["closed"] == (out["raised"][2], "step:N2:L1")
+          and out["recovered"] == (base, 1.0) and out["another symbol"] == base
+          and out["counts"][2] == (2, 2, 1, 1) and out["counts"][1][1] == 4 and out["counts"][3][1] == 1 and out["counts"][4][1] == 1
           and out["count 3 (off, its own blocks) level"] == 0
           and out["unscored then scored loss"] == ((1.0, 0, 0), 2.0)
           and out["released"] == (1, 0, 0, 2) and out["restart without the position"] == (1, 0, 0)

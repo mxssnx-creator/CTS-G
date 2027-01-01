@@ -1,0 +1,41 @@
+profile,utc_start,closed,wins,losses,pf,net_pct,lane_orders,weighted_pf,weighted_net_pct,lane_volume_units
+Ratio control,2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+Ratio control,2026-12-30 22:00,0,0,0,,0.0,0,,0.0,0
+Ratio control,2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+Ratio control,2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+Ratio control,2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25",2026-12-30 22:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 2.50",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 2.50",2026-12-30 22:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 2.50",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 2.50",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 2.50",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25 with End",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25 with End",2026-12-30 22:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25 with End",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25 with End",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Absolute grid, cap 1.25 with End",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps",2026-12-30 22:00,48,4,44,0.08137857986719355,-11.2747,48,0.08137624602284597,-11.275052,48
+"Shorter windows, narrow caps",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, wider caps",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, wider caps",2026-12-30 22:00,58,5,53,0.08502277943109307,-13.4358,58,0.08502045768585959,-13.436201,58
+"Shorter windows, wider caps",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, wider caps",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, wider caps",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps with End",2026-12-30 18:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps with End",2026-12-30 22:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps with End",2026-12-31 02:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps with End",2026-12-31 06:00,0,0,0,,0.0,0,,0.0,0
+"Shorter windows, narrow caps with End",2026-12-31 10:00,0,0,0,,0.0,0,,0.0,0
+12-minute holds including CTS-A-O,2026-12-30 18:00,1124,445,679,0.2789359756022396,-175.4829,1124,0.27893718792717087,-175.480922,1124
+12-minute holds including CTS-A-O,2026-12-30 22:00,1251,735,515,0.7590316940561596,-44.7502,1251,0.7589988350872501,-44.756958,1251
+12-minute holds including CTS-A-O,2026-12-31 02:00,354,46,308,0.057384233250614626,-81.6293,354,0.057384308257912006,-81.628809,354
+12-minute holds including CTS-A-O,2026-12-31 06:00,30,0,30,0.0,-12.6852,30,0.0,-12.685433,30
+12-minute holds including CTS-A-O,2026-12-31 10:00,2,0,2,0.0,-0.6646,2,0.0,-0.66469,2

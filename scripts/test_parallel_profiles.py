@@ -1,11 +1,11 @@
 """Profile isolation at every TP including widened manual grids."""
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import json
 from pathlib import Path
 import unittest
 
 import stage_eval as sim
 import stage_grid as sg
-import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pulse
 
 se=sim.se

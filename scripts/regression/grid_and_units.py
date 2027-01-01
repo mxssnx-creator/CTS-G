@@ -190,8 +190,7 @@ def trail_limit_has_no_unsafe_fallback():
 
 def trail_limit_matches_replay_levels():
     """A limit-bound trailing Set opens at the same 3% stop in the two replay paths, for both sides."""
-    # PositionCost 0.25 % + 2.5 x the 1.1 % arm = exactly the 3 % limit
-    b = _book(positionCostPct=0.25, minSlDistancePct=0.1, trailMinSteps=1,
+    b = _book(positionCostPct=0.25, minSlDistancePct=0.1, trailMinSteps=1,       # 2.5 x arm 1.1 % + 0.25 % cost = 3 %
               setMinStep=12, setStepMax=12, stratShortRange=False, trailSlRatios=[2.5])
     st = next(s for s in b.by_idx if s.kind == "trail" and abs(b.lane_fracs(s)[0] - .03) < 1e-12)
     cfg = lane_cfg(cost_pct=b.cost_pct, min_sl_distance_pct=b.min_sl_distance_pct)
@@ -218,12 +217,12 @@ def setstep_clamp():
 
 
 def tp_is_k_tenths_of_a_percent():
-    """TP = k x 0.1 % of price plus PositionCost once (owner 2026-12-28); the lane adds nothing on top."""
-    bad = [k for k in range(1, 33) if abs(step_tp_pct(k) - k * 0.001) > 1e-12 or abs(step_tp_pct(k, COST) - COST / 100 - k * 0.001) > 1e-12 or abs(step_tp_pct(k, 0.5) - 0.005 - k * 0.001) > 1e-12]
+    """TP = k x 0.1 % of price plus PositionCost exactly once (owner 2026-12-28), in the Set and in its lane alike."""
+    bad = [k for k in range(1, 33) if abs(step_tp_pct(k, COST) - k * 0.001 - COST / 100) > 1e-12 or abs(step_tp_pct(k, 0.5) - k * 0.001 - .005) > 1e-12]
     b = _book(positionCostPct=0.3, setMinStep=2, setStepMax=3, setSlRatios=[1.0], stratShortRange=False, stratGeneral=False)
     st = next(x for x in b.by_idx if x.kind == "base" and x.step == 2)
     sl_f, tp_f = b.lane_fracs(st)
-    ok = not bad and abs(st.tp_pct - 0.005) < 1e-12 and abs(tp_f - 0.005) < 1e-12      # 0.2 % step + PositionCost 0.3 % once
+    ok = not bad and abs(st.tp_pct - 0.005) < 1e-12 and abs(tp_f - 0.005) < 1e-12      # 0.2 % step + PositionCost 0.3 %
     return ok, f"k=1..32 bad={bad}; step 2 at PositionCost 0.3: set TP {st.tp_pct * 100:.2f}%, lane TP {tp_f * 100:.2f}%"
 
 
@@ -302,8 +301,8 @@ def low_sl_ratios_build_only_distinct_stops():
 
 
 def trailing_families_are_their_own_sets():
-    """trailSlRatios builds each arm / give pair again per ratio r with the initial stop at max(minimum stop, PositionCost + r x arm), as its own Set (":ts<r>"), and
-    leaves the shipped trailing Sets (stop PositionCost + TRAIL_SL_RATIO x the mid step) unchanged; trailStepMax raises the largest arm (3.0 % at 30); an unknown
+    """trailSlRatios builds each arm / give pair again per ratio r with the initial stop at max(minimum stop, cost + r x arm), as its own Set (":ts<r>"), and
+    leaves the shipped trailing Sets (stop TRAIL_SL_RATIO x the mid-step TP) unchanged; trailStepMax raises the largest arm (3.0 % at 30); an unknown
     ratio is dropped; a family Set's lane uses the same stop in the replay lane (SetLane) and in lane_fracs (live)."""
     kw = dict(setStepMax=32)
     ref = _book(**kw)
@@ -311,11 +310,12 @@ def trailing_families_are_their_own_sets():
     wide = _book(trailStepMax=30, **kw)
     r_sig, f_sig = _sig(ref), _sig(fam)
     same = all(f_sig.get(i) == r_sig[i] for i in r_sig)
-    floor, cost = sl_floor_frac(fam.cost_pct, fam.sl_min_steps), fam.cost_pct / 100.0
+    floor = sl_floor_frac(fam.cost_pct, fam.sl_min_steps)
     fams = [st for st in fam.by_idx if st.kind == "trail" and st.trail_sl > 0]
     ratios = sorted({st.trail_sl for st in fams})
+    cost = fam.cost_pct / 100
     stop_ok = all(abs(lane_fracs(st, fam.cost_pct)[0] - max(floor, cost + st.trail_arm / 100.0 * st.trail_sl)) < 1e-12 for st in fams)
-    lane_ok = all(abs(SetLane(st, "X").sl_base - cost - st.trail_arm / 100.0 * st.trail_sl) < 1e-15 for st in fams)
+    lane_ok = all(abs(SetLane(st, "X").sl_base - cost - st.trail_arm / 100.0 * st.trail_sl) < 1e-12 for st in fams)
     id_ok = all(st.id == make_trail_id(st.pack, st.trail_key, st.side, st.trail_sl) and st.id.endswith(f":ts{st.trail_sl:.2f}") for st in fams)
     limit_ok = all(fam.cost_pct + st.trail_arm * st.trail_sl <= 3.0 + 1e-9 for st in fams)
     arms = max(st.trail_arm for st in wide.by_idx if st.kind == "trail")

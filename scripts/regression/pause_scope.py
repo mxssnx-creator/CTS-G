@@ -83,8 +83,6 @@ def causal():
 
 
 def step_one():
-    """Every TP step earns its step after the cost (owner 2026-12-28; before, step 1 alone and the steps up to tpAddCost): target = PositionCost once + step x 0.1 %,
-    whatever tpAddCost says, never the cost twice."""
     b, every, five = book(), book(tpAddCost=True), book(tpAddCost=5)
     got = {k: {round(x.lane_fracs(st)[1] * 100, 6) for st in x.by_idx if st.kind == "base" and st.step == k} for k in (1, 2, 5, 6, 18) for x in (b,)}
     got5 = {k: {round(five.lane_fracs(st)[1] * 100, 6) for st in five.by_idx if st.kind == "base" and st.step == k} for k in (1, 5, 6)}

@@ -1,3 +1,110 @@
+# Axis, audit, seven weeks with 100 coins, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/axis-audit-seven-weeks-20270101.md`. Page: `reports/trade_sim_7weeks_20270101.html`.
+
+**Trade sim**
+- [x] Seven weeks, 100 coins, all five books, with and without Block and Relate, every TP step, stop and trailing distance, every hour: PF 1.27 -> 1.32, 48 % of the hours and 26 of 49 days with a gain.
+- [x] Read again on 77 coins no setting had seen: 1-hour book PF 1.32 over 18 months, 1-minute book 2.49 on few orders, 30-minute book 0.76, 5-minute book 0.54.
+- [x] What does not perform: the 5-minute book is on paper, -Overall no longer raises the 30-minute book.
+- [-] Every hour and day positive: not reached by any setting measured.
+- [-] The fall of 4 December 2026 lost (PF 0.15). 109 candles searched, no rule tells the bad first turns from the good ones.
+
+**Axis**
+- [x] At stage Real, four lanes beside every base Set, each judging itself; statistics and desk fields.
+- [-] Volume for the lanes: more net, lower PF and more drawdown on both coin groups. They report and add nothing; `raise` switches it on.
+
+**Audit**
+- [x] A second book without the engine's code agrees on every order, volume, exit, result, raise and figure.
+- [x] Relate asked the same loss back many times, a crumb of rounding halved a raise, -Overall counted raised orders as one volume, the PF with adds mixed volumes: fixed, each with a check and a mutant.
+- [x] Live = replay, hourly books of x01 bit-identical.
+
+**Open**
+- [ ] Demo run on x02: only on the owner's word.
+
+# 10-second book, 2027-01-01: every TP step, trailings, crashes, speed (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: section 0000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
+
+**TP steps, stops, trailings**
+- [x] Every TP step 0.10 - 4.0 % over PF 2 in both years; TP 0.10 / 0.15 / 0.20 / 0.25 / 0.30 at 2.33 / 2.51 / 2.59 / 2.68 / 2.93, over 1 with 0.2 % more cost an order too.
+- [x] Small steps run on with a trailing stop instead of closing at the target; larger ones lock a gain.
+- [x] Stops 0.30 - 0.50 % trade, 0.75 and 1.00 % on paper.
+- [x] The lowest steps weigh most (`byTarget` 1): drawdown 40 -> 28.
+
+**Hours and days**
+- [x] Second turns as a group of their own: days with orders 32 -> 39, days with a gain 20 -> 26.
+- [x] PF 4.82 -> 5.86, positive hours 68.3 -> 75.0 %, positions 78,614 -> 106,596, drawdown 92 -> 44; live estimate PF 5.05 -> 9.64.
+- [-] Every hour and every day positive: 54 of 72 hours, 26 of 40 days. The 14 losing days cost 74 against a net of 4,918.
+- [-] Orders every day: the signal needs a market fall; 41 days in two years have one, the last on 2026-12-04, and that one lost (PF 0.15).
+
+**New indications**
+- [-] Breakouts (62 rules, 5.9 million entries, nine exits): under PF 1 in both years together. Not built.
+- [-] Crash shorts: PF 2.05, but three days carry them and they do not even out the losing days. Built (`flash.rush`), judged on paper, one setting switches them on.
+
+**Auto calculations**
+- [x] Samples, pause, next, hold, Base and Real PF: 22 settings measured; Real of the small steps reads 400, the larger steps ask Base for PF 1, a passed window holds for 10.
+- [x] Checked on random halves of the coins and with worse fills.
+
+**Speed**
+- [x] 60 positions closed at the venue in 4 s (75 s), 60 stops moved in 7 s (34 s), smallest targets first.
+- [x] Defects: a gain within 30 s banned the coin; the replay exited a candle too late after a moved stop.
+
+**Open**
+- [ ] Demo run on x02: only on the owner's word.
+
+# 10-second book, night of 2026-12-31: bundles, Block, every TP step (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: section 000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
+
+- [x] Bundle positions: a big fall opens as at most 60 a candle, the loss at the stops unchanged. Live estimate PF 1.27 -> 3.59, with everything below 5.53.
+- [x] Block adds open live (they never did on 10-second candles) and leave with the target of their orders.
+- [x] Block adds only on the first candle and with room to the target, three times the volume: PF 2.76 -> 7.94.
+- [x] Every block size x relation judges itself by its own number of samples (20 - 160), chosen anew after 12 results; the volume follows its own PF and the stop distance.
+- [x] Block -Overall: its six counts were one state (paper orders taught it); only opened orders teach it and Relate now.
+- [x] Statistics on the desk: the size by target counted, the samples each procedure uses shown.
+- [x] All TP steps 0.10 - 4.00 % over PF 1 in both years (TP 0.20 and 0.25 only just in 2026: 1.01 and 1.00).
+- [x] Positive hours 57 -> 68 %: orders only when at least 4 coins turn together.
+- [-] Every hour positive: 70 of 103 hours. Orders exist on 38 days in two years.
+- [-] More hours from smaller market falls (0.5 - 2 %): 106,114 turns, nothing over 1 in both years.
+- [-] Block per Set, per configuration and symbol, best count only, pause after a win (CTS-A-O, CTS-C, CTS-K-N): measured, weaker than the type relation.
+- [ ] Demo run on x02: only on the owner's word.
+
+# 10-second book, TP 0.10 - 4.0 % (2026-12-31; demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/ten-second-flash-relate-block-20261231.md`, page: `reports/ten_second_sim_20261231.html`.
+
+**TP steps**
+- [x] TP 0.15, 0.20, 0.25, 0.30 %: trade, PF 1.34 / 1.26 / 1.30 / 1.49 over 24 months, over 1 in both years.
+- [x] TP 0.40 - 1.00 %: trade, PF 1.84 - 2.92.
+- [x] TP 1.2 - 4.0 % (steps 12 - 40): trade, PF 2.39 - 3.23, over 2 in both years; own group, so the small steps did not change by one order.
+- [-] TP 0.10 %: PF 0.86, judged on paper only.
+- [x] Stops at most 4 x TP, the cost on top, nothing wider opens an order.
+
+**Block, Relate, Axis**
+- [x] Block: 1,488 -> 63,820 adds in 24 months at PF 2.75 (before 2.79). Each size and relation judges itself.
+- [x] Relate back to net positive, up to 7 volumes: raised orders PF 2.90.
+- [x] Real judges after Block and Relate at PF 1, Base from 0.8.
+- [-] Relate -Active on runs of 3 - 6 losses: a setting; the small steps got worse with it (TP 0.15 % 1.33 -> 0.97).
+- [x] Axis measured beside Block and Relate in the 24-hour simulation (0.97 - 0.99 against 0.95 without).
+- [x] Other branches searched for a stronger Block: none (best 1.43 on 124 orders, about 1.0 on longer runs).
+
+**24 hours, 100 symbols, every indication**
+- [x] 125,184 Sets, 259 million paper orders, every TP, stop, stage, trailing, Axis, Block, Relate; the page has all of it.
+- [-] Direction, move, active, RSI, PSAR, ADX and the combinations as defaults: PF 0.98 after all stages that day, 0.46 - 0.92 per TP group on four other days; no group over 1 on all five days. Off.
+- [-] Every hour positive: 7 of 24 hours on that day. The 24-month book: 111 of 194 hours (57 %), before 45 of 73 (62 %).
+
+**Losing and neutral hours**
+- [x] 28 new rules x mirror x 7 larger and 10 smaller TP steps, chosen on 2025, read on 2026.
+- [-] None holds in neutral hours (0.71 - 0.98 in 2026). The turn after an hour's sell-off is built and off (2025 0.39, 2026 3.08 behind the stages).
+- [x] Sizes that even the TP steps out (`byTarget` 0.5): positive hours of the small steps 61.6 -> 65.8 %, of all 55.7 -> 57.2 %.
+
+**Engine**
+- [x] Orders of a 10-second candle open coin by coin in turn, largest target first.
+- [x] Replay defect fixed: Block adds due at a quiet candle were left out.
+- [x] Settings page: larger steps, their stops, size by target; a new 10-second frame starts with the shipped settings.
+- [ ] Start on the x02 demo: needs the owner's word.
+- [ ] Fewer, larger positions in a big fall (19 moments ask for more than 1,000 positions each and bring 85 % of the net): the largest open gain.
+
 # CTS-G work checklist (updated 2026-11-15 10:15 UTC)
 
 `[x]` done and verified · `[~]` running or partly done · `[ ]` open · `[-]` measured and not shipped (with the reason).

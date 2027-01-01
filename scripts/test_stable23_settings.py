@@ -1,10 +1,10 @@
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import json
 from collections import OrderedDict
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 from types import SimpleNamespace
-import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pt
 import stage_grid as sg
 import auto_set_pf

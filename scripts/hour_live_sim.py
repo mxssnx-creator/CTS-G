@@ -19,7 +19,7 @@ from exec_mirror import HedgeVenue   # noqa: E402
 pt = T.pt
 real_time = time.time
 clock = [0.0]
-TF = 60
+TF, SEC = 60, 3600
 
 
 class Venue(HedgeVenue):
@@ -43,6 +43,7 @@ class Venue(HedgeVenue):
         return out
 
     def delete(self, path, extra=None):
+        self._spend()
         if str(extra["orderId"]) not in self.orders:                      # cancelled hours ago and forgotten here
             return {"code": 109421, "msg": "order not exist"}
         return super().delete(path, extra)
@@ -53,11 +54,49 @@ class Venue(HedgeVenue):
             if not path.endswith("/quote/klines") or e.get("interval") != hb.label(TF):
                 out.append((path, e, {"code": 0, "data": []}))
                 continue
-            a, b = int(e["startTime"]) // (TF * 60000), int(e["endTime"]) // (TF * 60000)
+            a, b = int(e["startTime"]) // (SEC * 1000), int(e["endTime"]) // (SEC * 1000)
             at = self.at[e["symbol"]]
-            out.append((path, e, {"code": 0, "data": [{"time": h * TF * 60000, "open": r[1], "high": r[2], "low": r[3], "close": r[4], "volume": r[5]}
-                                                      for h in range(a, b + 1) if (h + 1) * TF * 60 <= clock[0] for r in (at.get(h),) if r]}))
+            out.append((path, e, {"code": 0, "data": [{"time": h * SEC * 1000, "open": r[1], "high": r[2], "low": r[3], "close": r[4], "volume": r[5]}
+                                                      for h in range(a, b + 1) if (h + 1) * SEC <= clock[0] for r in (at.get(h),) if r]}))
         return out
+
+    def _spend(self):
+        """A ten-second candle is over soon: an order request takes its share of the client's budget (2.4 a second, 5 in hand) and 0.1 s for the answer."""
+        if TF < 0:
+            self.budget = min(5.0, self.budget + max(0.0, clock[0] - self.spent) * 2.4) - 1
+            self.spent = clock[0]
+            clock[0] += 0.1 + max(0.0, -self.budget / 2.4)
+            self.until(int(clock[0] // SEC) - 1)                          # prices go on while the orders are on their way
+
+    budget, spent, done, trader = 5.0, 0.0, None, None
+
+    def until(self, hour):
+        """Every candle that has closed since the last one, in turn."""
+        self.done = hour - 1 if self.done is None else self.done
+        while self.done < hour:
+            self.done += 1
+            self.candle(self.done)
+            if self.trader is not None:
+                self.trader.px.update(self.prices)
+
+    def post(self, path, body):
+        self._spend()
+        return super().post(path, body)
+
+    def batch_cancel(self, symbol, ids):
+        self._spend()
+        return {i for i in ids if HedgeVenue.delete(self, "", {"orderId": i})["code"] == 0 if i in self.orders}
+
+    def batch_place(self, orders):
+        self._spend()
+        self.batches.append(list(orders))
+        rows = []
+        for o in orders:
+            row = self._new(o)
+            if o["type"] == "MARKET":
+                self._fill(row, 0.0)
+            rows.append({"orderId": row["orderId"], "clientOrderId": row["clientOrderId"], "symbol": row["symbol"], "code": 0})
+        return {"code": 0, "data": {"orders": rows}}
 
     def candle(self, hour):
         """The working stops and targets this candle reaches: the stop first, a gap at the open."""
@@ -88,10 +127,11 @@ def main():
     ap.add_argument("--restart", type=float, default=0.5, help="part of the test after which the trader is replaced by a new process on the same files (0 = never)")
     ap.add_argument("--config", default="{}", help="hourSets keys as JSON")
     ap.add_argument("--verbose", action="store_true")
-    ap.add_argument("--tf", type=int, default=60, choices=hb.FRAMES, help="minutes a candle; --config is then that frame's keys, --hours counts its candles")
+    ap.add_argument("--tf", type=int, default=60, choices=hb.FRAMES, help="minutes a candle, --tf=-10 for ten seconds; --config is then that frame's keys, --hours counts its candles")
     a = ap.parse_args()
-    global TF
-    TF = a.tf
+    global TF, SEC
+    TF, SEC = a.tf, hb.seconds(a.tf)
+    read, beat, wait = (5.0, 0.5, 10.0) if TF > 0 else (0.1, 0.1, 2.1)      # of a ten-second candle the reads and cycles take their share
     files = {os.path.basename(f): f for d in reversed(a.data) for f in glob.glob(os.path.join(d, "*.json"))}
     history = {n[:-5]: hb.hourly(json.load(open(f)), TF) for n, f in sorted(files.items())[:a.symbols]}
     end = max(r[-1][0] for r in history.values())
@@ -99,7 +139,7 @@ def main():
     names = sorted(history)
     cfg = json.load(open(os.path.join(ROOT, "server", "pulse", "overlay-bingx-x02.json")))
     cfg.update({k: False for k in cfg if k.startswith("strat") and k not in ("stratBlock",)})
-    cfg.update(execAllSets=True, stageLastN={"enabled": True}, hourSets={**json.loads(a.config), "enabled": True} if TF == 60 else {"enabled": True, "frames": [{**json.loads(a.config), "tf": TF}]}, symbols=names, symbolCap=0, symbolsDynamic=False, targetNotional=100.0, sizePctOfBalance=0, sizeMaxNotional=1e9, volumeFactor=1.0)
+    cfg.update(execAllSets=True, stageLastN={"enabled": True}, hourSets={**json.loads(a.config), "enabled": True} if TF == 60 else {"enabled": True, "frames": [{**json.loads(a.config), "tf": TF if TF > 0 else hb.label(TF)}]}, symbols=names, symbolCap=0, symbolsDynamic=False, targetNotional=100.0, sizePctOfBalance=0, sizeMaxNotional=1e9, volumeFactor=1.0)
     runtime = os.environ["CTSG_RUNTIME_DIR"]
     path = os.path.join(runtime, "overlay.json")
     json.dump(cfg, open(path, "w"))
@@ -108,6 +148,9 @@ def main():
     pt.EQ_MIN = 0
     time.time, time.sleep = (lambda: clock[0]), (lambda s: clock.__setitem__(0, clock[0] + s))          # a wait passes on the simulated clock
     venue = Venue(history)
+    if TF < 0:
+        venue.TRAIL_BATCH = venue.ENTRY_BATCH = 5                         # as at BingX: five orders a request
+        venue.LISTS_FIRED_ORDERS = True
     contracts = {s: pt.Contract(s, 1e-6, 1e-6, 6, 10, 0.0001, 150) for s in names}
 
     def boot():
@@ -115,18 +158,22 @@ def main():
         pt.SYMBOLS[:] = names
         p.halted, p.available, p.equity, p.boot_ts = False, 1e6, 1e6, 0.0
         p.hours.pause = lambda s: time.sleep(s)
+        p.closed = type(p.closed)(p.closed, maxlen=20000)                      # the engine keeps its last 80 closes; a fall of the whole market closes more than that within one step
         p.hours.configure(cfg["hourSets"], pt.cost_as_frac(p.position_cost_pct))
         for frame in p.hours.frames.values():
             frame.pause = p.hours.pause
+            if TF < 0:
+                venue.trader = p
+                frame.fetch = venue.gather_public                          # recorded candles, not Gate's
         return p
 
-    clock[0] = start * TF * 60.0 + 10
+    clock[0] = start * SEC + wait
     venue.prices.update({s: next((r[4] for r in reversed(rows) if r[0] < start), rows[0][4]) for s, rows in history.items()})
     def book_of(q):
         return q.hours if TF == 60 else q.hours.frames[TF]
 
     p = boot()
-    live, began, worst, slow, due, most, errors = {}, real_time(), 0.0, 0.0, 0, 0, collections.Counter()
+    live, began, worst, slow, due, most, behind, errors = {}, real_time(), 0.0, 0.0, 0, 0, 0, collections.Counter()
     def audit(when):
         """Every open position has its own working stop at the venue: its side and direction, its quantity, its level; every working control order belongs to one open position."""
         used = set()
@@ -139,6 +186,9 @@ def main():
                     continue
                 used.add(str(oid))
                 audited[0] += 1
+                if TF < 0 and o.get("status") == "FILLED":               # it has left at the venue, the book hears of it in the next candle
+                    faults["(no fault) a filled exit not booked yet"] += 1
+                    continue
                 for what, bad in (("not working", o.get("status") != "NEW"), ("type", not str(o.get("type")).startswith(kind)), ("symbol or direction", (o.get("symbol"), o.get("positionSide")) != (x.symbol, x.side)),
                                   ("order side", o.get("side") != ("SELL" if x.side == "LONG" else "BUY")), ("quantity", abs(float(o.get("quantity") or o.get("origQty") or 0) - x.qty) > 2e-6),
                                   ("level", abs(float(o.get("stopPrice") or 0) / level - 1) > 2e-3 if level else True)):
@@ -147,6 +197,7 @@ def main():
                         if len(shown) < 8:
                             shown.append((hour, when, kind, what, x.symbol, x.set_id, x.qty, level, dict(o)))
                         break
+        used |= {oid for ids in p.__dict__.get("_leftover", {}).values() for oid in ids} | {str(x.sec_sl_oid) for x in p.open.values()}      # old ones waiting for their cancel
         for oid, o in venue.orders.items():
             if o["status"] == "NEW" and str(o["type"]).startswith(("STOP", "TAKE")) and oid not in used:
                 faults[f"{when}: a control order without a position"] += 1
@@ -154,9 +205,9 @@ def main():
     faults, audited, shown = collections.Counter(), [0], []
     for hour in range(start - 1, end + 1):
         t0 = real_time()
-        clock[0] = (hour + 1) * TF * 60.0 + 10
+        clock[0] = max(clock[0], (hour + 1) * SEC + wait)
         if hour >= start:
-            venue.candle(hour)
+            venue.until(hour)
         if a.restart and hour == start + int(a.hours * a.restart):
             live.update({(x.symbol, x.set_id): x for x in p.closed if x.set_id})
             before = {k: (v.qty, v.sl) for k, v in p.open.items()}
@@ -167,16 +218,19 @@ def main():
         p.last_px = dict(venue.prices)
         for _ in range(6):                                               # an empty answer of the venue is believed only after several reads
             p.adopt_exchange_positions()
-            clock[0] += 5
+            clock[0] += read
         book_of(p).tick(names, clock[0])
-        still = 0
+        still, over = 0, (hour + 2) * SEC + wait - 1.5
         for n in range(2000):                                            # the trader's own cycles, at its own pace of order changes, until every stop stands
             sent = venue.next
             p.manage()
             still = still + 1 if venue.next == sent else 0
-            if still > 3 and not any(x.close_pending for x in p.open.values()):
+            if TF < 0 and (clock[0] > over or still > 7):                # the next candle does not wait
+                behind += clock[0] > over
                 break
-            clock[0] += 0.5
+            if TF > 0 and still > 3 and not any(x.close_pending for x in p.open.values()):
+                break
+            clock[0] += beat
         slow = max(slow, n / 2)
         audit("after the stops")
         todo = p.hour_candidates(clock[0])
@@ -185,7 +239,7 @@ def main():
             if not p.hour_candidates(clock[0]):
                 break
             p.maybe_entries()
-            clock[0] += 0.5
+            clock[0] += beat
         for conf, s, d, why, sid in todo.values():
             x = p.open.get(p.position_key(s, "LONG" if d > 0 else "SHORT", sid))
             if a.verbose:
@@ -194,7 +248,7 @@ def main():
                 errors["not opened: " + str(getattr(p, "last_error", "") or "refused")[-80:]] += 1
         for _ in range(40):                                              # the stop of a new position follows its fill
             p.manage()
-            clock[0] += 0.5
+            clock[0] += beat
             if not any(x.close_pending or not x.sl_oid for x in p.open.values()):
                 break
         audit("after the entries")
@@ -207,20 +261,25 @@ def main():
         held[x.symbol, x.side] = held.get((x.symbol, x.side), 0.0) + x.qty
     apart = sum(1 for k in set(held) | {k for k, q in venue.net.items() if q > 0} if abs(held.get(k, 0.0) - venue.net.get(k, 0.0)) > 1e-5)
     stops = sum(1 for x in p.open.values() if (venue.orders.get(str(x.sl_oid)) or {}).get("status") != "NEW")
-    book = hb.HourBook({**json.loads(a.config), "enabled": True, "tf": TF}, pt.cost_as_frac(p.position_cost_pct))
-    _, closed = hb.replay(book, {s: [r for r in rows if r[0] > start - (hl.HISTORY_H if TF == 60 else hl.FRAME_HISTORY[TF] * 1440 // TF)] for s, rows in history.items()})
+    book = hb.HourBook({**json.loads(a.config), "enabled": True, "tf": TF if TF > 0 else hb.label(TF)}, pt.cost_as_frac(p.position_cost_pct))
+    _, closed = hb.replay(book, {s: [r for r in rows if r[0] > start - (hl.HISTORY_H if TF == 60 else hl.FRAME_HISTORY[TF] * 86400 // SEC)] for s, rows in history.items()})
     sim, volume = {}, {}
     for r in closed:
-        if r.volume and max(r.entry_hour, r.add_hour) >= start - 1:
+        if r.volume and max(r.entry_hour, r.add_hour, *(x[1] for x in r.sizes)) >= start - 1:
             s = book.sets[r.set_i]
-            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step))
+            k = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, False, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
             if r.entry_hour >= start - 1:
                 sim[k] = r
             if r.add is not None and r.add_hour >= start - 1:
-                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step))
+                b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, True, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
                 sim[b] = r._replace(net=r.add, entry_hour=r.add_hour)
                 volume[b] = volume.get(b, 0) + book.block[1] * r.volume
             volume[k] = volume.get(k, 0) + r.volume
+            for size, at, net, much in r.sizes:                          # the Auto sizes that were made: a position each
+                if much and at >= start - 1:
+                    b = r.symbol, hl.bundle_id(s.side, s.stop, r.entry_hour, size, TF, s.target, book.own_hours(s.stop, s.step), book.move_of(r.set_i))
+                    sim[b] = r._replace(net=net, entry_hour=at)
+                    volume[b] = volume.get(b, 0) + much * r.volume
     both, wrong, far = sorted(set(sim) & set(live)), [], 0.0
     for k in both:
         x, r = live[k], sim[k]
@@ -233,10 +292,10 @@ def main():
     print(json.dumps({"symbols": len(names), "minutes": TF, "candles": a.hours, "positionsDue": due, "closedLive": len(live), "closedReplay": len(sim), "compared": len(both), "differ": len(wrong), "largestGrossGap": round(far, 6),
                       "onlyLive": len(set(live) - set(sim)), "onlyReplay": len(set(sim) - set(live)), "pfLive": pf([float(live[k].pnl_pct or 0) - book.cost for k in both]),
                       "pfReplay": pf([sim[k].net for k in both]), "pfByVolume": pf([volume.get(k, 1) * sim[k].net for k in both]), "mostOpen": most, "sidesWhereBookAndVenueDiffer": apart, "openWithoutWorkingStop": stops, "blockAdds": sum(hl.is_add(k[1]) for k in both), "errors": dict(errors), "controlsAudited": audited[0], "controlFaults": dict(faults),
-                      "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow}, indent=1))
+                      "secondsPerHour": round(took / (a.hours + 1), 3), "slowestHour": round(worst, 2), "longestStopRound": slow, **({"candlesWithStopsLeft": behind} if TF < 0 else {})}, indent=1))
     for row in shown:
         print("control", row)
-    for w in wrong[:10]:
+    for w in sorted(wrong, key=lambda w: -abs(w[1] - w[3]))[:10]:             # the largest gaps first
         print("differs", w)
     for k in sorted(set(sim) - set(live))[:5]:
         print("only replay", k, sim[k])

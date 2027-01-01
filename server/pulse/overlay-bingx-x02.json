@@ -894,6 +894,7 @@
     }
   ],
   "minPfStepAutoLow": 1.02,
+  "basePfLowSteps": {"maxStep": 4, "pf": 0.9},
   "slAutoRange": true,
   "slAutoMin": 20,
   "slAutoTol": 5,
@@ -911,6 +912,9 @@
   "execAllSets": true,
   "hourSets": {
     "enabled": true,
+    "block": {"auto": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 0}, "sizes": [1, 1.5, 2, 3], "ratio": "stop"},
+    "relate": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "active": [0, 1, 2], "ratio": "back", "most": 1, "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 3, "raise": false},
+    "overall": {"volumes": true},
     "auto": {"days": 30, "best": 1, "atLeast": 1.0},
     "lanes": [[{"n": 10, "atLeast": 1, "by": "side"}], [{"n": 5, "below": 1, "by": "all"}], [{"n": 30, "below": 1}]],
     "paths": [
@@ -1106,13 +1110,28 @@
     "carry": true,
     "frames": [
       {
+        "tf": "10s",
+        "flash": {"steps": [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], "stops": [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], "trade": [3, 4, 5, 6, 8, 10], "tradeFast": [1, 1.5, 2, 2.5], "tradeStops": [0.3, 0.35, 0.4, 0.45, 0.5], "short": false, "together": {"steps": 50, "coins": 4}, "far": {"steps": [12, 15, 18, 20, 25, 30, 35, 40], "stops": [0.3, 0.35, 0.4, 0.45, 0.5, 0.75, 1], "tradeStops": [0.3, 0.35, 0.4, 0.45, 0.5]},
+          "run": {"steps": 10, "give": 0.15, "ratio": 0.5}, "lock": {"above": 10, "from": 0.8, "at": 0.5}, "again": {"stops": [0.3, 0.4, 0.5], "coins": 1}, "rush": {"trade": [], "coins": 1}},
+        "slMaxByStep": [[100, 4]],
+        "block": {"auto": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "last": 10, "atLeast": 1.5, "ask": "strong", "votes": 3, "windows": [20, 40, 80, 160], "every": 12, "weigh": true}, "sizes": [0.25, 0.5, 0.75, 1], "ratio": "stop", "times": 3, "within": 1, "room": 0.3},
+        "relate": {"relations": ["step", "set"], "active": [0], "runs": [[0, 2]], "ratio": "back", "most": 6, "byStop": true, "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 1, "once": true},
+        "overall": {"relations": ["type", "indication", "overall"], "levels": 1, "windows": [10, 20, 40, 80, 160], "every": 12, "volumes": true},
+        "axis": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "raise": [], "last": [1, 2, 3, 4], "next": 3, "pause": 3, "ratio": 0.25, "from": "exec", "judge": 40, "atLeast": 1.2, "proof": 10},
+        "lanes": [[{"n": 30, "atLeast": 0.8, "by": "exit+side"}, {"n": 20, "below": 1.0, "by": "all"}], [{"n": 400, "atLeast": 1.0, "by": "side", "after": true}]],
+        "groups": {"far": {"lanes": [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 10, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]], "paths": [[[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 10, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]], [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 20, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]], [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 30, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]], [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 50, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]], [[{"n": 30, "atLeast": 1.0, "by": "exit+side"}], [{"n": 100, "atLeast": 1.0, "by": "exit+side", "after": true, "next": 10}]]]},
+          "again": {"plain": true, "lanes": [[{"n": 30, "below": 1.0, "by": "exit+side"}]], "paths": [[[{"n": 30, "below": 1.0, "by": "exit+side"}]]]}},
+        "byTarget": 1,
+        "bundle": 60
+      },
+      {
         "tf": 1,
         "stops": [5, 8, 12],
         "steps": [1, 2, 3, 4, 5, 6, 8, 10],
         "slRatios": [2, 3, 4],
         "slMaxByStep": [[6, 4], [12, 2], [100, 1]],
         "micro": {"stops": [2, 3]},
-        "climax": {"steps": [1, 2, 3, 4, 5], "trade": [3, 4, 5], "ratio": 16, "fall": 3, "volume": 30},
+        "climax": {"steps": [1, 2, 3, 4, 5], "trade": [], "ratio": 16, "fall": 3, "volume": 30},
         "volumes": [8, 15],
         "modes": ["follow", "fade"],
         "block": false,
@@ -1128,9 +1147,12 @@
           "shock": {"stops": [30]}
         }
       },
-      {"tf": 5, "stops": [5, 8, 12], "volumes": [60, 120, 240], "hold": 96, "lanes": [[{"n": 10, "below": 1, "by": "symbol"}]], "paths": [[[{"n": 10, "atLeast": 1.5, "by": "side"}]], [[{"n": 200, "below": 1, "by": "all"}]]]},
+      {"tf": 5, "paper": true, "block": {"auto": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 0}, "sizes": [1, 1.5, 2, 3], "ratio": "stop"}, "relate": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "active": [0, 1, 2], "ratio": "back", "most": 1, "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 3, "raise": false}, "stops": [5, 8, 12], "volumes": [60, 120, 240], "hold": 96, "lanes": [[{"n": 10, "below": 1, "by": "symbol"}]], "paths": [[[{"n": 10, "atLeast": 1.5, "by": "side"}]], [[{"n": 200, "below": 1, "by": "all"}]]]},
       {
         "tf": 30,
+        "relate": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "active": [0, 1, 2], "ratio": "back", "most": 1, "last": 50, "atLeast": 1.0, "ask": "weak", "votes": 3, "raise": false},
+        "overall": {"raise": []},
+        "axis": {"relations": ["overall", "type", "indication", "symbol", "step", "set"], "raise": [], "last": [1, 2, 3, 4], "next": 3, "pause": 3, "ratio": 0.25, "from": "exec", "judge": 40, "atLeast": 1.2, "proof": 10},
         "days": 120,
         "stops": [],
         "steps": [1, 2, 3, 4, 6, 8, 12, 18, 25, 35, 50, 75, 100],

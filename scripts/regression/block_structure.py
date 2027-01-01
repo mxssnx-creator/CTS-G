@@ -561,7 +561,29 @@ def block_rounds_auto_judges_every_count_on_its_own_newest_results():
             f"verdict rows {len(rows)}")
 
 
+def a_lane_never_waits_for_a_parent_that_is_gone():
+    """A Set Block lane takes no other parent while one is pending, so its fills are never overwritten. A parent that leaves without a close record (released
+    by the trader) or that a restart no longer holds must free the lane, or Block would stand still there for good; one that is still held keeps it."""
+    with tempfile.TemporaryDirectory() as td:
+        def seen(book, cid):
+            return book.observe(_pos(cid=cid), 100.15, 3000.0, BLOCK, COST, 3600.0) is not None
+        b = _book(td)
+        first, blocked = seen(b, "a"), seen(b, "b")
+        b.save()
+        again = _book(td)
+        kept, still = again.forget({"a"}, 3001.0), seen(again, "b")
+        gone, free = again.forget({"x"}, 3002.0), seen(again, "b")
+        import pulse_trader as pt
+        p = pt.Pulse.__new__(pt.Pulse)
+        p.set_block, p.block, p.position_cost_pct, p.rounds = again, BLOCK, COST, None
+        p.rounds_release(_pos(cid="b"))
+        released = seen(again, "c")
+        ok = first and not blocked and kept == 0 and not still and gone == 1 and free and released and not again.error
+        return ok, f"first {first}, second while pending {blocked}; restart that holds it {kept}/{still}, restart without it {gone}/{free}; released by the trader {released}"
+
+
 CHECKS = [
+    ("block_structure.a-lane-never-waits-for-a-parent-that-is-gone", a_lane_never_waits_for_a_parent_that_is_gone),
     ("block_structure.every-count-is-independent-and-stacks-from-the-original-volume", every_count_is_independent_and_stacks_from_the_original_volume),
     ("block_structure.six-counts-one-step-apart-run-six-independent-procedures", six_counts_one_step_apart_run_six_independent_procedures),
     ("block_structure.evidence-is-kept-per-set-and-overall-for-the-open-parents", evidence_is_kept_per_set_and_overall_for_the_open_parents),

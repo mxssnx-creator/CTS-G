@@ -28,6 +28,7 @@ BASE_SHORT_DEFAULT = (6, 9, 12, 15)
 SHORT = (4, 8, 12, 16)
 LATE_SHORT = (*SHORT, 20, 24, 28, 30)
 EXEC_SHORT = (20,)
+REAL_PF_MIN = 1.000001           # the whole window of a Real lane must earn more than it lost, whatever its floor
 EXEC_CHOICES = tuple(sorted((*LATE_SHORT, 5, 10, 15)))
 LAST = tuple(range(1, 11))        # the newest results a window may ask for on their own (owner 2026-12-25: 1-10, was 1-5)
 LAST_DEFAULT = LAST[:5]           # without a list of its own: all ten would be sixteen times the paths of the 1-minute grid
@@ -466,18 +467,17 @@ class _Tape:
             -1 if values and all(v < -NEG_EPS for v in values) else 0
         )
         self.decisions = None
-        self.stress = self._stress_sums()
+        self.stress = self.stressed(owner)
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
         self._floor_by_hour: dict[tuple[int, int, str, float], float] = {}
 
-    def _stress_sums(self):
-        """Stress is an extra admission test only. Report and learn original net."""
-        if not self.owner.grid.stress_2bp:
+    def stressed(self, owner):
+        """Prefix sums of the results after the extra stress cost: an additional admission test only. Report and learn the original net."""
+        if not owner.grid.stress_2bp:
             return None
-        cost = self.owner.grid.stress_cost
-        g, l = [0.], [0.]
+        cost, g, l = owner.grid.stress_cost, [0.], [0.]
         for v in self.values:
             g.append(g[-1] + max(v-cost, 0.))
             l.append(l[-1] + max(cost-v, 0.))
@@ -504,7 +504,8 @@ class _Tape:
         )
         self.decisions = None
         self.numeric = None
-        self.stress = self._stress_sums()      # covers the new rows too: with the old sums the next read ran past their end
+        self.overlaps = None
+        self.stress = self.stressed(self.owner)
         if self.learned_floors is not None:
             self.learned_floors.clear()
         self._floor_by_hour.clear()
@@ -548,10 +549,12 @@ class _Tape:
 
     def floor(self, size: int, offset: int, kind: str, when: float) -> float:
         if kind == "real_pf":
-            return max(1.000001, self._floor(size, offset, "pf", when))
+            return max(REAL_PF_MIN, self._floor(size, offset, "pf", when))
         block = self.owner.block_pf if offset or kind != "pf" else 0.0       # stageBlockPf: a part of the window; the whole window (offset 0, "pf") keeps the Set's floor
         value = block or self._floor(size, offset, kind, when)
-        return value if self.base_cap is None else min(value, self.base_cap)
+        # A Base tape asks at most its cap (basePfLowSteps / baseMinPfByStep). A negative window asks how clearly a stretch lost, not a minimum
+        # PF, so it keeps its own value, like every later stage.
+        return value if self.base_cap is None or kind == "negative" else min(value, self.base_cap)
 
     def fallback(self, size: int, when: float) -> float:
         """The floor without a learned one: the Set's manual floor, raised for this tape's stage."""
@@ -769,11 +772,14 @@ class _Tape:
         if self.numeric is not None or np is None:
             return
         times = np.asarray(self.times)
-        entries = np.fromiter((self.owner.entries[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
+        entries = np.fromiter(map(self.admission, range(len(self.ids))), dtype=np.float64, count=len(self.ids))
         floors = self.owner.entry_floors
-        local_floors = (np.fromiter((stage_floor(floors[i], self.depth, self.owner.stage_increase, self.owner.stage_cap) for i in self.ids),
+        asked = None
+        if floors is not None:                       # a promoted position is judged at the floor of the moment it was admitted
+            asked = map(self.owner.entry_floor, entries.tolist()) if self.admitted is not None else (floors[i] for i in self.ids)
+        local_floors = (np.fromiter((stage_floor(f, self.depth, self.owner.stage_increase, self.owner.stage_cap) for f in asked),
                                     dtype=np.float64, count=len(self.ids))
-                        if floors is not None else None)
+                        if asked is not None else None)
         refit = auto_set_pf.REFIT_SECONDS
         entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
                        if self.owner.window_auto is not None else None)
@@ -782,20 +788,7 @@ class _Tape:
                         local_floors, entry_hours)
 
     def vector_mask(self, size: int, offset: int, kind: str) -> int:
-        if self.numeric is None:
-            times = np.asarray(self.times)
-            entries = np.fromiter(map(self.admission,range(len(self.ids))), dtype=np.float64, count=len(self.ids))
-            floors = self.owner.entry_floors
-            local_floors = (np.fromiter((floors[i] for i in self.ids), dtype=np.float64, count=len(self.ids))
-                            if floors is not None else None)
-            if self.admitted is not None and self.owner.entry_floor:
-                local_floors = np.asarray([self.owner.entry_floor(t) for t in entries])
-            refit = auto_set_pf.REFIT_SECONDS
-            entry_hours = (np.unique(np.floor(entries / refit) * refit, return_inverse=True)
-                           if self.owner.window_auto is not None else None)
-            self.numeric = (np.searchsorted(times, entries - self.owner.lookback),
-                            np.searchsorted(times, entries), np.asarray(self.gains), np.asarray(self.losses),
-                            local_floors, entry_hours)
+        self.ensure_numeric()
         first, ends, gains, losses, local_floors, entry_hours = self.numeric
         valid = ends - first >= offset + size
         rows = np.flatnonzero(valid)
@@ -824,8 +817,10 @@ class _Tape:
             floors = thresholds[selected]
         else:
             floors = local_floors[rows] if local_floors is not None else self.fallback(size, 0.0)
+            if self.base_cap is not None and kind != "negative":
+                floors = np.minimum(floors, self.base_cap)      # as floor() answers the scalar path
         if kind == "real_pf":
-            floors = np.maximum(1.000001, floors)
+            floors = np.maximum(REAL_PF_MIN, floors)
         if kind in SIGN_MODES:
             margin = gain - loss
             good = margin > NEG_EPS if kind == "positive" else margin < -NEG_EPS
@@ -1260,7 +1255,8 @@ class StageHistory:
         """The walk below in C, the same bits. None = a history it does not cover (no Auto floors, a filter, an entry floor or a custom risk rule)."""
         lib, auto = fastcore.lib, self.window_auto
         if (lib is None or auto is None or self.grid.continuous or self.grid.stress_2bp or self.main_filter is not None or self.entry_floor is not None
-                or (self.base_risk is not None and self.risk_rule is None)):
+                or (self.base_risk is not None and self.risk_rule is None)
+                or min(auto.fallback, *auto.candidates) < REAL_PF_MIN):       # the C walk has no separate Real floor
             return None
         if self._columns is None:
             self._columns = (array("d", self.closes), array("d", self.entries), array("d", self.nets), array("d", (auto.fallback, *auto.candidates)))
@@ -1279,6 +1275,7 @@ class StageHistory:
         for depth, pick in enumerate(picks):
             path.append(self.grid.rules[depth, path[0].long if path else 0][pick])
         result = GridResult(tuple(StageCount(*c) for c in counts), tuple(path), Evidence(*evidence))
+        result.counts[0].observe(self.grid,0,0,end-bisect_left(self.closes,now-self.lookback,0,end))
         if along is not None:
             stages, base_ids, base = along
             row_ids = tuple(ids for ids, _, _, _ in stages)

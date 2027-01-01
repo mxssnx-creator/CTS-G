@@ -17,8 +17,8 @@ def geometry_and_replay_parity():
                            positionCostPct=cost, minSlDistancePct=floor, setMinStep=2, setStepMax=2))
             for s in [x for x in b.by_idx if x.kind == 'base']:
                 stop, target = b.lane_fracs(s)
-                expected = cost / 100 + max(.002 * s.sl_ratio, floor / 100)      # the cost once, outside the ratio
-                assert abs(stop - expected) < 1e-12 and abs(target - (cost / 100 + .002)) < 1e-12
+                expected = cost / 100 + max(.002 * s.sl_ratio, floor / 100)
+                assert abs(stop - expected) < 1e-12 and abs(target - .002 - cost / 100) < 1e-12
                 for direction in (1, -1):
                     cfg = lane_cfg(cost_pct=cost, min_sl_distance_pct=floor)
                     row = [100., 100., 100., 100., 1.]
@@ -141,7 +141,7 @@ def absolute_price_distance_grid():
     base = [st for st in sets if st.kind == "base"]
     trail = [st for st in sets if st.kind == "trail" and isclose(st.trail_arm, 2.6)]
     gaps = {step / 10 for step in range(2, 27)}
-    stops = {step / 10 for step in range(1, 23)}      # 0.1 % + the cost is exactly the minimum stop
+    stops = {step / 10 for step in range(1, 23)}      # 0.1 % + the cost meets the minimum stop (0.1 % + the cost)
     assert {st.price_sl_pct for st in base} == stops
     assert {(st.price_sl_pct, st.trail_give, fixed_trail(st.id)) for st in trail} == {
         (sl, gap, fixed) for sl in stops for gap in gaps for fixed in (False, True)
@@ -150,8 +150,8 @@ def absolute_price_distance_grid():
     trader = Pulse.__new__(Pulse)
     trader.sets = book
     for st in (base[0], next(st for st in sets if st.kind == "exit"), trail[0], trail[-1]):
-        assert isclose(book.lane_fracs(st)[0], (.01 + st.price_sl_pct) / 100)      # PositionCost .01 % once
-        assert isclose(SetLane(st, "BTC-USDT").sl_base, (.01 + st.price_sl_pct) / 100)
+        assert isclose(book.lane_fracs(st)[0], (st.price_sl_pct + .01) / 100)
+        assert isclose(SetLane(st, "BTC-USDT").sl_base, (st.price_sl_pct + .01) / 100)
         assert set_kind_of(st.id) == st.kind
         order = trader.cid(set_id=st.id, pack=st.pack, set_idx=st.idx, lane="neg")
         assert len(order) <= 32 and trader.parse_track(order)["set_id"] == st.id
