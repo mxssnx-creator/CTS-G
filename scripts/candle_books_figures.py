@@ -40,7 +40,7 @@ def weigh(rows):
 def orders_of(raw):
     """Executed orders (volume > 0), each Block add as an order of its own."""
     out, sets, tf, size = [], raw["sets"], raw["tf"], raw["block"][1]
-    for i, symbol, entry, close, price, _, net, _, reason, volume, raised, add, add_at, add_net, _ in raw["rows"]:
+    for i, symbol, entry, close, price, _, net, _, reason, volume, raised, add, add_at, add_net, *_ in raw["rows"]:
         if not volume:
             continue
         sid, pack, group, span, side, stop, step, ratio, *_ = sets[i]

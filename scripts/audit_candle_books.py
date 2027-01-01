@@ -38,13 +38,13 @@ for i, symbol, entry, close, price, out, net, _, reason, *_ in pick:
         candles[symbol] = x, v.tolist()
     x, v = candles[symbol]
     _, pack, group, _, side, stop, step, _, _, _, _ = raw["sets"][i]
-    at = entry // tf - 1 - x
+    at = int(entry // tf) - 1 - x
     if abs(v[at][3] / price - 1) > 1e-12:
         wrong["entry price"] += 1
         continue
     stop /= 100
     target = (step * 0.1 + raw["cost"]) / 100 if step else (1.0 if side > 0 else 0.5)
-    last = close // tf - 1 - x
+    last = int(close // tf) - 1 - x
     best, level, got = 0.0, -stop, None
     for k in range(at + 1, last + 2):
         if k >= len(v):

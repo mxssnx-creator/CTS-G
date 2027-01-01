@@ -2,6 +2,9 @@
 
 ## Standing owner rules (newest first)
 
+- **2027-01-01 (two-week sim, newest), owner: "Do 2 weeks trade sim with 10p symbols and enabled configs .. stages and tp steps and additional strategies details".** Record: `docs/verification/trade-sim-2weeks-20270101.md`, page
+  `reports/trade_sim_2weeks_100coins_20270101.html`. Paper only, no setting changed. 18 - 31 December 2026, 100 coins, x02's five books: PF 0.95 by volume, 0.85 with equal positions (hour 0.83, 30 min 1.19, 1 min 2.21 on 49 orders, 10 s no order);
+  x01's agreement 1.45 on 473 positions. On the hour book the added volume lost (-Overall 0.64, Block sizes 0.75). No day of the window was unseen by the settings.
 - **2027-01-01 (latest, newest), owner: "Block steps means that block counts 1-12 step 1 .. like block count 4.. 4,4,4(3 steps) = 12pos .. keep volume increased as at last one .. until net positive .. systemwide", "Coordinate Signals sources and types Short,Medium,Long .. more symbols .. find new good performing Sources".**
   Records: `docs/verification/block-steps-20270101.md`, `docs/verification/signals-six-years-20270101.md`, page `reports/signals_block_steps_20270101.html`. Demo overlays only, nothing was started, real-money overlays unchanged.
   **Block step rule, all books:** counts 1 - 12, each a lane of its own. After a first losing block EVERY further block runs one step higher until the lane is net positive (over zero), the last step is held. Volumes are steps of the ORIGINAL volume. `steps` 3 = 1, 1 + ratio, 1 + 2 x ratio (`levels` / `maxLevel` = steps - 1).
