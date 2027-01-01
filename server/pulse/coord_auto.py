@@ -4,7 +4,7 @@ Every order carries tags read from what had closed when it was opened:
 
   level  the number of relations (Set, overall, coin, side, indication, type) whose last `window` results are net
          positive: block counts 1..level apply to the order
-  relate the Set's run of consecutive losses (1, or 2 for two and more)
+  relate the Set's run of consecutive losses (1, or 2 for two and more); with relate_once one order asks a Set's loss run back
   axis   the Set's last closes are strong (lane_book.axis_strong)
 
 Four independent types, each count with a record of the orders that carried it:
@@ -94,13 +94,15 @@ class Record:
 class CoordAuto:
     def __init__(self, floor: float = 1.1, window: int = 10, block_ratio: float = 0.25, max_mult: float = 2.5,
                  axis_volume: float = 1.5, overall_ratio: Optional[float] = None, sizes: Sequence[int] = SIZES,
-                 own_min: int = 0) -> None:
+                 own_min: int = 0, relate_once: bool = False) -> None:
         self.floor = floor if floor > 0 else 1.1
         self.window, self.block_ratio, self.max_mult = max(3, window), block_ratio, max_mult
         self.overall_ratio = block_ratio if overall_ratio is None else overall_ratio
         self.axis_volume = max(1.0, axis_volume)
         self.sizes = tuple(sorted(int(n) for n in sizes)) or SIZES
         self.own_min = own_min or 2 * self.sizes[0]  # results before a scope's own record decides
+        # a Set's loss is asked back by one order: until that Set closes again, further orders get no Relate volume
+        self.relate_once, self.asked = relate_once, set()
         self.records: Dict[Tuple[str, int, str], Record] = {}
         self.tapes: Dict[Tuple[str, str], List[float]] = {}   # relation -> its latest results
         self.sets: Dict[str, List[float]] = {}                 # Set -> its latest results
@@ -160,6 +162,7 @@ class CoordAuto:
             tail = self.tapes.setdefault(key, [])
             tail.append(net)
             del tail[:-self.window]
+        self.asked.discard(set_id)
         nets = self.sets.setdefault(set_id, [])
         nets.append(net)
         del nets[:-60]
@@ -180,11 +183,17 @@ class CoordAuto:
         out: Dict[Tuple[str, int], float] = {}
         room = self.max_mult - 1.0
         for tag, count, scopes in self._keys(set_id, tags):
+            if tag == "relate" and self.relate_once and set_id in self.asked:
+                continue
             step = min(steps[tag], room)
             if tag in use and step > 0 and self.active(tag, count, scopes):
                 out[(tag, count)] = step
                 room -= step
         return out
+
+    def _ask(self, set_id: str, added: Dict[Tuple[str, int], float]) -> None:
+        if self.relate_once and any(tag == "relate" for tag, _ in added):
+            self.asked.add(set_id)
 
     def volume(self, set_id: str, tags: Dict[str, int], use: Sequence[str] = TYPES) -> float:
         return 1.0 + sum(self.added(set_id, tags, use).values())
@@ -192,6 +201,7 @@ class CoordAuto:
     def multiplier(self, set_id: str, symbol: str, d: int, use: Sequence[str] = TYPES) -> Tuple[float, int]:
         """(volume, block counts that add to it) of an order opened now."""
         got = self.added(set_id, self.tags(set_id, symbol, d), use)
+        self._ask(set_id, got)
         return 1.0 + sum(got.values()), sum(1 for tag, _ in got if tag in ("block", "overall"))
 
     # -- history -------------------------------------------------------------
@@ -211,6 +221,7 @@ class CoordAuto:
             settle_to(row[5])
             tags = self.tags(row[1], row[2], row[3])
             added = self.added(row[1], tags, use)
+            self._ask(row[1], added)
             if on_entry is not None:
                 on_entry(row, tags, added)  # the order as it is sized, before its own result exists
             heapq.heappush(open_, (row[0], k, row, tags, added))

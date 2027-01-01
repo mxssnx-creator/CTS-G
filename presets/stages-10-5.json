@@ -1,6 +1,6 @@
 {
-  "name": "Stages 10/5 · 47 Sets",
-  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0), fixed target and stop, failed-drive TP 3 and rsi-trend TP 10 at twice the volume; December (unseen) PF 1.14, 54 % positive hours, 13 of 21 days; 13 signal sources positive in October, November and December added (no unseen month left for those, 12 of them short); 15 low-SL Sets (stop <= 0.6 x target) that also held in December on 200 coins added (no unseen month left)",
+  "name": "Stages 10/5 · 41 Sets",
+  "hint": "two stages per Set, fixed or trailing exits as screened; only Sets that held on exact Gate 10s candles 21-31 December; on 8-20 December (not used for that) the set read PF 0.92 - expect no profit yet",
   "overlay": {
     "laneBook": {
       "enabled": true,
@@ -25,7 +25,7 @@
       "guardN": 30,
       "guardPf": 1,
       "equityFloor": 5,
-      "coordMinPf": 2.0,
+      "coordMinPf": 3.0,
       "blockStep": 0.15,
       "stages": [
         [
@@ -36,7 +36,8 @@
           5,
           1.0
         ]
-      ]
+      ],
+      "relateOnce": true
     },
     "axisContEnabled": false
   }

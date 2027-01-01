@@ -145,7 +145,7 @@ export type PulseOverlay = {
   /** Saved coordination settings by name, next to the built-in ones. */
   presets?: Record<string, Partial<PulseOverlay>>;
   sourceGuard?: { n: number; pf: number } | null;
-  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; coordMinPf?: number; stages?: [number, number][]; blockStep?: number; blockOverallStep?: number; coordSizes?: number[]; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; lastN?: number[]; minPf?: number; stepMinPf?: Record<string, number>; stepExit?: Record<string, StepExit>; stepExitAll?: boolean; minStop?: number; screenSet?: string; topVolume?: number; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
+  laneBook: { enabled: boolean; low?: boolean; micro?: boolean; signals?: boolean; axisVolume?: number; coordMinPf?: number; relateOnce?: boolean; stages?: [number, number][]; blockStep?: number; blockOverallStep?: number; coordSizes?: number[]; base?: boolean; screen?: boolean; kept?: boolean; breadthMax?: number; guardSince?: number; axis?: boolean; block?: boolean; relate?: boolean | number[]; netHours?: number[]; lastN?: number[]; minPf?: number; stepMinPf?: Record<string, number>; stepExit?: Record<string, StepExit>; stepExitAll?: boolean; minStop?: number; screenSet?: string; topVolume?: number; makerEntry?: boolean; equityFloor?: number; symbols: string[]; days: number; guardN: number; guardPf: number };
   coreLanes: number[];
   coreModes: string[];
   coreTrails: string[];

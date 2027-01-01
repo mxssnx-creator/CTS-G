@@ -25,7 +25,7 @@
       "guardN": 30,
       "guardPf": 1,
       "equityFloor": 5,
-      "coordMinPf": 2.0,
+      "coordMinPf": 3.0,
       "blockStep": 0.15,
       "stages": [
         [
@@ -36,7 +36,8 @@
           5,
           1.0
         ]
-      ]
+      ],
+      "relateOnce": true
     },
     "axisContEnabled": false
   }

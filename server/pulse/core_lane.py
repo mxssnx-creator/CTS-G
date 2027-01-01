@@ -30,7 +30,7 @@ CACHE_EVERY_S = 900  # the warm-up cache is written this often
 SIGNAL_CODE = ("screen_book.py", "lane_book.py", "strategy_core.py", "signal_sources.py", "trend_reversal.py",
                "indication_lib.py", "indication_extra.py", "indication_ao.py", "indication_ao_lowrange.py",
                "indication_engine.py", "indication_rel.py", "ported_indications.py", "ind_ported.py")
-COORD_MIN_PF = 2.0   # after the stages: best weaker month of October and November; December rose at every floor
+COORD_MIN_PF = 3.0   # after the stages: the Block variant with the best weaker month of October and November
 _UNIT = re.compile(r"@(\d+)m:(?:follow|fade)\|s(\d+)\|")
 
 
@@ -64,6 +64,7 @@ class LaneRunner:
         self.coord_floor = COORD_MIN_PF
         self.block_step: Optional[float] = None
         self.overall_step: Optional[float] = None
+        self.relate_once = True
         self.coord_sizes = coord_auto.SIZES
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
@@ -138,6 +139,7 @@ class LaneRunner:
         self.overall_step = None if over is None else max(0.0, min(2.0, float(over)))
         sizes = tuple(int(n) for n in cfg.get("coordSizes") or () if 5 <= int(n) <= 1000)
         self.coord_sizes = sizes or coord_auto.SIZES
+        self.relate_once = bool(cfg.get("relateOnce", True))  # one order per Set asks a loss run back
         self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
         self.cost = cost
 
@@ -306,7 +308,7 @@ class LaneRunner:
         step = cfg.block_ratio if self.block_step is None else self.block_step
         coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, step, cfg.block_max_mult, self.axis_volume,
                                      overall_ratio=step if self.overall_step is None else self.overall_step,
-                                     sizes=self.coord_sizes)
+                                     sizes=self.coord_sizes, relate_once=self.relate_once)
         coord.replay((t for t in history if t[0] <= now), until=now,
                      use=tuple(sorted({k for on in use.values() for k in on})))
         for c in due:

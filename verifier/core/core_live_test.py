@@ -726,6 +726,16 @@ def coordination_auto() -> None:
     earned = {(r["tag"], r["count"]): r for r in c.summary()["counts"]}
     check("statistics show per type and count what was raised and what it earned",
           earned[("overall", 1)]["raised"] > 0 and earned[("overall", 1)]["addedPf"] > 1.0, str(earned.get(("overall", 1))))
+    once = ca.CoordAuto(floor=1.1, relate_once=True)
+    for i in range(60):  # a Set whose orders after a loss earn: Relate passes
+        once.settle("s", "A", 1, -0.01 if i % 2 == 0 else 0.02, {"block": 0, "relate": 1 if i % 2 else 0, "axis": 0})
+    once.settle("s", "A", 1, -0.01, {"block": 0, "relate": 0, "axis": 0})
+    first, again = once.multiplier("s", "A", 1, use=("relate",)), once.multiplier("s", "B", 1, use=("relate",))
+    once.settle("s", "A", 1, 0.02, {"block": 0, "relate": 1, "axis": 0})  # the asked loss came back
+    once.settle("s", "A", 1, -0.01, {"block": 0, "relate": 0, "axis": 0})  # a new loss
+    check("one order asks a loss back; the next only after the Set has closed again",
+          first[0] > 1.0 and again[0] == 1.0 and once.multiplier("s", "C", 1, use=("relate",))[0] > 1.0,
+          f"{first} {again}")
     r = cl.LaneRunner(None, lambda *_: None)
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl", "block": True,
                          "relate": True, "axis": True, "axisVolume": 1.5}}, 0.001)

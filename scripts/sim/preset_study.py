@@ -70,7 +70,7 @@ def _select(arg):
                 if not len(ii):
                     continue
                 cut = sc.Bars(*(getattr(bars, k)[:int(np.searchsorted(bars.t, last))] for k in "tohlcv"))
-                specs = [sc.ExitSpec(s, r, t, 240) for s, r, t in EXITS]
+                specs = [sc.ExitSpec(s, min(r, 0.025 / (COST * (1 + s))), t, 240) for s, r, t in EXITS]
                 tr = sc.simulate(cut, ii, np.full(len(ii), side, np.int8), specs, cost=COST)
                 if len(tr):
                     rows = np.zeros(len(tr), DT)
@@ -97,7 +97,11 @@ def _select(arg):
     return out
 
 
-def select(datadir, sigdir, out):
+def select(datadir, sigdir, out, steps="", ratios=""):
+    """steps / ratios: comma lists replacing the preset's grid (a stop is never wider than 2.5 %)."""
+    global EXITS
+    if steps:
+        EXITS = [(int(s), float(r), t) for s in steps.split(",") for r in ratios.split(",") for t in TRAILS]
     rels, keys = ex.load_rels(sigdir)
     files = [f for f in ex.coin_files(datadir) if os.path.exists(os.path.join(sigdir, os.path.basename(f)))]
     order = np.random.default_rng(0).permutation(len(rels))
