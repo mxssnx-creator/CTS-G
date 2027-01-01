@@ -103,7 +103,7 @@ class Chooser:
 
 
 class Round:
-    """-Overall, one lane: blocks of n processed orders. A block that leaves it behind is a step, the first `skip` of them without volume; it is back when its orders are, with the volumes they had."""
+    """-Overall, one lane: blocks of n processed orders. After a first block that lost every block that ends before the lane is over zero is a step, the first `skip` of them without volume; it is back when its orders are, with the volumes they had."""
 
     def __init__(self, n, skip, rule):
         self.n, self.skip, self.rule = n, skip, rule
@@ -114,7 +114,7 @@ class Round:
         k, rule = max(0, self.steps - self.skip), self.rule
         grow = rule.get("grow")
         if not k or not grow:
-            return k * rule.get("ratio", 1.0)
+            return k * rule.get("ratio", 0.5)
         more = self.more if grow == "auto" else grow ** k - 1
         risk = rule.get("risk", 40 if grow == "auto" else None)
         return min(more, rule.get("most", math.inf), max(0.0, risk / stop - 1) if risk else math.inf)
@@ -125,13 +125,13 @@ class Round:
         self.block.append(whole)
         if self.steps:
             self.since += whole
-            if self.since >= 0:
+            if self.since > 0:
                 self.steps, self.block, self.since, self.more = 0, [], 0.0, 0.0
                 return
         if len(self.block) == self.n:
-            if sum(self.block) < 0 or self.steps and self.rule.get("steps") == "block":
+            if sum(self.block) < 0 or self.steps:
                 self.since = self.since if self.steps else sum(self.block)
-                self.steps = min(self.rule.get("levels", 1) + self.skip, self.steps + 1)
+                self.steps = min((self.rule["steps"] - 1 if "steps" in self.rule else self.rule.get("levels", 2)) + self.skip, self.steps + 1)
             self.block = []
         if max(0, self.steps - self.skip) > before:
             usual = self.plain[-self.rule.get("last", 30):]
@@ -240,7 +240,7 @@ class PlainBook:
     def _levels(self, i, symbol):
         o = self.overall
         for name in o["relations"]:
-            for n in o.get("counts", range(1, 7)):
+            for n in o.get("counts", range(1, 13)):
                 for skip in o.get("active", [0]):
                     key = "round", name, n, skip, self._who(name, i, symbol)
                     if key not in self.rounds:
@@ -251,9 +251,9 @@ class PlainBook:
     def _raise(self, i, symbol):
         """(the volume of every lane now, what those that raise and earned it add to an order together)."""
         o, stop = self.overall, self.sets[i].stop
-        lanes = [(name in o.get("raise", ["type"]), r.volume(stop), chosen) for name, (r, chosen) in self._levels(i, symbol)]
+        lanes = [(name in o.get("raise", ["symbol+side+step"]), r.volume(stop), chosen) for name, (r, chosen) in self._levels(i, symbol)]
         says = [v for may, v, chosen in lanes if may and v and chosen.works()]
-        return [v for _, v, _ in lanes], sum(says) / (len(says) if o.get("full") else len(o.get("counts", range(1, 7))) * len(o.get("active", [0]))) if says else 0.0
+        return [v for _, v, _ in lanes], sum(says) / (len(says) if o.get("full") else len(o.get("counts", range(1, 13))) * len(o.get("active", [0]))) if says else 0.0
 
     def _downs(self, i, symbol, k):
         """DCA: the newest hours of every relation for this size."""

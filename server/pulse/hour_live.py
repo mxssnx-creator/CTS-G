@@ -72,9 +72,30 @@ def bundle_id(side: int, stop: float, hour: int, add: Any = False, tf: int = 60,
     return f"hour:{'L' if side > 0 else 'S'}:{hb.label(tf)}:d{stop:g}{f't{target:g}' if target else ''}{f'r{move[0]:g}' if target and len(move) == 1 else f'k{move[0]:g}_{move[1]:g}' if target and move else ''}{f'h{hours}' if hours else ''}{f'p{out:g}' if out else ''}{'b' if add is True else f'b{add:g}' if add else ''}:@{hour}"
 
 
+def portions(volumes: Sequence[float], lots: int, least: int) -> List[int]:
+    """An order of so many lots as its parts, the early ones first and what trails on last: together exactly the order. Each is rounded with what the ones before it left over, never on its own, and a part under the
+    smallest order of the venue (`least` lots) leaves with the next one; when nothing later can take it, with the largest. An order that is smaller than that altogether stays one part."""
+    whole, done, out, left = math.fsum(volumes), 0.0, [], lots
+    for k, v in enumerate(volumes):
+        done += v
+        upto = lots if k == len(volumes) - 1 else int(math.floor(lots * done / whole + 0.5)) if whole > 0 else 0
+        take = upto - (lots - left)
+        out.append(take if take >= least else 0)
+        left -= out[-1]
+    if left:                                                           # the last part is too small by itself
+        out[max(range(len(out)), key=lambda k: (out[k], volumes[k]))] += left
+    return out
+
+
 def is_add(set_id: Any) -> bool:
     got = parse(set_id)
     return bool(got and got.add)
+
+
+def add_size(set_id: Any) -> str:
+    """Which add it is, as its name says it ("b0.5", "b-0.25"); empty for an order."""
+    m = ID.match(str(set_id or ""))
+    return m.group(10) or "" if m else ""
 
 
 def is_hour(set_id: Any) -> bool:
@@ -595,6 +616,15 @@ class HourLive:
         frame = self.frame(set_id)
         b = frame.due.get((symbol, set_id))
         return max(0.05 if b.at >= 0 or frame.book.tilt or frame.book.half or frame.book.confirm else 1.0, float(b.volume or len(b.sets))) if b else 1.0      # an Auto size may be made with a part of a volume
+
+    def family(self, symbol: str, set_id: str) -> List[Tuple[str, float]]:
+        """`half`: the parts an order of the newest candle is made of and their volumes, the early ones first. Only itself when it has none."""
+        frame, me = self.frame(set_id), parse(set_id)
+        with frame._lock:
+            mine = [(parse(b.set_id), b) for (coin, _), b in frame.due.items() if coin == symbol] if me and frame.book.half else []
+        size = add_size(set_id)
+        rows = [(x.out, b.set_id, b.volume) for x, b in mine if x._replace(out=0.0) == me._replace(out=0.0) and add_size(b.set_id) == size]
+        return [(name, volume) for _, name, volume in sorted(rows, key=lambda x: (not x[0], x[0]))]
 
     def too_late(self, symbol: str, set_id: str, price: float) -> bool:
         """Whether the price already sits more than half the target worse than the close the replay entered at: the order waits, as long as its entry window lasts, instead of running after it."""

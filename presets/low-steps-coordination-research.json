@@ -513,48 +513,90 @@
     "autoN": 30,
     "autoMin": 15,
     "autoPf": 1.0,
-    "autoRatio": 1.0,
+    "autoRatio": 0.1,
     "counts": {
       "1": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 0.1,
         "step": true,
-        "maxLevel": 3,
+        "maxLevel": 2,
         "pause": 0
       },
       "2": {
         "on": true,
-        "ratio": 1.0,
+        "ratio": 0.1,
         "step": true,
-        "maxLevel": 3,
+        "maxLevel": 2,
         "pause": 0
       },
       "3": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "4": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "5": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       },
       "6": {
-        "on": false,
-        "ratio": 0.0,
-        "step": false,
-        "maxLevel": 1,
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "7": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "8": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "9": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "10": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "11": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
+        "pause": 0
+      },
+      "12": {
+        "on": true,
+        "ratio": 0.1,
+        "step": true,
+        "maxLevel": 2,
         "pause": 0
       }
     }

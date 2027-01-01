@@ -698,6 +698,8 @@ export const SIGNAL_SOURCES = [...DEFAULT_SIGNAL_SOURCES,
   "act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow",
   // owner 2026-12-25: beyond the extreme and back inside; the other three are optional (under PF 1 in the older year)
   "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
+  // owner 2027-01-01: from CTS-A-O, CTS-C and the usual trend indicators, read over six years (docs/verification/signals-six-years-20270101.md)
+  "bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier", "new-extreme", "kama",
 ] as const;
 export const SIGNAL_RANGES = ["short", "medium", "long"] as const;
 /** An entry without ranges expands to these (engine DEFAULT_RANGES); "long" (owner 2026-12-18) is asked for by name. */

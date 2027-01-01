@@ -121,7 +121,7 @@ def main() -> int:
     a = ap.parse_args()
     dev, conf = load(a.parents), load(a.confirm)
     grid = [{"relation": rel, "n": n, "ratio": ratio, "step": step, "max_level": ml, "pause": pause, "cap": 5.0}
-            for rel, n, ratio, (step, ml), pause in itertools.product(RELATIONS, (1, 2, 3, 4, 5, 6), (0.25, 0.5, 1.0, 2.0), ((False, 1), (True, 3), (True, 6)), (0, 1, 2, 3))]
+            for rel, n, ratio, (step, ml), pause in itertools.product(RELATIONS, block_rounds.COUNTS, (0.25, 0.5, 1.0, 2.0), ((False, 1), (True, 2), (True, 3), (True, 6)), (0, 1, 2, 3))]
     print(f"{len(grid)} block-round settings on {len(dev)} development windows in time order: " + ", ".join(f"{w['name']} ({len(w['parents'])})" for w in dev))
     rows = [(c, run(dev, c)) for c in grid]
     raised = [(c, r) for c, r in rows if r["raised"]]

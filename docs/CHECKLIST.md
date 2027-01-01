@@ -1,3 +1,17 @@
+# Losing days, block counts that judge themselves, partial orders, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/losing-days-20270101.md`. Page: `reports/losing_days_20270101.html`.
+
+- [x] Each block count decides itself whether it is worth raising: own number of samples (20 - 320), chosen anew after every 60. The same for Relate.
+- [x] Losing days: an order against the side most open orders are on opens with a quarter; Block lanes, Relate and DCA add only with that side.
+- [x] Block adds of longs on paper, those of shorts go on.
+- [x] Partial orders live: together exactly their order (one lot had opened as four). Every part, Block add and DCA add walked again without the engine: no difference.
+- [x] Main's Block steps and Signals merged.
+- [-] Axis as volume: lower PF and larger drawdowns again. It goes on being followed and reported.
+- [-] 2022 stays under PF 1. Every day positive: not reached by any setting.
+- [ ] About 90 older planted faults of the minute engine test nothing any more and need repair.
+- [ ] Demo run on x02: only on the owner's word.
+
 # Steadier hours, back to net positive, 2027-01-01 (demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: `docs/verification/steady-hours-20270101.md`. Page: `reports/steady_hours_20270101.html`.
@@ -30,6 +44,28 @@
 
 **Open**
 - [ ] Demo run on x02: only on the owner's word.
+
+# Block steps systemwide, Signals over six years, 2027-01-01 (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Records: `docs/verification/block-steps-20270101.md`, `docs/verification/signals-six-years-20270101.md`. Page: `reports/signals_block_steps_20270101.html`.
+
+**Block steps**
+- [x] Counts 1 - 12, each a lane of its own; count 4 with 3 steps is 4, 4, 4 = 12 positions, each block over the one before, the last volume held until net positive.
+- [x] Hourly, 10-second and classic books, the second plain book, studies, settings page, demo overlays and presets.
+- [x] Before and now on the same orders, six years: -Overall PF 1.030 -> 1.063, drawdowns a quarter smaller; classic rounds 1.028 -> 1.054.
+- [-] Block above no Block: 1.063 against 1.068. It adds net and drawdown, no edge.
+
+**Signals**
+- [x] 16 new sources from research and the other CTS projects, 27 on; Short / Medium / Long as types of one group with shared coin windows.
+- [x] New gate, PF 0.949 -> 1.302 over six years on the top 120 coins, better in every year.
+- [-] Better on every coin group: on x02's own coins in 2025 / 2026 and on coins 121 - 240 in 2024 and 2026 it is worse.
+- [-] Removing sources by their past PF: the better half was the worse one in the year after, three times of three. Only wick-reject is on paper.
+- [-] Higher share of positive hours: 40 - 46 %, no setting moved it.
+- [-] New trailing distances: the shipped rule was already the best of those measured.
+- [x] Sources read in one native call (11.1 -> 1.35 ms a bar), the book 17 - 30 % faster, same results.
+
+**Open**
+- [ ] Demo run on x02, and the new step rule on real-money engines: only on the owner's word.
 
 # Axis, audit, seven weeks with 100 coins, 2027-01-01 (demo overlays only, nothing was started)
 

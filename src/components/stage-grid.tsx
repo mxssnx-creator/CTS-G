@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourAxisOn, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockMode, hourOverallOn, hourAxisOn, hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, HOUR_LANES, HOUR_MAJORITY, type HourMajority, type HourLanes, type HourActive, type HourConfirm, type HourDca, type HourHalf, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_AXIS, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourAxis, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS, HOUR_BLOCK_COUNTS, hourBlockSteps, hourRangeMode, hourRangeModePatch, type HourRangeMode,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -478,6 +478,7 @@ function EntryFields({ value, onChange, flash }: { value: Record<string, unknown
   const block = (typeof value.block === "object" && value.block !== null ? value.block : {}) as HourBlock, active = block.active ?? {};
   const auto = typeof block.auto === "object" ? block.auto : undefined;
   const confirmOn = hourPartOn(value.confirm), halfOn = hourPartOn(value.half), dcaOn = hourPartOn(value.dca), activeOn = hourPartOn(block.active);
+  const majority = (value.majority ?? {}) as HourMajority, majorityOn = hourPartOn(value.majority);
   const box = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} />{label}</label>
   );
@@ -495,6 +496,12 @@ function EntryFields({ value, onChange, flash }: { value: Record<string, unknown
       {dcaOn && <ListField label="DCA: stop distances against the order" value={dca.sizes ?? HOUR_DCA.sizes} lo={0.05} hi={0.95} onChange={(sizes) => { if (sizes.length) onChange({ dca: { ...dca, sizes } }); }} />}
       {dcaOn && <NumberField label="DCA: volume of an add" value={dca.times ?? 1} min={0.05} max={5} step={0.05} onChange={(times) => onChange({ dca: { ...dca, times } })} />}
       {dcaOn && <NumberField label="DCA: relations that must work (0 = each its share)" value={dca.auto?.votes ?? 0} min={0} max={6} onChange={(n) => onChange({ dca: { ...dca, auto: { ...dca.auto, votes: Math.round(n) } } })} />}
+      {!flash && box("Majority: what the open orders of a group say about the next one", majorityOn, (on) => onChange({ majority: { ...HOUR_MAJORITY, ...majority, enabled: on ? undefined : false } }))}
+      {!flash && majorityOn && <NumberField label="Against it: part of the volume" value={majority.against ?? HOUR_MAJORITY.against} min={0.05} max={1} step={0.05} onChange={(against) => onChange({ majority: { ...majority, against } })} />}
+      {!flash && majorityOn && <NumberField label="Raised only with more open orders of its coin than (share of the newest)" value={majority.raise ?? HOUR_MAJORITY.raise} min={0} max={0.99} step={0.05} onChange={(raise) => onChange({ majority: { ...majority, raise } })} />}
+      {!flash && majorityOn && <NumberField label="Newest orders compared" value={majority.last ?? HOUR_MAJORITY.last} min={50} max={5000} step={50} onChange={(last) => onChange({ majority: { ...majority, last: Math.round(last) } })} />}
+      {!flash && majorityOn && dcaOn && <PickField label="DCA" value={majority.dca === true ? "with" : "all"} options={[["with", "only with the majority"], ["all", "every order"]]} onChange={(pick) => onChange({ majority: { ...majority, dca: pick === "with" } })} />}
+      {auto && <PickField label="Block adds" value={block.sides?.length === 1 ? block.sides[0] : "both"} options={[["both", "long and short"], ["short", "short, long on paper"], ["long", "long, short on paper"]]} onChange={(pick) => onChange({ block: { ...block, sides: pick === "both" ? undefined : [pick as "long" | "short"] } })} />}
       {auto && box("Block -Active", activeOn, (on) => onChange({ block: { ...block, active: { ...HOUR_ACTIVE, ...active, enabled: on ? undefined : false } } }))}
       {auto && activeOn && <PickField label="-Active: losses in a row of" value={active.by ?? HOUR_ACTIVE.by} options={HOUR_PARTIES.map(([name, label]): [string, string] => [name, label])} onChange={(by) => onChange({ block: { ...block, active: { ...active, by } } })} />}
       {auto && activeOn && <NumberField label="-Active: from so many losses" value={active.from ?? HOUR_ACTIVE.from} min={1} max={20} onChange={(n) => onChange({ block: { ...block, active: { ...active, from: Math.round(n) } } })} />}
@@ -539,7 +546,7 @@ function AxisFields({ value, onChange }: { value: Record<string, unknown>; onCha
   );
 }
 
-/** Block -Overall: every relation x block count judges itself; with lengths of its own it also picks by how many of its results. */
+/** Block -Overall: every relation x block count (1 - 12) is a lane of its own and judges itself: count 4 with 3 steps is 4, 4, 4 = 12 orders; with lengths of its own it also picks by how many of its results. */
 function OverallFields({ value, onChange }: { value: Record<string, unknown>; onChange: (next: Record<string, unknown>) => void }) {
   const overall = typeof value.overall === "object" && value.overall !== null ? value.overall as HourLanes : {};
   const on = hourOverallOn(value), set = (next: Record<string, unknown>) => onChange({ overall: { ...overall, ...next } });
@@ -551,17 +558,20 @@ function OverallFields({ value, onChange }: { value: Record<string, unknown>; on
         Block -Overall (Auto)
       </label>
       {on && <PickField label="Back at zero counts" value={overall.volumes === true ? "volumes" : "one"} options={[["volumes", "the volume opened"], ["one", "one volume an order"]]} onChange={(pick) => set({ volumes: pick === "volumes" })} />}
-      {on && <PickField label="Raises" value={Array.isArray(overall.raise) && !overall.raise.length ? "no" : "yes"} options={[["yes", "where it performs"], ["no", "never, only judged"]]} onChange={(pick) => { const { raise: _, ...rest } = overall; onChange({ overall: pick === "no" ? { ...rest, raise: [] } : rest }); }} />}
+      {on && <PickField label="Raises, where its results earn it" value={Array.isArray(overall.raise) ? overall.raise[0] ?? "no" : "symbol+side+step"}
+        options={[["set", "each Set on its own"], ["symbol+side+step", "coin, direction, TP step and stop"], ["indication", "indication x direction"], ["type", "type x direction"], ["overall", "all orders"], ["no", "never, only judged"]]}
+        onChange={(pick) => set({ raise: pick === "no" ? [] : [pick] })} />}
       {on && <PickField label="Volume of a step" value={overall.grow === "auto" ? "auto" : overall.grow ? "times" : "ratio"} options={[["auto", "auto: loss, usual win, stop"], ["times", "times the step before"], ["ratio", "a fixed ratio more"]]}
-        onChange={(pick) => { const { grow: _, risk: __, ...rest } = overall; onChange({ overall: pick === "ratio" ? rest : { ...HOUR_LANES, ...rest, steps: "block", grow: pick === "auto" ? "auto" : 1.5, risk: overall.risk ?? 40 } }); }} />}
+        onChange={(pick) => { const { grow: _, risk: __, ...rest } = overall; onChange({ overall: pick === "ratio" ? rest : { ...HOUR_LANES, ...rest, grow: pick === "auto" ? "auto" : 1.5, risk: overall.risk ?? 40 } }); }} />}
       {on && typeof overall.grow === "number" && <NumberField label="Times the step before" value={overall.grow} min={1.05} max={5} step={0.05} onChange={(grow) => set({ grow })} />}
       {on && !!overall.grow && <NumberField label="Order and raise lose at most, % at the stop" value={overall.risk ?? 40} min={0.1} max={1000} step={1} onChange={(risk) => set({ risk })} />}
       {on && !!overall.grow && <ListField label="-Active: lanes that skip their first steps" value={overall.active ?? [0]} lo={0} hi={12} onChange={(list) => set({ active: [...new Set(list.length ? list.map(Math.round) : [0])] })} />}
-      {on && <ListField label="Block counts" value={overall.counts ?? [1, 2, 3, 4, 5, 6]} lo={1} hi={12} onChange={(list) => set({ counts: list.length ? [...new Set(list.map(Math.round))] : [1] })} />}
-      {on && <NumberField label="Steps at most" value={overall.levels ?? 1} min={1} max={12} onChange={(levels) => set({ levels: Math.round(levels) })} />}
-      {on && !overall.grow && <NumberField label="Ratio" value={overall.ratio ?? 1} min={0.25} max={3} step={0.25} onChange={(ratio) => set({ ratio })} />}
+      {on && <ListField label="Block counts" value={Array.isArray(overall.counts) ? overall.counts : HOUR_BLOCK_COUNTS} lo={1} hi={12} onChange={(list) => set({ counts: list.length ? [...new Set(list.map(Math.round))] : HOUR_BLOCK_COUNTS })} />}
+      {on && <NumberField label="Steps (blocks in a row, the last held until net positive)" value={hourBlockSteps(overall)} min={2} max={12} onChange={(steps) => { const { levels: _, ...rest } = overall; onChange({ overall: { ...rest, steps: Math.round(steps) } }); }} />}
+      {on && !overall.grow && <NumberField label="Ratio" value={overall.ratio ?? 0.5} min={0.05} max={3} step={0.05} onChange={(ratio) => set({ ratio })} />}
+      {on && !!overall.grow && <PickField label="Worth raising is judged" value={overall.judge === "count" ? "count" : "lane"} options={[["count", "per block count, all its lanes together"], ["lane", "every lane by itself"]]} onChange={(pick) => set({ judge: pick === "count" ? "count" : undefined })} />}
       {on && <WindowFields value={overall} onChange={set} />}
-      {on && !windows.length && <NumberField label="Samples" value={overall.last ?? 30} min={5} max={250} onChange={(last) => set({ last: Math.round(last) })} />}
+      {on && !windows.length && overall.judge !== "count" && <NumberField label="Samples" value={overall.last ?? 30} min={5} max={250} onChange={(last) => set({ last: Math.round(last) })} />}
     </>
   );
 }
@@ -672,7 +682,7 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
         const test = hourPretest(mine ? group : value);
         return (
           <details key={name} className="rounded border border-border p-2">
-            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? ", short, medium and long apart" : ""}</summary>
+            <summary className="cursor-pointer text-xs">{HOUR_GROUPS[name]}: {own ? (group.beside === true ? "the paths above and its own" : "own paths") : "the paths above, judged among themselves"}{mine ? test.days ? `, pre-test ${test.days} days at PF ${test.atLeast}` : ", no pre-test" : ""}{group.ranges ? `, short, medium and long as three types${group.together === true ? " with shared coin windows" : ""}` : ""}</summary>
             <div className="mt-2 space-y-2">
               <div className="flex flex-wrap items-end gap-2">
                 <PickField label="Pre-test" value={mine ? "own" : "book"} options={[["book", "as above"], ["own", "its own"]]} onChange={(pick) => set({ ...group, pretest: pick === "own" ? test : undefined })} />
@@ -680,8 +690,8 @@ function BookEditor({ value, onChange, frame }: { value: Record<string, unknown>
                 {mine && test.days > 0 && <NumberField label="Pre-test, lowest PF" value={test.atLeast} min={0.1} max={10} step={0.05} onChange={(atLeast) => set({ ...group, pretest: { ...test, atLeast } })} />}
                 {name !== "steps" && <ListField label="Trades only stops of, % (empty = all)" value={Array.isArray(group.stops) ? group.stops as number[] : []} lo={0.3} hi={30} onChange={(stops) => set({ ...group, stops: stops.length ? stops : undefined })} />}
                 {name !== "steps" && name !== "shock" && name !== "micro" && name !== "climax" && (
-                  <PickField label="Short, medium and long ranges" value={group.ranges ? "apart" : "together"} options={[["together", "judged together"], ["apart", "each on its own"]]}
-                    onChange={(pick) => set({ ...group, ranges: pick === "apart" ? { short: {}, medium: {}, long: {} } : undefined })} />
+                  <PickField label="Short, medium and long ranges" value={hourRangeMode(group)} options={[["pooled", "one type"], ["types", "three types, coin and direction windows shared"], ["apart", "three types, nothing shared"]]}
+                    onChange={(pick) => set({ ...group, ...hourRangeModePatch(pick as HourRangeMode, group.ranges) })} />
                 )}
               </div>
               <button type="button" className={FIELD} onClick={() => set(own ? { ...group, lanes: undefined, paths: undefined, beside: undefined } : { ...group, ...hourPathsPatch(hourPathsOf(value)) })}>{own ? "Use the paths above" : "Give it paths of its own"}</button>

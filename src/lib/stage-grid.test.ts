@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, HOUR_LANES, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf } from "./stage-grid.ts";
+import { SIGNAL_SOURCES } from "./config-model.ts";
+import { hourPartOn, HOUR_ACTIVE, HOUR_CONFIRM, HOUR_DCA, HOUR_HALF, hourCapsOf, hourCapsText, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_FRAMES, hourRangesOf, hourRangeToggled, HOUR_KINDS, HOUR_BROAD_PATHS, hourBlockMode, hourBlockOn, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_RELATE_BACK, HOUR_LANES, hourOverallOn, hourPathsOf, hourPretest, hourPathsPatch, hourSetsOf, hourRangeMode, hourRangeModePatch, HOUR_BLOCK_COUNTS, hourBlockSteps } from "./stage-grid.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execEndOf, postStageEvidence, stageGridOf } from "./stage-grid.ts";
@@ -193,7 +194,7 @@ test("Entry confirmation, the part that leaves early, DCA and Block -Active are 
 });
 
 test("Block lanes and Relate: what the desk writes is what both demo overlays ship", () => {
-  assert.deepEqual([HOUR_LANES.counts?.length, HOUR_LANES.levels, HOUR_LANES.active], [12, 6, [0, 1, 2]]);
+  assert.deepEqual([HOUR_LANES.counts?.length, HOUR_LANES.steps, HOUR_LANES.active], [12, 6, [0, 1, 2]]);
   for (const conn of ["bingx-x02", "bybit-x02"]) {
     const sets = JSON.parse(readFileSync(new URL(`../../server/pulse/overlay-${conn}.json`, import.meta.url), "utf8")).hourSets;
     assert.deepEqual(sets.overall, HOUR_LANES, conn);
@@ -201,4 +202,23 @@ test("Block lanes and Relate: what the desk writes is what both demo overlays sh
     const fast = sets.frames.find((x: { tf: unknown }) => x.tf === "10s");
     assert.deepEqual(fast.overall, hourFrameStart("10s").overall, conn);
   }
+});
+
+test("short, medium and long of a group: one type, three with shared coin windows, or nothing shared", () => {
+  for (const mode of ["pooled", "types", "apart"] as const) assert.equal(hourRangeMode(hourRangeModePatch(mode)), mode);
+  const own = { short: { stops: [5] } };
+  assert.equal(hourRangeModePatch("types", own).ranges, own);
+  assert.deepEqual(hourRangeModePatch("pooled", own), { ranges: undefined, together: undefined });
+});
+
+test("the desk offers every source of the engine", () => {
+  const engine = readFileSync(new URL("../../server/pulse/signal_sources.py", import.meta.url), "utf8");
+  const more = [...engine.match(/^MORE_SOURCES = \(([^)]*)\)/m)![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(more.length, 16);
+  assert.deepEqual(more.filter((x) => !(HOUR_KINDS as readonly string[]).includes(x) || !(SIGNAL_SOURCES as readonly string[]).includes(x)), []);
+});
+
+test("Block -Overall: steps are read as the server reads them", () => {
+  assert.deepEqual([{}, { steps: 4 }, { levels: 1 }, { steps: 1 }, { steps: 12 }].map((x) => hourBlockSteps(x)), [3, 4, 2, 3, 12]);
+  assert.equal(HOUR_BLOCK_COUNTS.length, 12);
 });

@@ -115,17 +115,24 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
 
 /** Whose orders a procedure of the Auto block sizes and of Relate -Overall follows. */
 export const HOUR_PARTIES = [["overall", "all orders"], ["type", "type"], ["indication", "indication"], ["symbol", "symbol"], ["step", "TP step and stop"], ["set", "each Set"]] as const;
-type HourJudge = { relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number; windows?: number[]; every?: number; weigh?: boolean; validated?: boolean };
-export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop"; times?: number; within?: number; room?: number; active?: HourActive };
+type HourJudge = { judge?: "count"; relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number; windows?: number[]; every?: number; weigh?: boolean; validated?: boolean };
+export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop"; times?: number; within?: number; room?: number; active?: HourActive; sides?: ("long" | "short")[] };
 export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean; once?: boolean; usual?: boolean; risk?: number; full?: boolean };
 /** Block -Overall as lanes: every block count (1 to 12) x Active of every relation and group counts its processed orders in blocks. A block that leaves the lane behind is a step, the next block opens with more, and the volume
  * of the last step stays until the lane is net positive. `grow` "auto": what brings the open loss back with one more block of its usual orders; `risk`: an order and its raise lose at most so many percent at their stop. */
-export type HourLanes = { enabled?: boolean; relations?: string[]; counts?: number[]; raise?: string[]; active?: number[]; levels?: number; ratio?: number; grow?: number | "auto"; steps?: "block"; full?: boolean; most?: number; risk?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean };
+export type HourLanes = { judge?: "count"; enabled?: boolean; relations?: string[]; counts?: number[]; raise?: string[]; active?: number[]; levels?: number; ratio?: number; grow?: number | "auto"; steps?: number; full?: boolean; most?: number; risk?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean };
+/** What the open orders of a group say about the next one: against the side most of them are on it opens with a part of its volume, and Block -Overall, Relate and Axis raise only one that goes with them and whose coin and
+ * side hold as many of them as that share of the newest orders found. */
+export type HourMajority = { enabled?: boolean; against?: number; raise?: number; last?: number; dca?: boolean };
+export const HOUR_MAJORITY = { against: 0.25, raise: 0.7, last: 1000, dca: true };
 export const HOUR_LANE_RELATIONS = [["set", "each Set"], ["type", "type"], ["indication", "indication"], ["symbol+side+step", "symbol, side and step"], ["overall", "all orders"]] as const;
-export const HOUR_LANES: HourLanes = { relations: HOUR_LANE_RELATIONS.map((x) => x[0]), counts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], raise: ["set"], active: [0, 1, 2], levels: 6, grow: "auto", steps: "block", full: true, risk: 60, volumes: true, last: 100 };
+export const HOUR_LANES: HourLanes = { relations: HOUR_LANE_RELATIONS.map((x) => x[0]), counts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], raise: ["set"], active: [0, 1, 2], steps: 6, grow: "auto", full: true, risk: 60, volumes: true, last: 100, judge: "count" };
+const { judge: _judge, ...HOUR_LANES_ALONE } = HOUR_LANES;
+/** The 10-second book: every lane by itself, and at most 4 % at the stop. */
+const HOUR_LANES_FAST: HourLanes = { ...HOUR_LANES_ALONE, risk: 4 };
 
 export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [0.5, 1, 1.5, 2, 3], ratio: 2 };
-export const HOUR_RELATE_BACK: HourRelate = { relations: ["set"], active: [0, 1, 2], ratio: "back", usual: true, full: true, risk: 60, most: 20, last: 100, atLeast: 1, ask: "strong", votes: 1, runs: [[0, 4], [0, 4], [0, 4]] };
+export const HOUR_RELATE_BACK: HourRelate = { relations: ["set"], active: [0, 1, 2], ratio: "back", usual: true, full: true, risk: 60, most: 20, last: 100, atLeast: 1, ask: "strong", votes: 1, runs: [[0, 4], [0, 4], [0, 4]], judge: "count" };
 
 /** The longest run of losses (of the newest 20 results) a group may have and still be raised; undefined = any. The engine wants one [from, to] for every active. */
 export function relateRun(relate: HourRelate): number | undefined {
@@ -163,6 +170,13 @@ export function hourRelateMode(config: Record<string, unknown>): "off" | "set" |
   const raw = config.relate as HourRelate | null | undefined;
   if (typeof raw !== "object" || raw === null || raw.enabled === false) return "off";
   return Array.isArray(raw.relations) ? "overall" : "set";
+}
+
+/** Block counts of -Overall (server: BLOCK_COUNTS) and its steps: 3 = three blocks in a row at 1, 1 + ratio and 1 + 2 x ratio volumes. `levels` (earlier settings) is steps - 1. */
+export const HOUR_BLOCK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export function hourBlockSteps(overall: { steps?: unknown; levels?: unknown }): number {
+  const whole = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi;
+  return whole(overall.steps, 2, 12) ? overall.steps : whole(overall.levels, 1, 11) ? overall.levels + 1 : 3;
 }
 
 /** Block -Overall (every relation x block count a procedure of its own, Auto lets the ones that earn it raise) is on unless it was switched off. */
@@ -308,7 +322,7 @@ const FAR_PATHS: HourPath[] = [10, 20, 30, 50, 100].map((n) => flashPath([{ ...F
 const AGAIN_LANES: HourPath = [[{ n: 30, below: 1, by: "exit+side" }]];
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, dca: HOUR_DCA, bundle: 60, overall: { ...HOUR_LANES, risk: 4 }, axis: HOUR_AXIS,
+  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, dca: HOUR_DCA, bundle: 60, overall: HOUR_LANES_FAST, axis: HOUR_AXIS,
       block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 4, within: 1, room: 0.3 },
       relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1, once: true },
       lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS }, again: { plain: true, lanes: AGAIN_LANES, paths: [AGAIN_LANES] } } }
@@ -356,7 +370,8 @@ function hourPathOf(raw: unknown): HourPath | null {
 export const HOUR_RANGES = ["short", "medium", "long"] as const;
 export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
-  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break"] as const;
+  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
+  "bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier", "new-extreme", "kama"] as const;
 /** Sets that are judged only among themselves; a group may have paths of its own. */
 /** "6:4, 12:2, 100:1" (up to step : largest stop per TP) and back; what cannot be read is left out. */
 export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => `${x[0]}:${x[1]}`).join(", ");
@@ -370,6 +385,12 @@ export function hourRangesOf(raw: unknown, kind: string): string[] {
   const want = raw === true ? true : raw && typeof raw === "object" ? (raw as Record<string, unknown>)[kind] : undefined;
   return want === true ? [...HOUR_RANGES] : Array.isArray(want) ? HOUR_RANGES.filter((name) => want.includes(name)) : [];
 }
+
+/** How the short, medium and long configurations of a group stand to each other: one pool, types of their own that share the windows over a coin or a direction, or nothing shared. */
+export type HourRangeMode = "pooled" | "types" | "apart";
+export const hourRangeMode = (group: { ranges?: unknown; together?: unknown }): HourRangeMode => (!group.ranges ? "pooled" : group.together === true ? "types" : "apart");
+export const hourRangeModePatch = (mode: HourRangeMode, ranges?: unknown) => ({
+  ranges: mode === "pooled" ? undefined : ranges && typeof ranges === "object" ? ranges : { short: {}, medium: {}, long: {} }, together: mode === "types" ? true : undefined });
 
 export function hourRangeToggled(raw: unknown, kind: string, range: string): Record<string, string[]> {
   const now = Object.fromEntries(HOUR_KINDS.map((name) => [name, hourRangesOf(raw, name)]));
