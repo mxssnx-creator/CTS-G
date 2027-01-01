@@ -466,19 +466,22 @@ class _Tape:
             -1 if values and all(v < -NEG_EPS for v in values) else 0
         )
         self.decisions = None
-        # Stress is an extra admission test only. Report and learn original net.
-        self.stress = None
-        if owner.grid.stress_2bp:
-            cost = owner.grid.stress_cost
-            g, l = [0.], [0.]
-            for v in values:
-                g.append(g[-1] + max(v-cost, 0.))
-                l.append(l[-1] + max(cost-v, 0.))
-            self.stress = (np.asarray(g), np.asarray(l)) if np is not None else (g,l)
+        self.stress = self._stress_sums()
         self.numeric = None
         self.masks: dict[tuple[int, int, str], int] = {}
         self.learned_floors: dict[tuple[int, int, str, float], float] | None = None
         self._floor_by_hour: dict[tuple[int, int, str, float], float] = {}
+
+    def _stress_sums(self):
+        """Stress is an extra admission test only. Report and learn original net."""
+        if not self.owner.grid.stress_2bp:
+            return None
+        cost = self.owner.grid.stress_cost
+        g, l = [0.], [0.]
+        for v in self.values:
+            g.append(g[-1] + max(v-cost, 0.))
+            l.append(l[-1] + max(cost-v, 0.))
+        return (np.asarray(g), np.asarray(l)) if np is not None else (g, l)
 
     def grow(self) -> None:
         """Append the owner's new rows. Old mask bits stay valid; only the new rows are tested."""
@@ -501,6 +504,7 @@ class _Tape:
         )
         self.decisions = None
         self.numeric = None
+        self.stress = self._stress_sums()      # covers the new rows too: with the old sums the next read ran past their end
         if self.learned_floors is not None:
             self.learned_floors.clear()
         self._floor_by_hour.clear()
