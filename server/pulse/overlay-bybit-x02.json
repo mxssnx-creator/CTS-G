@@ -958,13 +958,167 @@
   "execAllSets": true,
   "hourSets": {
     "enabled": true,
-    "overall": {
-      "raise": [
-        "symbol+side+step"
+    "block": {
+      "auto": {
+        "relations": [
+          "overall",
+          "type",
+          "indication",
+          "symbol",
+          "step",
+          "set"
+        ],
+        "last": 50,
+        "atLeast": 1.0,
+        "ask": "weak",
+        "votes": 0
+      },
+      "sizes": [
+        0.5,
+        1,
+        1.5,
+        2,
+        3
       ],
-      "steps": 3,
-      "ratio": 0.5,
-      "volumes": true
+      "ratio": 2,
+      "active": {
+        "by": "indication",
+        "from": 2,
+        "step": 0.5,
+        "most": 2
+      },
+      "sides": [
+        "short"
+      ]
+    },
+    "confirm": {
+      "from": 0,
+      "to": 0.1,
+      "within": 3
+    },
+    "half": {
+      "at": [
+        0.5,
+        1,
+        2
+      ],
+      "part": 0.2,
+      "add": 0.1,
+      "addPart": 0.9
+    },
+    "dca": {
+      "sizes": [
+        0.25,
+        0.5
+      ],
+      "times": 0.5,
+      "auto": {
+        "relations": [
+          "type",
+          "symbol",
+          "set"
+        ],
+        "last": 50,
+        "atLeast": 1.0,
+        "ask": "strong",
+        "votes": 2
+      }
+    },
+    "relate": {
+      "relations": [
+        "set"
+      ],
+      "active": [
+        0,
+        1,
+        2
+      ],
+      "ratio": "back",
+      "usual": true,
+      "full": true,
+      "risk": 60,
+      "most": 20,
+      "last": 100,
+      "atLeast": 1.0,
+      "ask": "strong",
+      "votes": 1,
+      "runs": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "judge": "count"
+    },
+    "overall": {
+      "relations": [
+        "set",
+        "type",
+        "indication",
+        "symbol+side+step",
+        "overall"
+      ],
+      "counts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "raise": [
+        "set"
+      ],
+      "active": [
+        0,
+        1,
+        2
+      ],
+      "grow": "auto",
+      "steps": 6,
+      "full": true,
+      "risk": 60,
+      "volumes": true,
+      "last": 100,
+      "judge": "count"
+    },
+    "axis": {
+      "relations": [
+        "overall",
+        "type",
+        "indication",
+        "symbol",
+        "step",
+        "set"
+      ],
+      "raise": [],
+      "last": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "next": 3,
+      "pause": 3,
+      "ratio": 0.25,
+      "from": "exec",
+      "judge": 40,
+      "atLeast": 1.2,
+      "proof": 10
     },
     "auto": {
       "days": 30,
@@ -1475,44 +1629,7 @@
       "days": 10,
       "atLeast": 1.0
     },
-    "indications": {
-      "direction": [
-        "medium"
-      ],
-      "move": true,
-      "active": true,
-      "channel": true,
-      "rsi": true,
-      "turn": true,
-      "ema-cross": true,
-      "macd-cross": true,
-      "ema-trend": true,
-      "rsi-momentum": true,
-      "donchian": true,
-      "obv-trend": true,
-      "wick-reject": true,
-      "act-breakout": true,
-      "conf-breakout": true,
-      "trend-eff": true,
-      "supertrend": true,
-      "tema-cross": true,
-      "bb-walk": true,
-      "keltner": true,
-      "atr-thrust": true,
-      "clv-breakout": true,
-      "squeeze": true,
-      "cci-trend": true,
-      "range-break": true,
-      "ts-momentum": true,
-      "converging": true,
-      "ichimoku": true,
-      "adx-trend": true,
-      "vwap-trend": true,
-      "reg-trend": true,
-      "chandelier": true,
-      "new-extreme": true,
-      "kama": true
-    },
+    "indications": true,
     "signalsOff": [],
     "groups": {
       "signals": {
@@ -1718,7 +1835,7 @@
         },
         "pretest": null,
         "auto": false,
-        "plain": true
+        "plain": "adds"
       },
       "indications": {
         "pretest": {
@@ -2530,9 +2647,44 @@
       "tight": 0.5
     },
     "paperOnly": [
-      "hour-wick-reject-short",
+      "hour-bb-bounce-long",
+      "hour-bb-bounce-medium",
+      "hour-cci-reversal-long",
+      "hour-cci-reversal-medium",
+      "hour-cci-reversal-short",
+      "hour-direction48x1",
+      "hour-direction5x1",
+      "hour-direction96x1",
+      "hour-narrow-range-break-long",
+      "hour-narrow-range-break-medium",
+      "hour-narrow-range-break-short",
+      "hour-rsi-reversal-long",
+      "hour-rsi-reversal-medium",
+      "hour-rsi-reversal-short",
+      "hour-trend-reversal-confluence-long",
+      "hour-trend-reversal-confluence-medium",
+      "hour-trend-reversal-confluence-short",
+      "hour-trend-reversal-impulse-long",
+      "hour-trend-reversal-impulse-medium",
+      "hour-trend-reversal-impulse-short",
+      "hour-trend-reversal-psar-long",
+      "hour-trend-reversal-psar-medium",
+      "hour-trend-reversal-psar-short",
+      "hour-trend-reversal-pullback-long",
+      "hour-trend-reversal-pullback-medium",
+      "hour-trend-reversal-pullback-short",
+      "hour-trend-reversal-reclaim-long",
+      "hour-trend-reversal-reclaim-medium",
+      "hour-trend-reversal-reclaim-short",
+      "hour-trend-reversal-rsi-long",
+      "hour-trend-reversal-rsi-medium",
+      "hour-trend-reversal-rsi-short",
+      "hour-trend-reversal-structure-long",
+      "hour-trend-reversal-structure-medium",
+      "hour-trend-reversal-structure-short",
+      "hour-wick-reject-long",
       "hour-wick-reject-medium",
-      "hour-wick-reject-long"
+      "hour-wick-reject-short"
     ],
     "carry": true,
     "frames": [
@@ -2674,9 +2826,27 @@
             1
           ],
           "ratio": "stop",
-          "times": 3,
+          "times": 4,
           "within": 1,
           "room": 0.3
+        },
+        "dca": {
+          "sizes": [
+            0.25,
+            0.5
+          ],
+          "times": 0.5,
+          "auto": {
+            "relations": [
+              "type",
+              "symbol",
+              "set"
+            ],
+            "last": 50,
+            "atLeast": 1.0,
+            "ask": "strong",
+            "votes": 2
+          }
         },
         "relate": {
           "relations": [
@@ -2703,24 +2873,40 @@
         },
         "overall": {
           "relations": [
+            "set",
             "type",
             "indication",
+            "symbol+side+step",
             "overall"
           ],
-          "raise": [
-            "type"
-          ],
-          "steps": 3,
-          "ratio": 0.5,
-          "windows": [
+          "counts": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
             10,
-            20,
-            40,
-            80,
-            160
+            11,
+            12
           ],
-          "every": 12,
-          "volumes": true
+          "raise": [
+            "set"
+          ],
+          "active": [
+            0,
+            1,
+            2
+          ],
+          "grow": "auto",
+          "steps": 6,
+          "full": true,
+          "risk": 4,
+          "volumes": true,
+          "last": 100
         },
         "axis": {
           "relations": [
@@ -3101,12 +3287,41 @@
               "auto": true
             },
             "overall": {
-              "raise": [
-                "type"
+              "relations": [
+                "set",
+                "type",
+                "indication",
+                "symbol+side+step",
+                "overall"
               ],
-              "steps": 3,
-              "ratio": 1.0,
-              "last": 30
+              "counts": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "raise": [
+                "set"
+              ],
+              "active": [
+                0,
+                1,
+                2
+              ],
+              "grow": "auto",
+              "steps": 6,
+              "full": true,
+              "risk": 20,
+              "volumes": true,
+              "last": 100
             }
           },
           "steps": {
@@ -3148,46 +3363,6 @@
       {
         "tf": 5,
         "paper": true,
-        "stops": [
-          5,
-          8,
-          12
-        ],
-        "volumes": [
-          60,
-          120,
-          240
-        ],
-        "hold": 96,
-        "lanes": [
-          [
-            {
-              "n": 10,
-              "below": 1,
-              "by": "symbol"
-            }
-          ]
-        ],
-        "paths": [
-          [
-            [
-              {
-                "n": 10,
-                "atLeast": 1.5,
-                "by": "side"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "n": 200,
-                "below": 1,
-                "by": "all"
-              }
-            ]
-          ]
-        ],
         "block": {
           "auto": {
             "relations": [
@@ -3232,10 +3407,51 @@
           "ask": "weak",
           "votes": 3,
           "raise": false
-        }
+        },
+        "stops": [
+          5,
+          8,
+          12
+        ],
+        "volumes": [
+          60,
+          120,
+          240
+        ],
+        "hold": 96,
+        "lanes": [
+          [
+            {
+              "n": 10,
+              "below": 1,
+              "by": "symbol"
+            }
+          ]
+        ],
+        "paths": [
+          [
+            [
+              {
+                "n": 10,
+                "atLeast": 1.5,
+                "by": "side"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "n": 200,
+                "below": 1,
+                "by": "all"
+              }
+            ]
+          ]
+        ]
       },
       {
         "tf": 30,
+        "paper": true,
         "relate": {
           "relations": [
             "overall",
@@ -3564,50 +3780,11 @@
         ]
       }
     ],
-    "block": {
-      "auto": {
-        "relations": [
-          "overall",
-          "type",
-          "indication",
-          "symbol",
-          "step",
-          "set"
-        ],
-        "last": 50,
-        "atLeast": 1.0,
-        "ask": "weak",
-        "votes": 0
-      },
-      "sizes": [
-        1,
-        1.5,
-        2,
-        3
-      ],
-      "ratio": "stop"
-    },
-    "relate": {
-      "relations": [
-        "overall",
-        "type",
-        "indication",
-        "symbol",
-        "step",
-        "set"
-      ],
-      "active": [
-        0,
-        1,
-        2
-      ],
-      "ratio": "back",
-      "most": 1,
-      "last": 50,
-      "atLeast": 1.0,
-      "ask": "weak",
-      "votes": 3,
-      "raise": false
+    "majority": {
+      "against": 0.25,
+      "raise": 0.7,
+      "last": 1000,
+      "dca": true
     }
   }
 }

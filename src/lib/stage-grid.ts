@@ -115,12 +115,24 @@ export function hourBlockOn(config: HourSetsConfig): boolean {
 
 /** Whose orders a procedure of the Auto block sizes and of Relate -Overall follows. */
 export const HOUR_PARTIES = [["overall", "all orders"], ["type", "type"], ["indication", "indication"], ["symbol", "symbol"], ["step", "TP step and stop"], ["set", "each Set"]] as const;
-type HourJudge = { relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number; windows?: number[]; every?: number; weigh?: boolean };
-export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop"; times?: number; within?: number; room?: number };
-export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean; once?: boolean };
+type HourJudge = { judge?: "count"; relations?: string[]; last?: number; atLeast?: number; ask?: "weak" | "strong"; votes?: number; windows?: number[]; every?: number; weigh?: boolean; validated?: boolean };
+export type HourBlock = { enabled?: boolean; at?: number; volume?: number; auto?: HourJudge | boolean; sizes?: number[]; ratio?: number | "stop"; times?: number; within?: number; room?: number; active?: HourActive; sides?: ("long" | "short")[] };
+export type HourRelate = HourJudge & { enabled?: boolean; active?: number[]; ratio?: number | "back"; steps?: number; most?: number; raise?: boolean; runs?: [number, number][]; byStop?: boolean; once?: boolean; usual?: boolean; risk?: number; full?: boolean };
+/** Block -Overall as lanes: every block count (1 to 12) x Active of every relation and group counts its processed orders in blocks. A block that leaves the lane behind is a step, the next block opens with more, and the volume
+ * of the last step stays until the lane is net positive. `grow` "auto": what brings the open loss back with one more block of its usual orders; `risk`: an order and its raise lose at most so many percent at their stop. */
+export type HourLanes = { judge?: "count"; enabled?: boolean; relations?: string[]; counts?: number[]; raise?: string[]; active?: number[]; levels?: number; ratio?: number; grow?: number | "auto"; steps?: number; full?: boolean; most?: number; risk?: number; last?: number; windows?: number[]; every?: number; volumes?: boolean };
+/** What the open orders of a group say about the next one: against the side most of them are on it opens with a part of its volume, and Block -Overall, Relate and Axis raise only one that goes with them and whose coin and
+ * side hold as many of them as that share of the newest orders found. */
+export type HourMajority = { enabled?: boolean; against?: number; raise?: number; last?: number; dca?: boolean };
+export const HOUR_MAJORITY = { against: 0.25, raise: 0.7, last: 1000, dca: true };
+export const HOUR_LANE_RELATIONS = [["set", "each Set"], ["type", "type"], ["indication", "indication"], ["symbol+side+step", "symbol, side and step"], ["overall", "all orders"]] as const;
+export const HOUR_LANES: HourLanes = { relations: HOUR_LANE_RELATIONS.map((x) => x[0]), counts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], raise: ["set"], active: [0, 1, 2], steps: 6, grow: "auto", full: true, risk: 60, volumes: true, last: 100, judge: "count" };
+const { judge: _judge, ...HOUR_LANES_ALONE } = HOUR_LANES;
+/** The 10-second book: every lane by itself, and at most 4 % at the stop. */
+const HOUR_LANES_FAST: HourLanes = { ...HOUR_LANES_ALONE, risk: 4 };
 
-export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [1, 1.5, 2, 3], ratio: "stop" };
-export const HOUR_RELATE_BACK: HourRelate = { relations: HOUR_PARTIES.map((x) => x[0]), active: [0, 1, 2], ratio: "back", most: 1, last: 50, atLeast: 1, ask: "weak", votes: 3, once: true };
+export const HOUR_BLOCK_AUTO: HourBlock = { auto: { relations: HOUR_PARTIES.map((x) => x[0]), last: 50, atLeast: 1, ask: "weak", votes: 0 }, sizes: [0.5, 1, 1.5, 2, 3], ratio: 2 };
+export const HOUR_RELATE_BACK: HourRelate = { relations: ["set"], active: [0, 1, 2], ratio: "back", usual: true, full: true, risk: 60, most: 20, last: 100, atLeast: 1, ask: "strong", votes: 1, runs: [[0, 4], [0, 4], [0, 4]], judge: "count" };
 
 /** The longest run of losses (of the newest 20 results) a group may have and still be raised; undefined = any. The engine wants one [from, to] for every active. */
 export function relateRun(relate: HourRelate): number | undefined {
@@ -182,6 +194,23 @@ export const HOUR_AXIS: Required<Omit<HourAxis, "enabled">> = { relations: HOUR_
 export function hourAxisOn(config: Record<string, unknown>): boolean {
   const raw = config.axis as HourAxis | null | undefined;
   return typeof raw === "object" && raw !== null && raw.enabled !== false;
+}
+
+/** What is traded waits for a close in this band ahead of its signal (stop distances), at most `within` candles; a part of a trailing order leaves at each of a few fixed gains, one of its Block adds at another (docs/verification/steady-hours-20270101.md). */
+export type HourConfirm = { enabled?: boolean; from?: number; to?: number; within?: number; volume?: number };
+export type HourHalf = { enabled?: boolean; at?: number | number[]; part?: number; add?: number; addPart?: number };
+/** DCA at stage Real: only orders that passed every stage get one and teach it, per size and relation; never a wider stop. */
+export type HourDca = { enabled?: boolean; sizes?: number[]; times?: number; auto?: HourJudge };
+/** Block -Active: a size grows with every further candle of lost adds in a row in its relation, until one wins. */
+export type HourActive = { enabled?: boolean; by?: string; from?: number; step?: number; most?: number };
+export const HOUR_CONFIRM = { from: 0, to: 0.1, within: 3, volume: 1 };
+export const HOUR_HALF = { at: [0.5, 1, 2], part: 0.2, add: 0.1, addPart: 0.9 };
+export const HOUR_DCA: HourDca & { sizes: number[]; times: number; auto: HourJudge } = { sizes: [0.25, 0.5], times: 0.5, auto: { relations: ["type", "symbol", "set"], last: 50, atLeast: 1, ask: "strong", votes: 2 } };
+export const HOUR_ACTIVE = { by: "indication", from: 2, step: 0.5, most: 2 };
+
+/** Such a part is on when it is there and not switched off, as the engine reads it. */
+export function hourPartOn(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw) && (raw as { enabled?: unknown }).enabled !== false;
 }
 
 /** The pre-test: an indication and direction whose paper orders of the last `days` days are under `atLeast` opens nothing that day. days 0 = off; unreadable = off, as the engine reads it. */
@@ -293,8 +322,8 @@ const FAR_PATHS: HourPath[] = [10, 20, 30, 50, 100].map((n) => flashPath([{ ...F
 const AGAIN_LANES: HourPath = [[{ n: 30, below: 1, by: "exit+side" }]];
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], raise: ["type"], steps: 3, ratio: 0.5, ...HOUR_WINDOWS, volumes: true }, axis: HOUR_AXIS,
-      block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 3, within: 1, room: 0.3 },
+  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, dca: HOUR_DCA, bundle: 60, overall: HOUR_LANES_FAST, axis: HOUR_AXIS,
+      block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 4, within: 1, room: 0.3 },
       relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1, once: true },
       lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS }, again: { plain: true, lanes: AGAIN_LANES, paths: [AGAIN_LANES] } } }
   : { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] });
@@ -401,9 +430,11 @@ export type HourSetsReport = {
   /** Auto lanes per group and direction: the windows chosen for today. */
   auto?: Record<string, string[]>;
   relate?: { orders: number; raised: number; pfPlain: number; pf: number; netPlain: number; net: number; sets: number; raisingNow: number; raises?: boolean; back?: { relation: string; active: number; groups: number; raised: number; pf: number; works: number }[] };
-  overall?: { relation: string; count: number; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean; windows?: Record<string, number> }[];
+  overall?: { relation: string; count: number; active?: number; steps?: Record<string, number>; groups: number; raised: number; working: number; orders: number; pf: number; raises: boolean; windows?: Record<string, number> }[];
   axis?: { orders: number; pf: number; net: number; ratio: number; next: number; pause: number; from: string; lanes: { relation: string; last: number; raises: boolean; groups: number; open: number; held: number; orders: number; pf: number }[] };
-  block?: { at?: number; volume?: number; adds: number; pf: number; with: number; sizes?: { at: number; ratio: number; followed: number; pfPaper: number; adds: number; volume: number; pf: number; works: Record<string, [number, number]> ; windows?: Record<string, number>}[] };
+  block?: { at?: number; volume?: number; adds: number; pf: number; with: number; sizes?: { at: number; ratio: number; followed: number; pfPaper: number; adds: number; volume: number; pf: number; works: Record<string, [number, number]> ; windows?: Record<string, number>}[]; active?: { by: string; from: number; adds: number; pf: number } };
+  dca?: { sizes: { at: number; ratio: number; followed: number; pfPaper: number; adds: number; volume: number; pf: number; works: Record<string, [number, number]> }[] };
+  confirm?: { signals: number; opened: number; closed: number; pf: number };
   stages?: { stage: string; sets: number; orders: number; pf: number; passing?: number; lanes?: string[] }[];
 };
 

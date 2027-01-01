@@ -1797,6 +1797,27 @@ class Pulse:
             q = floor
         return q
 
+    def part_qty(self, c: Contract, px: float, one: float, cap: float, set_id: str) -> Optional[float]:
+        """The quantity of one part of an order that leaves in parts (hour_live.portions): the whole is rounded once and shared out, so the parts are never more than their order. `one` and `cap` belong to one volume.
+        None = this order has no parts; 0 = too small for the venue by itself, another part has it."""
+        kept = self.__dict__.setdefault("_portions", {})
+        got = kept.get((c.symbol, set_id))
+        if got is None:
+            family = self.hours.family(c.symbol, set_id)
+            if len(family) < 2:
+                return None
+            whole = math.fsum(v for _, v in family)
+            qty = self.cap_order_qty(c, px, one * whole, min(cap * whole, self.avail_notional(c)))
+            lots = hour_live.portions([v for _, v in family], int(round(qty / c.step)), int(round(self.min_order_qty(c, px) / c.step)))
+            if len(kept) > 4000:
+                kept.clear()
+            for (name, _), n in zip(family, lots):
+                kept[c.symbol, name] = self.round_qty(c, n * c.step)
+                if qty > 0 and not n:
+                    self.hours.take(c.symbol, name)
+            got = kept[c.symbol, set_id]
+        return got
+
     def size_qty(self, c: Contract, px: float) -> float:
         """Size from remaining available first. Skip if the exchange min lot needs more margin than we have."""
         if px <= 0:
@@ -4686,12 +4707,16 @@ class Pulse:
                         qty = q3
                         notional = qty * px
                         margin = notional / max(1, lev)
-            if abs(vm - 1.0) > 1e-9:
+            if abs(vm - 1.0) > 1e-9 or exec_set and hour_live.is_hour(exec_set) and self.hours.frame(exec_set).book.half:
                 orders = exec_axis_vol if exec_set else 1.0          # every open lane is an order of its own: the ceilings of one order hold for each, the margin for all
                 cap_n = min(float(getattr(self, "size_max", 25.0) or 25.0) * orders, self.max_book_notional() * orders, self.avail_notional(c))
                 if strict_budget is not None:
                     cap_n = min(cap_n, strict_budget * orders)
-                q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
+                q2 = self.part_qty(c, px, qty * vm / max(exec_axis_vol, 1e-9), cap_n / max(exec_axis_vol, 1e-9), exec_set) if exec_set and hour_live.is_hour(exec_set) else None
+                if q2 is None:
+                    q2 = self.cap_order_qty(c, px, qty * vm, cap_n)
+                elif q2 <= 0 and (sym, exec_set) in self.hours.frame(exec_set).taken:
+                    return self.no_entry(sym, direction, exec_set, "too small alone, opened with its next part")
                 if q2 <= 0:
                     return self.no_entry(sym, direction, exec_set, "under the venue minimum")
                 qty = q2
@@ -4736,7 +4761,7 @@ class Pulse:
                 except Exception:
                     r_ask, rounds_why = 1.0, []
                 if core_ok and isinstance(r_ask, (int, float)) and not isinstance(r_ask, bool) and math.isfinite(r_ask) and r_ask > 1.0 + 1e-9:
-                    r_ask = min(float(r_ask), max(1.0, VOLUME_MULT_MAX / max(vm * rel_mult, 1e-9)))
+                    r_ask = min(float(r_ask), max(1.0, max(VOLUME_MULT_MAX, rb_.cfg.max_mult) / max(vm * rel_mult, 1e-9)))      # its own ceiling (maxMult) when that is the higher one
                     n_ = self.__dict__.setdefault("exec_n", {})
                     n_["roundsAsked"] = int(n_.get("roundsAsked", 0)) + 1
                     cap_r = min(float(getattr(self, "size_max", 25.0) or 25.0), self.max_book_notional(), self.avail_notional(c))

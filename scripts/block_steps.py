@@ -36,17 +36,13 @@ def overall(hb, rows: list, base: dict, config: dict) -> tuple[list, dict]:
     book = hb.HourBook({**base, "groups": groups, "overall": config})
     made, raised, at = [0.0] * len(rows), 0, {}
     entry, exits = sorted(range(len(rows)), key=lambda k: rows[k][0]), sorted(range(len(rows)), key=lambda k: rows[k][1])
-    p, rule = 0, None
+    p = 0
     for k in entry:
         while p < len(exits) and rows[exits[p]][1] < rows[k][0]:
             j = exits[p]
             p += 1
             i = book.by_id[rows[j][3]]
-            rule = book.overall[book.part[i]]
-            for level, got in zip(at.pop(j), book._procedures(i, rows[j][2])):
-                if level:
-                    got.note(rows[j][4] * level, rule[6])
-                got.round.push(rows[j][4] * (1 + level * rule[3]) if rule[11] else rows[j][4])
+            book._learn(i, rows[j][2], at.pop(j), rows[j][4], int(rows[j][1]))
         at[k], made[k] = book._raise(book.by_id[rows[k][3]], rows[k][2])
         raised += made[k] > 0
     return made, {"raised": raised, "lanes": sum(len(x) if isinstance(x, tuple) else 1 for x in book._blocks.values()), "mostVolume": round(1 + max(made, default=0.0), 2)}
