@@ -1924,6 +1924,31 @@ def simulator_applies_the_group_gate_as_the_engine_does():
 
 
 
+def _grown_stress_histories_equal_fresh_ones():
+    """A kept history that grows by new orders while the stress test is on answers as one built from every order: its stress sums have to grow too
+    (before 2027-01-01 the next query read past their end). Short and long tapes, so the plain and the numpy reading are both used."""
+    import random
+    import stage_grid as g
+    grid = g.StageGrid.from_settings({"enabled": True, "stress2bp": True, "base": {"long": [10], "short": [4]}, "main": {"short": [4]}, "real": {"short": [4]}, "exec": {"short": [4]}})
+    differ, ready = 0, False
+    for seed in range(6):
+        rng, t, rows = random.Random(seed), 0.0, []
+        for _ in range(160):
+            t += 60.0 * rng.randint(1, 9)
+            rows.append((t, t - 60.0 * rng.randint(1, 60), .004 if rng.random() < .8 else -.005))
+        make = lambda k: g.StageHistory(grid, *zip(*rows[:k]), 36 * 3600.0, lambda _: 1.1)
+        size = 30 if seed % 2 else 110
+        kept = make(size)
+        kept.evaluate(rows[size - 1][0] + 1)
+        while size < len(rows):
+            size = min(len(rows), size + rng.randint(1, 12))
+            kept.extend(*zip(*rows[:size]))
+            a, b = kept.evaluate(rows[size - 1][0] + 1), make(size).evaluate(rows[size - 1][0] + 1)
+            differ += a != b
+            ready = ready or b.ready
+    return differ, ready
+
+
 def reused_stage_histories_answer_as_fresh_ones():
     """Performance 2026-12-18: the simulator keeps a Set's StageHistory between query minutes (reused while the Set's closed slice is the same) and keeps
     up to CTSG_SIM_CHILD_CACHE child tapes per history. Walking every Set minute by minute with the kept histories and a large child cache must give the
@@ -1984,7 +2009,9 @@ def reused_stage_histories_answer_as_fresh_ones():
         bad_close = list(close[:8]); bad_close[1] += 1.0
         refused = not history.extend(bad_close, entry[:8], [v - kept.cf for v in gross[:8]])
         ok = ok and same and refused
-    return ok, f"{n} (Set, minute) queries over {len(minutes)} minutes, {queried} with stage counts, kept histories {reused}, differing {differ}"
+    stressed = _grown_stress_histories_equal_fresh_ones()
+    ok = ok and stressed == (0, True)
+    return ok, f"grown stress histories differing {stressed[0]}, some ready {stressed[1]}; {n} (Set, minute) queries over {len(minutes)} minutes, {queried} with stage counts, kept histories {reused}, differing {differ}"
 
 
 CHECKS = [

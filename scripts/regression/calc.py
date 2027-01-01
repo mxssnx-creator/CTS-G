@@ -203,9 +203,9 @@ def gate_default_is_one_constant():
 def set_floors_follow_the_configured_cost():
     """A Set's TP is its step (k x 0.1 %) plus PositionCost once; its stop is the ratio x the step plus the cost once, never under PositionCost + one step (owner 2026-12-28)."""
     ok_all, detail = True, []
-    for cost in (0.04, 0.3):
+    for cost, step, ratio in ((0.04, 2, 2.0), (0.3, 2, 2.0), (0.04, 1, 0.5), (0.3, 1, 0.5)):      # a stop by its ratio, and one the minimum lifts
         b = SetBook()
-        b.load(overlay(positionCostPct=cost, setMinStep=2, setStepMax=2, setSlRatios=[0.5], trailVariants=["0.3:0.1"],
+        b.load(overlay(positionCostPct=cost, setMinStep=step, setStepMax=step, setSlRatios=[ratio], trailVariants=["0.3:0.1"],
                        stratIndications=False))
         st = next(s for s in b.by_idx if s.kind == "base")
         lane = SetLane(st, "X")
@@ -215,11 +215,11 @@ def set_floors_follow_the_configured_cost():
         lane.scan(0, 2, bars, [1, 0], [0.9, 0.0], True, cfg, [0])
         o = lane.open
         c = cost / 100.0
-        tp_frac = c + 0.002                              # step 2 = 0.2 % earned after the cost
-        sl_frac = c + max(.001, 0.002 * 0.5)                # ratio 0.5 x the step, never under one step, plus the cost
+        tp_frac = c + step * 0.001                       # the step is earned after the cost
+        sl_frac = c + max(.001, step * 0.001 * ratio)       # ratio x the step, never under one step, plus the cost
         ok = (o is not None and abs(o["tp"] - 100.0 * (1 + tp_frac)) < 1e-9 and abs(o["sl"] - 100.0 * (1 - sl_frac)) < 1e-9)
         ok_all = ok_all and ok
-        detail.append(f"cost={cost}: sl={o['sl']:.5f} tp={o['tp']:.5f}" if o else f"cost={cost}: no entry")
+        detail.append(f"cost={cost} step={step} ratio={ratio}: sl={o['sl']:.5f} tp={o['tp']:.5f}" if o else f"cost={cost}: no entry")
     return ok_all, "; ".join(detail)
 
 
