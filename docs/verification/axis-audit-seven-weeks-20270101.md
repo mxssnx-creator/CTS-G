@@ -30,7 +30,7 @@ Before = commit `1a12daa2`, after = what ships. 13 November to 31 December 2026,
 | 1 min | newest | 1,078 | 1.20 | 50 % of 74 | 13 of 21 | 518 |
 | 10 s | newest | 2,224 -> 2,556 | 0.23 -> 0.15 | 1 of 2 | 0 of 1 | |
 
-10-second book, 24 months, 188 coins, December 2026 complete: PF 5.81 (4.27 / 6.84) -> **5.96 (4.66 / 6.74)**, orders 98,627 -> 152,712, net 4,851 -> 8,125, positive hours 54 -> 53 of 74, positive days 25 -> 24 of 41. Live estimate 10.05. The gain is the thinner stops 0.35 and 0.45 %: more orders, one hour and one day less positive.
+10-second book, 24 months, 188 coins, December 2026 complete: PF 5.81 (4.27 / 6.84) -> **5.96 (4.66 / 6.74)**, orders 98,627 -> 152,712, net 4,851 -> 8,125, positive hours 54 -> 53 of 74, positive days 25 -> 24 of 41. Live estimate PF 10.05 (7.03 / 11.97), 70.4 % of 71 hours. The gain is the thinner stops 0.35 and 0.45 %: more orders, one hour and one day less positive.
 
 **Correction of older figures.** An earlier seven-week run of this day is not valid: my candle files had holes (the venue gives at most 1,000 rows, 1,400 were asked for). The engine's own loader asks for 1,000. And December 2026 is in the recording now, with the fall of 4 December.
 
@@ -55,7 +55,7 @@ The first version (step and Set, no proof) read 1.07 and 1.06 on the 30-minute b
 
 ## 4. Audit
 
-`scripts/flash_audit.py` is a second 10-second book written without the engine's code: windows, Block votes and volumes, Relate, -Overall, Axis, exits. Against the engine: December 41,739 orders and January / February 2025 129,410 orders with no difference, and no difference in any figure of `report()`. Over 24 months 779,943 orders agreed in orders, volumes, exits, results and Block, and 66 raises differed. That led to the third defect below; after the fix AUDIT24.
+`scripts/flash_audit.py` is a second 10-second book written without the engine's code: windows, Block votes and volumes, Relate, -Overall, Axis, exits. Against the engine: December 41,739 orders and January / February 2025 129,410 orders with no difference, and no difference in any figure of `report()`. Over 24 months 779,943 orders agreed in orders, volumes, exits, results and Block, and 66 raises differed. That led to the third defect below; after the fix there is no difference in any of them, net 812,472.96 in both.
 
 Defects found and fixed:
 - **Relate asked for one loss many times.** Fifty orders of one candle each asked for the whole open loss. `"once": true`: what running orders ask for is not asked again, the orders of one candle share the rest, a closed order or a coin that leaves gives its part back.

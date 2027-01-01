@@ -56,7 +56,7 @@ if(S.kind=="table"){el.className="scroll";el.innerHTML=`<table><tr>${S.head.map(
 def page(data):
     nav = "".join(f'<a href="#h{i}">{html.escape(s["h"])}</a>' for i, s in enumerate(data["sections"]) if s.get("h"))
     body = "".join(f'<section id="h{i}">' + (f'<h2>{html.escape(s["h"])}</h2>' if s.get("h") else "") + (f'<p>{html.escape(s["p"])}</p>' if s.get("p") else "") + f'<div id="s{i}"></div></section>' for i, s in enumerate(data["sections"]))
-    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(data["title"])}</title><style>{CSS}</style></head><body><main><h1>{html.escape(data["title"])}</h1><p>{html.escape(data["sub"])}</p>'
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(data["title"])}</title>{f'<meta name="claude:search" content="{html.escape(data["about"])}">' if data.get("about") else ""}<style>{CSS}</style></head><body><main><h1>{html.escape(data["title"])}</h1><p>{html.escape(data["sub"])}</p>'
             f'<nav>{nav}</nav>{body}</main><div id="tip"></div><script>const D={json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<" + chr(92) + "/")};\n{JS}</script></body></html>')
 
 
