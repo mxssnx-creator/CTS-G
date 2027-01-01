@@ -2,7 +2,16 @@
 
 ## Standing owner rules (newest first)
 
-- **2026-12-31 (newest, late night), owner: "Bundle positions first", "Block .. each block count independent and auto eval over high N samples", "-Overall should work much better", "Make all TP steps work and every hour turn positive", "check other cts projects".**
+- **2027-01-01 (newest), owner: "make all TP steps fully work .. optimize trailings, more thin .. avoid high SL distances .. lowest TP steps to dominate", "indications which perform on crashes .. breakouts, fast reactions", "low latency .. active orders, closings", "adjust auto calcs, pauses, samples, max hold times, auto PF".**
+  Record: section 0000 of `docs/verification/ten-second-flash-relate-block-20261231.md`. Demo overlays only, nothing was started. It replaces the 10-second settings of the entries below.
+  24 months PF 4.82 -> **5.86 (4.02 / 7.21)**, live estimate 5.05 -> 9.64 (the 4.97 and 5.53 below were read on a recording with orders held too long), positions 78,614 -> 106,596, positive hours 68 % of 104 -> 75 % of 72, positive days 58 % of 36 -> 65 % of 40, every TP step 0.10 - 4.0 % over 2 in both years.
+  In-sample; 40 days in two years have orders, **none since 2026-10-30**, three days bring 60 % of the net.
+  **`flash.run`**: steps up to TP 1.0 % do not close at the target, their stop follows half the target behind (at least 0.15 %). **`flash.lock`** for the larger ones. Stops 0.30 / 0.40 / 0.50 trade, 0.75 / 1.00 on paper. **`byTarget` 1**: every step the same money at its target.
+  **`flash.again`** (second turn after a new low) is bought after WEAK results of its own step and stop, after strong ones it loses. **`flash.rush`** (short in a crash, long in a surge) is judged on paper: three days carry it, it does not even out the losing days.
+  **Not again:** breakouts on 10-second candles (62 rules, 5.9 million entries, nine exits: under 1 in both years together); finer tuning of samples, pause, next, hold (22 variants, a plateau).
+  **Live:** closes of one pass go together, five a request, smallest targets first (60 positions flat in 4 s, before 75); all stops move before an old one is cancelled (7 s, before 34). Do not go back to one after the other. A candle that closes behind the stop it made ends the order at that close in the replay too.
+  `hour_live_sim.py --tf=-10` keeps to the venue's request budget and ten seconds a candle now. **The recording lacks 1 - 11 December 2026** (Gate's archive keeps twenty days of a running month).
+- **2026-12-31 (late night), owner: "Bundle positions first", "Block .. each block count independent and auto eval over high N samples", "-Overall should work much better", "Make all TP steps work and every hour turn positive", "check other cts projects".**
   Record: section 000 of `docs/verification/ten-second-flash-relate-block-20261231.md`. Demo overlays only, nothing was started. It replaces the Block, -Overall and TP settings of the entry below.
   24 months PF 2.65 -> **4.97 (4.89 / 5.02)**, positive hours 57 % of 194 -> 68 % of 103, every TP step 0.10 - 4.0 % over 1 in both years. **Live estimate 1.27 -> 5.53** (the client sends about 75 positions in 20 seconds; the 1.86 below was too good). In-sample; 78 candles on 38 days, ten of them bring 94 % of the net.
   **`bundle` 60** (live only): more positions on one candle open as fewer at the same loss. **`flash.together`**: at least 4 coins turn on the candle. **Block adds** on the first candle only (`within` 1, `room` 0.3, `times` 3): later ones lose in both years.

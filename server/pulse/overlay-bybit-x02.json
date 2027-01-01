@@ -3950,15 +3950,43 @@
               40
             ],
             "stops": [
+              0.3,
               0.4,
               0.5,
               0.75,
               1
+            ],
+            "tradeStops": [
+              0.3,
+              0.4,
+              0.5
             ]
           },
           "together": {
             "steps": 50,
             "coins": 4
+          },
+          "run": {
+            "steps": 10,
+            "give": 0.15,
+            "ratio": 0.5
+          },
+          "lock": {
+            "above": 10,
+            "from": 0.8,
+            "at": 0.5
+          },
+          "again": {
+            "stops": [
+              0.3,
+              0.4,
+              0.5
+            ],
+            "coins": 1
+          },
+          "rush": {
+            "trade": [],
+            "coins": 1
           }
         },
         "slMaxByStep": [
@@ -4032,7 +4060,7 @@
           ],
           [
             {
-              "n": 200,
+              "n": 400,
               "atLeast": 1.0,
               "by": "side",
               "after": true
@@ -4067,7 +4095,7 @@
               [
                 {
                   "n": 30,
-                  "atLeast": 0.8,
+                  "atLeast": 1.0,
                   "by": "exit+side"
                 }
               ],
@@ -4076,7 +4104,8 @@
                   "n": 10,
                   "atLeast": 1.0,
                   "by": "exit+side",
-                  "after": true
+                  "after": true,
+                  "next": 10
                 }
               ]
             ],
@@ -4085,7 +4114,7 @@
                 [
                   {
                     "n": 30,
-                    "atLeast": 0.8,
+                    "atLeast": 1.0,
                     "by": "exit+side"
                   }
                 ],
@@ -4094,7 +4123,8 @@
                     "n": 10,
                     "atLeast": 1.0,
                     "by": "exit+side",
-                    "after": true
+                    "after": true,
+                    "next": 10
                   }
                 ]
               ],
@@ -4102,7 +4132,7 @@
                 [
                   {
                     "n": 30,
-                    "atLeast": 0.8,
+                    "atLeast": 1.0,
                     "by": "exit+side"
                   }
                 ],
@@ -4111,7 +4141,8 @@
                     "n": 20,
                     "atLeast": 1.0,
                     "by": "exit+side",
-                    "after": true
+                    "after": true,
+                    "next": 10
                   }
                 ]
               ],
@@ -4119,7 +4150,7 @@
                 [
                   {
                     "n": 30,
-                    "atLeast": 0.8,
+                    "atLeast": 1.0,
                     "by": "exit+side"
                   }
                 ],
@@ -4128,7 +4159,8 @@
                     "n": 30,
                     "atLeast": 1.0,
                     "by": "exit+side",
-                    "after": true
+                    "after": true,
+                    "next": 10
                   }
                 ]
               ],
@@ -4136,7 +4168,7 @@
                 [
                   {
                     "n": 30,
-                    "atLeast": 0.8,
+                    "atLeast": 1.0,
                     "by": "exit+side"
                   }
                 ],
@@ -4145,14 +4177,56 @@
                     "n": 50,
                     "atLeast": 1.0,
                     "by": "exit+side",
-                    "after": true
+                    "after": true,
+                    "next": 10
+                  }
+                ]
+              ],
+              [
+                [
+                  {
+                    "n": 30,
+                    "atLeast": 1.0,
+                    "by": "exit+side"
+                  }
+                ],
+                [
+                  {
+                    "n": 100,
+                    "atLeast": 1.0,
+                    "by": "exit+side",
+                    "after": true,
+                    "next": 10
+                  }
+                ]
+              ]
+            ]
+          },
+          "again": {
+            "plain": true,
+            "lanes": [
+              [
+                {
+                  "n": 30,
+                  "below": 1.0,
+                  "by": "exit+side"
+                }
+              ]
+            ],
+            "paths": [
+              [
+                [
+                  {
+                    "n": 30,
+                    "below": 1.0,
+                    "by": "exit+side"
                   }
                 ]
               ]
             ]
           }
         },
-        "byTarget": 0.5,
+        "byTarget": 1,
         "bundle": 60
       },
       {

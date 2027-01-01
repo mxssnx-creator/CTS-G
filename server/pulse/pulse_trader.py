@@ -196,6 +196,7 @@ MAX_HOLD_S = 21600
 SCRATCH_S = 600
 SCRATCH_MIN = 0.0016
 SCAN_S = 0.25
+STEP_TRAIL = 0.0005              # how far the stop of a ten-second position must move before the venue's order follows: a trail moves every ten seconds on a hundred positions, and one move costs a fifth of a request and a cancel
 TRAIL_CONTROL_INTERVAL_S = 0.5  # at most two stop replacements/s in this runtime
 
 
@@ -2984,7 +2985,9 @@ class Pulse:
         r = self.api.delete("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": order_id})
         if self.ok(r):
             self._oo_cache.pop(symbol, None)
-            self._oo_cache.pop("*", None)
+            held = self._oo_cache.get("*")
+            if held:                                      # the list without it is the newest one: asking again for every cancel cost as many requests as the cancels
+                self._oo_cache["*"] = (held[0], [o for o in held[1] if str(o.get("orderId") or o.get("orderID") or "") != str(order_id)])
             return True
         self.last_error = f"cancel {symbol} {r.get('msg')}"[:200]
         return False
@@ -2997,9 +3000,17 @@ class Pulse:
         that established the entire symbol is flat.
         """
         keep = keep or set()
-        self._oo_cache.pop("*", None)   # controls placed in the last seconds must be visible to this sweep
-        self._oo_cache.pop(symbol, None)
-        for o in self.list_orders(symbol):
+        together = part is not None and bool(self.__dict__.get("_closing_together"))      # never while entries open: a stop placed a moment ago must be seen
+        if not together:
+            self._oo_cache.pop("*", None)   # controls placed in the last seconds must be visible to this sweep
+            self._oo_cache.pop(symbol, None)
+        elif time.time() - self.__dict__.get("_swept", 0.0) > 2.0:      # closes of one pass: one list of the whole account for all of them
+            self._swept = time.time()
+            self._oo_cache.pop("*", None)
+        several: Dict[str, str] = {}
+        for o in self.list_orders(None if together else symbol):
+            if together and str(o.get("symbol") or "") != symbol:
+                continue
             if not self.order_is_ours(o):
                 continue
             if side and str(o.get("positionSide") or "").upper() != side.upper():
@@ -3010,7 +3021,38 @@ class Pulse:
             typ = str(o.get("type") or "")
             if typ in SL_TYPES | TP_TYPES or o.get("stopPrice"):
                 if oid and oid not in keep:
-                    self.cancel_order(symbol, oid, self.order_cid(o))
+                    if together and hasattr(self.api, "batch_cancel") and self._oid_in_book(oid, symbol):
+                        several[oid] = self.order_cid(o)
+                    else:
+                        self.cancel_order(symbol, oid, self.order_cid(o))
+        ids = list(several)
+        if ids and not any(p is not part for p in self.parts(symbol, side or part.side)):      # nothing else is open there: they can close nothing and go between the next passes
+            self.__dict__.setdefault("_leftover", {}).setdefault(symbol, {}).update(several)
+            return
+        for k in range(0, len(ids), 10):                  # its stop and its target in one request
+            gone = self.api.batch_cancel(symbol, ids[k:k + 10])
+            for oid in ids[k:k + 10]:
+                if oid not in gone:
+                    self.cancel_order(symbol, oid, several[oid])
+
+    def sweep_leftovers(self, symbol: str = "") -> int:
+        """The stops and targets positions closed together left at the venue: one symbol a pass, all at once for a symbol that is about to open again. Their ids were in the book of the position that closed: nobody else's are
+        ever named."""
+        left = self.__dict__.get("_leftover") or {}
+        symbol = symbol or next(iter(left), "")
+        ids = left.pop(symbol, None)
+        if not ids:
+            return 0
+        rows, gone = list(ids), set()
+        for k in range(0, len(rows), 10):
+            gone |= self.api.batch_cancel(symbol, rows[k:k + 10])
+        for oid in rows:
+            if oid not in gone:
+                answer = self.api.delete("/openApi/swap/v2/trade/order", {"symbol": symbol, "orderId": oid})
+                if isinstance(answer, dict) and (answer.get("error") or answer.get("cooled") or answer.get("code") == -1):      # not certain: again on a later pass; any other refusal says the order is gone
+                    left.setdefault(symbol, {})[oid] = ids[oid]
+        self._oo_cache.pop("*", None)
+        return len(rows)
 
     def opt_fracs(self, pos: Optional[Position] = None) -> Tuple[float, float, float, float]:
         """(sl, tp, sl_lo, sl_hi) fractions clamped to optimal security ranges. A Set fill keeps its grid SL and TP."""
@@ -3510,12 +3552,12 @@ class Pulse:
         if real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", "")) or "tp" in pos.control_pending:
             return True
         got = hour_live.parse(pos.set_id)
-        return got is None or got.target > 0
+        return got is None or got.closes
 
     def release_target(self, pos: Position) -> bool:
         """Cancels the target order an earlier version placed for a trailing hour position (its own order, by its number, only while its stop works): one place under the account's limit."""
         got, oid = hour_live.parse(pos.set_id), real_oid(pos.tp_oid) or real_oid(getattr(pos, "sec_tp_oid", ""))
-        if got is None or got.target > 0 or not oid or pos.control_pending or pos.close_pending or not real_oid(pos.sl_oid) or not pos.controls_ok:
+        if got is None or got.closes or not oid or pos.control_pending or pos.close_pending or not real_oid(pos.sl_oid) or not pos.controls_ok:
             return False
         if time.time() < self.ctrl_skip.get(f"target:{oid}", 0):
             return False
@@ -4472,6 +4514,8 @@ class Pulse:
         if any(v.get("receipt", {}).get("identity", {}).get("symbol") == sym
                for v in getattr(getattr(self, "relate", None), "pending", {}).values()):
             return self.no_entry(sym, direction, exec_set, "order unconfirmed")   # reconcile an uncertain Relate order before another admission
+        if sym in (self.__dict__.get("_leftover") or ()):
+            self.sweep_leftovers(sym)                     # an old stop must not meet a new position
         if self.entry_slot_rests(sym, side, time.time(), exec_set):
             return self.no_entry(sym, direction, exec_set, "slot rests")
         if self.ignore_syms.get(sym, 0) > time.time():
@@ -4520,7 +4564,7 @@ class Pulse:
                     now = self.hours.stop(sym, exec_set, px) if chosen is not None and hour_live.is_add(exec_set) else None
                     if now and direction * (px - now[1]) > 0:
                         chosen.price_sl_pct = direction * (1 - now[1] / px) * 100       # a Block add opens with the stop of the orders it follows
-                    goal = self.hours.goal(sym, exec_set) if now and hour_live.parse(exec_set).target else None
+                    goal = self.hours.goal(sym, exec_set) if now and hour_live.parse(exec_set).closes else None
                     if goal:                                                                 # and with their target: its own would lie farther out, and a short spike through theirs would pass it by
                         if direction * (goal - px) <= 0:
                             return self.no_entry(sym, direction, exec_set, "its target is reached")
@@ -5489,6 +5533,11 @@ class Pulse:
     def close_pos(self, pos: Position, px: float, reason: str, exchange: bool = True) -> None:
         if not self.is_open(pos):
             return  # an already-settled parent cannot close a later position
+        later = self.__dict__.get("_closes")
+        if later is not None and exchange and not pos.close_pending and not pos.close_filled_qty and hour_live.is_hour(pos.set_id):
+            if not any(row[0] is pos for row in later):
+                later.append((pos, px, reason))           # manage() closes those of this pass together
+            return
         quality_issue = any(k in str(reason or "").lower() for k in ("oversized", "ctrl-no-position", "no-ctrl", "bad-fill"))
         if "no-ctrl" in str(reason or "").lower() and time.time() < self.ctrl_skip.get("__entry_cap__", 0):
             quality_issue = False       # the account's limit refused the stop, not this symbol: it keeps trading
@@ -5710,7 +5759,7 @@ class Pulse:
         the wait is the Set lane's own cooldown (setCooldownBars, as replayed), never a backoff from other closes. After an
         Exit-lane close a win resets it to COOLDOWN_S and each loss in a row on the symbol multiplies it by four (9 s, 36 s,
         2.4 min, 9.6 min, capped at 30 min)."""
-        if str(reason) == "sl" and float(hold_s) < 30.0:
+        if str(reason) == "sl" and float(hold_s) < 30.0 and not hour_live.ten_seconds(set_id):      # a ten-second order that leaves after two candles does what its replay does: no ban, or the second turn of the coin would never open
             self.ignore_syms[sym] = max(self.ignore_syms.get(sym, 0.0), time.time() + SYM_BAN_S)
             log(f"SYMBOL BAN {sym} {int(SYM_BAN_S / 60)} min: stopped out after {hold_s:.0f}s")
         net = net_pnl_pct if net_pnl_pct is not None else float(pnl_pct) - cost_as_frac(self.position_cost_pct)
@@ -5868,6 +5917,7 @@ class Pulse:
         size = int(getattr(self.api, "TRAIL_BATCH", 0) or 0) if self.quantity_controls_only() else 0
         now = time.time()
         if not waiting:
+            self._trails_wait = 0
             return 0
         if now < self.__dict__.get("_trail_control_next", 0) or now < self.ctrl_skip.get("__order_cap__", 0):
             return 0
@@ -5880,9 +5930,11 @@ class Pulse:
             goal = self.clamp_ctrl_price(pos, "sl", self.round_px(c, level) if c else level)
             if not self.sl_legal(pos, goal):
                 goal = self.desired_sl_tp(pos)[0]
-            if pos.sl_oid and abs(float(pos.sl or 0) - goal) / max(pos.entry, 1e-9) < 0.00035 and self.sl_legal(pos, pos.sl):
+            least = STEP_TRAIL if hour_live.ten_seconds(pos.set_id) else 0.00035      # the lane closes at the exact level itself; the venue's stop is there for the time the engine is not
+            if pos.sl_oid and abs(float(pos.sl or 0) - goal) / max(pos.entry, 1e-9) < least and self.sl_legal(pos, pos.sl):
                 continue
             ready.append((abs(goal - float(pos.sl or 0)) / max(pos.entry, 1e-9), pos, goal, level))
+        self._trails_wait = max(0, len(ready) - max(1, size))       # so many still wait after this request
         if not ready:
             return 0
         ready.sort(key=lambda r: -r[0])
@@ -5965,8 +6017,17 @@ class Pulse:
                 for k in range(0, len(ids), 10):
                     gone |= self.api.batch_cancel(symbol, ids[k:k + 10])
         done = 0
+        later = len(ready) > len(sent) and time.time() > self.ctrl_skip.get("__entry_cap__", 0)      # others still wait for their stop: the old ones of this batch go when nobody does
         for pos, old, oid, goal, old_price, old_sec in moved:
             left = [x for x in old if x not in gone]
+            if later and len(left) == 1 and hour_live.ten_seconds(pos.set_id) and len(self.parts(pos.symbol, pos.side)) < 2:
+                pos.sl_oid, pos.sec_sl_oid = oid, left[0]      # both stay in the book; the new one is the nearer, and alone on its side the old one can close nothing else
+                pos.sl = pos.sec_sl = goal
+                pos.close_position, pos.ctrl_qty = False, pos.qty
+                pos.controls_ok = bool(real_oid(pos.tp_oid) or not self.wants_tp(pos))
+                pos.ctrl_sync_after = time.time() + TRAIL_CONTROL_INTERVAL_S
+                done += 1
+                continue
             kept = []
             for x in left:
                 pos.sl_oid = x
@@ -5992,12 +6053,52 @@ class Pulse:
         return done
 
     def manage(self) -> None:
-        self._trails = []
+        self._trails, self._closes = [], []
         try:
             self.manage_positions()
         finally:
             waiting, self._trails = self._trails, None
-        self.flush_trails(waiting)
+            closes, self._closes = self._closes, None
+        closed = self.close_together(closes)              # before the stops move: both use the same few requests
+        if not self.flush_trails(waiting) and not closed and not self.__dict__.get("_trails_wait") and not self.sweep_old_stops():
+            self.sweep_leftovers()
+
+    def sweep_old_stops(self) -> int:
+        """Cancel the old stop of one ten-second position whose new one already works (flush_trails moves everybody's stop first). At most one a pass: a close or a move never waits behind more than one."""
+        for pos in list(self.open.values()):
+            new, old = real_oid(pos.sl_oid), real_oid(pos.sec_sl_oid)
+            if new and old and new != old and not pos.close_pending and hour_live.ten_seconds(pos.set_id):
+                if self.cancel_order(pos.symbol, old) or len(self.parts(pos.symbol, pos.side)) < 2 and "not exist" in str(self.last_error):
+                    pos.sec_sl_oid = new
+                    self.save_open_book()
+                return 1
+        return 0
+
+    def close_together(self, rows: List[Tuple[Position, float, str]]) -> int:
+        """The closes of one pass at once (owner 2027-01-01: "low latency .. for active orders handlings, updatings, closings"). One after the other 60 positions of a fall took 76 seconds: each waited for the answer of the
+        one before it. `close_pos` runs for each in a worker of its own, one at a time, and goes on with the next while it waits for the venue; closes that wait at the same moment share a request (order_group.Together).
+        The smallest targets go first."""
+        rows = [row for row in rows if self.is_open(row[0])]
+        size = int(getattr(self.api, "ENTRY_BATCH", 0) or 0) if self.quantity_controls_only() else 0
+        if size < 2 or len(rows) < 2:
+            for pos, px, reason in rows:
+                self.close_pos(pos, px, reason)
+            return len(rows)
+        waiting, api = collections.deque(sorted(rows, key=lambda row: float(row[0].tp_pct or 1e9))), self.api
+
+        def work() -> None:
+            while waiting:
+                self.close_pos(*waiting.popleft())
+
+        self.api = group = order_group.Together(api, size)
+        self._closing_together = True
+        try:
+            group.run(work, len(rows))
+        finally:
+            self.api = api
+            self._closing_together = False
+            self._oo_cache.pop("*", None)
+        return len(rows)
 
     def manage_positions(self) -> None:
         now = time.time()

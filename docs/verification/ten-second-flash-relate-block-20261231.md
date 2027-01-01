@@ -6,9 +6,72 @@ No engine was started. Only the demo overlays (`bingx-x02`, `bybit-x02`) got new
 
 PF = gains over losses of the closed orders after costs (0.12 %). TP and SL are the named distance plus the cost once.
 
-**Section 000 is the state that ships; its settings replace those of 00 and 0. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
+**Section 0000 is the state that ships; its settings replace those of 000, 00 and 0. The PF 4.97 and the live estimate 5.53 of section 000 read 4.82 and 5.05 on a clean recording. Sections 1 - 5 are the first pass of the day and describe the settings before it.**
 
-## 000. Block repaired, bundles, enough coins together: every TP step over 1 (newest, shipped)
+## 0000. Orders that run on, second turns, crash shorts, faster closes (2027-01-01, newest, shipped)
+
+Owner: "equalizing negative hours by new indications .. all TP steps fully work .. optimize trailings, more thin settings .. avoid high SL distances .. every day positive by vol ratios .. lowest TP steps to dominate"; "indications which perform on crashes, adjust their
+relational volume ratio"; "new breakout indications, multi configs, fast reactions"; "fix all performance and cycles issues .. lowest TP, shortest distances .. active orders handlings, updatings, closings"; "adjust auto calcs, pauses, samples, max hold times, auto PF".
+Demo overlays only (`bingx-x02`, `bybit-x02`). Nothing was started.
+
+**Correction.** 156 of the 616,314 orders of the recording behind section 000 were held too long (my extract, not the engine). On a clean one that version reads PF **4.82 (4.88 / 4.78)**, not 4.97, and the live estimate **5.05**, not 5.53. The table compares on the clean recording.
+
+| 188 coins, 24 months | before (section 000) | now |
+|---|---|---|
+| PF (2025 / 2026) | 4.82 (4.88 / 4.78) | **5.86 (4.02 / 7.21)** |
+| without the three best days | 2.61 | 3.15 |
+| positions | 78,614 | **106,596** |
+| net / largest drawdown | 3,868 / 92 | 4,918 / **44** |
+| positive hours | 68.3 % of 104 | **75.0 % of 72** |
+| positive days | 58 % of 36 | **65 % of 40** |
+| live estimate: PF (2025 / 2026) | 5.05 (4.86 / 5.21) | **9.64 (5.97 / 12.57)** |
+| live estimate: positions, drawdown, positive hours | 4,281, 150, 65.0 % of 100 | 7,207, 79, 72.5 % of 69 |
+| 0.1 % / 0.2 % more cost an order, live estimate | | 7.84 / 6.41, every TP step over 1 in both years |
+
+2025 reads lower in the book (4.02 against 4.88) and higher in the live estimate. The count of positive hours is smaller (54 of 72 against 71 of 104): the wide stops that kept orders open for hours are on paper now, so fewer hours have a close at all.
+
+PF per TP step, the weaker year behind it: 0.10 2.33 / 2.06, 0.15 2.51 / 2.35, 0.20 2.59 / 2.47, 0.25 2.68 / 2.54, 0.30 2.93 / 2.75, 0.40 3.47 / 2.89, 0.50 3.98 / 3.70, 0.60 4.86 / 4.80, 0.80 6.38 / 6.00, 1.0 7.75 / 7.69, 1.2 4.91 / 2.73, 1.5 6.12 / 3.66, 1.8 7.30 / 4.27, 2.0 8.09 / 4.93,
+2.5 9.12 / 6.09, 3.0 10.94 / 7.58, 3.5 12.56 / 7.79, 4.0 14.29 / 8.86. Stops 0.30 6.68, 0.40 5.65, 0.45 4.42, 0.50 6.00.
+
+**What limits it.** 161 candles on 40 days in two years have orders, **the last one on 2026-10-30: in the nine weeks since, no fall of the market was large enough.** Three days bring 60 % of the net; the settings were chosen on these two years. **Not every day is positive:** 14 of 40 lose, together 74 against a net of 4,918
+(largest 2025-10-10 -23, 2026-10-08 -19, 2025-02-12 -15). 1 - 11 December 2026 is not in the recording (Gate's archive keeps twenty days of a running month); `fetch` says so now.
+
+### What ships
+- **`flash.run`** {"steps": 10, "give": 0.15, "ratio": 0.5}: an order up to TP 1.0 % does not close at its target. From there its stop follows the highest price, half the target behind, at least 0.15 %. This is what carries the lowest steps. Neighbours (ratio 0.3 - 1, give 0.1 - 0.25) read 5.15 - 5.88.
+- **`flash.lock`** {"above": 10, "from": 0.8, "at": 0.5}: a larger step that was 0.8 % ahead leaves with 0.5 % at least. Better than 0.5 / 0.3 in the whole run and on four of four random halves of the coins: live estimate 9.64 / 8.30, 7.97 / 7.45, 8.10 / 7.00, 8.13 / 6.56, 7.07 / 6.25, more positive hours each time. 1.0 / 0.6 has still more
+  positive hours and orders, and half as much drawdown again.
+- **Thin stops**: 0.30 / 0.40 / 0.50 trade for the larger steps too; 0.75 and 1.00 are judged on paper (`flash.far.tradeStops`).
+- **`flash.again`**: a coin that falls 1 % under its first turn and turns again while the first rule rests. Bought after WEAK results of its own step and stop (last 30 under PF 1): 1.70 on 18,065 orders and adds, positive hours 66.7 % alone; after strong results it loses (0.33). It brings the days 32 -> 39.
+- **`byTarget` 1**: size (1 % / TP): every step the same money at its target, so the lowest steps weigh most. Drawdown 40 -> 28, positive hours +1.6 points, PF 6.65 -> 5.47.
+- **Samples and PF**: Real of the small steps reads the last 400 (was 200); the larger steps ask Base for PF 1 (0.8), one more chain at 100, a passed window holds for 10 results. 22 variants of samples, pause, next, hold (30 min - 4 h) and PF read 6.2 - 6.8 where the setting before reads 6.65 (one chain only for the larger steps: 5.1): no sharp optimum. Together against the setting before, five random halves
+  of the coins, live estimate: 7.41 / 7.51, 6.94 / 6.89, 6.79 / 5.63, 6.36 / 5.79, 5.96 / 5.48. A hold of one hour instead of four reads 6.79 against 6.65 with fewer positive hours: not changed.
+- **`groups.<name>.size`**: a volume ratio of a whole group (1 everywhere now). `flash.again.coins`, `flash.rush.coins`: how many coins must turn is asked of each group alone.
+
+### Crashes and breakouts
+62 rules over every candle of 24 months (5,882,411 entries), nine exits, at once and ten seconds late: breakouts of 5, 30 and 240 minutes on 3 x and 10 x turnover, with the market, with 10 and 30 % of the coins, a coin that leads or lags, pause and go, and riding a market move of 0.5 - 3 %, up and down.
+- **Every breakout is under PF 1 in both years together** (0.50 - 0.80; with 30 % of the coins moving up to 1.07 in one year, 0.85 in the other). Not built.
+- **Only riding a market move of 1.5 % in a minute or 2 % in three minutes holds** (1.2 - 2.5 in both years, also ten seconds late). Tested again with 42 versions of the rule and 22 exits, built as `flash.rush`.
+- **It is judged on paper, not traded.** In the book the crash shorts read PF 2.05 but win on 7 of 20 days, without their three best days they lose, behind windows on their own results 0.5 - 1.6, and they do not even out the losing days: of twelve they helped on one (2025-10-10). At any size (x 0.1 - 1) PF and the share of positive
+  hours fall. `"trade": [5, 10, ...]` switches it on.
+
+### Live: closes, stops, cycles
+Measured against a venue with BingX's budget (2.4 order requests a second, 5 in hand, 0.25 s an answer), 60 open positions of 60 coins:
+
+| | before | now |
+|---|---|---|
+| all closed at the venue | 75 s | **4.2 s** |
+| every stop moved | 34 s | **7.3 s** |
+
+- The closes of one pass go out together, five in a request, the smallest targets first, before any stop moves (`Pulse.close_together`). Each used to wait for the answers of the one before.
+- Every stop moves first, the old ones are cancelled when nobody waits (`sweep_old_stops`); a closed position's left-over orders go between the passes, and at once for a coin that opens again (`sweep_leftovers`).
+- The stop of a position is read from the candles since the last look only; a pass over 200 positions takes under 17 ms.
+- **Defect fixed:** a ten-second order that left within 30 s, with a gain too, banned its coin for 30 minutes; its second turn and its adds were lost.
+- **Defect fixed (replay):** a candle that closes behind the stop it just made ends the order at that close, as live does. The replay waited for the next candle's open. PF 5.47 -> 5.45.
+
+**Live = replay** (`hour_live_sim.py --tf=-10`, now with the venue's budget and ten real seconds a candle, 17 coins, open gate, a restart in the middle): 44 of 44 positions, 19 of them adds, 0 control faults, exits at most 0.15 % apart (the venue keeps a stop 0.2 % from the price; between candles the trader closes at the level itself).
+With 226 positions due in a few minutes 197 open in time and the largest fall of a coin leaves up to 1.7 % apart: what the rate limit costs, and what the live estimate counts.
+
+## 000. Block repaired, bundles, enough coins together: every TP step over 1 (before section 0000)
 
 Owner, night of 2026-12-31: "Bundle positions first"; "axis, Block, Relate has to work for each set and relation and block count with auto evals .. optimal N samples and recalc after N samples .. Block type -Overall should work much better";
 "check from other cts projects and branches"; "Work out Block for consistent success .. high N samples .. vol ratios optimal for each SL value .. correct volumes stackings, calculations, statistics"; "Make all TP steps work and every hour turn positive .. new indications and tactics".

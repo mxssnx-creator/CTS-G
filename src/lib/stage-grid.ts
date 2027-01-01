@@ -188,7 +188,9 @@ export const hourFrameSeconds = (tf: HourFrame): number => (tf === "10s" ? 10 : 
 export const hourLabel = (tf?: HourFrame | number): string => (!tf || tf === 60 ? "hourly candles" : tf === "10s" ? "10-second candles" : tf < 0 ? `${-tf}-second candles` : `${tf}-minute candles`);
 
 /** `flash` of the 10-second frame: a sudden fall of coin and market bought as both turn. Everything not listed to trade is judged on paper (hour_book.flash_of). */
-export type HourFlash = { steps: number[]; stops: number[]; trade: number[]; tradeFast: number[]; tradeStops: number[]; short: boolean; slow?: { trade: number[]; losing: boolean }; far?: { steps: number[]; stops: number[]; trade: number[] }; together?: { steps: number; coins: number } };
+export type HourFlash = { steps: number[]; stops: number[]; trade: number[]; tradeFast: number[]; tradeStops: number[]; short: boolean; slow?: { trade: number[]; losing: boolean }; far?: HourFar; together?: { steps: number; coins: number };
+  run?: { steps: number; give: number; ratio: number }; lock?: { above: number; from: number; at: number }; again?: { steps: number[]; stops: number[]; gap: number; drop: number; coins?: number }; rush?: { steps: number[]; stops: number[]; trade: number[]; surge: boolean; coins?: number } };
+export type HourFar = { steps: number[]; stops: number[]; trade: number[]; tradeStops?: number[] };
 export function hourFlashOf(raw: unknown): HourFlash {
   const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const kept = (key: string, lo: number, hi: number, fallback: number[], none = false) => {
@@ -199,7 +201,7 @@ export function hourFlashOf(raw: unknown): HourFlash {
   };
   const half = (key: string, fallback: number[], none = false) => [...new Set(kept(key, 1, 100, fallback, none).map(hourHalfStep))];
   return { steps: half("steps", [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]), stops: kept("stops", 0.1, 5, Array.from({ length: 8 }, (_, k) => Math.round(15 + 5 * k) / 100)),
-    trade: half("trade", [4, 5, 6, 8, 10], true), tradeFast: half("tradeFast", [3], true), tradeStops: kept("tradeStops", 0.1, 5, [0.5]), short: row.short === true, ...hourSlowOf(row.slow), ...hourFarOf(row.far), ...hourTogetherOf(row.together) };
+    trade: half("trade", [4, 5, 6, 8, 10], true), tradeFast: half("tradeFast", [3], true), tradeStops: kept("tradeStops", 0.1, 5, [0.5]), short: row.short === true, ...hourSlowOf(row.slow), ...hourFarOf(row.far), ...hourTogetherOf(row.together), ...hourMovesOf(row), ...hourAgainOf(row.again), ...hourRushOf(row.rush) };
 }
 /** `slow`: the turn after an hour's sell-off, traded only while the flash orders of the last hour lost together (`losing`); absent = no such Set (hour_book.slow_of). */
 function hourSlowOf(raw: unknown): { slow?: { trade: number[]; losing: boolean } } {
@@ -210,15 +212,44 @@ function hourSlowOf(raw: unknown): { slow?: { trade: number[]; losing: boolean }
 }
 export const HOUR_FAR = { steps: [12, 15, 18, 20, 25, 30, 35, 40], stops: [0.4, 0.5, 0.75, 1] };
 /** `far`: the TP steps above 10 with stops of their own, a group nothing of the smaller steps depends on; absent = no such Set (hour_book.far_of). */
-function hourFarOf(raw: unknown): { far?: { steps: number[]; stops: number[]; trade: number[] } } {
+function hourFarOf(raw: unknown): { far?: HourFar } {
   if (!raw || typeof raw !== "object" || (raw as { enabled?: unknown }).enabled === false) return {};
   const row = raw as Record<string, unknown>;
   const list = (key: string, usual: number[], lo: number, hi: number) => {
     const kept = Array.isArray(row[key]) ? [...new Set((row[key] as unknown[]).filter((x): x is number => typeof x === "number" && x >= lo && x <= hi))].sort((a, b) => a - b) : [];
     return kept.length ? kept : usual;
   };
-  const steps = list("steps", HOUR_FAR.steps, 11, 100);
-  return { far: { steps, stops: list("stops", HOUR_FAR.stops, 0.1, 5), trade: Array.isArray(row.trade) && !row.trade.length ? [] : list("trade", steps, 11, 100) } };
+  const steps = list("steps", HOUR_FAR.steps, 11, 100), stops = list("stops", HOUR_FAR.stops, 0.1, 5);
+  return { far: { steps, stops, trade: Array.isArray(row.trade) && !row.trade.length ? [] : list("trade", steps, 11, 100), ...(Array.isArray(row.tradeStops) ? { tradeStops: list("tradeStops", stops, 0.1, 5).filter((x) => stops.includes(x)) } : {}) } };
+}
+const flashPart = (raw: unknown): Record<string, unknown> | undefined => (raw && typeof raw === "object" && !Array.isArray(raw) && (raw as { enabled?: unknown }).enabled !== false ? (raw as Record<string, unknown>) : undefined);
+const flashNumber = (row: Record<string, unknown>, key: string, usual: number, lo: number, hi: number): number => (typeof row[key] === "number" && (row[key] as number) >= lo && (row[key] as number) <= hi ? (row[key] as number) : usual);
+const flashList = (raw: unknown, usual: number[], lo: number, hi: number): number[] => {
+  const kept = Array.isArray(raw) ? [...new Set(raw.filter((x): x is number => typeof x === "number" && x >= lo && x <= hi))].sort((a, b) => a - b) : [];
+  return kept.length ? kept : usual;
+};
+const flashCoins = (row: Record<string, unknown>) => (Number.isInteger(row.coins) && (row.coins as number) >= 0 && (row.coins as number) <= 100 ? { coins: row.coins as number } : {});
+/** `run` and `lock`: how the stop of an order moves; absent = it stands still (hour_book.moves_of). */
+export const HOUR_RUN = { steps: 10, give: 0.15, ratio: 0.5 }, HOUR_LOCK = { above: 10, from: 0.8, at: 0.5 };
+function hourMovesOf(row: Record<string, unknown>): Pick<HourFlash, "run" | "lock"> {
+  const run = flashPart(row.run), lock = flashPart(row.lock);
+  const from = lock ? flashNumber(lock, "from", 0.5, 0.05, 20) : 0, at = lock ? flashNumber(lock, "at", 0.3, 0, 20) : 0;
+  return { ...(run ? { run: { steps: flashNumber(run, "steps", 10, 1, 100), give: flashNumber(run, "give", 0.15, 0.05, 10), ratio: flashNumber(run, "ratio", 0, 0.05, 2) } } : {}),
+    ...(lock && from > at ? { lock: { above: flashNumber(lock, "above", 10, 0, 100), from, at } } : {}) };
+}
+/** `again`: a coin that fell on after its first turn and turns a second time, a group of its own; absent = no such Set (hour_book.again_of). */
+export const HOUR_AGAIN = { steps: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40], stops: [0.3, 0.4, 0.5], gap: 12, drop: 1 };
+function hourAgainOf(raw: unknown): Pick<HourFlash, "again"> {
+  const row = flashPart(raw);
+  return row ? { again: { steps: flashList(row.steps, HOUR_AGAIN.steps, 1, 100), stops: flashList(row.stops, HOUR_AGAIN.stops, 0.1, 5), gap: Number.isInteger(row.gap) ? flashNumber(row, "gap", 12, 1, 1079) : 12, drop: flashNumber(row, "drop", 1, 0.1, 20), ...flashCoins(row) } } : {};
+}
+/** `rush`: with the move of the majors while it goes on, a short in a crash, a long in a surge; absent = no such Set (hour_book.rush_of). */
+export const HOUR_RUSH = { steps: [5, 10, 15, 20, 25, 30, 40], stops: [0.3, 0.4, 0.5], trade: [] as number[], surge: false };
+function hourRushOf(raw: unknown): Pick<HourFlash, "rush"> {
+  const row = flashPart(raw);
+  if (!row) return {};
+  const steps = flashList(row.steps, HOUR_RUSH.steps, 1, 100);
+  return { rush: { steps, stops: flashList(row.stops, HOUR_RUSH.stops, 0.1, 5), trade: Array.isArray(row.trade) && !row.trade.length ? [] : flashList(row.trade, steps, 1, 100), surge: row.surge === true, ...flashCoins(row) } };
 }
 /** `together`: the TP steps up to `steps` open only on a candle at which at least `coins` coins turn at once; absent = always (hour_book.together_of). */
 function hourTogetherOf(raw: unknown): { together?: { steps: number; coins: number } } {
@@ -235,15 +266,17 @@ export const hourHalfStep = (step: number): number => Math.floor(step * 2) / 2;
 const flashPath = (base: HourPath[number], real: HourLane): HourPath => [base, [{ ...real, after: true }]];
 const FLASH_BASE: HourLane = { n: 30, atLeast: 0.8, by: "exit+side" };
 /** Base asks a PF of 0.8, Real 1.0 after Block and Relate. */
-const FLASH_LANES: HourPath = flashPath([FLASH_BASE, { n: 20, below: 1, by: "all" }], { n: 200, atLeast: 1, by: "side" });
+const FLASH_LANES: HourPath = flashPath([FLASH_BASE, { n: 20, below: 1, by: "all" }], { n: 400, atLeast: 1, by: "side" });
 /** The TP steps above 10: every TP step and stop asks its own newest results, over four windows side by side, each an order of its own. */
-const FAR_PATHS: HourPath[] = [10, 20, 30, 50].map((n) => flashPath([FLASH_BASE], { n, atLeast: 1, by: "exit+side" }));
+const FAR_PATHS: HourPath[] = [10, 20, 30, 50, 100].map((n) => flashPath([{ ...FLASH_BASE, atLeast: 1 }], { n, atLeast: 1, by: "exit+side", next: 10 }));
+/** A second turn is bought after weak results of its own step and stop: after strong ones it lost. */
+const AGAIN_LANES: HourPath = [[{ n: 30, below: 1, by: "exit+side" }]];
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: [0.4, 0.45, 0.5] }), far: { ...HOUR_FAR, trade: HOUR_FAR.steps }, together: { steps: 50, coins: 4 } }, slMaxByStep: [[100, 4]], byTarget: 0.5, bundle: 60, overall: { relations: ["type", "indication", "overall"], levels: 1, ...HOUR_WINDOWS },
+  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: [0.4, 0.45, 0.5] }), far: { ...HOUR_FAR, stops: [0.3, 0.4, 0.5, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: [0.3, 0.4, 0.5] }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], levels: 1, ...HOUR_WINDOWS },
       block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 3, within: 1, room: 0.3 },
       relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1 },
-      lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS } } }
+      lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS }, again: { plain: true, lanes: AGAIN_LANES, paths: [AGAIN_LANES] } } }
   : { tf, stops: [2, 3, 5, 8], volumes: [3, 5, 8, 15] });
 export const HOUR_STAGES = ["base", "main", "real", "exec"] as const;
 /** `after`: every stage behind Base may read the results as Block and Relate made them. One Last-N window: `below` asks for a weak one (PF under the bound), `atLeast` for a strong one; `by` is whose results it reads. */
@@ -295,7 +328,7 @@ export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw 
 export const hourCapsOf = (text: string): [number, number][] =>
   text.split(/[,;\s]+/).map((x) => x.split(":").map(Number) as [number, number])
     .filter((x) => x.length === 2 && Number.isInteger(x[0]) && x[0] >= 1 && x[0] <= 100 && x[1] >= 0.25 && x[1] <= 5).sort((a, b) => a[0] - b[0]);
-export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps", flash: "Sudden fall bought, 10-second candles", slow: "Turn after an hour's sell-off, 10-second candles", far: "Sudden fall bought, TP 1.2 % and more" } as const;
+export const HOUR_GROUPS = { shock: "Volume shock", indications: "Indications", signals: "Signal sources, trend", reversal: "Signal sources, reversal", steps: "Fixed TP steps", micro: "Micro, 1-minute patterns", climax: "Sell-off bought, TP steps", flash: "Sudden fall bought, 10-second candles", slow: "Turn after an hour's sell-off, 10-second candles", far: "Sudden fall bought, TP 1.2 % and more", again: "Second turn after a new low, 10-second candles", rush: "With a crash or surge, 10-second candles" } as const;
 
 /** Which ranges of an indication run, as hour_book.indications_of reads them. */
 export function hourRangesOf(raw: unknown, kind: string): string[] {

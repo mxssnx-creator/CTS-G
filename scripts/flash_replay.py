@@ -70,6 +70,9 @@ def fetch(folder, symbols, months):
         parts = [_get(f"{ARCHIVE}/{month}/{name}-{month}.csv.gz")]
         if parts[0] is None:                                           # the month still runs: its days
             parts = [_get(f"{ARCHIVE}/{month}/{name}-{month}{day:02d}.csv.gz") for day in range(1, n * STEP // 86400 + 1)]
+            have = [i for i, p in enumerate(parts) if p]
+            if have and have[0] and name == "BTC_USDT":              # the archive keeps the last twenty days of a running month only (found 2027-01-01: 1 - 11 December 2026 stood as "not listed yet" for every coin)
+                print(f"{month}: no file yet for its days 1 - {have[0]}; fetch the month again once it is over")
         rows = [r.split(b",")[:6] for p in parts if p for r in gzip.decompress(p).splitlines() if r]
         if not rows:
             return 0
@@ -110,11 +113,12 @@ class Tape:
         return out
 
 
-def busy(tapes, a, b, slow=False):
+def busy(tapes, a, b, slow=False, book=None):
     """The candles at which the majors' median move over one of the flash windows (`slow`: the hour's too), now or up to three minutes ago, is as large as its signal asks for."""
     logs = np.stack([np.log(tapes[s].read(a, b)[:, 3]) for s in hb.FLASH_MAJORS if s in tapes])
     hot = np.zeros(b - a, bool)
-    for k, least in {**{row[1]: hb.FLASH_MARKET * 0.999 for row in hb.FLASH}, **({row[1]: hb.SLOW_MARKET * 0.999 for row in hb.SLOW} if slow else {})}.items():
+    rush = any(x.group == 11 for x in book.sets) if book is not None else False
+    for k, least in {**{row[1]: hb.FLASH_MARKET * 0.999 for row in hb.FLASH}, **({6: hb.RUSH[0][2] / 100 * 0.999} if rush else {}), **({row[1]: hb.SLOW_MARKET * 0.999 for row in hb.SLOW} if slow else {})}.items():
         moved = np.full(logs.shape, np.nan)
         moved[:, k:] = logs[:, k:] - logs[:, :-k]
         with warnings.catch_warnings():
@@ -133,7 +137,7 @@ def run(folder, months, config, symbols=None, log=print, book=None):
     book = book or hb.HourBook({**config, "tf": "10s", "enabled": True}, 0.0012)
     slow = any(s.signal == hb.SLOW_AT for s in book.sets)
     first, end = span(months[0])[0], sum(span(months[-1]))
-    hot = np.concatenate([busy(tapes, max(first, a - 200), min(end, a + 200000), slow) for a in range(first, end, 200000)])
+    hot = np.concatenate([busy(tapes, max(first, a - 200), min(end, a + 200000), slow, book) for a in range(first, end, 200000)])
     hot = np.unique(hot[hot >= first + BEFORE])
     closed, opened, k, t = [], [], 0, time.time()
     while k < len(hot):
@@ -171,7 +175,7 @@ def pf(nets):
 
 def figures(book, closed, executed):
     rows = [r for r in closed if r.volume or not executed]
-    share = lambda r: book.share(book.sets[r.set_i].target)
+    share = lambda r: book.share_of(r.set_i)
     size = lambda r: r.volume * (1 + r.raised) * share(r) if executed else 1.0
     adds = lambda r: [x * much * r.volume * share(r) for _, _, x, much in r.sizes if much] if executed else []      # the Block sizes that were made
     whole = lambda r: r.net * size(r) + sum(adds(r))
@@ -197,7 +201,7 @@ def as_live(book, closed, rate=2.4, hand=5.0, each=0.7, late=2.0):
     due, sets = {}, book.sets
     for r in closed:
         if r.volume:
-            s, k = sets[r.set_i], book.share(sets[r.set_i].target)
+            s, k = sets[r.set_i], book.share_of(r.set_i)
             for at, add, volume, net in ((r.entry_hour, 0.0, r.volume * (1 + r.raised) * k, r.net), *((at, size, r.volume * much * k, net) for size, at, net, much in r.sizes if much)):
                 got = due.setdefault(at, {}).setdefault((r.symbol, s.side, add > 0, s.step, s.stop, r.entry_hour, add), [0.0, net, r.exit_hour])
                 got[0] += volume

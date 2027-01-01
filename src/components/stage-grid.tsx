@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import type { LiveStats } from "@/lib/live-stats";
 import {
   type ExecEndConfig, type HourLane, type HourPath, type HourRound, type HourSetsConfig, type HourSetsReport, HOUR_BROAD_PATHS, HOUR_FRAMES, type HourFrame, hourFlashOf, hourFrameSeconds, hourFrameStart, hourLabel, HOUR_SCOPES, HOUR_SCOPE_LABEL, HOUR_STAGES,
-  hourBlockMode, hourOverallOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_PARTIES, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
+  hourBlockMode, hourOverallOn, hourHalfStep, hourRelateMode, relateRun, relateLeast, withRelateRun, HOUR_AGAIN, HOUR_BLOCK_AUTO, HOUR_FAR, HOUR_LOCK, HOUR_PARTIES, HOUR_RUN, HOUR_RUSH, HOUR_RELATE_BACK, HOUR_WINDOWS, hourWindowsText, type HourBlock, type HourRelate, hourCapsOf, hourCapsText, hourPretest, hourPathsOf, hourPathsPatch, hourRangesOf, hourRangeToggled, HOUR_GROUPS, HOUR_KINDS, HOUR_RANGES, type StageGridConfig, type StageName, END_WINDOWS, END_PAUSES, END_NEXTS, LONG_COUNTS, BASE_SHORT_COUNTS, SHORT_COUNTS, LATE_SHORT_COUNTS, LAST_COUNTS,
   EXEC_SHORT_COUNTS, STAGE_PROFILES, SIGN_MODES, LONG_MODES, STAGE_ORDER, STAGE_LABEL, stageGridOf, postStageEvidence,
 } from "@/lib/stage-grid";
 
@@ -637,6 +637,18 @@ function FlashEditor({ value, onChange }: { value: Record<string, unknown>; onCh
         {flash.far && <ListField label="Those steps judged" value={flash.far.steps} lo={11} hi={100} onChange={(steps) => set({ far: { ...flash.far!, steps } })} />}
         {flash.far && <ListField label="Those that trade (empty = none)" value={flash.far.trade} lo={11} hi={100} onChange={(trade) => set({ far: { ...flash.far!, trade } })} />}
         {flash.far && <ListField label="Their stops, % (0.4 = 0.40 %)" value={flash.far.stops} lo={0.1} hi={5} onChange={(stops) => set({ far: { ...flash.far!, stops } })} />}
+        {flash.far && <ListField label="Those stops that trade" value={flash.far.tradeStops ?? flash.far.stops} lo={0.1} hi={5} onChange={(tradeStops) => set({ far: { ...flash.far!, tradeStops } })} />}
+        <PickField label="At its target an order" value={flash.run ? "run" : "close"} options={[["run", "runs on with a trailing stop"], ["close", "closes"]]} onChange={(pick) => set({ run: pick === "run" ? HOUR_RUN : undefined })} />
+        {flash.run && <NumberField label="It runs on up to TP step" value={flash.run.steps} min={1} max={100} onChange={(steps) => set({ run: { ...flash.run!, steps } })} />}
+        {flash.run && <NumberField label="Its stop follows at least, %" value={flash.run.give} min={0.05} max={10} step={0.05} onChange={(give) => set({ run: { ...flash.run!, give } })} />}
+        {flash.run && <NumberField label="Or this share of the target" value={flash.run.ratio} min={0} max={2} step={0.05} onChange={(ratio) => set({ run: { ...flash.run!, ratio } })} />}
+        <PickField label="Larger steps lock a part of their gain" value={flash.lock ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ lock: pick === "on" ? HOUR_LOCK : undefined })} />
+        {flash.lock && <NumberField label="Once ahead by, %" value={flash.lock.from} min={0.05} max={20} step={0.05} onChange={(from) => set({ lock: { ...flash.lock!, from, at: Math.min(flash.lock!.at, Math.round((from - 0.05) * 100) / 100) } })} />}
+        {flash.lock && <NumberField label="Their stop stands at, %" value={flash.lock.at} min={0} max={20} step={0.05} onChange={(at) => set({ lock: { ...flash.lock!, at: Math.min(at, Math.round((flash.lock!.from - 0.05) * 100) / 100) } })} />}
+        <PickField label="Second turn after a new low" value={flash.again ? "on" : "off"} options={[["on", "on"], ["off", "off"]]} onChange={(pick) => set({ again: pick === "on" ? { ...HOUR_AGAIN, coins: 1 } : undefined })} />
+        {flash.again && <NumberField label="The price went under the first by, %" value={flash.again.drop} min={0.1} max={20} step={0.1} onChange={(drop) => set({ again: { ...flash.again!, drop } })} />}
+        <PickField label="With a crash or surge" value={!flash.rush ? "off" : flash.rush.trade.length ? "trade" : "paper"} options={[["off", "off"], ["paper", "on paper"], ["trade", "trade"]]}
+          onChange={(pick) => set({ rush: pick === "off" ? undefined : { ...(flash.rush ?? { ...HOUR_RUSH, coins: 1 }), trade: pick === "trade" ? (flash.rush?.steps ?? HOUR_RUSH.steps) : [] } })} />
         <NumberField label="Small TP steps open only when so many coins turn at once (0 = always)" value={flash.together?.coins ?? 0} min={0} max={100} onChange={(coins) => set({ together: coins >= 2 ? { steps: flash.together?.steps ?? 4, coins: Math.round(coins) } : undefined })} />
         {flash.together && <NumberField label="Small means up to TP step" value={flash.together.steps} min={1} max={50} step={0.5} onChange={(steps) => set({ together: { ...flash.together!, steps: hourHalfStep(steps) } })} />}
         <ListField label="TP steps judged (1.5 = 0.15 %)" value={flash.steps} lo={1} hi={10} onChange={some("steps")} />

@@ -1,3 +1,34 @@
+# 10-second book, 2027-01-01: every TP step, trailings, crashes, speed (demo overlays only, nothing was started)
+
+`[x]` done and verified · `[-]` measured and not shipped, or not reachable (with the reason) · `[ ]` open. Record: section 0000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
+
+**TP steps, stops, trailings**
+- [x] Every TP step 0.10 - 4.0 % over PF 2 in both years; TP 0.10 / 0.15 / 0.20 / 0.25 / 0.30 at 2.33 / 2.51 / 2.59 / 2.68 / 2.93, over 1 with 0.2 % more cost an order too.
+- [x] Small steps run on with a trailing stop instead of closing at the target; larger ones lock a gain.
+- [x] Stops 0.30 - 0.50 % trade, 0.75 and 1.00 % on paper.
+- [x] The lowest steps weigh most (`byTarget` 1): drawdown 40 -> 28.
+
+**Hours and days**
+- [x] Second turns as a group of their own: days with orders 32 -> 39, days with a gain 20 -> 26.
+- [x] PF 4.82 -> 5.86, positive hours 68.3 -> 75.0 %, positions 78,614 -> 106,596, drawdown 92 -> 44; live estimate PF 5.05 -> 9.64.
+- [-] Every hour and every day positive: 54 of 72 hours, 26 of 40 days. The 14 losing days cost 74 against a net of 4,918.
+- [-] Orders every day: the signal needs a market fall; 40 days in two years have one, the last on 2026-10-30.
+
+**New indications**
+- [-] Breakouts (62 rules, 5.9 million entries, nine exits): under PF 1 in both years together. Not built.
+- [-] Crash shorts: PF 2.05, but three days carry them and they do not even out the losing days. Built (`flash.rush`), judged on paper, one setting switches them on.
+
+**Auto calculations**
+- [x] Samples, pause, next, hold, Base and Real PF: 22 settings measured; Real of the small steps reads 400, the larger steps ask Base for PF 1, a passed window holds for 10.
+- [x] Checked on random halves of the coins and with worse fills.
+
+**Speed**
+- [x] 60 positions closed at the venue in 4 s (75 s), 60 stops moved in 7 s (34 s), smallest targets first.
+- [x] Defects: a gain within 30 s banned the coin; the replay exited a candle too late after a moved stop.
+
+**Open**
+- [ ] Demo run on x02: only on the owner's word.
+
 # 10-second book, night of 2026-12-31: bundles, Block, every TP step (demo overlays only, nothing was started)
 
 `[x]` done and verified · `[-]` measured and not shipped, or not reachable · `[ ]` open. Record: section 000 of `docs/verification/ten-second-flash-relate-block-20261231.md`.
