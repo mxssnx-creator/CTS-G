@@ -54,6 +54,11 @@ def run(paths, config, periods=6):
         adds = [(r.symbol, book.sets[r.set_i].side, r.add_hour, r.exit_hour, r.add, book.block[1] * r.volume) for r in rows if r.add is not None]
         whole = [[r.net * r.volume for r in rows if a <= r.entry_hour < b] + [r.add * book.block[1] * r.volume for r in rows if r.add is not None and a <= r.entry_hour < b] for a, b in ((start + k * width, start + (k + 1) * width) for k in range(periods))]
         out["withBlock"] = {**stack(parts + adds, history, first, last), "orders": len(rows), "adds": len(adds), "addPf": pf([x[4] for x in adds]), "periods": [pf(c) for c in whole]}
+    if book.sizes:                                                     # every Auto size that was made, with the volume its procedures gave it
+        adds = [(r.symbol, book.sets[r.set_i].side, at, r.exit_hour, net, much * r.volume) for r in rows for _, at, net, much in r.sizes if much]
+        whole = [[r.net * r.volume for r in rows if a <= r.entry_hour < b] + [net * much * r.volume for r in rows if a <= r.entry_hour < b for _, _, net, much in r.sizes if much]
+                 for a, b in ((start + k * width, start + (k + 1) * width) for k in range(periods))]
+        out["withBlock"] = {**stack(parts + adds, history, first, last), "orders": len(rows), "adds": len(adds), "addPf": pf([x[4] * x[5] for x in adds]), "periods": [pf(c) for c in whole]}
     return out
 
 

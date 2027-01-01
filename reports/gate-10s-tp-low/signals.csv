@@ -1,0 +1,26 @@
+profile,pack,signals,symbols_signaling,shadow_closes
+Ratio control,extra.failed_breakout~cfgb07be93eb32e4e00,895,13,2799
+Ratio control,extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,7551
+Ratio control,extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,2270
+"Absolute grid, cap 1.25",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Absolute grid, cap 1.25",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Absolute grid, cap 1.25",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+"Absolute grid, cap 2.50",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Absolute grid, cap 2.50",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Absolute grid, cap 2.50",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+"Absolute grid, cap 1.25 with End",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Absolute grid, cap 1.25 with End",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Absolute grid, cap 1.25 with End",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+"Shorter windows, narrow caps",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Shorter windows, narrow caps",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Shorter windows, narrow caps",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+"Shorter windows, wider caps",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Shorter windows, wider caps",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Shorter windows, wider caps",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+"Shorter windows, narrow caps with End",extra.failed_breakout~cfgb07be93eb32e4e00,895,13,42625
+"Shorter windows, narrow caps with End",extra.micro_compression_break~cfg58356d0fcf3512b5,2914,15,113883
+"Shorter windows, narrow caps with End",extra.micro_impulse_retest~cfg5ebaefa687136e24,693,14,34130
+12-minute holds including CTS-A-O,extra.ao_axisrev_n5_t1~cfgfe33e83f864314e2,16437,15,83797
+12-minute holds including CTS-A-O,extra.failed_breakout~cfg3d882da30acc9fb5,895,13,17432
+12-minute holds including CTS-A-O,extra.micro_compression_break~cfgd5e75aff38eecd80,2914,15,43398
+12-minute holds including CTS-A-O,extra.micro_impulse_retest~cfgf81c5a7f14b7e836,693,14,14236

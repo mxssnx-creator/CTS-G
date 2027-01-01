@@ -99,6 +99,33 @@ class BoundedBuildTests(unittest.TestCase):
             self.assertEqual(expected[s][2],{p:list(v)for p,v in actual[s][2].items()})
             self.assertEqual(expected[s][3],actual[s][3])
 
+    def test_subminute_carry_candle_does_not_originate_a_shadow_or_exec_entry(self):
+        from set_engine import SetBook
+
+        bars = [[100., 100., 100., 100., 1.] for _ in range(10)]
+        bars[3][4] = 0.
+        bars[4][1] = bars[6][1] = 102.
+
+        def book():
+            result = SetBook()
+            result.load({"stratGeneral": True, "stratIndications": False,
+                         "stratShortRange": False, "setMinStep": 1, "setStepMax": 1,
+                         "setSlRatios": [1.0], "directionMode": "long",
+                         "setCooldownBars": 0, "pauseMode": "off"})
+            result.warmup = 1
+            return result
+
+        def signals(*_):
+            return {"general": [0, 0, 0, 1, 0, 1, 0, 0, 0, 0]}, {"general": [1.] * len(bars)}
+
+        with patch.object(sg, "make_book", side_effect=book), patch.object(sg, "symbol_signals", side_effect=signals):
+            for seconds, entries in [(10, [5]), (60, [3, 5])]:
+                with self.subTest(seconds=seconds), patch.dict(os.environ, {sg.BAR_SECONDS_ENV: str(seconds)}):
+                    _, _, dirs, confs, tapes = sg._symbol_job(("BTC-USDT", bars, 0))
+                    self.assertEqual(list(tapes[0][0]), entries)
+                    self.assertEqual(dirs["general"][3], int(seconds == 60))
+                    self.assertEqual(confs["general"][3], float(seconds == 60))
+
     def test_gzip_is_lossless_smaller_and_integrity_checked(self):
         value={'n':array('d',[.12345678901234568,-.0]*10000),'side':array('i',[-1,0,1])}
         with tempfile.TemporaryDirectory() as td:

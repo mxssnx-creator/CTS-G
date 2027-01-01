@@ -24,7 +24,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install Python runtime dependencies
-        run: python -m pip install -r requirements.txt
+        # numpy: the checks of the 10-second replay read recorded candles; the engine itself does not need it.
+        run: python -m pip install -r requirements.txt numpy
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Check types

@@ -1,4 +1,4 @@
-"""The orders of one candle opened together.
+"""The orders of one candle opened together, and the positions of one pass closed together (`Pulse.close_together`).
 
 `Together` stands in for the venue client while a group of entries opens. Each entry runs `Pulse.place` in a worker of its own, and only the worker that holds the turn runs: every rule of
 `place` reads and writes the trader's books one after another, as before. A worker gives the turn away only while it waits for the venue. Entries and stop / target pairs that wait at the
@@ -87,8 +87,7 @@ class Together:
         return True
 
     def post(self, path: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        opens = path == ORDER and body.get("type") == "MARKET" and (body.get("side") == "BUY") == (body.get("positionSide") == "LONG")
-        if opens and client_id(body) and self._mine():
+        if path == ORDER and body.get("type") == "MARKET" and client_id(body) and self._mine():      # an entry, or the close of a position
             return self._aside(self._send, _Ticket([body], True))
         return self._aside(self._api.post, path, body)
 

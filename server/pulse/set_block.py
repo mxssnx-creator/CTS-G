@@ -327,6 +327,16 @@ class SetBlockBook:
         lane.pop("settings", None)
         self.save()
 
+    def forget(self, live, now: float) -> int:
+        """A restart: parents the restored book no longer holds leave without a result. A lane waits for its own parent, never for one that is gone."""
+        gone = [lane for lane in self.parents.values() if lane.get("parent") and lane["parent"] not in live]
+        for lane in gone:
+            lane.update(parent="", closed=lane["parent"], entries={}, shadow={}, updated=now)
+            lane.pop("settings", None)
+        if gone:
+            self.save()
+        return len(gone)
+
     # ---- carried size ------------------------------------------------------------------------------------------------------------------------------
     def entry_scale(self, set_id: str, lane: str, side: str, symbol: str, block) -> float:
         """The multiple of V0 a new parent of this Set opens at: 1.0 unless the carry is on and a relation holds a raised level (the largest of them)."""

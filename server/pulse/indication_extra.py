@@ -217,6 +217,43 @@ def donchian_break(rows: Sequence[Row], n: int = 20, vol_mult: float = 1.5) -> S
     return None
 
 
+def micro_compression_break(rows: Sequence[Row]) -> Signal:
+    """Five closed bars compress inside the prior range, then break with trend and volume."""
+    if len(rows) < 25:
+        return None
+    reference, tight, current = rows[-25:-6], rows[-6:-1], rows[-1]
+    ref_hi = max(b[1] for b in reference)
+    ref_lo = min(b[2] for b in reference)
+    high = max(b[1] for b in tight)
+    low = min(b[2] for b in tight)
+    volume = sum(b[4] for b in tight) / len(tight)
+    if not ref_lo < ref_hi or high - low > (ref_hi - ref_lo) * .4 or volume <= 0 or current[4] < 1.35 * volume:
+        return None
+    if current[3] > high and reference[-1][3] > reference[0][3]:
+        return 1, .66
+    if current[3] < low and reference[-1][3] < reference[0][3]:
+        return -1, .66
+    return None
+
+
+def micro_impulse_retest(rows: Sequence[Row]) -> Signal:
+    """An eight-bar breakout holds a one-bar retest and resumes on the next closed bar."""
+    if len(rows) < 11:
+        return None
+    reference = rows[-11:-3]
+    impulse, retest, current = rows[-3:]
+    high, low = max(b[1] for b in reference), min(b[2] for b in reference)
+    volume = sum(b[4] for b in reference) / len(reference)
+    if high <= low or volume <= 0 or impulse[4] < 1.4 * volume:
+        return None
+    tolerance = .15 * (high - low)
+    if impulse[3] > high and high - tolerance <= retest[2] <= high + tolerance and retest[3] >= high and current[3] > impulse[3]:
+        return 1, .65
+    if impulse[3] < low and low - tolerance <= retest[1] <= low + tolerance and retest[3] <= low and current[3] < impulse[3]:
+        return -1, .65
+    return None
+
+
 def squeeze_release(rows: Sequence[Row], n: int = 20, min_on: int = 6) -> Signal:
     """Bollinger bands inside Keltner channels for at least `min_on` bars, released this bar; direction from the
     close against the channel midline."""
@@ -1245,6 +1282,8 @@ INDICATORS: Dict[str, Callable[[Sequence[Row]], Signal]] = {
     "macd_cross": macd_cross,
     "pullback_trend": pullback_trend,
     "donchian_break": donchian_break,
+    "micro_compression_break": micro_compression_break,
+    "micro_impulse_retest": micro_impulse_retest,
     "squeeze_release": squeeze_release,
     "range_expansion": range_expansion,
     "rsi2_reversion": rsi2_reversion,

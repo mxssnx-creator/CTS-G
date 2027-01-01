@@ -1,0 +1,5 @@
+ledger,method,parents,raised,pf,net_pct,drawdown_pct,positive_hours,negative_hours
+recent-masked-matched,Fixed,1345,0,0.37359298993735,-184.4426,190.521,1,12
+recent-masked-matched,Block Overall,1345,0,0.37359298993735,-184.4426,190.521,1,12
+recent-masked-matched,Relate Overall,1345,6,0.37415281227395353,-184.315295,190.3937,1,12
+recent-masked-matched,Block and Relate Overall,1345,6,0.37415281227395353,-184.315295,190.3937,1,12

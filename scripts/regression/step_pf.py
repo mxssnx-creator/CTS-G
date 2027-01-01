@@ -784,7 +784,34 @@ def explicit_window_profiles_own_auto_pf_in_a_mixed_desk():
     return True, "native and both replay paths isolate the selected profile while preserving pooled ordinary Sets"
 
 
+def base_low_steps_lower_only_the_base_floor_of_the_lowest_steps():
+    """Owner 2026-12-16 ("for steps 1-4 of TP ... a lower min PF for stage Base can be used .. use 0.9"): basePfLowSteps {maxStep 4, pf 0.9} lowers the
+    Base windows' floor of Sets whose TP step (trailing: arm) is at most 4; Main / Real / Exec keep floor_of; steps above 4 keep theirs. The chain admits a
+    Base window at PF 0.95 into Main with the key and not without it, and the Main window still asks the Set's own floor."""
+    on = _book(basePfLowSteps={"maxStep": 4, "pf": 0.9})
+    off = _book(basePfLowSteps={"enabled": False})
+    lows = [x for x in on.by_idx if x.kind == "base" and on.step_bucket(x) <= 4]
+    highs = [x for x in on.by_idx if x.kind == "base" and on.step_bucket(x) > 4]
+    st = lows[0]
+    floors = (on.base_floor_for(50, st.pack, st), on.floor_for(50, st.pack, st), off.base_floor_for(50, st.pack, st), on.base_floor_for(50, highs[0].pack, highs[0]))
+    P_on, P_off = on.stage_params(st.pack, st), off.stage_params(st.pack, st)
+    parse = [se.base_low_steps_of(x) for x in (None, {"enabled": False}, {"maxStep": 0}, {"pf": 0.3}, {"pf": "x"}, {}, {"maxStep": 3, "pf": 0.95})]
+    # 40 orders, 19 wins of +1.0 and 21 losses of -1.0 x 19 / 21 / 0.95 (Base PF 0.95), then 30 orders that all win (Main must ask its own floor on them)
+    import dataclasses
+    P1 = dataclasses.replace(P_on, base_long=40, base_short=0, gate_min=1, main_on=True, main_n=10, short_on=False, neg_on=False, real_on=False, max_dd_s=1e12,
+                             lookback_s=1e12, consistency=0.0, base_min_n=0, size_floors=())
+    P0 = dataclasses.replace(P1, base_floor=0.0)
+    nets = [1.0 if i % 2 == 0 and i < 38 else -(19.0 / 21.0) / 0.95 for i in range(40)] + [0.5] * 30
+    ts = [60.0 * (i + 1) for i in range(len(nets))]
+    ents = [t - 30.0 for t in ts]
+    m_on, m_off = len(se.stage_chain(ts, ents, nets, P1)["main"]), len(se.stage_chain(ts, ents, nets, P0)["main"])
+    ok = (floors[0] == 0.9 and floors[1] > 1.0 and floors[2] == floors[1] and floors[3] > 1.0 and P_on.base_floor == 0.9 and P_on.floor == P_off.floor
+          and P_off.base_floor == 0.0 and parse == [None, None, None, None, None, (4, 0.9), (3, 0.95)] and m_on > m_off)
+    return ok, f"floors (base low, own, off, step>4) {floors}; StageParams base_floor {P_on.base_floor}/{P_off.base_floor}, floor {P_on.floor}/{P_off.floor}; parse {parse}; Main orders with / without {m_on} / {m_off}"
+
+
 CHECKS = [("step-pf." + fn.__name__.replace("_", "-"), fn) for fn in (
+    base_low_steps_lower_only_the_base_floor_of_the_lowest_steps,
     explicit_window_profiles_own_auto_pf_in_a_mixed_desk,
     ratio_midpoints_match_desk_half_up_normalization,
     auto_wide_steps_use_the_last_table_bucket_but_keep_policy_identity,
