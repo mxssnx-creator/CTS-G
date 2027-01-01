@@ -268,6 +268,14 @@ class LaneRunner:
                 if self.flags["axis"] and "nets" in r:
                     self.nets[(r["symbol"], due[-1].set.id)] = r["nets"]
             self._block(due, per_book, history, int(time.time() * 1000))
+            weights = {r["set"]: book["weight"] for book, rows in zip(self.books, per_book) if book.get("weight")
+                       for r in rows}
+            for c in due:  # a Set's own volume factor, on top of Axis / Block / Relate
+                weight = weights.get(c.set.id[len(PREFIX):])
+                if weight:
+                    key = (c.symbol, c.set.id)
+                    mult, level = self.mult.get(key, (1.0, 0))
+                    self.mult[key] = (mult * weight, level)
             for c in due:  # Top: a larger order on the performing screened Sets
                 if screen_book.is_top(c.set.id[len(PREFIX):]):
                     key = (c.symbol, c.set.id)

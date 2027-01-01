@@ -71,13 +71,15 @@ def load_set(name: str) -> list:
 def books(cost: float, configs: Any = None) -> List[Dict[str, Any]]:
     out = []
     for source, name, lane, mode, step, ratio, side, trail, *gate in (CONFIGS if configs is None else configs):
-        # a row may carry its own last-N gate: [[sizes], minimum PF], and a last {"hold": minutes}
+        # a row may carry its own last-N gate: [[sizes], minimum PF], and a last {"hold": minutes, "weight": volume}
         extra = gate.pop() if gate and isinstance(gate[-1], dict) else {}
         lanes = tuple((int(n), float(gate[0][1])) for n in gate[0][0]) if gate else ()
         out.append({"lane": lane, "screen": (source, name, mode, side), "steps": (step,), "ratio": ratio, "trail": trail,
                     "hold": int(extra.get("hold") or HOLD), "stop_cap": STOP_CAP, "confirm": OWN_CONFIRM if source == "own" else (), "windows": (),
                     "trail_from": 0,  # a screened row names its exit: it holds on the short TP steps too, as screened
                     "after_loss": False, "min": 0, "axis": False, "block": False, "relate": False})
+        if extra.get("weight"):
+            out[-1]["weight"] = max(0.5, min(4.0, float(extra["weight"])))  # times the normal order
         if lanes:
             out[-1]["last_lanes"] = lanes
     return out

@@ -766,6 +766,9 @@ def cascaded_stages() -> None:
     r.load({"laneBook": {"enabled": True, "base": False, "screen": True, "screenSet": "low_sl",
                          "stages": [[10, 1.1], [5, 1.0]]}}, 0.001)
     check("the stages apply to every lane", bool(r.books) and all(b["stages"] == ((10, 1.1), (5, 1.0)) for b in r.books))
+    import screen_book
+    rows = screen_book.books(0.001, [["micro", "failed-drive:4", 30, -1, 3, 5.0, -1, "only", {"weight": 2, "hold": 120}]])
+    check("a screened row carries its own volume factor and hold", rows[0]["weight"] == 2.0 and rows[0]["hold"] == 120)
 
 
 def step_exit_and_dynamic_trail() -> None:

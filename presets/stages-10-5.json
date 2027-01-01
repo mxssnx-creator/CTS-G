@@ -1,6 +1,6 @@
 {
-  "name": "Stages 10/5 · 18 Sets",
-  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0); the 5 low-SL Sets plus 13 from Stable-03 chosen on October and November, December: PF 1.12 for the 13 and 1.52 for the 5, TP steps 4 to 21",
+  "name": "Stages 10/5 · 19 Sets",
+  "hint": "two stages (last 10 at PF 1.1, then the last 5 of the passed at 1.0), fixed target and stop, failed-drive TP 3 and rsi-trend TP 10 at twice the volume; December (unseen) PF 1.14, 54 % positive hours, 13 of 21 days",
   "overlay": {
     "laneBook": {
       "enabled": true,
