@@ -3434,14 +3434,23 @@ def reversal_sources_run_without_turnover_and_on_four_candles():
                 d = ss.starts([(source, name)], o, h, l, c, t)[0]
                 if d:
                     want.add((f"hour-{source}-x4-{name}", d, symbol, rows[n][0]))
+    plain_want, plain_got = set(), {(book.sets[o.set_i].pack, book.sets[o.set_i].side, o.symbol, o.entry_hour) for o in opened if book.sets[o.set_i].pack == "hour-rsi-reversal-medium" and book.sets[o.set_i].stop == 3.0}
+    for symbol, rows in history.items():
+        for n in range(book.warmup, len(rows)):
+            part = rows[max(0, n + 1 - book.keep):n + 1]
+            d = ss.starts([("rsi-reversal", "medium")], *([x[k] for x in part] for k in (1, 2, 3, 4)), [x[4] * x[5] for x in part])[0]
+            if d:
+                plain_want.add(("hour-rsi-reversal-medium", d, symbol, rows[n][0]))
     seen = {(p, d, s, h) for p, d, s, h in want if (p, d, s, h) in got}
     busy = want - got                                                     # the Set still held an order of that coin
     held = {}
     for o in opened:
         held.setdefault((book.sets[o.set_i].pack, book.sets[o.set_i].side, o.symbol), []).append(o)
     explained = all(any(x.entry_hour < h for x in held.get((p, d, s), ())) for p, d, s, h in busy)
-    ok = others and volumes and traded and got <= want and len(seen) > 60 and explained
-    return ok, f"other groups the same {others}, volumes {volumes}, stops {traded}, {len(got)} x4 starts, {len(got - want)} not in the plain reading, {len(busy)} while one was open"
+    plain_busy = plain_want - plain_got
+    plain_ok = plain_got <= plain_want and len(plain_got) > 60 and all(any(x.entry_hour < h for x in held.get((p, d, s), ())) for p, d, s, h in plain_busy)
+    ok = others and volumes and traded and got <= want and len(seen) > 60 and explained and plain_ok
+    return ok, f"other groups the same {others}, volumes {volumes}, stops {traded}, {len(got)} x4 starts, {len(got - want)} not in the plain reading, {len(busy)} while one was open; plain rsi-reversal {len(plain_got)} starts, all due ones open {plain_ok}"
 
 
 def ranges_paper_sets_and_carrying_on():

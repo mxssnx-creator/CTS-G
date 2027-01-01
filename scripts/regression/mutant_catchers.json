@@ -424,6 +424,7 @@
  "hour sets: the turnover sum forgets nothing": "hour-sets.each-stage-judges-its-own-set-on-earlier-closes",
  "hour sets: the venue stop is not the rule's": "hour-sets.live-opens-one-position-per-bundle-and-trails-it",
  "hour sets: the volume of a second path is lost": "hour-sets.frames-run-beside-the-hour-and-answer-for-their-own",
+ "hour sets: the wick source among the trend sources": "hour-sets.a-group-runs-its-strict-paths-beside-the-books",
  "hour sets: the wide stops of large steps trade": "hour-sets.active-ten-second-orders-are-handled-together",
  "hour sets: two block sizes are one position": "hour-sets.every-block-size-is-a-position-of-its-own",
  "hour sets: two kinds of Sets share a symbol's window": "hour-sets.parallel-paths-and-scopes-judge-their-own-sets",
