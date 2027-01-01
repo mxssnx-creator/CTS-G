@@ -27,6 +27,7 @@ tf, cost = raw["tf"], raw["cost"] / 100
 whole = json.load(open(a.config))["hourSets"]
 cfg = whole if tf == 60 else next(f for f in whole["frames"] if f["tf"] == tf)
 trail = cfg.get("trail") or {}
+micro = (cfg.get("micro") or {}).get("trail", {"from": 1, "tightFrom": 3, "tight": 0.5})      # the micro orders have a trail of their own, and this one when nothing is set
 done = [r for r in raw["rows"] if r[9] and r[3]]
 pick = done[::max(1, len(done) // a.sample)]
 candles = {}
@@ -61,7 +62,8 @@ for i, symbol, entry, close, price, out, net, _, reason, *_ in pick:
             break
         best = max(best, top)
         if not step:
-            start_at, far, tight = (trail.get("from", 0), trail.get("tightFrom", 0), trail.get("tight", 1)) if group != "micro" else (0, 0, 1)
+            rule = micro if group == "micro" else trail
+            start_at, far, tight = rule.get("from", 0), rule.get("tightFrom", 0), rule.get("tight", 1)
             if best >= start_at * stop:
                 level = max(level, best - stop * (tight if far and best >= far * stop else 1.0))
     if got is None or got[0] != last or got[2] != reason or abs(got[1] - cost - net) > 1e-9:

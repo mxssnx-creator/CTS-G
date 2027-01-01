@@ -2,6 +2,11 @@
 
 ## Standing owner rules (newest first)
 
+- **2027-01-01 (newest), owner: "Do trade sim 7 weeks and 100 symbols with performing indications and strategy configs".** Record: `docs/verification/candle-books-100sym-7w-20270101.md`, page `reports/candle_books_100sym_7w_20270101.html`. Paper only, no setting changed.
+  13 November - 31 December 2026, 93 of 100 coins fell (median -30 %). x02's four candle books: PF 1.31 by volume, 1.11 with equal positions; short 1.50, long 0.65; the last four weeks 0.70; drawdown 1.9 x the net; without the best three entry days 0.94.
+  **x01's agreement (90 / 45 with its windows) on all 100 coins: PF 1.32 on 1,556 positions, above 1 in each of the seven weeks**, from the 30-minute steps 50 / 75 / 100 (1.46); its hour book 0.93. Block adds 0.79, volume shock 0.89.
+  **Judge an entry rule against two controls:** the same minute on another coin and the same coin at another time. The hour book does not beat both; the 30-minute steps beat "other time", not "other coin". Never use the same coin in the same week as a control: the signal
+  picked that week because the coin moved. Only the days from 26 December were new to the settings. Long replays: `scripts/fetch_candle_books.py`, `candle_books_sim.py`, `audit_candle_books.py` (a second reading of every executed order), `candle_books_figures.py`, `candle_books_report.py`.
 - **2026-12-26 (newest), owner: "Make ByBit,OrangeX,Pionex fully work.. exchange api, settings , progresses etc fully..".** See "Venues". Nothing was started, and no real-money connection is started without a word from the owner and an own key.
 - **2026-12-26 (newest), owner: "Run on x02 completly with 100 symbols, fix all issues, check diffs, min step 1", "Low vol factor", "30 Min weiterhandeln".** Record: `docs/verification/x02-orders-together-20261226.md`. Demo x02 only.
   **Orders of one candle open together** (`order_group.Together`, `Pulse.place_together`): `place` is unchanged, one worker at a time, up to five orders per batchOrders request; do not go back to one request per order.
