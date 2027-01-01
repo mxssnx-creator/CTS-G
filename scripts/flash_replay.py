@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import gzip
+import http.client
 import json
 import math
 import os
@@ -42,7 +43,7 @@ def _get(url):
         except urllib.error.HTTPError as exc:
             if exc.code in (403, 404):
                 return None
-        except OSError:
+        except (OSError, http.client.HTTPException):                   # a reply that broke off is asked again as well
             pass
         time.sleep(1 + turn)
     raise SystemExit(f"no answer: {url}")

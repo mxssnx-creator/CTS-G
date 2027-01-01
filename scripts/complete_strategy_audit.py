@@ -123,7 +123,7 @@ def main():
         record('Block · '+label,values,counts)
     print('Block comparisons',len(arms),flush=True)
     round_arms=[('shipped',br.config_of(overlay.get('blockRounds')))]
-    for n in range(1,7):
+    for n in br.COUNTS:
         round_arms.append((f'indication count {n} ratio 0.2',br.config_of(dict(enabled=True,relations=['indication'],maxMult=3,
             counts={str(n):dict(on=True,ratio=.2,step=True,maxLevel=2,pause=1)}))))
     for label,cfg in round_arms:

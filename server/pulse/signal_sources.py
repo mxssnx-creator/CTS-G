@@ -20,7 +20,12 @@ DEFAULT_SOURCES = ("ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-
 #   reversal); with OHLCV only, the signed volume of the bar that opens a quarter hour stands in for the order imbalance.
 #   supertrend, tema-cross, wick-reject, narrow-range-break (owner 2026-12-25 "new working signal sources from TP step 8 away"): the four of 34 studied families that
 #   were over random entries of the same coins on long and short in both half years; they need the turnover filter of the hourly book.
-EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow", "supertrend", "tema-cross", "wick-reject", "narrow-range-break")
+#   The sixteen of MORE_SOURCES (owner 2027-01-01 "find new good performing sources, check also other cts projects"): bb-walk, keltner, atr-thrust, clv-breakout, squeeze, cci-trend,
+#   range-break and ts-momentum follow CTS-A-O's hourly survivors and research signals, converging CTS-C's structure sources, the others are the usual trend indicators. Chosen as a group:
+#   which single source did best in two years says nothing about the third (docs/verification/signals-six-years-20270101.md).
+MORE_SOURCES = ("bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier",
+                "new-extreme", "kama")
+EXTRA_SOURCES = ("act-breakout", "conf-breakout", "trend-eff", "qh-fade", "qh-follow", "supertrend", "tema-cross", "wick-reject", "narrow-range-break") + MORE_SOURCES
 SOURCES = DEFAULT_SOURCES + REVERSAL_SOURCES + EXTRA_SOURCES
 RANGES = ("short", "medium", "long")
 DEFAULT_RANGES = ("short", "medium")     # an entry without "ranges" expands to these; "long" (owner 2026-12-18) is asked for by name
@@ -39,6 +44,10 @@ def warmup_bars(source, range_name):
     if source in REVERSAL_SOURCES:
         period = signal_period(range_name)
         return period * (2 if source.endswith(("pullback", "confluence")) else 1) + 2
+    if source in MORE_SOURCES:
+        n, *more = MORE_N[source][RANGES.index(range_name)]
+        return {"ichimoku": n + (more[0] if more else 0), "ts-momentum": n + 168, "adx-trend": 3 * n, "keltner": 3 * n, "atr-thrust": 3 * n, "squeeze": 3 * n, "kama": 4 * n,
+                "chandelier": max(n, 2 * (more[0] if more else 0))}.get(source, n) + 8
     if source in EXTRA_SOURCES:
         n = _extra_n(source, range_name)
         return {"conf-breakout": 3 * n, "trend-eff": 2 * n, "supertrend": 2 * n, "tema-cross": 3 * n, "narrow-range-break": n + 1}.get(source, n) + 1
@@ -157,6 +166,164 @@ def _tema(closes, n):
     return [3 * x - 3 * y + z for x, y, z in zip(a, b, ema(b, n))]
 
 
+MORE_N = {                                                              # short, medium, long: the window, and what else a source reads
+    "bb-walk": ((20,), (50,), (100,)), "keltner": ((20,), (50,), (100,)), "atr-thrust": ((14,), (50,), (100,)), "clv-breakout": ((20,), (48,), (96,)), "squeeze": ((20, 4), (50, 5), (100, 6)),
+    "cci-trend": ((20,), (40,), (80,)), "range-break": ((24,), (168,), (336,)), "ts-momentum": ((24,), (72,), (168,)), "converging": ((32,), (64,), (128,)),
+    "ichimoku": ((52, 26, 9), (120, 60, 20), (288, 144, 48)), "adx-trend": ((14, 25), (28, 22), (50, 20)), "vwap-trend": ((24,), (72,), (168,)), "reg-trend": ((24,), (48,), (96,)),
+    "chandelier": ((24, 20), (48, 50), (96, 100)), "new-extreme": ((24,), (55,), (96,)), "kama": ((10,), (20,), (40,))}
+
+
+def _wilder(values, n):
+    """The running mean with weight 1 / n, from the first value on."""
+    out, now = [], values[0] if values else 0.0
+    for x in values:
+        now += (x - now) / n
+        out.append(now)
+    return out
+
+
+def _mean_sd(values, i, n):
+    """Mean and standard deviation of the n values up to and with i, added from the oldest on."""
+    total = 0.0
+    for k in range(i - n + 1, i + 1):
+        total += values[k]
+    mean, square = total / n, 0.0
+    for k in range(i - n + 1, i + 1):
+        square += (values[k] - mean) * (values[k] - mean)
+    return mean, math.sqrt(square / n)
+
+
+def _more_states(c, source, range_name, h, l, v, o, count=None):
+    """The MORE_SOURCES on one completed-bar series; bar i reads bars <= i only, with `count` only the newest that many values hold. `native/ctsfast.c: source_starts` does the same operations in the same order."""
+    m = len(c)
+    out = [0] * m
+    new = 0 if count is None else max(0, m - count)
+    n, *more = MORE_N[source][RANGES.index(range_name)]
+    first = max(new, n + 1)
+    if first >= m:
+        return out
+    if source == "bb-walk":                                             # two closes in a row beyond two standard deviations
+        def beyond(i):
+            mean, sd = _mean_sd(c, i, n)
+            return 1 if c[i] > mean + 2 * sd else -1 if c[i] < mean - 2 * sd else 0
+        before = beyond(first - 1)
+        for i in range(first, m):
+            now = beyond(i)
+            out[i], before = now if now == before else 0, now
+        return out
+    if source == "cci-trend":                                           # the typical price beyond 1.6 standard deviations, followed
+        tp = [(a + b + x) / 3 for a, b, x in zip(h, l, c)]
+        for i in range(first, m):
+            mean, sd = _mean_sd(tp, i, n)
+            out[i] = 1 if tp[i] > mean + 1.6 * sd else -1 if tp[i] < mean - 1.6 * sd else 0
+        return out
+    if source == "range-break":                                         # the first close beyond the extreme of the n bars before
+        for i in range(first, m):
+            out[i] = (1 if c[i] > max(h[i - n:i]) and c[i - 1] <= max(h[i - 1 - n:i - 1]) else -1 if c[i] < min(l[i - n:i]) and c[i - 1] >= min(l[i - 1 - n:i - 1]) else 0)
+        return out
+    if source == "new-extreme":                                         # a new extreme of n bars that closes beyond the last ten, held for six bars
+        events = [0] * m
+        for i in range(max(n + 1, new - 6), m):
+            events[i] = 1 if h[i] > max(h[i - n:i]) and c[i] > max(h[i - 10:i]) else -1 if l[i] < min(l[i - n:i]) and c[i] < min(l[i - 10:i]) else 0
+        return held(events)
+    if source == "converging":                                          # out of a channel that lies inside the one before and is narrower than 65 % of it
+        old = n * 3 // 4
+        for i in range(first, m):
+            top, low, upper, lower = max(h[i - n:i - n + old]), min(l[i - n:i - n + old]), max(h[i - n + old:i]), min(l[i - n + old:i])
+            if upper < top and lower > low and upper - lower <= 0.65 * (top - low):
+                out[i] = 1 if c[i] > upper else -1 if c[i] < lower else 0
+        return out
+    if source == "ichimoku":                                            # above (below) the cloud of `base` bars ago with the fast middle over (under) the slow one
+        base, turn = more
+        middle = lambda i, k: (max(h[i - k + 1:i + 1]) + min(l[i - k + 1:i + 1])) / 2
+        for i in range(max(new, n + base), m):
+            fast, slow, then = middle(i, turn), middle(i, base), i - base
+            a, b = (middle(then, turn) + middle(then, base)) / 2, middle(then, n)
+            out[i] = 1 if c[i] > max(a, b) and fast > slow else -1 if c[i] < min(a, b) and fast < slow else 0
+        return out
+    if source == "ts-momentum":                                         # the move over n bars beyond 1.5 of what a random walk makes in them
+        logs = [math.log(x) for x in c]
+        steps = [0.0] + [b - a for a, b in zip(logs, logs[1:])]
+        for i in range(max(new, n + 1, 168), m):
+            z = (logs[i] - logs[i - n]) / (_mean_sd(steps, i, 168)[1] * math.sqrt(n) + 1e-12)
+            out[i] = 1 if z > 1.5 else -1 if z < -1.5 else 0
+        return out
+    if source == "reg-trend":                                           # a straight line explains three quarters of the last n closes
+        logs, half, spread = [math.log(x) for x in c], (n - 1) / 2, n * (n * n - 1) / 12
+        for i in range(first, m):
+            a = b = q = 0.0
+            for k in range(n):
+                z = logs[i - n + 1 + k] - logs[i]
+                a += z
+                b += (k - half) * z
+                q += z * z
+            rest = q - a * a / n
+            out[i] = (1 if b > 0 else -1 if b < 0 else 0) if rest > 1e-18 and b * b / spread / rest > 0.75 else 0
+        return out
+    if source == "kama":                                                # Kaufman's average moves by more than 0.05 % of the price
+        now, path = c[0], 0.0
+        for i in range(1, m):
+            path = 0.0
+            for k in range(max(1, i - n + 1), i + 1):
+                path += abs(c[k] - c[k - 1])
+            ratio = abs(c[i] - c[i - n]) / path if i >= n and path > 0 else 0.0
+            speed = min(ratio, 1.0) * (2 / 3 - 2 / 31) + 2 / 31
+            move = speed * speed * (c[i] - now)
+            now += move
+            out[i] = (1 if move > 0.0005 * c[i] else -1 if move < -0.0005 * c[i] else 0) if i >= first else 0
+        return out
+    trs = [h[0] - l[0]] + [max(h[i], c[i - 1]) - min(l[i], c[i - 1]) for i in range(1, m)]
+    if source == "vwap-trend":                                          # two mean ranges away from the volume-weighted price of n bars
+        for i in range(first, m):
+            money = volume = width = 0.0
+            for k in range(i - n + 1, i + 1):
+                money += (h[k] + l[k] + c[k]) / 3 * v[k]
+                volume += v[k]
+                width += trs[k]
+            mean, far = money / volume if volume > 0 else c[i], 2 * (width / n)
+            out[i] = 1 if c[i] > mean + far else -1 if c[i] < mean - far else 0
+        return out
+    if source == "adx-trend":                                           # the stronger direction while the ADX is over its limit
+        up, down = [0.0], [0.0]
+        for i in range(1, m):
+            a, b = h[i] - h[i - 1], l[i - 1] - l[i]
+            up.append(a if a > b and a > 0 else 0.0)
+            down.append(b if b > a and b > 0 else 0.0)
+        up, down = _wilder(up, n), _wilder(down, n)
+        power = _wilder([100 * abs(a - b) / (a + b) if a + b > 0 else 0.0 for a, b in zip(up, down)], n)
+        for i in range(first, m):
+            out[i] = (1 if up[i] > down[i] else -1 if up[i] < down[i] else 0) if power[i] > more[0] else 0
+        return out
+    atr = _wilder(trs, 14 if source == "clv-breakout" else more[0] if source == "chandelier" else n)
+    if source == "keltner":
+        middle = ema(c, n)
+        for i in range(first, m):
+            out[i] = 1 if c[i] > middle[i] + 2.5 * atr[i] else -1 if c[i] < middle[i] - 2.5 * atr[i] else 0
+    elif source == "atr-thrust":                                        # one bar moves more than two true ranges
+        for i in range(first, m):
+            out[i] = 1 if c[i] - c[i - 1] > 2 * atr[i - 1] else -1 if c[i] - c[i - 1] < -2 * atr[i - 1] else 0
+    elif source == "clv-breakout":                                      # out of the channel on a wide bar that closes in its own outer quarter
+        for i in range(first, m):
+            width = h[i] - l[i]
+            place = (2 * c[i] - h[i] - l[i]) / width if width > 0 else 0.0
+            if trs[i] > 1.5 * atr[i]:
+                out[i] = 1 if c[i] > max(h[i - n:i]) and place > 0.5 else -1 if c[i] < min(l[i - n:i]) and place < -0.5 else 0
+    elif source == "chandelier":                                        # above both the long and the short exit line, or under both
+        for i in range(first, m):
+            top, low = max(h[i - n + 1:i + 1]) - 3 * atr[i], min(l[i - n + 1:i + 1]) + 3 * atr[i]
+            out[i] = 1 if c[i] > top and c[i] > low else -1 if c[i] < top and c[i] < low else 0
+    else:                                                               # squeeze: the first bar after `more` or more with the Bollinger band inside the Keltner channel, held for six bars
+        middle, events, run = ema(c, n), [0] * m, 0
+        for i in range(max(n, new - 8 - more[0] if count is not None else 0), m):
+            mean, sd = _mean_sd(c, i, n)
+            inside = mean + 2 * sd < middle[i] + 1.5 * atr[i] and mean - 2 * sd > middle[i] - 1.5 * atr[i]
+            if not inside and run >= more[0]:
+                events[i] = 1 if c[i] > mean else -1
+            run = run + 1 if inside else 0
+        return held(events)
+    return out
+
+
 def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times, count=None):
     """The EXTRA_SOURCES on one completed-bar series; bar i reads bars <= i only. With `count` only the newest that many values hold: the window sums of older bars are not taken."""
     m = len(closes)
@@ -164,6 +331,8 @@ def _extra_states(closes, source, range_name, highs, lows, volumes, opens, times
     kept = max(0, new - 6)                                              # an event is held for six bars
     if any(col is None or len(col) != m for col in (highs, lows, volumes, opens)):
         raise ValueError(f"{source} needs all OHLCV columns")
+    if source in MORE_SOURCES:
+        return _more_states(closes, source, range_name, highs, lows, volumes, opens, count)
     n = _extra_n(source, range_name)
     events = [0] * m
     if source == "supertrend":
@@ -342,6 +511,23 @@ def states(closes, source, range_name, highs=None, lows=None, volumes=None, open
         if left:
             out[i], left = current, left - 1
     return out
+
+
+def starts(names, opens, highs, lows, closes, turnover):
+    """The direction each (source, range) of `names` starts on the newest bar, read from six of its warm-ups; 0 = it starts none. The trend sources in one native call, the others one after the other."""
+    asked = [(source, name, min(len(closes), 6 * warmup_bars(source, name) + 2)) for source, name in names]
+    codes = [(NATIVE.index(source) if source in NATIVE else -1, RANGES.index(name), n) for source, name, n in asked]
+    got = fastcore.lib.source_starts(codes, opens, highs, lows, closes, turnover) if fastcore.lib is not None else None
+    out = list(got) if got is not None else [None] * len(asked)
+    for k, (source, name, n) in enumerate(asked):
+        if out[k] is None:
+            c = closes[-n:]
+            before, now = last_states(c, source, name, highs[-n:], lows[-n:], [x / p for x, p in zip(turnover[-n:], c)], opens[-n:])
+            out[k] = now if now != before else 0
+    return out
+
+
+NATIVE = ("ema-cross", "ema-trend", "macd-cross", "rsi-momentum", "donchian", "obv-trend", "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break") + MORE_SOURCES
 
 
 def onsets(rows, source, range_name, minutes):

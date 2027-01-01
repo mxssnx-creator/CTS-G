@@ -160,6 +160,13 @@ export function hourRelateMode(config: Record<string, unknown>): "off" | "set" |
   return Array.isArray(raw.relations) ? "overall" : "set";
 }
 
+/** Block counts of -Overall (server: BLOCK_COUNTS) and its steps: 3 = three blocks in a row at 1, 1 + ratio and 1 + 2 x ratio volumes. `levels` (earlier settings) is steps - 1. */
+export const HOUR_BLOCK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export function hourBlockSteps(overall: { steps?: unknown; levels?: unknown }): number {
+  const whole = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi;
+  return whole(overall.steps, 2, 12) ? overall.steps : whole(overall.levels, 1, 11) ? overall.levels + 1 : 3;
+}
+
 /** Block -Overall (every relation x block count a procedure of its own, Auto lets the ones that earn it raise) is on unless it was switched off. */
 export function hourOverallOn(config: Record<string, unknown>): boolean {
   const raw = config.overall as { enabled?: unknown } | boolean | undefined;
@@ -286,7 +293,7 @@ const FAR_PATHS: HourPath[] = [10, 20, 30, 50, 100].map((n) => flashPath([{ ...F
 const AGAIN_LANES: HourPath = [[{ n: 30, below: 1, by: "exit+side" }]];
 /** What a frame added in the desk starts with. */
 export const hourFrameStart = (tf: HourFrame): Record<string, unknown> => (tf === "10s"
-  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], levels: 1, ...HOUR_WINDOWS, volumes: true }, axis: HOUR_AXIS,
+  ? { tf, flash: { ...hourFlashOf({ trade: [3, 4, 5, 6, 8, 10], tradeFast: [1, 1.5, 2, 2.5], tradeStops: HOUR_THIN }), far: { ...HOUR_FAR, stops: [...HOUR_THIN, 0.75, 1], trade: HOUR_FAR.steps, tradeStops: HOUR_THIN }, together: { steps: 50, coins: 4 }, run: HOUR_RUN, lock: HOUR_LOCK, again: { ...HOUR_AGAIN, coins: 1 }, rush: { ...HOUR_RUSH, coins: 1 } }, slMaxByStep: [[100, 4]], byTarget: 1, bundle: 60, overall: { relations: ["type", "indication", "overall"], raise: ["type"], steps: 3, ratio: 0.5, ...HOUR_WINDOWS, volumes: true }, axis: HOUR_AXIS,
       block: { auto: { relations: ["overall", "type", "indication", "symbol", "step", "set"], last: 10, atLeast: 1.5, ask: "strong", votes: 3, windows: [20, 40, 80, 160], every: 12, weigh: true }, sizes: [0.25, 0.5, 0.75, 1], ratio: "stop", times: 3, within: 1, room: 0.3 },
       relate: { relations: ["step", "set"], active: [0], runs: [[0, 2]], ratio: "back", most: 6, byStop: true, last: 50, atLeast: 1, ask: "weak", votes: 1, once: true },
       lanes: FLASH_LANES, groups: { far: { lanes: FAR_PATHS[0], paths: FAR_PATHS }, again: { plain: true, lanes: AGAIN_LANES, paths: [AGAIN_LANES] } } }
@@ -334,7 +341,8 @@ function hourPathOf(raw: unknown): HourPath | null {
 export const HOUR_RANGES = ["short", "medium", "long"] as const;
 export const HOUR_KINDS = ["direction", "move", "active", "channel", "rsi", "turn", "ema-cross", "macd-cross", "rsi-reversal", "ema-trend", "rsi-momentum", "donchian", "bb-bounce", "cci-reversal", "obv-trend",
   "trend-reversal-reclaim", "trend-reversal-structure", "trend-reversal-impulse", "trend-reversal-pullback", "trend-reversal-rsi", "trend-reversal-psar", "trend-reversal-confluence",
-  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break"] as const;
+  "act-breakout", "conf-breakout", "trend-eff", "supertrend", "tema-cross", "wick-reject", "narrow-range-break",
+  "bb-walk", "keltner", "atr-thrust", "clv-breakout", "squeeze", "cci-trend", "range-break", "ts-momentum", "converging", "ichimoku", "adx-trend", "vwap-trend", "reg-trend", "chandelier", "new-extreme", "kama"] as const;
 /** Sets that are judged only among themselves; a group may have paths of its own. */
 /** "6:4, 12:2, 100:1" (up to step : largest stop per TP) and back; what cannot be read is left out. */
 export const hourCapsText = (raw: unknown): string => (Array.isArray(raw) ? raw : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => `${x[0]}:${x[1]}`).join(", ");
@@ -348,6 +356,12 @@ export function hourRangesOf(raw: unknown, kind: string): string[] {
   const want = raw === true ? true : raw && typeof raw === "object" ? (raw as Record<string, unknown>)[kind] : undefined;
   return want === true ? [...HOUR_RANGES] : Array.isArray(want) ? HOUR_RANGES.filter((name) => want.includes(name)) : [];
 }
+
+/** How the short, medium and long configurations of a group stand to each other: one pool, types of their own that share the windows over a coin or a direction, or nothing shared. */
+export type HourRangeMode = "pooled" | "types" | "apart";
+export const hourRangeMode = (group: { ranges?: unknown; together?: unknown }): HourRangeMode => (!group.ranges ? "pooled" : group.together === true ? "types" : "apart");
+export const hourRangeModePatch = (mode: HourRangeMode, ranges?: unknown) => ({
+  ranges: mode === "pooled" ? undefined : ranges && typeof ranges === "object" ? ranges : { short: {}, medium: {}, long: {} }, together: mode === "types" ? true : undefined });
 
 export function hourRangeToggled(raw: unknown, kind: string, range: string): Record<string, string[]> {
   const now = Object.fromEntries(HOUR_KINDS.map((name) => [name, hourRangesOf(raw, name)]));

@@ -196,11 +196,13 @@ def block_overall_judges_every_relation_and_count():
                     had = at[name, n, x.symbol, x.set_i, x.entry_hour]
                     seen += [x.net * had] if had else []
                     total, count, since = total + x.net, count + 1, since + x.net if level else 0.0
-                    if level and since >= 0:
+                    if level and since > 0:
                         level, count, total = 0, 0, 0.0
                     elif count == n:
-                        if total < 0:
-                            since, level = since if level else total, min(2, level + 1)
+                        if level:
+                            level = min(2, level + 1)
+                        elif total < 0:
+                            since, level = total, 1
                         count, total = 0, 0.0
                 at[name, n, r.symbol, r.set_i, r.entry_hour] = level
                 seen = seen[-12:]
@@ -214,7 +216,7 @@ def block_overall_judges_every_relation_and_count():
     beside = _runs({**base, "overall": {**rule, "raise": ["type"]}}, history)[2]
     watched = _runs({**base, "overall": {**rule, "raise": []}}, history)[2]
     apart = [r.raised for r in alone] == [r.raised for r in beside] and not any(r.raised for r in watched)
-    own = hb.HourBook({**base, "groups": {"shock": {"overall": {"levels": 3}}}})
+    own = hb.HourBook({**base, "groups": {"shock": {"overall": {"levels": 4}}}})
     default = bool(hb.HourBook(base).overall[0]) and hb.HourBook({**base, "overall": False}).overall[0] is None and hb.HourBook({**base, "agree": 5}).overall[0] is None      # on unless switched off
     rows = book.report()["overall"]
     return wrong == 0 and apart and raised > 20 and held > 20 and len(rows) == 8 and own.overall[0] and own.overall[1] == own.overall[2] != own.overall[0] and default, (f"{len(done)} orders, {wrong} differ, {raised} raised, {held} raises held back, "
@@ -505,7 +507,7 @@ def auto_lanes_are_chosen_by_earlier_days():
 
 
 def block_rounds_follow_the_rule():
-    """The volume of every Exec order again from the results before it: blocks of n of its group, one level more per losing block, one volume again once the group is back at zero;
+    """The volume of every Exec order again from the results before it: blocks of n of its group, after a losing one one level more per block until the group is net positive, then one volume again;
     the evidence is the stage that was asked for, and no order enters or leaves by it."""
     history, wrong, seen = _history(5, 1300), 0, set()
     base = {**CONFIG, "lanes": [[{"n": 6, "below": 1.0}]]}
@@ -520,17 +522,38 @@ def block_rounds_follow_the_rule():
             for x in closed:
                 if x.exit_hour < r.entry_hour and x.stage >= need and _scope("stop+side", book.sets[x.set_i], x) == me:
                     total, count, since = total + x.net, count + 1, since + x.net if level else 0.0
-                    if level and since >= 0:
+                    if level and since > 0:
                         level, count, total = 0, 0, 0.0
                     elif count == 4:
-                        if total < 0:
-                            since, level = since if level else total, min(3, level + 1)
+                        if level:
+                            level = min(3, level + 1)
+                        elif total < 0:
+                            since, level = total, 1
                         count, total = 0, 0.0
             wrong += r.volume != (1 + level if r.stage else 0)
             seen.add(r.volume)
         wrong += not same
-    odd = hb.rounds_of([{"by": "x", "n": 3}, {"by": "all", "n": 0}, {"by": "all", "n": 5, "levels": 9}, {"by": "side", "n": 2, "enabled": False}])
-    return wrong == 0 and seen == {0, 1, 2, 3, 4} and odd == (("all", 5, 1, "exec"),), f"{wrong} differ, volumes {sorted(seen)}, unreadable entries {odd}"
+    odd = hb.rounds_of([{"by": "x", "n": 3}, {"by": "all", "n": 0}, {"by": "all", "n": 5, "levels": 12}, {"by": "side", "n": 4, "steps": 3}, {"by": "side", "n": 2, "enabled": False}])
+    return wrong == 0 and seen == {0, 1, 2, 3, 4} and odd == (("all", 5, 1, "exec"), ("side", 4, 2, "exec")), f"{wrong} differ, volumes {sorted(seen)}, unreadable entries {odd}"
+
+
+def block_counts_run_in_steps():
+    """Owner 2027-01-01: block counts 1 - 12, each a lane of its own; count 4 with 3 steps is 4, 4, 4 = 12 orders, each block over the one before, the last volume held until the lane is net positive."""
+    def walk(nets, n, top):
+        got, out = hb._Round(n, top), []
+        for x in nets:
+            out.append(got.level)
+            got.push(x)
+        return out
+    worked = walk([-1, -1, 1, -1, 1, 1, -1, -1, -1, -1, 1, -1, 1, -1, 1, 1, 1, 1, 1, -1], 4, 2)       # -2 | 0, one step more though it did not lose | -2, the last | +2, held: net -2 | the third win makes it +1: one volume
+    want = [0] * 4 + [1] * 4 + [2] * 11 + [0]
+    zero = walk([-1, 1, 1, -1], 1, 2)                                  # exactly zero is not net positive
+    fine = walk([1, -1, 1, 1, -3, 1], 2, 3)                            # a block that did not lose starts nothing
+    asks = [hb.overall_of(x) for x in (True, {"steps": 4}, {"levels": 1}, {"steps": 1}, {"counts": [4, 9], "steps": 12})]
+    parts = [(a[1], a[4]) for a in asks] == [(tuple(range(1, 13)), 2), (tuple(range(1, 13)), 3), (tuple(range(1, 13)), 1), (tuple(range(1, 13)), 2), ((4, 9), 11)]
+    book = _runs({**CONFIG, "lanes": [[{"n": 0}]], "paths": [], "overall": {"auto": False}}, _history(5, 900))[0]
+    lanes, most = {(name, x.round.n) for (_, name, _), mine in book._blocks.items() for x in mine}, max(x.round.level for mine in book._blocks.values() for x in mine)
+    return worked == want and zero == [0, 1, 2, 0] and fine == [0] * 6 and parts and len(lanes) == 12 * len(hb.overall_of(True)[0]) and most == 2, f"{worked}, at zero {zero}, no loss {fine}, readings {parts}, {len(lanes)} lanes, highest step {most}"
 
 
 def steps_and_frames_follow_the_rule():
@@ -1336,13 +1359,14 @@ def block_overall_learns_only_from_orders_that_opened():
                     x[3] += 1
                     if x[0]:
                         x[2] += r.net
-                        if x[2] >= 0:
+                        if x[2] > 0:
                             x[:] = [0, 0.0, 0.0, 0]
                             continue
                     if x[3] == n:
-                        if x[1] < 0:
-                            x[2] = x[2] if x[0] else x[1]
+                        if x[0]:
                             x[0] = min(3, x[0] + 1)
+                        elif x[1] < 0:
+                            x[0], x[2] = 1, x[1]
                         x[1], x[3] = 0.0, 0
                 lost[r.set_i] = lost.get(r.set_i, 0) + 1
     fed = sum(got.losses > lost.get(key[2], 0) for key, got in book._backs.items())      # Relate: no Set carries more losses than its opened orders had
@@ -1718,13 +1742,14 @@ def an_open_loss_is_asked_back_once():
                     r[1], r[2] = r[1] + 1, r[2] + net
                     if r[0]:
                         r[3] += net
-                        if r[3] >= 0:
+                        if r[3] > 0:
                             r[:] = [0, 0, 0.0, 0.0]
                             continue
                     if r[1] == g[1]:
-                        if r[2] < 0:
-                            r[3] = r[3] if r[0] else r[2]
+                        if r[0]:
                             r[0] = min(3, r[0] + 1)
+                        elif r[2] < 0:
+                            r[0], r[3] = 1, r[2]
                         r[1], r[2] = 0, 0.0
         return wrong, levels_wrong, over, asked_, shared, raised_levels, book
     got = run(base)
@@ -2813,29 +2838,111 @@ def a_group_runs_its_paths_beside_the_books():
     return adds and others and own and 0 < sum(a.values()) < sum(b.values()) and sum(c.values()) > 0, f"{len(a)} signal orders, volumes {sum(a.values())} + {sum(c.values())} = {sum(b.values())}; other groups the same {others}; wick-reject in its own group {own}"
 
 
-def the_shipped_signals_are_judged_on_their_own_results():
-    """Demo overlay: every path of the Signals starts with the configuration's own newest results (source x range x direction) at 1.2 or more, none is a path of the pooled book; each chain also runs
-    with three weak End windows beside it, the newest 1-10 results being weak is a path of its own per scope (owner 2026-12-25), and the group's volumes are the sum of its paths run alone."""
-    with open(os.path.join(os.path.dirname(os.path.abspath(hb.__file__)), "overlay-bingx-x02.json"), encoding="utf-8") as f:
-        cfg = {k: v for k, v in json.load(f)["hourSets"].items() if k != "frames"}
-    book = hb.HourBook(cfg)
-    mine = [book.paths[k] for k in book._uses[hb.GROUPS.index("signals")]]
-    mine = [p for p in mine if book.paths.index(p) not in book._auto_paths]      # its Auto path has a check of its own
-    pooled = {book.paths[k] for name in ("shock", "indications") for k in book._uses[hb.GROUPS.index(name)]}
-    first = [lane for p in mine for lane in p[0]]
-    floors = all(lane[5] == "signal+side" and not lane[2] and lane[1] >= 1.2 and lane[0] >= 40 for lane in first)
-    ends = [p for p in mine if len(p) == 3 and p[:2] in mine and p[2][0][2] and p[2][0][3] >= 1]
-    last = {(p[1][0][0], p[1][0][5] if len(p[1][0]) > 5 else "set") for p in mine if len(p) == 2 and p[1][0][1:5] in ((1.0, True), (1.0, True, 0, 1))}
-    every = all((n, by) in last for n in range(1, 11) for by in ("set", "symbol+side", "signal+side", "side"))
+def an_order_is_passed_over_only_while_nothing_can_happen():
+    """A candle between an order's stop and its best price (or target) changes nothing about it, so the book does not look at it: the orders, exits, adds and every figure are those of a book that looks at each of them on
+    every candle, with the fixed Block add, the Auto sizes, TP steps and both directions; most looks are saved."""
+    history = _history(9, 1500, 6)
+    same, looked, all_ = True, 0, 0
+    common = {"enabled": True, "volumes": [3], "stops": [3, 8], "steps": [5, 20], "slRatios": [1, 2], "trail": {"from": 1, "tightFrom": 3, "tight": 0.5}, "lanes": [[{"n": 4, "below": 1}]], "indications": {"donchian": True, "turn": True}}
+    for extra in ({}, {"block": {"auto": True, "sizes": [0.5, 1, 2]}}, {"block": False}):
+        runs = []
+        for every in (False, True):
+            book, out = hb.HourBook({**common, **extra}), []
+            rows = {s: {r[0]: r[1:] for r in h} for s, h in history.items()}
+            for hour in sorted({h for r in rows.values() for h in r}):
+                candles = {s: r[hour] for s, r in rows.items() if hour in r}
+                for s, c in candles.items():
+                    for row in book._open.get(s, {}).values():
+                        if every:
+                            row.low, row.high = math.inf, 0.0
+                        else:
+                            all_ += 1
+                            looked += not (row.low < c[2] and c[1] < row.high and hour < row.end)
+                opened, closed = book.step(hour, candles)
+                out.append(([(o.set_i, o.symbol, o.volume) for o in opened], closed, [(o.symbol, o.set_i) for o in book.adds], [(o.symbol, o.set_i, x, v) for o, x, v in book.sized_adds]))
+            runs.append((out, book.report()))
+        same = same and runs[0] == runs[1] and sum(len(x[1]) for x in runs[0][0]) > 100
+    return same and looked < 0.5 * all_, f"the same as a look at every order {same}; looked at {looked} of {all_}"
+
+
+def the_trend_sources_start_the_same_way_in_c_and_in_python():
+    """signal_sources.starts reads all trend sources in one native call: on candles with turnover bursts, trends, flat and repeated prices it answers what the Python states answer, for every source and range; a
+    start is a state the candle before did not have; a source that C does not make, and a list it cannot read, go the Python way."""
+    import fastcore
+    import signal_sources as ss
+    names = [(source, name) for source in hb.SOURCES for name in ss.RANGES]
+    differ, hits, asked, plain = set(), {}, 0, True
+    for seed, size in ((5, 1000), (11, 760)):
+        for symbol, rows in _history(seed, size, 3).items():
+            for end in range(size - 260, size, 37):
+                _, o, h, l, c, v = map(list, zip(*rows[max(0, end - 900):end]))
+                if end % 2:                                           # a stretch without any movement
+                    for column in (o, h, l, c):
+                        column[-60:-20] = [column[-60]] * 40
+                turn = [a * b for a, b in zip(c, v)]
+                got = ss.starts(names, o, h, l, c, turn)
+                with fastcore.python_only():
+                    want = ss.starts(names, o, h, l, c, turn)
+                asked += 1
+                for key, a, b in zip(names, got, want):
+                    hits[key[0]] = hits.get(key[0], 0) + (b != 0)
+                    if a != b:
+                        differ.add(key)
+                k = end % len(names)
+                n = min(len(c), 6 * ss.warmup_bars(*names[k]) + 2)
+                whole = ss.states(c[-n:], *names[k], h[-n:], l[-n:], [x / y for x, y in zip(turn[-n:], c[-n:])], o[-n:])
+                plain = plain and want[k] == (whole[-1] if whole[-1] != whole[-2] else 0)
+    ints = ss.starts([("donchian", "short")], [1] * 70, [2] * 70, [1] * 70, [1] * 69 + [3], [1.0] * 70)
+    silent = sorted(x for x in ss.NATIVE if not hits.get(x))
+    return not differ and plain and ints == [1] and len(silent) <= 3, f"{asked} windows x {len(names)} sources and ranges, differ {sorted(differ)}, as the whole series {plain}, a list of whole numbers {ints}, never started here {silent}, native {fastcore.why}"
+
+
+def three_types_share_the_windows_of_a_coin():
+    """groups.signals {"ranges": {...}, "together": true}: short, medium and long are types of their own in the report, with stops of their own where set, and their windows over a coin or a direction read all three: with
+    nothing set apart the very orders of a book without ranges. Without the key nothing is shared."""
     history = _history(9, 1500, 8)
-    small = {"enabled": True, "volumes": [3], "stops": [3], "block": False, "indications": {"rsi": True, "ema-trend": True, "ema-cross": True, "donchian": True, "obv-trend": True}}
-    chain = [[{"n": 3, "atLeast": 0.7, "by": "signal+side"}], [{"n": 1, "below": 1}]]
-    paths = [chain, *([*chain, [end]] for end in ({"n": 2, "below": 1, "by": "symbol+side", "pause": 5, "next": 3}, {"n": 2, "below": 1, "by": "signal+side", "pause": 5, "next": 3}, {"n": 1, "below": 1, "pause": 2, "next": 2}))]
+    cfg = {"enabled": True, "volumes": [3], "stops": [3, 5], "block": False, "indications": {x: True for x in ("donchian", "kama", "cci-trend", "chandelier", "obv-trend")}}
+    lanes = [[{"n": 4, "atLeast": 0.8, "by": "symbol+side"}], [{"n": 3, "below": 1}]]
+    paths = [[[{"n": 3, "below": 1, "by": "signal+side"}], [{"n": 6, "atLeast": 0.8, "by": "side"}]]]
+    group = {"lanes": lanes, "paths": paths}
+    ranges = {"short": {}, "medium": {}, "long": {}}
+    row = lambda run: {(run[0].sets[r.set_i].id, r.symbol, r.entry_hour): (r.stage, r.volume) for r in run[2] if run[0].sets[r.set_i].group == 2}
+    one, types, apart, own = (_runs({**cfg, "groups": {"signals": x}}, history) for x in (group, {**group, "ranges": ranges, "together": True}, {**group, "ranges": ranges}, {**group, "ranges": {**ranges, "long": {"stops": [5]}}, "together": True}))
+    spans = types[0].report()["groups"]["signals"].get("ranges", {})
+    quiet = {own[0].sets[r.set_i].stop for r in own[2] if r.volume and own[0].sets[r.set_i].group == 2 and own[0].sets[r.set_i].range == "long"}
+    traded = [sum(v for _, v in row(x).values()) for x in (one, types, apart, own)]
+    return row(one) == row(types) != row(apart) and sorted(spans) == ["long", "medium", "short"] and quiet == {5.0} and min(traded) > 0, f"the same orders as one type {row(one) == row(types)}, apart other ones {row(types) != row(apart)}, types reported {sorted(spans)}, long trades {sorted(quiet)} only; volumes {traded}"
+
+
+def the_shipped_signals_follow_coins_that_trend():
+    """Demo overlays (six years, 2027-01-01): every path of the Signals asks for a strong window of the coin and direction (last 20 - 120) and for a weak one over the configuration, the direction or all, none for a strong
+    window of the configuration itself (the worst of all windows in every year); all trend sources run in all three ranges, which share those windows; 3 % is on paper; and the volumes are the sum of the paths run alone."""
+    import signal_sources as ss
+    said, good = [], True
+    for name in ("bingx-x02", "bybit-x02"):
+        with open(os.path.join(os.path.dirname(os.path.abspath(hb.__file__)), f"overlay-{name}.json"), encoding="utf-8") as f:
+            cfg = {k: v for k, v in json.load(f)["hourSets"].items() if k != "frames"}
+        book = hb.HourBook(cfg)
+        at = [p for n, (group, span) in enumerate(book._parts) if group == "signals" and span for p in book._uses[n]]
+        mine = [book.paths[k] for k in dict.fromkeys(at) if k not in book._auto_paths]
+        pooled = {book.paths[k] for group in ("shock", "indications") for k in book._uses[hb.GROUPS.index(group)]}
+        lanes = [[lane for stage in p for lane in stage] for p in mine]
+        strong = all([(x[5], 20 <= x[0] <= 120, x[1] >= 1) for x in p if not x[2]] == [("symbol+side", True, True)] for p in lanes)
+        weak = all([(x[5] if len(x) > 5 else "set") in ("set", "side", "all", "signal+side") and x[1] == 1 for x in p if x[2]] == [True] for p in lanes)
+        sets = [s for s in book.sets if s.group == 2]
+        kinds = {(hb.ALL_SIGNALS[s.signal][0], s.range) for s in sets}
+        whole = all((x, r) in kinds for x in ss.NATIVE if x not in ("wick-reject", "narrow-range-break") for r in ss.RANGES)
+        shared = {book._pool[i] for i, s in enumerate(book.sets) if s.group == 2} == {2} and len({book.part[i] for i, s in enumerate(book.sets) if s.group == 2}) == 3
+        quiet = {s.stop for s, paper in zip(book.sets, book.paper) if s.group == 2 and paper} == {3.0} and not any(paper for s, paper in zip(book.sets, book.paper) if s.group == 2 and s.stop > 3)
+        good = good and strong and weak and whole and shared and quiet and len(mine) == 12 and not pooled & set(mine)
+        said.append(f"{name}: {len(mine)} paths, strong {strong}, weak {weak}, {len(kinds)} source ranges {whole}, shared {shared}, 3 % on paper {quiet}")
+    history = _history(9, 1500, 8)
+    small = {"enabled": True, "volumes": [3], "stops": [3], "block": False, "indications": {"kama": True, "ema-trend": True, "ema-cross": True, "donchian": True, "obv-trend": True}}
+    paths = [[[{"n": 4, "atLeast": 0.7, "by": "symbol+side"}], [{"n": 6, "below": 1, "by": "side"}]], [[{"n": 3, "atLeast": 0.7, "by": "symbol+side"}], [{"n": 2, "below": 1}]], [[{"n": 2, "below": 1}], [{"n": 3, "atLeast": 0.7, "by": "symbol+side"}]]]
     row = lambda run: {(run[0].sets[r.set_i].id, r.symbol, r.entry_hour): r.volume for r in run[2] if run[0].sets[r.set_i].group == 2}
     all_, *one = (row(_runs({**small, "groups": {"signals": {"lanes": ps[0], "paths": ps[1:]}}}, history)) for ps in (paths, *([p] for p in paths)))
-    adds = all(v == sum(o.get(k, 0) for o in one) for k, v in all_.items()) and set(all_) == {k for o in one for k, v in o.items()}
-    return (floors and not pooled & set(mine) and len(ends) == 33 and len(mine) >= 80 and every and adds and all(sum(o.values()) for o in one),
-            f"{len(mine)} paths, {len(ends)} with a weak End window; volumes {sum(all_.values())} = {[sum(o.values()) for o in one]}")
+    adds = all(v == sum(o.get(k, 0) for o in one) for k, v in all_.items()) and set(all_) == {k for o in one for k in o}
+    return good and adds and all(sum(o.values()) for o in one), f"{'; '.join(said)}; volumes {sum(all_.values())} = {[sum(o.values()) for o in one]}"
 
 
 def a_frame_holds_its_trailing_sets_as_long_as_it_says():
@@ -3165,7 +3272,7 @@ CHECKS = [
     ("hour-sets.long-and-short-never-read-each-other", long_and_short_never_read_each_other),
     ("hour-sets.a-trailing-position-needs-no-target-at-the-venue-and-a-full-venue-opens-nothing", a_trailing_order_needs_no_target_at_the_venue),
     ("hour-sets.a-trail-that-starts-later-follows-the-rule-live-and-replayed", a_trail_that_starts_later_follows_the_rule),
-    ("hour-sets.the-shipped-signals-are-judged-on-their-own-results-with-end-windows-beside", the_shipped_signals_are_judged_on_their_own_results),
+    ("hour-sets.the-shipped-signals-follow-coins-that-trend", the_shipped_signals_follow_coins_that_trend),
     ("hour-sets.the-pretest-keeps-losing-indications-on-paper", the_pretest_keeps_losing_indications_on_paper),
     ("hour-sets.a-frame-holds-its-trailing-sets-as-long-as-it-says", a_frame_holds_its_trailing_sets_as_long_as_it_says),
     ("hour-sets.a-group-runs-its-strict-paths-beside-the-books", a_group_runs_its_paths_beside_the_books),
@@ -3174,6 +3281,9 @@ CHECKS = [
     ("hour-sets.a-sell-off-is-bought-on-its-first-rising-candle", a_sell_off_is_bought_on_its_first_rising_candle),
     ("hour-sets.a-sudden-fall-is-bought-as-coin-and-market-turn", a_sudden_fall_is_bought_as_coin_and_market_turn),
     ("hour-sets.ten-second-candles-live-equal-the-replay", ten_second_candles_live_equal_the_replay),
+    ("hour-sets.an-order-is-passed-over-only-while-nothing-can-happen", an_order_is_passed_over_only_while_nothing_can_happen),
+    ("hour-sets.the-trend-sources-start-the-same-way-in-c-and-in-python", the_trend_sources_start_the_same_way_in_c_and_in_python),
+    ("hour-sets.short-medium-and-long-are-types-that-share-the-windows-of-a-coin", three_types_share_the_windows_of_a_coin),
     ("hour-sets.the-newest-signals-are-read-without-the-older-ones", the_newest_signals_are_read_without_the_older_ones),
     ("hour-sets.a-book-is-marked-with-the-rules-that-made-it", a_book_is_marked_with_the_rules_that_made_it),
     ("hour-sets.a-restart-goes-on-from-the-kept-book", a_restart_goes_on_from_the_kept_book),
@@ -3214,6 +3324,7 @@ CHECKS = [
     ("hour-sets.many-windows-at-once-equal-each-alone", many_windows_at_once_equal_each_alone),
     ("hour-sets.auto-lanes-are-chosen-by-earlier-days", auto_lanes_are_chosen_by_earlier_days),
     ("hour-sets.block-rounds-raise-by-the-results-before-an-order", block_rounds_follow_the_rule),
+    ("hour-sets.block-counts-one-to-twelve-run-in-steps-until-net-positive", block_counts_run_in_steps),
     ("hour-sets.steps-and-frames-follow-the-rule", steps_and_frames_follow_the_rule),
     ("hour-sets.frames-run-beside-the-hour-and-answer-for-their-own", frames_run_beside_the_hour),
     ("hour-sets.a-symbol-the-venue-does-not-list-is-never-asked-for", a_symbol_the_venue_does_not_list_is_never_asked_for),
