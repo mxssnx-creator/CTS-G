@@ -137,9 +137,14 @@ def _quantities(p, venue, side="LONG"):
 
 @check("every-validated-set-opens-its-own-part-without-a-further-evaluation")
 def every_set_opens():
-    def run():
+    """A Set opens one order with the volume of its open lanes once its own closed orders have proved it (ExecutedCore, owner 2026-12-27: 20 closes at PF 1.05 or
+    more); until then it opens too, but never above one volume, and the proof of one Set says nothing about another."""
+    def run(proven):
         venue = HedgeVenue()
         p, sets = _pulse(venue, (1, 3, 1))
+        for i in range(20 if proven is not None else 0):
+            st = sets[proven]
+            p.executed_core.close(types.SimpleNamespace(set_id=st.id, exec_lane_id=st.id + "|exec", symbol=SYM, side="LONG", client_id=f"{proven}-{i}", t=float(i)), 1.0 if i % 2 else -0.5)
         p.size_max = 2.5                     # the ceiling of ONE order, just above the 2.0 of one lane: three lanes still open three
         _enter(p)
         parts = {x.set_id: x for x in p.open.values()}
@@ -149,9 +154,10 @@ def every_set_opens():
         ids = [x for part in parts.values() for x in (part.sl_oid, part.tp_oid)]
         covered = all(float(venue.orders[o]["origQty"]) == part.qty for part in parts.values() for o in (part.sl_oid, part.tp_oid))
         return len(parts), len(venue.markets()), q, len(stops), len(set(ids)), covered, _quantities(p, venue), again
-    n, orders, q, stops, ids, covered, (book, held), again = _isolated(run)
-    ok = n == orders == 3 and q == [1.0, 3.0, 1.0] and stops == 3 and ids == 6 and covered and book == held > 0 and again == 0
-    return ok, f"parts {n}, orders {orders}, volume by open lanes {q}, own stops {stops}, control orders {ids} each of its part's quantity {covered}; book {book} = venue {held}; offered again {again}"
+    first, other = _isolated(lambda: run(None))[2], _isolated(lambda: run(0))[2]
+    n, orders, q, stops, ids, covered, (book, held), again = _isolated(lambda: run(1))
+    ok = first == other == [1.0, 1.0, 1.0] and n == orders == 3 and q == [1.0, 3.0, 1.0] and stops == 3 and ids == 6 and covered and book == held > 0 and again == 0
+    return ok, f"parts {n}, orders {orders}, volume by open lanes {q} (unproven {first}, another Set proven {other}), own stops {stops}, control orders {ids} each of its part's quantity {covered}; book {book} = venue {held}; offered again {again}"
 
 
 @check("closing-one-part-leaves-the-others-their-quantity-and-stops")

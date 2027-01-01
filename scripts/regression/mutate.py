@@ -31,6 +31,13 @@ _catchers: dict = {}
 _catchers_lock = threading.Lock()
 
 MUTATIONS = [
+    ("step distances: the cost is missing from the target", "set_engine.py", "return cost_as_frac(cost_pct) + clamp_step(step) * TP_UNIT_PCT / 100.0", "return clamp_step(step) * TP_UNIT_PCT / 100.0"),
+    ("step distances: the ratio multiplies the cost too", "set_engine.py", "return fee + (st.tp_pct - fee) * st.sl_ratio", "return fee + st.tp_pct * st.sl_ratio"),
+    ("step distances: a trailing stop pays no cost", "set_engine.py", "return fee + (st.tp_pct - fee) * TRAIL_SL_RATIO", "return (st.tp_pct - fee) * TRAIL_SL_RATIO"),
+    ("stage grid: a grown tape keeps its old stress sums", "stage_grid.py", "        self.stress = self._stress_sums()      # covers the new rows too: with the old sums the next read ran past their end\n", ""),
+    ("stage grid: the kernel counts no coverage below Base", "native/ctsfast.c", "a->requested += b->requested * k;", ""),
+    ("executed core: an unproven Set opens its full volume", "pulse_trader.py", "vm *= exec_axis_vol if core_ok else min(1., exec_axis_vol)", "vm *= exec_axis_vol"),
+    ("block rounds: one symbol's lost block raises every symbol", "block_rounds.py", "json.dumps([4, set_id, lane, s, symbol, value], separators", "json.dumps([4, set_id, lane, s, 'X', value], separators"),
     ('exec lanes: a lane reads results that close after the entry', 'exec_lanes.py', '    return [i for i, at in enumerate(entries) if state[bisect_left(closes, at)]]', '    return [i for i, at in enumerate(entries) if state[min(len(state) - 1, bisect_left(closes, at) + 1)]]'),
     ('exec lanes: Next opens one position more', 'exec_lanes.py', '            left = lane.next - 1 if is_open else lane.pause', '            left = lane.next if is_open else lane.pause'),
     ('exec lanes: Pause skips one position less', 'exec_lanes.py', '            left = lane.next - 1 if is_open else lane.pause', '            left = lane.next - 1 if is_open else max(0, lane.pause - 1)'),
@@ -1243,8 +1250,6 @@ MUTATIONS = [
      "stage_grid.py", "    for _ in range(depth if increase > 0 else 0):", "    for _ in range(0):"),
     ("pf ratio: Auto weighs orders the wrong way round",
      "auto_set_pf.py", "(RATIO_MAX - ratio) / 10.0", "ratio / 10.0"),
-    ("tp cost: step one forgets the cost",
-     "set_engine.py", "tp_frac + cost_frac if add_cost else tp_frac)", "tp_frac)"),
     ("native scan: a long takes its target before its stop",
      "native/ctsfast.c", "if (low <= stop) { r = 0; px = PMIN(stop, O[i]); } else if (honor && high >= tp) { r = 1; px = tp; }", "if (honor && high >= tp) { r = 1; px = tp; } else if (low <= stop) { r = 0; px = PMIN(stop, O[i]); }"),
     ("native walk: a window without its full orders is judged",

@@ -31,7 +31,7 @@ def _book(n_syms: int = 3, bars: int = 900, lanes=LANES, **extra):
     b.load(dict(b.fixture_overlay))
     for i in range(n_syms):
         s = f"S{i}-USDT"
-        b.bars[s] = synth_bars(7 + i, bars, drift=0.002 if i % 2 == 0 else -0.002, vol=0.002)
+        b.bars[s] = synth_bars(7 + i, bars, drift=0.001 if i % 2 == 0 else -0.001, vol=0.003)
         b.bar_t[s] = T0 - 60
     return b
 

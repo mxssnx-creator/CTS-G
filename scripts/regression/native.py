@@ -236,7 +236,8 @@ def many_paths():
         r = subprocess.run([sys.executable, "-B", "-c", MANY_PATHS], cwd=PULSE, capture_output=True, text=True, timeout=45)
     except subprocess.TimeoutExpired:
         return False, "one evaluation took over 45 s"
-    return r.stdout.split() == ["True", "2758000"], (r.stdout or r.stderr[-300:]).strip()
+    # 2,758,000 paths without the long-only lanes of 2026-12-27
+    return r.stdout.split() == ["True", "2870246"], (r.stdout or r.stderr[-300:]).strip()
 
 
 CHECKS = [("native.the-engine-runs-without-the-kernels", runs_without),

@@ -85,6 +85,7 @@ def forked_lane_scans_equal_the_in_thread_scans():
     def run(workers, **kw):
         b = SetBook()
         b.load(overlay(**{**SMALL, "holdEnabled": False, "setStepAdapt": False, "stratTrend": True, "stratReversion": True, "pauseMode": "auto",
+                          "minSlDistancePct": .2,      # a minimum stop above the smallest ratios: several Sets trade one tape
                           "scanWorkers": workers, **kw}))
         for i in range(3):
             sym = f"F{i}-USDT"

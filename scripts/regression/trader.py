@@ -793,7 +793,8 @@ def relation_lanes_raise_a_set_entry_and_never_cancel_it():
 
 def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
     """blockRounds (owner definition 2026-11-11): the positions of a group form blocks of N; when a block's net is negative the group's next entries open at
-    1 + ratio x level of the original volume (rounded down to the lot step), and stay raised until the volume-weighted net since that block is back at zero.
+    1 + ratio x level of the original volume (rounded down to the lot step), and stay raised until the volume-weighted net since that block is above zero.
+    A group belongs to one symbol (owner 2026-12-28): a block lost on one never raises another.
     Driven through Pulse.place and close_pos: nothing is raised before a block lost, both positions of the next block are raised, a recovered group is back at
     the base volume, the position and close record carry the multiple, the state survives a restart, a count that is off raises nothing but keeps its record,
     and with blockRounds off nothing is raised or tracked."""
@@ -823,6 +824,8 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
 
     def enter(p, api, sym):
         n0 = len(api.posts)
+        p.cooldown.clear()                                                  # the rest after a close is another check's: the next entry of the same symbol opens at once
+        p.ignore_syms.pop(sym, None)
         p.place(sym, 1, "set:indications:x", 0.9)
         orders = [b for path, b in api.posts[n0:] if path.endswith("/trade/order") and str(b.get("type")) == "MARKET"]
         pos = p.open.get(sym)
@@ -834,49 +837,50 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
             p, api = make(td, "on")
             p.rounds.cfg = block_rounds.config_of(raw)
             seq = []
-            for sym, exit_px in ((syms[0], 99.0), (syms[1], 99.0)):            # block 1 of the count-2 procedure: two losses
+            for sym, exit_px in ((syms[0], 99.0), (syms[0], 99.0)):            # block 1 of the count-2 procedure: two losses
                 notional, pos = enter(p, api, sym)
                 seq.append((notional, round(float(pos.rounds_mult), 4)))
                 p.close_pos(pos, exit_px, "test")
             base = seq[0][0]
-            n3, pos3 = enter(p, api, syms[2])                                   # block 2: both positions raised by 0.5
-            n4, pos4 = enter(p, api, syms[3])
-            out["raised"] = (n3, n4, round(float(pos3.rounds_mult), 4), pos3.rounds_why)
+            out["another symbol"] = p.rounds.ask(block_rounds.keys_of(syms[1], 1, "indications", "base", 15, "pos", st.id))
+            n3, pos3 = enter(p, api, syms[0])                                   # block 2: both positions raised by 0.5, one after the other
             p2, api2 = make(td, "on")                                           # a restart on the same files: the level and the membership are read back
             p2.rounds.cfg = block_rounds.config_of(raw)
-            out["restart"] = (round(p2.rounds.ask(block_rounds.keys_of(syms[4], 1, "indications", "base", 15, "pos", st.id))[0], 4), len(p2.rounds.members))
-            for w in (pos3, pos4):                                              # the stub venue fills every close at 100: a win is an entry below it
-                w.entry = w.base_entry = 95.0
+            out["restart"] = (round(p2.rounds.ask(block_rounds.keys_of(syms[0], 1, "indications", "base", 15, "pos", st.id))[0], 4), len(p2.rounds.members))
+            pos3.entry = pos3.base_entry = 95.0                                 # the stub venue fills every close at 100: a win is an entry below it
             p.close_pos(pos3, 103.0, "test")
             rec = p.closed[-1]
             out["closed"] = (round(float(rec.rounds_mult), 4), rec.rounds_why)
+            n4, pos4 = enter(p, api, syms[0])                                   # the win alone does not end the raise: its block is not complete
+            out["raised"] = (n3, n4, round(float(rec.rounds_mult), 4), rec.rounds_why)
+            pos4.entry = pos4.base_entry = 95.0
             p.close_pos(pos4, 103.0, "test")                                    # block 2 won more than block 1 lost: recovered
-            n5, pos5 = enter(p, api, syms[4])
+            n5, pos5 = enter(p, api, syms[0])
             out["recovered"] = (n5, round(float(pos5.rounds_mult), 4))
             snap = p.rounds.snapshot()
             out["counts"] = {r["count"]: (r["groups"], r["blocks"], r["raises"], r["recovered"]) for r in snap["byCount"]}
             p.close_pos(pos5, 99.0, "test")
-            g3_key = block_rounds.keys_of(syms[4], 1, "indications", "base", 15, "pos", st.id)["step"]
+            g3_key = block_rounds.keys_of(syms[0], 1, "indications", "base", 15, "pos", st.id)["step"]
             g3 = p.rounds.groups.get(p.rounds.gid("step", g3_key, 3)) or {}
             out["count 3 (off, its own blocks) level"] = g3.get("level")
             u, uapi = make(td, "unscored")                                     # a close made while the engine was down is recorded and teaches nothing
             u.rounds.cfg = block_rounds.config_of({"enabled": True, "relations": ["step"], "maxMult": 3, "counts": {"1": {"on": True, "ratio": 1.0}}})
-            ukeys = block_rounds.keys_of(syms[5], 1, "indications", "base", 15, "pos", st.id)
+            ukeys = block_rounds.keys_of(syms[0], 1, "indications", "base", 15, "pos", st.id)
             _n, upos = enter(u, uapi, syms[0])
             upos.downtime_close = True
             u.close_pos(upos, 99.0, "test")
             after_unscored = (u.rounds.ask(ukeys)[0], u.rounds.groups[u.rounds.gid("step", ukeys["step"], 1)]["blocks"], len(u.rounds.members))
-            _n, upos = enter(u, uapi, syms[1])
+            _n, upos = enter(u, uapi, syms[0])
             u.close_pos(upos, 99.0, "test")
             out["unscored then scored loss"] = (after_unscored, u.rounds.ask(ukeys)[0])
-            _n, gpos = enter(u, uapi, syms[2])                                  # a position that leaves the book with no close record ...
+            _n, gpos = enter(u, uapi, syms[0])                                  # a position that leaves the book with no close record ...
             held = len(u.rounds.members)
-            u.ban_sym(syms[2])
-            _n, gpos2 = enter(u, uapi, syms[3])
+            u.ban_sym(syms[0])
+            _n, gpos2 = enter(u, uapi, syms[0])
             u.close_pos(gpos2, 99.0, "test")                                    # ... must not stall its group: the next block settles
             g1 = u.rounds.groups[u.rounds.gid("step", ukeys["step"], 1)]
             out["released"] = (held, len(u.rounds.members), len(g1["open"]), g1["blocks"])
-            _n, gpos3 = enter(u, uapi, syms[4])
+            _n, gpos3 = enter(u, uapi, syms[0])
             os.remove(pt.OPEN_PATH)                                             # a restart whose book no longer holds the position
             u2, _a2 = make(td, "unscored")
             u2.rounds.cfg = u.rounds.cfg
@@ -890,7 +894,7 @@ def block_rounds_raise_the_group_after_a_losing_block_until_it_is_recovered():
     ok = (base is not None and seq == [(base, 1.0), (base, 1.0)]
           and out["raised"][0] is not None and abs(out["raised"][0] - 1.5 * base) < 0.11 and out["raised"][0] <= 1.5 * base + 1e-9 and out["raised"][1] == out["raised"][0]
           and abs(out["raised"][2] - out["raised"][0] / base) < 1e-3 and out["raised"][3] == "step:N2:L1"
-          and out["restart"] == (1.5, 2) and out["closed"] == (out["raised"][2], "step:N2:L1")
+          and out["restart"] == (1.5, 1) and out["another symbol"] == (1.0, []) and out["closed"] == (out["raised"][2], "step:N2:L1")
           and out["recovered"] == (base, 1.0)
           and out["counts"][2] == (1, 2, 1, 1) and out["counts"][1][1] == 4 and out["counts"][3][1] == 1 and out["counts"][4][1] == 1
           and out["count 3 (off, its own blocks) level"] == 0

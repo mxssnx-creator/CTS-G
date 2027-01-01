@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch, mock_open
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'/'pulse'))
+import os, tempfile; os.environ.setdefault("CTSG_RUNTIME_DIR", tempfile.mkdtemp(prefix="ctsg-test-"))      # never the log and state files of a live engine
 import pulse_trader as pt
 from exec_core import annotate_executions
 import set_engine as se
