@@ -1,0 +1,43 @@
+{
+  "name": "Low SL max ratio 0.6, TP 4-28",
+  "hint": "112 Sets, stop at most 0.6 x the target distance, TP 4-28, chosen on October and November, two stages; December on 200 coins (unseen) PF 0.92, a loss - not for live use",
+  "overlay": {
+    "laneBook": {
+      "enabled": true,
+      "screen": true,
+      "screenSet": "low_sl06",
+      "days": 10,
+      "base": false,
+      "micro": false,
+      "signals": false,
+      "kept": false,
+      "low": false,
+      "axis": true,
+      "block": true,
+      "relate": true,
+      "axisVolume": 1.5,
+      "topVolume": 1,
+      "lastN": [],
+      "netHours": [],
+      "makerEntry": false,
+      "breadthMax": 0,
+      "maxStack": 6,
+      "guardN": 30,
+      "guardPf": 1,
+      "equityFloor": 5,
+      "coordMinPf": 2.0,
+      "blockStep": 0.15,
+      "stages": [
+        [
+          10,
+          1.1
+        ],
+        [
+          5,
+          1.0
+        ]
+      ]
+    },
+    "axisContEnabled": false
+  }
+}
