@@ -40,7 +40,6 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 import hashlib
 import io
 import zipfile
-import numpy as np
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +83,7 @@ def market_names(data_dir: str, n_symbols: int) -> List[str]:
 
 
 def _validate_arrays(symbol, timestamps_ms, candles):
+    import numpy as np
     if (timestamps_ms.ndim != 1 or candles.shape != (len(timestamps_ms), 5) or not len(timestamps_ms)
             or timestamps_ms[0] % 60000 or np.any(np.diff(timestamps_ms) != 60000)):
         raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
@@ -93,10 +93,27 @@ def _validate_arrays(symbol, timestamps_ms, candles):
         raise ValueError(f"{symbol}: invalid or discontinuous 1m history")
 
 
+def _validate_rows(symbol, rows):
+    """(times in seconds, [open, high, low, close, volume]) of a JSON history. Plain Python: the replay must run without numpy, which only the compact archives need."""
+    bad = ValueError(f"{symbol}: invalid or discontinuous 1m history")
+    try:
+        times = [int(r[0]) for r in rows]
+        candles = [[float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])] for r in rows]
+    except (IndexError, TypeError, ValueError, OverflowError) as exc:
+        raise bad from exc
+    if not times or times[0] % 60000 or times != list(range(times[0], times[0] + 60000 * len(times), 60000)):
+        raise bad
+    for o, h, low, c, volume in candles:
+        if not (0 < low <= o <= h and low <= c <= h < math.inf and 0 <= volume < math.inf):        # nan fails every comparison
+            raise bad
+    return [t // 1000 for t in times], candles
+
+
 def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[List[float]]], Dict[str, List[int]]]:
     names = market_names(data_dir, n_symbols)
     bars, times = {}, {}
     if zipfile.is_zipfile(data_dir):
+        import numpy as np
         with zipfile.ZipFile(data_dir) as source:
             members = {item[:-4]: item for item in source.namelist()
                        if item.endswith("-USDT.npz") and not item.startswith("__")}
@@ -114,14 +131,7 @@ def load_bars(data_dir: str, n_symbols: int) -> Tuple[List[str], Dict[str, List[
     for s in names:
         rows = json.load(open(os.path.join(data_dir, s + ".json")))
         rows.sort(key=lambda r: r[0])
-        try:
-            timestamps_ms = np.asarray([r[0] for r in rows], dtype=np.int64)
-            candles = np.asarray([[r[1], r[2], r[3], r[4], r[5]] for r in rows], dtype=np.float64)
-        except (IndexError, TypeError, ValueError) as exc:
-            raise ValueError(f"{s}: invalid or discontinuous 1m history") from exc
-        _validate_arrays(s, timestamps_ms, candles)
-        times[s] = (timestamps_ms // 1000).tolist()
-        bars[s] = candles.tolist()
+        times[s], bars[s] = _validate_rows(s, rows)
         from market_store import attach_ticks
         attach_ticks(os.path.join(data_dir,s+".ticks.ndjson"),s,bars[s],times[s])
     return names, bars, times
