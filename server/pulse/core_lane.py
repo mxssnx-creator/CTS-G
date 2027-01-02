@@ -128,7 +128,7 @@ class LaneRunner:
             self.books = [{**b, "last_lanes": tuple((n, by_step.get(float(b["steps"][0]), base)) for n in sizes)}
                           for b in self.books]
         self.symbols = [str(s) for s in cfg.get("symbols") or []]
-        self.days = max(1.0, min(10.0, float(cfg.get("days") or 4)))
+        self.days = max(1.0, min(30.0, float(cfg.get("days") or 4)))
         self.guard_n = int(cfg.get("guardN", 30))
         self.guard_pf = float(cfg.get("guardPf", 1.0))
         # the guard counts only live closes after this time (ms), 0 = all of the last 24 h
@@ -159,6 +159,10 @@ class LaneRunner:
         want = int(self.days * 1440)
         have = self.bars.get(symbol)
         start = int(have.t[-1]) if have is not None and len(have) else now - want * MINUTE
+        # a longer history than the candles held (a raised "days", an older cache) is fetched whole, once a run
+        filled = self.__dict__.setdefault("_filled", set())
+        if have is not None and len(have) < 0.9 * want and symbol not in filled:
+            have, start = None, now - want * MINUTE
         rows: Dict[int, Tuple[float, ...]] = {}
         end = now
         try:
@@ -179,6 +183,7 @@ class LaneRunner:
             self.stats["error"] = f"{symbol}: {str(exc)[:80]}"
         if not rows:
             return
+        filled.add(symbol)  # also a coin listed later than the range: asked once
         a = [rows[k] for k in sorted(rows)]
         if have is None or len(have) == 0:
             self.bars[symbol] = sc.Bars(*(np.array(c) for c in zip(*a[-want:])))

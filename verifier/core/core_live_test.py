@@ -763,6 +763,29 @@ def coordination_auto() -> None:
     check("the lane sizes a due entry from the history", got[0] >= 1.0 and "coord" in r2.stats, str(got))
 
 
+def longer_history_is_fetched_once() -> None:
+    import core_lane as cl
+    asked: list = []
+    now = int(__import__("time").time() * 1000) // 60_000 * 60_000
+
+    def market(path, params):
+        asked.append(params)
+        end, n = params["endTime"] // 60_000 * 60_000, params["limit"]
+        return {"data": [{"time": end - i * 60_000, "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}
+                         for i in range(n) if end - i * 60_000 >= now - 3000 * 60_000]}
+
+    r = cl.LaneRunner(market, lambda *_: None)
+    r.days = 1.0
+    r._fetch("A-USDT")
+    r.days, r._filled = 2.0, set()
+    r._fetch("A-USDT")
+    first = len(r.bars["A-USDT"])
+    asked.clear()
+    r._fetch("A-USDT")
+    check("a raised history range is fetched whole, then only what is new",
+          first >= 2800 and sum(p["limit"] for p in asked) < 20, f"{first} {asked[:2]}")
+
+
 def max_leverage_is_read_not_assumed() -> None:
     import pulse_trader as pt
     calls: list = []
@@ -1245,6 +1268,7 @@ if __name__ == "__main__":
     screen_parity()
     cascaded_stages()
     max_leverage_is_read_not_assumed()
+    longer_history_is_fetched_once()
     recovery()
     lane_stacking()
     both_pipelines()

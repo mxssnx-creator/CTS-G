@@ -6,7 +6,7 @@
       "enabled": true,
       "screen": true,
       "screenSet": "staged",
-      "days": 10,
+      "days": 20,
       "base": false,
       "micro": false,
       "signals": false,
@@ -24,7 +24,7 @@
       "maxStack": 6,
       "guardN": 30,
       "guardPf": 1,
-      "equityFloor": 5,
+      "equityFloor": 0.5,
       "coordMinPf": 3.0,
       "blockStep": 0.1,
       "stages": [
