@@ -106,12 +106,15 @@ def patterns(t, o, h, low, c, v, n):
     )
     recent_vol = v[n - 1 : -1]
 
+    closes = c.tolist()  # Python floats: the same double arithmetic, several times faster than array items
+
     def ema(period):
-        out = np.empty_like(c, dtype=float)
-        out[0] = c[0]
-        for j in range(1, len(c)):
-            out[j] = out[j - 1] + 2 / (period + 1) * (c[j] - out[j - 1])
-        return out[n:]
+        k, last = 2 / (period + 1), closes[0]
+        out = [last]
+        for x in closes[1:]:
+            last = last + k * (x - last)
+            out.append(last)
+        return np.array(out)[n:]
 
     spread = ema(8) - ema(21)
     hist = history(c)
@@ -339,7 +342,10 @@ def patterns(t, o, h, low, c, v, n):
             (trend * bias > 0) & (trend * fast < -0.8) & (trend * place > 0.4), trend, 0
         )
     )
-    return {
-        key: np.pad(np.where(mean > 0, value, 0).astype(np.int8), (n, 0))
-        for key, value in raw.items()
-    }
+    live = mean > 0
+    out = {}
+    for key, value in raw.items():  # n leading zeros, without np.pad's overhead
+        full = np.zeros(n + len(live), np.int8)
+        full[n:] = np.where(live, value, 0).astype(np.int8)
+        out[key] = full
+    return out

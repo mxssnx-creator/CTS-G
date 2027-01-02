@@ -726,7 +726,19 @@ def coordination_auto() -> None:
           and fresh.volume(good_id, {**tags, "block": {n: 2 for n in ca.COUNTS}}) == fresh.max_mult)
     c = fresh
     c.said[("block", 1, good_id)] = [-0.01] * ca.AUTO_MIN
+    c.paid.clear()
     check("Auto: a count whose raises lost stops raising", ("block", 1) not in c.added(good_id, tags, use=("block",)))
+    many = ca.CoordAuto(steps=8)
+    for i in range(12 * 12):
+        many.settle("s", f"C{i % 7}-USDT", 1, -0.01, many.tags("s", f"C{i % 7}-USDT", 1))
+    up = many.tags("s", "NEW-USDT", 1)["block"]
+    check("every block count raises on its own, up to the highest step, per Set across coins",
+          up[1] == 7 and up[4] == 7 and up[12] == 7 and all(up[n] >= up[n + 1] for n in range(1, 12)), str(up))
+    for i in range(60):
+        many.settle("s", "C1-USDT", 1, -0.0001, many.tags("s", "C1-USDT", 1))
+    held = many.tags("s", "C1-USDT", 1)["block"][1]
+    many.settle("s", "C1-USDT", 1, 99.0, many.tags("s", "C1-USDT", 1))
+    check("the highest step is held until the net is positive", held == 7 and not many.tags("s", "C1-USDT", 1)["block"])
     part = ca.CoordAuto().replay(rows[:200])
     again = ca.CoordAuto().replay(rows, until=rows[199][0])
     check("a replay never reads results that closed later",

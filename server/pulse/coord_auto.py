@@ -2,9 +2,9 @@
 
 Every order carries what had closed when it was opened. Four independent types:
 
-  block    rounds per Set and coin, block counts 1..12 (main: block_rounds / hour_book._Round): results of n orders
+  block    rounds per Set (or per Set and coin), block counts 1..12 (main: block_rounds / hour_book._Round): results of n orders
            form a block; a first block that lost raises the next orders by one step, every further block that ends
-           while the lane is not net positive raises by one more (at most STEPS - 1), and it is back at one volume with
+           while the lane is not net positive raises by one more (at most steps - 1, the highest is held), and it is back at one volume with
            the result that makes the net since that block positive
   overall  Block -Overall: the same rounds per coin, side, TP step and stop, across Sets
   relate   per Set (main: hour_book._Relate): the losses since the last recovery and the net since then; volume
@@ -119,18 +119,24 @@ class Round:
 class Relate:
     """The Relate state of one Set (main's hour_book._Relate)."""
 
-    __slots__ = ("losses", "net", "seen")
+    __slots__ = ("losses", "net", "seen", "said")
 
     def __init__(self) -> None:
         self.losses = [0] * len(RELATE_RATIOS)
         self.net = [0.0] * len(RELATE_RATIOS)
         self.seen: List[Tuple[float, Tuple[float, ...]]] = []
+        self.said: Optional[int] = None  # the chosen ratio, until the next result
 
     def volumes(self) -> Tuple[float, ...]:
         return tuple(1.0 + r * min(RELATE_STEPS, n) for r, n in zip(RELATE_RATIOS, self.losses))
 
     def choose(self) -> int:
         """The ratio this Set uses now, -1 = none."""
+        if self.said is None:
+            self.said = self._choose()
+        return self.said
+
+    def _choose(self) -> int:
         if len(self.seen) < RELATE_MIN:
             return -1
 
@@ -142,6 +148,7 @@ class Relate:
         return best if pf(best) > max(1.0, pf(-1)) else -1
 
     def push(self, net: float, vols: Tuple[float, ...]) -> None:
+        self.said = None
         self.seen.append((net, vols))
         del self.seen[:-RELATE_SEEN]
         for k, volume in enumerate(vols):
@@ -157,8 +164,11 @@ class Relate:
 class CoordAuto:
     def __init__(self, floor: float = 1.1, window: int = 10, block_ratio: float = 0.1, max_mult: float = 2.5,
                  axis_volume: float = 1.5, overall_ratio: Optional[float] = None, sizes: Sequence[int] = SIZES,
-                 own_min: int = 0, relate_once: bool = False) -> None:
+                 own_min: int = 0, relate_once: bool = False, steps: int = STEPS, block_scope: str = "set") -> None:
         self.floor = floor if floor > 0 else 1.1  # Axis records
+        self.steps = max(2, min(12, int(steps)))  # volume levels of a Block lane: one and steps - 1 raised
+        self.block_scope = block_scope             # "set": one lane per Set across coins, "coin": per Set and coin
+        self.paid: Dict[Tuple[str, int, str], bool] = {}  # Auto verdicts, until the next result of that record
         self.block_ratio, self.max_mult = block_ratio, max_mult
         self.overall_ratio = block_ratio if overall_ratio is None else overall_ratio
         self.axis_volume = max(1.0, axis_volume)
@@ -173,10 +183,9 @@ class CoordAuto:
         self.stats: Dict[Tuple[str, int], List[float]] = {}     # (type, count) -> orders, won, lost on added volume
 
     # -- what an order carries when it is opened ----------------------------
-    @staticmethod
-    def lanes(set_id: str, symbol: str, d: int) -> Dict[str, Tuple[str, str]]:
+    def lanes(self, set_id: str, symbol: str, d: int) -> Dict[str, Tuple[str, str]]:
         step = _STEP.search(set_id)
-        return {"block": ("block", f"{set_id}~{symbol}"),
+        return {"block": ("block", set_id if self.block_scope == "set" else f"{set_id}~{symbol}"),
                 "overall": ("overall", f"{symbol}~{d}~{step.group(1) if step else ''}~{stop_of(set_id)}")}
 
     def tags(self, set_id: str, symbol: str, d: int) -> Dict[str, Any]:
@@ -195,11 +204,13 @@ class CoordAuto:
 
     def raises(self, tag: str, count: int, set_id: str) -> bool:
         """Auto: a count raises while what its raises brought holds AUTO_PF."""
-        rows = self.said.get((tag, count, self._scope(tag, set_id)), ())
-        if len(rows) < AUTO_MIN:
-            return True
-        won, lost = sum(x for x in rows if x > 0), -sum(x for x in rows if x < 0)
-        return won >= AUTO_PF * lost
+        key = (tag, count, self._scope(tag, set_id))
+        got = self.paid.get(key)
+        if got is None:
+            rows = self.said.get(key, ())
+            won, lost = sum(x for x in rows if x > 0), -sum(x for x in rows if x < 0)
+            got = self.paid[key] = len(rows) < AUTO_MIN or won >= AUTO_PF * lost
+        return got
 
     def added(self, set_id: str, tags: Dict[str, Any],
               use: Sequence[str] = TYPES) -> Dict[Tuple[str, int], float]:
@@ -249,12 +260,14 @@ class CoordAuto:
         """One closed result, under what its order carried and the volume each type added to it."""
         for tag, key in self.lanes(set_id, symbol, d).items():
             for count, level in tags.get(tag, {}).items():  # judged raised or not: the count's own evidence
-                rows = self.said.setdefault((tag, count, self._scope(tag, set_id)), [])
+                mine = (tag, count, self._scope(tag, set_id))
+                self.paid.pop(mine, None)
+                rows = self.said.setdefault(mine, [])
                 rows.append(level * net)
                 del rows[:-AUTO_N]
             rounds = self.rounds.get(key)
             if rounds is None:
-                rounds = self.rounds[key] = [Round(n) for n in COUNTS]
+                rounds = self.rounds[key] = [Round(n, self.steps - 1) for n in COUNTS]
             for r in rounds:
                 r.push(net)
         rel = self.relates.get(set_id)

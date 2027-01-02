@@ -66,6 +66,7 @@ class LaneRunner:
         self.block_step: Optional[float] = None
         self.overall_step: Optional[float] = None
         self.relate_once = True
+        self.block_steps, self.block_scope, self.max_volume = coord_auto.STEPS, "set", 0.0
         self.coord_sizes = coord_auto.SIZES
         self.max_stack = 0  # lots per coin and side, over all Sets; 0 = unlimited
         self.cost = lane_book.COST
@@ -146,6 +147,9 @@ class LaneRunner:
         sizes = tuple(int(n) for n in cfg.get("coordSizes") or () if 5 <= int(n) <= 1000)
         self.coord_sizes = sizes or coord_auto.SIZES
         self.relate_once = bool(cfg.get("relateOnce", True))  # one order per Set asks a loss run back
+        self.block_steps = max(2, min(12, int(cfg.get("blockSteps") or coord_auto.STEPS)))
+        self.block_scope = "coin" if cfg.get("blockScope") == "coin" else "set"
+        self.max_volume = max(0.0, min(8.0, float(cfg.get("maxVolume") or 0)))  # ceiling of Axis/Block/Relate, 0 = core's
         self.top_volume = max(1.0, min(4.0, float(cfg.get("topVolume") or screen_book.TOP_MULT)))
         self.volume = max(0.5, min(5.0, float(cfg.get("volume") or 1.0)))  # every lane order, times the normal one
         self.cost = cost
@@ -297,7 +301,7 @@ class LaneRunner:
         """Axis, Block and Relate volume of the due entries (coord_auto): every block count, the Relate run and the
         Axis signal add volume only while their own closed results pass, per Set and else across all Sets, each with
         an evaluation window chosen again after every N results."""
-        if not history:
+        if not history or not due:  # nothing to size this minute: the history is replayed only when it is needed
             return
         use: Dict[str, Tuple[str, ...]] = {}
         for book, rows in zip(self.books, per_book):
@@ -308,9 +312,11 @@ class LaneRunner:
                 use[r["set"]] = on
         cfg = self.cfg
         step = 0.1 if self.block_step is None else self.block_step
-        coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, step, cfg.block_max_mult, self.axis_volume,
+        coord = coord_auto.CoordAuto(self.coord_floor, cfg.block_window, step, self.max_volume or cfg.block_max_mult,
+                                     self.axis_volume,
                                      overall_ratio=step if self.overall_step is None else self.overall_step,
-                                     sizes=self.coord_sizes, relate_once=self.relate_once)
+                                     sizes=self.coord_sizes, relate_once=self.relate_once,
+                                     steps=self.block_steps, block_scope=self.block_scope)
         coord.replay((t for t in history if t[0] <= now), until=now,
                      use=tuple(sorted({k for on in use.values() for k in on})))
         for c in due:

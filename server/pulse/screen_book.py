@@ -167,7 +167,8 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
     known = _STATES.setdefault((sym, source, name, lane), {})
     stamps = b.t[at].tolist()
     since = stamps[-1] - HISTORY_MS if HISTORY_MS and stamps else 0
-    missing = [j for j, s in enumerate(stamps) if s not in known and s >= since]
+    new = set(stamps).difference(known)  # in C: nearly every minute has only the newest bar to compute
+    missing = [j for j, s in enumerate(stamps) if s in new and s >= since] if new else []
     if source == "src":
         # computed again only when a timeframe bar has closed, not every minute
         if missing:
@@ -204,7 +205,10 @@ def states(sym: str, b: sc.Bars, source: str, name: str, lane: int) -> Tuple[np.
             r = signal(rows[max(0, i - width + 1):i + 1])
             known[stamps[j]] = (1 if r[0] > 0 else -1) if r else 0
         indication_lib.use_series(None)
-    out = np.fromiter((known.get(s, 0) for s in stamps), dtype=np.int8, count=len(stamps))
+    try:
+        out = np.fromiter(map(known.__getitem__, stamps), dtype=np.int8, count=len(stamps))
+    except KeyError:  # bars before the history that is computed
+        out = np.fromiter((known.get(s, 0) for s in stamps), dtype=np.int8, count=len(stamps))
     if len(known) > 2 * len(at) + 8:
         for s in sorted(known)[:-len(at) - 4]:
             del known[s]
